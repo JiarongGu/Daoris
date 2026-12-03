@@ -275,7 +275,7 @@ public class PermissionTests
         var asker = new SessionId(line.Value);
         Assert.Empty(world.Work.PartsOf(asker));   // none of the three was asked of the repository
 
-        await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var asked = await Ask(tool, "other", "write the docs\nstub:hold");
         Assert.Equal(asked, await Ask(tool, "other", "asked again"));   // the same part asked again is the one there is, and nobody is asked
         var row = await World.RowWhere(world.WorkRows("session"), r => r.Title.Authored == "Docs");
@@ -306,7 +306,7 @@ public class PermissionTests
         using var world = new World();
         var (line, own, _) = await Open(world);
         var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
-        await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         Task<string> Ask(string title) => tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = title, ["brief"] = "stub:hold" }, World.Bound);
 
         world.Taking.TakeFails.Enqueue(new IOException("git would not do that"));
@@ -334,7 +334,7 @@ public class PermissionTests
         using var world = new World();
         var (line, own, _) = await Open(world);
         var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
-        await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         for (var i = 1; i <= 4; i++) world.Taking.TakeFails.Enqueue(new IOException($"try {i}"));
         world.Taking.TakeFails.Enqueue(new IOException("a fifth, never asked for"));
         await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "stub:hold" }, World.Bound);
@@ -488,7 +488,7 @@ public class PermissionTests
     {
         using var world = new World();
         var (_, own, _) = await Open(world);
-        await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
         var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         world.Work.FailNextPart = true;
 

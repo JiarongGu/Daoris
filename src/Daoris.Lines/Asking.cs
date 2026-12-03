@@ -43,7 +43,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
-        var ruling = RoleAsk.Rule(Options.Work, CastRoles.Builder, place, $"session:{line}", ask, copy(), $"Line {line}'s builder");
+        var ruling = RoleAsk.Rule(Options.Work, CastRoles.Builder, _ => (place, null), $"session:{line}", ask, copy(), $"Line {line}'s builder");
         if (ruling.Decision.Effect == Effect.Allow)
         {
             lock (allowed) allowed[ruling.Tool] = (allowed.GetValueOrDefault(ruling.Tool).Count + 1, owner.Clock.Now);

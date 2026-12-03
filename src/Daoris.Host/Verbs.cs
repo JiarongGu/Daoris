@@ -156,7 +156,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
 
     /// <summary>A rule from the console, written at once as root: an act (`land`, `ask.part`, `*` or `run:&lt;pattern&gt;`), its place, its effect and, for a
     /// landing, the paths it names. `--role` names the role the rule is for (any role where none).</summary>
-    async Task<string> SetPolicyAsync(string[] words, Actor by, CancellationToken ct)
+    internal async Task<string> SetPolicyAsync(string[] words, Actor by, CancellationToken ct)
     {
         var (role, rest) = Principal(words);
         if (rest is not [var action, var place, var effect, .. var paths]) throw new Refusal(PolicyUsage);
@@ -167,7 +167,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return $"set {action} at {place}: {effect}";
     }
 
-    async Task<string> RemovePolicyAsync(string[] words, Actor by, CancellationToken ct)
+    internal async Task<string> RemovePolicyAsync(string[] words, Actor by, CancellationToken ct)
     {
         var (role, rest) = Principal(words);
         if (rest is not [var action, var place, .. var paths]) throw new Refusal(PolicyUsage);

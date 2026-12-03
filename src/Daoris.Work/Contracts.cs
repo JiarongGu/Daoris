@@ -37,13 +37,19 @@ public sealed record PartAsk(RepoId Repo, string Title, string Brief)
 /// no, or `Refused` with no answer where a rule denies it).</summary>
 public sealed record Parted(SessionId? Session, QuestionAnswer? Answered, Daoris.Kernel.Outcome Outcome);
 
+/// <summary>An act of a caller that is not root, to be decided at a place and, where the gate says ask, put as a card: `Words` and `Evidence` are what the card says, `Agent` the model behind the caller, `Within` how long the answer may take.</summary>
+public sealed record ActAsk(string Act, string Place, string Words, string Agent, TimeSpan Within, string? Evidence = null);
+
+/// <summary>How an act was decided: `Pass` where it may go on (allowed, or the card's yes); a no, a timeout, or `Refused` with no answer where a rule denies it.</summary>
+public sealed record Acted(Daoris.Kernel.Outcome Outcome, QuestionAnswer? Answered);
+
 /// <summary>A session's title and brief, and the words of what was said that it came of, as the ledger holds them.</summary>
 public sealed record SessionWords(string Title, string Brief, string Said);
 /// <summary>What the owner said, as the ledger's `said` fact names it.</summary>
 public sealed record SaidId(string Value);
 /// <summary>What the owner's card offers a rule for: the asking role and the narrow patterns Claude Code's "don't ask again" would suggest, one a simple command of the
-/// ask (five at most), which the owner may widen.</summary>
-public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns)
+/// ask (five at most), which the owner may widen; for a held act (<c>Act</c>) it is the act alone, whose always is the role's allow at the place.</summary>
+public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns, string? Act = null)
 {
     public const int Most = 5;
 }
@@ -69,6 +75,11 @@ public interface IWork
     /// (allow goes on, deny refuses with no card, an ask is put through <see cref="PartAsk.Put"/>); then `opened` (of the owner's said, or of the asking session's, whose part it is),
     /// the line's start (<see cref="WorkOptions.Start"/>) and, for a part asked, its one `part` request (a term of a week). The same part asked again is the one it asked.</summary>
     Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct);
+    /// <summary>An act decided as the caller's own role at a place: root goes on, allow goes on, deny refuses with no card, an ask is put as a card and its answer decides (a held act's card offers an always
+    /// that writes the role's allow at the place).</summary>
+    Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct);
+    /// <summary>The card of an ask put to `resolver` (a role's holder; null the owner) and its answer, the question withdrawn if the wait is given up: what a caller whose gate decision named it puts.</summary>
+    Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct);
     /// <summary>Until the part's request ended, then its reply: the landed `line@tip` as evidence, or the reason it was given up, or `TimedOut` at its term.</summary>
     Task<Reply> ReplyAsync(SessionId part, CancellationToken ct);
     /// <summary>A brainstorm: the question to each agent cast to the `panel` role at its place in one round, then the supervisor's synthesis of

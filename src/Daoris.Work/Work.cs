@@ -106,8 +106,8 @@ public sealed class Work : IWork, IDisposable
     /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not the owner's press or a unit's job.</summary>
     bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
 
-    /// <summary>Whether an actor is a line's agent, whose asks are agents' talk and calls of its line.</summary>
-    bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, InSession: true };
+    /// <summary>Whether an actor is a line's agent (its session is one the ledger holds), whose asks are agents' talk and calls of its line.</summary>
+    bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, InSession: true } actor && Folded().Sessions.Any(s => s.Id == actor.Session);   // a session of the ledger's, not a role cast outside any
 
     /// <summary>Whether the owner has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
     public bool Asked => ledger.Saids().Count > 0;
@@ -124,6 +124,26 @@ public sealed class Work : IWork, IDisposable
     const string Part = "part";
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
     readonly object partGate = new();
+
+    public async Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct)
+    {
+        if (policy.IsRoot(by)) return new(Outcome.Pass, null);
+        var decision = policy.Decide(Call.Of(ask.Act, ask.Place, by.Id, by.Role));
+        if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);
+        var answered = await PutAsync(ask, decision.Resolver == Gate.Owner ? null : decision.Resolver, by, ct);
+        return new(answered.Outcome, answered);
+    }
+
+    public async Task<QuestionAnswer> PutAsync(ActAsk ask, string? resolver, Actor by, CancellationToken ct)
+    {
+        var role = by.Role ?? "caller";
+        var question = new Question($"{role}:ask-{Guid.NewGuid().ToString("N")[..8]}", ask.Agent, resolver, resolver is null, ask.Words, "it goes on", "it is refused and goes on without it", role, $"the {role} asked through its own tools",
+            clock.Now + ask.Within, role)
+        { Place = Casting.Normalize(ask.Place), ActKind = ask.Act, Principal = by.Role, Evidence = ask.Evidence, Suggestion = Acts.Held.Contains(ask.Act) && by.Role is not null ? new Suggestion(by.Role, [], ask.Act) : null };
+        var id = await AskAsync(question, by, ct);
+        try { return await HeardAsync(id, ct); }
+        finally { await WithdrawAsync(id, by, CancellationToken.None); }
+    }
 
     public async Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct)
     {
@@ -144,6 +164,9 @@ public sealed class Work : IWork, IDisposable
         start?.Invoke(part, ask.Repo);
         return new Parted(part, answered, Outcome.Pass);
     }
+
+    /// <summary>The reply of the part's request where it ended, else null: what a reader that waits for nothing asks.</summary>
+    public Reply? ReplyOf(SessionId part) => Bus.Find(Part, part.Value)?.End;
 
     public async Task<Reply> ReplyAsync(SessionId part, CancellationToken ct)
     {
@@ -315,12 +338,13 @@ public sealed class Work : IWork, IDisposable
                 var place = Policy.Scopes(Casting.Normalize(asked.Place)).Single(x => x.Scope == scope).Place;
                 if (lines.Length > Suggestion.Most)   // never cut short in silence: nothing is answered
                     throw WorkWords.Refuse($"at most {Suggestion.Most} rules at once", WorkWords.RuleMany, ("most", $"{Suggestion.Most}"), ("count", $"{lines.Length}"));
-                rules = [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
+                rules = s.Act is { } held ? [new Rule(s.Role, held, null, place, null, Effect.Allow, null, clock.Now, by.Id)]   // a held act's always is the role's allow at the place
+                    : [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
                     .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, role is null ? Effect.Allow : Effect.Ask, role, clock.Now, by.Id))];
             }
-            if (rules.FirstOrDefault(r => !policy.Grants(by, r)) is not null) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));   // before the answer stands, so a yes is never given half
+            if (rules.FirstOrDefault(r => !policy.MayWrite(by, r)) is not null) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));   // before the answer stands, so a yes is never given half
             var outcome = press.Verb != "no" ? Outcome.Pass : Outcome.Refused;   // a no on a check is red where Work answers it, from any channel
-            var broad = rules.Any(r => r.Effect == Effect.Allow && Policy.Broad(r.Pattern!));
+            var broad = rules.Any(r => r is { Effect: Effect.Allow, Pattern: { } p } && Policy.Broad(p));
             await AnswerAsync(id, outcome, press.Verb, by, null, broad ? "broad" : null, ct);
             foreach (var rule in rules) await Policy.Written(policy.SetAsync(rule, by, ct));   // only once the answer stands; one a part
             return null;

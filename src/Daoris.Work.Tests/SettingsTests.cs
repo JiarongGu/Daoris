@@ -188,11 +188,13 @@ public class SettingsTests
         await Press("policy/land/paths/files", "set", Said("", "pattern"));   // none typed: that statement is removed
         Assert.Equal("supervisor", Landing("src/a.cs"));
 
+        Assert.Equal(Effect.Allow, Publish());   // the starting rule for a session is the builder's: the act's own row, for any role, holds none
+        await Press("policy/ask.part", "set", Said("policy/ask.part/owner"));
         Assert.Equal(Effect.Ask, Publish());
         await Press("policy/ask.part", "clear");   // nothing is out of root's reach
-        Assert.Equal(Effect.Allow, Publish());   // `*` applies again, and the row says which statement gave it
+        Assert.Equal(Effect.Allow, Publish());   // the builder's own rule stands (the starting rules name it), and the row says which statement gave it
         var publish = await Shown(settings, "policy/ask.part");
-        Assert.Equal("work.kind.*", publish.Detail!.Words!.Parts!["action"].Key);
+        Assert.Equal("work.kind.ask.part", publish.Detail!.Words!.Parts!["action"].Key);
         Assert.Contains("policy/ask.part/none", publish.Children);
         Assert.DoesNotContain("policy/ask.part/role:panel", publish.Children);   // a panel answers a brainstorm, never an act
     }
@@ -304,7 +306,7 @@ public class SettingsTests
             if (change is Upserted { Row: { Kind: "rule" } r } && r.Title.Words is { Key: "work.rule.of" or "work.rule.of.paths" } w) roles.Add(w.Parts!["role"].Key);
             if (roles.Count >= 4) break;
         }
-        Assert.Equal(3, roles.Count(k => k == "work.rule.anyrole"));   // the starting rules for any role
-        Assert.Single(roles, k => k != "work.rule.anyrole");   // the builder's, by its own words
+        Assert.Equal(2, roles.Count(k => k == "work.rule.anyrole"));   // the starting rules for any role
+        Assert.Equal(2, roles.Count(k => k != "work.rule.anyrole"));   // the builder's, by its own words
     }
 }

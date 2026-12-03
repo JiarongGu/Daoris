@@ -80,10 +80,10 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The owner's answers: yes and no; to a permission ask, yes once, then (where a rule may name it) the items of one menu, *Always…*: under each place a rule
     /// may hold for the asking role (its repository, its group where the place has one, everywhere), allowed or reviewed by each role cast at its place; then no. Its
     /// rule's pattern is the card's field, prefilled with the suggestion.</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != Call.Run ? YesNo :
+    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers) => a.ActKind != Call.Run && a.Suggestion is null ? YesNo :
     [
         new("yes", WorkWords.Say(WorkWords.ActOnce), true),
-        .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(reviewers(a.Place)).Select(role =>
+        .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(s.Act is null ? reviewers(a.Place) : []).Select(role =>
             new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role),
                 role is null ? WorkWords.Say(WorkWords.AlwaysAllow) : new Words(WorkWords.AlwaysReview, null, Said(("reviewer", Wording.Role(role)))), true,
                 Tip: RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place, scope.Scope),
@@ -134,7 +134,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : a.ActKind == Question.Say ? [WorkWords.SayExit, WorkWords.SayExit, WorkWords.SayExit] : null;
             var held = q.Held switch { "exit" => new Dictionary<string, DateTimeOffset> { ["since"] = q.Since }, "vacant" when q.VacantUntil is { } until => new Dictionary<string, DateTimeOffset> { ["until"] = until }, _ => null };   // typed times, drawn in the reader's local time
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
-                : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Call.Part => WorkWords.PublishDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
+                : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Call.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is the owner's card.
             var talking = a is { Role: not null, ToOwner: false } && q.Held is not ("exit" or "vacant") && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == Question.Say);
             Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
@@ -173,7 +173,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var answers = open && q.Held is "owner" or "exit" ? Answers(a, reviewers ?? (_ => [])) : [];
             var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, open && q.Held == "vacant" ? q.VacantUntil : a.Deadline, answers,
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject,
-                Form: a.Suggestion is { } s && answers.Count > 2 ? PatternForm(answers[1], s.Patterns) : null);   // every always reads the field, a rule a line; its first is its send
+                Form: a.Suggestion is { Act: null } s && answers.Count > 2 ? PatternForm(answers[1], s.Patterns) : null);   // every always reads the field, a rule a line; its first is its send
             return rows.Prepend(card);
         }).ToList();
 

@@ -234,7 +234,7 @@ internal static class Patterns
 
     static bool Beyond(string path) => path.StartsWith('~') || path.StartsWith('$') || path.StartsWith('%');
 
-    static bool Within(string path, string root)
+    internal static bool Within(string path, string root)
     {
         if (Beyond(path)) return false;
         var compare = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

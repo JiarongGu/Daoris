@@ -402,7 +402,7 @@ public class ViewsTests
     {
         using var home = new Home();
         await using var page = new Page(home);
-        var (one, two) = (home.NewRepo(), home.NewRepo());
+        var (one, two) = (home.NewRepo("r1"), home.NewRepo("r2"));
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Owner(page, step);
         await page.OpenShowingAsync("home", "composer/desk");
         string Open(string repo, string title) => $"stub:tool open_session {JsonSerializer.Serialize(new { repository = repo, title, brief = "look around" })}";
@@ -431,7 +431,7 @@ public class ViewsTests
     {
         using var home = new Home();
         await using var page = new Page(home);
-        var (one, two) = (home.NewRepo(), home.NewRepo());
+        var (one, two) = (home.NewRepo("r1"), home.NewRepo("r2"));
         foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Owner(page, step);
         await page.OpenShowingAsync("home", "composer/desk");
         object Set(string repo) => new { repository = repo, setting = "generated", value = "dist/**" };

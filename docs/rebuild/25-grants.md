@@ -33,10 +33,10 @@ The owner's rule: there is no owner or guest, only whether you have the permissi
 
 ## The grant to grant
 
-A rule may give a role `grant`. A caller writing or removing a rule (`SetAsync`, `RemoveAsync`, `ChangeAsync`) must hold `grant` at the rule's place, and, for a rule of a held
-act, hold that act at the rule's place too (IAM's permission boundary: only what it holds, at most as widely as it holds it, "at" meaning the rule's place lies under a place
-where it holds the act). A rule of another act (`land`, `ask.part`, `run`, `*`) is not a grant a role holds, so only root writes it; tidying those is root's until a later slice
-says what holding them is. Root's writes meet no bound. Writing `grant` itself is bounded the same way: a role holding `grant` at a place may give it at or under that place.
+A rule may give a role `grant`. A caller writing or removing a rule (`SetAsync`, `RemoveAsync`, `ChangeAsync`) must hold `grant` at the rule's place, and the write may loosen a role, for the rule's act, pattern, paths and place,
+only as far as the writer is decided itself there (D401, `28-words.md`): the role is decided before the write, after it and the writer before, and the write is refused where the role ends looser than it
+was and looser than the writer; no rule counts as an ask of the owner, a tightening always passes, and a pattern is compared by its text, on the strict side. One bound, for every act alike (a held act, `land`,
+`ask.part`, `run`, `*`): a held act is decided as any is, allow where the role holds it, deny where a rule denies it, else the owner's ask. Root's writes meet no bound. Writing `grant` itself is bounded the same way.
 
 Revocation removes the role's `grant` rule and nothing more: the rules it wrote stand, each with its `By`. Revoking those is a removal like any, by root or a holder.
 

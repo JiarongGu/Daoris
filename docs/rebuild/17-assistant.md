@@ -25,8 +25,7 @@ above). The window's words for the place say "Daoris assistant" (Daoris 助手) 
 
 The `propose_*` tools become tools that act when called, each through the owning writer with its own checks
 (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in, the set-up rows' press), and answer the agent with
-what was done or with the writer's refusal. They need no judge of their own: whether she must ask before a call is her
-harness's ask, below. The desk's proposal cards, with their yes, no and staleness, are gone.
+what was done or with the writer's refusal. The six that change configuration are decided for `configure` as her role (D401, below); a rule at the place lets one act, else the owner's card the first time (once, always, or no), and a harness ask is the ruler's, below. The desk's proposal cards, with their yes, no and staleness, are gone.
 
 | Tool | What it does |
 | --- | --- |
@@ -35,6 +34,9 @@ harness's ask, below. The desk's proposal cards, with their yes, no and stalenes
 | `sign_in` (account) | starts its agent's sign-in; the owner finishes it in the agent's own page |
 | `set_setting` (repository, setting, value), `cast` (repository, role, agent) | change the repository's set-up draft only, as the window's *set* does; nothing is written until Apply |
 | `apply_setup` (repository) | applies the plan as it reads now, under that plan's own digest, as the window's Apply does |
+| `open_session` (repository, title, brief) | asks a repository for work by the one open path, `ask.part` decided for her role at its place (D401) |
+| `read_sessions` | the sessions she opened, each running or ended with its request's reply; changes nothing |
+| `set_rule`, `remove_rule` (role, act, place, effect, paths) | the console's own `policy set` and `remove` as her actor, the gate's one bound keeping every role no looser than she is |
 
 Each tool acts as the actor of its run (her conversation's), and each waits on the door's token. Only the words of a refusal
 the tool's own checks or the writer made reach her; any other failure is "the tool failed", so no machine path or system
@@ -48,7 +50,7 @@ says (default `own`, where she does not ask; today the desk ignores the row). A 
 through the one ruler and rules of a builder's ask (D391), for the role `assistant` at the machine: a matching rule answers
 (allow, or a role reviews); with none it is the owner's question with the same once / always answers, an *always* writing
 a rule for the role. Lines owns the ruler, so it serves the ask of a role outside any line (`RoleAsk`, which a line's own
-ask uses too) and the Host hands the desk that callback. Scoping her rules by repository is the next slice.
+ask uses too) and the Host hands the desk that callback. An ask naming places inside one registered repository is ruled at that repository's place (`RoleAsk.At`, `{repo}` its root), one naming none or two at the machine.
 
 A served tool's call is allowed by the harness's door and the ruler never hears it, unless the run is in the `ask` mode
 (recorded 2026-12-02: Claude's ask mode asks about it). There the ask goes through the ruler like any other, named
@@ -58,6 +60,10 @@ Settings offers the mode of every casting row of a role that runs in one (the bu
 outside set-up), the same picker; the form that casts such a role at the machine (an agent for a role) is not built: her row
 is still written by hand until it is.
 
+## Her acts (D401, `28-words.md`)
+
+She is a role like any other; no rule or code names her. `configure` is a held act decided at the machine for `add_repository`, `add_account` and `sign_in` and at the repository's place for the other three: with no rule it is the owner's card, whose *always* writes `assistant configure <place> allow`; root's own presses never ask. `open_session` is `ask.part`, allowed by the starting rules because the seed names builders; the sessions she opens in one turn hang under one `said` of the owner's words, her reply arrives on the part request and she reads it with `read_sessions` (nothing wakes her). Her session is stable: `desk/session.json` holds its id and her agent's conversation, her actor is minted again with that `Session` at each start and the conversation is resumed.
+
 ## Behaviours (one test each)
 
 1. A tool call does its work at once and the agent hears what came of it.
@@ -66,6 +72,9 @@ is still written by hand until it is.
 4. Her harness ask is answered by a matching `assistant` rule without the owner; with none it is the owner's question,
    and an always answer writes the rule.
 5. Her row's mode is the mode her harness starts in.
+6. Her `open_session` opens at once under the starting rules, two in a turn under one `said`; under an ask rule the card's yes opens and its no does not, a deny refuses with no card.
+7. A configuring tool with no rule is the owner's card: once does it and asks again, always writes the rule for its place alone, no leaves it undone, a deny has no card.
+8. Her session id is the same after a restart and her conversation is resumed; a harness ask is decided at the repository of its paths.
 
 ## Rejected
 

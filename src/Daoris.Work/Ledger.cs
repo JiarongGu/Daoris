@@ -42,12 +42,12 @@ sealed class Ledger
         return new SaidId(id);
     }
 
-    /// <summary>A session for the said. Where <paramref name="from"/> is given it is a part that session asked, of that session's said; the same part asked again (from that
+    /// <summary>A session for the said. Where <paramref name="from"/> is given it is a part that session asked, of that session's said where the ledger holds it, else of the one the caller passes; the same part asked again (from that
     /// session, of that repository, under that title) is the one it opened.</summary>
     public async Task<SessionId> OpenAsync(SaidId? said, string repo, string title, string brief, string by, CancellationToken ct, SessionId? from = null)
     {
         using var _ = await locks.LockAsync("ledger", Wait, ct);
-        if (from is not null) said = new SaidId(Find(from).Said);
+        if (from is not null && Sessions().FirstOrDefault(s => s.Id == from.Value) is { } row) said = new SaidId(row.Said);   // the asker's said where it has a row; a caller with none (a role outside any session) brings its own
         var saids = Read().Saids;
         var found = saids.FirstOrDefault(s => s.Id == said?.Value) ?? throw WorkWords.Refuse($"nothing said as {said?.Value}", WorkWords.RefusedAsk);
         if (string.IsNullOrWhiteSpace(title)) throw WorkWords.Refuse("a session has a title", WorkWords.RefusedEmpty);

@@ -36,16 +36,22 @@ internal static class DeskWords
 /// as, and whether anything was asked. The desk reads the accounts itself.</summary>
 public sealed record Machine(IReadOnlyList<string> Repositories, IReadOnlyList<string> NotSetUp, IReadOnlyList<string> Uncast, bool Asked);
 
-/// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints its actor; `Tools` are the tools it is served, each
+/// <summary>What a turn of hers is, as her tools are handed it: the owner's words that began it, who said them, and the agent that answers it.</summary>
+public sealed record DeskTurn(string Words, Actor By, string Agent);
+
+/// <summary>Her session and her agent's conversation, kept in her folder (`session.json`): the id is hers across restarts, the conversation resumed while the same agent is cast.</summary>
+sealed record DeskSession(string Id, string? Agent, string? Conversation);
+
+/// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints its actor; `Tools` are the tools it is served for a turn, each
 /// doing what it says when called and answering in text; `Cast` is the `assistant` role's row, null where nobody is cast, and then the first ready account answers;
 /// `Permit` answers a permission ask of its harness for the actor that asked (denied where none is given).</summary>
-public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, IReadOnlyList<Tool>> Tools, Func<Machine> Machine, Func<Seat?>? Cast = null,
+public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, DeskTurn, IReadOnlyList<Tool>> Tools, Func<Machine> Machine, Func<Seat?>? Cast = null,
     Func<PermissionAsk, Actor, Seat, CancellationToken, Task<PermissionVerdict>>? Permit = null);
 
 /// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): the owner's conversation with one agent cast as the `assistant` role at
-/// the machine. The conversation is an `Agent` actor of that role, started by the owner, minted when it begins; the tools it is served act when called, and its harness runs
+/// the machine. The conversation is an `Agent` actor of that role, started by the owner, minted at each start in her one stable session (`session.json` in her folder keeps its id and her agent's conversation, which a restart resumes); the tools it is served act when called, and its harness runs
 /// in the mode its row says (`own` where none), its permission asks answered by the one ruler the host hands it. It also judges *Get started* (`start/1` to `start/5`: an
-/// account signed in, a repository, set up, its builder cast, an ask), the floor that needs no model. Each turn says which tier ran. The conversation lives in this process.</summary>
+/// account signed in, a repository, set up, its builder cast, an ask), the floor that needs no model. Each turn says which tier ran. Her story rows live in this process.</summary>
 public sealed class Desk : IRowSource, IDisposable
 {
     public const string Composer = "composer/desk", RowKind = "desk", StartKind = "start", Role = "assistant";
@@ -62,7 +68,9 @@ public sealed class Desk : IRowSource, IDisposable
     readonly CancellationTokenSource life = new();
     readonly DateTimeOffset begun;
     Seat? seat;
-    Actor? speaker;   // the conversation's actor, minted when it begins
+    Actor? speaker;   // the conversation's actor, minted when it begins and again after a restart
+    DeskSession? kept;   // her session as `session.json` holds it, read at her first turn
+    readonly FileStore store;
     string? conversation, tier;   // the tier the turn running now ran, once the agent reports it
     bool turning;
     IReadOnlyList<Row> started;   // the steps as last read: read again on a refresh, never on each word the agent says
@@ -71,6 +79,7 @@ public sealed class Desk : IRowSource, IDisposable
     public Desk(Accounts accounts, IAgents agents, IClock clock, DeskOptions options)
     {
         (this.accounts, this.agents, this.clock, o) = (accounts, agents, clock, options);
+        store = new FileStore(o.Folder);
         begun = clock.Now;
         started = [.. Started()];
         feed = new(begun.ToUnixTimeMilliseconds(), Rows);
@@ -108,13 +117,15 @@ public sealed class Desk : IRowSource, IDisposable
         if (turning) return Refuse(DeskWords.RefusedBusy);
         var who = Choose();   // the row is read at each turn: a change to it applies from this one
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
-        if (seat is { } before && before.Agent != who.Agent) (conversation, speaker) = (null, null);   // another agent starts a conversation of its own
-        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, new ActorScope(Role: Role, Agent: who.Agent));
+        kept ??= store.Read<DeskSession>("session") ?? new DeskSession("s-" + Guid.NewGuid().ToString("N")[..8], null, null);
+        if (kept.Agent != who.Agent) { (conversation, speaker) = (null, null); Keep(kept with { Agent = who.Agent, Conversation = null }); }   // another agent starts a conversation of its own, in the same session
+        else conversation ??= kept.Conversation;
+        var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, new ActorScope(Role: Role, Session: kept.Id, Agent: who.Agent));
         (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidOwner, Text.Written(words), null, "owner"));
         var prompt = (conversation is null ? Brief() + "\n\n" : "") + Prompt(PlaceOf(press.Payload), words);
         feed.Refresh();
-        _ = Task.Run(() => TurnAsync(who, actor, prompt));
+        _ = Task.Run(() => TurnAsync(who, actor, prompt, new DeskTurn(words, by, who.Agent)));
         return Now(Composer);
     }
 
@@ -130,7 +141,9 @@ public sealed class Desk : IRowSource, IDisposable
     static string Prompt(string? place, string words) => place is null ? words : $"(The owner's window is showing the place \"{place}\".)\n{words}";
 
     /// <summary>One turn of the desk's agent: its words as they come, each message a row with the agent and the tier that ran; a turn that fails says so.</summary>
-    async Task TurnAsync(Seat who, Actor actor, string prompt)
+    void Keep(DeskSession now) => store.Write("session", kept = now);
+
+    async Task TurnAsync(Seat who, Actor actor, string prompt, DeskTurn told)
     {
         Ended? end = null;
         using var turn = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // an ask still waiting when the turn or the host ends is withdrawn
@@ -138,8 +151,12 @@ public sealed class Desk : IRowSource, IDisposable
         {
             var resume = conversation;
             var run = await agents.StartAsync(new StartRequest(new AgentId(who.Agent), resume is null && who.Account != "any" ? new AccountId(who.Account) : null, Directory.CreateDirectory(o.Folder).FullName, prompt,
-                resume is null ? who.Model : null, resume is null ? who.Effort : null, resume, o.Tools(actor), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
-            lock (gate) (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
+                resume is null ? who.Model : null, resume is null ? who.Effort : null, resume, o.Tools(actor, told), (ask, ct) => PermitAsync(ask, actor, who, ct, turn.Token), Modes.Of(who.Mode)), life.Token);
+            lock (gate)
+            {
+                (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resume);
+                if (conversation != kept!.Conversation) Keep(kept with { Conversation = conversation });
+            }
             int? at = null;
             var message = new StringBuilder();
             try
@@ -212,7 +229,8 @@ public sealed class Desk : IRowSource, IDisposable
         return "You are the Daoris assistant, which runs AI coding agents for its owner on this machine. You help the owner add repositories and accounts, set a "
             + "repository up and change its settings by calling your tools: each does what it says at once, and answers with what was done or why it was refused. Do only "
             + "what they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
-            + "Work on a repository's files is a session opened there, which you cannot ask for yet: tell the owner to pick the repository in the composer on Home. "
+            + "Work on a repository's files is a session opened there: call open_session with the repository, a title and a brief (what is wanted and the context it needs); it answers at once, and how the session ended you read later with read_sessions, for nothing wakes you. "
+            + "Changing configuration asks the owner the first time: where it is refused, say so and do not try again. You may tidy rules with set_rule and remove_rule, never leaving a role looser than you are yourself. "
             + "The first account is added in the Studio's form, never by you. Answer briefly, in the owner's language.\n"
             + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Name} ({a.Agent.Value}, {a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";

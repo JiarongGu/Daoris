@@ -75,7 +75,7 @@ the starting rules and that write; the grown answers are given again. The rules'
 
 ## Starting rules
 
-`* * machine allow`; `* ask.part machine ask(supervisor)`; `* land machine ask(owner)` for `daoris.json` and `daoris.lock`;
+`* * machine allow`; `builder ask.part machine ask(supervisor)` (any other role's parts are allowed: the seed names the role it was written for, D401); `* land machine ask(owner)` for `daoris.json` and `daoris.lock`;
 the builder's sixteen `run` allows.
 
 ## What the gate decides

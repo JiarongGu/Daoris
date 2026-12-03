@@ -271,22 +271,27 @@ static class Acp
         }
         if (text.Contains("stub:tool "))
         {
-            // `stub:tool <name> <json arguments>` on a line: the way a real adapter serves its model an `acp` server's tool (recorded in 11-actors.md):
-            // `server/discover`, `tools/list`, then `tools/call`, each an `mcp/message` request to the client. It says what the call came to.
-            var cue = text[(text.IndexOf("stub:tool ", StringComparison.Ordinal) + "stub:tool ".Length)..].Split((char)10)[0].TrimEnd((char)13);
-            var cut = cue.IndexOf(' ');
-            if (accessMode is "default" && Ask("", "other", "mcp__daoris__" + cue[..cut], JsonNode.Parse(cue[(cut + 1)..]), served: true) == "no")   // Claude's ask mode asks about a served tool as about any
+            // `stub:tool <name> <json arguments>` on a line, one call a line in order: the way a real adapter serves its model an `acp` server's tool (recorded in 11-actors.md):
+            // `server/discover`, `tools/list`, then `tools/call`, each an `mcp/message` request to the client. It says what each call came to.
+            var said = new List<string>();
+            foreach (var line in text.Split((char)10).Where(l => l.Contains("stub:tool ")))
             {
-                Update("agent_message_chunk", "the call was refused");
-                return Stop("end_turn");
+                var cue = line[(line.IndexOf("stub:tool ", StringComparison.Ordinal) + "stub:tool ".Length)..].TrimEnd((char)13);
+                var cut = cue.IndexOf(' ');
+                if (accessMode is "default" && Ask("", "other", "mcp__daoris__" + cue[..cut], JsonNode.Parse(cue[(cut + 1)..]), served: true) == "no")   // Claude's ask mode asks about a served tool as about any
+                {
+                    Update("agent_message_chunk", "the call was refused");
+                    return Stop("end_turn");
+                }
+                var called = Mcp("server/discover", null);
+                var listed = Mcp("tools/list", null);
+                var back = Mcp("tools/call", new JsonObject { ["name"] = cue[..cut], ["arguments"] = JsonNode.Parse(cue[(cut + 1)..]) });
+                var tools = string.Join(",", (listed?["result"]?["tools"] as JsonArray ?? []).Select(t => t!["name"]!.GetValue<string>()));
+                var answer = back?["error"] is JsonObject e ? "error " + e["message"]
+                    : (back?["result"]?["isError"]?.GetValue<bool>() == true ? "failed " : "") + back?["result"]?["content"]?[0]?["text"]?.GetValue<string>();
+                said.Add($"tools [{tools}] discover {(called?["result"]?["supportedVersions"] is null ? "bad" : "ok")}: {answer}");
             }
-            var called = Mcp("server/discover", null);
-            var listed = Mcp("tools/list", null);
-            var back = Mcp("tools/call", new JsonObject { ["name"] = cue[..cut], ["arguments"] = JsonNode.Parse(cue[(cut + 1)..]) });
-            var tools = string.Join(",", (listed?["result"]?["tools"] as JsonArray ?? []).Select(t => t!["name"]!.GetValue<string>()));
-            var answer = back?["error"] is JsonObject e ? "error " + e["message"]
-                : (back?["result"]?["isError"]?.GetValue<bool>() == true ? "failed " : "") + back?["result"]?["content"]?[0]?["text"]?.GetValue<string>();
-            Update("agent_message_chunk", $"tools [{tools}] discover {(called?["result"]?["supportedVersions"] is null ? "bad" : "ok")}: {answer}");
+            Update("agent_message_chunk", string.Join(" | ", said));
             return Stop("end_turn");
         }
         if (text.Contains("stub:echo"))   // says the whole prompt it was given

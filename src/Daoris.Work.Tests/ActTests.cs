@@ -58,7 +58,7 @@ public class ActTests
         await Press(work, await Card(work), "no");
         var refused = await again.WaitAsync(Guard);
         Assert.Equal((Outcome.Refused, true), (refused.Outcome, refused.Answered is not null));
-        Assert.Empty(work.Access.Standing().Rules.Where(r => r.Act == Acts.Configure));
+        Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Act == Acts.Configure);
         Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("machine/r"), work.Actors.Owner, Ct)).Outcome);   // root's own presses never ask
     }
 

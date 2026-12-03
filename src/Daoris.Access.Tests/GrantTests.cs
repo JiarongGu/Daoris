@@ -60,7 +60,7 @@ public sealed class GrantTests : IDisposable
         await gate.SetAsync(Give("helper", Acts.Grant, Repo), by, Ct);   // grant itself, at no wider a place
         Assert.True(gate.Holds(Role("helper"), Acts.Configure, Repo));
         foreach (var beyond in new[] { Give("helper", Acts.Answer, Repo), Give("helper", Acts.Configure), Give("helper", Acts.Configure, "machine/other"), Give("helper", Acts.Grant) })
-            Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(beyond, by, Ct))).Reason);
+            Assert.Contains((await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(beyond, by, Ct))).Reason, new[] { Refusal.Permission, Refusal.Wider });   // no grant there, or looser than it is allowed itself
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("*", "*", null, "machine", null, by, Ct))).Reason);   // a removal is bounded as a write is
         Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("helper", Acts.Configure, Repo), Role("reviewer"), Ct))).Reason);   // no grant at all
         await gate.SetAsync(Give("helper", Acts.Answer), s.Owner, Ct);   // root's: wider, and of an act it did not give itself
@@ -126,8 +126,8 @@ public sealed class GrantTests : IDisposable
         await gate.SetAsync(Give("assistant", Acts.Configure), s.Owner, Ct);
         await gate.SetAsync(Give("assistant", Acts.Configure, Ws, Effect.Deny), s.Owner, Ct);
         var by = Role("assistant");
-        Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("assistant", Acts.Configure, Ws), by, Ct))).Reason);   // the same key as the deny
-        Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("assistant", Acts.Configure, null, Ws, null, by, Ct))).Reason);
+        Assert.Equal(Refusal.Wider, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("assistant", Acts.Configure, Ws), by, Ct))).Reason);   // the same key as the deny
+        Assert.Equal(Refusal.Wider, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("assistant", Acts.Configure, null, Ws, null, by, Ct))).Reason);
         Assert.Equal(Effect.Deny, gate.Standing().Rules.Single(r => r.Place == Ws).Effect);
         Assert.Throws<ArgumentException>(() => s.Actors.Mint(ActorKind.Owner, null, new ActorScope()));
     }
