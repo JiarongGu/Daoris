@@ -175,8 +175,7 @@ public class PermissionTests
 
         var covered = ask(new PermissionAsk("Bash", """{"command":"git status && npm test"}"""));   // one part a rule asks a role for, one nothing matches: root
         var card = await QuestionAbout(world, "git status");
-        Assert.Equal(["yes", "no"], card.Acts.Select(a => a.Verb));
-        Assert.Equal(("work.permission.beneath", "git *"), (card.Detail!.Words!.Key, card.Detail.Words.Args!["pattern"]));
+        Assert.DoesNotContain(card.Acts.Select(a => a.Verb), v => v is "session" or "for-60" or "for-1440" or "always-machine");   // no allow would change the decision; a review by a cast role still would
         Assert.Equal("work.refused.verb", (await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine", null, card.Version, world.Actors.Root), World.Bound)).Refusal!.Key);
         await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
         await covered;

@@ -87,6 +87,9 @@ public sealed class Gate : IPermits
 
     static DateTimeOffset Ends(Rule rule) => rule.Until ?? DateTimeOffset.MaxValue;
 
+    /// <summary>Whether `made` may take the place of `old`, a rule of its key: a rule that ends replaces only an allow that ends the same way (a session's or a time's), never an always, an ask or a deny, which would lapse with it.</summary>
+    static bool Replaces(Rule made, Rule old) => made is { Until: null, Session: null } || old.Effect == Effect.Allow && (made.Until is null) == (old.Until is null);
+
     /// <summary>A held act, decided as any is: a rule of the role (or `*`) at a place covering this one that denies it denies it (a deny of `*` too), one that allows it allows it, else root is asked.</summary>
     static Decision Held(string? role, string act, string place, IReadOnlyList<Rule> rules)
     {
@@ -105,7 +108,8 @@ public sealed class Gate : IPermits
         bool Unrestricted(string act, IReadOnlyList<Rule> held) => Seated(by) || Clear(by.Role, act, rule.Place, held);   // the seat's actor by its attribute; a role where it holds the act and no rule of its role or `*` is stricter there or below
         if (!granted && !Unrestricted(Acts.Grant, rules)) return Refusal.Permission;   // what was written stands after its `grant` goes: every rule in force counts
         if (Tightens(old, made)) return null;
-        return Unrestricted(rule.Act, [.. rules.Where(s => Ends(s) >= Ends(rule))]) ? null : Refusal.Wider;   // a hold hands on only what ends no later than it does
+        var ends = old is { Effect: not Effect.Allow } ? DateTimeOffset.MaxValue : Ends(rule);   // taking the place of an ask or a deny, or removing one, is endless
+        return Unrestricted(rule.Act, [.. rules.Where(s => Ends(s) >= ends)]) ? null : Refusal.Wider;   // a hold hands on only what ends no later than it does
     }
 
     static bool Tightens(Rule? old, Rule? made) =>
@@ -179,7 +183,7 @@ public sealed class Gate : IPermits
         if (!run && !held && !Kinds.Contains(call.Act)) return new(Effect.Ask, Root, null, Decision.Unknown);
         var rules = Readable() is { } file ? Alive(RulesOf(file), call.Session, clock.Now, ended) : null;
         if (rules is null) return new(Effect.Ask, Root, null, Decision.Unreadable);
-        if (extra is not null) rules = [.. rules.Where(s => extra.All(c => Key(c) != Key(s))), .. extra];
+        if (extra is not null) rules = [.. rules.Where(s => extra.All(c => Key(c) != Key(s) || !Replaces(c, s))), .. extra.Where(c => rules.All(s => Key(s) != Key(c) || Replaces(c, s)))];   // a candidate that ends adds beside a rule it may not replace: it is dropped, and that rule decides
         if (held) return Held(call.Role, call.Act, call.Place, rules);
         var here = rules.Where(s => (s.Act == Call.Run) == run && (s.Role == Star || s.Role == call.Role) && Under(call.Place, s.Place)).ToList();
         if (!run) return Decided(here.Where(s => s.Act == Star || s.Act == call.Act).Where(s => Fits(s, call.Paths)).MaxBy(Rank));
@@ -275,6 +279,7 @@ public sealed class Gate : IPermits
             var all = every.Except(dead).ToList();
             var stored = old is null ? null : all.FirstOrDefault(s => Key(s) == Key(old)) ?? throw new AccessRefusedException(Refusal.Gone, "the rule is gone");
             var made = make(stored) is { } wanted ? Admitted(wanted) : null;
+            if (made is not null && all.FirstOrDefault(s => Key(s) == Key(made)) is { } same && !Replaces(made, same)) throw new AccessRefusedException(Refusal.Row, "a rule that ends never takes the place of one that does not");
             var rest = all.Where(s => (stored is null || Key(s) != Key(stored)) && (made is null || Key(s) != Key(made))).ToList();
             var changes = new List<(Rule? Was, Rule? Now)>();
             if (stored is not null) changes.Add((stored, made is not null && Key(made) == Key(stored) ? made : null));

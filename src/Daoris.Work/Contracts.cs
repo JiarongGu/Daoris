@@ -65,6 +65,8 @@ public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns, str
 {
     public const int Most = 5;
     public Daoris.Access.Rule? Beneath { get; init; }
+    /// <summary>The answers that would change nothing, each tried as it would be written (`session@<place>`, `for@<place>`, `always@<place>[:<role>]`): the card leaves them out, and where none is left names <c>Beneath</c>.</summary>
+    public IReadOnlyList<string>? Hidden { get; init; }
 }
 
 /// <summary>What the unit says when it will not act: the reason as words for a row, English for the caller.</summary>

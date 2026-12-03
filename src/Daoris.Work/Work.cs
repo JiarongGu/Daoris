@@ -43,6 +43,7 @@ public sealed class Work : IWork, IDisposable
         self = actors.Mint(ActorKind.Job, null, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
         questions = new Questions(options.Home, clock, actors, Bus, self, policy);
+        EndClosedSessions();   // a session rule whose session is not open in the ledger (a kill between an exit and its removal) goes now
         questions.Reconcile();   // an answer a kill cut off from its request's end is ended now
         panel = new Panel(this, questions.Casting, clock);
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers, id => OpenSession(id) is not null), PressQuestion);
@@ -218,8 +219,9 @@ public sealed class Work : IWork, IDisposable
     public async Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct)
     {
         await Changed(() => ledger.ExitAsync(session, landed, reason, by.Id, ct));   // the same exit again is no change: a kill before the request ended is mended by its retry
-        await policy.EndAsync(session.Value);   // its grants end with it, again on a repeated exit: a kill between the two is mended
-        Replied(session);   // a part's asker is told how it ended
+        Replied(session);   // a part's asker is told how it ended, before anything that can fail
+        try { await policy.EndAsync(session.Value); }   // its grants end with it; a lock that times out leaves them for the sweep at the next start
+        catch (Exception e) when (e is IOException or TimeoutException) { }
     }
 
     /// <summary>A question reaches root only for an act the judge classes root, or a permission ask the ruler gives them (Lines asks it so); the flag alone is never enough.</summary>
@@ -355,6 +357,12 @@ public sealed class Work : IWork, IDisposable
                     : [.. (lines.Length > 0 ? lines : s.Patterns).Select(Policy.Checked)
                     .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, grant.Role is null ? Effect.Allow : Effect.Ask, grant.Role, clock.Now, by.Id, Until: until, Session: session))];
             }
+            if (grant is { Scope: null })   // a grant that ends adds beside what stands: an always already there is enough, a restriction would outlast it
+            {
+                var standing = policy.Standing().Rules;
+                if (rules.Any(r => standing.FirstOrDefault(x => Gate.Key(x) == Gate.Key(r)) is { Effect: not Effect.Allow })) return WorkWords.Say(WorkWords.RefusedVerb);
+                rules = [.. rules.Where(r => standing.FirstOrDefault(x => Gate.Key(x) == Gate.Key(r)) is not { Until: null, Session: null })];
+            }
             foreach (var rule in rules)   // before the answer stands, so a yes is never given half
                 if (policy.WhyNot(by, rule) is { } why) return why == Refusal.Wider ? WorkWords.WiderWords(rule.Role) : WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));
             var outcome = press.Verb != "no" ? Outcome.Pass : Outcome.Refused;   // a no on a check is red where Work answers it, from any channel
@@ -364,6 +372,13 @@ public sealed class Work : IWork, IDisposable
             return null;
         }
         catch (WorkRefusedException e) { return e.Reason; }
+    }
+
+    void EndClosedSessions()
+    {
+        var open = ledger.Sessions().Where(s => !s.Exited).Select(s => s.Id).ToHashSet();
+        try { foreach (var session in policy.Standing().Rules.Select(r => r.Session).OfType<string>().Where(id => !open.Contains(id)).Distinct()) policy.EndAsync(session).GetAwaiter().GetResult(); }
+        catch (Exception e) when (e is IOException or TimeoutException) { }   // the next start sweeps again
     }
 
     /// <summary>The session of an actor, where the ledger holds it open: the one a grant for this session is keyed to (an asker whose session never ends has none).</summary>

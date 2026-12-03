@@ -77,22 +77,29 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The payload key of the pattern a root's "always" keeps, and of a rule's edit in Settings.</summary>
     internal const string PatternField = "pattern";
 
-    /// <summary>Root's answers: yes and no; to a permission ask, yes once, then (where a rule may name it, and a stricter rule would not still decide) the lifetimes, each a rule for the asking role at the ask's own place: for the asking session (only where
-    /// the ledger holds it open: <paramref name="session"/>), for each time of <see cref="Policy.Lifetimes"/>; then the items of one menu, *Always…*: under each place a rule may hold for the asking role (its repository, its group where the place has
-    /// one, everywhere), allowed or reviewed by each role cast at its place (allowed alone for a held act); then no. Where a stricter rule still decides, once and no alone. Its rule's pattern is the card's field, prefilled with the suggestion.</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, Func<string?, IReadOnlyList<string>> reviewers, bool session) => a.ActKind != Call.Run && a.Suggestion is null || a.Suggestion?.Beneath is not null ? [new("yes", WorkWords.Say(WorkWords.ActOnce), true), YesNo[1]] :
-    [
-        new("yes", WorkWords.Say(WorkWords.ActOnce), true),
-        .. a.Suggestion is not { } s ? [] : Policy.Scopes(Casting.Normalize(a.Place)) is var scopes ? (session ? [(Policy.Session, WorkWords.Say(WorkWords.ActSession))] : new List<(string, Words)>())
-            .Concat(Policy.Lifetimes.Select(m => (Policy.For + m, WorkWords.Say(WorkWords.ActFor + m))))
-            .Select(l => new Kernel.Rows.Act(l.Item1, l.Item2, true, Tip: RuleWords(Policy.Allow, s.Role, scopes[0].Place, scopes[0].Scope))) : [],
-        .. a.Suggestion is not { } s2 ? [] : Policy.Scopes(Casting.Normalize(a.Place)).SelectMany(scope => new string?[] { null }.Concat(s2.Act is null ? reviewers(a.Place) : []).Select(role =>
+    /// <summary>Root's answers: yes and no; to a permission ask, yes once, then the <paramref name="granted"/> answers (<see cref="Grants"/>), then no. A card with none left offers once and no alone.</summary>
+    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, IReadOnlyList<Kernel.Rows.Act> granted) => a.ActKind != Call.Run && a.Suggestion is null ? YesNo :
+        [new("yes", WorkWords.Say(WorkWords.ActOnce), true), .. granted, YesNo[1]];
+
+    /// <summary>The answers that write a rule, each a rule for the asking role: for the asking session (only where the ledger holds it open: <paramref name="session"/>) and each time of <see cref="Policy.Lifetimes"/> at the ask's own place; then the items of one menu,
+    /// *Always…*: under each place a rule may hold for the asking role (its repository, its group where the place has one, everywhere), allowed or reviewed by each role cast at its place (allowed alone for a held act). An answer the suggestion lists as hidden (it would change nothing) is left out.</summary>
+    static IReadOnlyList<Kernel.Rows.Act> Grants(Question a, Func<string?, IReadOnlyList<string>> reviewers, bool session)
+    {
+        if (a.Suggestion is not { } s) return [];
+        var scopes = Policy.Scopes(Casting.Normalize(a.Place));
+        bool Shown(string key) => s.Hidden?.Contains(key) != true;
+        var own = scopes[0];
+        var lifetimes = (session ? [(Policy.Session, "session", WorkWords.Say(WorkWords.ActSession))] : new List<(string, string, Words)>())
+            .Concat(Policy.Lifetimes.Select(m => (Policy.For + m, "for", WorkWords.Say(WorkWords.ActFor + m))))
+            .Where(l => Shown($"{l.Item2}@{own.Place}"))
+            .Select(l => new Kernel.Rows.Act(l.Item1, l.Item3, true, Tip: RuleWords(Policy.Allow, s.Role, own.Place, own.Scope)));
+        var always = scopes.SelectMany(scope => new string?[] { null }.Concat(s.Act is null ? reviewers(a.Place) : []).Where(role => Shown($"always@{scope.Place}" + (role is null ? "" : ":" + role))).Select(role =>
             new Kernel.Rows.Act(Policy.Always + scope.Scope + (role is null ? "" : ":" + role),
                 role is null ? WorkWords.Say(WorkWords.AlwaysAllow) : new Words(WorkWords.AlwaysReview, null, Said(("reviewer", Wording.Role(role)))), true,
-                Tip: RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s2.Role, scope.Place, scope.Scope),
-                Menu: WorkWords.Say(WorkWords.Always), Group: ScopeWords(WorkWords.AlwaysIn, scope.Place, scope.Scope)))),
-        YesNo[1],
-    ];
+                Tip: RuleWords(role is null ? Policy.Allow : Policy.Reviewed + role, s.Role, scope.Place, scope.Scope),
+                Menu: WorkWords.Say(WorkWords.Always), Group: ScopeWords(WorkWords.AlwaysIn, scope.Place, scope.Scope))));
+        return [.. lifetimes, .. always];
+    }
 
     /// <summary>A card whose grants a stricter rule would leave without effect: its asker and the rule that still decides, in Settings' own words.</summary>
     static Words Beneath(Rule stricter, Dictionary<string, Words> asker)
@@ -145,13 +152,14 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var held = q.Held switch { "exit" => new Dictionary<string, DateTimeOffset> { ["since"] = q.Since }, "vacant" when q.VacantUntil is { } until => new Dictionary<string, DateTimeOffset> { ["until"] = until }, _ => null };   // typed times, drawn in the reader's local time
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
                 : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Call.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
+            var granted = Grants(a, reviewers ?? (_ => []), sessionOpen?.Invoke(a.AskerActor) == true);   // what a card may offer to write a rule, each answer only where it changes the decision
             var lapsed = kinded && a.Ended is not null && does is WorkWords.PermissionDetail or WorkWords.PermissionDetailBare or WorkWords.ConfigureDetail;   // an earlier grant ended: the detail begins by saying so
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is root's card.
             var talking = a is { Role: not null, ToRoot: false } && q.Held is not ("exit" or "vacant") && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == Question.Say);
             Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
                 : q.Withdrawn ? Text.Of(WorkWords.WithdrawnDetail)
                 : decided is null && q.Held is "exit" or "vacant" ? new Text(new Words(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, null, null, held), null)
-                : a.Suggestion?.Beneath is { } stricter ? new Text(Beneath(stricter, asker), null)
+                : a.Suggestion?.Beneath is { } stricter && granted.Count == 0 ? new Text(Beneath(stricter, asker), null)
                 : new Text(new Words(kinded ? does + (lapsed ? ".ended" : "") : WorkWords.QuestionDetail, decided is null && does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker,
                     decided is not null ? held : lapsed ? new Dictionary<string, DateTimeOffset> { ["until"] = a.Ended!.Value } : null), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
@@ -183,7 +191,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var title = talking && !kinded ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null)   // a say's talk keeps its kind's title
                 : a is { ActKind: IReviews.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
-            var answers = open && q.Held is "root" or "exit" ? Answers(a, reviewers ?? (_ => []), sessionOpen?.Invoke(a.AskerActor) == true) : [];
+            var answers = open && q.Held is "root" or "exit" ? Answers(a, granted) : [];
             var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, open && q.Held == "vacant" ? q.VacantUntil : a.Deadline, answers,
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject,
                 Form: a.Suggestion is { Act: null, Beneath: null } s && answers.FirstOrDefault(x => x.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)) is { } send ? PatternForm(send, s.Patterns) : null);   // every grant reads the field, a rule a line; the first always is its send

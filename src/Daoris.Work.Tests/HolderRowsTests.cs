@@ -140,7 +140,7 @@ public class HolderRowsTests
         Assert.DoesNotContain("session", Card(asked)[0].Acts.Select(a => a.Verb));
         Assert.Equal(["yes", "session", "for-60", "for-1440"], Card(asked, id => id == "builder")[0].Acts.Select(a => a.Verb).Take(4));
         var stricter = new Rule("builder", Call.Run, "rm *", "machine", null, Effect.Ask, "supervisor", default, "seed");
-        var beneath = Card(asked with { Suggestion = new Suggestion("builder", ["rm -rf build"]) { Beneath = stricter } }, _ => true)[0];
+        var beneath = Card(asked with { Suggestion = new Suggestion("builder", ["rm -rf build"]) { Beneath = stricter, Hidden = ["session@machine/ws/repo", "for@machine/ws/repo", "always@machine/ws/repo", "always@machine/ws", "always@machine"] } }, _ => true)[0];
         Assert.Equal(["yes", "no"], beneath.Acts.Select(a => a.Verb));
         Assert.Null(beneath.Form);
         var words = beneath.Detail!.Words!;
