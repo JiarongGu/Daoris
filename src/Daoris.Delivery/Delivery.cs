@@ -204,13 +204,14 @@ public sealed partial class Delivery : IDelivery, IDisposable
                 try
                 {
                     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, stop.Token);
-                    await ProveAsync(id, linked.Token);
-                    state = Fold(id);
-                    step = Step.Land;
-                    if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land)
+                    if (options.Answerers.Reviewer(new RepoId(state.Taken.Repo), state.Taken.Line, state.Paths, once: $"{id}/{state.Candidate.Commit}") == IAnswerers.Denied)   // decided once per candidate and rule, where it is first acted on
+                        Append(id, new Stopped("a rule denies landing these paths"));
+                    else
                     {
-                        if (options.Answerers.Reviewer(new RepoId(state.Taken.Repo), state.Taken.Line, state.Paths, record: true) == IAnswerers.Denied) Append(id, new Stopped("a rule denies landing these paths"));   // decided once, here, where it is acted on
-                        else await LandAsync(id, state, linked.Token);
+                        await ProveAsync(id, linked.Token);
+                        state = Fold(id);
+                        step = Step.Land;
+                        if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, linked.Token);
                     }
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { }   // stopped: Return follows

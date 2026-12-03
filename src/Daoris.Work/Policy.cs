@@ -37,7 +37,7 @@ static class Policy
     /// <summary>The gate's refusal of a write, in this unit's words.</summary>
     internal static WorkRefusedException Refused(AccessRefusedException e) => WorkWords.Refuse(e.Message, e.Reason switch
     {
-        Refusal.Channel => WorkWords.RefusedChannel, Refusal.Paths => WorkWords.RefusedPaths, Refusal.Field => WorkWords.RefusedField, Refusal.Unreadable => WorkWords.Unreadable, Refusal.Gone => WorkWords.RefusedNoStatement, _ => WorkWords.RefusedStatement,
+        Refusal.Channel => WorkWords.RefusedChannel, Refusal.Paths => WorkWords.RefusedPaths, Refusal.Field => WorkWords.RefusedField, Refusal.Unreadable => WorkWords.Unreadable, Refusal.Gone => WorkWords.RefusedNoRule, _ => WorkWords.RefusedRule,
     });
 
     /// <summary>A write to the gate, its refusal said in this unit's words.</summary>

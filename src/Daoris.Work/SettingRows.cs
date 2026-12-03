@@ -90,10 +90,12 @@ sealed class SettingRows
     IEnumerable<Row> PolicyRows(string kind, IReadOnlyList<Rule> statements)
     {
         var decision = policy.Explain(Call.Of(kind, Machine, "settings"));
+        foreach (var role in statements.Where(s => s.Role != "*" && s.Act != Call.Run).Select(s => s.Role).Distinct())   // the strictest any role meets: a rule of one role is no "none"
+            if (policy.Explain(Call.Of(kind, Machine, "settings", role)) is var d && Gate.Strictness(d.Effect, d.Resolver) > Gate.Strictness(decision.Effect, decision.Resolver)) decision = d;
         var title = Text.Of($"work.kind.{kind}");
         var source = decision.Rule is { } by
-            ? new Text(new Words(WorkWords.PolicySource, new Dictionary<string, string> { ["kind"] = kind },
-                new Dictionary<string, Words> { ["action"] = new($"work.kind.{by.Act}"), ["place"] = Wording.Place(by.Place) }), null)
+            ? new Text(new Words(by.Role == "*" ? WorkWords.PolicySource : WorkWords.PolicySource + ".role", new Dictionary<string, string> { ["kind"] = kind },
+                new Dictionary<string, Words> { ["action"] = new($"work.kind.{by.Act}"), ["place"] = Wording.Place(by.Place), ["role"] = Wording.Role(by.Role) }), null)
             : Text.Of(WorkWords.PolicySourceNone, new Dictionary<string, string> { ["kind"] = kind });
         var (id, value, options) = ($"policy/{kind}", Value(decision.Effect, decision.Resolver), Offered());
         if (!options.Contains(value)) options.Add(value);   // what holds now (a role the policy names by hand) stays a choice
@@ -143,7 +145,7 @@ sealed class SettingRows
     /// <summary>A Daoris act's statement in words: the act (any, for `daoris:*`), the files it names, its place and its effect.</summary>
     static Words DaorisWords(Rule s, string current)
     {
-        var parts = new Dictionary<string, Words> { ["kind"] = new($"work.kind.{s.Act}"), ["scope"] = WorkRows.ScopeWords(WorkWords.RuleScope, s.Place, null), ["answer"] = WorkRows.AnswerWords(current) };
+        var parts = new Dictionary<string, Words> { ["role"] = s.Role == "*" ? new Words(WorkWords.RuleAnyRole) : Wording.Role(s.Role), ["kind"] = new($"work.kind.{s.Act}"), ["scope"] = WorkRows.ScopeWords(WorkWords.RuleScope, s.Place, null), ["answer"] = WorkRows.AnswerWords(current) };
         return new(s.Paths is { Count: > 0 } files ? WorkWords.RuleOfPaths : WorkWords.RuleOf, s.Paths is null ? null : new Dictionary<string, string> { ["paths"] = string.Join(", ", s.Paths) }, parts);
     }
 

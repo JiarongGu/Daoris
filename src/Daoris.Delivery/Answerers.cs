@@ -9,5 +9,5 @@ public sealed class NobodyAnswers : IAnswerers
     public Task<string?> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null) => Task.FromResult<string?>(null);
     public Task<HolderAnswer> AnsweredAsync(string question, CancellationToken ct) => throw new InvalidOperationException("nobody was asked");
     public Task TakeAsync(RunId run, string question, CancellationToken ct) => Task.CompletedTask;
-    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, bool record = false) => null;
+    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null) => null;
 }

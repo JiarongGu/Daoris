@@ -40,7 +40,7 @@ production. Builders read this note and `06-work-harvest.md`.
   the registered repository of each piece (its last message: `YES` and one JSON array of repo, title, brief); the question's answered
   fact publishes a quest for each, carrying the ask's requirements, and the composition starts their lines outside the bus's handler, for the host's life; then the answer is taken by the actor that asked
   (the routing it reads is the question's own field, never the words its holder is told). A piece for a repository the owner did not name is the act
-  `quest.publish` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names as a question of
+  `ask.quest` of the holder that routed it: published with the rest where the policy passes it, else put to the party it names as a question of
   its own (its deadline a day past the casting's vacancy, so one nobody holds reaches the owner in time), whose yes publishes it. A repository that
   has a quest of the ask is published to no more by the intake's answer, nor a piece of a title it has there by the piece's own, and a piece asked once
   is not asked again, so an answer heard twice starts only what the first left. Where none is held, or the intake settles nothing (`NO`, no answer by
@@ -101,9 +101,9 @@ its inquiry as its own session and must be the one bound to the question.
   answer it missed by asking again, and its next ask after the receipt is a new question. Taken before it is answered (what it asked about has
   changed), the question is withdrawn: the request it stands at ends, its deadline is cancelled, nobody may answer it, and a wait on it reads
   a refusal.
-- The policy is one file in the home (`policy.json`, `{ revision, rules }`; an old file of `rules` holds no rule, so the home starts from the starting rules, D396), read by the gate and held in memory while the file's time and length are
+- The policy is one file in the home (`policy.json`, `{ revision, rules }`; an old file of `statements` is unreadable, so every call goes to the owner until root's first write replaces it with the starting rules and that write, D396), read by the gate and held in memory while the file's time and length are
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
-  naming who wrote it and the old and the new rule), one `decided` fact per decision but a plain allow of a `run` (a landing's is written once, at the landing, where Delivery acts on it) and whether the policy could be read (`policy.unreadable`, `policy.restored`).
+  naming who wrote it and the old and the new rule) and whether the policy could be read (`policy.unreadable`, `policy.restored`); the decisions are one `decided` fact each but a plain allow of a `run`, in `decided.jsonl`, a log of their own (a landing's once for its run, candidate and rule, at the act's start, where Delivery first acts on it).
 - **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
   Codex's rules are, on argv: Lines lowers the ask (`Patterns`) and supplies the predicates, Access keeps the rules and decides. A shell tool's text (Claude's `Bash` and
   `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as

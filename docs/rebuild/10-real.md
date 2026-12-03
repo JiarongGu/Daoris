@@ -50,7 +50,7 @@ headless. Tests first by shape in each (the land tool enforces it).
   is usable. The Host runs the holders.
 - The line serves its builder three tools (and Daoris's own six, `05-lines.md`) over the builder's own ACP connection (`StartRequest.Tools`, an `acp` server in `session/new`,
   answered to `mcp/message`; shapes in `11-actors.md`): `ask { role, words }` (a question to a role, the answer returned; the role
-  `panel` a brainstorm, `15-bus.md`), `quest { repository, title, brief }` (a linked quest, judged as `quest.publish`) and `say { words }` (a word to its line's supervisor). None takes a line or a sender: the connection is the caller, and a call that
+  `panel` a brainstorm, `15-bus.md`), `quest { repository, title, brief }` (a linked quest, judged as `ask.quest`) and `say { words }` (a word to its line's supervisor). None takes a line or a sender: the connection is the caller, and a call that
   names a field the tool has not is refused. No tool lets an agent answer, close, approve or land.
 
 ## Slice 4, Work: the role-holder runner

@@ -49,10 +49,10 @@ public sealed class Answerers(Work work, Places? places = null, IClock? clock = 
 
     public async Task TakeAsync(RunId run, string question, CancellationToken ct) => await work.TakeAnswerAsync(new QuestionId(question), Asker(run), ct);
 
-    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, bool record = false)
+    public string? Reviewer(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
         var call = Call.Of(Land, where.Of(repo), $"line:{line}", CastRoles.Builder, paths);   // a landing is the line's builder's act
-        return (record ? work.Access.Decide(call) : work.Access.Explain(call)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IAnswerers.Denied : decision.Resolver;
+        return (once is null ? work.Access.Explain(call) : work.Access.Decide(call, once)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IAnswerers.Denied : decision.Resolver;
     }
 
 }

@@ -1,8 +1,8 @@
 # The gate's words and its ledger (D396)
 
 Slice 1 of the kernel route: Daoris is run as an operating system. A session is a process, one gate decides every outward act
-IAM-style, and the owner is root. This slice gives Access the route's words and the gate its ledger. It changes no enforcement
-point's business and touches only Access, Work's settings and the callers' type names.
+IAM-style, and the owner is root. This slice gives Access the route's words and the gate its ledger. It touches only Access, Work's settings and
+the callers' type names, and adds one refusal at each enforcement point: a deny is refused with no question, and root's press never meets it.
 
 ## The words
 
@@ -60,16 +60,18 @@ landing's run stops. Delivery reads it through the port as the resolver `deny` (
 
 ## The ledger
 
-`Decide` appends one `decided` fact to the rules' log (`rules.jsonl`) per decision: role, actor, act, place, paths, effect,
+`Decide` appends one `decided` fact to the decisions' log (`decided.jsonl`) per decision: role, actor, act, place, paths, effect,
 resolver, reason and the deciding rule's key. A plain allow of a `run` writes none (its use is counted on the rule, as before):
 it is by far the most frequent decision. `Explain` writes none. `IAnswerers.Reviewer` is read on every look at a run's
-requirements, so it explains; Delivery asks it once with `record: true` at the landing, where the decision is acted on.
+requirements, so it explains; Delivery asks it once at the act's start with a subject, the run and its candidate, and the gate writes one fact for each
+subject and rule, so a recheck, a conflict answered or a retry writes none again (the set of subjects is kept in memory: a restart may write one more). A denied landing stops there.
 
 ## Storage
 
-`policy.json` is `{ revision, rules }`. There is no reader of the old file (D396, compatible-builds): an old file reads as no
-rules and the home starts from the starting rules; the grown answers are given again. The facts are `rule.made`,
-`rule.changed`, `rule.removed`, `decided`, `policy.unreadable` and `policy.restored`.
+`policy.json` is `{ revision, rules }`. There is no reader of the old file (D396, compatible-builds), and it is never read as the starting
+rules, which would loosen what its owner restricted: a file of `statements` is unreadable, every call goes to the owner, and root's first write replaces it with
+the starting rules and that write; the grown answers are given again. The rules' facts, in `rules.jsonl`, are `rule.made`, `rule.changed`, `rule.removed`,
+`policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`.
 
 ## Starting rules
 
@@ -94,6 +96,6 @@ cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
 
 ## Size
 
-Measured, and the ceilings sit there: Access 309 / 310 (from 298 / 252: the deny, the ledger and their tests), Delivery 1917 / 2011 (from
-1913 / 1990 on main's 1995: the denied landing and its test), Lines tests 2458, Work tests 1808 (production 2367 as on main), Host 1291. Work's production falls to 2391 as the dead act words and
-rows go; Access's tests add the deny, the ledger and the old-file behaviours, and that is where the raise is.
+Measured, and the ceilings sit there: Access 321 / 348 (from 298 / 252: the deny, the ledger, the unreadable old file and their tests), Delivery 1918 / 2011,
+Lines tests 2458, Work 2369 / 1887 (the dead act words and rows went; the catalogue test, the role on a rule's row and the owner's press past a deny came),
+Host 1291. Each is only the measured number.
