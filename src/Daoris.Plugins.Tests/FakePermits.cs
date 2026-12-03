@@ -9,5 +9,7 @@ sealed class FakePermits : IPermits
 
     public void Give(Actor to, string act) => given.Add((to.Id, act));
 
-    public bool Holds(Actor by, string act, string place = "machine") => by.Kind == ActorKind.Owner || given.Contains((by.Id, act));
+    public bool IsRoot(Actor by) => by.Kind == ActorKind.Owner;
+
+    public bool Holds(Actor by, string act, string place = "machine") => IsRoot(by) || given.Contains((by.Id, act));
 }

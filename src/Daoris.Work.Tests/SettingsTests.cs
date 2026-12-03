@@ -60,13 +60,13 @@ public class SettingsTests
         var vacancy = await Shown(settings, "machine/vacancyHours");
         Assert.Equal(("24", "work.setting.source.default", 0), (vacancy.Class, vacancy.Detail!.Words!.Key, vacancy.Acts.Count));
 
-        var set = await settings.PressAsync(new Press(vacancy.Id, "set", Said("6"), vacancy.Version), Ct);
+        var set = await settings.PressAsync(new Press(vacancy.Id, "set", Said("6"), vacancy.Version, work.Actors.Owner), Ct);
         Assert.Equal(("6", "work.setting.source.file", "clear"), (set.Row!.Class, set.Row.Detail!.Words!.Key, set.Row.Acts.Single().Verb));
         Assert.Equal(6, new Casting(s.Path).Read().VacancyHours);
         foreach (var (row, bad) in new[] { (vacancy, "-1"), (vacancy, "1e9"), (vacancy, "721"), (await Shown(settings, "machine/turnMinutes"), "0") })
-            Assert.Equal("work.setting.refused.number", (await settings.PressAsync(new Press(row.Id, "set", Said(bad), null), Ct)).Refusal!.Key);
+            Assert.Equal("work.setting.refused.number", (await settings.PressAsync(new Press(row.Id, "set", Said(bad), null, work.Actors.Owner), Ct)).Refusal!.Key);
 
-        var cleared = await settings.PressAsync(new Press(vacancy.Id, "clear", null, null), Ct);
+        var cleared = await settings.PressAsync(new Press(vacancy.Id, "clear", null, null, work.Actors.Owner), Ct);
         Assert.Equal(("24", "work.setting.source.default", 0), (cleared.Row!.Class, cleared.Row.Detail!.Words!.Key, cleared.Row.Acts.Count));
         Assert.Equal(SeatTable.DefaultVacancyHours, new Casting(s.Path).Read().VacancyHours);
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), "{\"roles\":[],\"vacancyHours\":1e9,\"turnMinutes\":1e9}");
@@ -117,6 +117,21 @@ public class SettingsTests
         Assert.Equal("ask", (await settings.PressAsync(asked, Ct)).Row!.Class);
         var rule = await Shown(settings, "policy/land");   // writing a rule is `grant`, which it was not given
         Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(rule.Id, "set", Said("policy/land/owner"), null, work.Holder()), Ct)).Refusal!.Key);
+    }
+
+    [Fact]
+    public async Task A_machine_number_needs_configure_like_every_other_setting()
+    {
+        using var s = new Scratch();
+        using var work = s.Work();
+        var settings = work.Rows.Single(r => r.Kind == "setting");
+        var turn = await Shown(settings, "machine/turnMinutes");
+        var press = new Press(turn.Id, "set", Said("5"), null, work.Holder());
+        Assert.Equal("work.refused.permission", (await settings.PressAsync(press, Ct)).Refusal!.Key);
+        Assert.NotEqual(5, new Casting(s.Path).Read().TurnMinutes);   // nothing was written
+        await work.Access.SetAsync(new Rule("reader", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        Assert.Null((await settings.PressAsync(press, Ct)).Refusal);
+        Assert.Equal(5, new Casting(s.Path).Read().TurnMinutes);
     }
 
     [Fact]

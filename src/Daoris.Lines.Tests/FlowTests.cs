@@ -17,6 +17,23 @@ public class FlowTests
     }
 
     [Fact]
+    public async Task What_an_actor_holding_operate_does_is_recorded_under_that_actor_never_as_the_owner_and_only_roots_word_carries_a_level()
+    {
+        using var world = new World();
+        var line = await world.Start("Hold", "stub:hold");   // the first turn is held until `release` exists
+        var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("assistant"));
+        await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Daoris.Kernel.Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Owner, Bound);
+        await world.Lines.SayAsync(line, "from the assistant", Level.Now, helper, Bound);
+        var said = world.Facts(line).OfType<Said>().Single(s => s.Words == "from the assistant");
+        Assert.Equal(("assistant", Level.Ordinary), (said.By, said.Level));
+        await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Acts.Any(a => a.Verb == "stop-turn"));
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press(row.Id, "stop-turn", null, row.Version, helper), Bound)).Refusal);
+        Assert.Equal(helper.Id, world.Facts(line).OfType<TurnStopped>().Single().By);
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+    }
+
+    [Fact]
     public async Task The_owner_stopping_a_run_sends_its_line_back_to_the_builder_who_submits_again_and_a_stopped_lines_tidy_keeps_its_unlanded_branch_and_drops_its_proof()
     {
         using var world = new World(declaration: """{ "delivery": { "readers": { "families": ["nobody"] } } }""");   // a reader nobody answers: the run waits on it
@@ -55,7 +72,8 @@ public class FlowTests
 
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // it said it is done: no word asks it to commit
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn?.Words?.Key == "lines.waits.done");   // the owner is told Finish ends it
-        Assert.NotNull((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("builder")))).Refusal);   // only the owner's channel finishes it
+        var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, false, new Daoris.Kernel.ActorScope("builder")))).Refusal!;
+        Assert.Equal(("lines.refused.finish.permission", "close"), (refused.Key, refused.Args!["act"]));   // no permission for close
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
         await World.RowWhere(world.WorkRows("quest"), r => r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);

@@ -50,14 +50,18 @@ public sealed class Actors : IActors
             log.Append(new ActorFact("ended", live.Id, Why: "interrupted"));
             known[live.Id] = live with { Ended = "interrupted" };
         }
-        Owner = Mint(ActorKind.Owner, null, false, new ActorScope());
+        Owner = Create(ActorKind.Owner, null, false, new ActorScope());
     }
 
     public Actor Owner { get; }
 
     public string Epoch { get; }
 
-    public Actor Mint(ActorKind kind, Actor? startedBy, bool inheritSession, ActorScope scope)
+    /// <summary>A new actor of any kind but the owner's: root is the one `Owner` each epoch, minted by the opening alone, and `Get` resolves one of any epoch.</summary>
+    public Actor Mint(ActorKind kind, Actor? startedBy, bool inheritSession, ActorScope scope) =>
+        kind == ActorKind.Owner ? throw new ArgumentException("only opening the actors mints the owner", nameof(kind)) : Create(kind, startedBy, inheritSession, scope);
+
+    Actor Create(ActorKind kind, Actor? startedBy, bool inheritSession, ActorScope scope)
     {
         var id = "actor-" + Guid.NewGuid().ToString("N")[..12];
         var session = inheritSession && startedBy is not null ? startedBy.Session : id;

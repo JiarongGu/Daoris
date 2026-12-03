@@ -12,4 +12,7 @@ public static class Acts
 public interface IPermits
 {
     bool Holds(Actor by, string act, string place = "machine");
+
+    /// <summary>Whether the caller is root, which no rule is read against: the one question that is not an act, asked where a decision (not a permission) is skipped, and where a record names the owner.</summary>
+    bool IsRoot(Actor by);
 }

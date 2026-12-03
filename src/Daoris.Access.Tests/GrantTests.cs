@@ -82,11 +82,53 @@ public sealed class GrantTests : IDisposable
     }
 
     [Fact]
-    public async Task A_rule_on_a_held_act_grants_or_denies_and_names_no_ask_pattern_or_files()
+    public async Task A_rule_on_a_held_act_grants_or_denies_and_names_no_ask_and_the_refusal_leaves_the_policy_as_it_was()
     {
         var gate = s.Policy();
-        foreach (var bad in new[] { Give("a", Acts.Configure) with { Effect = Effect.Ask, Resolver = Gate.Owner }, Give("a", Acts.Configure) with { Pattern = "x" }, Give("a", Acts.Configure) with { Paths = ["x"] } })
-            await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(bad, s.Owner, Ct));
+        await gate.SetAsync(Give("a", Acts.Close), s.Owner, Ct);
+        var before = gate.Standing();
+        var asking = Give("a", Acts.Configure) with { Effect = Effect.Ask, Resolver = Gate.Owner };
+        Assert.Equal(Refusal.Row, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(asking, s.Owner, Ct))).Reason);
+        Assert.Equal((before.Revision, before.Rules.Count), (gate.Standing().Revision, gate.Standing().Rules.Count));
         Assert.False(gate.Holds(Role("a"), Acts.Configure));
+    }
+
+    [Fact]
+    public async Task A_deny_of_every_act_takes_the_held_acts_away_too_the_strictest_winning()
+    {
+        var gate = s.Policy();
+        await gate.SetAsync(Give("builder", Acts.Configure), s.Owner, Ct);
+        Assert.True(gate.Holds(Role("builder"), Acts.Configure));
+        await gate.SetAsync(Give("builder", "*", effect: Effect.Deny), s.Owner, Ct);
+        Assert.False(gate.Holds(Role("builder"), Acts.Configure));
+        Assert.True(gate.Holds(s.Owner, Acts.Configure));
+    }
+
+    [Fact]
+    public async Task An_unreadable_policy_still_lets_root_hold_every_act_and_refuses_a_role_that_held_one()
+    {
+        var gate = s.Policy();
+        await gate.SetAsync(Give("assistant", Acts.Configure), s.Owner, Ct);
+        Assert.True(gate.Holds(Role("assistant"), Acts.Configure));
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "policy.json"), "{ not json");
+        Assert.False(gate.Holds(Role("assistant"), Acts.Configure));
+        Assert.True(Acts.Held.All(act => gate.Holds(s.Owner, act)));
+        File.WriteAllText(System.IO.Path.Combine(s.Path, "policy.json"), """{"revision":3,"rules":[{"role":"assistant","act":"configure","place":"","effect":"Allow","made":"2026-01-01T00:00:00Z","by":"x"}]}""");   // a rule that is malformed
+        Assert.False(gate.Holds(Role("assistant"), Acts.Configure));
+        Assert.True(gate.Holds(s.Owner, Acts.Grant));
+    }
+
+    [Fact]
+    public async Task A_holder_of_grant_neither_removes_nor_overwrites_a_deny_that_covers_it_and_only_root_mints_the_owner()
+    {
+        var gate = s.Policy();
+        await gate.SetAsync(Give("assistant", Acts.Grant), s.Owner, Ct);
+        await gate.SetAsync(Give("assistant", Acts.Configure), s.Owner, Ct);
+        await gate.SetAsync(Give("assistant", Acts.Configure, Ws, Effect.Deny), s.Owner, Ct);
+        var by = Role("assistant");
+        Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.SetAsync(Give("assistant", Acts.Configure, Ws), by, Ct))).Reason);   // the same key as the deny
+        Assert.Equal(Refusal.Permission, (await Assert.ThrowsAsync<AccessRefusedException>(() => gate.RemoveAsync("assistant", Acts.Configure, null, Ws, null, by, Ct))).Reason);
+        Assert.Equal(Effect.Deny, gate.Standing().Rules.Single(r => r.Place == Ws).Effect);
+        Assert.Throws<ArgumentException>(() => s.Actors.Mint(ActorKind.Owner, null, false, new ActorScope()));
     }
 }

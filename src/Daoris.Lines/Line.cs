@@ -403,24 +403,24 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     }
 
     /// <summary>The owner's *Stop the turn*: the running turn is cancelled, nothing is told, and the line waits for their next word.</summary>
-    public async Task StopTurnAsync(CancellationToken ct)
+    public async Task StopTurnAsync(Actor by, CancellationToken ct)
     {
         Part stopping;
         await gate.WaitAsync(ct);
         try
         {
             if (State is not { Running: true, Over: false, Open: { } open } || current is not { } part || part.Id != open.Id) throw Refused("idle", "no turn runs");
-            stopping = Stop(part);
+            stopping = Stop(part, by);
         }
         finally { gate.Release(); }
         await EndAsync(stopping);
     }
 
     /// <summary>The running part's turn is stopped by the owner: no later fact of it is acted on, and it counts toward no streak.</summary>
-    Part Stop(Part part)
+    Part Stop(Part part, Actor by)
     {
         part.Superseded = true;
-        Append(new TurnStopped(part.Id, Options.Actors.Owner.Id));
+        Append(new TurnStopped(part.Id, by.Id));
         return part;
     }
 
@@ -444,7 +444,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             if (State.TransientEnd is not null) owner.Wake(this);   // the word goes with the try its look makes: now, once the five are spent
             var decision = Decider.Decide(State, Trigger.WordKept);
             if (decision is not Decision.Interrupt || current is null) { await Guarded(() => ActAsync(decision)); return; }
-            stopping = Stop(current);
+            stopping = Stop(current, Options.Actors.Owner);   // only root's word carries a level that interrupts
         }
         finally { gate.Release(); }
         await EndAsync(stopping);

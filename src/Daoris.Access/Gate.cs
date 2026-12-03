@@ -75,10 +75,12 @@ public sealed class Gate : IPermits
     }
 
     /// <summary>Whether the caller holds the act at the place (D397). Root holds every act, here alone, and no rule is read against it. Anyone else holds a held act only where a rule of its role
-    /// (or `*`, for an actor that has a role) allows it at a place covering this one and none denies it; an actor with no role, the anonymous one, holds none. A rule of act `*` grants none of them.</summary>
+    /// (or `*`, for an actor that has a role) allows it at a place covering this one and none denies it; an actor with no role, the anonymous one, holds none. A rule of act `*` grants none of them, but a deny of `*` takes them all away.</summary>
+    public bool IsRoot(Actor by) => by.Kind == ActorKind.Owner;
+
     public bool Holds(Actor by, string act, string place = "machine") =>
-        by.Kind == ActorKind.Owner || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file
-            && RulesOf(file).Where(s => s.Act == act && (s.Role == Star || s.Role == role) && Under(place, s.Place)).ToList() is var here && here.Any(s => s.Effect == Effect.Allow) && here.All(s => s.Effect != Effect.Deny);
+        IsRoot(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file
+            && RulesOf(file).Where(s => (s.Act == act || s.Act == Star && s.Effect == Effect.Deny) && (s.Role == Star || s.Role == role) && Under(place, s.Place)).ToList() is var here && here.Any(s => s.Effect == Effect.Allow) && here.All(s => s.Effect != Effect.Deny);
 
     /// <summary>The permission boundary: a writer holds `grant` at the rule's place and the rule's act there too (only what it holds, at most as widely), so only root writes a rule of an act that is not held.</summary>
     public bool Grants(Actor by, Rule rule) => Holds(by, Acts.Grant, rule.Place) && Holds(by, rule.Act, rule.Place);

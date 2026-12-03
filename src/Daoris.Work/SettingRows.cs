@@ -181,7 +181,6 @@ sealed class SettingRows
     /// <summary>The pick of an agent and account for a role at the machine, written to its row (its mode and, with the same agent, its model and effort kept), or *Clear* removing the row.</summary>
     Words? Cast(Row row, Press press)
     {
-        if (press.By is not { } by || !policy.Holds(by, Acts.Configure)) return Lacking;
         var role = row.Id[$"cast/{Machine}/".Length..];
         Seat? next = null;
         if (press.Verb == "set")
@@ -210,7 +209,6 @@ sealed class SettingRows
     /// <summary>The pick of a builder row's mode, written to that row as it stands (own as no mode at all).</summary>
     Words? Mode(Row row, Press press)
     {
-        if (press.By is not { } by || !policy.Holds(by, Acts.Configure)) return Lacking;
         var (place, role) = (row.Id["mode/".Length..row.Id.LastIndexOf('/')], row.Id[(row.Id.LastIndexOf('/') + 1)..]);
         if (Field(press) is not { } picked || !picked.StartsWith(row.Id + "/", StringComparison.Ordinal) || !CastRoles.Modes.Contains(picked[(row.Id.Length + 1)..])) return Say(WorkWords.RefusedField);
         if (casting.Read().Rows.FirstOrDefault(r => r.Place == place && r.Role == role) is not { } h) return Say(WorkWords.RefusedRow);
@@ -233,10 +231,10 @@ sealed class SettingRows
     {
         try
         {
+            if (press.By is not { } by || !policy.Holds(by, Acts.Configure)) return Lacking;   // every setting, the machine's numbers too; the policy checks `grant` again at the write
             if (row.Id.StartsWith("mode/", StringComparison.Ordinal)) return Mode(row, press);
             if (row.Id.StartsWith("cast/", StringComparison.Ordinal) && row.Kind == "setting") return Cast(row, press);
             if (!row.Id.StartsWith("policy/", StringComparison.Ordinal) && row.Kind != "rule") return Number(row, press);
-            if (press.By is not { } by || !policy.Holds(by, Acts.Configure)) return Lacking;   // the policy checks `grant` again at the write
             return row.Kind == "rule" ? await Settle(row, press, by, ct) : await Pick(row, press, by, ct);
         }
         catch (WorkRefusedException e) { return e.Reason; }

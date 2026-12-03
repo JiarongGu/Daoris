@@ -6,7 +6,8 @@ The owner's rule: there is no owner or guest, only whether you have the permissi
 
 ## The model
 
-- **Root** is the actor minted for the window's seat and the console. It holds every act, in one place: `Gate.Holds`. No other code compares an actor's kind
+- **Root** is the owner's actor of any epoch, as `Actors.Get` resolves it: the one `Owner` actor that opening the actors mints, which the window's seat and the console use; `Actors.Mint` refuses the kind, so nothing else mints one.
+  It holds every act, in one place: `Gate.Holds`, and `Gate.IsRoot` (`IPermits.IsRoot`) is the one question that is not an act, asked where a decision is skipped for root (intake's `ask.part`, the separation of an answer) or a record names the owner. No other code compares an actor's kind
   to the owner. A rule never denies root and the gate never evaluates rules against it, so root is never locked out; its writes are bounded by nothing.
 - **Anyone else** holds an act only where a rule grants it: an `allow` rule of that role (or `*`, any actor that has a role) for that act, at a place covering the
   call's, and no `deny` rule matching (deny is the strictest). An actor with no role, the anonymous pipe among them, holds nothing: it reads rows, which is no act.
@@ -46,9 +47,13 @@ A refusal says the caller has no permission for the act (`work.refused.permissio
 the host's and the lines' own sentences), in English and Chinese, naming the act. The catalogue words that said "only the owner", or framed a refusal as who the caller is
 (`work.refused.channel`, `work.refused.owner-only`, `views.refused.channel`, `agents.desk.refused.owner`), are deleted; the access refusal `Channel` becomes `Permission`.
 
+## Holding an act is not being root
+
+Only root skips a decision. A holder of `answer` still meets `Separation.Allows` (it never answers a check or review of work its own session made), and an intake answer by a holder still has each piece decided for `ask.part`, so the supervisor's review and a deny stand. Without `answer`, the question's bound session answers, as before. A machine number needs `configure` like every other setting. A record names who acted: only root's word is the owner's, carries a level and locks an account pick; any other actor's is recorded under its role (else its id), and a stopped turn names whoever pressed.
+
 ## Behaviours (one test each)
 
-1. Root holds every act; anonymous holds none; a role holds an act only by a rule of its own or `*`, never by an act `*` rule, and a `deny` of an act takes it from every role.
+1. Root holds every act; anonymous holds none; a role holds an act only by a rule of its own or `*`, never by an act `*` rule, and a `deny` of the act, or of `*`, takes it from every role it names.
 2. A deny on `configure` for `*` does not stop root: its writes and its holds pass.
 3. A role holding `grant` writes a rule only for an act it holds, at places within its own; another act or a wider place is refused; root's write is unbounded.
 4. Removing a role's `grant` leaves the rules it wrote, with their `By`.
@@ -58,7 +63,7 @@ the host's and the lines' own sentences), in English and Chinese, naming the act
 
 ## Size
 
-Measured, and the ceilings sit there: Kernel 2068 (`IPermits`, `Acts`), Access 341 / 443 (the held acts, `Holds`, the boundary and their tests), Work 2356 / 2055, Plugins 833 / 778, Lines 2934, Views tests 1431, Host tests 1096. Each is only the measured number.
+Measured, and the ceilings sit there: Kernel 2075 (`IPermits`, `Acts`), Access 343 / 485 (the held acts, `Holds`, the boundary and their tests), Work 2355 / 2106, Plugins 833 / 780, Lines 2933 / 2585, Views tests 1433, Host tests 1096. Each is only the measured number.
 
 ## Found and not converted
 

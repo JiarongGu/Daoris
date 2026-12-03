@@ -270,7 +270,7 @@ public class SessionPressTests
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Offers("go-on"));
 
         Assert.Equal("lines.refused.hand-over.unknown", (await world.Lines.Rows.PressAsync(Of(row.Id, "hand-over", new { agent = "nobody" }), Bound)).Refusal?.Key);
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row.Id, "go-on"), Bound)).Refusal);
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row.Id, "go-on") with { By = world.Actors.Owner }, Bound)).Refusal);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the ready account");
 
         var next = world.Facts(line).OfType<PartOpened>().Last();

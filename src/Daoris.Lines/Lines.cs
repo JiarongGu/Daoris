@@ -81,18 +81,18 @@ public sealed class Lines : IDisposable
     /// <summary>What the rows' presses do: the owner's own acts on a line, and what the accounts say of a line that waits on one.</summary>
     sealed class Deeds(Lines lines) : ILineDeeds
     {
-        public Task SayAsync(string line, string words, Level level, CancellationToken ct) => lines.Find(new LineId(line)).SayAsync(words, LinesOptions.Owner, level, ct);
+        public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct) => lines.SayAsync(new LineId(line), words, level, by, ct);
         public Task StopAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).StopAsync("The owner stopped this line.", ct, new Words(LinesWords.StoppedOwner));
-        public Task HandOverAsync(string line, string agent, CancellationToken ct) => lines.Find(new LineId(line)).HandOverAsync(new AgentId(agent), LinesOptions.Owner, ct);
+        public Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct) => lines.HandOverAsync(new LineId(line), new AgentId(agent), by, ct);
         public Task WithdrawAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).WithdrawAsync(word, ct);
         public Task RewordAsync(string line, int word, string words, CancellationToken ct) => lines.Find(new LineId(line)).RewordAsync(word, words, ct);
         public Task SendNowAsync(string line, int word, CancellationToken ct) => lines.Find(new LineId(line)).SendNowAsync(word, ct);
-        public Task StopTurnAsync(string line, CancellationToken ct) => lines.Find(new LineId(line)).StopTurnAsync(ct);
+        public Task StopTurnAsync(string line, Actor by, CancellationToken ct) => lines.Find(new LineId(line)).StopTurnAsync(by, ct);
         public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new LineId(line)).FinishAsync(by, ct);
 
         /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which the owner may make over any pick.</summary>
-        public Task GoOnAsync(string line, CancellationToken ct) =>
-            lines.Find(new LineId(line)).HandOverAsync(new AgentId(lines.Find(new LineId(line)).State.Parts.Last().Agent), LinesOptions.Owner, ct);
+        public Task GoOnAsync(string line, Actor by, CancellationToken ct) =>
+            lines.HandOverAsync(new LineId(line), new AgentId(lines.Find(new LineId(line)).State.Parts.Last().Agent), by, ct);
 
         public LimitView? Limit(string line, LineState state)
         {
@@ -182,15 +182,13 @@ public sealed class Lines : IDisposable
         return new LineId(quest.Value);
     }
 
-    /// <summary>A word to the line from <paramref name="by"/>: only a caller holding `operate`'s may carry a level; any other actor's is an ordinary word, recorded under its role (else its id).</summary>
+    /// <summary>A word to the line from <paramref name="by"/>: only root's may carry a level, and its word is recorded as the owner's; any other actor's is recorded under its role (else its id); any other actor's is an ordinary word, recorded under its role (else its id).</summary>
     public Task SayAsync(LineId line, string words, Level level, Actor by, CancellationToken ct) =>
-        Find(line).SayAsync(words, Speaker(by), Voiced(by) ? level : Level.Ordinary, ct);
+        Find(line).SayAsync(words, Speaker(by), Options.Work.Access.IsRoot(by) ? level : Level.Ordinary, ct);
 
     public Task HandOverAsync(LineId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, Speaker(by), ct);
 
-    bool Voiced(Actor by) => Options.Work.Access.Holds(by, Acts.Operate);
-
-    string Speaker(Actor by) => Voiced(by) ? LinesOptions.Owner : by.Role ?? by.Id;
+    string Speaker(Actor by) => Options.Work.Access.IsRoot(by) ? LinesOptions.Owner : by.Role ?? by.Id;
 
     public Task StopAsync(LineId line, string reason, CancellationToken ct) => Find(line).StopAsync(reason, ct);
 

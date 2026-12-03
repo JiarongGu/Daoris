@@ -138,7 +138,7 @@ public class ViewServiceTests
         Assert.Equal(("views.refused.permission", Acts.Operate), (refused.Key, refused.Args!["act"]));
         Assert.Equal("views.refused.permission", (await service.PressAsync(Actor.Anonymous, press, CancellationToken.None)).Refusal!.Key);
         gate.Give(helper, Acts.Operate);
-        Assert.NotEqual("views.refused.permission", (await service.PressAsync(helper, press, CancellationToken.None)).Refusal?.Key);
+        Assert.Equal("views.refused.row", (await service.PressAsync(helper, press, CancellationToken.None)).Refusal?.Key);
     }
 
     [Fact]

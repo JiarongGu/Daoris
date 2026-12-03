@@ -215,6 +215,19 @@ public class QuestionTests
     }
 
     [Fact]
+    public async Task A_holder_of_answer_still_never_answers_a_question_about_work_its_own_session_made_while_root_does()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        var maker = work.Actors.Mint(ActorKind.Agent, null, false, new ActorScope("builder"));
+        await work.Access.SetAsync(new Rule("builder", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        var id = await work.AskAsync(ToOwner() with { Makers = [maker.Id] }, work.Asker(), Ct);
+        Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", maker, Ct)));
+        await work.AnswerAsync(id, Outcome.Pass, "root", work.Actors.Owner, Ct);
+        Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);
+    }
+
+    [Fact]
     public async Task Only_the_actor_started_for_a_role_question_answers_it_and_never_a_family_of_its_asker_or_makers()
     {
         using var s = new Scratch();

@@ -72,6 +72,29 @@ public class IntakeTests
     }
 
     [Fact]
+    public async Task A_holder_of_answer_that_is_not_root_answers_a_vacant_intake_yet_each_piece_is_still_decided_so_a_deny_stops_it()
+    {
+        using var s = Cast();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var timers = work.Bus.RunAsync(stop.Token);
+        await work.Access.SetAsync(new Daoris.Access.Rule("*", "ask.part", null, "machine", null, Daoris.Access.Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Daoris.Access.Rule("reader", Acts.Answer, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await new Intake(work, clock).AskAsync("add a note", Requirements, new RepoId("r"), new Dictionary<string, string> { ["r"] = "/repos/first", ["s"] = "/repos/second" }, Ct);
+        var routing = new QuestionId(work.Bus.Journal().Single(p => p.Kind == "question.asked@1").Subject);
+        await work.BindAsync(routing);
+        var routed = new TaskCompletionSource();
+        using var heard = work.Bus.Subscribe(new Subscriber("test", ["question.taken"], (told, _) => { if (told.Subject == routing.Value) routed.TrySetResult(); return Task.CompletedTask; }));
+
+        await work.AnswerAsync(routing, Outcome.Pass, Pieces(("s", "Note in s")), work.Holder(), Ct);
+        await routed.Task.WaitAsync(stop.Token);
+        Assert.DoesNotContain("Note in s", (await Rows.Of(work, "quest", 1)).Values.Select(q => q.Title.Authored));   // the deny held: holding the answer is no root
+        stop.Cancel();
+        await timers;
+    }
+
+    [Fact]
     public async Task The_owners_own_answer_to_a_vacant_intake_publishes_its_pieces_whatever_a_rule_denies_since_root_is_never_evaluated()
     {
         using var s = Cast();

@@ -39,6 +39,6 @@ public class OwnerRowsTests
         Assert.Contains(Acts.Operate, refused.Message);
         Assert.NotNull(await verbs.RunAsync("rows", [], helper, Bounded.Token));
         await units.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), units.Actors.Owner, Bounded.Token);
-        Assert.DoesNotContain(Acts.Operate, (await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token))).Message);   // it now reaches the verb, which finds no such line
+        Assert.Equal("no line l (Parameter 'line')", (await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token))).Message);
     }
 }
