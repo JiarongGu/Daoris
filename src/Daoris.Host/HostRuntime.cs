@@ -110,7 +110,7 @@ public sealed class HostRuntime : IAsyncDisposable
     static async Task AnswerAsync(NamedPipeServerStream pipe, Verbs verbs, HostLog log, CancellationToken ct)
     {
         await using var _ = pipe;
-        Reply reply;
+        WireReply reply;
         try
         {
             using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);

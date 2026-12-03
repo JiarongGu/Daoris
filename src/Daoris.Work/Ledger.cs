@@ -55,13 +55,15 @@ sealed class Ledger
     /// <summary>A quest under the ask. Where <paramref name="from"/> is given it is a part that quest's session asked, published taken by <paramref name="taker"/> in the
     /// same write, so a start a host's end cut short finds it held; the same part asked again (from that quest, of that repository, under that title) is the one it
     /// published.</summary>
-    public async Task<QuestId> PublishAsync(AskId ask, string repo, string title, string brief, CancellationToken ct, QuestId? from = null, string? taker = null)
+    public async Task<QuestId> PublishAsync(AskId? ask, string repo, string title, string brief, CancellationToken ct, QuestId? from = null, string? taker = null)
     {
         using var _ = await locks.LockAsync("quests", Wait, ct);
-        if (asks.Read().All(e => e.Fact.Ask != ask.Value)) throw WorkWords.Refuse($"no ask {ask.Value}", WorkWords.RefusedAsk);
+        if (from is not null) ask = new AskId(Find(from).Ask);   // a part is of its asker's ask, its brief carrying that ask's requirements
+        var found = asks.Read().FirstOrDefault(e => e.Fact.Ask == ask?.Value).Fact ?? throw WorkWords.Refuse($"no ask {ask?.Value}", WorkWords.RefusedAsk);
         if ((from is null ? Titled(title) : PartOf(from, repo, title)) is { } there) return there;
+        if (from is not null) brief = Briefed(brief, found.Requirements);
         var id = "q-" + Guid.NewGuid().ToString("N")[..8];
-        quests.Append(new QuestFact("published", id, ask.Value, repo, title.Trim(), brief, Who: taker, From: from?.Value));
+        quests.Append(new QuestFact("published", id, found.Ask, repo, title.Trim(), brief, Who: taker, From: from?.Value));
         return new QuestId(id);
     }
 
@@ -71,7 +73,7 @@ sealed class Ledger
     {
         var all = Quests();
         for (var q = all.FirstOrDefault(x => x.Id == from.Value); q is not null; q = q.From is null ? null : all.FirstOrDefault(x => x.Id == q.From))
-            if (q.Repo == repo) throw WorkWords.Refuse($"asking {repo} would close a cycle: {q.Title} was asked from there", WorkWords.RefusedCycle);
+            if (q.Repo == repo) throw WorkWords.Refuse($"asking {repo} would close a cycle: {q.Title} was asked from there", WorkRefusedException.Cycle);
         return all.FirstOrDefault(q => q.From == from.Value && q.Repo == repo && Same(q.Title, title)) is { } there ? new QuestId(there.Id) : Titled(title);
     }
 

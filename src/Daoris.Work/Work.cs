@@ -126,31 +126,45 @@ public sealed class Work : IWork, IDisposable
 
     public async Task<QuestId> AskPartAsync(QuestId from, RepoId repo, string title, string brief, string taker, CancellationToken ct)
     {
-        var (asked, found) = ledger.Read();
-        var asker = found.FirstOrDefault(q => q.Id == from.Value) ?? throw WorkWords.Refuse($"no quest {from.Value}", WorkWords.RefusedQuest);
-        var ask = asked.First(a => a.Id == asker.Ask);
-        var part = await Changed(() => ledger.PublishAsync(new AskId(ask.Id), repo.Value, title, Ledger.Briefed(brief, ask.Requirements), ct, from, taker));
-        lock (partGate)   // a kill between the quest and its request is mended by the part asked again
-            if (Bus.Find(Part, part.Value) is null) Bus.Open(new Request("part:" + repo.Value, clock.Now + PartTerm, part.Value, Part, from.Value), self);
+        var part = await Changed(() => ledger.PublishAsync(null, repo.Value, title, brief, ct, from, taker));
+        Requested(part);
         Replied(part);
         return part;
     }
 
     public async Task<Reply> ReplyAsync(QuestId part, CancellationToken ct)
     {
+        var request = Requested(part);   // a kill between the quest and its request is mended here
         Replied(part);
-        var request = Bus.Find(Part, part.Value) ?? throw WorkWords.Refuse($"no part {part.Value}", WorkWords.RefusedQuest);
         await Bus.WaitAsync(new Wait(Request: request.Id), ct);
-        return Bus.Request(request.Id)!.End!;
+        var end = Bus.Request(request.Id)!.End!;
+        if (end.Outcome == Outcome.TimedOut) { Bus.Open(PartRequest(part), self); Replied(part); }   // the part may still be running: its next reply is awaited
+        return end;
     }
 
-    /// <summary>Ends the part's open request with what its quest's close says: landed (a pass, its evidence the witness), nothing to land (a pass), given up (refused).</summary>
+    Request PartRequest(QuestId part)
+    {
+        var q = ledger.Quests().First(x => x.Id == part.Value);
+        return new Request("part:" + q.Repo, clock.Now + PartTerm, part.Value, Part, q.From);
+    }
+
+    /// <summary>The part's latest request, opened where it has none.</summary>
+    RequestState Requested(QuestId part)
+    {
+        lock (partGate)
+        {
+            if (Bus.Find(Part, part.Value) is { } found) return found;
+            return Bus.Request(Bus.Open(PartRequest(part), self))!;
+        }
+    }
+
+    /// <summary>Ends the part's open request with what its quest's close says: landed (a pass, its evidence the witness), nothing to land (a pass), given up (refused, the reason).</summary>
     void Replied(QuestId quest)
     {
         if (Bus.Find(Part, quest.Value) is not { End: null } open || ledger.Quests().FirstOrDefault(q => q.Id == quest.Value) is not { } q) return;
         if (q is { Phase: Phase.Done, Witness: { } witness }) Bus.End(open.Id, Outcome.Pass, $"landed as {witness}", self, null, witness);
         else if (q.Phase == Phase.Done) Bus.End(open.Id, Outcome.Pass, "finished with nothing to land", self);
-        else if (q.Phase == Phase.Declined) Bus.End(open.Id, Outcome.Refused, $"given up: {q.Reason}", self);
+        else if (q.Phase == Phase.Declined) Bus.End(open.Id, Outcome.Refused, q.Reason ?? "", self);
     }
 
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => panel.AskAsync(question, asker, ct);
@@ -160,7 +174,8 @@ public sealed class Work : IWork, IDisposable
     public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
     {
         if (closing is Closing.Unchanged { By: var by } && by != actors.Owner.Id) throw WorkWords.Refuse("only the owner's Finish closes a quest with nothing landed", WorkWords.RefusedWord);
-        await Changed(() => ledger.CloseAsync(quest, closing, ct));
+        try { await Changed(() => ledger.CloseAsync(quest, closing, ct)); }
+        catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null }) { }   // closed, its request not ended: the retry ends it
         Replied(quest);   // a part's asker is told how it ended
     }
 

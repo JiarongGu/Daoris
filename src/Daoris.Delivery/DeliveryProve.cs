@@ -95,7 +95,7 @@ public sealed partial class Delivery
         return chosen is null ? await AskHolderAsync(id, run, requirement, last, ct) : await AskAsync(id, run, requirement, chosen, declaration, copy, ct);
     }
 
-    async Task<bool> AskHolderAsync(string id, RunState run, string requirement, Reply? last, CancellationToken ct)
+    async Task<bool> AskHolderAsync(string id, RunState run, string requirement, Response? last, CancellationToken ct)
     {
         var why = last is null ? "no answerer is ready" : $"{last.Outcome}{(last.Findings is null ? "" : ": " + last.Findings)}";
         var question = await options.Answerers.AskAsync(new RunId(id), new RepoId(run.Taken.Repo), run.Candidate!.Commit, requirement, why, ct, paths: run.Paths);   // the vacancy carries one nobody holds

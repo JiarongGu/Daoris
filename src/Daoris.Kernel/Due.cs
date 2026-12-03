@@ -70,8 +70,8 @@ public sealed partial class Bus
 
     public RequestState? Request(string id) => RequestOf(id)?.State;
 
-    /// <summary>The first request of this kind about this subject; null where none was.</summary>
-    public RequestState? Find(string kind, string subject) { lock (dueGate) return requests.Values.Select(h => h.State).FirstOrDefault(s => s.Asked.Kind == kind && s.Asked.Subject == subject); }
+    /// <summary>The latest request of this kind about this subject; null where none was.</summary>
+    public RequestState? Find(string kind, string subject) { lock (dueGate) return requests.Values.Select(h => h.State).LastOrDefault(s => s.Asked.Kind == kind && s.Asked.Subject == subject); }
 
     /// <summary>Every request not yet ended: what a start reads to end the ones whose answerer died with the process before it.</summary>
     public IReadOnlyList<RequestState> Unended()

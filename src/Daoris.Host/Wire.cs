@@ -8,14 +8,14 @@ namespace Daoris.Host;
 sealed record Press(string Verb, string[] Args);
 
 /// <summary>The answer: one JSON line.</summary>
-sealed record Reply(bool Ok, string Text);
+sealed record WireReply(bool Ok, string Text);
 
 static class Wire
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>The press, sent to the host serving this home; its answer.</summary>
-    public static async Task<Reply> SendAsync(Home home, string verb, string[] args, CancellationToken ct)
+    public static async Task<WireReply> SendAsync(Home home, string verb, string[] args, CancellationToken ct)
     {
         var press = new Press(verb, args);
         await using var client = new NamedPipeClientStream(".", home.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
@@ -26,6 +26,6 @@ static class Wire
         await client.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(press, Json) + "\n"), ct);
         await client.FlushAsync(ct);
         var line = await new StreamReader(client, Encoding.UTF8).ReadLineAsync(ct) ?? throw new Refusal("the host closed without answering");
-        return JsonSerializer.Deserialize<Reply>(line, Json)!;
+        return JsonSerializer.Deserialize<WireReply>(line, Json)!;
     }
 }

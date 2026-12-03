@@ -95,10 +95,7 @@ sealed class Units : IDisposable
             foreach (var (repo, quest) in routed) StartLine(quest, repo);
             return Task.CompletedTask;
         }, places: places);   // a piece routed elsewhere is judged at its repository's place
-        void StartLine(QuestId quest, RepoId repo) => Lines!.StartAsync(quest, repo, life).ContinueWith(started =>   // the lines exist before any of them can publish
-        {
-            if (started.IsFaulted) log($"quest {quest.Value} is published but its line did not start: {started.Exception!.GetBaseException().Message}");
-        }, TaskScheduler.Default);
+        void StartLine(QuestId quest, RepoId repo) => Lines!.StartPart(quest, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the quest given up
         foreach (var (quest, repo) in Work.Held(LinesUnit.Taker)) StartLine(quest, repo);   // a start a host's end cut short goes on; a line held is itself
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);

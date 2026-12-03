@@ -58,7 +58,7 @@ static class HostApp
         {
             while (!ct.IsCancellationRequested && Console.In.ReadLine() is { } line)
             {
-                Reply reply;
+                WireReply reply;
                 if (!open) reply = new(false, "refused: this host has no console seat; start it with --seat console to open one");
                 else
                 {

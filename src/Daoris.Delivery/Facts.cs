@@ -50,13 +50,13 @@ public sealed record Deciding(string Role, string Question, string Commit, strin
 public sealed record Routed(string Route, string Commit, string Ask, string? Request = null, string? Tip = null) : RunFact;
 
 /// <summary>An answer as the fold keeps it, with who gave it and when.</summary>
-internal sealed record Reply(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);
+internal sealed record Response(string Requirement, string Answerer, Outcome Outcome, string? Findings, string Key, string? Tier, DateTimeOffset At);
 
 /// <summary>A run as its facts leave it. Kept holds each requirement's last pass across candidates (it counts only where its key still
 /// fits); History holds the answers given for the candidate now.</summary>
 internal sealed record RunState(
     Taken Taken, DateTimeOffset TakenAt, Candidate? Candidate, DateTimeOffset CandidateAt, IReadOnlyList<string> Paths,
-    IReadOnlyDictionary<string, Reply> Kept, IReadOnlyList<Reply> History, Asked? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
+    IReadOnlyDictionary<string, Response> Kept, IReadOnlyList<Response> History, Asked? Open, DateTimeOffset OpenAt, Red? Red, DateTimeOffset RedAt,
     Landed? Landed, DateTimeOffset LandedAt, bool Freed, DateTimeOffset FreedAt, Stopped? Stopped, DateTimeOffset StoppedAt,
     Blocked? Block, DateTimeOffset BlockedAt, int Conflicts = 0, bool Conflicted = false, int Attempts = 0, DateTimeOffset? FirstSubmittedAt = null,
     Deciding? Deciding = null, IReadOnlyList<string>? Asks = null, Routed? Routing = null)
@@ -84,7 +84,7 @@ internal sealed record RunState(
         {
             if (fact is Taken taken)
             {
-                state = new RunState(taken, at, null, at, [], new Dictionary<string, Reply>(), [], null, at, null, at, null, at, false, at, null, at, null, at);
+                state = new RunState(taken, at, null, at, [], new Dictionary<string, Response>(), [], null, at, null, at, null, at, false, at, null, at, null, at);
                 continue;
             }
             if (state is null) continue;
@@ -113,8 +113,8 @@ internal sealed record RunState(
     {
         var current = a.Commit == state.Candidate?.Commit;
         if (!current && a.Outcome != Outcome.Pass) return state;   // a pass still counts where its key fits; nothing else counts for another candidate
-        var reply = new Reply(a.Requirement, state.Open?.Answerer ?? "", a.Outcome, a.Findings, a.Key, a.Tier, at);
-        var kept = a.Outcome == Outcome.Pass ? new Dictionary<string, Reply>(state.Kept) { [a.Requirement] = reply } : state.Kept;
+        var reply = new Response(a.Requirement, state.Open?.Answerer ?? "", a.Outcome, a.Findings, a.Key, a.Tier, at);
+        var kept = a.Outcome == Outcome.Pass ? new Dictionary<string, Response>(state.Kept) { [a.Requirement] = reply } : state.Kept;
         return state with { History = current ? [.. state.History, reply] : state.History, Kept = kept, Open = current ? null : state.Open };
     }
 }

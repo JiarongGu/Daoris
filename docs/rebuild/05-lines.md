@@ -78,7 +78,7 @@ public interface ILines
   holder; a part no rule matches, or an ask that could not be lowered, is the owner's, on a card that offers a rule a part, its
   pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run. What it asks to run is shown decoded (`Patterns.Readable`, `09-rows.md`), and in a holder's prompt it stands between two fence lines made fresh for the ask, named as the agent's words, so none of it can pose as Daoris's own line.
 - **Daoris's own tools** (`OwnTools`, the owner 2026-12-02: "when a class of shell commands turns out to be common, make it an MCP tool"). Every builder
-  part is served six beside `ask`, `quest`, `say` and `done`, on its own connection, so each passes the permission door unasked as a tool the run serves (D391): they
+  part is served six beside `ask`, `ask_part`, `say` and `done`, on its own connection, so each passes the permission door unasked as a tool the run serves (D391): they
   put back, as windows that cannot be bent, the shell seeds D391 took out. Each is typed (Agents' `Field`: text, a flag, a number, a list; optional where it
   says), done by Daoris on the line's copy and nowhere else, and shaped after Claude Code's own tools: snake_case fields, an optional `description` the Calls
   row shows first, a description written for the model (what it does; use it instead of the shell; its limits), and refusals and failures as the tool's
@@ -121,7 +121,7 @@ public interface ILines
   - Bounds, as Claude Code's: `timeout` in milliseconds, 120,000 if left out, at most 600,000 (the tree ended at it); output whole up to 30,000 characters,
     past that a 2,000-character preview with the rest said cut, and a failure its first and last 5,000 characters (`ToolOutput`); a line past 30,000
     characters is said cut and its stream read on, so it never stalls the script (the kernel's one bounded run, which the gates run through too).
-  - Rows: each call is a `Called` fact and a row on the rail's Calls card, as `ask`, `say` and `quest` are: the tool, its arguments worded (paths as
+  - Rows: each call is a `Called` fact and a row on the rail's Calls card, as `ask`, `say` and `ask_part` are: the tool, its arguments worded (paths as
     `Patterns.Shown` gives them, relative to the copy or `…/<name>` beyond it), the outcome and the output through the shared path rewrite
     (`CopyPaths.Scrubbed`) folded to the story's bound; a refusal is the row's reason in the catalogue's words (Lines' or the copy's own), and any other
     failure is a row too, its outcome broken and its reason as the agent reads it.

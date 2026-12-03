@@ -124,13 +124,23 @@ public sealed class Lines : ILines, IDisposable
         }
     }
 
-    /// <summary>Starts the line of a part a builder asked, outside the asking call, for the unit's life; a start that fails gives the part up, and its asker is told.</summary>
-    internal void StartPart(QuestId part, RepoId repo) =>
-        _ = StartAsync(part, repo, Life.Token).ContinueWith(async started =>
+    /// <summary>Starts the line of a quest this unit took (a part a builder asked, or one a host's end cut short), outside the caller, for the unit's life. A start that fails is
+    /// tried again on the lines' usual schedule; one that cannot succeed (no such repository, a refusal) gives the quest up, so its asker is told.</summary>
+    public void StartPart(QuestId part, RepoId repo) => _ = Task.Run(async () =>
+    {
+        for (var tries = 1; ; tries++)
         {
-            if (started.IsFaulted && !Life.IsCancellationRequested)
-                await Options.Work.CloseAsync(part, new Closing.Declined($"its line did not start: {started.Exception!.GetBaseException().Message}"), CancellationToken.None);
-        }, TaskScheduler.Default).Unwrap().ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            var at = Clock.Now;
+            try { await StartAsync(part, repo, Life.Token); return; }
+            catch (OperationCanceledException) when (Life.IsCancellationRequested) { return; }
+            catch (Exception e) when (e is ArgumentException or WorkRefusedException)
+            {
+                await Options.Work.CloseAsync(part, new Closing.Declined($"its line did not start: {e.Message}"), CancellationToken.None);
+                return;
+            }
+            catch (Exception) { try { await Clock.UntilAsync(at + Line.Backoff(tries), Life.Token); } catch (OperationCanceledException) { return; } }
+        }
+    });
 
     async Task<LineId> BeginAsync(QuestId quest, RepoId repo, CancellationToken ct)
     {

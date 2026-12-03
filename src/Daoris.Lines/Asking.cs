@@ -95,8 +95,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         var (asked, repo) = ($"{repository}: {title}", new RepoId(repository));
         string? reason = null, why = null;
         QuestId? part = null;
-        if (repository == state().Started.Repo) (reason, why) = (LinesWords.RefusedOwn, $"{repository} is this line's own repository: its work is yours");
-        else if (!Options.Known(repository)) (reason, why) = (LinesWords.RefusedUnknown, $"{repository} is not a repository this home knows");
+        if (!Options.Known(repository)) (reason, why) = (LinesWords.RefusedUnknown, $"{repository} is not a repository this home knows");
         else
             try { part = Options.Work.PartOf(new QuestId(line), repo, title); }   // its title and its cycle are checked before anyone is asked
             catch (WorkRefusedException e) { (reason, why) = (e.Reason.Key == WorkRefusedException.Cycle ? LinesWords.RefusedCycle : LinesWords.RefusedTitle, e.Message); }

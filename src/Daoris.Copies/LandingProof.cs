@@ -47,7 +47,7 @@ static class LandingProof
         var odd = repo.Config.Where(e => e.Key.StartsWith("extensions.", StringComparison.OrdinalIgnoreCase)
             && e.Key != "extensions.objectformat" && e.Key != "extensions.worktreeconfig").Select(e => e.Key).FirstOrDefault();
         if (odd is not null) return $"config {odd} is not supported";
-        if (repo.Refs.Any(r => r.CanonicalName.StartsWith("refs/replace/", StringComparison.Ordinal))) return "replace refs are present";
+        if (repo.Refs.Any(r => r?.CanonicalName.StartsWith("refs/replace/", StringComparison.Ordinal) == true)) return "replace refs are present";   // a ref deleted between the listing and its read is none
         if (File.Exists(Path.Combine(repo.Info.Path, "info", "grafts"))) return "grafts are present";
         return null;
     }

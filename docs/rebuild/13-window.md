@@ -269,7 +269,7 @@ own (who answers, then who, until when). An agent's ask to a role is agents' tal
 opens to what was put to the holder, its requests and the answer; it is the owner's decision card only once nobody could answer it (its exit). A builder's
 `say` is such talk too, titled by its kind, and its card, like any question's, stands for its line on Home and opens its session (`HomePlace` reads the first
 segment of what a question is about: a line, or a run of one), so one stalled line is one card. The rail's fifth card,
-**Calls**, holds Daoris's own calls on the line, oldest first, and counts those open: the tools served to the builder (`ask`, a panel's round among them, `say` and `quest`) with
+**Calls**, holds Daoris's own calls on the line, oldest first, and counts those open: the tools served to the builder (`ask`, a panel's round among them, `say` and `ask_part`) with
 the words they were given and their answers (one Daoris refused with nothing asked, `Refused` with its reason), and the permission asks the judge put to a role's holder or the owner, as their kind and the places they name relative to
 the copy (never their raw arguments), with the verdict and who settled them (Lines' `call` rows, each holding the requests its question opened); the asks the policy
 allows, which write no fact and are one counted row a kind (*Pushing to a remote ×37*, kept in memory); the requests no call holds (Work's, a run's questions joined by

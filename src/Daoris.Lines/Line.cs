@@ -54,7 +54,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     Part? current;
 
     Asking? asking;
-    Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path, HearPart);
+    Asking Asks => asking ??= new Asking(owner, id, () => State, Append, () => copy.Path, part => Hear(part, HeardPartAsync));
 
     /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `ask_part` for another
     /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
@@ -72,7 +72,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                 var words = CopyPaths.Scrubbed(a["words"], copy.Path);   // as rows show it
                 var question = await Options.Supervision.TellAsync(CastRoles.Builder, id, words, ct);
                 Append(new Called("say", words, question is null ? null : Daoris.Kernel.Outcome.Pass, Question: question));   // its answer is owed the builder, across a restart
-                if (question is not null) Hear(question);
+                if (question is not null) Hear(question, HeardAsync);
                 return question is null ? "nobody supervises the builder role" : "told";   // what the builder reads; the row says it in the reader's language
             }),
         new("done", "Say the ask is done and needs no commit: what it asks changes nothing, or is already so. The line stops asking you to commit, and the owner may "
@@ -702,7 +702,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         catch (CopyRefusedException) { }   // already returned
     }
 
-    static TimeSpan Backoff(int failures) => TimeSpan.FromMinutes(failures <= 1 ? 1 : failures == 2 ? 4 : 16);
+    internal static TimeSpan Backoff(int failures) => TimeSpan.FromMinutes(failures <= 1 ? 1 : failures == 2 ? 4 : 16);
 
     /// <summary>After a restart, or when a part could not be opened: what the ended process left of its part is settled and ended (lost), and
     /// the line goes on where it can, once the backoff after its last failure is out. After the third failure the supervisor is asked, once.</summary>
@@ -776,6 +776,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;
                         case Returned:
+                            returned = true;
                             await TidyAsync(line);
                             return;
                     }
@@ -865,13 +866,14 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await ReturnRetakenAsync();
     }
 
-    readonly HashSet<string> hearing = [];   // the `say` questions this process waits on
+    bool returned;   // the run returned the line's copy
+    readonly HashSet<string> hearing = [];   // the `say` questions and `ask_part` parts this process waits on
 
-    /// <summary>Waits on a `say`'s answer once in this process: the say's own fact keeps the question, so a restart's look waits on it again.</summary>
-    void Hear(string question)
+    /// <summary>Waits on a `say`'s answer or a part's reply once in this process: the call's own fact keeps it, so a restart's look waits on it again.</summary>
+    void Hear(string question, Func<string, Task> heard)
     {
         lock (hearing) if (!hearing.Add(question)) return;
-        _ = Guarded(() => HeardAsync(question));
+        _ = Guarded(() => heard(question));
     }
 
     /// <summary>The answer to the builder's `say`, the supervisor's or the owner's at the question's exit, told to the builder as an ordinary word that does what
@@ -889,20 +891,19 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         await TakeOwedAsync();
     }
 
-    readonly HashSet<string> hearingParts = [];   // the parts whose reply this process waits on
-
-    /// <summary>Waits on a part's reply once in this process; the call's own fact keeps the part, so a restart's look waits again.</summary>
-    void HearPart(string part)
-    {
-        lock (hearingParts) if (!hearingParts.Add(part)) return;
-        _ = Guarded(() => HeardPartAsync(part));
-    }
-
-    /// <summary>The reply to the builder's `ask_part`, told as an ordinary word keyed by the part (so told once): the landed reference, or why it was given up.</summary>
+    /// <summary>The reply to the builder's `ask_part`, told as an ordinary word keyed by the part (so told once): the landed reference, or why it was given up. A part not
+    /// answered by its term is told once as no answer yet, and its landing, when it comes, is told as the reply.</summary>
     async Task HeardPartAsync(string part)
     {
-        var reply = await Options.Work.ReplyAsync(new QuestId(part), Life);
         var asked = Facts().OfType<Called>().First(c => c.Question == part).Asked;
+        var reply = await Options.Work.ReplyAsync(new QuestId(part), Life);
+        while (reply.Outcome == Daoris.Kernel.Outcome.TimedOut)
+        {
+            var late = $"heard.part-late/{part}";
+            await Keep(state => state.Over || state.Words.Any(w => w.Key == late) ? null : new Said(state.Words.Count + 1,
+                $"No answer yet from the part you asked for ({asked}): it may still be running, and you will be told when it lands or is given up.", Level.Ordinary, "lines", late), Life);
+            reply = await Options.Work.ReplyAsync(new QuestId(part), Life);
+        }
         var words = reply.Outcome != Daoris.Kernel.Outcome.Pass ? $"The part you asked for ({asked}) was given up: {reply.Words}"
             : reply.Evidence is { } landed ? $"The part you asked for ({asked}) landed as {landed}.\nGo on with the work."
             : $"The part you asked for ({asked}) finished with nothing to land.\nGo on with the work.";
@@ -914,6 +915,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     {
         var state = State;
         if (!state.Over) await TakeOwedAsync();   // one a kill left between the line's fact and its receipt
+        if (returned && state is { Over: true, Tidied: false }) await TidyAsync(null);   // the copy came back while the line was not over: its branches are tidied once it is
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();
         else if (state.Over) return;
@@ -923,8 +925,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
         else if (state.Unsettled is not null) await SettleAsync();
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
         if (State is not { Over: false, Landing: null }) return;
-        foreach (var question in State.OpenSays) Hear(question);   // a say asked before a restart: its answer is waited on again
-        foreach (var part in State.OpenParts) HearPart(part);   // a part asked before a restart: its reply is waited on again
+        foreach (var question in State.OpenSays) Hear(question, HeardAsync);   // a say asked before a restart: its answer is waited on again
+        foreach (var part in State.OpenParts) Hear(part, HeardPartAsync);   // a part asked before a restart: its reply is waited on again
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 

@@ -17,14 +17,16 @@ section 6): if a kind-specific record or port proves necessary, the slice stops 
   asking session, a term of a week); the same part asked again is the one there is. `PartOf` is the check made before
   anyone is asked: the part already asked, else null, refused as a title another quest holds or as a cycle (the
   repository asked is the repository of any quest up the chain of `From`, the asker's own included). `CloseAsync` ends
-  the part's request: a landed witness is `Pass` with evidence `line@tip`, a decline is `Refused` with the reason, a
-  finish with nothing to land is `Pass` with no evidence; the term ends it `TimedOut` through the bus. `ReplyAsync`
-  waits for the request's end and, first, ends it where its quest closed and a kill came between the two.
+  the part's request: a landed witness is `Pass` with evidence `line@tip`, a decline is `Refused` with the reason as written, a
+  finish with nothing to land is `Pass` with no evidence; the term ends it `TimedOut` through the bus. `CloseAsync` is
+  idempotent: a quest closed in the ledger whose request is still open has the request ended by the retry. `ReplyAsync`
+  opens the request where a kill came before it, ends it where the quest closed, waits for the end, and after a `TimedOut`
+  opens the next (the part may still be running), so a landing after the term is a later reply.
 - **Lines.** The tool is `ask_part` (its act for the gate is `ask.part`; the agents' tool names admit no dot). It checks
   the repository, the title and the cycle, asks the gate (`ask.part`, renamed from `ask.quest`, with its statement
-  word in both languages), publishes, starts the part's line itself, and returns at once. The `Called` fact keeps the
+  word in both languages), publishes, starts the part's line itself, and returns at once. The start is tried again on the lines' usual schedule (1, 4, 16 minutes) where it fails and may pass, and the quest is declined, so the asker is told, where it cannot (the host's restart of a held quest takes the same path). The `Called` fact keeps the
   part's quest; `LineState.OpenParts` are those not yet heard. The line waits on `ReplyAsync` for each (again after a
-  restart, from its look) and keeps the reply as a `Said` word keyed `heard.part/<quest>`, as it does a `say`'s answer:
+  restart, from its look) and keeps the reply as a `Said` word keyed `heard.part/<quest>` (given up once in its words; a term past is a first word of no answer yet, keyed `heard.part-late/<quest>`), as it does a `say`'s answer:
   the asker's next word, written once, whatever the order of a kill.
 - **Deleted.** `LinkAsync`, `Linked`, `LinesOptions.StartQuest` and the host's wiring of it, the "lane" of the tool's
   words, the `ask.quest` act and its word (the act was `quest.publish` before slice 1; no kind of that name is left).
