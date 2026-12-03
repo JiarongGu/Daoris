@@ -51,7 +51,13 @@ public class HolderTests
 
         /// <summary>Writes the casting: its settings, then its rows.</summary>
         public void Recast(string settings, params string[] cast)   // replaced whole, so a read or the watch never sees it cut
-        { var path = System.IO.Path.Combine(Scratch.Path, "casting.json"); File.WriteAllText(path + ".new", "{" + settings + ",\"roles\":[" + string.Join(",", cast) + "]}"); File.Move(path + ".new", path, true); }
+        {
+            var path = System.IO.Path.Combine(Scratch.Path, "casting.json");
+            File.WriteAllText(path + ".new", "{" + settings + ",\"roles\":[" + string.Join(",", cast) + "]}");
+            // Another process (a scanner reading the new file) may hold it a moment: the move is tried again for a bounded while, as the product's writer does.
+            if (!SpinWait.SpinUntil(() => { try { File.Move(path + ".new", path, true); return true; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; } }, TimeSpan.FromSeconds(5)))
+                throw new IOException("casting.json stayed held for five seconds");
+        }
 
         public Work Work() => Scratch.Work(Clock);
 
