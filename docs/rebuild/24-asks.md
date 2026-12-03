@@ -1,0 +1,40 @@
+# Asks: one way for a line to ask (kernel route, slice 4)
+
+Purpose: a line asks others in two ways today. A builder's permission ask and its `ask` go through Work's question
+(`IWork.AskAsync`, `Asking.PutAsync`); the line's own asks (a stall, a failed place, a provider that kept failing, a builder's
+`say`) go through a second port, `ISupervision`, which Work answers by wrapping the same question again
+(`SupervisorQuestions`), and the line keeps four facts of its own for them (`Asked`, `Decided`, `OwnerAsked`,
+`OwnerAnswered`) beside the call's answer fields. This slice makes it one way, as slice 3 did for the part.
+
+## Design
+
+- **One port.** `ISupervision`, `NobodySupervises`, `SupervisorQuestions`, `LinesOptions.Supervision` and the kernel's
+  `HolderAnswer` (the second answer shape of the same question) are deleted. A line asks the supervisor as it asks the owner
+  for a grant: one `Asks` in Lines puts a `Question` through `IWork` and reads its `QuestionAnswer`. Whether anyone
+  supervises is read from the seats port the line already holds (`ISeats.Of("supervisor", repo)`), as the line's own
+  repository's place is; nobody seated is still said at once, as the owner's row (`lines.waits.nobody`), and a say still stands
+  vacant until the owner's exit.
+- **One fact pair.** `Requested(Kind, Question, Until)` is written when the line asked; `Replied(Question, Outcome)` when the line
+  took the answer (the receipt follows it, as the decision did). `Kind` is `grant`, `stall`, `place`, `transient`. They replace
+  `Asked`, `Decided`, `OwnerAsked` and `OwnerAnswered`; a line's state keeps one list of asks, from which its rows read what it
+  waits on (the owner's permission card, the supervisor's turn, a spent provider). A `Requested` with no question is "nobody
+  was seated".
+- **The ladder.** A question whose holder failed no longer walks up the line to a wider seat (`Casting.Above`, `MoveUpAsync`'s
+  walk): it stands vacant, counted from the failure by the casting's vacancy hours, and reaches the owner at its exit. A cast
+  that changes still finds a vacant question its holder (`RevisitAsync`). Vacancy, the deadline, the separation rule (D395) and
+  the owner's answer are unchanged.
+- **Kept.** The permission card (once, always at repository, group or machine, review, no), a role holder's answer under
+  the separation rule, the deadline, a supervisor's answer to a `say`, and the gate's decided record (D396).
+
+## Not done here, and why
+
+- `Called`'s answer fields, `QuestionAnswer` and the second receipt shapes stay. They carry the tier that ran, who answered
+  and the bus requests a story row shows, read by rows that are pure functions of a line's facts; reading them from the
+  kernel instead needs a payload on `Request` that only a question uses (the card's `IfYes`, `IfNo`, evidence, suggestion,
+  makers). That is a kind-specific record, the retire criterion of the trial, so it is reported rather than built.
+
+## Tests
+
+- Lines: a stalled line whose supervisor is seated asks through Work and the answer reaches it; a spent provider asks once per
+  episode, a yes is another round and a no is the owner's; a say is told its answer; one list of asks is what the rows read.
+- Work: a holder that failed leaves the question vacant, never at a wider seat; the owner then answers it.
