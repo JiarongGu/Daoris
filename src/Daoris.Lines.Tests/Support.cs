@@ -89,6 +89,8 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
 sealed class FlakyWork(IWork inner) : IWork
 {
     public bool FailNextExit;
+    /// <summary>When set, the next exit is written and then fails: a kill between the quest's exit and the line's close.</summary>
+    public bool FailAfterExit;
     /// <summary>While set, an exit waits for it: the slow call a landing makes under its line's lock.</summary>
     public Task? HoldExit;
 
@@ -97,6 +99,7 @@ sealed class FlakyWork(IWork inner) : IWork
         if (HoldExit is { } hold) await hold.WaitAsync(ct);
         if (FailNextExit) { FailNextExit = false; throw new IOException("the close failed once"); }
         await inner.ExitAsync(session, landed, reason, by, ct);
+        if (FailAfterExit) { FailAfterExit = false; throw new IOException("the line ended after the exit"); }
     }
 
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) => inner.SayAsync(words, by, ct);
