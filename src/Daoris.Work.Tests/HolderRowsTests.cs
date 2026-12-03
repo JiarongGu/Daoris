@@ -152,7 +152,7 @@ public class HolderRowsTests
     {
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = Call.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) };
-        var card = Card(asked, _ => true, _ => new HashSet<string> { "session", "always-repository", "always-machine" })[0];
+        var card = WorkRows.QuestionRows([new QuestionState("q1", "q1", asked, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], _ => true, _ => new HashSet<string> { "session", "always-repository", "always-machine" })[0];
         Assert.Equal(["yes", "session", "always-repository", "always-machine", "no"], card.Acts.Select(a => a.Verb));
     }
 

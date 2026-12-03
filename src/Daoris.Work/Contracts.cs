@@ -52,6 +52,8 @@ public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent
     public string? Subject { get; init; }
     /// <summary>Told when the question is put, with whether it stands at root: a caller's facts around the wait (a builder's line while root's card stands).</summary>
     public Action<Asked, bool>? OnAsked { get; init; }
+    /// <summary>Told once, however the wait came to an end, with the answer's outcome where there was one: before anything the answer lets go on.</summary>
+    public Action<Daoris.Kernel.Outcome?>? OnEnded { get; init; }
 }
 
 /// <summary>How an act was decided: `Pass` where it may go on (allowed, or the card's yes); a no, a timeout, or `Refused` with no answer where a rule denies it. `Resolver` is the role the card was put to (null: root's, or none was put).</summary>
@@ -67,8 +69,6 @@ public sealed record Suggestion(string Role, IReadOnlyList<string> Patterns, str
 {
     public const int Most = 5;
     public Daoris.Access.Rule? Beneath { get; init; }
-    /// <summary>The verbs of the offered answers (<see cref="Policy.Offers"/>) that would change nothing, each tried as it would be written: the card leaves them out, and where none is left names <c>Beneath</c>.</summary>
-    public IReadOnlyList<string>? Hidden { get; init; }
 }
 
 /// <summary>What the unit says when it will not act: the reason as words for a row, English for the caller.</summary>

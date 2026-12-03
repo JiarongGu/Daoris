@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Daoris.Access;
 using Daoris.Kernel;
@@ -45,7 +46,7 @@ public sealed class Work : IWork, IDisposable
         questions = new Questions(options.Home, clock, actors, Bus, self, policy);
         questions.Reconcile();   // an answer a kill cut off from its request's end is ended now
         panel = new Panel(this, questions.Casting, clock);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers, id => OpenSession(id) is not null), PressQuestion);
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers, id => OpenSession(id) is not null, Effective), PressQuestion);
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, options.Machine);
@@ -139,27 +140,35 @@ public sealed class Work : IWork, IDisposable
             $"the {role} asked through its agent's own door", clock.Now + ask.Within, subject)
         {
             Place = Casting.Normalize(place), ActKind = ask.Act, Principal = by.Role, Evidence = ask.Evidence, Places = ask.Places, Paths = ask.Paths,
-            Ended = decision.Ended, Named = decision.Rule?.Paths is { Count: > 0 }, Suggestion = Suggest(ask, by, call, decision),
+            Ended = decision.Ended, Named = decision.Rule?.Paths is { Count: > 0 }, Suggestion = Suggest(ask, by, call),
         };
-        var answered = await PutAsync(question, by, ct, id => ask.OnAsked?.Invoke(id, resolver is null));
-        return new(answered.Outcome, answered, resolver);
+        calls[question.Asker] = call;   // what its card is judged by, while it stands
+        QuestionAnswer? answered = null;
+        try { answered = await PutAsync(question, by, ct, id => ask.OnAsked?.Invoke(id, resolver is null)); }
+        finally { calls.TryRemove(question.Asker, out _); ask.OnEnded?.Invoke(answered?.Outcome); }
+        return new(answered!.Outcome, answered, resolver);
     }
 
-    /// <summary>The card's suggestion of a held act (the role's allow at the place) or a command (its narrow patterns): each answer <see cref="Policy.Offers"/> lists is tried as it would be written, and one that would not change the decision is hidden by its verb;
-    /// where even the repository's always would not allow it, the stricter rule that still decides is named.</summary>
-    Suggestion? Suggest(ActAsk ask, Actor by, Call call, Decision now)
+    /// <summary>The card's suggestion of a held act (the role's allow at the place) or a command (its narrow patterns); where even the repository's always would not allow the call, the stricter rule that still decides is named.</summary>
+    Suggestion? Suggest(ActAsk ask, Actor by, Call call)
     {
         var held = Acts.Held.Contains(ask.Act);
         if (by.Role is not { } role || !held && ask.Patterns is not { Count: > 0 }) return null;
-        var tried = Policy.Offers(call.Place, role, held ? ask.Act : null, by.Session is { Length: > 0 } session ? session : null, ask.Patterns ?? [], Reviewers(call.Place), clock.Now)
-            .Select(o => (Offer: o, Decided: policy.With(call, o.Rules))).ToList();
-        var always = tried.First(t => t.Offer.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)).Decided;   // the first is the repository's, or the machine's where it has none
-        return new Suggestion(role, held ? [] : ask.Patterns!, held ? ask.Act : null)
-        {
-            Hidden = [.. tried.Where(t => t.Offer.Effect == Effect.Allow ? t.Decided.Effect != Effect.Allow : (t.Decided.Effect, t.Decided.Resolver) == (now.Effect, now.Resolver)).Select(t => t.Offer.Verb)],
-            Beneath = always.Effect == Effect.Allow ? null : always.Rule,
-        };
+        var always = policy.With(call, Policy.Offers(call.Place, role, held ? ask.Act : null, null, ask.Patterns ?? [], [], clock.Now).First(o => o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)).Rules);   // the first is the repository's, or the machine's where it has none
+        return new Suggestion(role, held ? [] : ask.Patterns!, held ? ask.Act : null) { Beneath = always.Effect == Effect.Allow ? null : always.Rule };
     }
+
+    readonly ConcurrentDictionary<string, Call> calls = [];
+
+    /// <summary>A test's seam: the call a question put without `ActAsync` is judged by.</summary>
+    internal void Hold(Question question, Call call) => calls[question.Asker] = call;
+
+    /// <summary>Whether an answer that writes rules takes effect for the call it answers, tried as it would be written: an allow must allow the call, a review must change who decides it. The one test, read where a card is drawn (<see cref="Effective"/>) and where a press is judged.</summary>
+    bool Takes(Call call, Policy.Offer offer) => policy.With(call, offer.Rules) is var tried && (offer.Effect == Effect.Allow ? tried.Effect == Effect.Allow : policy.Explain(call) is var now && (tried.Effect, tried.Resolver) != (now.Effect, now.Resolver));
+
+    /// <summary>The verbs of a card's answers that take effect now, with the roles cast now and the session open now; none for a question whose call this run does not hold (a restart), which offers once and no.</summary>
+    IReadOnlySet<string> Effective(Question a) => a.Suggestion is { } s && calls.TryGetValue(a.Asker, out var call)
+        ? Policy.Offers(a.Place, s.Role, s.Act, OpenSession(a.AskerActor), s.Patterns, Reviewers(a.Place), clock.Now).Where(o => Takes(call, o)).Select(o => o.Verb).ToHashSet() : new HashSet<string>();
 
     public async Task<QuestionAnswer> PutAsync(Question question, Actor by, CancellationToken ct, Action<Asked>? asked = null)
     {
@@ -356,7 +365,8 @@ public sealed class Work : IWork, IDisposable
                 var lines = (typed ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (lines.Length > Suggestion.Most)   // never cut short in silence: nothing is answered
                     throw WorkWords.Refuse($"at most {Suggestion.Most} rules at once", WorkWords.RuleMany, ("most", $"{Suggestion.Most}"), ("count", $"{lines.Length}"));
-                rules = [.. (Policy.Offers(asked.Place, s.Role, s.Act, session, lines.Length > 0 ? lines : s.Patterns, Reviewers(asked.Place), clock.Now).FirstOrDefault(o => o.Verb == press.Verb) ?? throw WorkWords.Refuse("that answer is not offered", WorkWords.RefusedVerb)).Rules];
+                var offer = Policy.Offers(asked.Place, s.Role, s.Act, session, lines.Length > 0 ? lines : s.Patterns, Reviewers(asked.Place), clock.Now).FirstOrDefault(o => o.Verb == press.Verb);
+                rules = offer is not null && calls.TryGetValue(asked.Asker, out var call) && Takes(call, offer) ? [.. offer.Rules] : throw WorkWords.Refuse("that answer is not offered or changes nothing", WorkWords.RefusedVerb);
             }
             foreach (var rule in rules)   // before the answer stands, so a yes is never given half
                 if (policy.WhyNot(by, rule) is { } why) return why switch { Refusal.Wider => WorkWords.WiderWords(rule.Role), Refusal.Row => WorkWords.Say(WorkWords.RefusedVerb), _ => WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant)) };

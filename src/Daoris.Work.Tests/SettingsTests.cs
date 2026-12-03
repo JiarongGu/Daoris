@@ -232,7 +232,7 @@ public class SettingsTests
         var clock = new FakeClock();
         using var work = s.Work(clock);
         await work.Access.SetAsync(new Rule("builder", Call.Run, "make docs *", "machine/ws/repo", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
-        var id = await work.AskAsync(new Question("line:l:t", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
+        var id = await work.AskRun(new Question("line:l:t", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
             { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["make docs *", "make lint *"]) }, Ct);
         var card = await Shown(work.Rows.Single(r => r.Kind == "question"), $"question/{id.Value}");
         Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, "for-60", null, card.Version, work.Actors.Root), Ct)).Refusal);
@@ -252,7 +252,7 @@ public class SettingsTests
         var questions = work.Rows.Single(r => r.Kind == "question");
         async Task<Row> Always(string verb, string pattern, params string[] suggested)
         {
-            var id = await work.AskAsync(new Question("line:l:" + verb, "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
+            var id = await work.AskRun(new Question("line:l:" + verb, "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
                 { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", suggested is [] ? ["npm test *"] : suggested) }, Ct);
             var card = await Shown(questions, $"question/{id.Value}");
             Assert.Equal((suggested is [] ? "npm test *" : string.Join('\n', suggested), "pattern"), (card.Form!.Initial, card.Form.Field));   // the narrow suggestions, a line each, which root may widen
@@ -265,8 +265,8 @@ public class SettingsTests
         Assert.NotEqual("work.answer.broad", (await Always("always-machine:supervisor", "npm test *")).Detail!.Words!.Key);
         await Always("always-repository", "", "make docs *", "make lint *");   // a compound's always: a statement a part, the suggestions kept where the field says none
         Assert.Equal((Effect.Allow, Effect.Allow), (Asked("make docs html").Effect, Asked("make lint").Effect));
-        var many = await Shown(questions, "question/" + (await work.AskAsync(new Question("line:l:many", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
-            { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["npm test *"]) }, Ct)).Value);
+        var many = await Shown(questions, "question/" + (await work.AskRun(new Question("line:l:many", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
+            { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["yarn test *"]) }, Ct)).Value);
         var six = new Press(many.Id, "always-repository", Said("a\nb\nc\nd\ne\nf", "pattern"), many.Version, work.Actors.Root);
         Assert.Equal("work.rule.refused.many", (await questions.PressAsync(six, Ct)).Refusal!.Key);   // never cut short in silence
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));

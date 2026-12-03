@@ -59,6 +59,13 @@ static class WorkExtensions
     /// <summary>A question asked as the tests' asker.</summary>
     public static Task<Asked> AskAsync(this Work work, Question question, CancellationToken ct) => work.AskAsync(question, work.Asker(), ct);
 
+    /// <summary>A question of a command asked as the tests' asker, as if Work's act had put it: the call its card is judged by is held, each suggested pattern a part that a rule's pattern matches as a prefix does.</summary>
+    public static Task<Asked> AskRun(this Work work, Question question, CancellationToken ct)
+    {
+        work.Hold(question, Daoris.Access.Call.Running("builder", question.Place!, "line:l", [.. question.Suggestion!.Patterns.Select(c => (Func<string, bool>)(p => p == c || p.EndsWith(" *") && (c + " ").StartsWith(p[..^1])))]));
+        return work.AskAsync(question, ct);
+    }
+
     /// <summary>Binds the holder actor as the holder of an open question, at the holder it now stands at.</summary>
     public static Task BindAsync(this Work work, QuestionId id, string name = "reader") =>
         work.BindHolderAsync(id, work.Holder().Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, CancellationToken.None);

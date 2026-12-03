@@ -65,12 +65,12 @@ public sealed class Gate : IPermits
     /// this policy came before the read.</summary>
     sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable);
 
-    /// <summary>`open` says whether a session is open (Work's reader of its sessions; none: every session is), so a closed session's rules are never in force.</summary>
-    public Gate(string folder, IClock clock, Func<string, bool>? open = null)
+    /// <summary>`open` says whether a session is open (Work's reader of its sessions), so a closed session's rules are never in force; a reader that fails says it is not.</summary>
+    public Gate(string folder, IClock clock, Func<string, bool> open)
     {
         this.folder = folder;
         this.clock = clock;
-        this.open = open ?? (_ => true);
+        this.open = open;
         home = new FileStore(folder);
         journal = new FactLog<PolicyFact>(folder, "rules", clock);
         ledger = new FactLog<PolicyFact>(folder, "decided", clock);
@@ -86,11 +86,18 @@ public sealed class Gate : IPermits
         Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, Alive(RulesOf(file), by.Session)).Effect == Effect.Allow;
 
     /// <summary>Whether a rule's end is past: its time has come, or its session is not open (29-lifetimes). The one test of an end: what is decided on, shown and swept all leave out what it names.</summary>
-    bool Gone(Rule rule) => rule.Until is { } end && end <= clock.Now || rule.Session is { } session && !open(session);
+    bool Gone(Rule rule) => rule.Until is { } end && end <= clock.Now || rule.Session is { } session && !Open(session);
+
+    /// <summary>Whether the reader says the session is open; one that cannot say (its ledger fails to read) says no, so its rules match nothing and no other decision is touched.</summary>
+    bool Open(string session)
+    {
+        try { return open(session); }
+        catch (Exception) { return false; }
+    }
 
     /// <summary>The rules in force for a session (29-lifetimes): those not gone which are every session's or this one's; `ended` leaves the end out, to read what a call had before a rule ended. Every list the gate decides on is made through it.</summary>
     IReadOnlyList<Rule> Alive(IReadOnlyList<Rule> rules, string? session, bool ended = false) =>
-        [.. rules.Where(s => (ended || !Gone(s)) && (s.Session is null || s.Session == session))];
+        [.. rules.Where(s => (s.Session is null || s.Session == session) && (ended || !Gone(s)))];   // another session's rule is never asked about
 
     static DateTimeOffset Ends(Rule rule) => rule.Until ?? DateTimeOffset.MaxValue;
 

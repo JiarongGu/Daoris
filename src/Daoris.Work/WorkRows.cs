@@ -81,12 +81,12 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, IReadOnlyList<Kernel.Rows.Act> granted) => a.ActKind != Call.Run && a.Suggestion is null ? YesNo :
         [new("yes", WorkWords.Say(WorkWords.ActOnce), true), .. granted, YesNo[1]];
 
-    /// <summary>The answers that write a rule, each a rule for the asking role: <see cref="Policy.Offers"/>, in its order (for the asking session only where the ledger holds it open: <paramref name="session"/>; then the items of one menu, *Always…*), without the verbs the
-    /// suggestion lists as hidden (they would change nothing).</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Grants(Question a, Func<string?, IReadOnlyList<string>> reviewers, bool session)
+    /// <summary>The answers that write a rule, each a rule for the asking role: <see cref="Policy.Offers"/>, in its order (for the asking session only where the ledger holds it open: <paramref name="session"/>; then the items of one menu, *Always…*), only the verbs
+    /// <paramref name="effective"/> says take effect (none given: every one).</summary>
+    static IReadOnlyList<Kernel.Rows.Act> Grants(Question a, Func<string?, IReadOnlyList<string>> reviewers, bool session, IReadOnlySet<string>? effective)
     {
         if (a.Suggestion is not { } s) return [];
-        return [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, reviewers(a.Place), default).Where(o => s.Hidden?.Contains(o.Verb) != true).Select(o =>
+        return [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, reviewers(a.Place), default).Where(o => effective?.Contains(o.Verb) != false).Select(o =>
         {
             var tip = RuleWords(o.Effect == Effect.Allow ? Policy.Allow : Policy.Reviewed + o.Resolver, s.Role, o.Place, o.Scope);
             return o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)
@@ -131,7 +131,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// outcome, opening to what was put to the holder, its requests and the answer, whose words stand there once, and only where they are an agent's or a plugin's own;
     /// one nobody could answer is root's card.</summary>
     public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk,
-        Func<string?, IReadOnlyList<string>>? reviewers = null, Func<string?, bool>? sessionOpen = null) =>
+        Func<string?, IReadOnlyList<string>>? reviewers = null, Func<string?, bool>? sessionOpen = null, Func<Question, IReadOnlySet<string>>? effective = null) =>
         questions.SelectMany(q =>
         {
             var a = q.Asked;
@@ -147,7 +147,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var held = q.Held switch { "exit" => new Dictionary<string, DateTimeOffset> { ["since"] = q.Since }, "vacant" when q.VacantUntil is { } until => new Dictionary<string, DateTimeOffset> { ["until"] = until }, _ => null };   // typed times, drawn in the reader's local time
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
                 : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Call.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
-            var granted = Grants(a, reviewers ?? (_ => []), sessionOpen?.Invoke(a.AskerActor) == true);   // what a card may offer to write a rule, each answer only where it changes the decision
+            var granted = Grants(a, reviewers ?? (_ => []), sessionOpen?.Invoke(a.AskerActor) == true, effective?.Invoke(a));   // what a card may offer to write a rule, each answer only where it changes the decision
             var lapsed = kinded && a.Ended is not null && does is WorkWords.PermissionDetail or WorkWords.PermissionDetailBare or WorkWords.ConfigureDetail;   // an earlier grant ended: the detail begins by saying so
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is root's card.
             var talking = a is { Role: not null, ToRoot: false } && q.Held is not ("exit" or "vacant") && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == Question.Say);

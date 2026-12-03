@@ -43,10 +43,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var lowered = RoleAsk.Lower(_ => (new RepoId(state().Started.Repo), null), asker, ask, copy(), $"Line {line}'s builder", Agent, RoleAsk.Within);
-        var (card, done) = Carded(lowered.Act);
-        Acted? acted = null;
-        try { acted = await Options.Work.ActAsync(card, asker, ct); }
-        finally { done(acted?.Answered?.Outcome); }
+        var acted = await Options.Work.ActAsync(Carded(lowered.Act), asker, ct);
         if (acted.Answered is not { } answered)   // no card: a rule decided
         {
             if (acted.Outcome == Outcome.Pass)
@@ -62,15 +59,16 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
 
     string Agent => state() is var s && s.Parts.LastOrDefault()?.Agent is { } part ? part : s.Started.Agent;
 
-    /// <summary>The act as this line's builder puts it: its question named by the line, and one to root a fact of the line while it stands (its row says it needs them). `done` ends that fact, whatever the wait came to.</summary>
-    (ActAsk Ask, Action<Outcome?> Done) Carded(ActAsk ask)
+    /// <summary>The act as this line's builder puts it: its question named by the line, and one to root a fact of the line while it stands (its row says it needs them). Its `replied` is written as the answer is known, whatever the wait came to, before anything the answer lets go on.</summary>
+    ActAsk Carded(ActAsk ask)
     {
         string? rooted = null;
-        return (ask with
+        return ask with
         {
             Label = $"session:{line}", Subject = line,
             OnAsked = (asked, root) => { if (root) { rooted = asked.Value; append(new Requested("grant", asked.Value, Request: asked.Request)); } },
-        }, outcome => { if (rooted is not null) append(new Replied(rooted, outcome ?? Outcome.Refused)); });
+            OnEnded = outcome => { if (rooted is not null) append(new Replied(rooted, outcome ?? Outcome.Refused)); },
+        };
     }
 
     /// <summary>The builder's `ask` to a role: the holder's words with YES or NO, or why no answer came. An ask of the `panel` is one round of
@@ -109,7 +107,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
         SessionId? part = null;
-        var (card, done) = Carded(new ActAsk(Call.Part, repo, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy())));
+        var card = Carded(new ActAsk(Call.Part, repo, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy())));
         try
         {
             var ask = new PartAsk(repo, title, brief) { From = new SessionId(line), Card = card };
@@ -130,7 +128,6 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
         }
         finally
         {
-            done(answered?.Outcome);
             append(new Called("ask_part", asked, outcome, answered is null ? null : Own(answered), By: answered?.By, Tier: answered?.Tier, Requests: answered?.Requests, Reason: reason));
             if (outcome == Outcome.Pass && part is not null) hearPart(part.Value);
         }
