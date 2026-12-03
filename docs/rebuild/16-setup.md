@@ -10,7 +10,8 @@ weight stays behind (workspaces, driving, adoption quests, presets, receipts, ac
 A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's), one setting row per value:
 - **How work lands**: the line (`delivery.line`, default `main`) and whether to push it (`delivery.push`, default no).
 - **The checks**: the commands of `checks`, one `name: command` a line; none by default. The checks that are a role's reading stay as they are.
-- **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to the role's holder or the owner. No is the default.
+- **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to the owner (nothing passes unread). No is the default.
+- **Rollout**: rewrite a repository only once the desktop running on it is this build; an older build reads no checks from the new form.
 - **A declaration in the old form** (`gates`, `delivery.readers`) is not an error here: the plan shows its rewrite into one `checks` list (the readers become the `reader` check, keeping its minutes; every other key stays) as a change, and Apply writes it with the other changes. One that holds both forms stops the plan.
 - **Generated paths**: `delivery.generated`, one glob a line.
 - **Daoris's doctrine**: whether to run `daoris apply`; yes where the repository holds a `daoris.lock`, and then fixed:

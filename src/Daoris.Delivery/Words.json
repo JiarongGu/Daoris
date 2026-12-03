@@ -26,7 +26,7 @@
   "delivery.act.stop": { "en": "Send this back to the builder", "zh": "退回给构建者" },
   "delivery.refused.verb": { "en": "This row does not offer {verb}", "zh": "该行不提供“{verb}”操作" },
   "delivery.refused.row": { "en": "No run is shown as {id}", "zh": "没有名为 {id} 的交付" },
-  "delivery.setup.warn.reader": { "en": "Nobody is seated as the reader, so each reading will be put to the role's holder or the owner", "zh": "还没有人担任检查者，每次检查都会交给该角色的持有者或所有者" },
+  "delivery.setup.warn.reader": { "en": "Nobody is seated as the reader, so each reading goes to the owner", "zh": "还没有人担任检查者，每次读改动都会交给所有者" },
   "delivery.setup.stop.unparsed": { "en": "daoris.json cannot be read: {why}", "zh": "无法读取 daoris.json：{why}" },
   "delivery.stop.holder": { "en": "{requirement} did not pass: {outcome}", "zh": "{requirement}未通过：{outcome}" },
   "delivery.stop.conflict": { "en": "The change conflicts with {line} in {paths}, and the decision was no", "zh": "改动与 {line} 在 {paths} 处冲突，决定是不再重试" },

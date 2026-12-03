@@ -140,7 +140,7 @@ it reads and writes), in a folder of its own, and its permission asks that reach
 asked). The conversation is an `Agent` actor of the role `assistant`, started by the owner's words (a session of its own), minted when it begins. Each turn is story rows: the owner's
 words, and the agent's with the agent and the tier that ran, which only the tier the agent reports as having run sets (else *its tier not reported*; a new turn starts with none).
 Its served tools (the Host's `DeskTools`: `add_repository`, `add_account`, `sign_in`, `set_setting`, `cast`, `apply_setup`, and the typed read-only `read_setup` (a repository's
-declaration: line, push, gates, readers; who holds each role there with its account, model, effort, mode and the place it is cast at) and `read_accounts` (each account's agent and
+declaration: line, push, checks; who holds each role there with its account, model, effort, mode and the place it is cast at) and `read_accounts` (each account's agent and
 state)) act when called, each through the very writer the window and the console use (`Verbs.AddRepository`, `Verbs.AddAccount`, the Studio's sign-in start, which answers at once with
 the install and each step on the account card, the set-up's `set` and Apply presses), with that writer's own checks, and answer the agent with what was done or the writer's refusal:
 a repository's name by the one rule (the writer's) and free (the tool's own check: `Verbs.AddRepository` overwrites a taken name), its folder a full path (the tool's: a relative one would be read against the host's folder) and a git repository's root (the writer's); an account's name by the
@@ -214,7 +214,7 @@ the side panel is a drawer (the strip's sidebar toggle, Esc closes); the drawer 
 
 A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's; `16-setup.md` holds the design). Its settings are rows the host
 publishes (`SetupRows`, kind `setup`), each with where its value comes from and *Clear* where the plan says it sets something back: the line and the push, the
-checks, the readers, the generated paths, the doctrine (fixed once adopted), and the builder, reader and supervisor at the repository's place. The plan is
+checks, whether changes are read before they land, the generated paths, the doctrine (fixed once adopted), and the builder, reader and supervisor at the repository's place. The plan is
 Delivery's (`Setup`), which judges it, casting included through the kernel's `ISeats`, read again only where the draft, the checkout or the casting moved,
 with nothing written: `daoris.json` before and after in a well, the doctrine's files from `daoris apply --plan`, the casting rows, then what stops it and what the
 owner accepts in sections of their own, as lines with no state mark (`Shape.Item`). Apply is one held press, *Hold to apply*, bound to the plan's digest; each

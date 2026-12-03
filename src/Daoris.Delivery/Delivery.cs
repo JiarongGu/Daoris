@@ -335,7 +335,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>What a candidate must pass: the declared checks, the reader, and the review the policy makes this landing's (the owner, or a role), folded into a requirement or check of that name.</summary>
     IReadOnlyList<Need> Requirements(RunState run)
     {
-        var declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
+        IReadOnlyList<Need> declared;
+        try { declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements; }
+        catch (DeclarationRefused) { return [new Need(Declaration.File)]; }   // a declaration refused holds this run alone: a requirement nothing meets, its sentence the block's
         return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
     }
 

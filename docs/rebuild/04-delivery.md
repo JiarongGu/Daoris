@@ -95,7 +95,7 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder, each line as a row may show it (the copy's root relative, the home `~`:
   `CopyPaths.Scrubbed`, its roots read once a check). A red on a check the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`), on the candidate as on
   the merge result: the check runs as the line declares it all the same. A check's row says it ran in a proof copy of its own, never the builder's.
-- **The reading** (a `role` check): the agent of the seat the role is cast to (`ISeats`: agent, account, model and effort, read afresh at each ask; nobody seated: nothing is asked, and the check goes to the role's holder), never an agent of a session that made the work, asked through `IInquirer`, started in the copy with a read-only answer to
+- **The reading** (a `role` check): the agent of the seat the role is cast to (`ISeats`: agent, account, model and effort, read afresh at each ask; nobody seated: nothing is asked, and the check goes to the owner), never an agent of a session that made the work, asked through `IInquirer`, started in the copy with a read-only answer to
   every permission ask, given the change against the line and the repository's brief; its last message begins `PASS` or
   `RED` and the rest are findings. A review of the change (the reader, or the role or the owner the policy asks) is keyed by the candidate's change, a clean replay keeps it; which requirement is a review is an attribute set where the requirements are made (`Need.Review`: a `role` check, or the one the policy adds), never read from its name.
 - **The owner**: a requirement only when the policy (Access, asked through unit 6) classes the landing (`land` at the repository's place, with
@@ -106,8 +106,7 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   takes `AGENTS.md` from the line, so a check's script or the brief is theirs to name). A record with no such row asks the owner for nothing.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → Build, with the findings (unit 5 tells the
-builder); `Refused` and `TimedOut` → the same requirement asked once of another answerer (another agent of the
-allowed families), then of the role's holder (unit 6; a role nobody holds is asked all the same, its question waiting vacant until its exit
+builder); `Refused` and `TimedOut` → the same requirement asked of the role's holder (the seat's agent is the one answerer of a reading) (unit 6; a role nobody holds is asked all the same, its question waiting vacant until its exit
 reaches the owner), whose refusal stops the run and returns its copy; `Broken` → asked again
 after 1, 4 and 16 minutes, then as `Refused`. After a restart, an ask with no live answerer is closed as `Broken`; a holder's question
 outlives the restart, and the run reads the answer it got meanwhile. The holder's answer is recorded in the run's `Answered`, naming the

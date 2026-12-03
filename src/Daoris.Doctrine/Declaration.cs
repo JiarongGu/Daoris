@@ -24,10 +24,14 @@ sealed record Declaration(
     {
         var path = System.IO.Path.Combine(root, File);
         if (!System.IO.File.Exists(path) || JsonNode.Parse(Text.Read(path), documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip }) is not JsonObject json) return (null, null);
-        var readers = (json["delivery"] as JsonObject)?["readers"] as JsonObject;
-        if (!json.ContainsKey("gates") && readers is null) return (null, null);
-        if (json.ContainsKey("checks")) return (null, "daoris.json holds both gates and checks, so nothing was rewritten: remove the old key by hand");
-        var list = new JsonArray([.. (json["gates"] as JsonArray ?? []).Select(g => g!.DeepClone())]);
+        var asked = (json["delivery"] as JsonObject)?["readers"];
+        var readers = asked as JsonObject;
+        if (!json.ContainsKey("gates") && asked is null) return (null, null);
+        var old = string.Join(" and ", new[] { json.ContainsKey("gates") ? "gates" : null, asked is not null ? "delivery.readers" : null }.OfType<string>());
+        if (json.ContainsKey("checks")) return (null, $"daoris.json holds both {old} and checks, so nothing was rewritten: remove the old key by hand");
+        if (json["gates"] is { } gl && gl is not JsonArray) return (null, "daoris.json: gates is not a list, so nothing was rewritten: make it the list of checks, or remove it, by hand");
+        if (asked is not null && readers is null) return (null, "daoris.json: delivery.readers is not an object, so nothing was rewritten: remove it by hand, and add a check { \"name\": \"reader\", \"role\": \"reader\" } if the changes are to be read");
+        var list = new JsonArray([.. (json["gates"] as JsonArray ?? []).Select(g => g?.DeepClone())]);
         if (readers is not null)
         {
             var reading = new JsonObject { ["name"] = "reader", ["role"] = "reader" };

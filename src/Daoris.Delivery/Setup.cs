@@ -141,7 +141,11 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
 
         var files = new List<PlannedFile>();
         var changed = choices.Where(c => Keys.Contains(c.Key) && c.Key != "doctrine" && (c.Source == Source.Chosen || draft.TryGetValue(c.Key, out var d) && d is null && declared.ContainsKey(c.Key))).ToList();
-        if (read is not null && bad.Count == 0 && Written(original!, read, changed, choices, before is null) is { } after) files.Add(new(Declaration.File, before, after));
+        if (read is not null && bad.Count == 0 && Written(original!, read, changed, choices, before is null) is { } after)
+        {
+            try { Declaration.Parse(after); files.Add(new(Declaration.File, before, after)); }   // what would be written must be read back
+            catch (DeclarationRefused e) { stops.Add(Say(DeliveryWords.SetupUnparsed, ("why", e.Message))); }
+        }
         Repository? git = null;
         try { git = new Repository(main); }
         catch (RepositoryNotFoundException) { }
@@ -443,10 +447,13 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
     static JsonObject Renamed(JsonObject root)
     {
         var readers = (root["delivery"] as JsonObject)?["readers"] as JsonObject;
-        if (!root.ContainsKey("gates") && readers is null) return root;
+        var asked = (root["delivery"] as JsonObject)?["readers"];
+        if (!root.ContainsKey("gates") && asked is null) return root;
+        if (root["gates"] is { } gl && gl is not JsonArray) throw new JsonException("gates is not a list: make it the list of checks, or remove it, by hand");
+        if (asked is not null and not JsonObject) throw new JsonException("delivery.readers is not an object: remove it by hand, and add a check { \"name\": \"reader\", \"role\": \"reader\" } if the changes are to be read");
         if (root.ContainsKey("checks")) throw new JsonException("it holds both the old keys (gates, delivery.readers) and checks");
         var next = root.DeepClone().AsObject();
-        var list = new JsonArray([.. (next["gates"] as JsonArray ?? []).Select(g => g!.DeepClone())]);
+        var list = new JsonArray([.. (next["gates"] as JsonArray ?? []).Select(g => g?.DeepClone())]);
         if (readers is not null)
         {
             var reading = new JsonObject { ["name"] = "reader", ["role"] = "reader" };

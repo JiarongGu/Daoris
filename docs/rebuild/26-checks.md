@@ -126,12 +126,16 @@ A repository with a declaration and no doctrine is rewritten by the set-up: its 
 
 ## Size (a signal, not a gate)
 
-- **Delivery** (1914): about 70 lines out (three records, the receipts, the two-answerer walk, the family pick), about
-  40 in (open and end, the lookup, the mint and separation, the old-form refusal). Expect a few tens lower.
-- **Kernel** (2075): about 8 lower.
-- **Work** (2355): about 8 out, 25 to 30 in (the envelope of a question asked through the port). Expect it to rise by
-  about 20; that is the price of deleting the receipts on the other side.
-- **Agents** about 6 lower, **Host** about 10 lower, **Doctrine** about 25 higher (532 of 1500).
+Planned for the whole slice: Delivery about 70 out and 40 in, Kernel about 8 lower, Work about 20 higher, Agents about 6 lower, Host about 10
+lower, Doctrine about 25 higher. Measured after the form half (the bus half is CHECKSBUS1), production / tests, before to after:
+
+- **Delivery** 1914 / 2031 to 1970 / 2164 (the old-form refusal, the set-up's rewrite and warning, the guards; the receipts are still there).
+- **Doctrine** 532 / 352 to 577 / 374. **Agents** 3193 / 2807 to 3188 / 2799. **Host** 1287 / 1096 to 1277 / 1096. **Lines** tests 2585 to 2589.
+- **Kernel** and **Work** unchanged.
+
+## Rollout
+
+A repository is rewritten (by `daoris apply` or the set-up) only once the desktop running on it is this build: an older build reads no checks from the new form and would land with none.
 
 ## Behaviours to prove (one test each)
 

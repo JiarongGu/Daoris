@@ -1,7 +1,7 @@
 # Wave 4a, slice 1: the Host
 
 Purpose: one process that composes the units over one home, runs their bus, recovers what a crash left, and answers
-presses from the owner's seat and, anonymously, over a local pipe. It has no window of its own: `Daoris.Desktop`, a Shenora app (D383), runs its composition (`HostRuntime`) in process and shows the page, and `daoris-host serve` is the same composition headless. Ceiling 1,500 / 1,035 lines, the tests raised by the measured 35 of the desk's read tools and the readers' picks (one test that reads who holds each role with its mode, the declaration and the accounts through the desk's agent, picks a reader family by name and applies with a skipped step unmarked, its desk call shared with the tools' test). There is no old code to read; the harvests of
+presses from the owner's seat and, anonymously, over a local pipe. It has no window of its own: `Daoris.Desktop`, a Shenora app (D383), runs its composition (`HostRuntime`) in process and shows the page, and `daoris-host serve` is the same composition headless. Ceiling 1,500 / 1,035 lines, the tests raised by the measured 35 of the desk's read tools and the reader's yes or no (one test that reads who holds each role with its mode, the declaration and the accounts through the desk's agent, sets whether changes are read and applies with a skipped step unmarked, its desk call shared with the tools' test). There is no old code to read; the harvests of
 units 2, 5 and 6 hold what matters about recovery and the owner's channel. `11-actors.md` holds who acts.
 
 ## Projects

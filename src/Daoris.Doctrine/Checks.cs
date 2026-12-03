@@ -23,6 +23,7 @@ static class Checks
     static (Verdict, string) Managed(string root, Canon canon)
     {
         var plan = Plan.Of(root, canon);
+        if (plan.Stops.Count > 0) return (Verdict.Failed, string.Join("; ", plan.Stops));
         if (plan.Conflicts.Count > 0) return (Verdict.Failed, "edited managed part(s): " + string.Join(", ", plan.Conflicts) + ". Move the edit out of them, delete the part and run `daoris apply`.");
         if (plan.Pending) return (Verdict.Failed, "the managed parts are out of date with the declaration or the canon (" + canon.Version + "): run `daoris apply`.");
         return (Verdict.Passed, $"{plan.Parts} managed part(s) match the lock, canon {canon.Version}");
