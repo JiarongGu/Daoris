@@ -166,15 +166,16 @@ public class LinesTests
     }
 
     [Fact]
-    public async Task A_failure_closing_the_quest_is_a_wait_its_timer_retries_a_minute_later_and_the_run_is_watched_on()
+    public async Task A_failure_closing_the_quest_is_a_wait_its_timer_retries_a_minute_later_and_the_copy_is_already_returned()
     {
-        using var world = new World();
+        using var world = new World(max: 1);
         world.Work.FailNextClose = true;
         var quest = await world.Quest("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(quest, World.Id, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the copy went back before the close, which keeps no slot
         Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("quest"), r => r.Id == $"quest/{quest.Value}")).State);
 
         world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer closes the quest, no look is asked for
@@ -207,6 +208,40 @@ public class LinesTests
 
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the only copy there is was returned, by the session
         Assert.Empty(world.Landings());
+    }
+
+    [Fact]
+    public async Task A_start_that_failed_after_its_copy_was_taken_is_started_again_on_that_copy_so_a_retry_takes_no_second_slot()
+    {
+        using var world = new World(max: 1);
+        var quest = await world.Quest("Add w", "stub:wait");
+        world.Taking.FailNextHead = true;   // the fault between the take and the first fact
+        await Assert.ThrowsAsync<IOException>(() => world.Lines.StartAsync(quest, World.Id, Bound));
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));   // a second slot would never come
+
+        var line = await world.Lines.StartAsync(quest, World.Id, bound.Token);
+
+        Assert.Equal(quest.Value, line.Value);
+        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Owner, Bound);
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), bound.Token);   // the one copy was the session's, and went back once
+    }
+
+    [Fact]
+    public async Task A_stopped_sessions_tidy_reads_the_line_it_recorded_so_a_declaration_since_refused_does_not_hold_it_and_its_watch_ends_with_it()
+    {
+        using var world = new World();
+        var line = await world.Start("Add w", "stub:wait");
+        world.Repo.Commit("daoris.json", """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", "the old form");   // main's declaration now refuses
+
+        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Owner, Bound);
+
+        await world.Until(line, f => f.OfType<Tidied>().Any(), "the tidy, from the line the session recorded");
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        while (world.Delivery.Watching > 0)
+        {
+            if (stop.IsCancellationRequested) throw new TimeoutException("the over session still watches its landing");
+            await Task.Delay(25);
+        }
     }
 
     [Fact]

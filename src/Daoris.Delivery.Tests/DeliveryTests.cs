@@ -240,11 +240,51 @@ public class DeliveryTests
     }
 
     [Fact]
-    public void A_repository_whose_declaration_is_in_the_old_form_names_no_line_so_no_session_takes_a_copy_of_it()
+    public void A_repository_whose_declaration_is_in_the_old_form_names_no_line_in_one_sentence_naming_daoris_apply()
     {
         using var rig = new Rig("""{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""");
         var refused = Assert.Throws<DeclarationRefused>(() => rig.Delivery.LineOf(Rig.Id));
         Assert.Contains("daoris apply", refused.Message);
+    }
+
+    [Fact]
+    public async Task A_first_commit_in_a_repository_whose_declaration_is_refused_is_refused_with_the_sentence_and_writes_no_landing_while_another_repository_lands()
+    {
+        using var rig = new Rig();
+        var refused = await Assert.ThrowsAsync<DeclarationRefused>(() => rig.Delivery.LandAsync(new SessionId("held"), new RepoId("bad"), "abc", Bound));
+        Assert.Contains("daoris apply", refused.Message);
+        Assert.False(File.Exists(Path.Combine(rig.Scratch.Sub("state"), "landings", "held.jsonl")));   // nothing is opened for it
+
+        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
+    }
+
+    [Fact]
+    public async Task A_landing_is_of_the_repository_of_its_first_commit_and_a_commit_named_for_another_is_refused()
+    {
+        using var rig = new Rig();
+        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.LandAsync(run, new RepoId("bad"), rig.Commit("work", "c.txt", "more\n"), Bound));
+    }
+
+    [Fact]
+    public async Task A_log_an_earlier_build_wrote_that_opens_with_taken_is_no_landing_so_a_look_does_not_fault_on_it_sets_no_timer_and_draws_no_row()
+    {
+        using var rig = new Rig();
+        var landings = Path.Combine(rig.Scratch.Sub("state"), "landings");
+        Directory.CreateDirectory(landings);
+        File.WriteAllText(Path.Combine(landings, "old.jsonl"), """{"seq":1,"at":"2026-01-01T00:00:00+00:00","fact":{"kind":"taken","repo":"r","quest":"old","branch":"old","line":"main","copyId":"c","copyPath":"p"}}""" + Environment.NewLine);
+        var (run, commit) = await rig.Build("work", "b.txt", "feature\n");
+        await rig.Delivery.LandAsync(run, Rig.Id, commit, Bound);
+
+        await rig.Delivery.LookAsync(Bound);   // throws where the old log is acted on
+
+        Assert.Empty(rig.Bus.Pending("delivery.wake@1", "old"));
+        Assert.DoesNotContain(await rig.Rows(1), r => r.Id.StartsWith("old", StringComparison.Ordinal));
     }
 
     [Fact]

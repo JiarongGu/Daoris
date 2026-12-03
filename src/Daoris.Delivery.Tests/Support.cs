@@ -123,6 +123,10 @@ sealed class Rig : IDisposable
     public readonly Scratch Scratch = new();
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
+    readonly Scratch refusing = new();
+    /// <summary>Where a repository sits: `bad` is one whose declaration is in the old form, every other name is the one `r`.</summary>
+    string? badFolder;
+    string Locate(RepoId repo) => repo.Value == "bad" ? badFolder ??= Repo.Seeded(refusing, """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", null).Folder : Repo.Folder;
     public readonly Daoris.Copies.Copies Slots;
     public Delivery Delivery;
     public readonly Accounts Accounts;
@@ -187,7 +191,7 @@ sealed class Rig : IDisposable
     public Delivery Open()
     {
         Delivery?.Dispose();
-        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), _ => Repo.Folder, Scratch.Sub("state"), Leases, Clock)
+        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), Locate, Scratch.Sub("state"), Leases, Clock)
         {
             Reviews = Reviews, Permits = Permits, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Actors = WrapActors(Actors), Makers = _ => MakerIds ?? [], Routes = Routes,
@@ -301,6 +305,7 @@ sealed class Rig : IDisposable
         fleet.Dispose();
         Slots.Dispose();
         Scratch.Dispose();
+        refusing.Dispose();
     }
 }
 
@@ -315,7 +320,11 @@ sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
         lock (TakeFails) if (TakeFails.TryDequeue(out var fail)) { Failures.Release(); return Task.FromException<CopyLease>(fail); }
         return inner.TakeAsync(request, ct);
     }
-    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => inner.HeadOfAsync(copy, ct);
+    /// <summary>Makes the next read of a copy's head fail once: a fault between a start's take and its first fact.</summary>
+    public bool FailNextHead;
+    IOException Fail() { FailNextHead = false; return new IOException("the head could not be read once"); }
+    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) =>
+        FailNextHead ? Task.FromException<string>(Fail()) : inner.HeadOfAsync(copy, ct);
     public Task ReturnAsync(CopyLease copy, CancellationToken ct) => inner.ReturnAsync(copy, ct);
     public Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => inner.IsOnAsync(repo, candidate, line, ct, generated);
     public async Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null)
