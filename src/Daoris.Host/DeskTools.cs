@@ -106,7 +106,7 @@ static class DeskTools
             return await Deciding.ActAsync(units.Work, Acts.Grant, repo, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, Deciding.Speaker(turn.By), ct) is { } why ? "not done: " + why : await run();
         }
 
-        // Her sessions as one turn opens them hang under one said, the owner's words of that turn, written at the first open and by root.
+        // Her sessions as one turn opens them hang under one said, the words of that turn, written at the first open that passes and by whoever spoke them.
         async Task<string> OpenSession(IReadOnlyDictionary<string, string> f, Lazy<Task<SaidId>> said, DeskTurn turn, Actor by, CancellationToken ct)
         {
             var (repo, title, brief) = (Registered(f), f["title"], f["brief"]);

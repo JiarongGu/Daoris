@@ -130,8 +130,8 @@ written around the question as today. Her tool.
   brief as its evidence (the builder's card, worded by the caller's role). Yes: the session opens there and starts.
   No: nothing opens and she is told no. Look: her conversation. No *always*: the ask came from a rule, and its row in
   Settings is where it changes.
-- **The record**: the sessions she asks for in one turn hang under one `said`, the owner's words of that turn, by
-  root, written at the first. The thread's row counts them as it did intake's pieces.
+- **The record**: the sessions she asks for in one turn hang under one `said`, the words of that turn, by
+  whoever spoke them, written at the first open that passes. The thread's row counts them as it did intake's pieces.
 - **Her reply**: the tool answers at once, `asked part s-… of {repository}; it starts now`, or the refusal. The
   outcome arrives on the part's request, as any asker's does. She reads it at her next turn with `read_sessions`
   (new, read-only): the sessions whose `From` is her session (`PartsOf`), each with its request's reply, or its state
