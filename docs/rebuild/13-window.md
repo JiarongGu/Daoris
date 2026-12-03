@@ -136,7 +136,7 @@ The Daoris assistant (the second tab of the rail of a session or an ask, and the
 cast as the `assistant` role (`17-assistant.md`, D393). It is Agents' `Desk` (a row source of kind `desk`): the agent is the one the casting's `assistant` row holds at
 the machine, else the first agent with a ready account. It runs in the mode that row says (`own` where none: its agent's default, where the harness's own review decides what
 it reads and writes), in a folder of its own, and its permission asks that reach Daoris go through the one ruler and rules of a builder's ask, for its role at the machine
-(a rule answers, else root’s question with once and always); its brief names no folder (the accounts, the repositories, what is not set up or cast, whether anything was
+(a rule answers, else root’s question with once, its lifetimes and always); its brief names no folder (the accounts, the repositories, what is not set up or cast, whether anything was
 asked). The conversation is an `Agent` actor of the role `assistant`, started by root’s words (a session of its own), minted when it begins. Each turn is story rows: root’s
 words, and the agent's with the agent and the tier that ran, which only the tier the agent reports as having run sets (else *its tier not reported*; a new turn starts with none).
 Its served tools (the Host's `DeskTools`: `add_repository`, `add_account`, `sign_in`, `set_setting`, `cast`, `apply_setup`, and the typed read-only `read_setup` (a repository's

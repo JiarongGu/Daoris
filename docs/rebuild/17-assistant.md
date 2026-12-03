@@ -25,7 +25,7 @@ above). The window's words for the place say "Daoris assistant" (Daoris 助手) 
 
 The `propose_*` tools become tools that act when called, each through the owning writer with its own checks
 (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in, the set-up rows' press), and answer the agent with
-what was done or with the writer's refusal. The six that change configuration are decided for `configure` as her role (D401, below); a rule at the place lets one act, else root’s card the first time (once, always, or no), and a harness ask is the ruler's, below. The desk's proposal cards, with their yes, no and staleness, are gone.
+what was done or with the writer's refusal. The six that change configuration are decided for `configure` as her role (D401, below); a rule at the place lets one act, else root’s card the first time (once, a session, a time, always, or no), and a harness ask is the ruler's, below. The desk's proposal cards, with their yes, no and staleness, are gone.
 
 | Tool | What it does |
 | --- | --- |

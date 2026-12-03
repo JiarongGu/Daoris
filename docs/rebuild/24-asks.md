@@ -24,7 +24,7 @@ Purpose: a line asks others in two ways today. A builder's permission ask and it
   asks it again only where the narrowest seat of its own role is cast to someone new (never a wider row, never the holder that failed), also across a restart.
   The request row's "next" is always root. A question's first walk (the role, then the supervisor of its repository, group and machine) is the casting's
   reading and stays. A `say`'s deadline is a day past its vacancy's exit, as it was.
-- **Kept.** The permission card (once, always at repository, group or machine, review, no), a role holder's answer under
+- **Kept.** The permission card (once, this session, 1 hour, 1 day, always at repository, group or machine, review, no), a role holder's answer under
   the separation rule, the deadline, a supervisor's answer to a `say`, and the gate's decided record (D396).
 
 ## Not done here, and why

@@ -153,7 +153,7 @@ her own is recorded.
 
 **Never wider.** Two tools give the tidying its first acts: `set_rule` and `remove_rule`, through the console's own parser (`Verbs.cs`) as her actor. One bound holds every write by anyone but root, for every role alike (D401), and it classes the change by its own rule's key (role, act, pattern, paths, place):
 
-- A **tightening** is an added ask of root or deny, the removal of an allow, or a replacement of strictly higher rank. A **loosening** is everything else: a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role.
+- A **tightening** is an added ask of root or deny, the removal of an allow, or a replacement of strictly higher rank (between two allows of one key, an end no later than the old one's: `29-lifetimes.md`). A **loosening** is everything else: a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role.
 - A non-root writer must hold `grant` at the rule's place, with no rule of its own role or `*` stricter than allow for `grant` there or at any place below it (else it is refused as `Permission`).
 - A tightening then passes, for any role. A loosening of a **held act** passes only where the writer itself holds that act at the place, with no restriction of its own on it there or below. A loosening of a **pattern act** (`run`, `land`, `ask.part`, `*`) passes only where the writer is unrestricted for it (an allow of every command at the place and below, and nothing stricter of its role or `*`), which root is: refused as `Wider` otherwise.
 
@@ -307,10 +307,10 @@ Host grows because the assistant's tools live there, and that file is the next t
   machine, because shell paths are not parsed.
 
 - **A pattern act is loosened only by an unrestricted holder**, so a tidy she should have made (an allow for a role) is refused with `Wider`, never done by her. Widen the bound when a named need for delegating one is met.
-- **An always that changes nothing, handed to the next slice (grant lifetimes).** Strictest wins, so an always that
-  writes an allow beneath a stricter rule that also matches leaves the next decision as it was. The card must not
-  offer an always that cannot take effect, or must name the row to change. Not solved here; the two cards of this
-  slice avoid it (the part card has no always; the `configure` card appears only where no rule matched).
+- **An always beneath a stricter rule changes nothing, and the card no longer offers it** (`29-lifetimes.md`, D402):
+  a `run` card's grants are tried against the call first, and where a stricter rule still decides the card offers once
+  and no and names that rule. The two other cards cannot meet it (the part card has no always; the `configure` card
+  appears only where no rule matched).
 - **A home that wrote its policy keeps the `*` seed for `ask.part`**, so her default differs between an old home and
   a new one until root edits the row. Settings shows the row and who made it.
 - **Her part's request runs a week** (`Work.cs`) and is reopened only by a waiter. Nobody waits for hers, so a
@@ -321,8 +321,8 @@ Host grows because the assistant's tools live there, and that file is the next t
 - **A say at the wrong repository is built there.** The builder's `ask_part` moves the work; root stops the
   session. No model would have been certain either.
 - **A kill between `said` and `opened`** leaves a thread with no session: an idle row, said again by root.
-- **Grant lifetimes (next slice)** add "this session" and "for a time" to the two cards of sections 3 and 4; the
-  always written here is their fourth answer and does not change.
+- **Grant lifetimes** (`29-lifetimes.md`, D402) add "this session", "1 hour" and "1 day" to the cards of sections 3
+  and 4; the always written here is their last answer and does not change.
 - **Each landing retires alone:** (a) by a revert (no store changed shape that a revert cannot read: the dropped
   question fields are simply absent); (b) by a revert: the sessions she asked for are ordinary rows whose `from` names
   no row, which no reader needs, and a rule she wrote stands with its `By`.
