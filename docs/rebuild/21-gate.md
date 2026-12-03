@@ -1,0 +1,98 @@
+# The gate's words and its ledger (D396)
+
+Slice 1 of the kernel route: Daoris is run as an operating system. A session is a process, one gate decides every outward act
+IAM-style, and the owner is root. This slice gives Access the route's words and the gate its ledger. It changes no enforcement
+point's business and touches only Access, Work's settings and the callers' type names.
+
+## The words
+
+| Today (D394) | Now |
+|---|---|
+| `Pdp` | `Gate` |
+| `Statement(Principal, Action, Resource, Paths?, Effect, Reviewer?, ...)` | `Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)` |
+| `Request` (two forms: `Act`, `Harness`) | `Call(Role?, Actor, Act, Place, Parts?, Paths?)`: one form |
+| `Effect { Allow, Review, Owner }` | `Effect { Allow, Ask, Deny }`; an ask names its resolver, a role or `owner` |
+| `daoris:<kind>`, `daoris:*`, `permission.ask` | `land`, `ask.quest`, `run`, and `*` |
+| `Evaluate` | `Decide` (writes the fact) and `Explain` (the same walk, writes nothing: Settings and a re-check read it) |
+| window: statement, action, effect | Permissions 权限, Rule 规则, Act 操作 |
+
+## Acts: only those with an enforcement point
+
+Searched by name across `src/`, each of the twelve of D394's closed list: ten have no enforcement point (`work.done`,
+`work.accept`, `task.approve`, `work.recover`, `release.start`, `publish.outside`, `spend.money`, `direction.set`,
+`check.narrow`, `command.change`); their rules were settable and nothing obeyed them. They go with their catalogue words.
+What stays:
+
+- `land`: a landing's paths (Delivery, through `IAnswerers.Reviewer`);
+- `ask.quest`: work for another repository (Lines' `quest`, Intake's pieces); slice 3 renames it `ask.part`;
+- `run`: a harness's ask to run a command or a tool (Lines' `RoleAsk`). A rule for it carries a `Pattern` of argv tokens, as
+  today. The file tools are `run` patterns too, so a distinct `write` has no point of its own and is not kept.
+
+`write`, `reach`, `spend`, `open` and `configure` have no enforcement point today and are not kept; each comes with the slice
+that builds its point (`open` and `configure` with the assistant's slice, `reach` and `spend` with the scheduler's). A rule
+of act `*` applies to every act that carries no pattern (today's `daoris:*`).
+
+## The prefix and the two forms
+
+The `daoris:` prefix and the two forms go. The verb tells what a rule is about, so the prefix says nothing more, and one
+`Call` carries what either form carried: `Parts` for a `run`, `Paths` for a `land`. What matches still differs by act (a part
+against a pattern, a path against a glob); that is the walk's one branch on the act, not a second form. A pattern belongs to
+`run` alone, paths to `land` alone, both refused at the write otherwise, so a pattern is never mistaken for an act.
+
+## Roles
+
+A rule names a role or `*` for any act; the restriction of Daoris acts to `*` is deleted. A call carries the role of whoever
+makes it: the builder for a landing and a quest of a line, `intake` for Intake's pieces. Work's question carries it as
+`Question.Principal`, so the re-check at the question reads the same call.
+
+## Effects
+
+- `allow`: done, nobody asked;
+- `ask(resolver)`: the resolver answers, a role's holder or `owner` (root);
+- `deny`: refused, nobody asked. It is the strictest, and never refuses root: root is not evaluated, and a press of the owner
+  on a card, a row or the console is never refused by a rule.
+
+Strictest wins: allow, then ask of a role, then ask of the owner, then deny. No matching rule, an act outside the list and an
+unreadable policy are `ask(owner)`. The wire words of a row stay `none`, `role:<r>`, `owner`, and `deny` is new.
+
+At an enforcement point a deny is a refusal with no question: a permission ask is denied, a quest is not published, a
+landing's run stops. Delivery reads it through the port as the resolver `deny` (`IAnswerers.Denied`).
+
+## The ledger
+
+`Decide` appends one `decided` fact to the rules' log (`rules.jsonl`) per decision: role, actor, act, place, paths, effect,
+resolver, reason and the deciding rule's key. A plain allow of a `run` writes none (its use is counted on the rule, as before):
+it is by far the most frequent decision. `Explain` writes none. `IAnswerers.Reviewer` is read on every look at a run's
+requirements, so it explains; Delivery asks it once with `record: true` at the landing, where the decision is acted on.
+
+## Storage
+
+`policy.json` is `{ revision, rules }`. There is no reader of the old file (D396, compatible-builds): an old file reads as no
+rules and the home starts from the starting rules; the grown answers are given again. The facts are `rule.made`,
+`rule.changed`, `rule.removed`, `decided`, `policy.unreadable` and `policy.restored`.
+
+## Starting rules
+
+`* * machine allow`; `* ask.quest machine ask(supervisor)`; `* land machine ask(owner)` for `daoris.json` and `daoris.lock`;
+the builder's sixteen `run` allows.
+
+## What the gate decides
+
+Daoris's own acts (`land`, `ask.quest`, and later `open`, `spend`, `configure`) for every session, and commands only for roles
+cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
+
+## Behaviours (one test each)
+
+1. The starting rules reproduce today's outcomes under the new words, and an act outside the list is `ask(owner)`.
+2. The strictest matching rule decides: allow, ask(role), ask(owner), deny, whatever the place or paths.
+3. A rule names a role for any act; `run` rules apply to their role or `*`.
+4. A `run` pattern and a `land` path apply as today; a match that overruns applies only where its rule is stricter than allow.
+5. Deny refuses and names its rule; root's write is never refused.
+6. Each decision but a plain allow of a `run` is one `decided` fact; `Explain` writes none.
+7. An old `policy.json` holds no rules and the home starts from the starting rules; the unreadable cases stay.
+8. Root writes a rule at once, one fact each; a channel that is not root's changes nothing; malformed rules are refused.
+
+## Size
+
+Access stays at its measure or under it; Work's `Policy.cs` and the dead act words shrink. Ceilings are redrawn to the
+measured numbers in the commit that moves them.
