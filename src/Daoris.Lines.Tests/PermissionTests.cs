@@ -262,9 +262,9 @@ public class PermissionTests
         Assert.Contains("a file is added", row.Detail!.Authored);   // the ask's requirements ride its brief
 
         // The part's own builder, in its own line, asks back into the asker's repository: refused, nothing asked.
-        var inside = await Started(world, part);
-        var copy = world.Facts(inside).OfType<Started>().Single().CopyPath;
-        var back = await Found(() => world.Spy.Started.FirstOrDefault(r => r.WorkingDirectory == copy)?.Tools.SingleOrDefault(t => t.Name == "ask_part"));
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(part.Value, StringComparison.Ordinal));   // its line is open
+        var copy = world.Facts(new LineId(part.Value)).OfType<Started>().Single().CopyPath;
+        var back = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools.Single(t => t.Name == "ask_part");
         Assert.Contains("cycle", await Ask(back, World.Id.Value, "back to you", "Back"));
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.cycle")).State);
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key?.StartsWith("heard.part/", StringComparison.Ordinal) == true);   // nothing landed yet
@@ -275,24 +275,6 @@ public class PermissionTests
         var word = world.Facts(line).OfType<Said>().Single(s => s.Key == $"heard.part/{part.Value}");
         Assert.Contains("main@abc123", word.Words);
         Assert.Contains("Docs", word.Words);
-    }
-
-    static async Task<LineId> Started(World world, QuestId quest)
-    {
-        var line = new LineId(quest.Value);
-        return await Found(() => { try { _ = world.Facts(line); return line; } catch (ArgumentException) { return null; } });
-    }
-
-    /// <summary>What a poll finds, bounded: a wait that never ends fails the test instead of hanging it.</summary>
-    static async Task<T> Found<T>(Func<T?> look) where T : class
-    {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
-        while (true)
-        {
-            if (look() is { } found) return found;
-            if (stop.IsCancellationRequested) throw new TimeoutException("never found it");
-            await Task.Delay(25);
-        }
     }
 
     [Fact]

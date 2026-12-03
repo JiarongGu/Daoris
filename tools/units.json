@@ -62,7 +62,7 @@
       ],
       "ceiling": {
         "production": 3000,
-        "tests": 2497
+        "tests": 2479
       }
     },
     {
