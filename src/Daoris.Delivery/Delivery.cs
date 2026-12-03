@@ -204,14 +204,14 @@ public sealed partial class Delivery : IDelivery, IDisposable
                 try
                 {
                     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, stop.Token);
-                    if (options.Answerers.Reviewer(new RepoId(state.Taken.Repo), state.Taken.Line, state.Paths, once: $"{id}/{state.Candidate.Commit}") == IAnswerers.Denied)   // decided once per candidate and rule, where it is first acted on
-                        Append(id, new Stopped("a rule denies landing these paths"));
+                    if (Denies(id, state)) Append(id, new Stopped("a rule denies landing these paths"));
                     else
                     {
                         await ProveAsync(id, linked.Token);
                         state = Fold(id);
                         step = Step.Land;
-                        if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, linked.Token);
+                        if (state.Stopped is null && Denies(id, state)) Append(id, new Stopped("a rule denies landing these paths"));   // the rule may have changed during the proof
+                        else if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandAsync(id, state, linked.Token);
                     }
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested && !ct.IsCancellationRequested) { }   // stopped: Return follows
@@ -338,8 +338,11 @@ public sealed partial class Delivery : IDelivery, IDisposable
     IReadOnlyList<string> Requirements(RunState run)
     {
         var declared = Declaration.At(options.Locate(new RepoId(run.Taken.Repo))).Requirements;
-        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || role == IAnswerers.Denied || declared.Contains(role) ? declared : [.. declared, role];
+        return run.Candidate is null || options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths) is not { } role || declared.Contains(role) ? declared : [.. declared, role];   // a denial is a requirement nothing meets, so no look lands it
     }
+
+    /// <summary>Whether a rule denies landing this run's paths, asked with the run and its candidate as the subject: the gate writes one fact for each subject and rule, wherever it is first acted on.</summary>
+    bool Denies(string id, RunState run) => options.Answerers.Reviewer(new RepoId(run.Taken.Repo), run.Taken.Line, run.Paths, once: $"{id}/{run.Candidate!.Commit}") == IAnswerers.Denied;
 
     const int TailBytes = 16 * 1024;
 

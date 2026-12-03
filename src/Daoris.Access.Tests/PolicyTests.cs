@@ -185,7 +185,7 @@ public sealed class PolicyTests : IDisposable
         Assert.Equal((Effect.Ask, Gate.Owner, Decision.Unreadable), (land.Effect, land.Resolver, land.Reason));
         Assert.Equal(Gate.Owner, Run(work, "builder", Place, Part("Read {repo}/**")).Resolver);
         Assert.Equal(1, Said(s, "policy.unreadable"));
-        Assert.True(work.Standing().Readable);   // root may see and write it
+        Assert.Equal((false, true), (work.Standing().Readable, work.Standing().Old));   // unreadable, and root's next write replaces it
         Run(work, "builder", Place, Part("Read {repo}/**"));
         Assert.Equal(old, File.ReadAllText(Path.Combine(s.Path, "policy.json")));   // a use never overwrites it
 

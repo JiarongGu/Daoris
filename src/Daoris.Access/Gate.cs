@@ -83,16 +83,21 @@ public sealed class Gate
     static Decision Decided(Rule? rule) => rule is null ? new(Effect.Ask, Owner, null, Decision.Unmatched)
         : new(rule.Effect, rule.Effect == Effect.Ask ? rule.Resolver : null, rule, Decision.Matched);
 
-    /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest) and, for a `run`, the use of each rule that matched counted.</summary>
+    /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest, whose matched rules' uses are counted; a call refused or asked counts none). A
+    /// decision given a subject is written once for that subject and rule, wherever it is first acted on; it is marked told only once its fact is written, so a failed write is tried again.</summary>
     public Decision Decide(Call call, string? subject = null)
     {
         var used = new List<Rule>();
         var decision = Walk(call, used);
-        foreach (var rule in used) Used(rule);
-        if (call.Act == Call.Run && decision.Effect == Effect.Allow) return decision;
+        if (call.Act == Call.Run && decision.Effect == Effect.Allow) { foreach (var rule in used) Used(rule); return decision; }
         var key = decision.Rule is null ? null : Key(decision.Rule).Replace('\n', ' ');
-        lock (told) if (subject is not null && !told.Add($"{subject}|{key}|{decision.Effect}|{decision.Resolver}")) return decision;   // the same subject under the same rule is the one decision, acted on again
-        ledger.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject)));
+        var subjectKey = $"{subject}|{key}|{decision.Effect}|{decision.Resolver}";
+        lock (told)
+        {
+            if (subject is not null && told.Contains(subjectKey)) return decision;   // the same subject under the same rule is the one decision, acted on again
+            ledger.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject)));
+            if (subject is not null) told.Add(subjectKey);
+        }
         return decision;
     }
 
@@ -146,10 +151,10 @@ public sealed class Gate
     public event Action? Changed;
 
     /// <summary>The policy as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>
-    public (int Revision, IReadOnlyList<Rule> Rules, bool Readable) Standing()
+    public (int Revision, IReadOnlyList<Rule> Rules, bool Readable, bool Old) Standing()
     {
         var (file, readable, old) = Load();
-        return (file.Revision, Counted(RulesOf(file)), readable || old);   // an old file is root's to see and to write over, though no call reads it
+        return (file.Revision, readable ? Counted(RulesOf(file)) : [], readable, old);   // Old: a file of the old shape, unreadable, which root's next write replaces
     }
 
     /// <summary>A rule's identity: its role, act, pattern, place and paths. Writing the same key again replaces the rule.</summary>

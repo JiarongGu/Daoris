@@ -75,7 +75,7 @@ network process with its own trust rule.
 | Delivery | 1,029 | 3,000 / 2,100 |
 | Lines | 1,228 | 3,000 / 2,319 (Daoris's own tools; the second M2 run's flow, `05-lines.md`) |
 | Work | 877 | 2,387 / 1,768 (the policy leaves for Access, D394; the second M2 run's flow, `06-work.md`) |
-| Access (D394, D396) | 321 | 321 / 348 |
+| Access (D394, D396) | 326 | 326 / 351 |
 | Plugins (D387) | 0 | 1,200 / 850 |
 | Exchange | 0 | 2,500 / 1,750 |
 | Knowledge | 0 | none (D385) |

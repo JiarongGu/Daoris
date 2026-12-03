@@ -81,6 +81,7 @@
   "work.setting.policy.paths.field": { "en": "Files, one pattern a line; none: remove this rule", "zh": "文件，每行一个模式；留空表示删除此规则" },
   "work.setting.policy.unreadable": { "en": "The policy cannot be read", "zh": "策略无法读取" },
   "work.setting.policy.unreadable.detail": { "en": "Every act and command is the owner’s until it is mended: look at policy.json in the Daoris home.", "zh": "修复前所有操作和命令都归所有者：请查看 Daoris 主目录中的 policy.json。" },
+  "work.setting.policy.unreadable.old": { "en": "The policy file is of an older shape, so every act and command is the owner’s. Your next rule, an Always answer or a console line replaces it with the starting rules and that rule.", "zh": "策略文件是旧格式，所以所有操作和命令都归所有者。你的下一条规则、“总是允许”的答复或控制台命令，会用初始规则加上那一条替换它。" },
   "work.need.unchanged": { "en": "Its quests are done, one or more with nothing to land; no one has checked it shows: {shows}", "zh": "相关任务已完成，其中有的无需合入；尚无人核对是否体现：{shows}" },
   "work.need.unchanged.bare": { "en": "Its quests are done, one or more with nothing to land", "zh": "相关任务已完成，其中有的无需合入" },
   "work.proof.unchanged": { "en": "Done with nothing to land: the owner finished it", "zh": "已完成，无需合入：由主人收尾" },

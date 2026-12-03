@@ -49,8 +49,8 @@ sealed class SettingRows
     IReadOnlyList<Row> Build()
     {
         var rows = new List<Row>();
-        var (_, statements, readable) = policy.Standing();
-        if (!readable) rows.Add(Made(new Row("policy/unreadable", "setting", 0, Text.Of(WorkWords.Unreadable), Text.Of("work.setting.policy.unreadable.detail"), RowState.Failed, null, null, null, [], read, [], Shape.Item, "risk")));
+        var (_, statements, readable, old) = policy.Standing();
+        if (!readable) rows.Add(Made(new Row("policy/unreadable", "setting", 0, Text.Of(WorkWords.Unreadable), Text.Of(old ? "work.setting.policy.unreadable.old" : "work.setting.policy.unreadable.detail"), RowState.Failed, null, null, null, [], read, [], Shape.Item, "risk")));
         else
         {
             foreach (var kind in Policy.Settable) rows.AddRange(PolicyRows(kind, statements));
@@ -248,7 +248,7 @@ sealed class SettingRows
     async Task<Words?> Pick(Row row, Press press, Actor by, CancellationToken ct)
     {
         var kind = row.Id["policy/".Length..].Split('/')[0];
-        var (_, statements, readable) = policy.Standing();
+        var (_, statements, readable, _) = policy.Standing();
         if (!readable) return Say(WorkWords.RefusedRow);
         if (row.Id.EndsWith("/paths/files", StringComparison.Ordinal))
         {

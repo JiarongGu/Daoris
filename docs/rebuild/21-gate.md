@@ -91,11 +91,11 @@ cast `ask`. This is today's behaviour, kept as the owner's answer to Q1 (D396).
 4. A `run` pattern and a `land` path apply as today; a match that overruns applies only where its rule is stricter than allow.
 5. Deny refuses and names its rule; root's write is never refused.
 6. Each decision but a plain allow of a `run` is one `decided` fact; `Explain` writes none.
-7. An old `policy.json` holds no rules and the home starts from the starting rules; the unreadable cases stay.
+7. An old `policy.json` (of `statements`) is unreadable: every call goes to the owner and Settings says so, never listing the starting rules as standing, until root's first write replaces it with the starting rules and that write; a reserved resolver in a file is unreadable too.
 8. Root writes a rule at once, one fact each; a channel that is not root's changes nothing; malformed rules are refused.
 
 ## Size
 
-Measured, and the ceilings sit there: Access 321 / 348 (from 298 / 252: the deny, the ledger, the unreadable old file and their tests), Delivery 1918 / 2011,
-Lines tests 2458, Work 2369 / 1887 (the dead act words and rows went; the catalogue test, the role on a rule's row and the owner's press past a deny came),
+Measured, and the ceilings sit there: Access 326 / 351 (from 298 / 252: the deny, the ledger, the unreadable old file and their tests), Delivery 1922 / 2031,
+Lines tests 2458, Work 2369 / 1902 (the dead act words and rows went; the catalogue test, the role on a rule's row, the unreadable row and the owner's press past a deny came),
 Host 1291. Each is only the measured number.

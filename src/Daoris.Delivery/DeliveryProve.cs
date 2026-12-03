@@ -59,6 +59,7 @@ public sealed partial class Delivery
                 continue;
             }
             if (Judgement.Of(run, Requirements(run)) is not { Step: Step.Prove } waiting) return;
+            if (waiting.On == "requirement:" + IAnswerers.Denied) { Denies(id, run); Append(id, new Stopped("a rule denies landing these paths")); return; }   // no holder of "deny" is asked
             if (!await AskNextAsync(id, run, waiting.On["requirement:".Length..], copy, ct)) return;
         }
     }

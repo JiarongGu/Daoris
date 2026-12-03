@@ -175,7 +175,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 ## Not yet
 
 - A review effect on `daoris:line.land` is enforced (D395): `IAnswerers.Reviewer` returns `owner`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
-- The statement facts are in `statements.jsonl`; an old home's `policy.jsonl` (proposal lines) and `risk.json` are never read (compatible-builds).
+- The rule facts are in `rules.jsonl`, the decisions in `decided.jsonl`; an old home's `policy.jsonl` (proposal lines) and `risk.json` are never read (compatible-builds).
 
 ## Size
 
@@ -225,5 +225,5 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
 3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.
 4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of the owner, deny. A deny, which D394 rejected for want of an asker, refuses with
    no question and never refuses root, who is not evaluated.
-5. **Ledger.** One `decided` fact per decision but a plain allow of a `run`, in `rules.jsonl`. The file is `{ revision, rules }`; an old file reads as no rules.
+5. **Ledger.** One `decided` fact per decision but a plain allow of a `run`, in `decided.jsonl`, a log of its own; `rules.jsonl` holds the rule changes. The file is `{ revision, rules }`; an old file (of `statements`) is unreadable until root's first write replaces it.
 6. **Size.** Access's ceilings are the measured ones, set in `tools/units.json`.
