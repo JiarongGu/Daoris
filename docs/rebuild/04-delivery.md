@@ -34,12 +34,12 @@ public interface IDelivery
 {
     string LineOf(RepoId repo);                                                                  // the declared line, where the session's copy is taken
     Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct);            // the session's commit; the id is the log, the branch and the copy's holder
-    Task StopAsync(SessionId run, string reason, CancellationToken ct);                             // a no-op where the session never committed
-    Waiting Judge(SessionId run);                                                                    // pure over the run's facts
-    IAsyncEnumerable<RunFact> Watch(SessionId run, CancellationToken ct);                           // for unit 5: a red's findings
-    Task LookAsync(CancellationToken ct);                                                       // acts once at each run: the start's
+    Task StopAsync(SessionId session, string reason, CancellationToken ct);                             // a no-op where the session never committed
+    Waiting Judge(SessionId session);                                                                    // pure over the landing's facts
+    IAsyncEnumerable<LandingFact> Watch(SessionId session, CancellationToken ct);                           // for unit 5: a red's findings
+    Task LookAsync(CancellationToken ct);                                                       // acts once at each landing: the start's
     Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct);   // the builder's `run_check`, in the path passed
-    IRowSource Rows { get; }                                                                     // kind `run`
+    IRowSource Rows { get; }                                                                     // kind `landing`
 }
 ```
 
@@ -154,16 +154,16 @@ withdraws the question. `Landed` is written on Copies' proof alone, never on the
 
 ## Rows
 
-Kind `run`, one per open run and one per run finished in the last day: Title the quest (authored); State Working
+Kind `landing`, one per open landing and one per landing finished in the last day: Title the session (authored); State Working
 (Prove, Land under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an owner
 requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm) while a candidate is in hand
 (Prove, Land): the owner's stop sends it back to the session as a `Red` (`stopped`), ending what proves or lands it and withdrawing what it asked (a red clears the open
-ask); only the line's stop ends a run (`StopAsync`). The last look before the line is written (`Standing`) and the merge's checks both find such a red and land
+ask); only the line's stop ends a landing (`StopAsync`). The last look before the line is written (`Standing`) and the merge's checks both find such a red and land
 nothing. A run stopped with nothing delivered is Off, not Failed. Children: one
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which check
-ran, and when), and each names its quest by `Subject`; the requirement a check runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
+ran, and when), and each names its session by `Subject`; the requirement a check runs for offers `stop` (the run's). Beside them stand what works for the run, as actors the
 session rail lists: a row of kind `process` for the check that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
-each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). A run queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its quest by `Subject`, its `Class` the quest of the run ahead of it, read from that run), which goes when the run holds the lease. Words in `src/Daoris.Delivery/Words.json`.
+each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the run keeps, as its child). A run queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its session by `Subject`, its `Class` the session of the landing ahead of it, read from that run), which goes when the run holds the lease. Words in `src/Daoris.Delivery/Words.json`.
 
 ## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)
 

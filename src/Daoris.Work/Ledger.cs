@@ -99,7 +99,7 @@ sealed class Ledger
     }
 
     SessionState Find(SessionId session) =>
-        Sessions().FirstOrDefault(s => s.Id == session.Value) ?? throw WorkWords.Refuse($"no session {session.Value}", WorkWords.RefusedQuest);
+        Sessions().FirstOrDefault(s => s.Id == session.Value) ?? throw WorkWords.Refuse($"no session {session.Value}", WorkWords.RefusedSession);
 
     /// <summary>Said, then opened under it, then exited once: a fact out of that order changes nothing.</summary>
     static (List<SaidState> Saids, List<SessionState> Sessions) Fold(IReadOnlyList<(long Seq, DateTimeOffset At, LedgerFact Fact)> facts)

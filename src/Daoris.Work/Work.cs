@@ -5,7 +5,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
 
-/// <summary>Asks, quests, the one judge and the row sources. Every state is a fold of a fact log under the home. Its questions ride the
+/// <summary>Asks, sessions, the one judge and the row sources. Every state is a fold of a fact log under the home. Its questions ride the
 /// composition's bus: a question's deadline and vacancy are timers, a holder's turn a request. Disposing it ends its subscription.</summary>
 public sealed class Work : IWork, IDisposable
 {
@@ -15,7 +15,7 @@ public sealed class Work : IWork, IDisposable
     readonly IActors actors;
     readonly Questions questions;
     readonly Panel panel;
-    readonly WorkRows asks, quests, questionRows, holders, requests;
+    readonly WorkRows asks, sessions, questionRows, holders, requests;
     readonly SettingRows settings;
     readonly IDisposable subscription;
     readonly Actor self;
@@ -36,7 +36,7 @@ public sealed class Work : IWork, IDisposable
         policy = new Gate(options.Home, clock);
         gone = options.Gone;
         asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Saids, Folded().Sessions, Earlier()));   // read once the questions are open
-        quests = new WorkRows("quest", () => WorkRows.QuestRows(Folded().Sessions));
+        sessions = new WorkRows("session", () => WorkRows.SessionRows(Folded().Sessions));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
@@ -97,7 +97,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, quests, questionRows, holders, requests, settings.Source];
+    public IReadOnlyList<IRowSource> Rows => [asks, sessions, questionRows, holders, requests, settings.Source];
 
     /// <summary>Whether an actor's words are its own to show: an agent's or a plugin's, not the owner's press or a unit's job.</summary>
     bool Own(string? id) => actors.Get(id ?? "")?.Kind is ActorKind.Agent or ActorKind.Plugin;
@@ -120,11 +120,7 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => [.. ledger.Sessions().Where(s => s.From == from.Value).Select(s => (new SessionId(s.Id), s.Repo, s.Title))];
 
-    public (string Title, string Brief, string Said) QuestOf(SessionId session)
-    {
-        var s = ledger.Sessions().FirstOrDefault(x => x.Id == session.Value) ?? throw WorkWords.Refuse($"no session {session.Value}", WorkWords.RefusedQuest);
-        return (s.Title, s.Brief, ledger.Saids().First(a => a.Id == s.Said).Words);
-    }
+    public SessionWords? SessionOf(SessionId session) => ledger.Sessions().FirstOrDefault(x => x.Id == session.Value) is { } s ? new(s.Title, s.Brief, ledger.Saids().First(a => a.Id == s.Said).Words) : null;
 
     const string Part = "part";
     static readonly TimeSpan PartTerm = TimeSpan.FromDays(7);
@@ -140,7 +136,7 @@ public sealed class Work : IWork, IDisposable
 
     public async Task<Reply> ReplyAsync(SessionId part, CancellationToken ct)
     {
-        var request = Requested(part);   // a kill between the quest and its request is mended here
+        var request = Requested(part);   // a kill between the session and its request is mended here
         Replied(part);
         await Bus.WaitAsync(new Wait(Request: request.Id), ct);
         var end = Bus.Request(request.Id)!.End!;
@@ -336,7 +332,7 @@ public sealed class Work : IWork, IDisposable
     internal bool Seated(string role, string place) => questions.Seated(role, place);
 
     /// <summary>The titles of every session opened: what a new title may not repeat.</summary>
-    internal IReadOnlyList<string> QuestTitles() => [.. ledger.Sessions().Select(s => s.Title)];
+    internal IReadOnlyList<string> SessionTitles() => [.. ledger.Sessions().Select(s => s.Title)];
 
     /// <summary>The ledger's saids and sessions, read once per change and shared by the two kinds of rows built from them.</summary>
     (IReadOnlyList<SaidState> Saids, IReadOnlyList<SessionState> Sessions) Folded()
@@ -352,7 +348,7 @@ public sealed class Work : IWork, IDisposable
     {
         var result = await write();
         lock (foldGate) folded = null;
-        quests.Refresh();
+        sessions.Refresh();
         RefreshQuestions();
         return result;
     }

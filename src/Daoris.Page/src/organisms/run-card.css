@@ -1,7 +1,0 @@
-.requirements { margin: 0; padding: 0; list-style: none; }
-.run-card { overflow: hidden; }
-.run-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
-.run-head .heading { font-size: var(--text-small); flex: 1; min-width: var(--size-label); }
-.run-head-acts { order: 3; }
-.run-head-meta { order: 4; flex-basis: 100%; display: flex; flex-direction: column; font-size: var(--text-caption); color: var(--ink-faint); }
-.run-card > .note { margin: var(--space-3) var(--space-4) 0; }

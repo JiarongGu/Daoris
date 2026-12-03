@@ -7,7 +7,7 @@ namespace Daoris.Views;
 /// steps in their order. What waits on the owner (`Owing`, which Home's Waiting holds; its count `Owed` is the strip's and the taskbar's) is the cards and lines that
 /// wait on them and the steps that do, so Home and the strip count the same rows. A question names
 /// its line (`Subject`) and stands on it: when the line waits on the owner too it is the same wait, so the card is the entry and the line is not a second one. A
-/// line's run and parts stand under it, and copies, asks, accounts and a role's questions are not conversations. It computes no state, wait or deadline.</summary>
+/// line's landing and parts stand under it, and copies, asks, accounts and a role's questions are not conversations. It computes no state, wait or deadline.</summary>
 public static class HomePlace
 {
     public const string Waiting = "section/waiting", Moving = "section/moving", Finished = "section/finished", CaughtUpVerb = "caught-up";

@@ -5,17 +5,17 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>A declared check: a process in the run's copy (under the machine's `heavy` places where it is heavy) with its own deadline.
-/// The whole output is kept in the run's folder, each line as rows may show it (the copy's root relative, the home `~`); a red's findings are its last lines.</summary>
+/// <summary>A declared check: a process in the landing's copy (under the machine's `heavy` places where it is heavy) with its own deadline.
+/// The whole output is kept in the landing's folder, each line as rows may show it (the copy's root relative, the home `~`); a red's findings are its last lines.</summary>
 public sealed partial class Delivery
 {
     const int FindingLines = 40;
 
-    /// <summary>The builder's `run_check`: a check the repository declares at the main checkout's committed head (as a landing runs it, never the copy's own
+    /// <summary>The builder's `run_check`: a check the repository declares at the main checkout's committed head (as a landing landings it, never the copy's own
     /// `daoris.json`), by name, run by the one check runner in the path the session passes (its copy), under the machine's `heavy` places where it is heavy; the timeout covers the wait
-    /// for that place too. Its output is bounded as <see cref="ToolOutput"/> says and kept nowhere else: no log, so a run's row never shows a check's as its
+    /// for that place too. Its output is bounded as <see cref="ToolOutput"/> says and kept nowhere else: no log, so a landing's row never shows a check's as its
     /// check's. A name the line does not declare is refused, naming those it does.</summary>
-    public async Task<Ran> CheckAsync(SessionId run, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct)
+    public async Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct)
     {
         var checks = Declaration.At(options.Locate(repo)).Checks.Where(c => c.Run is not null).ToList();
         var check = checks.FirstOrDefault(g => g.Name == name) ?? throw new ArgumentException($"No check named \"{name}\". "
@@ -24,12 +24,12 @@ public sealed partial class Delivery
         using var waited = CancellationTokenSource.CreateLinkedTokenSource(ct);
         waited.CancelAfter(timeout);
         Lease? place;
-        try { place = await HeavyPlaceAsync(check, run.Value, $"check {check.Name}", $"{run.Value}:check:{Guid.NewGuid():N}", waited.Token); }
+        try { place = await HeavyPlaceAsync(check, session.Value, $"check {check.Name}", $"{session.Value}:check:{Guid.NewGuid():N}", waited.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new Ran(Outcome.TimedOut, "[no heavy place came free within the timeout, so the check never began]"); }
         await using (place)
         {
             var whole = new ToolOutput();
-            var result = await RunCheckAsync(run.Value, check, copyPath, null, timeout - Stopwatch.GetElapsedTime(begun), ct, line => whole.Add(line + "\n"));
+            var result = await RunCheckAsync(session.Value, check, copyPath, null, timeout - Stopwatch.GetElapsedTime(begun), ct, line => whole.Add(line + "\n"));
             return new Ran(result.Outcome, whole.Text(result.Outcome != Outcome.Pass));
         }
     }
@@ -38,7 +38,7 @@ public sealed partial class Delivery
     async Task<Lease?> HeavyPlaceAsync(Check check, string holder, string reason, string token, CancellationToken ct) =>
         check.Heavy ? await options.Leases.TakeAsync("heavy", options.HeavyPlaces, holder, reason, token, ct) : null;
 
-    /// <summary>A check's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the run's log (none for a check, which
+    /// <summary>A check's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the landing's log (none for a check, which
     /// passes no tree) and its last lines; ended at the limit.</summary>
     async Task<Result> RunCheckAsync(string id, Check check, string copyPath, string? tree, TimeSpan limit, CancellationToken ct, Action<string>? heard = null)
     {
@@ -74,7 +74,7 @@ public sealed partial class Delivery
         }
     }
 
-    /// <summary>Whether the candidate's own declaration (its copy's `daoris.json`) names the check otherwise, or not at all: it still runs as the line declares it.</summary>
+    /// <summary>Whether the candidate's own declaration (its copy's `daoris.json`) names the check otherwise, or not at all: it still landings as the line declares it.</summary>
     static bool Moved(Check check, string copyPath)
     {
         try

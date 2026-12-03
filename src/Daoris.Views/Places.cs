@@ -159,7 +159,7 @@ public static class Places
             var (settingsSide, settingsMain) = SettingsPlace(domain, rows);
             return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings");
         }
-        if (place.StartsWith(AskPage.Prefix, StringComparison.Ordinal))   // one ask: its words, requirements, a lane for each repository, what waits on what, and the rail by repository
+        if (place.StartsWith(AskPage.Prefix, StringComparison.Ordinal))   // one ask: its words, requirements, a session for each repository, what waits on what, and the rail by repository
         {
             var (askSide, askOpens) = AskPage.Side(rows);
             var page = AskPage.Of(place, rows);
@@ -211,7 +211,7 @@ public static class Places
                 var line = place[SessionPrefix.Length..];
                 var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var earlier = Math.Max(0, story.Count - tail);
-                // The line's delivery run is one row among its story, at the time it began (a run's Since is its start): it names its line by Subject, the key a line
+                // The line's landing is one row among its story, at the time it began (a landing's Since is its start): it names its line by Subject, the key a line
                 // is published under, so no wording joins them. Its requirements (the checks, the reader, each with state, findings and the tier that ran) stand under it as its children.
                 // What waited on the owner and is settled stands where it arose; what still waits is pinned above the composer, the oldest first.
                 var mine = chosen.Opens.Where(o => o.Value == place).Select(o => o.Key).ToHashSet();
@@ -219,7 +219,7 @@ public static class Places
                 // An ask stands once, where it was asked: settled, as its question (an agent's ask folded with its answer, a decision card) with the requests it opened
                 // under it; while its question waits, each of its requests on its own (who answers, then who, until when). Nothing a row shown holds is shown again.
                 var asks = rows.Where(r => r.Subject == line && (r.Kind == "request" || r.Kind == "question" && r.Shape == Shape.Fold && r.State != RowState.Waiting));
-                var steps = story.Skip(earlier).Concat(OfKind(rows, "run").Where(r => r.Subject == line)).Concat(cards.Where(c => c.State != RowState.NeedsYou)).Concat(asks).ToList();
+                var steps = story.Skip(earlier).Concat(OfKind(rows, "landing").Where(r => r.Subject == line)).Concat(cards.Where(c => c.State != RowState.NeedsYou)).Concat(asks).ToList();
                 var held = steps.SelectMany(r => r.Children).ToHashSet();
                 var told = steps.Where(r => !held.Contains(r.Id)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var waits = cards.Where(c => c.State == RowState.NeedsYou).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();

@@ -40,9 +40,9 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Called), "called")]
 public abstract record LineFact;
 
-/// <summary>The session as opened (its repository, title, brief and the ask's words as written; its id, branch and run are the log's name) and the copy it took: its path goes to the
+/// <summary>The session as opened (its repository; its id and branch are the log's name, its title, brief and words are the ledger's) and the copy it took: its path goes to the
 /// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work; Line is the repository's line it took the copy on, which its tidy reads.</summary>
-public sealed record Started(string Repo, string Title, string Brief, string AskWords, string Base,
+public sealed record Started(string Repo, string Base,
     string CopyId, string CopyPath, string Agent, string Line) : LineFact;
 /// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own, review; unreported where it named none or its open failed), Mode that mode's
 /// own id, and PreAllowed whether its own settings allow some acts without asking.</summary>
@@ -94,7 +94,7 @@ public sealed record Spent(long Input, long Cached, long Output, IReadOnlyDictio
         }));
 }
 public sealed record Submitted(string Commit) : LineFact;
-/// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `quest`, `say`, and Daoris's own tools; Asked the words it was given, an own
+/// <summary>A call Daoris served the line's builder: a tool over its connection (`ask`, `ask_part`, `say`, and Daoris's own tools; Asked the words it was given, an own
 /// tool's arguments worded with no machine path, its `description` first where it gave one), or a permission ask the ruler put to a
 /// role's holder or the owner (Verdict `role:&lt;role&gt;` or `owner`), as its tool and the places it names as the window may show them (Asked; never its raw
 /// arguments). Outcome and Words are the answer (a `say` told is a pass; an own tool's output as rows show it, folded), By the actor that settled it, Tier the tier that ran,
@@ -114,24 +114,24 @@ public sealed record Replied(string Question, Daoris.Kernel.Outcome Outcome) : L
 public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
 public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
-/// <summary>Why the line stopped: Said, where its run's stop gave the reason in the catalogue's words, is what the story says; else the reason as written. Unchanged: the
+/// <summary>Why the line stopped: Said, where its landing's stop gave the reason in the catalogue's words, is what the story says; else the reason as written. Unchanged: the
 /// owner's Finish of a line that changed nothing, which ends it Done with nothing to land; By is the actor whose press it was, whom Work checks at the close.</summary>
 public sealed record Stopped(string Reason, Daoris.Kernel.Rows.Words? Said = null, string? By = null, string? Actor = null) : LineFact;
 /// <summary>The builder said, through its `done` tool, that its ask needs no commit, and why: no word asks it to commit after.</summary>
 public sealed record SaidDone(string Why) : LineFact;
-/// <summary>A stopped line's run is stopped, its copy returned and its quest declined.</summary>
+/// <summary>A stopped line's run is stopped, its copy returned and its session declined.</summary>
 public sealed record Released : LineFact;
-/// <summary>The run landed the candidate on the line at this tip; the quest is not closed until Closed. Before is the line's tip before it landed, where the
-/// run knows it.</summary>
+/// <summary>The landing put the candidate on the line at this tip; the session is not closed until Closed. Before is the line's tip before it landed, where the
+/// landing knows it.</summary>
 public sealed record LandedOn(string Tip, string Line, string Candidate, string? Before = null) : LineFact;
-/// <summary>What the landing brought to the line, read from the commits once the run landed (the line before it to after): the rail's Changes once the copy is returned.</summary>
+/// <summary>What the landing brought to the line, read from the commits once it landed (the line before it to after): the rail's Changes once the copy is returned.</summary>
 public sealed record LandedFiles(string Commit, string Message, IReadOnlyList<LandedChange> Files) : LineFact;
 /// <summary>A file a landing changed, as the line keeps it: its path (a rename `old → new`), the lines added and removed, or that it is binary.</summary>
 public sealed record LandedChange(string Path, int Added, int Removed, bool Binary);
-/// <summary>The run returned the line's copy, landed or stopped, and what Daoris made for the line was tidied (or git would not): a line found over without it is watched
+/// <summary>The session returned the line's copy, landed or stopped, and what Daoris made for the line was tidied (or git would not): a line found over without it is watched
 /// again. Kept names the line's branches that stay, holding work that is not on the line.</summary>
 public sealed record Tidied(IReadOnlyList<string>? Kept = null) : LineFact;
-/// <summary>The quest closed Done on this landed tip.</summary>
+/// <summary>The session closed Done on this landed tip.</summary>
 public sealed record Closed(string Tip) : LineFact;
 /// <summary>One thing the line asked, as its state keeps it: Open until answered, superseded or ended by what came after; Outcome the answer it took.</summary>
 public sealed record Ask(string Kind, string? Question, DateTimeOffset? Until, bool Open = true, Daoris.Kernel.Outcome? Outcome = null, string? Request = null);
@@ -144,7 +144,7 @@ internal sealed record WordView(int Id, string Words, Level Level, string By, st
 /// <summary>A turn's last message as its turn kept it, and the file that keeps the whole where it was longer, which only the builder's brief names.</summary>
 internal sealed record TurnView(int Part, string Last, string? Rest = null);
 
-/// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while the run waits on the build: nothing submitted yet, or a
+/// <summary>A line as its facts leave it. Streak counts the turns that ended with no commit while the landing waits on the build: nothing submitted yet, or a
 /// red said about the last submit since it (Redded); a commit ends it, and so ends the ask made for it (`Asked`), whose wait reaches the owner at AskedUntil. Says
 /// are the questions the builder's `say` opened, in order. StoppedTurn is the part whose turn the owner stopped, until a part opens;
 /// Woken that a word of theirs came after it. Since is the last fact's moment; StateSince the moment the line came to stand where it stands. Faults
@@ -262,7 +262,7 @@ internal sealed record LineState(
             if (fact is PartOpened or Settled or Daoris.Lines.Submitted or Delivered or Closed or Daoris.Lines.Released) state = state with { Faults = 0 };   // the line moved on: a fault counts afresh
             if (state.Stand != stood) state = state with { StateSince = at };
         }
-        return state ?? throw new InvalidOperationException("a line's log starts with the quest it took");
+        return state ?? throw new InvalidOperationException("a line's log starts with the session it took");
     }
 
     /// <summary>The asks of a kind that stand open no longer: what ended them took no answer.</summary>

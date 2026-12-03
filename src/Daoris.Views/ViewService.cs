@@ -155,7 +155,7 @@ public sealed class ViewService : IDisposable
                 made[extra.Id] = (signature, version);
                 rows[extra.Id] = extra with { Version = version };
             }
-            foreach (var child in layout.Extra.SelectMany(e => e.Children)) Take(child);   // what a made row names by id (a lane's run) stands in the place as its unit published it
+            foreach (var child in layout.Extra.SelectMany(e => e.Children)) Take(child);   // what a made row names by id (a session's landing) stands in the place as its unit published it
             var regions = new List<string>();
             foreach (var region in layout.Regions)
             {

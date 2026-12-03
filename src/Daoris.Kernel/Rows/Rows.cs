@@ -47,7 +47,7 @@ public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 /// form holds now, which the field starts from (a queued word being edited, a setting's words) or, for a form of no lines (`Lines` 0, no field: its pick alone), the id of its picked child. `Confidential` marks its field as one whose words are shown back to nobody: drawn masked (one line, never echoed), emptied however the send ends, and never its `Initial`. `Titled` draws the row's title over the field, where the title is the one name of what the field is for.</summary>
 public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, Act? Urgent = null, string? Initial = null, bool Confidential = false, bool Titled = false);
 
-/// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its quest's id; a run and a question name the same
+/// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its session's id; a landing and a question name the same
 /// key), so the window joins rows by it and never by their words. Class is the unit's own name for what a row is among its kind (a story entry's: owner, turn, part, effect, failure, close), which a place counts by and never words. Opens is the place the window shows when the row is opened, set by Views where the row can be. Figures are the numbers a unit states about its row (a file's lines added and removed) which a place sums and never reads back out of words.</summary>
 public sealed record Row(
     string Id, string Kind, long Version,

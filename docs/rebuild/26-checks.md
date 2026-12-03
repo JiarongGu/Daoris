@@ -31,7 +31,7 @@ say Check (检查); "gate" is left meaning the permission gate alone (two `Gate`
 
 `Gate` and `Readers` (`Declaration.cs:7-8`) become one `Check(Name, Run?, Role?, Heavy, Minutes)`; exactly one of `run`
 and `role` is set, refused at the parse otherwise. `delivery.readers` goes whole. A `run` check is keyed by the tree, a
-`role` check by the change (`RunState.KeyOf`, `Facts.cs:74`, reads the form). Three places tell the reader by the name
+`role` check by the change (`LandingState.KeyOf`, `Facts.cs:74`, reads the form). Three places tell the reader by the name
 `"reader"` today (`DeliveryProve.cs:143`, `DeliveryRows.cs:96`, `:141-146`), against `Facts.cs:52-53`; they read the form.
 
 **The envelope.** Delivery opens `Request(answerer, term, subject, "check")` (`Kernel/Due.cs:4`) as its own job actor:

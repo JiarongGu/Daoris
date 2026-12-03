@@ -7,13 +7,15 @@ namespace Daoris.Work;
 /// <summary>Where the home is (the logs and the policy files live under it, never in a repository), and the bus the composition shares.</summary>
 public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IActors? Actors = null)
 {
-    /// <summary>Whether a subject's own row has left the window (a delivery run finished a day ago, as Delivery says): its ended questions leave with it.</summary>
+    /// <summary>Whether a subject's own row has left the window (a landing finished a day ago, as Delivery says): its ended questions leave with it.</summary>
     public Func<string, bool>? Gone { get; init; }
 
     /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to, read when the rows are built so a new account shows (an offer is an agent and one of its accounts: `Account` is the account's id, or `any`; `Name` the account's name as the owner gave it where it is one); the window's Settings offers a form for each.</summary>
     public (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? Machine { get; init; }
 }
 
+/// <summary>A session's title and brief, and the words of what was said that it came of, as the ledger holds them.</summary>
+public sealed record SessionWords(string Title, string Brief, string Said);
 /// <summary>What the owner said, as the ledger's `said` fact names it.</summary>
 public sealed record SaidId(string Value);
 /// <summary>What the owner's card offers a rule for: the asking role and the narrow patterns Claude Code's "don't ask again" would suggest, one a simple command of the
@@ -43,8 +45,8 @@ public interface IWork
     SessionId? PartOf(SessionId from, RepoId repo, string title);
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
-    /// <summary>The session's title and brief and the words of what was said, read from the ledger; refused (`quest`) where there is none.</summary>
-    (string Title, string Brief, string Said) QuestOf(SessionId session);
+    /// <summary>The session's title and brief and the words of what was said, read from the ledger; null where there is none.</summary>
+    SessionWords? SessionOf(SessionId session);
     /// <summary>The session of <paramref name="from"/> asks the repository for work: a session of the same said, and the one `part` request about it on the bus (a term of a
     /// week). The same part asked again is the one it asked.</summary>
     Task<SessionId> AskPartAsync(SessionId from, RepoId repo, string title, string brief, Actor by, CancellationToken ct);
@@ -59,7 +61,7 @@ public interface IWork
     /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
     /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to the owner; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
-    /// the minted actor of whoever asks (a run's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus
+    /// the minted actor of whoever asks (a session's, an intake's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus
     /// request of kind `review`, ended with its answer or its withdrawal, whose id comes back with the question's: the same ask while the question waits is the same request.</summary>
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);
     /// <summary>How many of a subject's ended questions (a line's, an ask's) no row shows: its row counts them. Counted once a change, so asking line by line reads nothing.</summary>
@@ -74,6 +76,6 @@ public interface IWork
     Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct);
     /// <summary>The asker needs the answer no more: the question is withdrawn and its requests end, refused. True when this withdrew it; false when it was answered or withdrawn already.</summary>
     Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct);
-    /// <summary>Kinds `ask`, `quest` and `question`.</summary>
+    /// <summary>Kinds `ask`, `session` and `question`.</summary>
     IReadOnlyList<IRowSource> Rows { get; }
 }

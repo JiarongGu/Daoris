@@ -261,7 +261,7 @@ public class PermissionTests
         Assert.Equal(asked, await Ask(tool, "other", "asked again"));   // the same part asked again is the one there is, and nobody is asked
         var row = await World.RowWhere(world.WorkRows("session"), r => r.Title.Authored == "Docs");
         var part = new SessionId(row.Id["session/".Length..]);
-        Assert.Contains($"session/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains(row.Id))).Children);   // a lane of the asker's ask: the asks page shows it
+        Assert.Contains($"session/{line.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains(row.Id))).Children);   // a session of the asker's ask: the asks page shows it
         Assert.Equal(RowState.Working, row.State);   // open as it is asked: no one takes it
         Assert.Equal("write the docs\nstub:hold", row.Detail!.Authored);   // the brief is the builder's own words, nothing of an ask's requirements added
 

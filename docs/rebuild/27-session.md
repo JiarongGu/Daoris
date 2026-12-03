@@ -136,7 +136,7 @@ an older build over a purged home is not supported.
 | (a) | `lines/<quest>.jsonl` | `sessions/<id>.jsonl`; `started` loses `quest`, `run`, `branch` |
 | (a) | `runs/run-<hash>.jsonl` | `landings/<id>.jsonl` |
 | (b) | `asks.jsonl`, `quests.jsonl` | one `ledger.jsonl`: `said`, `opened`, `exited` |
-| (b) | a session's log | `started` loses `title`, `brief`, `askWords` (not built in (b): see the as-built paragraph) |
+| (b) | a session's log | `started` loses `title`, `brief`, `askWords` (built in the word clean-up after (c): see the as-built paragraph) |
 | (c) | a landing's log | first fact `land {repo, branch, line}`; no `taken`, no `returned` |
 
 **What an old home loses (landing (a), as built):** every line's story (`lines/lines/`) and every landing record (`delivery/runs/runs/`), which nothing reads
@@ -149,11 +149,19 @@ again as a new session; (b) reads neither `asks.jsonl` nor `quests.jsonl`, so ev
 gone, so the host's start restarts no session of an old home. `Lines.Restore` asks the ledger: a line in flight in an (a)-era home has no open session in the new ledger, so it is held, resumed by nothing, and a look of it (a saved timer, an account change) opens nothing (it did fault on its exit, a wait retried every sixteen minutes, until the restart walk asked the ledger once). "Land with no session in flight" is still the guard; an old
 home is emptied of in-flight lines first. The old files stay on disk for the developer to delete, and the owner says the words again.
 
-**Landing (b), as built, differs from the note in one place:** `started` still carries `title`, `brief` and `askWords`. Three pure folds read them
-(`Brief.Of`, `LineRows`, `StoryRows`' `started` word), so removing them means passing the session's words into each fold and every test that builds a `Started`;
-that is its own change and nothing in (b) depends on it. The rest is as written: the ledger is `said`, `opened`, `exited` in one `ledger.jsonl`; `Lines` refuses
-to start a session that exited (the take's one other job); the lane, row and page ids keep their names (`lane/…`, `Shape.Lane`, row kind `quest`), only the
-words change; `Shape.Need` and the `need` and `proof` rows went with the page's `need.tsx`.
+**Landing (b), as built, and the word clean-up after (c).** (b) left `started` carrying `title`, `brief` and `askWords`, and the lane, row and page ids with their old
+names (`lane/…`, `Shape.Lane`, row kind `quest`): only the words changed. The clean-up after (c) finished both. `Started` is `(Repo, Base, CopyId, CopyPath, Agent, Line)`:
+the ledger's `opened` and `said` hold the title, brief and words, and `Lines` reads them once into a `SessionWords` (`Work.SessionOf`) that the line is made with, at its
+start and at a restart (a log whose session the ledger does not hold is not read). The pure folds are handed them: `Brief.Standing(branch, title)`,
+`Brief.Of(state, words, bound)`, `LineRows.Describe(line, title, state, …)` and `StoryRows.Of(line, title, facts)`. The words `quest`, `run` (for a landing) and `lane`
+are gone from code, rows and both catalogues: Work's row kind and id prefix are `session`, Delivery's kind is `landing` (`LandingFact`, `LandingState`, `Shape.Landing`),
+the asks page's row is `session/<id>` of kind `session` (`Shape.Session`, group `session-group/…`), a landing's card is `landing-card` in the page, and a builder's ask is
+asked as `session:<id>`. The rest is as written: the ledger is `said`, `opened`, `exited` in one `ledger.jsonl`; `Lines` refuses to start a session that exited (the
+take's one other job); `Shape.Need` and the `need` and `proof` rows went with the page's `need.tsx`.
+
+**What an old home loses (the word clean-up, as built):** the window's remembered row ids of the old names (`quest/…`, `lane/…`, kind `run`), and a pending question's
+asker `line:<id>` (a question asked since is `session:<id>`); no reader for either. A session log written before it reads on: the reader ignores the three copies in its
+`started`.
 
 **What an old home loses (landing (c), as built):** a landing log written before it (first fact `taken`, last `returned`) is not read: it has no `land`, so its row is
 not drawn and nothing acts on it, and a landing that was still proving is not landed. Delete such files by hand (`delivery/landings/`), as with the earlier ones. A copy

@@ -2,27 +2,27 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>The judge: one pure function of a run's facts and the requirements its repository declares. `Since` is the time of the
+/// <summary>The judge: one pure function of a landing's facts and the requirements its repository declares. `Since` is the time of the
 /// fact that began the wait, so a look that finds nothing new never moves it.</summary>
 static class Judgement
 {
-    public static Waiting Of(RunState run, IReadOnlyList<Need> requirements)
+    public static Waiting Of(LandingState landing, IReadOnlyList<Need> requirements)
     {
-        if (run.Stopped is not null) return new Waiting(Step.Stopped, "", run.StoppedAt, null, null);
-        if (run.Landed is not null) return new Waiting(Step.Done, "", run.LandedAt, null, null);
-        if (run.Candidate is null) return new Waiting(Step.Prove, "code", run.LandAt, null, "submit");   // a kill between the Land and the first candidate: the commit is landed again
-        if (run.Red is not null) return new Waiting(Step.Red, "", run.RedAt, null, null);
-        if (requirements.FirstOrDefault(r => !run.Passes(r)) is { } open) return Proving(run, open.Name);
-        return Blocked(run, Step.Land, run.CandidateAt, "merge");
+        if (landing.Stopped is not null) return new Waiting(Step.Stopped, "", landing.StoppedAt, null, null);
+        if (landing.Landed is not null) return new Waiting(Step.Done, "", landing.LandedAt, null, null);
+        if (landing.Candidate is null) return new Waiting(Step.Prove, "code", landing.LandAt, null, "submit");   // a kill between the Land and the first candidate: the commit is landed again
+        if (landing.Red is not null) return new Waiting(Step.Red, "", landing.RedAt, null, null);
+        if (requirements.FirstOrDefault(r => !landing.Passes(r)) is { } open) return Proving(landing, open.Name);
+        return Blocked(landing, Step.Land, landing.CandidateAt, "merge");
     }
 
     /// <summary>Waits on a requirement: on its open ask until the deadline, else on the next ask, which a broken answer puts off.</summary>
-    static Waiting Proving(RunState run, string open)
+    static Waiting Proving(LandingState landing, string open)
     {
         var on = "requirement:" + open;
-        if (run.Open is { Requirement: var asked } && asked == open) return new Waiting(Step.Prove, on, run.OpenAt, run.Open.Deadline, "answer");
-        var since = run.History.Count > 0 ? run.History[^1].At : run.CandidateAt;
-        return new Waiting(Step.Prove, on, since, RetryAt(run.History.Where(h => h.Requirement == open).ToList()), "ask");
+        if (landing.Open is { Requirement: var asked } && asked == open) return new Waiting(Step.Prove, on, landing.OpenAt, landing.Open.Deadline, "answer");
+        var since = landing.History.Count > 0 ? landing.History[^1].At : landing.CandidateAt;
+        return new Waiting(Step.Prove, on, since, RetryAt(landing.History.Where(h => h.Requirement == open).ToList()), "ask");
     }
 
     internal static readonly TimeSpan[] Delays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(16)];
@@ -37,6 +37,6 @@ static class Judgement
     }
 
     /// <summary>A step code carries out: it waits on code, unless code wrote why it could not.</summary>
-    static Waiting Blocked(RunState run, Step step, DateTimeOffset since, string next) =>
-        run.Block is { } block && block.Step == step ? new Waiting(step, block.On, run.BlockedAt, null, "retry") : new Waiting(step, "code", since, null, next);
+    static Waiting Blocked(LandingState landing, Step step, DateTimeOffset since, string next) =>
+        landing.Block is { } block && block.Step == step ? new Waiting(step, block.On, landing.BlockedAt, null, "retry") : new Waiting(step, "code", since, null, next);
 }

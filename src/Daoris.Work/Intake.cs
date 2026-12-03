@@ -5,7 +5,7 @@ using Daoris.Kernel;
 namespace Daoris.Work;
 
 /// <summary>A quest an ask became, and the repository it was published to.</summary>
-public sealed record Routed(RepoId Repo, SessionId Quest);
+public sealed record Routed(RepoId Repo, SessionId Session);
 
 /// <summary>What an intake's question routes by: the repository the owner named, and each registered repository by name with its path. A Title (and
 /// its Brief) makes it the question on one piece routed to Repo, a repository the owner did not name: its yes publishes it.</summary>
@@ -155,7 +155,7 @@ public sealed class Intake : IDisposable
     /// be refused as a repeat takes its repository's name, then a number, so no piece is left published without a line.</summary>
     IReadOnlyList<Piece> Unique(IReadOnlyList<Piece> pieces)
     {
-        var taken = work.QuestTitles().Select(t => t.Trim().ToLowerInvariant()).ToHashSet();
+        var taken = work.SessionTitles().Select(t => t.Trim().ToLowerInvariant()).ToHashSet();
         var unique = new List<Piece>();
         foreach (var piece in pieces)
         {

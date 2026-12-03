@@ -4,7 +4,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>The reader: the agent of the seat a role check names, asked in the run's copy (Agents' inquiry: read-only, every permission
+/// <summary>The reader: the agent of the seat a role check names, asked in the landing's copy (Agents' inquiry: read-only, every permission
 /// ask denied, ended at the deadline), given the change against the line and the repository's brief. What it says begins `PASS` or `RED`
 /// (then its findings); anything else is Broken. This unit reads the verdict; Agents never reads the words.</summary>
 public sealed partial class Delivery
@@ -13,10 +13,10 @@ public sealed partial class Delivery
 
     static readonly Regex Verdict = new(@"^(?<word>PASS|RED)\b[\s:\-]*(?<rest>.*)$", RegexOptions.Singleline);
 
-    async Task<Result> ReadAsync(string id, RunState run, Seat seat, string copyPath, TimeSpan limit, CancellationToken ct)
+    async Task<Result> ReadAsync(string id, LandingState landing, Seat seat, string copyPath, TimeSpan limit, CancellationToken ct)
     {
-        var main = options.Locate(new RepoId(run.Land.Repo));
-        var prompt = Prompt(Candidates.Patch(main, run.Land.Line, run.Candidate!.Commit, MaxPatch), Candidates.Brief(main, run.Land.Line, MaxBrief));
+        var main = options.Locate(new RepoId(landing.Land.Repo));
+        var prompt = Prompt(Candidates.Patch(main, landing.Land.Line, landing.Candidate!.Commit, MaxPatch), Candidates.Brief(main, landing.Land.Line, MaxBrief));
         var answer = await options.Inquirer!.InquireAsync(new InquiryAsk(seat.Agent, seat.Account == "any" ? null : seat.Account, seat.Model, seat.Effort, copyPath, prompt, limit), _ => Task.CompletedTask, ct);
         return answer.Outcome == Outcome.Pass ? Parse(answer.LastMessage.Trim(), answer.Tier) : new Result(answer.Outcome, answer.Raw, answer.Tier);
     }

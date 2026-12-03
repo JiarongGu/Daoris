@@ -32,7 +32,7 @@ sealed class Units : IDisposable
     public readonly LinesUnit Lines;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
     public readonly HolderRunner Holders;
-    /// <summary>Turns an ask into quests and starts their lines: through the intake role where one is cast (its answer does it), else one quest for the named repository.</summary>
+    /// <summary>Turns an ask into sessions and starts their lines: through the intake role where one is cast (its answer does it), else one session for the named repository.</summary>
     public readonly Intake Intake;
     /// <summary>Every actor of this home: the one place identities are minted.</summary>
     public readonly Actors Actors;
@@ -91,10 +91,10 @@ sealed class Units : IDisposable
         // the line it already has.
         Intake = new Intake(Work, clock, (routed, _) =>
         {
-            foreach (var (repo, quest) in routed) StartLine(quest, repo);
+            foreach (var (repo, session) in routed) StartLine(session, repo);
             return Task.CompletedTask;
         }, seats: seats);   // a piece routed elsewhere is judged at its repository's place
-        void StartLine(SessionId quest, RepoId repo) => Lines!.StartPart(quest, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the session given up
+        void StartLine(SessionId session, RepoId repo) => Lines!.StartPart(session, repo);   // the lines exist before any of them can publish; a start that fails is tried again, or the session given up
         foreach (var (session, repo) in Work.Open()) StartLine(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);

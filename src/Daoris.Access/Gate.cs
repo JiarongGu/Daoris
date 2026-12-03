@@ -32,7 +32,7 @@ public sealed class Gate : IPermits
 
     static Rule Seed(string role, string act, string place, Effect effect, string? resolver = null, string[]? paths = null, string? pattern = null) => new(role, act, pattern, place, paths, effect, resolver, default, Seeded);
 
-    /// <summary>The rules a home starts with, written out with the policy's first write and root's to change or delete like any: an act passes; publishing a quest for another repository
+    /// <summary>The rules a home starts with, written out with the policy's first write and root's to change or delete like any: an act passes; publishing a session for another repository
     /// is the `supervisor`'s to review (agents review agents); landing a change to the declaration's own files is the owner's, so a branch cannot loosen the declaration the next landing runs
     /// on; and the builder's file tools on places inside its copy (a search only where it names its place there) and its own served tools (Daoris's own, which their handlers govern), and no
     /// shell. A starting allow is one nobody chose, so ask mode starts from the files of the copy and grows by the owner's answers.</summary>

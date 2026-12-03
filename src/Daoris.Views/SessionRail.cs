@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Views;
 
 /// <summary>The cards of a session's rail, chosen and counted from the rows the units published about the line (they name it by Subject): its environment (repository, copy,
-/// access, the parts, each again as a line of its own), the actors at work for it, the requirements its delivery run judges, what it has changed and Daoris's own calls, with the chip the bar wears below the rail's width, worded
+/// access, the parts, each again as a line of its own), the actors at work for it, the requirements its landing judges, what it has changed and Daoris's own calls, with the chip the bar wears below the rail's width, worded
 /// from the same rows. Nothing here judges: a count is of rows' states and figures they carry, and a card nothing reports on says so apart from one that is empty.</summary>
 static class SessionRail
 {
@@ -24,9 +24,9 @@ static class SessionRail
 
     static DateTimeOffset At(Row row) => row.Since ?? DateTimeOffset.MinValue;
 
-    /// <summary>What one line stands at for the rail's Progress and Changes cards: its delivery run (the latest) standing for its requirements in the run's own order (the run card's rows,
+    /// <summary>What one line stands at for the rail's Progress and Changes cards: its landing (the latest) standing for its requirements in the landing's own order (the landing card's rows,
     /// joined by Subject, never copied), the commits and files it changed and the checks line that counts the checks of the tree alone. The session's rail and an ask's, by repository, read it alike.</summary>
-    internal sealed record Standing(Row? Run, IReadOnlyList<Row> Requirements, int Done, bool Copy, IReadOnlyList<Row> Files, long Added, long Removed, Row? Checks, List<string> Changes, bool Landed);
+    internal sealed record Standing(Row? Landing, IReadOnlyList<Row> Requirements, int Done, bool Copy, IReadOnlyList<Row> Files, long Added, long Removed, Row? Checks, List<string> Changes, bool Landed);
 
     /// <summary>What the Changes card says over its rows: the figures where a copy reports (a held one, or a landed line's once its copy is returned); a line that
     /// landed with its copy still held, that they are read once it is returned; else that nothing reports them.</summary>
@@ -38,31 +38,31 @@ static class SessionRail
         var mine = rows.Where(r => r.Subject == line).ToList();
         IEnumerable<Row> Kind(string kind) => mine.Where(r => r.Kind == kind);
         IEnumerable<Row> Class(string kind, string @class) => Kind(kind).Where(r => r.Class == @class);
-        var run = Kind("run").OrderByDescending(At).FirstOrDefault();
-        var requirements = run is null ? [] : run.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().ToList();
+        var landing = Kind("landing").OrderByDescending(At).FirstOrDefault();
+        var requirements = landing is null ? [] : landing.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().ToList();
         var measured = requirements.Where(r => r.Class == "check").ToList();
         var copy = Class("fact", "folder").Any() || Kind("change").Any();   // a held copy reports its changes; a landed line, its commit's
         var files = Class("change", "file").OrderBy(r => r.Title.Authored, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         var checks = measured.Count == 0 ? null : new Row($"rail/checks/{line}", "checks", 1, Count("views.rail.checks", ("done", measured.Count(g => g.State == RowState.Done)), ("total", measured.Count)), null,
-            measured.All(g => g.State == RowState.Done) ? RowState.Done : RowState.Idle, null, null, null, [], new Evidence("measured", At(run!), null), [], Shape.Fact, line);
+            measured.All(g => g.State == RowState.Done) ? RowState.Done : RowState.Idle, null, null, null, [], new Evidence("measured", At(landing!), null), [], Shape.Fact, line);
         var changes = new List<string>([.. Ids(Class("change", "commit").OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)), .. Ids(files)]);
         if (checks is not null) changes.Add(checks.Id);
         changes.AddRange(Ids(Class("fact", "landed")));
-        return new(run, requirements, requirements.Count(r => r.State == RowState.Done), copy, files, files.Sum(f => Figure(f, "added")), files.Sum(f => Figure(f, "removed")), checks, changes,
+        return new(landing, requirements, requirements.Count(r => r.State == RowState.Done), copy, files, files.Sum(f => Figure(f, "added")), files.Sum(f => Figure(f, "removed")), checks, changes,
             Class("fact", "landed").Any());
     }
 
-    /// <summary>The rail of an ask's page: the Progress and Changes cards, one pair for each repository (in its order), each figured from the lanes in that repository alone, plus the checks lines.</summary>
-    public static (Region Region, IReadOnlyList<Row> Extra) OfAsk(IEnumerable<IGrouping<string, string>> lanes, IReadOnlyCollection<Row> rows)
+    /// <summary>The rail of an ask's page: the Progress and Changes cards, one pair for each repository (in its order), each figured from the sessions in that repository alone, plus the checks lines.</summary>
+    public static (Region Region, IReadOnlyList<Row> Extra) OfAsk(IEnumerable<IGrouping<string, string>> sessions, IReadOnlyCollection<Row> rows)
     {
         var sections = new List<Section>();
         var extra = new List<Row>();
-        foreach (var repo in lanes.OrderBy(g => g.Key, StringComparer.Ordinal))
+        foreach (var repo in sessions.OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var stands = repo.Select(line => Stand(line, rows)).ToList();
             var args = new Dictionary<string, string> { ["repo"] = repo.Key };
             var requirements = stands.SelectMany(s => s.Requirements).ToList();
-            sections.Add(new Section($"rail/progress/{repo.Key}", "views.ask.rail.progress", Ids(requirements).ToList(), stands.Any(s => s.Run is not null) ? Count("views.rail.progress", ("done", stands.Sum(s => s.Done)), ("total", requirements.Count)) : null, Draw: Shape.Requirement, Args: args));
+            sections.Add(new Section($"rail/progress/{repo.Key}", "views.ask.rail.progress", Ids(requirements).ToList(), stands.Any(s => s.Landing is not null) ? Count("views.rail.progress", ("done", stands.Sum(s => s.Done)), ("total", requirements.Count)) : null, Draw: Shape.Requirement, Args: args));
             sections.Add(new Section($"rail/changes/{repo.Key}", "views.ask.rail.changes", [.. stands.SelectMany(s => s.Changes)], ChangesSaid(stands), Draw: Shape.Fact, Args: args));
             extra.AddRange(stands.Select(s => s.Checks).OfType<Row>());
         }
@@ -81,14 +81,14 @@ static class SessionRail
         var working = partRows.Concat(actors).Count(r => r.State == RowState.Working);
 
         var stand = Stand(line, rows);
-        var (run, requirements, done, checks, changes) = (stand.Run, stand.Requirements, stand.Done, stand.Checks, stand.Changes);
+        var (landing, requirements, done, checks, changes) = (stand.Landing, stand.Requirements, stand.Done, stand.Checks, stand.Changes);
 
-        // Daoris's own calls on this line, oldest first: the tools it served and the permission asks (Lines), the requests its questions opened (Work; a run's
-        // questions name the run), the route calls (Delivery). A call stands once, the requests it holds under it (a request of class `call` is a call's, so where
+        // Daoris's own calls on this line, oldest first: the tools it served and the permission asks (Lines), the requests its questions opened (Work; a landing's
+        // questions name the landing), the route calls (Delivery). A call stands once, the requests it holds under it (a request of class `call` is a call's, so where
         // that call is no longer shown it is counted with it, not again); the card holds the newest fifty and says how many came before them, the line's own count
         // of the calls it no longer shows among them, and how many of the questions about the line Work no longer shows. It counts those still open.
-        var runs = Kind("run").Select(r => r.Id).ToHashSet();
-        var about = rows.Where(r => r.Kind is "call" or "request" && (r.Subject == line || r.Subject is { } s && runs.Contains(s))).ToList();
+        var landings = Kind("landing").Select(r => r.Id).ToHashSet();
+        var about = rows.Where(r => r.Kind is "call" or "request" && (r.Subject == line || r.Subject is { } s && landings.Contains(s))).ToList();
         var held = about.SelectMany(r => r.Children).ToHashSet();
         var calls = about.Where(r => !held.Contains(r.Id) && r is not { Kind: "request", Class: "call" }).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         var shown = calls.TakeLast(CallsShown).ToList();
@@ -130,7 +130,7 @@ static class SessionRail
         {
             new Section("rail/environment", "views.rail.environment", Ids(environment).ToList(), Draw: Shape.Fact),
             new Section("rail/agents", "views.rail.agents", [.. partRows.Select(p => p.Id), .. Ids(actors)], Count("views.rail.working", ("count", working)), Draw: Shape.Agent),
-            new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), run is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
+            new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), landing is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
             new Section("rail/changes", "views.rail.card.changes", changes, ChangesSaid([stand]), Draw: Shape.Fact),
             new Section("rail/calls", "views.rail.card.calls", [.. Ids(new[] { earlier, asked }.OfType<Row>()), .. Ids(shown)], Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
             new Section("rail/context", "views.rail.card.context", Held("context", context), Said(context.LastOrDefault(), Count("views.rail.context", ("share", context.Count == 0 ? 0 : Figure(context[^1], "share")))), Draw: Shape.Fact),
@@ -143,7 +143,7 @@ static class SessionRail
         var chipId = $"rail/chip/{line}";
         var pieces = new List<Row>();
         void Piece(string name, Text text) => pieces.Add(new Row($"{chipId}/{name}", "chip-piece", 1, text, null, RowState.Idle, null, null, null, [], new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [], Shape.Line, line));
-        if (run is not null) Piece("progress", Count("views.rail.chip.progress", ("done", done), ("total", requirements.Count)));
+        if (landing is not null) Piece("progress", Count("views.rail.chip.progress", ("done", done), ("total", requirements.Count)));
         if (stand.Copy) Piece("changes", Count("views.rail.chip.changes", ("added", stand.Added), ("removed", stand.Removed)));
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
         var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [],

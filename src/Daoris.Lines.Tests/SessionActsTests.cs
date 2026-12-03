@@ -9,7 +9,7 @@ namespace Daoris.Lines.Tests;
 /// <summary>A session pinned and caught up, on the Lines side: the presses that stop, finish and say, the queued words, what each part does now, the limit wait and the story's classes.</summary>
 public class SessionActsTests
 {
-    static readonly Started Begun = new("r", "T", "B", "A", "base", "c", "p", "stub", "main");
+    static readonly Started Begun = new("r", "base", "c", "p", "stub", "main");
     static readonly PartOpened Open = new(1, "stub", "a", "a-id", "conv", "start");
 
     static LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)Begun)));

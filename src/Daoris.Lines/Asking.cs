@@ -43,7 +43,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
-        var ruling = RoleAsk.Rule(Options.Work, CastRoles.Builder, place, $"line:{line}", ask, copy(), $"Line {line}'s builder");
+        var ruling = RoleAsk.Rule(Options.Work, CastRoles.Builder, place, $"session:{line}", ask, copy(), $"Line {line}'s builder");
         if (ruling.Decision.Effect == Effect.Allow)
         {
             lock (allowed) allowed[ruling.Tool] = (allowed.GetValueOrDefault(ruling.Tool).Count + 1, owner.Clock.Now);
@@ -87,8 +87,8 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
         };
     }
 
-    /// <summary>The builder's `ask_part`: work for another repository the home knows, under a title no other quest has and closing no cycle, judged as `ask.part` and, passed or
-    /// answered yes, asked as a quest of the line's own ask, with its request, and its line started. This returns at once: how it ended comes later as a word (the line waits on it,
+    /// <summary>The builder's `ask_part`: work for another repository the home knows, under a title no other session has and closing no cycle, judged as `ask.part` and, passed or
+    /// answered yes, asked as a session of the line's own ask, with its request, and its line started. This returns at once: how it ended comes later as a word (the line waits on it,
     /// across a restart). The same part asked again is the one there is, started again and asked of nobody. Its call is written however it ends.</summary>
     public async Task<string> PartAsync(string repository, string title, string brief, Actor asker, CancellationToken ct)
     {
@@ -141,7 +141,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     Question Asked(string? role, string? actKind, string place, string words, string? evidence = null, string? places = null, Suggestion? suggestion = null)
     {
         var s = state();
-        var asker = $"line:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
+        var asker = $"session:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
         var agent = s.Parts.LastOrDefault()?.Agent ?? s.Started.Agent;
         return new Question(asker, agent, role, role is null, words, "the builder goes on with it", "the builder is refused and goes on without it",
             $"line/{line}", "the builder asked through its agent's permission door", owner.Clock.Now + RoleAsk.Within, line)
@@ -177,7 +177,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     {
         var repo = new RepoId(state().Started.Repo);
         if (Options.Seats.Of("supervisor", repo) is null) return null;
-        var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
+        var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
         { Place = Options.Seats.PlaceOf(repo) };
         return await Options.Work.AskAsync(question, Supervisor, ct);
     }
@@ -187,7 +187,7 @@ internal sealed class Asking(Lines owner, string line, Func<LineState> state, Ac
     public Task<Asked> TellAsync(string words, CancellationToken ct)
     {
         var repo = new RepoId(state().Started.Repo);
-        var question = new Question($"line:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
+        var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
             "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", owner.Clock.Now + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
         { Place = Options.Seats.PlaceOf(repo), ActKind = Question.Say, Evidence = words };
         return Options.Work.AskAsync(question, Supervisor, ct);

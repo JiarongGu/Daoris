@@ -21,23 +21,23 @@ static class Brief
     public const int Bound = 40_000;
 
     /// <summary>The words every first prompt opens with: the work, the branch, the rule for ending a turn.</summary>
-    public static string Standing(string branch, Started line)
+    public static string Standing(string branch, string title)
     {
         var text = new StringBuilder();
-        text.Append($"You are the builder for the quest \"{Clip(line.Title, 200)}\". You work in your own copy of the repository, on the branch `{branch}`. ");
+        text.Append($"You are the builder for the session \"{Clip(title, 200)}\". You work in your own copy of the repository, on the branch `{branch}`. ");
         text.Append("Commit your work on this branch and end your turn when it is ready.");
         return text.ToString();
     }
 
-    /// <summary>The brief: it says it is not the agent's memory, then the ask as written, the quest's brief, each earlier turn's last message
+    /// <summary>The brief: it says it is not the agent's memory, then the ask as written, the session's brief, each earlier turn's last message
     /// (the newest kept first when the bound bites), the last red's findings and the commits submitted. Past the bound the oldest turns drop
     /// first and the brief says how many.</summary>
-    public static string Of(LineState line, int bound)
+    public static string Of(LineState line, Daoris.Work.SessionWords session, int bound)
     {
-        var share = bound / 4;   // what the ask, the quest's brief and a red's findings may each weigh: the rest of the bound is the turns'
+        var share = bound / 4;   // what the ask, the session's brief and a red's findings may each weigh: the rest of the bound is the turns'
         var fixedPart = new StringBuilder();
         fixedPart.Append("This brief is not your memory. It is what Daoris kept of this line, written without a model; trust the repository over it.\n\n");
-        fixedPart.Append($"The ask, as written:\n{ClipWeight(line.Started.AskWords, share)}\n\nThe quest's brief:\n{ClipWeight(line.Started.Brief, share)}\n");
+        fixedPart.Append($"The ask, as written:\n{ClipWeight(session.Said, share)}\n\nThe session's brief:\n{ClipWeight(session.Brief, share)}\n");
         var red = line.Words.LastOrDefault(w => w.By == "delivery");
         var tail = new StringBuilder();
         if (red is not null) tail.Append($"\nThe last red's findings:\n{ClipWeight(red.Words, share)}\n");

@@ -6,7 +6,7 @@ namespace Daoris.Work;
 static class WorkWords
 {
     public const string AskProgress = "work.ask.progress";
-    public const string RefusedEmpty = "work.refused.empty", RefusedAsk = "work.refused.ask", RefusedQuest = "work.refused.quest",
+    public const string RefusedEmpty = "work.refused.empty", RefusedAsk = "work.refused.ask", RefusedSession = "work.refused.session",
         RefusedTitle = "work.refused.title", RefusedClosed = "work.refused.closed",
         RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedPermission = "work.refused.permission",
         RefusedRow = "work.refused.row", RefusedRule = "work.refused.rule", RefusedNoRule = "work.refused.norule", RefusedVerb = "work.refused.verb", RefusedField = "work.refused.field",

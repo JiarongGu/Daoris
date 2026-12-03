@@ -6,7 +6,7 @@ import { SideList } from "../organisms/side-list.tsx";
 import { Reading } from "../templates/reading.tsx";
 import { Shell } from "../templates/shell.tsx";
 
-/// Asks: the asks the core lists, each with its quests as chips, and the composer docked under them (pick a repository, write the ask, send it).
+/// Asks: the asks the core lists, each with its sessions as chips, and the composer docked under them (pick a repository, write the ask, send it).
 export function Asks({ place }: { place: string }) {
   const root = useRow(`place/${place}`);
   const dock = useRow("region/composer");

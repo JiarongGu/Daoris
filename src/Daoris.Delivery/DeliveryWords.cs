@@ -11,7 +11,7 @@ internal static class DeliveryWords
         WaitsPush = "delivery.waits.push", WaitsRoute = "delivery.waits.route", WaitsAbandoned = "delivery.waits.abandoned";
     public const string
         EvidenceCheck = "delivery.evidence.check", EvidenceAgent = "delivery.evidence.agent", EvidenceHolder = "delivery.evidence.holder", EvidenceReview = "delivery.evidence.review";
-    public const string RunTitle = "delivery.run.title", RunCommit = "delivery.run.commit";
+    public const string LandingTitle = "delivery.landing.title", LandingCommit = "delivery.landing.commit";
     public const string ProcessRunning = "delivery.process.running", ReaderReading = "delivery.reader.reading", ReaderTier = "delivery.reader.tier";
     public const string ActStop = "delivery.act.stop";
     public const string SetupUnparsed = "delivery.setup.stop.unparsed", SetupNotGit = "delivery.setup.stop.not-git", SetupNoLine = "delivery.setup.stop.no-line", SetupOffLine = "delivery.setup.stop.off-line", SetupDirty = "delivery.setup.stop.dirty", SetupValue = "delivery.setup.stop.value",
@@ -19,7 +19,7 @@ internal static class DeliveryWords
         SetupMoved = "delivery.setup.moved", SetupRefusedDoctrine = "delivery.setup.refused.doctrine", SetupRefusedLate = "delivery.setup.refused.late", SetupUnplanned = "delivery.setup.refused.unplanned",
         SetupFault = "delivery.setup.refused.fault", SetupRefusedCasting = "delivery.setup.refused.casting", SetupRefusedPush = "delivery.setup.refused.push", SetupWarnReader = "delivery.setup.warn.reader";
     public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row", RefusedPermission = "delivery.refused.permission";
-    /// <summary>Why Delivery stopped a run, as the line's story says it.</summary>
+    /// <summary>Why Delivery stopped a landing, as the line's story says it.</summary>
     public const string StopHolder = "delivery.stop.holder", StopConflict = "delivery.stop.conflict",
         StopAbandoned = "delivery.stop.abandoned", RequirementCheck = "delivery.requirement.check", RequirementReview = "delivery.requirement.review";
 

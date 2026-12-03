@@ -7,8 +7,8 @@ using Daoris.Work;
 
 namespace Daoris.Lines;
 
-/// <summary>Lines: one quest's work carried across agent sessions. A fact log each; the builder opens on the run's copy, each turn's commit
-/// is submitted to Delivery, a red's findings and every word reach the part at a turn's end, and the quest closes on code's proof.</summary>
+/// <summary>Lines: one session's work carried across agent sessions. A fact log each; the builder opens on the session's copy, each turn's commit
+/// is submitted to Delivery, a red's findings and every word reach the part at a turn's end, and the session closes on code's proof.</summary>
 public sealed class Lines : IDisposable
 {
     internal readonly LinesOptions Options;
@@ -28,7 +28,7 @@ public sealed class Lines : IDisposable
         Options = options;
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "sessions");
-        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, state, facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
+        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
         Self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));
         Restore();
         // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.
@@ -60,7 +60,7 @@ public sealed class Lines : IDisposable
         if (Options.Bus is { } bus) bus.Wake(DueKind, line, at, Self);
     }
 
-    /// <summary>The lines this home already holds: each is read from its facts. Where its session is still open in the ledger it watches its run again, and where its
+    /// <summary>The lines this home already holds: each is read from its facts. Where its session is still open in the ledger it watches its landing again, and where its
     /// part's process is gone (this host did not start it) resumes it or opens a briefed part; a line whose session exited, and has neither landed nor ended, is held and does nothing (a look of it, by timer or account, opens nothing).</summary>
     void Restore()
     {
@@ -68,11 +68,11 @@ public sealed class Lines : IDisposable
         var open = Options.Work.Open().Select(o => o.Session.Value).ToHashSet();
         foreach (var file in Directory.GetFiles(Folder, "*.jsonl"))
         {
-            var quest = Path.GetFileNameWithoutExtension(file);
-            var log = new FactLog<LineFact>(Folder, quest, Clock);
+            var session = Path.GetFileNameWithoutExtension(file);
+            var log = new FactLog<LineFact>(Folder, session, Clock);
             if (log.Read().FirstOrDefault().Fact is not Started started) continue;
-            var line = new Line(this, quest, new CopyLease(started.CopyId, new RepoId(started.Repo), quest, started.CopyPath), log);
-            lines[quest] = line;
+            if (Options.Work.SessionOf(new SessionId(session)) is not { } words) continue;   // a log whose session the ledger does not hold has nothing to carry on
+            lines[session] = new Line(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath), log);
         }
         foreach (var line in lines.Values.Where(l => open.Contains(l.Id) || l.State.Over || l.State.Landing is not null)) line.Resume();   // an over or landed line still closes and tidies what a kill left
     }
@@ -113,12 +113,12 @@ public sealed class Lines : IDisposable
 
     /// <summary>A session whose line this home holds, or is starting, is that line: a start heard again starts nothing more. One opened and not exited whose line
     /// never began (a host that ended between) is started now; one that exited is refused.</summary>
-    public Task<SessionId> StartAsync(SessionId quest, RepoId repo, CancellationToken ct)
+    public Task<SessionId> StartAsync(SessionId session, RepoId repo, CancellationToken ct)
     {
         lock (sync)
         {
-            if (lines.ContainsKey(quest.Value)) return Task.FromResult(new SessionId(quest.Value));
-            if (!starting.TryGetValue(quest.Value, out var begun)) starting[quest.Value] = begun = BeginAsync(quest, repo, Life.Token);   // for the unit's life: a caller's token ends its own wait
+            if (lines.ContainsKey(session.Value)) return Task.FromResult(new SessionId(session.Value));
+            if (!starting.TryGetValue(session.Value, out var begun)) starting[session.Value] = begun = BeginAsync(session, repo, Life.Token);   // for the unit's life: a caller's token ends its own wait
             return begun.WaitAsync(ct);
         }
     }
@@ -160,26 +160,25 @@ public sealed class Lines : IDisposable
         catch (OperationCanceledException) { return false; }
     }
 
-    async Task<SessionId> BeginAsync(SessionId quest, RepoId repo, CancellationToken ct)
+    async Task<SessionId> BeginAsync(SessionId session, RepoId repo, CancellationToken ct)
     {
         await Task.Yield();   // the caller has put this start in its place before it can end
-        try { return await StartNewAsync(quest, repo, ct); }
-        finally { lock (sync) starting.Remove(quest.Value); }
+        try { return await StartNewAsync(session, repo, ct); }
+        finally { lock (sync) starting.Remove(session.Value); }
     }
 
-    async Task<SessionId> StartNewAsync(SessionId quest, RepoId repo, CancellationToken ct)
+    async Task<SessionId> StartNewAsync(SessionId session, RepoId repo, CancellationToken ct)
     {
-        var (title, brief, ask) = Options.Work.QuestOf(quest);
-        if (!Options.Work.Open().Any(o => o.Session == quest)) throw new InvalidOperationException($"{quest.Value} has exited: it is not started");
+        if (Options.Work.SessionOf(session) is not { } words || !Options.Work.Open().Any(o => o.Session == session)) throw new InvalidOperationException($"{session.Value} has exited: it is not started");
         var declared = Options.Delivery.LineOf(repo);
-        var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, quest.Value, declared, quest.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
-        var line = new Line(this, quest.Value, copy, new FactLog<LineFact>(Folder, quest.Value, Clock));
-        line.Append(new Started(repo.Value, title, brief, ask, await Options.Copies.HeadOfAsync(copy, ct),
+        var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, session.Value, declared, session.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
+        var line = new Line(this, session.Value, words, copy, new FactLog<LineFact>(Folder, session.Value, Clock));
+        line.Append(new Started(repo.Value, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value, declared));   // the builder row covering the repository, else the default
-        lock (sync) lines[quest.Value] = line;   // found by a look only once its first fact is written
+        lock (sync) lines[session.Value] = line;   // found by a look only once its first fact is written
         line.Watch();
         await line.OpenFirstPartAsync(ct);
-        return new SessionId(quest.Value);
+        return new SessionId(session.Value);
     }
 
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as the owner's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
@@ -190,7 +189,7 @@ public sealed class Lines : IDisposable
 
     string Speaker(Actor by) => Options.Work.Access.IsRoot(by) ? LinesOptions.Owner : by.Role ?? by.Id;
 
-    /// <summary>Stops the line, which declines its quest with nothing landed; <paramref name="reason"/> as the presser gave it, else worded by who pressed.</summary>
+    /// <summary>Stops the line, which declines its session with nothing landed; <paramref name="reason"/> as the presser gave it, else worded by who pressed.</summary>
     public Task StopAsync(SessionId line, string? reason, Actor by, CancellationToken ct)
     {
         var found = Find(line);

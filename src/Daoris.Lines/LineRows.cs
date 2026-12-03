@@ -16,14 +16,14 @@ internal sealed class LineRows : IRowSource
     readonly Func<string?, Words> who;
     readonly RowFeed feed;
 
-    public LineRows(Func<IReadOnlyList<(string Id, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
+    public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
         Func<string, long>? questionsEarlier = null)
     {
         this.who = who;
         earlier = questionsEarlier;
         this.deeds = deeds;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0)
-            .Concat(StoryRows.Of(s.Id, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0)
+            .Concat(StoryRows.Of(s.Id, s.Title, s.Facts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
     }
 
     /// <summary>How many of a line's ended questions Work no longer shows as rows, which the line's row counts.</summary>
@@ -84,7 +84,7 @@ internal sealed class LineRows : IRowSource
 
     /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word the owner still has queued. `limit` is what
     /// the accounts say of a line that waits at a limit, read by the caller. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
-    public static IEnumerable<Row> Describe(string line, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0)
+    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0)
     {
         var id = $"{LineKind}/{line}";
         limit = AtLimit(state) ? limit : null;
@@ -109,7 +109,7 @@ internal sealed class LineRows : IRowSource
             { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody), null),
             { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), state.AskedUntil),
             { SaidDone: true, Submitted: null, Running: false } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsDone), null),   // the builder said nothing needs changing: Finish ends it
-            _ => (RowState.Waiting, Text.Of(LinesWords.WaitsRun), (DateTimeOffset?)null),
+            _ => (RowState.Waiting, Text.Of(LinesWords.WaitsLanding), (DateTimeOffset?)null),
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.
         Act[] goOn = limit?.Ready is { } ready ? [LinesWords.Do("go-on", LinesWords.ActGoOn, false, false, ("account", ready))] : [];
@@ -120,12 +120,12 @@ internal sealed class LineRows : IRowSource
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
         var parts = state.Parts.Select(p => PartRow(line, p, state, limit, figures?.GetValueOrDefault(p.Id), who)).ToList();
-        // A line is published under its quest's id: what a run and a question about it name. It counts the calls its story no longer shows as rows, and the
+        // A line is published under its session's id: what a landing and a question about it name. It counts the calls its story no longer shows as rows, and the
         // questions about it Work no longer shows.
         var earlier = new Dictionary<string, long>();
         if (state.Calls > StoryRows.CallsShown) earlier[CallsEarlier] = state.Calls - StoryRows.CallsShown;
         if (questionsEarlier > 0) earlier[QuestionsEarlier] = questionsEarlier;
-        yield return new Row(id, LineKind, 0, Text.Written(state.Started.Title), Text.Written(state.Started.Repo), rowState, waits, state.StateSince, deadline,   // named by its repository, never its id
+        yield return new Row(id, LineKind, 0, Text.Written(title), Text.Written(state.Started.Repo), rowState, waits, state.StateSince, deadline,   // named by its repository, never its id
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
             Figures: earlier.Count == 0 ? null : earlier);
         foreach (var part in parts)

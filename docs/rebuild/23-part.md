@@ -28,7 +28,7 @@ section 6): if a kind-specific record or port proves necessary, the slice stops 
   the asker's next word, written once, whatever the order of a kill.
 - **Deleted.** `LinkAsync`, `Linked`, `LinesOptions.StartQuest` and the host's wiring of it, the "lane" of the tool's
   words, the `ask.quest` act and its word (the act was `quest.publish` before slice 1; no kind of that name is left).
-  The asks page keeps its lane rows (the part is a session of the asker's said, under its repository, with its state).
+  The asks page keeps its session rows (the part is a session of the asker's said, under its repository, with its state).
 
 ## Tests
 

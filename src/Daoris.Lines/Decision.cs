@@ -23,7 +23,7 @@ internal abstract record Decision
     public sealed record Interrupt : Decision;
     /// <summary>The owner stopped the turn and has spoken since (or a word of theirs goes now): the conversation goes on, told the held words.</summary>
     public sealed record Reopen : Decision;
-    /// <summary>The turn ended with no commit while the run waits for one: say so once, as an ordinary word.</summary>
+    /// <summary>The turn ended with no commit while the landing waits for one: say so once, as an ordinary word.</summary>
     public sealed record Nudge : Decision;
     /// <summary>Two such turns in a row: ask the role's supervisor.</summary>
     public sealed record Ask : Decision;

@@ -12,15 +12,16 @@ using DeliveryStopped = Daoris.Delivery.Stopped;
 
 namespace Daoris.Lines;
 
-/// <summary>One line: its fact log, its open part and the run it watches. Every decision runs under one gate, so a word, a turn's end and a
+/// <summary>One line: its fact log, its open part and the landing it watches. Every decision runs under one gate, so a word, a turn's end and a
 /// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and its timer
 /// wakes the line to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
-internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineFact> log)
+internal sealed class Line(Lines owner, string id, SessionWords opened, CopyLease copy, FactLog<LineFact> log)
 {
     SessionId Session => new(id);
+    internal SessionWords Opened => opened;
     const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string StallWait = "stalled";
-    internal const string NudgeWords = "The run is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
+    internal const string NudgeWords = "The session is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
     /// <summary>What the nudge reminds the builder of, which its story entry words (`lines.story.nudge.commit`); the words above are told as written.</summary>
     internal const string NudgeKey = "nudge.commit";
     internal const string PlaceWait = "place", RetryWait = "retry";
@@ -34,7 +35,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     internal const string FinishWords = "The owner is finishing this line. Commit what you have and end your turn; take up nothing new.";
     internal const string ResetWords = "The limit on your account has lifted. Go on with the work.";
     internal const string RestartWords = "Daoris restarted and your conversation goes on here. Look at the repository, then go on with the work.";
-    internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the run waits for one.";
+    internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the session waits for one.";
 
     sealed class Part(int id, Run run, string name)
     {
@@ -190,7 +191,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
 
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(LineState state) =>
-        Brief.Prompt(Brief.Standing(id, state.Started), Brief.Of(state, Brief.Bound), brief => Spill("brief")(brief));
+        Brief.Prompt(Brief.Standing(id, opened.Title), Brief.Of(state, opened, Brief.Bound), brief => Spill("brief")(brief));
 
     static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
 
@@ -477,7 +478,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
             case Decision.Resume:
                 await TellAsync((text, owner) => SayToAsync(current!, text, owner));
                 break;
-            case Decision.Ask:   // the run waits on the builder, the builder on its supervisor: once the holder's turn is out, the owner is told
+            case Decision.Ask:   // the landing waits on the builder, the builder on its supervisor: once the holder's turn is out, the owner is told
                 var supervised = await Asks.SupervisorAsync(AskedOfSupervisor, $"stall-{State.Asks.Count(a => a.Kind == "stall")}", Life);
                 Append(new Requested("stall", supervised?.Value, supervised is null ? null : owner.Clock.Now + Options.Turn(), supervised?.Request));
                 break;
@@ -668,7 +669,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     public Task HandOverAsync(AgentId agent, string by, CancellationToken ct) => WithGate(async () =>
     {
         var state = State;
-        if (state.Tip is not null) throw Refused("closed", "the quest is closed");
+        if (state.Tip is not null) throw Refused("closed", "the session is closed");
         if (state.Stopped is not null) throw Refused("stopped", "the line is stopped");
         if (Options.Agents.Known.All(k => k.Id != agent)) throw Refused("unknown", $"{agent.Value} is not an agent this machine knows", ("agent", agent.Value));
         var reach = ReachOf(state, agent);
@@ -715,7 +716,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         copyGone = true;
     }
 
-    /// <summary>The line's exit, once its quest is closed or declined: the copy is returned if it is not yet, then what Daoris made on the repository is tidied, and the watch of the landing
+    /// <summary>The line's exit, once its session is closed or declined: the copy is returned if it is not yet, then what Daoris made on the repository is tidied, and the watch of the landing
     /// ends, so an ended session holds no task or channel. A kill between is done by the look.</summary>
     async Task FinishedAsync()
     {
@@ -765,11 +766,11 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         finally { gate.Release(); }
     }
 
-    // ---- the run ----
+    // ---- the landing ----
 
-    /// <summary>Watches the run's facts for the run's own life: a red's findings become an ordinary word, a landing is recorded and closes the
-    /// quest, a stop of the run stops the line. A failure in one fact's handling is a fault, whose timer does it again; nothing ends the loop but the
-    /// run's end.</summary>
+    /// <summary>Watches the landing's facts for the landing's own life: a red's findings become an ordinary word, a landing is recorded and closes the
+    /// session, a stop of the landing stops the line. A failure in one fact's handling is a fault, whose timer does it again; nothing ends the loop but the
+    /// landing's end.</summary>
     public void Watch()
     {
         watching = CancellationTokenSource.CreateLinkedTokenSource(Life);
@@ -859,7 +860,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         Append(new Tidied(kept.Count == 0 ? null : kept));
     }
 
-    /// <summary>Stops the part and its landing (none where it never committed), returns its copy, then declines the quest with the reason; `said` is the reason in the catalogue's words, where the run
+    /// <summary>Stops the part and its landing (none where it never committed), returns its copy, then declines the session with the reason; `said` is the reason in the catalogue's words, where the landing
     /// or the window gave them.</summary>
     public async Task StopAsync(string reason, CancellationToken ct, Actor by, Daoris.Kernel.Rows.Words? said = null)
     {
@@ -876,7 +877,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         await EndedAsync(part, ct);
     }
 
-    /// <summary>A line just stopped or finished unchanged: its part ends, then its run, copy and quest are released (declined, or closed with nothing landed); what
+    /// <summary>A line just stopped or finished unchanged: its part ends, then its landing, copy and session are released (declined, or closed with nothing landed); what
     /// its release could not do, the fault's timer does again.</summary>
     async Task EndedAsync(Part? part, CancellationToken ct)
     {
@@ -962,7 +963,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 
-    /// <summary>A line found on disk: its run is watched again (one that is over has nothing more to hear) and it is looked at once (a part this host did not
+    /// <summary>A line found on disk: its landing is watched again (one that is over has nothing more to hear) and it is looked at once (a part this host did not
     /// start, a try or a reset due).</summary>
     public void Resume()
     {
@@ -984,7 +985,7 @@ internal sealed class Line(Lines owner, string id, CopyLease copy, FactLog<LineF
     }
 
     /// <summary>A fault is a fact the owner sees as a wait, and its timer wakes the line 1, 4 and 16 minutes after it, then every 16, counted from the
-    /// fault's own fact: the line's look does again what is left undone (a turn's end, a quest's close, a stopped line's release).</summary>
+    /// fault's own fact: the line's look does again what is left undone (a turn's end, a session's close, a stopped line's release).</summary>
     void Fault(Exception e)
     {
         if (Life.IsCancellationRequested) return;   // the host is ending: nothing is written

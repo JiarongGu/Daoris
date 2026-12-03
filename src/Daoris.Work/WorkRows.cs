@@ -43,12 +43,12 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     /// <summary>What a question is counted against: the first segment of what it is about, its line (with what the line's supervisor was asked `about` it) or its ask
     /// (with its pieces); a review Delivery asked (its asker `delivery:<session>`, its subject `<session>/<commit>/…`) is counted apart as `review/<session>`, since the
-    /// session's line shares the first segment and outlives the run's row.</summary>
+    /// session's line shares the first segment and outlives the landing's row.</summary>
     public static string SubjectOf(QuestionState q) => (q.Asked.Asker.StartsWith("delivery:", StringComparison.Ordinal) ? "review/" : "") + q.Asked.Subject.Split('/')[0];
 
     /// <summary>The questions that stand as rows, so a home's rows do not grow with its life: each open one, and of each subject's (<see cref="SubjectOf"/>)
     /// answered or withdrawn ones the newest <see cref="EndedShown"/>, by their last fact; Earlier counts, by subject, those left out. The ended questions of a
-    /// subject whose own row has left the window (<paramref name="gone"/>: a delivery run finished more than a day ago) leave with it and are counted nowhere.</summary>
+    /// subject whose own row has left the window (<paramref name="gone"/>: a landing finished more than a day ago) leave with it and are counted nowhere.</summary>
     public static (IReadOnlyList<QuestionState> Shown, IReadOnlyDictionary<string, long> Earlier) Bounded(IReadOnlyList<QuestionState> questions, Func<string, bool>? gone = null)
     {
         var ended = questions.Where(q => q.Answer is not null || q.Withdrawn).GroupBy(SubjectOf).Select(g => (Ended: g, Gone: g.Key.StartsWith("review/", StringComparison.Ordinal) && gone?.Invoke(g.Key["review/".Length..]) == true)).ToList();
@@ -59,16 +59,16 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     /// <summary>What was said with the sessions opened for it, known as of the newest of it and them (never the moment it is read, so a row nothing changed is not sent
     /// again), counting the questions about it no row shows.</summary>
-    public static IReadOnlyList<Row> AskRows(IReadOnlyList<SaidState> asks, IReadOnlyList<SessionState> quests, IReadOnlyDictionary<string, long>? earlier = null) =>
+    public static IReadOnlyList<Row> AskRows(IReadOnlyList<SaidState> asks, IReadOnlyList<SessionState> sessions, IReadOnlyDictionary<string, long>? earlier = null) =>
         asks.Select(a =>
         {
-            var mine = quests.Where(q => q.Said == a.Id).ToList();
+            var mine = sessions.Where(q => q.Said == a.Id).ToList();
             var closed = mine.Count(q => q.Exited);
             var state = mine.Count == 0 ? RowState.Waiting :   // the intake is still routing it
                 closed == mine.Count ? RowState.Done : RowState.Working;
             var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
             return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), detail, state, null, null, null, [],
-                new Evidence("read", mine.Select(q => q.Since).Append(a.Since).Max(), null), [.. mine.Select(q => $"quest/{q.Id}")]) with { Since = a.Since,
+                new Evidence("read", mine.Select(q => q.Since).Append(a.Since).Max(), null), [.. mine.Select(q => $"session/{q.Id}")]) with { Since = a.Since,
                 Figures = earlier?.GetValueOrDefault(a.Id) is > 0 and var n ? new Dictionary<string, long> { [QuestionsEarlier] = n } : null };
         }).ToList();
 
@@ -193,7 +193,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     static Text Ended(string key, string bare, Kernel.Outcome outcome, string words, string by, Func<string?, Words> who, bool said) =>
         new(new Words(said ? key : bare, said ? new Dictionary<string, string> { ["words"] = words } : null, new Dictionary<string, Words> { ["outcome"] = outcome.Worded(), ["by"] = who(by) }), null);
 
-    /// <summary>Each request the bus opened for a question (kind `request`, about the question's line or run, under its question's row), read from the bus, never re-derived:
+    /// <summary>Each request the bus opened for a question (kind `request`, about the question's line or landing, under its question's row), read from the bus, never re-derived:
     /// whom it asked; while open, who answers, then the owner and until when; once ended, the outcome and who ended it, and
     /// the words only where they are not the answer's (the answer's row or card says those). A request is a row while its question is (<see cref="Bounded"/>); the
     /// rail's Calls card and the line's story show them. One whose question a line's agent asked (<paramref name="talk"/>) and had answered is of class `call`: the call
@@ -216,10 +216,10 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     static RowState StateOf(SessionState s) => !s.Exited ? RowState.Working : s.Reason is null ? RowState.Done : RowState.Off;
 
-    /// <summary>A session as a row (kind "quest", its Class the repository): working until it exits, done when it landed or had nothing to land, off when it was given up (its
+    /// <summary>A session as a row (kind "session", its Class the repository): working until it exits, done when it landed or had nothing to land, off when it was given up (its
     /// reason is the detail). Nobody takes a session, so nothing waits for a taker.</summary>
-    public static IReadOnlyList<Row> QuestRows(IReadOnlyList<SessionState> sessions) =>
-        sessions.Select(s => new Row($"quest/{s.Id}", "quest", s.Version, Text.Written(s.Title),
+    public static IReadOnlyList<Row> SessionRows(IReadOnlyList<SessionState> sessions) =>
+        sessions.Select(s => new Row($"session/{s.Id}", "session", s.Version, Text.Written(s.Title),
             Text.Written(s.Reason ?? s.Brief), StateOf(s), null, s.Since, null, [], new Evidence("read", s.Since, null), [], Class: s.Repo)).ToList();
 }
 

@@ -143,7 +143,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
         // the press returns at once), else it is one session for the repository named, started now.
         var routed = await units.Intake.AskAsync(words, by, new RepoId(repo), home.Repositories(), ct);
         return routed.Count == 0 ? "asked the intake: its answer opens the sessions and starts their lines"
-            : string.Join('\n', routed.Select(r => $"session {r.Quest.Value}"));
+            : string.Join('\n', routed.Select(r => $"session {r.Session.Value}"));
     }
 
     async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)
