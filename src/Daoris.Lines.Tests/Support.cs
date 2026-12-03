@@ -47,7 +47,14 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
         }
     }
 
-    public Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct) => inner.StartAsync(repo, quest, branch, ct);
+    /// <summary>Failures the next starts throw, one each; Failed is set when the first has.</summary>
+    public readonly Queue<Exception> StartFails = new();
+    public readonly TaskCompletionSource Failed = new();
+    public Task<RunId> StartAsync(RepoId repo, string quest, string branch, CancellationToken ct)
+    {
+        lock (StartFails) if (StartFails.TryDequeue(out var fail)) { Failed.TrySetResult(); return Task.FromException<RunId>(fail); }
+        return inner.StartAsync(repo, quest, branch, ct);
+    }
     public bool FailNextSubmit;
     public Task SubmitAsync(RunId run, string commit, CancellationToken ct) =>
         FailNextSubmit ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.SubmitAsync(run, commit, ct);

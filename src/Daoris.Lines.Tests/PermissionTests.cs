@@ -241,7 +241,7 @@ public class PermissionTests
         Task<string> Ask(Tool by, string repo, string brief, string title = "Docs") => by.Handler(new Dictionary<string, string> { ["repository"] = repo, ["title"] = title, ["brief"] = brief }, World.Bound).WaitAsync(TimeSpan.FromSeconds(60));
 
         Assert.Contains("not a repository this home knows", await Ask(tool, "nowhere", "x"));
-        Assert.Contains("this line's own", await Ask(tool, World.Id.Value, "x"));
+        Assert.Contains("cycle", await Ask(tool, World.Id.Value, "x"));   // its own repository is the first of the chain
         Assert.Contains("already a quest", await Ask(tool, "other", "x", "Look"));   // the line's own quest's title, checked before anyone is asked
         Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.title")).State);
         Assert.Contains("not asked: Red", await Ask(tool, "other", "write the docs\nstub:say NO not there"));   // the seed puts it to the supervisor
@@ -275,6 +275,34 @@ public class PermissionTests
         var word = world.Facts(line).OfType<Said>().Single(s => s.Key == $"heard.part/{part.Value}");
         Assert.Contains("main@abc123", word.Words);
         Assert.Contains("Docs", word.Words);
+    }
+
+    [Fact]
+    public async Task A_part_whose_line_cannot_start_is_tried_again_where_the_failure_may_pass_and_given_up_where_it_cannot_so_its_asker_is_told()
+    {
+        using var world = new World();
+        var (line, _, _) = await Open(world);
+        var tool = world.Spy.Started.Last().Tools.Single(t => t.Name == "ask_part");
+        await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Owner, CancellationToken.None);
+        Task<string> Ask(string title) => tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = title, ["brief"] = "stub:hold" }, World.Bound);
+
+        world.Delivery.StartFails.Enqueue(new IOException("git would not do that"));
+        await Ask("Docs");
+        await world.Delivery.Failed.Task.WaitAsync(World.Bound);
+        world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
+        var docs = await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "Docs");
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Id["quest/".Length..], StringComparison.Ordinal));   // its line started on the retry
+
+        world.Delivery.StartFails.Enqueue(new ArgumentException("no repository named other"));
+        await Ask("More");
+        var more = new QuestId((await World.RowWhere(world.WorkRows("quest"), r => r.Title.Authored == "More")).Id["quest/".Length..]);
+        var reply = await world.Work.ReplyAsync(more, World.Bound);
+        Assert.Equal(Outcome.Refused, reply.Outcome);
+        Assert.Contains("did not start", reply.Words);
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{more.Value}"), "the asker told");
+        var told = world.Facts(line).OfType<Said>().Single(s => s.Key == $"heard.part/{more.Value}").Words;
+        Assert.Contains("was given up: its line did not start", told);
+        Assert.DoesNotContain("given up: given up", told);   // said once
     }
 
     [Fact]

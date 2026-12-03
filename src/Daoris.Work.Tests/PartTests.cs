@@ -40,7 +40,7 @@ public class PartTests
         var gaveUp = await work.ReplyAsync(declined, Ct);
         Assert.Equal(Outcome.Refused, gaveUp.Outcome);
         Assert.Null(gaveUp.Evidence);
-        Assert.Contains("nobody can review it", gaveUp.Words);
+        Assert.Equal("nobody can review it", gaveUp.Words);   // the asker's word says "given up" once
     }
 
     [Fact]
@@ -56,6 +56,42 @@ public class PartTests
         Assert.Equal("work.refused.cycle", Refusal(gamma, Beta, "back to the second"));
         Assert.Null(work.PartOf(gamma, new RepoId("delta"), "somewhere new"));
         Assert.Equal("work.refused.title", Refusal(gamma, new RepoId("delta"), "the thing"));
-        Assert.Equal(1, work.Bus.Unended().Count(r => r.Asked.Session == beta.Value));   // a refusal opened no request
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.AskPartAsync(gamma, Alpha, "back", "x", "lines", Ct));
+        Assert.Null(work.PartOf(gamma, new RepoId("delta"), "back"));   // and published nothing
+    }
+
+    static BoundWitness Landed(QuestId part, string tip = "abc123") => new(part, "main", tip, Landing.Landed);
+
+    [Fact]
+    public async Task A_kill_between_the_quest_and_its_request_is_mended_when_the_reply_is_awaited_and_a_close_cut_short_after_the_ledger_is_finished_by_its_retry()
+    {
+        using var s = new Scratch();
+        var (work, asker) = await Asker(s);
+        var killed = await new Ledger(s.Path, new FakeClock()).PublishAsync(null, "beta", "the api", "x", Ct, asker, "lines");   // the quest was written, its request never opened
+        var again = s.Work();
+        var waiting = again.ReplyAsync(killed, Ct);
+        await again.CloseAsync(killed, new Closing.Done(Landed(killed)), Ct);
+        Assert.Equal("main@abc123", (await waiting.WaitAsync(TimeSpan.FromSeconds(30))).Evidence);
+
+        var part = await work.AskPartAsync(asker, Gamma, "the store", "x", "lines", Ct);
+        await new Ledger(s.Path, new FakeClock()).CloseAsync(part, new Closing.Done(Landed(part, "def456")), Ct);   // the ledger closed, the request still open
+        var restarted = s.Work();
+        await restarted.CloseAsync(part, new Closing.Done(Landed(part, "def456")), Ct);   // the retry finishes it
+        Assert.Equal("main@def456", (await restarted.ReplyAsync(part, Ct)).Evidence);
+    }
+
+    [Fact]
+    public async Task A_part_not_answered_by_its_term_is_a_timed_out_reply_once_and_asked_for_again_its_landing_is_the_next_reply()
+    {
+        using var s = new Scratch();
+        var (work, asker) = await Asker(s);
+        var part = await work.AskPartAsync(asker, Beta, "the api", "x", "lines", Ct);
+        work.Bus.End(work.Bus.Find("part", part.Value)!.Id, Outcome.TimedOut, "no answer came by its deadline", work.Actors.Owner);
+
+        Assert.Equal(Outcome.TimedOut, (await work.ReplyAsync(part, Ct)).Outcome);
+        var next = work.ReplyAsync(part, Ct);   // the part may still be running: its next reply is awaited
+        Assert.False(next.IsCompleted);
+        await work.CloseAsync(part, new Closing.Done(Landed(part)), Ct);
+        Assert.Equal("main@abc123", (await next.WaitAsync(TimeSpan.FromSeconds(30))).Evidence);
     }
 }
