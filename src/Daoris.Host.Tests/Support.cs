@@ -143,7 +143,7 @@ sealed class Home : IDisposable
 
     Server? seat;
 
-    /// <summary>A press typed at the console of the host this home last served: the owner's.</summary>
+    /// <summary>A press typed at the console of the host this home last served: root's.</summary>
     public Task<JsonObject> SeatAsync(params string[] press) => (seat ?? throw new InvalidOperationException("no host is served")).PressAsync(press);
 
     /// <summary>A press at the seat that must succeed; its words.</summary>
@@ -192,8 +192,8 @@ sealed class Home : IDisposable
         return JsonNode.Parse(answer ?? throw new InvalidOperationException("the host closed with no answer"))!.AsObject();
     }
 
-    /// <summary>A press on the owner's pipe as the owner's verbs take it: a verb and its arguments, nothing else.</summary>
-    public Task<JsonObject> OwnerPressAsync(string verb, params string[] args) => LineAsync(Lock()["pipe"]!.GetValue<string>(), new { verb, args });
+    /// <summary>A press on root's pipe as root's verbs take it: a verb and its arguments, nothing else.</summary>
+    public Task<JsonObject> RootPressAsync(string verb, params string[] args) => LineAsync(Lock()["pipe"]!.GetValue<string>(), new { verb, args });
 
     /// <summary>Waits for a client command's output to satisfy the test; a wait that never ends fails with the last output.</summary>
     public async Task<string> UntilAsync(string what, Func<string, bool> done, params string[] args)

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Daoris.Views.Tests;
 
-/// <summary>The owner's window preferences Views keeps (theme, language) and the Settings place that shows every unit's settings, list and page.</summary>
+/// <summary>Root's window preferences Views keeps (theme, language) and the Settings place that shows every unit's settings, list and page.</summary>
 public class SettingsTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
@@ -57,10 +57,10 @@ public class SettingsTests
             if (rows.ContainsKey("preference/language")) break;
             await next.WaitAsync(deadline.Token);
         }
-        var owner = new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e");
+        var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
         Assert.Equal("system", rows["preference/language"].Class);
 
-        var answer = await service.PressAsync(owner, new Press("preference/language", "set", Said("preference/language/zh-Hans"), rows["preference/language"].Version), CancellationToken.None);
+        var answer = await service.PressAsync(root, new Press("preference/language", "set", Said("preference/language/zh-Hans"), rows["preference/language"].Version), CancellationToken.None);
 
         Assert.Equal("zh-Hans", answer.Row!.Class);
         Dictionary<string, Row> again;

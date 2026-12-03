@@ -12,7 +12,7 @@ public class LedgerTests
     static async Task<(Work Work, SaidId Said, SessionId Session)> Opened(Scratch s, FakeClock? clock = null)
     {
         var work = s.Work(clock);
-        var said = await work.SayAsync("Make the thing, 做好它", work.Actors.Owner, Ct);
+        var said = await work.SayAsync("Make the thing, 做好它", work.Actors.Root, Ct);
         return (work, said, await work.Opened(said, Repo, "the thing", "build it"));
     }
 
@@ -33,7 +33,7 @@ public class LedgerTests
         Assert.True(await asks.MoveNextAsync());
         clock.Now += TimeSpan.FromHours(1);
         await work.AskAsync(new Question("t", "m", "reader", false, "else?", "", "", "", "", clock.Now.AddHours(1), "elsewhere"), Ct);
-        var next = await work.SayAsync("a second thing", work.Actors.Owner, Ct);
+        var next = await work.SayAsync("a second thing", work.Actors.Root, Ct);
         Assert.True(await asks.MoveNextAsync());
         Assert.Equal($"ask/{next.Value}", ((Upserted)asks.Current).Row.Id);   // the unchanged said row was not sent again
     }
@@ -48,7 +48,7 @@ public class LedgerTests
         await work.ExitAsync(session, null, "not wanted", closer, Ct);
 
         var facts = new FactLog<LedgerFact>(s.Path, "ledger", new FakeClock()).Read().Select(e => e.Fact).ToList();
-        Assert.Equal((work.Actors.Owner.Id, closer.Id), (facts.Single(f => f.Type == "opened").By, facts.Single(f => f.Type == "exited").By));
+        Assert.Equal((work.Actors.Root.Id, closer.Id), (facts.Single(f => f.Type == "opened").By, facts.Single(f => f.Type == "exited").By));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class LedgerTests
         var again = s.Work();
         Assert.Equal([(session, Repo)], again.Open());
         Assert.Equal(RowState.Working, (await Rows.Of(again, "session", 1)).Values.Single().State);
-        await again.ExitAsync(session, null, "not wanted", again.Actors.Owner, Ct);
+        await again.ExitAsync(session, null, "not wanted", again.Actors.Root, Ct);
         Assert.Empty(again.Open());
     }
 
@@ -72,12 +72,12 @@ public class LedgerTests
         var (work, _, session) = await Opened(s);
 
         foreach (var bad in new[] { "abc123", "main@", "@abc123", " " })
-            await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, bad, null, work.Actors.Owner, Ct));
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, "main@abc123", "and a reason", work.Actors.Owner, Ct));   // landed or given up, never both
+            await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, bad, null, work.Actors.Root, Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, "main@abc123", "and a reason", work.Actors.Root, Ct));   // landed or given up, never both
         Assert.Equal(new SessionWords("the thing", "build it", "Make the thing, 做好它"), work.WordsOfSessions()[session.Value]);   // read from the ledger
         Assert.Equal(RowState.Working, (await Rows.Of(work, "session", 1)).Values.Single().State);
 
-        await work.ExitAsync(session, "main@abc123", null, work.Actors.Owner, Ct);
+        await work.ExitAsync(session, "main@abc123", null, work.Actors.Root, Ct);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "session", 1)).Values.Single().State);
         Assert.Equal(RowState.Done, (await Rows.Of(work, "ask", 1)).Values.Single().State);
     }
@@ -89,9 +89,9 @@ public class LedgerTests
         var (work, said, session) = await Opened(s);
         var other = await work.Opened(said, Repo, "second", "x");
 
-        await work.ExitAsync(session, "main@abc123", null, work.Actors.Owner, Ct);
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(other, "main@abc123", null, work.Actors.Owner, Ct));
-        await work.ExitAsync(other, "main@def456", null, work.Actors.Owner, Ct);
+        await work.ExitAsync(session, "main@abc123", null, work.Actors.Root, Ct);
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(other, "main@abc123", null, work.Actors.Root, Ct));
+        await work.ExitAsync(other, "main@def456", null, work.Actors.Root, Ct);
     }
 
     [Fact]
@@ -99,16 +99,16 @@ public class LedgerTests
     {
         using var s = new Scratch();
         var (work, _, session) = await Opened(s);
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, null, " ", work.Actors.Owner, Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, null, " ", work.Actors.Root, Ct));
 
-        await work.ExitAsync(session, null, "not ours", work.Actors.Owner, Ct);
-        await work.ExitAsync(session, null, "not ours", work.Actors.Owner, Ct);
-        Assert.Equal("work.refused.closed", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, null, "again", work.Actors.Owner, Ct))).Reason.Key);
-        Assert.Equal("work.refused.closed", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, "main@abc123", null, work.Actors.Owner, Ct))).Reason.Key);
+        await work.ExitAsync(session, null, "not ours", work.Actors.Root, Ct);
+        await work.ExitAsync(session, null, "not ours", work.Actors.Root, Ct);
+        Assert.Equal("work.refused.closed", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, null, "again", work.Actors.Root, Ct))).Reason.Key);
+        Assert.Equal("work.refused.closed", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(session, "main@abc123", null, work.Actors.Root, Ct))).Reason.Key);
         var row = (await Rows.Of(work, "session", 1)).Values.Single();
         Assert.Equal(RowState.Off, row.State);
         Assert.Equal("not ours", row.Detail!.Authored);
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(new SessionId("s-nobody"), null, "x", work.Actors.Owner, Ct));
+        await Assert.ThrowsAsync<WorkRefusedException>(() => work.ExitAsync(new SessionId("s-nobody"), null, "x", work.Actors.Root, Ct));
     }
 
     [Fact]
@@ -118,9 +118,9 @@ public class LedgerTests
         var started = new List<(SessionId, RepoId)>();
         var work = s.Work(start: (session, repo) => started.Add((session, repo)));
         var words = "Add b.txt to the repo\nthen say so";
-        var said = await work.SayAsync(words, work.Actors.Owner, Ct);
+        var said = await work.SayAsync(words, work.Actors.Root, Ct);
 
-        var session = (await work.PartAsync(PartAsk.OfWords(Repo, said, words), work.Actors.Owner, Ct)).Session!;
+        var session = (await work.PartAsync(PartAsk.OfWords(Repo, said, words), work.Actors.Root, Ct)).Session!;
 
         var open = (await Rows.Of(work, "session", 1))[$"session/{session.Value}"];
         Assert.Equal(("Add b.txt to the repo", words), (open.Title.Authored, open.Detail!.Authored));
@@ -139,8 +139,8 @@ public class LedgerTests
         var sessions = new List<SessionId>();
         for (var i = 0; i < 2; i++)
         {
-            var said = await work.SayAsync("Add b.txt", work.Actors.Owner, Ct);
-            sessions.Add((await work.PartAsync(PartAsk.OfWords(Repo, said, "Add b.txt"), work.Actors.Owner, Ct)).Session!);
+            var said = await work.SayAsync("Add b.txt", work.Actors.Root, Ct);
+            sessions.Add((await work.PartAsync(PartAsk.OfWords(Repo, said, "Add b.txt"), work.Actors.Root, Ct)).Session!);
         }
 
         Assert.NotEqual(sessions[0], sessions[1]);

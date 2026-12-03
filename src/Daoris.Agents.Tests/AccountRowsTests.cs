@@ -109,7 +109,7 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_press_changes_the_account_answers_with_the_new_row_and_allow_and_forbid_extra_flip_the_owner_s_boolean_with_a_confirm()
+    public async Task A_press_changes_the_account_answers_with_the_new_row_and_allow_and_forbid_extra_flip_root_s_boolean_with_a_confirm()
     {
         var id = Ready("a");
         var before = await RowOf(id);

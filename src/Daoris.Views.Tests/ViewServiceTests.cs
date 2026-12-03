@@ -56,7 +56,7 @@ public class ViewServiceTests
         var accounts = rows["section/accounts"];
         Assert.Equal("2", accounts.Title.Words!.Args!["count"]);   // two accounts, though the section's children are three with the composer
         Assert.Equal(["composer/account", "acct-a", "acct-b"], accounts.Children);
-        Assert.Null(rows["section/repositories"].Title.Words!.Args);   // a section holding none states no count (what waits on the owner is the strip's one count)
+        Assert.Null(rows["section/repositories"].Title.Words!.Args);   // a section holding none states no count (what waits on root is the strip's one count)
         Assert.Equal("views.section.empty", rows["section/repositories"].Detail!.Words!.Key);
         Assert.Null(accounts.Detail);
         var link = rows["side/accounts"];   // the Studio's side links to its sections: it states the count and holds no rows
@@ -91,14 +91,14 @@ public class ViewServiceTests
         Assert.Null(rows["activity/home"].Detail);
         Assert.DoesNotContain("status/waiting", rows["place/shell"].Children);
         Assert.Equal(RowState.NeedsYou, rows["section/waiting"].State);
-        Assert.Equal((Shape.Card, "session/a"), (rows["line/a"].Shape, rows["line/a"].Opens));   // Home draws what waits on the owner as a decision card
+        Assert.Equal((Shape.Card, "session/a"), (rows["line/a"].Shape, rows["line/a"].Opens));   // Home draws what waits on root as a decision card
         Assert.Equal(Shape.Line, rows["line/b"].Shape);
         Assert.Equal(Shape.Line, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
         Assert.Equal(("home", "home", "asks"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject, service.Compose("asks", service.Since, 50)["place/asks"].Subject));   // a place says which activity it belongs to
     }
 
     [Fact]
-    public async Task The_title_strip_says_where_the_owner_is_and_offers_both_toggles_on_every_place()
+    public async Task The_title_strip_says_where_root_is_and_offers_both_toggles_on_every_place()
     {
         var clock = new Clock(Noon);
         using var service = await Started(clock, Line("line/a", RowState.Working, 1));
@@ -157,7 +157,7 @@ public class ViewServiceTests
         }
         service.Viewing("repository/orchard");
 
-        await service.PressAsync(new Actors(Scratch(), clock).Owner, new Press("composer/desk", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "hi", place = "elsewhere" })), CancellationToken.None);
+        await service.PressAsync(new Actors(Scratch(), clock).Root, new Press("composer/desk", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "hi", place = "elsewhere" })), CancellationToken.None);
 
         Assert.Equal(("hi", "repository/orchard"), (unit.Said!.Value.GetProperty("words").GetString(), unit.Said.Value.GetProperty("place").GetString()));
     }
@@ -178,12 +178,12 @@ public class ViewServiceTests
             await next.WaitAsync(deadline.Token);
         }
         service.Viewing("repository/orchard");
-        var owner = new Actors(Scratch(), clock).Owner;
+        var root = new Actors(Scratch(), clock).Root;
 
-        await service.PressAsync(owner, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "tidy up" })), CancellationToken.None);
+        await service.PressAsync(root, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "tidy up" })), CancellationToken.None);
         Assert.Equal(("tidy up", "repository/orchard", null), (desk.Said!.Value.GetProperty("words").GetString(), desk.Said.Value.GetProperty("place").GetString(), ask.Pressed));
 
-        await service.PressAsync(owner, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "build it", repo = "repository/r" })), CancellationToken.None);
+        await service.PressAsync(root, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "build it", repo = "repository/r" })), CancellationToken.None);
         Assert.Equal(("composer/ask", "tidy up"), (ask.Pressed, desk.Said.Value.GetProperty("words").GetString()));   // a pick is the composer's own, the assistant heard nothing more
     }
 
@@ -203,7 +203,7 @@ public class ViewServiceTests
             await next.WaitAsync(deadline.Token);
         }
 
-        var answer = await service.PressAsync(new Actors(Scratch(), clock).Owner, new Press("word/a/1", "remove", null), CancellationToken.None);
+        var answer = await service.PressAsync(new Actors(Scratch(), clock).Root, new Press("word/a/1", "remove", null), CancellationToken.None);
 
         Assert.Equal("word/a/1", unit.Pressed);
         Assert.NotNull(answer.Row);
@@ -217,7 +217,7 @@ public class ViewServiceTests
         Assert.Equal(["line/c", "line/d"], service.Compose("home", service.Since, 50)["section/finished"].Children);
         clock.Now = Noon.AddMinutes(1);
 
-        var answer = await service.PressAsync(new Actors(Scratch(), clock).Owner, new Press("section/finished", HomePlace.CaughtUpVerb, null), CancellationToken.None);
+        var answer = await service.PressAsync(new Actors(Scratch(), clock).Root, new Press("section/finished", HomePlace.CaughtUpVerb, null), CancellationToken.None);
 
         Assert.Empty(answer.Row!.Children);
         Assert.Empty(service.Compose("home", service.Since, 50)["section/finished"].Children);

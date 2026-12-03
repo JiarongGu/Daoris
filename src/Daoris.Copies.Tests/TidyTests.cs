@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Daoris.Copies.Tests;
 
-/// <summary>What a landed line leaves behind: its work, read from the line before it landed to after, and what Daoris made for it on the owner's repository,
+/// <summary>What a landed line leaves behind: its work, read from the line before it landed to after, and what Daoris made for it on root's repository,
 /// removed where it holds nothing unlanded; the copies themselves stay, and a copy removed is saved first.</summary>
 public class TidyTests
 {

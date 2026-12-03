@@ -9,7 +9,7 @@ namespace Daoris.Work.Tests;
 public class HolderRowsTests
 {
     static readonly DateTimeOffset T = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
-    static readonly SaidState Said = new("a1", "export it and say so", "owner", 1, T);
+    static readonly SaidState Said = new("a1", "export it and say so", "root", 1, T);
 
     // s1 was opened first and moved last: the order of the rows is the order of opening, not of the last move.
     static SessionState Session(string id, string repo, bool exited = false, string? landed = null, string? reason = null) =>
@@ -36,11 +36,11 @@ public class HolderRowsTests
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var question = new Question("asker", "m", "reviewer", false, "is it right?", "", "", "", "", t.AddHours(1), "line-1");
         var holder = new Seat("reviewer", "m/w/r", "stub", "any", "stub-large");
-        var owner = new Question("asker", "m", null, true, "may I?", "a", "b", "c", "d", t.AddHours(1), "line-1");
+        var root = new Question("asker", "m", null, true, "may I?", "a", "b", "c", "d", t.AddHours(1), "line-1");
         QuestionState Open(string id, Question asked, string held, Seat? by) => new(id, id, asked, held, by, [], null, 1, t, null);
         var states = new[]
         {
-            Open("q1", question, "role", holder), Open("q2", owner, "owner", null),
+            Open("q1", question, "role", holder), Open("q2", root, "root", null),
             Open("q3", question, "role", holder) with { Answer = new QuestionAnswer(new QuestionId("q3"), Outcome.Pass, "yes", "s", "stub-large") },
         };
         var rows = WorkRows.HolderRows(states);
@@ -78,14 +78,14 @@ public class HolderRowsTests
         Assert.Null(card.WaitsOn);   // the wait at a holder is its open request's to say, and the requests stand under the question
         Assert.Equal(["request/rq-1", "request/rq-2"], card.Children);
         var open = rows.Single(r => r.State == RowState.Waiting);
-        Assert.Equal(("work.waits.request", "actor.holder", "actor.owner", t.AddMinutes(45)), (open.WaitsOn!.Words!.Key, open.WaitsOn.Words.Parts!["who"].Key, open.WaitsOn.Words.Parts["next"].Key, open.Deadline));
+        Assert.Equal(("work.waits.request", "actor.holder", "actor.root", t.AddMinutes(45)), (open.WaitsOn!.Words!.Key, open.WaitsOn.Words.Parts!["who"].Key, open.WaitsOn.Words.Parts["next"].Key, open.Deadline));
         Assert.Equal([("request/rq-1", RowState.Failed, t), ("request/rq-2", RowState.Waiting, t.AddMinutes(30))], rows.Select(r => (r.Id, r.State, r.Since!.Value)));
         Assert.All(rows, r => Assert.Equal(("request", "line-1", null), (r.Kind, r.Subject, r.Class)));   // no call holds a request while its question waits
         Assert.Equal(("work.request.ended.bare", "actor.bus", "outcome.timedout", null), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[0].Detail!.Words!.Parts!["outcome"].Key, rows[0].Deadline));   // the outcome is the catalogue's word, a job's own English is not shown, and an ended request waits on nothing
         Assert.Equal((Shape.Fold, "work.talk.ask", "actor.builder", "outcome.pass", "stub-large"), (talk[0].Shape, talk[0].Title.Words!.Key, talk[0].Title.Words!.Parts!["asker"].Key, talk[0].Title.Words!.Parts!["outcome"].Key, talk[0].Evidence.Tier));
         Assert.Equal(("work.request.ended.bare", "call", "yes", "work.answer.detail.bare"), (settled.Detail!.Words!.Key, settled.Class, talk.Single(r => r.Kind == "answer").Title.Authored, talk.Single(r => r.Kind == "answer").Detail!.Words!.Key));   // ended by the answer, a request says its outcome alone (the words stand once, in the answer) and its call holds it
         Assert.Equal(("work.answer.unreadable", "actor.holder", "outcome.broken", "work.answer.detail.bare"), (unread.Detail!.Words!.Key, unread.Detail.Words.Parts!["by"].Key, unread.Detail.Words.Parts["outcome"].Key, job.Title.Words?.Key));   // Daoris's reading of an answer, or a job's English, is never an answer's own words
-        Assert.Equal((Shape.Card, RowState.NeedsYou), (exit.Shape, exit.State));   // an agent's ask nobody could answer is the owner's decision card
+        Assert.Equal((Shape.Card, RowState.NeedsYou), (exit.Shape, exit.State));   // an agent's ask nobody could answer is root's decision card
         var untold = WorkRows.QuestionRows([q with { Answer = new QuestionAnswer(new QuestionId("q1"), Outcome.Pass, "YES", "holder", null) }], Who, Own, _ => false).Single(r => r.Kind == "question");
         Assert.Equal(("work.answer.detail.untold", null), (untold.Detail!.Words!.Key, untold.Evidence.Tier));   // an agent that told no tier: said in words, no stored word
         Assert.Equal([("work.tried.turn", "reviewer"), ("work.tried.unset", "role.supervisor")], exit.Children.Take(2).Select(c => exits.Single(r => r.Id == c).Title.Words!).Select(w => (w.Key, w.Parts!["role"].Args?["role"] ?? w.Parts["role"].Key)));   // what was tried, first under the detail that names it, each in the catalogue's words
@@ -104,9 +104,9 @@ public class HolderRowsTests
     }
 
     [Fact]
-    public void The_owners_card_for_a_permission_ask_says_what_it_is_its_places_and_what_yes_and_no_do_in_the_catalogues_words_what_it_asked_to_run_in_a_well_and_offers_a_rule_where_one_may_name_it()
+    public void The_roots_card_for_a_permission_ask_says_what_it_is_its_places_and_what_yes_and_no_do_in_the_catalogues_words_what_it_asked_to_run_in_a_well_and_offers_a_rule_where_one_may_name_it()
     {
-        static IReadOnlyList<Row> Card(Question q, string held = "owner") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null, held == "vacant" ? T.AddHours(1) : null)], id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"]);
+        static IReadOnlyList<Row> Card(Question q, string held = "root") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null, held == "vacant" ? T.AddHours(1) : null)], id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"]);
         var asked = new Question("line:l:ask-1", "m", null, true, "Line l's builder asks to use Bash. Answer YES to allow it or NO to refuse it.\nrm -rf build", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
@@ -122,12 +122,12 @@ public class HolderRowsTests
         Assert.All(new[] { named.Acts[0], named.Acts[^1] }, act => Assert.True(act.Menu is null && act.Group is null));   // once and no stand as buttons of their own
         Assert.Equal(("work.rule.review", "role.supervisor", "role.builder", "work.rule.scope.group", "ws", true), (group["answer"].Key, group["answer"].Parts!["reviewer"].Key, group["role"].Key, group["scope"].Key, group["scope"].Parts!["place"].Args!["name"], named.Acts.All(a => a.Confirm)));
         Assert.Equal(("pattern", "rm -rf build", "always-repository"), (named.Form!.Field, named.Form.Initial, named.Form.Send.Verb));   // every always keeps the field's pattern, prefilled with the suggestion
-        var exit = Card(asked with { Place = "machine/repo", Suggestion = new("builder", ["rm -rf build"]), Role = "permissions", ToOwner = false }, "exit")[0].Acts;
-        Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no"], exit.Select(a => a.Verb));   // no group where the place has none; the exit is the owner's
+        var exit = Card(asked with { Place = "machine/repo", Suggestion = new("builder", ["rm -rf build"]), Role = "permissions", ToRoot = false }, "exit")[0].Acts;
+        Assert.Equal(["yes", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no"], exit.Select(a => a.Verb));   // no group where the place has none; the exit is root's
         var scope = exit[1].Tip!.Parts!["scope"];   // a repository under the machine is no group
         Assert.Equal(("work.rule.scope.place", "repo"), (scope.Key, scope.Parts!["place"].Args!["name"]));
-        Assert.Equal([("work.kind.land", "work.land.detail", "", "work.evidence.land"), ("work.kind.ask.part", "work.publish.detail", "", "work.evidence.piece"), ("work.land.decide", "work.land.decide.detail", "", "work.evidence.land"), ("work.land.decide", "work.land.decide.exit", "since", "work.evidence.land"), ("work.land.decide", "work.land.decide.vacant", "until", "work.evidence.land"), ("work.kind.change.check", "work.check.exit", "since", "work.evidence.land")], new[] { ("land", (string?)null, "owner"), ("ask.part", null, "owner"), ("land", "supervisor", "role"), ("land", "supervisor", "exit"), ("land", "supervisor", "vacant"), ("change.check", "reader", "exit") }
-            .Select(k => Card(asked with { ActKind = k.Item1, Role = k.Item2, ToOwner = k.Item2 is null }, k.Item3))
+        Assert.Equal([("work.kind.land", "work.land.detail", "", "work.evidence.land"), ("work.kind.ask.part", "work.publish.detail", "", "work.evidence.piece"), ("work.land.decide", "work.land.decide.detail", "", "work.evidence.land"), ("work.land.decide", "work.land.decide.exit", "since", "work.evidence.land"), ("work.land.decide", "work.land.decide.vacant", "until", "work.evidence.land"), ("work.kind.change.check", "work.check.exit", "since", "work.evidence.land")], new[] { ("land", (string?)null, "root"), ("ask.part", null, "root"), ("land", "supervisor", "role"), ("land", "supervisor", "exit"), ("land", "supervisor", "vacant"), ("change.check", "reader", "exit") }
+            .Select(k => Card(asked with { ActKind = k.Item1, Role = k.Item2, ToRoot = k.Item2 is null }, k.Item3))
             .Select(r => r.Single(x => x.Kind == "question") is var c ? (c.Title.Words!.Key, c.Detail!.Words!.Key, string.Join(",", c.Detail.Words.Times?.Keys ?? []), r.Single(x => x.Kind == "evidence").Detail!.Words!.Key) : default));   // a landing, a publishing, Delivery's decision (at an exit or a vacancy leading with since or until) and a requirement passed up (a review, never a landing's decision) each say what yes and no do, over what is decided on
     }
 
@@ -135,7 +135,7 @@ public class HolderRowsTests
     public void An_evidence_well_past_its_bound_is_captioned_by_what_is_decided_on_and_says_how_long_it_was_a_commit_to_land_a_piece_or_what_was_asked_to_run()
     {
         var asked = new Question("asker", "m", null, true, "w", "y", "n", "there", "read", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
-        string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "owner", null, [], null, 1, T, null)], id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"])
+        string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "root", null, [], null, 1, T, null)], id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"])
             .Single(r => r.Kind == "evidence").Detail!.Words!.Key;
         Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { Call.Run, IReviews.Land, Call.Part }.Select(Caption));
     }

@@ -177,16 +177,16 @@ public class HolderTests
         if (failure == "turn") await UntilAsync(() => work.BoundSession(id) is not null, "the reader's run");
         if (failure == "turn") rig.Clock.Now += TimeSpan.FromMinutes(6);
 
-        await UntilAsync(() => work.QuestionOf(id.Value)?.Held == "exit", "the question the owner's");
+        await UntilAsync(() => work.QuestionOf(id.Value)?.Held == "exit", "the question root's");
 
         Assert.Equal([("claude", TimeSpan.FromMinutes(5))], inquirer.Asked.Select(a => (a.Agent, a.Deadline)));   // the casting's turn; the supervisor above is never asked
         Assert.Equal("reader", work.QuestionOf(id.Value)!.Tried.Last().Role);
-        await work.AnswerAsync(id, Outcome.Pass, "from the owner", work.Actors.Owner, Ct);   // its exit is theirs
-        Assert.Equal(work.Actors.Owner.Id, (await work.Answer(id)).By);
+        await work.AnswerAsync(id, Outcome.Pass, "from root", work.Actors.Root, Ct);   // its exit is theirs
+        Assert.Equal(work.Actors.Root.Id, (await work.Answer(id)).By);
     }
 
     [Fact]
-    public async Task A_holder_that_failed_is_not_asked_again_and_its_question_is_the_owners_with_a_notice_that_says_why()
+    public async Task A_holder_that_failed_is_not_asked_again_and_its_question_is_roots_with_a_notice_that_says_why()
     {
         using var rig = new Rig(Cast("reader", "machine", "claude"));
         rig.Recast("\"vacancyHours\":2", Cast("reader", "machine", "claude"));
@@ -195,7 +195,7 @@ public class HolderTests
         await using var running = new Running(work, inquirer, rig.Clock);
 
         var id = await work.AskAsync(rig.Ask() with { Deadline = rig.Clock.Now.AddDays(10) }, Ct);
-        await UntilAsync(() => inquirer.Asked.Count > 0 && work.QuestionOf(id.Value)?.Held == "exit", "the holder's failed try, the question the owner's");
+        await UntilAsync(() => inquirer.Asked.Count > 0 && work.QuestionOf(id.Value)?.Held == "exit", "the holder's failed try, the question root's");
         await work.RevisitAsync(Ct);   // what a change of the casting calls: the holder that failed is not the one it is asked again
 
         var row = await TheRow(work, id);
@@ -261,7 +261,7 @@ public class HolderTests
         var id = await work.AskAsync(rig.Ask(), Ct);   // nobody holds the reader: vacant
         bool Reads(int n) => work.Bus.Journal().Count(p => p.Kind == "timer.set@1" && p.Subject == "casting") >= n;
 
-        File.WriteAllText(System.IO.Path.Combine(rig.Scratch.Path, "casting.json"), "{\"vacancyHours\":24,\"roles\":[");   // the owner's editor, half way
+        File.WriteAllText(System.IO.Path.Combine(rig.Scratch.Path, "casting.json"), "{\"vacancyHours\":24,\"roles\":[");   // root's editor, half way
         work.CastingTouched();   // what the watch says of it
         await UntilAsync(() => Reads(1), "the casting's read set");
         rig.Clock.Now += TimeSpan.FromSeconds(3);
@@ -295,7 +295,7 @@ public class HolderTests
 
         var id = await work.AskAsync(rig.Ask(), Ct);
         await UntilAsync(() => work.BoundSession(id) is not null, "the run started");
-        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "the owner says so", work.Actors.Owner, Ct);
+        if (how == "answered") await work.AnswerAsync(id, Outcome.Pass, "root says so", work.Actors.Root, Ct);
         else rig.Clock.Now += TimeSpan.FromHours(2);
 
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
@@ -340,7 +340,7 @@ public class HolderTests
     }
 
     [Fact]
-    public async Task A_late_bind_and_a_late_failure_of_a_holder_the_question_has_left_change_nothing_and_the_owner_still_answers_it()
+    public async Task A_late_bind_and_a_late_failure_of_a_holder_the_question_has_left_change_nothing_and_root_still_answers_it()
     {
         using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"), Cast("supervisor", "machine/ws", "codex"));
         var work = rig.Work();
@@ -353,12 +353,12 @@ public class HolderTests
         Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.BindHolderAsync(id, "s-1", first, Ct))).Reason.Key);   // runner A, late
         Assert.Equal("work.refused.moved", (await Assert.ThrowsAsync<WorkRefusedException>(() => work.FailedAsync(id, first, "late failure", Ct))).Reason.Key);
 
-        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Owner, Ct, "t");
-        Assert.Equal(work.Actors.Owner.Id, (await work.Answer(id)).By);
+        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Root, Ct, "t");
+        Assert.Equal(work.Actors.Root.Id, (await work.Answer(id)).By);
     }
 
     [Fact]
-    public async Task A_failed_holders_question_is_the_owners_nobody_above_is_asked_in_its_place_across_a_restart_and_a_casting_edit_and_its_own_seat_cast_to_someone_new_is_asked_again()
+    public async Task A_failed_holders_question_is_roots_nobody_above_is_asked_in_its_place_across_a_restart_and_a_casting_edit_and_its_own_seat_cast_to_someone_new_is_asked_again()
     {
         using var rig = new Rig(Cast("reader", "machine/ws/repo", "claude"));
         rig.Recast("\"vacancyHours\":24", Cast("reader", "machine/ws/repo", "claude"));

@@ -56,7 +56,7 @@ public class RecordedShapeTests : IDisposable
     }
 
     // Codex 2.12.1 answers `auth/status` with {state: "unknown"} for the first moments after `initialize`, then the account's own state:
-    // asked again, never read as signed out (which would run `authenticate`, and so the owner's browser, for an account that is signed in).
+    // asked again, never read as signed out (which would run `authenticate`, and so root's browser, for an account that is signed in).
     static JsonObject Then(params JsonObject[] answers) => new() { ["sequence"] = new JsonArray(answers.Select(a => (JsonNode)a).ToArray()) };
 
     [Theory]

@@ -13,7 +13,7 @@ public class QuestionTests
     static Question ToRole(string role = "reader", string place = "machine/ws/repo", string asker = "builder-1", string what = "Is this change sound?") =>
         new(asker, "sonnet", role, false, what, "", "", "", "", Deadline, "run-1") { Place = place };
 
-    static Question ToOwner(string what = "Force-push main?", string? act = Call.Run) =>
+    static Question ToRoot(string what = "Force-push main?", string? act = Call.Run) =>
         new("session-1", "opus", null, true, what, "it ships", "it stays", "the run's row", "read from the diff", Deadline, "run-1") { Place = "machine/ws/repo", ActKind = act };
 
     static void Cast(Scratch s, params string[] rows) =>
@@ -93,7 +93,7 @@ public class QuestionTests
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         var again = s.Work();
         var (same, review) = (await again.AskAsync(ToRole(what: "the same wait, said otherwise"), Ct), await again.AskAsync(ToRole() with { ActKind = Reviews.Check, Subject = "run-2" }, Ct));
-        Assert.Equal((id, (Words?)null, Outcome.Red), (same, (await again.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{review.Value}", "no", null, null, again.Actors.Owner), Ct)).Refusal, (await again.Answer(review)).Outcome));   // the owner's no to a review sends the change back, as its holder's NO does
+        Assert.Equal((id, (Words?)null, Outcome.Red), (same, (await again.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{review.Value}", "no", null, null, again.Actors.Root), Ct)).Refusal, (await again.Answer(review)).Outcome));   // root's no to a review sends the change back, as its holder's NO does
     }
 
     [Theory]
@@ -102,12 +102,12 @@ public class QuestionTests
     public async Task A_no_on_a_check_is_red_whoever_gives_it_and_through_whichever_channel(bool console)
     {
         using var s = new Scratch();
-        Cast(s, Row("reader", "machine/other"));   // nobody holds the role here: the exit is the owner's
+        Cast(s, Row("reader", "machine/other"));   // nobody holds the role here: the exit is root's
         var work = s.Work();
         var id = await work.AskAsync(ToRole() with { ActKind = Reviews.Check, Subject = "run-2" }, Ct);
 
-        if (console) await work.AnswerAsync(id, Outcome.Refused, "no", work.Actors.Owner, Ct);
-        else Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{id.Value}", "no", null, null, work.Actors.Owner), Ct)).Refusal);
+        if (console) await work.AnswerAsync(id, Outcome.Refused, "no", work.Actors.Root, Ct);
+        else Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{id.Value}", "no", null, null, work.Actors.Root), Ct)).Refusal);
 
         Assert.Equal(Outcome.Red, (await work.Answer(id)).Outcome);
     }
@@ -135,7 +135,7 @@ public class QuestionTests
     [InlineData("how known")]
     [InlineData("asker")]
     [InlineData("model")]
-    public void A_question_to_the_owner_is_refused_at_construction_unless_it_carries_each_field(string missing)
+    public void A_question_to_root_is_refused_at_construction_unless_it_carries_each_field(string missing)
     {
         string Say(string field) => field == missing ? " " : "words";
         var refused = Assert.Throws<WorkRefusedException>(() => new Question(Say("asker"), Say("model"), null, true, Say("what"), Say("if yes"),
@@ -144,46 +144,46 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task A_question_to_the_owner_is_answered_by_a_caller_holding_answer_and_a_rule_is_what_gives_it()
+    public async Task A_question_to_root_is_answered_by_a_caller_holding_answer_and_a_rule_is_what_gives_it()
     {
         using var s = new Scratch();
         var work = s.Work();
-        var id = await work.AskAsync(ToOwner(), Ct);
+        var id = await work.AskAsync(ToRoot(), Ct);
         var refused = await Assert.ThrowsAsync<WorkRefusedException>(() => work.AnswerAsync(id, Outcome.Pass, "go", work.Holder(), Ct));
         Assert.Equal(("work.refused.permission", Acts.Answer), (refused.Reason.Key, refused.Reason.Args!["act"]));
-        await work.Access.SetAsync(new Rule("reader", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("reader", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
         await work.AnswerAsync(id, Outcome.Pass, "go", work.Holder(), Ct);
         Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);
     }
 
     [Fact]
-    public async Task The_owners_question_is_a_needs_you_row_and_a_press_of_yes_answers_it_as_the_owner()
+    public async Task The_roots_question_is_a_needs_you_row_and_a_press_of_yes_answers_it_as_root()
     {
         using var s = new Scratch();
         var work = s.Work();
-        var id = await work.AskAsync(ToOwner(), Ct);
+        var id = await work.AskAsync(ToRoot(), Ct);
 
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, Deadline), (row.State, row.Deadline));
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
-        Assert.Equal(("work.kind.run", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never the owner's card
-        Assert.Equal("work.refused.permission", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes the owner's channel alone
+        Assert.Equal(("work.kind.run", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never root's card
+        Assert.Equal("work.refused.permission", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes root's channel alone
 
-        var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null, null, work.Actors.Owner), Ct);   // through the owner's channel, which alone answers a card
+        var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null, null, work.Actors.Root), Ct);   // through root's channel, which alone answers a card
         Assert.Equal(RowState.Done, pressed.Row!.State);
         var answered = await work.Answer(id);
-        Assert.Equal((Outcome.Pass, null, null), (answered.Outcome, answered.Tier, pressed.Row!.Evidence.Tier));   // the owner is no model: their answer has no tier
+        Assert.Equal((Outcome.Pass, null, null), (answered.Outcome, answered.Tier, pressed.Row!.Evidence.Tier));   // root is no model: their answer has no tier
     }
 
     [Fact]
-    public async Task A_question_reaches_the_owner_only_for_an_act_the_judge_classes_owner()
+    public async Task A_question_reaches_root_only_for_an_act_the_judge_classes_root()
     {
         using var s = new Scratch();
         var work = s.Work();
-        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: null), Ct)));
-        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "land"), Ct)));   // the seed passes it
-        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "made.up"), Ct)));    // unknown kinds read owner, but are no act
-        var cut = await work.AskAsync(ToOwner() with { Evidence = new string('x', 70_000) }, Ct);
+        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: null), Ct)));
+        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: "land"), Ct)));   // the seed passes it
+        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: "made.up"), Ct)));    // unknown kinds read root, but are no act
+        var cut = await work.AskAsync(ToRoot() with { Evidence = new string('x', 70_000) }, Ct);
         var well = (await Rows.Of(work, "question", 2))[$"evidence/{cut.Value}"];
         Assert.Equal((65_536, "work.evidence.cut", "70000", "65536"), (well.Title.Authored!.Length, well.Detail!.Words!.Key, well.Detail.Words.Args!["length"], well.Detail.Words.Args["shown"]));   // past its bound, the card says how long it was
     }
@@ -193,8 +193,8 @@ public class QuestionTests
     {
         using var s = new Scratch();
         var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
-        var facts = Enumerable.Range(0, 300).SelectMany(i => new[] { new QuestionFact("asked", $"n{i}", $"k{i}", ToOwner() with { Subject = $"l{i % 4}/{i}" }, "owner"), new QuestionFact("opened", $"n{i}", Review: $"rq-{i}"),
-            new QuestionFact("answered", $"n{i}", Outcome: Outcome.Pass, Words: "yes", By: "owner", Tier: "owner") });   // three hundred questions as the log holds them, about four lines
+        var facts = Enumerable.Range(0, 300).SelectMany(i => new[] { new QuestionFact("asked", $"n{i}", $"k{i}", ToRoot() with { Subject = $"l{i % 4}/{i}" }, "root"), new QuestionFact("opened", $"n{i}", Review: $"rq-{i}"),
+            new QuestionFact("answered", $"n{i}", Outcome: Outcome.Pass, Words: "yes", By: "root", Tier: "root") });   // three hundred questions as the log holds them, about four lines
         File.WriteAllText(Path.Combine(s.Path, "questions.jsonl"), string.Concat(facts.Select((fact, n) => System.Text.Json.JsonSerializer.Serialize(new { seq = n + 1L, at = Deadline, fact }, web) + "\n")));
         var work = s.Work();
         var start = work.LogReads;   // the start's own reconcile read the log once
@@ -205,13 +205,13 @@ public class QuestionTests
     }
 
     [Fact]
-    public async Task An_act_the_policy_gives_a_role_is_that_roles_never_the_owners()
+    public async Task An_act_the_policy_gives_a_role_is_that_roles_never_roots()
     {
         using var s = new Scratch();
         var work = s.Work();
         var decision = work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "line:l1", "builder"));
         Assert.Equal((Effect.Ask, "supervisor", "ask.part"), (decision.Effect, decision.Resolver, decision.Rule!.Act));   // an act the policy knows, not an unknown one
-        Assert.Equal("work.refused.not-owners", await Refusal(() => work.AskAsync(ToOwner(act: "ask.part"), Ct)));   // no question to the owner may name it
+        Assert.Equal("work.refused.not-root", await Refusal(() => work.AskAsync(ToRoot(act: "ask.part"), Ct)));   // no question to root may name it
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public class QuestionTests
         using var fresh = new Scratch();
         var work = fresh.Work();
         var held = await work.AskAsync(ToRole("permissions"), Ct);
-        Assert.Equal(RowState.Waiting, (await TheRow(work, held)).State);   // the machine's Claude holds it: nothing waits on the owner
+        Assert.Equal(RowState.Waiting, (await TheRow(work, held)).State);   // the machine's Claude holds it: nothing waits on root
         var codex = new Casting(fresh.Path).Read().Rows.Where(r => r.Agent == "codex-acp").ToList();
         Assert.True(codex.Count > 0 && codex.All(r => r.Model == "gpt-6.2-sol"));   // every codex row of a fresh home names the sol model
 
@@ -237,10 +237,10 @@ public class QuestionTests
         using var s = new Scratch();
         var work = s.Work();
         var maker = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", work.Asker().Session));   // the session that asked
-        await work.Access.SetAsync(new Rule("builder", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
-        var id = await work.AskAsync(ToOwner(), work.Asker(), Ct);
+        await work.Access.SetAsync(new Rule("builder", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
+        var id = await work.AskAsync(ToRoot(), work.Asker(), Ct);
         Assert.Equal("work.refused.own-work", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "mine", maker, Ct)));
-        await work.AnswerAsync(id, Outcome.Pass, "root", work.Actors.Owner, Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "root", work.Actors.Root, Ct);
         Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);
     }
 
@@ -293,7 +293,7 @@ public class QuestionTests
         var work = s.Work();
         var id = await work.AskAsync(ToRole(), Ct);
         await work.FailedAsync(id, work.Unanswered().Single().Holder!, "the reader could not start", Ct);   // it stands vacant: no second request
-        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Owner, Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "sound", work.Actors.Root, Ct);
 
         var thread = work.Bus.Journal().Where(p => p.Subject == id.Value).ToList();
         var asked = thread.Single(p => p.Kind == "question.asked@1");
@@ -432,7 +432,7 @@ public class QuestionTests
         Assert.Empty((await TheRow(work, id)).Acts);
         clock.Now += exit - TimeSpan.FromMinutes(1);
         var restarted = s.Work(clock);
-        Assert.Equal((RowState.NeedsYou, "work.waits.vacant"), ((await TheRow(restarted, id)).State, (await TheRow(restarted, id)).WaitsOn!.Words!.Key));   // vacant, after a restart too: shown as the owner's to mind, not yet theirs to answer
+        Assert.Equal((RowState.NeedsYou, "work.waits.vacant"), ((await TheRow(restarted, id)).State, (await TheRow(restarted, id)).WaitsOn!.Words!.Key));   // vacant, after a restart too: shown as root's to mind, not yet theirs to answer
         using var life = new CancellationTokenSource(TimeSpan.FromSeconds(30)); var bus = hours * 60 < deadline ? restarted.Bus.RunAsync(life.Token) : Task.CompletedTask;   // where the vacancy comes first: the question's own deadline would answer it
         var watched = restarted.Rows.Single(r => r.Kind == "question").Watch(life.Token).GetAsyncEnumerator(life.Token);
         while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.Kind: "question" }) { }
@@ -446,7 +446,7 @@ public class QuestionTests
             Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         }
         var exited = (await TheRow(work, id)).Version;
-        await work.AnswerAsync(id, Outcome.Pass, "fine", work.Actors.Owner, Ct);
+        await work.AnswerAsync(id, Outcome.Pass, "fine", work.Actors.Root, Ct);
         var answered = (await TheRow(work, id)).Version;
         Assert.True(exited < answered && answered == (await TheRow(work, id)).Version);   // an answered row stays as it is: no receipt follows it
     }
@@ -471,7 +471,7 @@ public class QuestionTests
 
         var vacant = await Card(first);
         Assert.Equal((RowState.NeedsYou, "work.waits.vacant", "role.reader", clock.Now.AddHours(24), Shape.Card), (vacant.State, vacant.WaitsOn!.Words!.Key, vacant.WaitsOn.Words.Parts!["role"].Key, vacant.Deadline, vacant.Shape));   // on Home and in the strip
-        Assert.Empty(vacant.Acts);   // not the owner's to answer before its exit
+        Assert.Empty(vacant.Acts);   // not root's to answer before its exit
 
         clock.Now += TimeSpan.FromHours(1);
         Cast(24, Row("reader", "machine/elsewhere"), Row("supervisor", "machine/ws", "codex"));
@@ -482,7 +482,7 @@ public class QuestionTests
         Cast(0, Row("reader", "machine/elsewhere"), Row("supervisor", "machine/ws", "codex"));
         await work.RevisitAsync(Ct);
         var exit = await Card(second);
-        Assert.Equal((RowState.NeedsYou, "work.exit.detail", "yes no"), (exit.State, exit.Detail!.Words!.Key, string.Join(' ', exit.Acts.Select(a => a.Verb))));   // a vacancy of none: the owner's now
+        Assert.Equal((RowState.NeedsYou, "work.exit.detail", "yes no"), (exit.State, exit.Detail!.Words!.Key, string.Join(' ', exit.Acts.Select(a => a.Verb))));   // a vacancy of none: root's now
     }
 
     [Fact]
@@ -504,12 +504,12 @@ public class QuestionTests
         Assert.True(casts.Write(repo, [new Seat("panel", "machine/r", "claude-code", "any")], []) && casts.Write(repo, [new Seat("panel", "machine/r", "codex-acp", "any")], []));
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(File.ReadAllText(Path.Combine(scratch.Path, "casting.json")), "\"panel\""));   // a panel is a row an agent: casting one keeps the other
         File.WriteAllText(Path.Combine(scratch.Path, "casting.json"), "{ not json");
-        Assert.False(casts.Write(repo, [new Seat("builder", "machine/r", "claude-code", "any")], []));   // a cast that cannot be read is left for its owner to mend
+        Assert.False(casts.Write(repo, [new Seat("builder", "machine/r", "claude-code", "any")], []));   // a cast that cannot be read is left for its root to mend
         Assert.Equal("{ not json", File.ReadAllText(Path.Combine(scratch.Path, "casting.json")));
     }
 
     [Fact]
-    public async Task A_question_whose_holder_failed_is_the_owners_at_once_and_its_card_offers_its_answers()
+    public async Task A_question_whose_holder_failed_is_roots_at_once_and_its_card_offers_its_answers()
     {
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));   // a vacancy of a day: the exit is not waited for

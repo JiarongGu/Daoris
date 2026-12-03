@@ -14,7 +14,7 @@ public class StoryRowsTests
     public void A_saying_longer_than_the_cap_is_cut_with_an_ellipsis_and_a_last_message_as_its_turn_kept_it_and_a_short_one_stay_whole()
     {
         var long_ = new string('x', StoryRows.Cap + 500);
-        var rows = Rows(new Said(1, long_, Level.Ordinary, "owner", null), new TurnEnded(1, long_), new Said(2, "short", Level.Ordinary, "owner", null));
+        var rows = Rows(new Said(1, long_, Level.Ordinary, "root", null), new TurnEnded(1, long_), new Said(2, "short", Level.Ordinary, "root", null));
 
         Assert.Equal((StoryRows.Cap + 1, true), (rows[0].Title.Authored!.Length, rows[0].Title.Authored!.EndsWith('…')));
         Assert.Equal((long_, "short"), (rows[1].Title.Authored, rows[2].Title.Authored));   // the builder's last message whole, bounded where its turn was kept
@@ -32,26 +32,26 @@ public class StoryRowsTests
     }
 
     [Fact]
-    public void The_owners_word_names_the_owner_through_the_one_wording_of_an_actor_and_a_sessions_end_a_runs_stop_a_moved_gates_red_and_a_says_answer_are_the_catalogues_words()
+    public void The_roots_word_names_root_through_the_one_wording_of_an_actor_and_a_sessions_end_a_runs_stop_a_moved_gates_red_and_a_says_answer_are_the_catalogues_words()
     {
-        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "owner", null), new PartEnded(1, "Done"), new Stopped("reader: Refused from the role's holder", new Words("delivery.stop.holder")),
-            new Said(2, "syntax is red: boom\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once the owner moves it on the line.", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", LineState.HeardKey("owner", "q0")));
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "root", null), new PartEnded(1, "Done"), new Stopped("reader: Refused from the role's holder", new Words("delivery.stop.holder")),
+            new Said(2, "syntax is red: boom\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once root moves it on the line.", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", LineState.HeardKey("root", "q0")));
 
-        Assert.Equal(("lines.story.said", "actor.owner", "lines.end.done", "delivery.stop.holder"), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[1].Title.Words!.Parts!["how"].Key, rows[2].Title.Words!.Parts!["why"].Key));
+        Assert.Equal(("lines.story.said", "actor.root", "lines.end.done", "delivery.stop.holder"), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[1].Title.Words!.Parts!["how"].Key, rows[2].Title.Words!.Parts!["why"].Key));
         Assert.Equal(("lines.story.red.check-moved", "boom…"), (rows[3].Detail!.Words!.Key, rows[3].Title.Authored));   // the line's declaration runs it, said in words (the builder's English is its own); the rest of its output is in a file only the builder is told
-        Assert.Equal(("lines.story.heard.owner", "Go on"), (rows[4].Title.Words!.Key, rows.Single(r => r.Id == rows[4].Children.Single()).Title.Authored));   // who answered the builder's say
+        Assert.Equal(("lines.story.heard.root", "Go on"), (rows[4].Title.Words!.Key, rows.Single(r => r.Id == rows[4].Children.Single()).Title.Authored));   // who answered the builder's say
     }
 
     [Fact]
     public void Each_entry_says_its_shape_and_an_agents_turn_names_the_agent_and_the_tier_that_ran()
     {
         var rows = Rows(new PartOpened(1, "claude-code", "a", "acc", "c", "why"), new PartTier(1, "sonnet-4"),
-            new Said(1, "please add b", Level.Ordinary, "owner", null), new Said(2, "keep going", Level.Ordinary, "lines", null),
+            new Said(1, "please add b", Level.Ordinary, "root", null), new Said(2, "keep going", Level.Ordinary, "lines", null),
             new TurnEnded(1, "done, b added"), new Submitted("abc1234def5678abc1234def5678abc1234def56"));
 
-        Assert.Equal([Shape.Rule, Shape.SaidOwner, Shape.SaidAgent, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
+        Assert.Equal([Shape.Rule, Shape.SaidRoot, Shape.SaidAgent, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
         Assert.Equal(("abc1234", "abc1234def5678abc1234def5678abc1234def56"), (rows[^1].Title.Words!.Args!["commit"], rows[^1].Detail!.Authored));   // a rule says the short commit, its evidence the whole
-        var turn = rows.Single(r => r.Shape == Shape.SaidAgent && r.Evidence.Tier is not null);   // what anyone but the owner said is an agent's entry, never a full row card
+        var turn = rows.Single(r => r.Shape == Shape.SaidAgent && r.Evidence.Tier is not null);   // what anyone but root said is an agent's entry, never a full row card
         Assert.Equal(("claude-code", "sonnet-4"), (turn.Detail!.Authored, turn.Evidence.Tier));
     }
 }

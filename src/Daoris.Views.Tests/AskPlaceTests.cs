@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Views.Tests;
 
-/// <summary>The ask's page: the owner's words, a session for each repository, what waits on what across the sessions, and the rail
+/// <summary>The ask's page: root's words, a session for each repository, what waits on what across the sessions, and the rail
 /// reused with its Progress and Changes cards grouped by repository. Views chooses, groups and words; the units' rows carry every state.</summary>
 public class AskPlaceTests
 {
@@ -37,14 +37,14 @@ public class AskPlaceTests
     static Section Section(Layout page, string id) => page.Regions.SelectMany(r => r.Sections).Single(s => s.Id == id);
 
     [Fact]
-    public void The_page_holds_the_owners_words_then_the_sessions_by_repository_and_what_waits_on_what_and_no_requirements()
+    public void The_page_holds_roots_words_then_the_sessions_by_repository_and_what_waits_on_what_and_no_requirements()
     {
         var page = Page(Rows());
 
         Assert.True(Places.Exists("ask/a1"));
         Assert.Equal(["section/ask", "section/words", "section/sessions", "section/waits"], page.Regions.Single(r => r.Id == "region/main").Sections.Select(s => s.Id));
         var words = Extra(page, "words/a1");
-        Assert.Equal((Shape.SaidOwner, "export it and say so"), (words.Shape, words.Title.Authored));
+        Assert.Equal((Shape.SaidRoot, "export it and say so"), (words.Shape, words.Title.Authored));
         var earlier = Extra(page, Section(page, "section/ask").Members[^1]).Title.Words!;   // the questions about the ask no row shows, counted under its header
         Assert.Equal(("views.questions.earlier", "4"), (earlier.Key, earlier.Args!["count"]));
     }

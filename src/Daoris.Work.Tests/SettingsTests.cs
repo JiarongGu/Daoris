@@ -35,18 +35,18 @@ public class SettingsTests
         Assert.Equal(("none", "work.setting.policy.source", "work.kind.*"), (spend.Class, spend.Detail!.Words!.Key, spend.Detail.Words.Parts!["action"].Key));   // the starting statement decides
 
         var agent = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
-        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/owner"), spend.Version, agent), Ct)).Refusal!.Key);
-        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/owner"), spend.Version), Ct)).Refusal!.Key);
+        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/root"), spend.Version, agent), Ct)).Refusal!.Key);
+        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/root"), spend.Version), Ct)).Refusal!.Key);
         Assert.Equal(Effect.Allow, Spend());
 
-        var set = await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/owner"), spend.Version, work.Actors.Owner), Ct);
-        Assert.Equal(("owner", "work.kind.land"), (set.Row!.Class, set.Row.Detail!.Words!.Parts!["action"].Key));
+        var set = await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/root"), spend.Version, work.Actors.Root), Ct);
+        Assert.Equal(("root", "work.kind.land"), (set.Row!.Class, set.Row.Detail!.Words!.Parts!["action"].Key));
         Assert.Equal(Effect.Ask, Spend());   // at once: no card, no accept
-        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/nonsense"), set.Row.Version, work.Actors.Owner), Ct)).Refusal!.Key);
-        set = await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/deny"), set.Row.Version, work.Actors.Owner), Ct);   // a deny is a pick like the others, and root's press is not refused by it
+        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/nonsense"), set.Row.Version, work.Actors.Root), Ct)).Refusal!.Key);
+        set = await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/deny"), set.Row.Version, work.Actors.Root), Ct);   // a deny is a pick like the others, and root's press is not refused by it
         Assert.Equal(("deny", Effect.Deny), (set.Row!.Class, work.Access.Decide(Call.Of("land", "machine/ws/repo", "a")).Effect));
 
-        var cleared = await settings.PressAsync(new Press(spend.Id, "clear", null, set.Row.Version, work.Actors.Owner), Ct);
+        var cleared = await settings.PressAsync(new Press(spend.Id, "clear", null, set.Row.Version, work.Actors.Root), Ct);
         Assert.Equal(("none", "work.kind.*"), (cleared.Row!.Class, cleared.Row.Detail!.Words!.Parts!["action"].Key));
         Assert.Equal(Effect.Allow, Spend());
     }
@@ -60,13 +60,13 @@ public class SettingsTests
         var vacancy = await Shown(settings, "machine/vacancyHours");
         Assert.Equal(("24", "work.setting.source.default", 0), (vacancy.Class, vacancy.Detail!.Words!.Key, vacancy.Acts.Count));
 
-        var set = await settings.PressAsync(new Press(vacancy.Id, "set", Said("6"), vacancy.Version, work.Actors.Owner), Ct);
+        var set = await settings.PressAsync(new Press(vacancy.Id, "set", Said("6"), vacancy.Version, work.Actors.Root), Ct);
         Assert.Equal(("6", "work.setting.source.file", "clear"), (set.Row!.Class, set.Row.Detail!.Words!.Key, set.Row.Acts.Single().Verb));
         Assert.Equal(6, new Casting(s.Path).Read().VacancyHours);
         foreach (var (row, bad) in new[] { (vacancy, "-1"), (vacancy, "1e9"), (vacancy, "721"), (await Shown(settings, "machine/turnMinutes"), "0") })
-            Assert.Equal("work.setting.refused.number", (await settings.PressAsync(new Press(row.Id, "set", Said(bad), null, work.Actors.Owner), Ct)).Refusal!.Key);
+            Assert.Equal("work.setting.refused.number", (await settings.PressAsync(new Press(row.Id, "set", Said(bad), null, work.Actors.Root), Ct)).Refusal!.Key);
 
-        var cleared = await settings.PressAsync(new Press(vacancy.Id, "clear", null, null, work.Actors.Owner), Ct);
+        var cleared = await settings.PressAsync(new Press(vacancy.Id, "clear", null, null, work.Actors.Root), Ct);
         Assert.Equal(("24", "work.setting.source.default", 0), (cleared.Row!.Class, cleared.Row.Detail!.Words!.Key, cleared.Row.Acts.Count));
         Assert.Equal(SeatTable.DefaultVacancyHours, new Casting(s.Path).Read().VacancyHours);
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), "{\"roles\":[],\"vacancyHours\":1e9,\"turnMinutes\":1e9}");
@@ -85,8 +85,8 @@ public class SettingsTests
         var mode = await Shown(settings, "mode/machine/r/builder");
         Assert.Equal(("own", "role.builder", 3), (mode.Class, mode.Title.Words!.Parts!["role"].Key, mode.Children.Count));
 
-        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version), Ct)).Refusal!.Key);   // the owner's channel alone
-        var set = await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version, work.Actors.Owner), Ct);
+        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version), Ct)).Refusal!.Key);   // root's channel alone
+        var set = await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), mode.Version, work.Actors.Root), Ct);
         Assert.Equal("ask", set.Row!.Class);
         Assert.Equal(("ask", "m"), (new Casting(s.Path).Read().Rows.Single().Mode, new Casting(s.Path).Read().Rows.Single().Model));
         using (new FileStream(System.IO.Path.Combine(s.Path, "casting.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
@@ -98,7 +98,7 @@ public class SettingsTests
             Assert.False(new Casting(s.Path).WriteSetting("turnMinutes", 5));
         Assert.Equal(["casting.json"], Directory.GetFiles(s.Path, "casting*").Select(System.IO.Path.GetFileName));   // nothing lost, no temp or lock left behind
         Assert.True(new Casting(s.Path).WriteSetting("turnMinutes", 5));
-        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Owner), Ct);
+        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Root), Ct);
         Assert.DoesNotContain("\"mode\"", File.ReadAllText(System.IO.Path.Combine(s.Path, "casting.json")));
     }
 
@@ -113,10 +113,10 @@ public class SettingsTests
         var asked = new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), null, work.Holder());
         var refused = (await settings.PressAsync(asked, Ct)).Refusal!;
         Assert.Equal(("work.refused.permission", Acts.Configure), (refused.Key, refused.Args!["act"]));
-        await work.Access.SetAsync(new Rule("reader", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("reader", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
         Assert.Equal("ask", (await settings.PressAsync(asked, Ct)).Row!.Class);
         var rule = await Shown(settings, "policy/land");   // writing a rule is `grant`, which it was not given
-        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(rule.Id, "set", Said("policy/land/owner"), null, work.Holder()), Ct)).Refusal!.Key);
+        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(rule.Id, "set", Said("policy/land/root"), null, work.Holder()), Ct)).Refusal!.Key);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class SettingsTests
         var press = new Press(turn.Id, "set", Said("5"), null, work.Holder());
         Assert.Equal("work.refused.permission", (await settings.PressAsync(press, Ct)).Refusal!.Key);
         Assert.NotEqual(5, new Casting(s.Path).Read().TurnMinutes);   // nothing was written
-        await work.Access.SetAsync(new Rule("reader", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("reader", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
         Assert.Null((await settings.PressAsync(press, Ct)).Refusal);
         Assert.Equal(5, new Casting(s.Path).Read().TurnMinutes);
     }
@@ -141,13 +141,13 @@ public class SettingsTests
         using var work = s.Work(machine: (["concierge"], () => [("claude-code", "any", null), ("claude-code", "a1", "Work"), ("codex-acp", "any", null)]));
         var settings = work.Rows.Single(r => r.Kind == "setting");
         const string Id = "cast/machine/concierge";
-        Task<Answer> Cast(string pick, Row row, bool owner = true) => settings.PressAsync(new Press(row.Id, "set", Said($"{Id}/{pick}"), null, owner ? work.Actors.Owner : null), Ct);
+        Task<Answer> Cast(string pick, Row row, bool root = true) => settings.PressAsync(new Press(row.Id, "set", Said($"{Id}/{pick}"), null, root ? work.Actors.Root : null), Ct);
         Seat Held() => new Casting(s.Path).Read().Rows.Single(r => r.Role == "concierge");
 
         var cast = await Shown(settings, Id);
         Assert.Equal("work.setting.cast.vacant", cast.Detail!.Words!.Key);
         Assert.Equal([$"{Id}/claude-code/any", $"{Id}/claude-code/a1", $"{Id}/codex-acp/any"], cast.Children);
-        Assert.Equal("work.refused.permission", (await Cast("claude-code/a1", cast, owner: false)).Refusal!.Key);
+        Assert.Equal("work.refused.permission", (await Cast("claude-code/a1", cast, root: false)).Refusal!.Key);
         Assert.Equal("work.refused.field", (await Cast("gemini/any", cast)).Refusal!.Key);   // only what is offered
         Assert.DoesNotContain(new Casting(s.Path).Read().Rows, r => r.Role == "concierge");
 
@@ -155,7 +155,7 @@ public class SettingsTests
         Assert.Equal(new Seat("concierge", "machine", "claude-code", "a1"), Held());
         Assert.Equal(("work.setting.cast.holder", "Work"), ((await Shown(settings, Id)).Detail!.Words!.Key, (await Shown(settings, Id)).Detail!.Words!.Args!["account"]));   // the account by its name, never its id
         var mode = await Shown(settings, "mode/machine/concierge");
-        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/concierge/ask"), mode.Version, work.Actors.Owner), Ct);
+        await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/concierge/ask"), mode.Version, work.Actors.Root), Ct);
         new Casting(s.Path).Write("machine", [new Seat("concierge", "machine", "claude-code", "a1", "m", "high", "ask")], []);
 
         await Cast("claude-code/any", cast);
@@ -171,26 +171,26 @@ public class SettingsTests
         using var s = new Scratch();
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
-        async Task Press(string id, string verb, JsonElement? said = null) { var row = await Shown(settings, id); await settings.PressAsync(new Press(id, verb, said, row.Version, work.Actors.Owner), Ct); }
+        async Task Press(string id, string verb, JsonElement? said = null) { var row = await Shown(settings, id); await settings.PressAsync(new Press(id, verb, said, row.Version, work.Actors.Root), Ct); }
         Effect Publish() => work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Effect;   // what a builder's part actually gets
         string Landing(string path) => work.Access.Decide(Call.Of("land", "machine/ws/repo", "a", null, [path])) is var d && d.Effect == Effect.Allow ? "allow" : d.Resolver!;
 
         Assert.Equal(("none", "daoris.json\ndaoris.lock"), ((await Shown(settings, "policy/land")).Class, (await Shown(settings, "policy/land/paths/files")).Form!.Initial));
         var named = await Shown(settings, "policy/land/paths");   // the landing's statement for files is shown beside the act's own row
-        Assert.Equal(("owner", "daoris.json, daoris.lock"), (named.Class, named.Title.Words!.Args!["paths"]));
+        Assert.Equal(("root", "daoris.json, daoris.lock"), (named.Class, named.Title.Words!.Args!["paths"]));
         await Press("policy/land/paths/files", "set", Said("canon/**\nsrc/**", "pattern"));   // the files of the landing statement: replaced at once
-        Assert.Equal(["owner", "allow"], [Landing("src/a.cs"), Landing("daoris.json")]);
+        Assert.Equal(["root", "allow"], [Landing("src/a.cs"), Landing("daoris.json")]);
         var written = JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "policy.json")))!["rules"]!.AsArray().Select(r => (string)r!["act"]!).Where(a => a != "run").Order().ToList();
         Assert.Equal(["*", "ask.part", "land"], written);   // the first write wrote out the starting statements
 
         await Press("policy/land", "set", Said("policy/land/role:supervisor"));   // the pathless choice, beside the statement with files
-        Assert.Equal(["supervisor", "owner"], [Landing("x.cs"), Landing("src/a.cs")]);   // the strictest of those that match
+        Assert.Equal(["supervisor", "root"], [Landing("x.cs"), Landing("src/a.cs")]);   // the strictest of those that match
         await Press("policy/land/paths/files", "set", Said("", "pattern"));   // none typed: that statement is removed
         Assert.Equal("supervisor", Landing("src/a.cs"));
 
         Assert.Equal(Effect.Ask, Publish());
-        await Press("policy/ask.part", "set", Said("policy/ask.part/owner"));   // the row writes the builder's own rule, the seed's key
-        Assert.Equal(Gate.Owner, work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Resolver);
+        await Press("policy/ask.part", "set", Said("policy/ask.part/root"));   // the row writes the builder's own rule, the seed's key
+        Assert.Equal(IReviews.Root, work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Resolver);
         await Press("policy/ask.part", "clear");   // nothing is out of root's reach
         Assert.Equal(Effect.Allow, Publish());   // `*` applies again, and the row says which statement gave it
         var publish = await Shown(settings, "policy/ask.part");
@@ -201,7 +201,7 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task The_owners_always_keeps_one_statement_its_pattern_as_they_left_it_allowed_or_reviewed_evaluated_from_memory_its_uses_written_without_waiting_and_Settings_lists_saves_and_removes_it()
+    public async Task The_roots_always_keeps_one_statement_its_pattern_as_they_left_it_allowed_or_reviewed_evaluated_from_memory_its_uses_written_without_waiting_and_Settings_lists_saves_and_removes_it()
     {
         using var s = new Scratch();
         var clock = new FakeClock();
@@ -214,9 +214,9 @@ public class SettingsTests
             var id = await work.AskAsync(new Question("line:l:" + verb, "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
                 { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", suggested is [] ? ["npm test *"] : suggested) }, Ct);
             var card = await Shown(questions, $"question/{id.Value}");
-            Assert.Equal((suggested is [] ? "npm test *" : string.Join('\n', suggested), "pattern"), (card.Form!.Initial, card.Form.Field));   // the narrow suggestions, a line each, which the owner may widen
-            Assert.Equal("work.refused.permission", (await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Holder()), Ct)).Refusal!.Key);   // the owner's channel alone
-            Assert.Null((await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Actors.Owner), Ct)).Refusal);   // never refused
+            Assert.Equal((suggested is [] ? "npm test *" : string.Join('\n', suggested), "pattern"), (card.Form!.Initial, card.Form.Field));   // the narrow suggestions, a line each, which root may widen
+            Assert.Equal("work.refused.permission", (await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Holder()), Ct)).Refusal!.Key);   // root's channel alone
+            Assert.Null((await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Actors.Root), Ct)).Refusal);   // never refused
             Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);   // the ask that made it is allowed as a yes is
             return await Shown(questions, card.Id);
         }
@@ -226,7 +226,7 @@ public class SettingsTests
         Assert.Equal((Effect.Allow, Effect.Allow), (Asked("make docs html").Effect, Asked("make lint").Effect));
         var many = await Shown(questions, "question/" + (await work.AskAsync(new Question("line:l:many", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
             { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["npm test *"]) }, Ct)).Value);
-        var six = new Press(many.Id, "always-repository", Said("a\nb\nc\nd\ne\nf", "pattern"), many.Version, work.Actors.Owner);
+        var six = new Press(many.Id, "always-repository", Said("a\nb\nc\nd\ne\nf", "pattern"), many.Version, work.Actors.Root);
         Assert.Equal("work.rule.refused.many", (await questions.PressAsync(six, Ct)).Refusal!.Key);   // never cut short in silence
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var settings = work.Rows.Single(r => r.Kind == "setting");
@@ -239,14 +239,14 @@ public class SettingsTests
         await using var feed = settings.Watch(deadline.Token).GetAsyncEnumerator();
         Assert.Equal("work.rule.unused", (await RuleOf(feed, "npm *")).Detail!.Words!.Key);   // as Settings is opened
 
-        Assert.All(new[] { "npm run build", "npm ci" }, command => Assert.Equal(Effect.Allow, Asked(command).Effect));   // as the owner left it, at its group and below
+        Assert.All(new[] { "npm run build", "npm ci" }, command => Assert.Equal(Effect.Allow, Asked(command).Effect));   // as root left it, at its group and below
         var role = Asked("npm test -- --watch=false");
         Assert.Equal((Effect.Ask, "supervisor"), (role.Effect, role.Resolver));   // both match: the stricter
         using (File.Open(System.IO.Path.Combine(s.Path, "policy.json"), FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Equal(Effect.Allow, Asked("npm run lint").Effect);   // from memory: an ask reads no file while the policy is as it was
-        Assert.All(new[] { Asked("npm run build", "machine/else"), Asked("curl x") }, d => Assert.Equal(Effect.Ask, d.Effect));   // nothing matches here: the owner
+        Assert.All(new[] { Asked("npm run build", "machine/else"), Asked("curl x") }, d => Assert.Equal(Effect.Ask, d.Effect));   // nothing matches here: root
         JsonNode Stored(string pattern = "npm *") => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "policy.json")))!["rules"]!.AsArray().Single(r => (string)r!["pattern"]! == pattern)!;
-        Assert.Equal(("builder", "machine/ws", "allow", work.Actors.Owner.Id, clock.Now, 0), ((string)Stored()["role"]!, (string)Stored()["place"]!, ((string)Stored()["effect"]!).ToLowerInvariant(), (string)Stored()["by"]!, (DateTimeOffset)Stored()["made"]!, (int)Stored()["uses"]!));
+        Assert.Equal(("builder", "machine/ws", "allow", work.Actors.Root.Id, clock.Now, 0), ((string)Stored()["role"]!, (string)Stored()["place"]!, ((string)Stored()["effect"]!).ToLowerInvariant(), (string)Stored()["by"]!, (DateTimeOffset)Stored()["made"]!, (int)Stored()["uses"]!));
         clock.Now += TimeSpan.FromMinutes(1);
         using (new FileStore(s.Path).Lock("policy-write", TimeSpan.Zero))   // held elsewhere: the use is counted and its write waits for the next, never for the lock
             Assert.Equal(Effect.Allow, await Task.Run(() => Asked("npm run docs").Effect).WaitAsync(TimeSpan.FromSeconds(10)));
@@ -257,22 +257,22 @@ public class SettingsTests
         var rule = await RuleOf(feed, "npm *");   // a use never refreshes Settings: the written count does
         var title = rule.Title.Words!;   // as the card's always said it
         Assert.Equal(("work.rule.with", "npm *", clock.Now, false), (title.Key, title.Args!["pattern"], rule.Since, rule.Detail!.Words!.Args!.ContainsKey("used")));   // its label leads with its pattern; its last use is the row's time, which the window draws in local time
-        Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.owner", "answer:owner,answer:deny,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
+        Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.root", "answer:root,answer:deny,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
             rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, string.Join(",", rule.Acts.Select(a => a.Verb)), rule.Acts.All(a => a.Confirm), rule.Form!.Send.Verb));   // its effect set to any other, held
         Assert.Equal(["work.rule.act.answers", "work.rule.act.answers", "work.rule.act.answers", null], rule.Acts.Select(a => a.Menu?.Key));   // the other effects are one menu's items, Remove a button of its own
         Assert.Equal("work.rule.seed", (await Listed("Read {repo}/**")).Detail!.Words!.Parts!["by"].Key);   // the starting statements are of the same list, Daoris's default
         Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Holder()), Ct)).Refusal!.Key);
-        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(rule.Id, "set", Said(" ", "pattern"), rule.Version, work.Actors.Owner), Ct)).Refusal!.Key);   // a statement keeps some pattern
-        Assert.Null((await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Actors.Owner), Ct)).Refusal);   // saved as edited
+        Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(rule.Id, "set", Said(" ", "pattern"), rule.Version, work.Actors.Root), Ct)).Refusal!.Key);   // a statement keeps some pattern
+        Assert.Null((await settings.PressAsync(new Press(rule.Id, "set", Said("npm run *", "pattern"), rule.Version, work.Actors.Root), Ct)).Refusal);   // saved as edited
         Assert.Equal((Effect.Allow, Effect.Ask), (Asked("npm run lint").Effect, Asked("npm ci").Effect));
         rule = await Listed("npm run *");
-        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(rule.Id, "answer:owner", null, rule.Version, work.Holder()), Ct)).Refusal!.Key);
-        Assert.Null((await settings.PressAsync(new Press(rule.Id, "answer:owner", null, rule.Version, work.Actors.Owner), Ct)).Refusal);   // the owner's, with no hand in policy.json
-        Assert.Equal((Gate.Owner, 6), ((string)Stored("npm run *")["resolver"]!, (int)Stored("npm run *")["uses"]!));   // stored, its uses counted once: five written, one in memory
+        Assert.Equal("work.refused.permission", (await settings.PressAsync(new Press(rule.Id, "answer:root", null, rule.Version, work.Holder()), Ct)).Refusal!.Key);
+        Assert.Null((await settings.PressAsync(new Press(rule.Id, "answer:root", null, rule.Version, work.Actors.Root), Ct)).Refusal);   // root's, with no hand in policy.json
+        Assert.Equal((IReviews.Root, 6), ((string)Stored("npm run *")["resolver"]!, (int)Stored("npm run *")["uses"]!));   // stored, its uses counted once: five written, one in memory
         var next = Asked("npm run lint");
         Assert.Equal((Effect.Ask, "npm run *"), (next.Effect, next.Rule!.Pattern));   // and the next ask follows it
         rule = await Listed("npm run *");
-        Assert.Null((await settings.PressAsync(new Press(rule.Id, "remove", null, rule.Version, work.Actors.Owner), Ct)).Refusal);
+        Assert.Null((await settings.PressAsync(new Press(rule.Id, "remove", null, rule.Version, work.Actors.Root), Ct)).Refusal);
         Assert.Null(Asked("npm run lint").Rule);
     }
 
@@ -297,7 +297,7 @@ public class SettingsTests
         using var s = new Scratch();
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
-        await work.Access.SetAsync(new Rule("builder", "land", null, "machine", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("builder", "land", null, "machine", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);
         var act = await Shown(settings, "policy/land");
         Assert.Equal(("deny", "work.setting.policy.source.role"), (act.Class, act.Detail!.Words!.Key));   // the strictest a role meets, said with its role
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -317,14 +317,14 @@ public class SettingsTests
         using var s = new Scratch();
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"builder","place":"machine/r","agent":"claude-code","account":"any","mode":"ask"}]}""");
         using var work = s.Work();
-        await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
         var by = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
         var settings = work.Rows.Single(r => r.Kind == "setting");
         var mode = await Shown(settings, "mode/machine/r/builder");
 
         Assert.Equal("work.refused.wider", (await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, by), Ct)).Refusal!.Key);
         Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single().Mode);
-        Assert.Null((await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Owner), Ct)).Refusal);   // root's
+        Assert.Null((await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/own"), null, work.Actors.Root), Ct)).Refusal);   // root's
         Assert.Null((await settings.PressAsync(new Press(mode.Id, "set", Said("mode/machine/r/builder/ask"), null, by), Ct)).Refusal);   // toward ask
         Assert.Equal("ask", new Casting(s.Path).Read().Rows.Single().Mode);
     }

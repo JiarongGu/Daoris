@@ -155,14 +155,14 @@ sealed class World : IDisposable
     string Locate(string name) => name == "other" ? (other ??= Repo.Seeded(otherScratch, null, null)).Folder : Repo.Folder;
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
-    /// <summary>Whether the supervisor role is seated for the lines (nobody holds it in Work, so what a line asks it stands vacant: the owner answers).</summary>
+    /// <summary>Whether the supervisor role is seated for the lines (nobody holds it in Work, so what a line asks it stands vacant: root answers).</summary>
     public bool Supervised { get; set; }
     /// <summary>Where the lines' repository sits for their seats, where not the default.</summary>
     public string? PlaceOverride { get; set; }
     /// <summary>The supervisor's questions the line asked, in order.</summary>
     public IReadOnlyList<Asked> Questions(SessionId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q, Request: { } r } => new Asked(q, r), Called { Question: { } q, Request: { } r } => new Asked(q, r), _ => null }).OfType<Asked>()];
-    /// <summary>The owner answers the line's last question to the supervisor (the owner's answer is the question's exit).</summary>
-    public Task Answer(SessionId line, Outcome outcome, string words) => Work.AnswerAsync(Questions(line)[^1], outcome, words, Actors.Owner, Bound);
+    /// <summary>Root answers the line's last question to the supervisor (root's answer is the question's exit).</summary>
+    public Task Answer(SessionId line, Outcome outcome, string words) => Work.AnswerAsync(Questions(line)[^1], outcome, words, Actors.Root, Bound);
     public Accounts Accounts { get; private set; }
     int hosts;
     public readonly AccountId A;
@@ -179,7 +179,7 @@ sealed class World : IDisposable
     public IActors Actors = null!;
     public readonly FlakyAgents Flaky;
     public Lines Lines = null!; public Bus Bus = null!;
-    /// <summary>The account the owner picked for every line, if any.</summary>
+    /// <summary>The account root picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
     /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
     public Seat? BuilderCast { get; set; }
@@ -223,7 +223,7 @@ sealed class World : IDisposable
             OpenTimeout = TimeSpan.FromSeconds(60),
         });
         Spy = new SpyAgents(Fleet);
-        // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing the owner's).
+        // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing root's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Start = (session, repo) => { if (!Quiet) _ = Lines.StartPart(session, repo); } });
         Taking = new MovingCopies(Copies, () => { });
@@ -293,9 +293,9 @@ sealed class World : IDisposable
     /// <summary>Words said and opened as a session, with no line started.</summary>
     public async Task<SessionId> Session(string title, string brief, string ask = "Add a file.")
     {
-        var said = await Work.SayAsync(ask, Actors.Owner, Bound);
+        var said = await Work.SayAsync(ask, Actors.Root, Bound);
         Quiet = true;
-        try { return (await Work.PartAsync(new PartAsk(Id, title, brief) { Said = said }, Actors.Owner, Bound)).Session!; }
+        try { return (await Work.PartAsync(new PartAsk(Id, title, brief) { Said = said }, Actors.Root, Bound)).Session!; }
         finally { Quiet = false; }
     }
 

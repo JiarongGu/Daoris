@@ -105,18 +105,18 @@ public class DeliveryTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_landing_sent_back_by_a_press_tells_its_builder_who_pressed_and_never_the_owner_for_another_actor(bool owner)
+    public async Task A_landing_sent_back_by_a_press_tells_its_builder_who_pressed_and_never_root_for_another_actor(bool root)
     {
         using var rig = new Rig();
         var (session, commit) = await rig.Build("work", "y.txt", "y\n");
         await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
-        var by = owner ? rig.Actors.Owner : rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
+        var by = root ? rig.Actors.Root : rig.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
         rig.Permits.Closers.Add(by.Id);
 
         Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(session.Value, "stop", null, null, by), Bound)).Refusal);
 
         var findings = Assert.Single(rig.All(session).OfType<Red>()).Findings;
-        Assert.Equal((owner, !owner, false), (findings.StartsWith("The owner sent"), findings.StartsWith("assistant sent"), findings.Contains("stopped")));   // only the candidate went back: the session goes on
+        Assert.Equal((root, !root, false), (findings.StartsWith("root sent"), findings.StartsWith("assistant sent"), findings.Contains("stopped")));   // only the candidate went back: the session goes on
     }
 
     [Fact]

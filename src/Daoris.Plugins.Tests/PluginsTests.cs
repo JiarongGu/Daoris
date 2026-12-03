@@ -29,7 +29,7 @@ public class PluginsTests
             "reserved" => Rig.Manifest("ok").Replace("\"id\": \"stub\"", "\"id\": \"held\""),   // the unit's own folder beside the plugins'
             _ => """{ "id": "stub", "version": "1.0.0", "wire": 1, "routes": [ { "name": "land" } ] }""",
         };
-        var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Owner));
+        var refused = Assert.Throws<PluginRefusedException>(() => rig.Plugins.Add(rig.Source(manifest), rig.Root));
 
         Assert.Contains(reason, refused.Message);
         Assert.Empty(rig.Plugins.List());
@@ -42,16 +42,16 @@ public class PluginsTests
     {
         await using var rig = new Rig();
         var source = rig.Source(Rig.Manifest("ok"));
-        Assert.False(rig.Plugins.Add(source, rig.Owner).On);
+        Assert.False(rig.Plugins.Add(source, rig.Root).On);
         Assert.Throws<PluginRefusedException>(() => rig.Perform());
-        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Owner, "a digest it was never shown"));
+        Assert.Throws<PluginRefusedException>(() => rig.Plugins.Switch("stub", true, rig.Root, "a digest it was never shown"));
         Assert.False(rig.Plugins.Get("stub")!.On);
 
         var row = await rig.Row("stub");   // what it declares, which its row's switch grants as the row was read
         Assert.Contains("routes/land", row.Detail!.Words!.Args!["declares"]);
-        var stale = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal!;
+        var stale = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version - 1, rig.Root), Rig.Bound)).Refusal!;
         Assert.Equal(("plugins.refused.changed", "stub"), (stale.Key, stale.Args!["plugin"]));   // a refusal is the catalogue's words, never English made here
-        Assert.Null((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
+        Assert.Null((await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Root), Rig.Bound)).Refusal);
         Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);
     }
 
@@ -78,7 +78,7 @@ public class PluginsTests
     public async Task A_plugin_whose_installed_manifest_no_longer_reads_says_why_on_its_row_in_the_catalogues_words()
     {
         await using var rig = new Rig();
-        rig.Plugins.Add(rig.Source(Rig.Manifest("ok")), rig.Owner);
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok")), rig.Root);
         File.WriteAllText(Path.Combine(rig.Sub("plugins/stub"), "app", "plugin.json"), "{ cut");
         await rig.Restart();   // its row read afresh
 
@@ -94,27 +94,27 @@ public class PluginsTests
         await using var rig = new Rig();
         var source = rig.Source("""{ "id": "stub", "version": "1.0.0", "wire": 1, "command": [ "./main.cjs" ], "routes": [ { "name": "land" } ] }""");
         File.WriteAllText(Path.Combine(source, "main.cjs"), Answers("from its app folder"));
-        rig.Plugins.Add(source, rig.Owner);
+        rig.Plugins.Add(source, rig.Root);
         File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "main.cjs"), Answers("from its data folder"));
-        rig.Plugins.Switch("stub", true, rig.Owner, rig.Plugins.Installed("stub").Digest);
+        rig.Plugins.Switch("stub", true, rig.Root, rig.Plugins.Installed("stub").Digest);
 
         Assert.Equal("from its app folder", (await rig.Land()).Words);
     }
 
     [Fact]
-    public async Task A_changed_surface_is_not_granted_until_the_owner_accepts_it()
+    public async Task A_changed_surface_is_not_granted_until_root_accepts_it()
     {
         await using var rig = new Rig();
         var source = rig.On(Rig.Manifest("ok"));
         File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "2.0.0", """[ { "name": "land" }, { "name": "release" } ]"""));
 
-        var offer = rig.Plugins.Update("stub", rig.Owner);
+        var offer = rig.Plugins.Update("stub", rig.Root);
         Assert.False(offer.Applied);
         Assert.Contains("+ routes/release", offer.Changes);
         Assert.Equal("1.0.0", rig.Plugins.Get("stub")!.Version);
         Assert.Throws<PluginRefusedException>(() => rig.Perform("stub/release"));
 
-        rig.Plugins.Accept("stub", offer.Digest, rig.Owner);
+        rig.Plugins.Accept("stub", offer.Digest, rig.Root);
         Assert.Equal("2.0.0", rig.Plugins.Get("stub")!.Version);
         Assert.Equal(Outcome.Pass, (await rig.Land("stub/release")).Outcome);
     }
@@ -129,7 +129,7 @@ public class PluginsTests
         Assert.Equal((Outcome.Pass, "opened stub request 1 for work at https://example.test/r.git under run-1/c0ffee"), (end.Outcome, end.Words));   // the remote and the key the frame carried
         var plugin = rig.Actors.Get(end.By)!;
         Assert.Equal(ActorKind.Plugin, plugin.Kind);
-        Assert.True(Separation.Allows(plugin, rig.Owner.Session));
+        Assert.True(Separation.Allows(plugin, rig.Root.Session));
 
         var heard = rig.Heard("stub/heard", "s1");
         rig.Public("s1");
@@ -137,7 +137,7 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task A_plugins_rows_are_served_as_written_under_their_own_ids_in_its_order_with_whose_they_are_and_a_press_at_the_version_shown_returns_to_it_as_the_owners()
+    public async Task A_plugins_rows_are_served_as_written_under_their_own_ids_in_its_order_with_whose_they_are_and_a_press_at_the_version_shown_returns_to_it_as_roots()
     {
         await using var rig = new Rig();
         rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "status" } ]"""));
@@ -148,11 +148,11 @@ public class PluginsTests
         Assert.Equal(Shape.Well, (await rig.Served(r => r.Id == "plugin-row/stub/status/log")).Shape);
         Assert.Equal(["plugin-row/stub/status/status", "plugin-row/stub/status/log"], (await rig.Served(r => r.Id == "plugin-entry/stub/status")).Children);   // the order it gave
 
-        Assert.NotNull((await rig.Plugins.Served.PressAsync(new Press(row.Id, "delete", null, row.Version, rig.Owner), Rig.Bound)).Refusal);   // a verb the row never offered
-        Assert.NotNull((await rig.Plugins.Served.PressAsync(new Press(row.Id, "refresh", null, row.Version - 1, rig.Owner), Rig.Bound)).Refusal);   // a row read before it moved
-        Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "refresh", null, row.Version, rig.Owner), Rig.Bound)).Refusal);
-        await rig.Served(r => r.Title.Authored == $"Stub status: refresh on status by {rig.Owner.Id}");   // it heard the press on its own row as the owner's, and its rows were asked again
-        Assert.Contains(rig.Bus.Journal(), p => p.Kind == "request.opened@1" && p.Subject == "plugin/stub" && p.Actor == rig.Owner.Id);
+        Assert.NotNull((await rig.Plugins.Served.PressAsync(new Press(row.Id, "delete", null, row.Version, rig.Root), Rig.Bound)).Refusal);   // a verb the row never offered
+        Assert.NotNull((await rig.Plugins.Served.PressAsync(new Press(row.Id, "refresh", null, row.Version - 1, rig.Root), Rig.Bound)).Refusal);   // a row read before it moved
+        Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "refresh", null, row.Version, rig.Root), Rig.Bound)).Refusal);
+        await rig.Served(r => r.Title.Authored == $"Stub status: refresh on status by {rig.Root.Id}");   // it heard the press on its own row as root's, and its rows were asked again
+        Assert.Contains(rig.Bus.Journal(), p => p.Kind == "request.opened@1" && p.Subject == "plugin/stub" && p.Actor == rig.Root.Id);
     }
 
     [Theory]
@@ -191,14 +191,14 @@ public class PluginsTests
         while (await watched.MoveNextAsync() && watched.Current is not Upserted { Row.Id: "plugin-row/stub/status/status" }) { }
 
         File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("silent", "2.0.0", extra: """, "rows": [ { "name": "other" } ]"""));
-        rig.Plugins.Accept("stub", rig.Plugins.Update("stub", rig.Owner).Digest, rig.Owner);
+        rig.Plugins.Accept("stub", rig.Plugins.Update("stub", rig.Root).Digest, rig.Root);
 
         while (await watched.MoveNextAsync() && watched.Current is not Removed { Id: "plugin-row/stub/status/status" }) { }   // the entry it no longer declares shows nothing
         var unanswered = rig.Bus.Unended().Single(r => r.Asked.Subject == "plugin/stub").Id;
         rig.Clock.Now += TimeSpan.FromMinutes(2);   // the silent plugin's rows request times out
         await rig.Bus.WaitAsync(new Wait(Request: unanswered), Rig.Bound);
-        rig.Plugins.Switch("stub", false, rig.Owner);
-        rig.Plugins.Switch("stub", true, rig.Owner, rig.Plugins.Installed("stub").Digest);
+        rig.Plugins.Switch("stub", false, rig.Root);
+        rig.Plugins.Switch("stub", true, rig.Root, rig.Plugins.Installed("stub").Digest);
     }
 
     [Fact]
@@ -218,9 +218,9 @@ public class PluginsTests
     {
         await using var rig = new Rig();
         rig.On(Rig.Manifest("impostor"));
-        var other = rig.Bus.Open(new Request("role:supervisor", rig.Clock.Now.AddMinutes(5), "s1"), rig.Owner);
+        var other = rig.Bus.Open(new Request("role:supervisor", rig.Clock.Now.AddMinutes(5), "s1"), rig.Root);
         File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "forge.txt"), other);
-        File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "owner.txt"), rig.Owner.Id);
+        File.WriteAllText(Path.Combine(rig.Plugins.DataOf("stub"), "root.txt"), rig.Root.Id);
 
         var end = await rig.Land();   // it answers its own request after the emit and the forged answer
 
@@ -236,13 +236,13 @@ public class PluginsTests
         await using var rig = new Rig();
         var source = rig.Source(Rig.Manifest("ok"));
         File.WriteAllText(Path.Combine(source, "old.txt"), "gone after the update");
-        rig.Plugins.Add(source, rig.Owner);
+        rig.Plugins.Add(source, rig.Root);
         var token = Path.Combine(rig.Plugins.DataOf("stub"), "token.json");
         File.WriteAllText(token, "the plugin's own sign-in");
         File.Delete(Path.Combine(source, "old.txt"));
         File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "1.1.0"));
 
-        Assert.True(rig.Plugins.Update("stub", rig.Owner).Applied);   // the same surface needs no new grant
+        Assert.True(rig.Plugins.Update("stub", rig.Root).Applied);   // the same surface needs no new grant
 
         Assert.Equal("1.1.0", rig.Plugins.Get("stub")!.Version);
         Assert.Equal("the plugin's own sign-in", File.ReadAllText(token));
@@ -259,12 +259,12 @@ public class PluginsTests
         using (var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", Path.Combine(source, "linked"), outside]) { CreateNoWindow = true, RedirectStandardOutput = true })!)
             Assert.True(link.WaitForExit(30_000) && link.ExitCode == 0);
 
-        Assert.True(rig.Plugins.Update("stub", rig.Owner).Applied);
+        Assert.True(rig.Plugins.Update("stub", rig.Root).Applied);
         Assert.False(Directory.Exists(rig.Sub("plugins/stub/app/linked")));   // a junction could lead anywhere, or loop
 
         File.WriteAllText(Path.Combine(source, "a.txt"), "held open");
         using (new FileStream(Path.Combine(source, "a.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
-            Assert.Throws<PluginRefusedException>(() => rig.Plugins.Update("stub", rig.Owner));
+            Assert.Throws<PluginRefusedException>(() => rig.Plugins.Update("stub", rig.Root));
         Assert.Equal(Outcome.Pass, (await rig.Land()).Outcome);   // the copy that failed left the one installed
     }
 
@@ -303,7 +303,7 @@ public class PluginsTests
 
         var data = rig.Plugins.DataOf("stub");
         Assert.DoesNotContain(said, v => v.StartsWith("DAORIS_PLUGINS_TEST_SECRET=", StringComparison.OrdinalIgnoreCase));
-        foreach (var profile in new[] { "USERPROFILE", "APPDATA", "LOCALAPPDATA" })   // where the owner's `gh auth login` or `az login` is found
+        foreach (var profile in new[] { "USERPROFILE", "APPDATA", "LOCALAPPDATA" })   // where root's `gh auth login` or `az login` is found
             Assert.Equal(cli, said.Contains($"{profile}={Environment.GetEnvironmentVariable(profile)}"));
         Assert.Contains("DAORIS_PLUGIN_ID=stub", said);
         Assert.Contains($"DAORIS_PLUGIN_DATA={data}", said);
@@ -312,11 +312,11 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task The_cli_whose_profile_a_plugin_is_granted_joins_its_digest_and_its_row_names_it_for_the_owners_switch()
+    public async Task The_cli_whose_profile_a_plugin_is_granted_joins_its_digest_and_its_row_names_it_for_roots_switch()
     {
         await using var rig = new Rig();
         var plain = Manifest.Read(rig.Source(Rig.Manifest("ok"))).Digest;
-        rig.Plugins.Add(rig.Source(Rig.Manifest("ok", extra: """, "cli": [ "gh" ]""")), rig.Owner);
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok", extra: """, "cli": [ "gh" ]""")), rig.Root);
 
         var grants = (await rig.Row("stub")).Detail!.Words!.Parts!["grants"];
 
@@ -325,7 +325,7 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task What_the_owner_gives_a_plugins_own_form_reaches_that_plugin_alone_and_daoris_writes_it_into_no_file_row_log_or_journal()
+    public async Task What_root_gives_a_plugins_own_form_reaches_that_plugin_alone_and_daoris_writes_it_into_no_file_row_log_or_journal()
     {
         await using var rig = new Rig();
         var given = "given-" + Guid.NewGuid().ToString("N");
@@ -335,10 +335,10 @@ public class PluginsTests
 
         var row = await rig.Served(r => r.Id == "plugin-row/stub/settings/token");
         Assert.Equal((Shape.Form, "keep", "token", true, "Paste it", true), (row.Shape, row.Form!.Send.Verb, row.Form.Field, row.Form.Confidential, row.Form.FieldLabel.Args!["label"], row.Form.Titled));   // its title drawn over the field
-        Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "keep", JsonSerializer.SerializeToElement(new { token = given }), row.Version, rig.Owner), Rig.Bound)).Refusal);
+        Assert.Null((await rig.Plugins.Served.PressAsync(new Press(row.Id, "keep", JsonSerializer.SerializeToElement(new { token = given }), row.Version, rig.Root), Rig.Bound)).Refusal);
         await rig.Served(r => r.Id == row.Id && r.State == RowState.Done);   // the plugin kept what was given, and its row, asked again, says so
 
-        Assert.Equal($$"""{"token":"{{given}}"}""", File.ReadAllText(Path.Combine(data, "kept.json")));   // the press's payload, as the owner gave it
+        Assert.Equal($$"""{"token":"{{given}}"}""", File.ReadAllText(Path.Combine(data, "kept.json")));   // the press's payload, as root gave it
         Assert.Equal(Path.Combine(data, "kept.json"), Assert.Single(Leaks.In(rig.Sub(""), given)));   // the plugin's own keeping alone: no actor, bus, journal or held record
         Assert.DoesNotContain(given, JsonSerializer.Serialize(rig.Snapshot(rig.Plugins.Served)) + JsonSerializer.Serialize(rig.Snapshot(rig.Plugins.Rows)));
         lock (rig.Logged) Assert.DoesNotContain(rig.Logged, l => l.Contains(given));
@@ -354,9 +354,9 @@ public class PluginsTests
         var watching = watched.MoveNextAsync();   // watching before the first answer, so its snapshot is empty and each send is heard
         async Task<Row> Next() => await watched.MoveNextAsync() ? ((Upserted)watched.Current).Row : throw new InvalidOperationException("the watch ended");
 
-        Assert.Null(served.Take("stub", "status", Said("ready"), rig.Owner, rig.Clock.Now));
-        Assert.Null(served.Take("stub", "status", Said("ready"), rig.Owner, rig.Clock.Now.AddMinutes(1)));   // the same answer, asked again later
-        Assert.Null(served.Take("stub", "status", Said("done"), rig.Owner, rig.Clock.Now.AddMinutes(2)));
+        Assert.Null(served.Take("stub", "status", Said("ready"), rig.Root, rig.Clock.Now));
+        Assert.Null(served.Take("stub", "status", Said("ready"), rig.Root, rig.Clock.Now.AddMinutes(1)));   // the same answer, asked again later
+        Assert.Null(served.Take("stub", "status", Said("done"), rig.Root, rig.Clock.Now.AddMinutes(2)));
 
         Assert.True(await watching);
         var first = ((Upserted)watched.Current).Row;
@@ -369,7 +369,7 @@ public class PluginsTests
     public async Task A_plugin_rows_reading_time_alone_does_not_move_its_version()
     {
         await using var rig = new Rig();
-        rig.Plugins.Add(rig.Source(Rig.Manifest("ok")), rig.Owner);
+        rig.Plugins.Add(rig.Source(Rig.Manifest("ok")), rig.Root);
         var row = await rig.Row("stub");
 
         rig.Clock.Now = rig.Clock.Now.AddMinutes(5);
@@ -379,17 +379,17 @@ public class PluginsTests
     }
 
     [Fact]
-    public async Task A_switch_pressed_on_a_row_read_before_another_process_accepted_an_update_is_refused_as_it_would_grant_what_the_owner_never_read()
+    public async Task A_switch_pressed_on_a_row_read_before_another_process_accepted_an_update_is_refused_as_it_would_grant_what_root_never_read()
     {
         await using var rig = new Rig();
         var source = rig.Source(Rig.Manifest("ok"));
-        rig.Plugins.Add(source, rig.Owner);
+        rig.Plugins.Add(source, rig.Root);
         var row = await rig.Row("stub");
         File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "2.0.0", """[ { "name": "land" }, { "name": "release" } ]"""));
         await using (var cli = new Plugins(new PluginOptions(rig.Sub("plugins"), rig.Bus, rig.Actors, rig.Reads, rig.Permits)))   // the command line: another process over the same folder
-            cli.Accept("stub", cli.Update("stub", rig.Owner).Digest, rig.Owner);
+            cli.Accept("stub", cli.Update("stub", rig.Root).Digest, rig.Root);
 
-        var refused = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Owner), Rig.Bound)).Refusal;
+        var refused = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Root), Rig.Bound)).Refusal;
 
         Assert.Equal("plugins.refused.changed", refused?.Key);
         Assert.False(rig.Plugins.Get("stub")!.On);
@@ -484,7 +484,7 @@ public class PluginsTests
     {
         await using var rig = new Rig();
         rig.On(Rig.Manifest("ok"));
-        var left = rig.Bus.Open(new Request(Plugins.Answerer + "stub", rig.Clock.Now.AddMinutes(1), "run-1"), rig.Owner);   // a host died before its plugin answered
+        var left = rig.Bus.Open(new Request(Plugins.Answerer + "stub", rig.Clock.Now.AddMinutes(1), "run-1"), rig.Root);   // a host died before its plugin answered
 
         await rig.Restart();
 
@@ -520,7 +520,7 @@ sealed class Rig : IAsyncDisposable
     {
         var at = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(at, "Daoris.Rebuild.slnx"))) at = Path.GetDirectoryName(at)!;
-        root = Path.Combine(at, "_fixtures", "plugins-tests", Guid.NewGuid().ToString("N")[..10]);
+ root = Path.Combine(at, "_fixtures", "plugins-tests", Guid.NewGuid().ToString("N")[..10]);
         Reads = new HoldingClock(Clock);
         Actors = new Actors(Sub("actors"), Clock);
         Bus = new Bus(Sub("bus"), Clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")));
@@ -540,7 +540,7 @@ sealed class Rig : IAsyncDisposable
         Plugins = Open();
     }
 
-    public Actor Owner => Actors.Owner;
+    public Actor Root => Actors.Root;
 
     public HeldProcesses Held => Plugins.Held;
 
@@ -561,17 +561,17 @@ sealed class Rig : IAsyncDisposable
         return folder;
     }
 
-    /// <summary>Added and switched on by the owner; returns its source folder.</summary>
+    /// <summary>Added and switched on by root; returns its source folder.</summary>
     public string On(string manifest)
     {
         var source = Source(manifest);
-        Plugins.Add(source, Owner);
-        Plugins.Switch("stub", true, Owner, Plugins.Installed("stub").Digest);   // the digest `plugin add` showed
+        Plugins.Add(source, Root);
+        Plugins.Switch("stub", true, Root, Plugins.Installed("stub").Digest);   // the digest `plugin add` showed
         return source;
     }
 
     public string Perform(string route = "stub/land", string kind = RouteCall.Perform) =>
-        Plugins.Ask(kind, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee", "https://example.test/r.git"), "run-1", Owner, Clock.Now.AddMinutes(1));
+        Plugins.Ask(kind, new RouteCall(route, "r", "work", "main", "c0ffee", "run-1/c0ffee", "https://example.test/r.git"), "run-1", Root, Clock.Now.AddMinutes(1));
 
     /// <summary>The route asked (performed, unless another kind is named), and how its request ended.</summary>
     public async Task<Reply> Land(string route = "stub/land", string kind = RouteCall.Perform)
@@ -582,7 +582,7 @@ sealed class Rig : IAsyncDisposable
     }
 
     /// <summary>A public fact about the subject, journaled from a unit's log.</summary>
-    public void Public(string subject) => publicFacts.Append("public", new Envelope("test.public@1", subject, Owner.Id));
+    public void Public(string subject) => publicFacts.Append("public", new Envelope("test.public@1", subject, Root.Id));
 
     /// <summary>The first pointer of the kind (by name) about the subject, from a subscription made now.</summary>
     public async Task<Pointer> Heard(string kind, string subject)

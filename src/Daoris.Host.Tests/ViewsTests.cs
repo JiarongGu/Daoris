@@ -10,7 +10,7 @@ using Xunit;
 namespace Daoris.Host.Tests;
 
 /// <summary>The window's first slice with no window: the host's runtime in this process, Views' IPC module over it, and the page's two calls and its one event
-/// made as the page makes them. A question that needs the owner is asked through the stand-in agent.</summary>
+/// made as the page makes them. A question that needs root is asked through the stand-in agent.</summary>
 [Trait("Category", "Process")]
 public class ViewsTests
 {
@@ -101,7 +101,7 @@ public class ViewsTests
         }
     }
 
-    /// <summary>A line whose builder asks a role nobody holds: its question reaches the owner. Returns the snapshot that holds it.</summary>
+    /// <summary>A line whose builder asks a role nobody holds: its question reaches root. Returns the snapshot that holds it.</summary>
     static async Task<JsonNode> AskedAsync(Page page)
     {
         var repo = page.Home.NewRepo();
@@ -113,10 +113,10 @@ public class ViewsTests
             ["repo", "add", "r", repo.Folder], ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"],
             ["open", "r", "Needs a review\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}"],
         ];
-        foreach (var step in steps) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
+        foreach (var step in steps) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         var opened = await page.OpenAsync();
         if (WaitingQuestion(opened) is null)   // not asked yet: the module pushes the question's row to the open place when it arrives
-            await page.ChangeAsync("a question that needs the owner", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"));
+            await page.ChangeAsync("a question that needs root", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"));
         return await page.OpenAsync();
     }
 
@@ -124,7 +124,7 @@ public class ViewsTests
         snapshot["rows"]!.AsArray().FirstOrDefault(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou");
 
     [Fact]
-    public async Task Opening_Home_answers_a_snapshot_holding_a_question_that_needs_the_owner()
+    public async Task Opening_Home_answers_a_snapshot_holding_a_question_that_needs_root()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -138,7 +138,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task A_press_of_yes_answers_the_question_as_the_owner_and_the_change_that_follows_shows_it_answered()
+    public async Task A_press_of_yes_answers_the_question_as_root_and_the_change_that_follows_shows_it_answered()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -194,7 +194,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task An_account_is_signed_in_from_the_palette_as_the_owner_while_the_place_the_window_shows_stays_open()
+    public async Task An_account_is_signed_in_from_the_palette_as_root_while_the_place_the_window_shows_stays_open()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -237,7 +237,7 @@ public class ViewsTests
         await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from);
         var listed = await page.OpenAsync("studio");
         Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
-        Assert.Null(Row(listed, "repository/r")!["detail"]);   // a row carries no machine path: the folder is the owner's to open
+        Assert.Null(Row(listed, "repository/r")!["detail"]);   // a row carries no machine path: the folder is root's to open
         Assert.Contains(Row(listed, "repository/r")!["acts"]!.AsArray(), a => (string?)a!["verb"] == "open-folder");
         Assert.True((await page.CallAsync("PRESS", new { row = "repository/r", verb = "open-folder" }))["refusal"] is null);
         Assert.Equal([repo.Folder], page.Opened);
@@ -281,7 +281,7 @@ public class ViewsTests
         var repo = home.NewRepo();
         await page.OpenShowingAsync("asks", "composer/ask");
         foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"] })
-            await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
+            await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await page.ChangeAsync("the repository among the composer's choices", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/ask" && r["children"]!.AsArray().Any(k => (string?)k == "repository/r")));
         var from = page.Changes.Count;
 
@@ -314,7 +314,7 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task Each_composer_states_the_form_it_takes_words_in_and_what_it_asks_the_owner_to_pick()
+    public async Task Each_composer_states_the_form_it_takes_words_in_and_what_it_asks_root_to_pick()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -334,9 +334,9 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await page.OpenShowingAsync("home", "composer/desk");
-        await Owner(page, "policy", "set", "--role", "assistant", "configure", "machine", "allow");   // her configuring tools are decided: a rule, here the machine's, lets them act
+        await Root(page, "policy", "set", "--role", "assistant", "configure", "machine", "allow");   // her configuring tools are decided: a rule, here the machine's, lets them act
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
         Assert.Equal(("not done: the tool failed", "not done: no room"), (DeskTools.Told(new IOException(@"C:\secret\file")), DeskTools.Told(new ArgumentException("no room"))));   // only a refusal's own words reach her, never a path or a system message
@@ -360,7 +360,7 @@ public class ViewsTests
         await page.OpenShowingAsync("home", "composer/desk");
 
         var applying = await DeskSay(page, $"stub:tool apply_setup {JsonSerializer.Serialize(new { repository = "r" })}");
-        await CardAsync(page, "yes");   // it writes the declaration, whose landing the starting rules put to the owner
+        await CardAsync(page, "yes");   // it writes the declaration, whose landing the starting rules put to root
         var applied = await DeskHeard(page, applying);
         Assert.True(applied.Contains("ok: done: "), applied);
         Assert.True(File.Exists(Path.Combine(repo.Folder, "daoris.json")));
@@ -369,7 +369,7 @@ public class ViewsTests
     /// <summary>One tool call of the assistant a turn: what the agent heard of it.</summary>
     static async Task<string> DeskCall(Page page, string tool, object fields) => await DeskHeard(page, await DeskSay(page, $"stub:tool {tool} {JsonSerializer.Serialize(fields)}"));
 
-    /// <summary>The owner's words to her; the changes seen so far, from which her turn's end is awaited.</summary>
+    /// <summary>Root's words to her; the changes seen so far, from which her turn's end is awaited.</summary>
     static async Task<int> DeskSay(Page page, string words)
     {
         var from = page.Changes.Count;
@@ -386,19 +386,19 @@ public class ViewsTests
         return (string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!;
     }
 
-    /// <summary>The card a turn of hers waits on, as the owner is shown it, answered by the verb.</summary>
+    /// <summary>The card a turn of hers waits on, as root is shown it, answered by the verb.</summary>
     static async Task<JsonNode> CardAsync(Page page, string verb, Func<Task>? between = null)
     {
         var from = page.Changes.Count;
         if (WaitingQuestion(await page.OpenAsync()) is null)
-            await page.ChangeAsync("a card for the owner", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"), from);
+            await page.ChangeAsync("a card for root", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"), from);
         var card = WaitingQuestion(await page.OpenAsync())!;
-        if (between is not null) await between();   // the owner's card waits while something else happens
+        if (between is not null) await between();   // root's card waits while something else happens
         Assert.True((await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!))["refusal"] is null);
         return card;
     }
 
-    static async Task Owner(Page page, params string[] words) => await page.Runtime.PressAsync(words, page.Runtime.Seat.Owner, Bounded.Token);
+    static async Task Root(Page page, params string[] words) => await page.Runtime.PressAsync(words, page.Runtime.Seat.Root, Bounded.Token);
 
     [Fact]
     public async Task Her_session_tools_and_configuring_tools_are_wired_through_the_gate_two_sessions_of_a_turn_share_one_said_a_card_gates_the_first_change_and_a_checks_change_asks_for_a_landing_though_configure_is_allowed()
@@ -406,24 +406,24 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var (one, two) = (home.NewRepo("r1"), home.NewRepo("r2"));
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Owner(page, step);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Root(page, step);
         await page.OpenShowingAsync("home", "composer/desk");
         string Open(string repo, string title) => $"stub:tool open_session {JsonSerializer.Serialize(new { repository = repo, title, brief = "look around" })}";
 
         var told = await DeskHeard(page, await DeskSay(page, $"Look at both\n{Open("r1", "First")}\n{Open("r2", "Second")}"));   // the starting rules: allowed at once, nobody asked
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(told, "asked part s-").Count);
         var ask = Assert.Single((await page.OpenAsync("asks"))["rows"]!.AsArray(), r => (string?)r!["kind"] == "ask")!;
-        Assert.Equal(2, ask["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("session/")));   // one said of the owner's words, two sessions under it
+        Assert.Equal(2, ask["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("session/")));   // one said of root's words, two sessions under it
         var read = await DeskCall(page, "read_sessions", new { });
         Assert.All(new[] { "First", "Second" }, title => Assert.Contains(title, read));
 
         object Set(string setting) => new { repository = "r1", setting, value = "dist/**" };
-        var once = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("generated"))}");   // no rule: the owner's card the first time
+        var once = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("generated"))}");   // no rule: root's card the first time
         await CardAsync(page, "always-repository");
         Assert.Contains("done: generated of r1", await DeskHeard(page, once));
         Assert.Contains("done: generated of r1", await DeskCall(page, "set_setting", Set("generated")));   // remembered: no card
 
-        var checks = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("checks"))}");   // the declaration's commands are a landing's: the seed asks the owner though configure is allowed
+        var checks = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("checks"))}");   // the declaration's commands are a landing's: the seed asks root though configure is allowed
         await CardAsync(page, "no");
         Assert.Contains("not done", await DeskHeard(page, checks));
 
@@ -433,14 +433,14 @@ public class ViewsTests
             await page.OpenShowingAsync("repository/r1", "setup/r1/generated");
             var changed = await page.PressAsync("setup/r1/generated", "set", new { value = "other/**" });
             Assert.True(changed["refusal"] is null, changed.ToJsonString());
-            await page.OpenAsync("home");   // back where the owner's card is
+            await page.OpenAsync("home");   // back where root's card is
         });
         var heard = await DeskHeard(page, applying);
         Assert.True(heard.Contains("plan-changed"), heard);
         Assert.False(File.Exists(Path.Combine(one.Folder, "daoris.json")));
 
         object Rule(string effect) => new { role = "helper", act = "run:curl *", place = "machine", effect, paths = "" };
-        var tighten = await DeskSay(page, $"stub:tool set_rule {JsonSerializer.Serialize(Rule("deny"))}");   // no grant: the owner's card, then the write bound as hers
+        var tighten = await DeskSay(page, $"stub:tool set_rule {JsonSerializer.Serialize(Rule("deny"))}");   // no grant: root's card, then the write bound as hers
         await CardAsync(page, "yes");
         Assert.Contains("set run:curl * at machine: deny", await DeskHeard(page, tighten));
         var loosen = await DeskSay(page, $"stub:tool set_rule {JsonSerializer.Serialize(Rule("allow"))}");
@@ -459,7 +459,7 @@ public class ViewsTests
         File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"checks":[{"name":"syntax","run":"node --check a.js"},{"name":"reader","role":"reader"}]}""");
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Owner, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await page.OpenShowingAsync("home", "composer/desk");
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.

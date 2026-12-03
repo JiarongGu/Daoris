@@ -5,25 +5,25 @@ using Xunit;
 
 namespace Daoris.Host.Tests;
 
-public class OwnerRowsTests
+public class RootRowsTests
 {
     [Fact]
-    public async Task A_composer_press_runs_the_verb_as_the_actor_who_pressed_never_as_the_owner_and_the_anonymous_rows_show_no_composer()
+    public async Task A_composer_press_runs_the_verb_as_the_actor_who_pressed_never_as_root_and_the_anonymous_rows_show_no_composer()
     {
         using var scratch = new Scratch();
         var repo = new Repo(scratch.Sub("repo"));
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
-        var rows = new OwnerRows(home, units, verbs, new SystemClock());
+        var rows = new RootRows(home, units, verbs, new SystemClock());
         var payload = JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder });
         var anonymous = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, Actor.Anonymous), Bounded.Token);
         Assert.NotNull(anonymous.Refusal);
         Assert.Empty(home.Repositories());
-        var owner = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, units.Actors.Owner), Bounded.Token);
-        Assert.Null(owner.Refusal);
+        var root = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, units.Actors.Root), Bounded.Token);
+        Assert.Null(root.Refusal);
         Assert.Contains("r", home.Repositories().Keys);
-        await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: var id } && id.StartsWith("composer/", StringComparison.Ordinal)) break;   // the owner's own rows hold a composer
+        await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: var id } && id.StartsWith("composer/", StringComparison.Ordinal)) break;   // root's own rows hold a composer
         Assert.DoesNotContain("composer/", await verbs.RunAsync("rows", [], Actor.Anonymous, Bounded.Token));   // the anonymous rows are the units' alone
     }
 
@@ -38,7 +38,7 @@ public class OwnerRowsTests
         var refused = await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token));
         Assert.Contains(Acts.Operate, refused.Message);
         Assert.NotNull(await verbs.RunAsync("rows", [], helper, Bounded.Token));
-        await units.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), units.Actors.Owner, Bounded.Token);
+        await units.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), units.Actors.Root, Bounded.Token);
         Assert.Equal("no line l (Parameter 'line')", (await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token))).Message);
     }
 }

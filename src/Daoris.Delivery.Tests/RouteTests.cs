@@ -122,7 +122,7 @@ public class RouteTests
         var row = DeliveryRows.Describe(session.Value, LandingState.Of(rig.Log(session).Read().Select(e => (e.At, e.Fact)), rig.Bus.Request), rig.Delivery.Judge(session), 0, []);
         Assert.Equal((RowState.NeedsYou, "delivery.waits.abandoned"), (row.State, row.WaitsOn!.Words!.Key));
         Assert.Contains("closed without merging", row.WaitsOn.Words.Args!["why"]);
-        Assert.Contains("closed without merging", Assert.Single(rig.Reviews.Words).Why);   // the supervisor's question, its vacancy the owner's
+        Assert.Contains("closed without merging", Assert.Single(rig.Reviews.Words).Why);   // the supervisor's question, its vacancy root's
         if (decided is { } outcome)
         {
             rig.Reviews.Give("supervisor", new Said(outcome, "as decided"));

@@ -33,13 +33,13 @@ sealed class Scratch : IDisposable
 
 static class WorkExtensions
 {
-    /// <summary>The owner's words at a repository, opened as a session of the said, as the console's `open` does.</summary>
+    /// <summary>Root's words at a repository, opened as a session of the said, as the console's `open` does.</summary>
     public static async Task<SessionId> Opened(this Work work, SaidId said, RepoId repo, string title, string brief) =>
-        (await work.PartAsync(new PartAsk(repo, title, brief) { Said = said }, work.Actors.Owner, CancellationToken.None)).Session!;
+        (await work.PartAsync(new PartAsk(repo, title, brief) { Said = said }, work.Actors.Root, CancellationToken.None)).Session!;
 
-    /// <summary>A part the session <paramref name="from"/> asks of a repository, as the owner (root's, so nobody is asked).</summary>
+    /// <summary>A part the session <paramref name="from"/> asks of a repository, as root (root's, so nobody is asked).</summary>
     public static async Task<SessionId> Part(this Work work, SessionId from, RepoId repo, string title, string brief) =>
-        (await work.PartAsync(new PartAsk(repo, title, brief) { From = from }, work.Actors.Owner, CancellationToken.None)).Session!;
+        (await work.PartAsync(new PartAsk(repo, title, brief) { From = from }, work.Actors.Root, CancellationToken.None)).Session!;
 
     /// <summary>The question's answer, heard from its request within a bound.</summary>
     public static async Task<QuestionAnswer> Answer(this IWork work, Asked asked)

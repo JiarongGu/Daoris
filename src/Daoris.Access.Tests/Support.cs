@@ -19,7 +19,7 @@ sealed class Scratch : IDisposable
 
     public Gate Policy(FakeClock? clock = null) => new(Path, clock ?? new FakeClock());
 
-    public Actor Owner => Actors.Owner;
+    public Actor Root => Actors.Root;
 
     public void Dispose()
     {

@@ -6,7 +6,7 @@ namespace Daoris.Plugins.Tests;
 /// <summary>The stub plugin: this assembly run as `dotnet Daoris.Plugins.Tests.dll stub &lt;mode&gt;`. It reads `deliver` frames and writes `answer` and
 /// `emit` frames (wire 1). `ok` answers a route request with a pass naming the branch, the remote and the key it was sent, and tells each public fact it hears
 /// back as its own `heard`; `abandoned` answers a perform as `ok` does and its state as a refusal; `crash` exits at the first frame; `impostor` first
-/// emits a core kind naming the owner as its actor and answers a request it was never sent (both read from its data folder); `env` answers with its
+/// emits a core kind naming root as its actor and answers a request it was never sent (both read from its data folder); `env` answers with its
 /// environment; `silent` answers nothing; `deaf` reads nothing; `endless` writes a line that does not end; `flood` emits without end; `garbled` first
 /// writes a frame the Host cannot act on.</summary>
 static class StubPlugin
@@ -46,7 +46,7 @@ static class StubPlugin
                     Send("answer", new JsonObject { ["request"] = request, ["outcome"] = "Pass", ["words"] = string.Join('\n', said) });
                     continue;
                 case "impostor":
-                    Send("emit", new JsonObject { ["kind"] = "delivery.wake@1", ["subject"] = subject, ["actor"] = File.ReadAllText(Path.Combine(data, "owner.txt")) });
+                    Send("emit", new JsonObject { ["kind"] = "delivery.wake@1", ["subject"] = subject, ["actor"] = File.ReadAllText(Path.Combine(data, "root.txt")) });
                     Send("answer", new JsonObject { ["request"] = File.ReadAllText(Path.Combine(data, "forge.txt")), ["outcome"] = "Pass", ["words"] = "forged" });
                     break;
             }
@@ -58,7 +58,7 @@ static class StubPlugin
 
     /// <summary>Its rows (`rows.read@1`): those its data folder's `rows.json` holds where it has one, else a status line with one act and a well; a press
     /// (`rows.press@1`) is kept in its data folder with the row and the actor it came as, and what the press carried (its payload, whatever it is) in
-    /// `kept.json` beside it, as a plugin keeps what the owner gave its own row; a form row then says it is kept (Done). Silent, it answers none.</summary>
+    /// `kept.json` beside it, as a plugin keeps what root gave its own row; a form row then says it is kept (Done). Silent, it answers none.</summary>
     static void Rows(JsonNode p, string data, string? request, string mode)
     {
         if (mode == "silent") return;

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Views.Tests;
 
-/// <summary>A session pinned and caught up: what waits on the owner stands above the composer until settled, the digest stands at the read mark, and the rail lists the agents.</summary>
+/// <summary>A session pinned and caught up: what waits on root stands above the composer until settled, the digest stands at the read mark, and the rail lists the agents.</summary>
 public class PinnedPlaceTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
@@ -36,7 +36,7 @@ public class PinnedPlaceTests
     {
         var rows = new[]
         {
-            Line(), Of("story/q1/000000", "story", 1, @class: "turn"), Of("story/q1/000001", "story", 2, @class: "owner"),
+            Line(), Of("story/q1/000000", "story", 1, @class: "turn"), Of("story/q1/000001", "story", 2, @class: "root"),
             Of("story/q1/000002", "story", 11, @class: "turn"), Of("story/q1/000003", "story", 12, @class: "turn"), Of("story/q1/000004", "story", 13, @class: "failure"),
         };
 

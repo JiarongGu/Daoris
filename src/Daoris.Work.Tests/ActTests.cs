@@ -6,7 +6,7 @@ using Xunit;
 namespace Daoris.Work.Tests;
 
 /// <summary>What a role cast outside any session does through the same decisions as every role: asks a repository for a part by the one open path, and changes configuration only where the
-/// gate allows it, the owner's card the first time (D401).</summary>
+/// gate allows it, root's card the first time (D401).</summary>
 public class ActTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
@@ -25,15 +25,15 @@ public class ActTests
     }
 
     static async Task Press(Work work, Row card, string verb) =>
-        Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, verb, null, card.Version, work.Actors.Owner), Ct)).Refusal);
+        Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, verb, null, card.Version, work.Actors.Root), Ct)).Refusal);
 
     [Fact]
-    public async Task A_role_with_no_session_row_asks_parts_by_the_one_path_of_the_owners_said_and_under_the_starting_rules_each_opens_at_once_from_its_own_session()
+    public async Task A_role_with_no_session_row_asks_parts_by_the_one_path_of_roots_said_and_under_the_starting_rules_each_opens_at_once_from_its_own_session()
     {
         using var s = new Scratch();
         var work = s.Work();
         var by = Assistant(work);
-        var said = await work.SayAsync("Do two things", work.Actors.Owner, Ct);
+        var said = await work.SayAsync("Do two things", work.Actors.Root, Ct);
         var from = new SessionId(by.Session);   // an id with no row of its own in the ledger
 
         var first = (await work.PartAsync(new PartAsk(new RepoId("alpha"), "the api", "add it") { Said = said, From = from }, by, Ct)).Session!;
@@ -44,7 +44,7 @@ public class ActTests
     }
 
     [Fact]
-    public async Task A_configuring_act_with_no_rule_is_the_owners_card_once_does_it_and_asks_again_next_time_and_no_leaves_it_undone()
+    public async Task A_configuring_act_with_no_rule_is_roots_card_once_does_it_and_asks_again_next_time_and_no_leaves_it_undone()
     {
         using var s = new Scratch();
         var work = s.Work();
@@ -59,7 +59,7 @@ public class ActTests
         var refused = await again.WaitAsync(Guard);
         Assert.Equal((Outcome.Refused, true), (refused.Outcome, refused.Answered is not null));
         Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Act == Acts.Configure);
-        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), work.Actors.Owner, Ct)).Outcome);   // root's own presses never ask
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), work.Actors.Root, Ct)).Outcome);   // root's own presses never ask
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class ActTests
         await Press(work, await Card(work), "no");
         Assert.Equal(Outcome.Refused, (await other.WaitAsync(Guard)).Outcome);
 
-        await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine/z", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine/z", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);
         var denied = await work.ActAsync(Configure("z"), by, Ct).WaitAsync(Guard);
         Assert.Equal(Outcome.Refused, denied.Outcome);
         Assert.Null(denied.Answered);   // nobody was asked
@@ -91,19 +91,19 @@ public class ActTests
         using var s = new Scratch();
         var work = s.Work();
         var by = Assistant(work);
-        var (first, later) = (await work.SayAsync("one", work.Actors.Owner, Ct), await work.SayAsync("two", work.Actors.Owner, Ct));
+        var (first, later) = (await work.SayAsync("one", work.Actors.Root, Ct), await work.SayAsync("two", work.Actors.Root, Ct));
         var from = new SessionId(by.Session);
         Task<Parted> Ask(SaidId said) => work.PartAsync(new PartAsk(new RepoId("alpha"), "the api", "add it") { Said = said, From = from }, by, Ct);
 
         var part = (await Ask(first)).Session!;
         Assert.Equal(part, (await Ask(first)).Session);   // the same turn's re-ask is the one part
-        await work.ExitAsync(part, "main@abc123", null, work.Actors.Owner, Ct);
+        await work.ExitAsync(part, "main@abc123", null, work.Actors.Root, Ct);
         Assert.NotEqual(part, (await Ask(later)).Session);   // a later turn asking the same title opens anew, never reuses the exited part
 
-        var said = await work.SayAsync("build", work.Actors.Owner, Ct);
+        var said = await work.SayAsync("build", work.Actors.Root, Ct);
         var asker = await work.Opened(said, new RepoId("alpha"), "the thing", "build it");
         var made = await work.Part(asker, new RepoId("beta"), "the docs", "write them");
-        await work.ExitAsync(made, null, "done elsewhere", work.Actors.Owner, Ct);
+        await work.ExitAsync(made, null, "done elsewhere", work.Actors.Root, Ct);
         Assert.Equal(made, await work.Part(asker, new RepoId("beta"), "the docs", "again"));   // a builder's said is its chain's: its re-ask after a kill finds its part
     }
 
@@ -115,8 +115,8 @@ public class ActTests
         var by = Assistant(work);
         var from = new SessionId(by.Session);
         var written = 0;
-        Task<SaidId> Saying() { written++; return work.SayAsync("words", work.Actors.Owner, Ct); }
-        await work.Access.SetAsync(new Rule("assistant", Call.Part, null, "machine/denied", null, Effect.Deny, null, default, ""), work.Actors.Owner, Ct);
+        Task<SaidId> Saying() { written++; return work.SayAsync("words", work.Actors.Root, Ct); }
+        await work.Access.SetAsync(new Rule("assistant", Call.Part, null, "machine/denied", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);
 
         var refused = await work.PartAsync(new PartAsk(new RepoId("denied"), "x", "y") { Saying = Saying, From = from }, by, Ct);
         Assert.Equal((Outcome.Refused, 0, false), (refused.Outcome, written, work.Asked));
@@ -130,7 +130,7 @@ public class ActTests
         using var s = new Scratch();
         var work = s.Work();
         var (before, after) = (Assistant(work), Assistant(work));   // the same session, two actors
-        await work.Access.SetAsync(new Rule("assistant", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
+        await work.Access.SetAsync(new Rule("assistant", Acts.Answer, null, "machine", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
 
         var asking = work.ActAsync(Configure("r"), before, Ct);
         var card = await Card(work);
@@ -146,10 +146,10 @@ public class ActTests
         using var s = new Scratch();
         var work = s.Work();
         var by = Assistant(work);
-        var said = await work.SayAsync("words", work.Actors.Owner, Ct);
+        var said = await work.SayAsync("words", work.Actors.Root, Ct);
         var from = new SessionId(by.Session);
         var part = (await work.PartAsync(new PartAsk(new RepoId("alpha"), "the api", "add it") { Said = said, From = from }, by, Ct)).Session!;
-        await work.ExitAsync(part, "main@abc123", null, work.Actors.Owner, Ct);
+        await work.ExitAsync(part, "main@abc123", null, work.Actors.Root, Ct);
 
         var restarted = s.Work();
         Assert.Equal([part], restarted.PartsOf(from).Select(p => p.Part));

@@ -56,8 +56,8 @@ public class LandTests
 
     [Theory]
     [InlineData(false)]
-    [InlineData(true)]   // the owner's stop at Land: sent back to its builder, never landed
-    public async Task A_stop_during_the_gates_on_the_merge_ends_their_process_and_lands_nothing(bool owner)
+    [InlineData(true)]   // root's stop at Land: sent back to its builder, never landed
+    public async Task A_stop_during_the_gates_on_the_merge_ends_their_process_and_lands_nothing(bool root)
     {
         using var rig = new Rig(Checks, files: [("gate.mjs", HangsAsMerged)], minute: TimeSpan.FromMinutes(30));   // the gate's own deadline is far off: only the stop can end it
         var (session, commit) = await rig.Build("work", "y.txt", "y\n");
@@ -73,18 +73,18 @@ public class LandTests
         }
         var process = System.Diagnostics.Process.GetProcessById(id.Value);
 
-        if (owner) Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(session.Value, "stop", null, null, rig.Actors.Owner), Bound)).Refusal);
+        if (root) Assert.Null((await rig.Delivery.Rows.PressAsync(new Press(session.Value, "stop", null, null, rig.Actors.Root), Bound)).Refusal);
         else await rig.Delivery.StopAsync(session, "no longer wanted", Bound);
         await looking;
         await rig.Delivery.LookAsync(Bound);   // a look after it lands nothing either
         Assert.True(process.HasExited);
-        Assert.Equal(owner ? Step.Red : Step.Stopped, rig.Delivery.Judge(session).Step);
+        Assert.Equal(root ? Step.Red : Step.Stopped, rig.Delivery.Judge(session).Step);
         Assert.Empty(rig.All(session).OfType<Landed>());
         Assert.Equal(moved, rig.Repo.Git("rev-parse", "main").Trim());
     }
 
     [Fact]
-    public async Task A_conflict_goes_back_to_the_builder_with_its_paths_and_asks_no_owner()
+    public async Task A_conflict_goes_back_to_the_builder_with_its_paths_and_asks_no_root()
     {
         using var rig = new Rig();
         var (session, commit) = await rig.Build("work", "a.txt", "theirs\n");
@@ -164,7 +164,7 @@ public class LandTests
         rig.Reviews.Roles["supervisor"] = new Said(Outcome.Red, "not worth another round");
         var (session, edit) = await SpentRebases(rig);
 
-        Assert.Equal(["supervisor"], rig.Reviews.Asked);   // the owner is the final exit, not asked while the supervisor answers
+        Assert.Equal(["supervisor"], rig.Reviews.Asked);   // root is the final exit, not asked while the supervisor answers
         var stopped = Assert.Single(rig.All(session).OfType<Stopped>());
         Assert.Contains("not worth another round", stopped.Reason);
         Assert.Equal(("delivery.stop.conflict", "a.txt"), (stopped.Said!.Key, stopped.Said.Args!["paths"]));   // the story says it in the catalogue's words

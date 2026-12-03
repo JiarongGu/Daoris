@@ -40,8 +40,8 @@ public class LaunchEnvironmentTests : IDisposable
     [Fact]
     public void A_run_given_who_commits_names_it_to_git_so_a_commit_in_the_agents_own_shell_is_by_the_repository_never_the_machines_global_identity()
     {
-        var env = LaunchEnvironment.Prepare(AgentAdapter.For(AgentId.ClaudeCode)!, new LaunchInput(dir.Sub("home"), dir.Path, Inherited, CommitAs: ("Inkwell Owner", "owner@example.invalid"))).Environment;
-        Assert.Equal(["Inkwell Owner", "owner@example.invalid", "Inkwell Owner", "owner@example.invalid"], new[] { "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL" }.Select(v => env[v]));
+        var env = LaunchEnvironment.Prepare(AgentAdapter.For(AgentId.ClaudeCode)!, new LaunchInput(dir.Sub("home"), dir.Path, Inherited, CommitAs: ("Inkwell Root", "root@example.invalid"))).Environment;
+        Assert.Equal(["Inkwell Root", "root@example.invalid", "Inkwell Root", "root@example.invalid"], new[] { "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL" }.Select(v => env[v]));
         Assert.False(Prepare(AgentId.ClaudeCode).Environment.ContainsKey("GIT_AUTHOR_NAME"));   // a run given none (the desk's) names nobody
     }
 

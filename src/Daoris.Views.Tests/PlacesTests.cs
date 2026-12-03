@@ -10,7 +10,7 @@ public class PlacesTests
     static Row Of(string id, string kind, RowState state, int minutes = 0, Shape shape = Shape.Line, string? subject = null, params string[] children) =>
         new(id, kind, 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), children, shape, subject);
 
-    /// <summary>Lines in each state; the owner's question about line a (it waits on the same thing the line does); a question held by a role; and what stands under or
+    /// <summary>Lines in each state; root's question about line a (it waits on the same thing the line does); a question held by a role; and what stands under or
     /// beside a line (its landing and part, a copy slot, an ask, an account), none of which is a conversation.</summary>
     static IReadOnlyList<Row> Rows() =>
     [
@@ -26,14 +26,14 @@ public class PlacesTests
     static Dictionary<string, IReadOnlyList<string>> Sections(Layout layout, string region) => Region(layout, region).Sections.ToDictionary(s => s.Id, s => s.Members);
 
     [Fact]
-    public void The_side_Homes_sections_and_the_shells_counts_come_from_one_selection_of_lines_and_the_owners_questions()
+    public void The_side_Homes_sections_and_the_shells_counts_come_from_one_selection_of_lines_and_roots_questions()
     {
         var home = Places.Of("home", Rows(), Noon, Places.Tail);
 
         Assert.Equal(["region/side", "region/main", "region/composer", "region/assistant"], home.Regions.Select(r => r.Id));
         var side = Sections(home, "region/side");
         var main = Sections(home, "region/main");
-        // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not the owner's.
+        // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not root's.
         Assert.Equal(["question/1", "line/e"], side["side/waiting"]);
         Assert.Equal(["line/b"], side["side/moving"]);
         Assert.Equal(["line/c"], side["side/finished"]);
@@ -141,14 +141,14 @@ public class PlacesTests
         var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
         Assert.Equal(("section/get-started", "start/1,start/2,start/3"), (first.Id, string.Join(",", first.Members)));
         var (before, home) = (Places.Of("home", Rows(), Noon, Places.Tail), Places.Of("home", rows, Noon, Places.Tail));
-        Assert.Equal((before.Waiting + 1, home.Waiting, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Count, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the rows Home's Waiting holds, the step that waits on the owner among them
+        Assert.Equal((before.Waiting + 1, home.Waiting, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Count, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the rows Home's Waiting holds, the step that waits on root among them
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
 
         // The assistant stands in a region of every place: the composer, the story, and the steps left as its starters while nothing has been said.
         var assistant = Region(Places.Of("home", rows, Noon, Places.Tail), "region/assistant");
         Assert.Equal(["composer/desk"], assistant.Own);
         Assert.Equal(["start/2", "start/3"], assistant.Sections.Single(s => s.Id == "section/starters").Members);
-        var spoken = Region(Places.Of("studio", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidOwner)], Noon, Places.Tail), "region/assistant");
+        var spoken = Region(Places.Of("studio", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidRoot)], Noon, Places.Tail), "region/assistant");
         Assert.Equal(["desk/said/1"], spoken.Sections.Single(s => s.Id == "section/desk").Members);
         Assert.DoesNotContain(spoken.Sections, s => s.Id == "section/starters");
     }

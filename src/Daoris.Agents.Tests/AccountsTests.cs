@@ -84,7 +84,7 @@ public class AccountsTests : IDisposable
         Assert.Equal([AccountState.Unclear, AccountState.NearLimit], accounts.List().Select(a => a.State));
         Assert.Equal(near, accounts.Choose(AgentId.ClaudeCode, null));
 
-        var extra = Ready("extra");   // extra billing holds an account back until the owner allows it
+        var extra = Ready("extra");   // extra billing holds an account back until root allows it
         Use(extra, ("extra", 0.2, null), ("five_hour", 0.1, Min(60)));
         Assert.Equal(AccountState.ExtraBilling, StateOf(extra));
         accounts.AllowExtra(extra, true);

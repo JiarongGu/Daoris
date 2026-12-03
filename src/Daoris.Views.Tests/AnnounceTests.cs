@@ -8,8 +8,8 @@ using Xunit;
 
 namespace Daoris.Views.Tests;
 
-/// <summary>What reaches the owner outside the window: C# decides when to announce (one notice for each new wait, never repeated, none while the window is in front),
-/// words it in the owner's language, and counts the waits not yet shown. The page only draws the toasts.</summary>
+/// <summary>What reaches root outside the window: C# decides when to announce (one notice for each new wait, never repeated, none while the window is in front),
+/// words it in root's language, and counts the waits not yet shown. The page only draws the toasts.</summary>
 public class AnnounceTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
@@ -84,7 +84,7 @@ public class AnnounceTests
     }
 
     [Fact]
-    public async Task A_wait_that_arrives_while_the_window_is_behind_raises_one_notice_in_the_owners_language_naming_no_id_and_the_taskbar_counts_it()
+    public async Task A_wait_that_arrives_while_the_window_is_behind_raises_one_notice_in_roots_language_naming_no_id_and_the_taskbar_counts_it()
     {
         var (service, unit, outside) = Started(front: false);
         using var _ = service;
@@ -100,9 +100,9 @@ public class AnnounceTests
         Assert.Equal(["question/q1"], said.Waits.Select(w => w.Row));
 
         await Until(service, rows => rows.ContainsKey("preference/language"));
-        var owner = new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e");
+        var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
         var pick = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["value"] = "preference/language/zh-Hans" });
-        await service.PressAsync(owner, new Press("preference/language", "set", pick, service.Compose("settings/language", service.Since, 50)["preference/language"].Version), CancellationToken.None);
+        await service.PressAsync(root, new Press("preference/language", "set", pick, service.Compose("settings/language", service.Since, 50)["preference/language"].Version), CancellationToken.None);
         unit.Put(Question("q2"));
         await Until(service, rows => rows.ContainsKey("question/q2") && service.Compose("settings/language", service.Since, 50)["preference/language"].Class == "zh-Hans");
         service.Announce();
@@ -160,7 +160,7 @@ public class AnnounceTests
     }
 
     [Fact]
-    public async Task A_wait_shown_on_Home_is_not_counted_again_when_the_owner_leaves_Home_or_the_window_goes_behind()
+    public async Task A_wait_shown_on_Home_is_not_counted_again_when_root_leaves_Home_or_the_window_goes_behind()
     {
         var (service, unit, outside) = Started(front: true);
         using var _ = service;
@@ -191,7 +191,7 @@ public class AnnounceTests
             lock (told) { told.Add((message.Type, (JsonElement)message.Payload!)); arrived.SetResult(); arrived = new(TaskCreationOptions.RunContinuationsAsynchronously); }
             return Task.CompletedTask;
         });
-        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e")), bus);
+        using var module = new ViewsModule(new Seat(service, new Actor("root", ActorKind.Root, null, "root", null, null, "e")), bus);
         async Task<JsonElement> Told(string type, Func<JsonElement, bool> accept)
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -233,7 +233,7 @@ public class AnnounceTests
     }
 
     [Fact]
-    public async Task After_a_restart_a_wait_the_owner_had_seen_raises_no_notice_nothing_is_noticed_before_the_window_is_known_and_a_newer_wait_is_then_noticed()
+    public async Task After_a_restart_a_wait_root_had_seen_raises_no_notice_nothing_is_noticed_before_the_window_is_known_and_a_newer_wait_is_then_noticed()
     {
         var folder = Scratch();
         var (first, unit1, _) = Started(front: false, folder);
@@ -262,7 +262,7 @@ public class AnnounceTests
     {
         var log = new List<string>();
         using var service = new ViewService(new FakePermits(), [new Live()], Scratch(), new Clock(), log.Add, Lexicon.Of([typeof(ViewService).Assembly]));
-        using var module = new ViewsModule(new Seat(service, new Actor("owner", ActorKind.Owner, null, "owner", null, null, "e")), new EventBus());
+        using var module = new ViewsModule(new Seat(service, new Actor("root", ActorKind.Root, null, "root", null, null, "e")), new EventBus());
 
         var answer = await module.HandleMessageAsync(new IpcRequest { Id = "1", Module = ViewsModule.Name, Type = "FAULT", Payload = JsonSerializer.SerializeToElement(new { message = "Maximum update depth exceeded.", stack = "at Frame" }) });
 

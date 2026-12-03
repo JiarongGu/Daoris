@@ -58,7 +58,7 @@ public class RailRowsTests
         var taken = new Land("r", "main");
         var requests = new Requests();
         var stopped = LandingState.Of([(t, taken), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), requests.Ask("checks", "abc", key: "tree")),
-            (t.AddMinutes(3), new Stopped("the owner stopped it"))], requests.Of);
+            (t.AddMinutes(3), new Stopped("root stopped it"))], requests.Of);
 
         var requirements = DeliveryRows.Requirements("landing-1", stopped, [new("checks")], _ => null, Who);
         var actors = DeliveryRows.Actors("landing-1", stopped, [new("checks")], _ => null);

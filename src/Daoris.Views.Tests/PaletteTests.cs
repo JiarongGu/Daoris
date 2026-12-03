@@ -32,7 +32,7 @@ public class PaletteTests
     }
 
     [Fact]
-    public void An_empty_query_lists_the_places_the_conversations_and_the_acts_a_row_offers_but_never_an_irreversible_one_or_one_that_needs_the_owners_words()
+    public void An_empty_query_lists_the_places_the_conversations_and_the_acts_a_row_offers_but_never_an_irreversible_one_or_one_that_needs_roots_words()
     {
         var rows = new[] { Line("a", "Orchard build", RowState.NeedsYou, 1), Line("b", "Weather outage", RowState.Working, 2), Question("question/1", "a", Yes, No, Erase, Name),
             Line("x", "Stub status", RowState.Idle, 0) with { Id = "plugin-row/stub/status/ready", Kind = "plugin-row", Acts = [Yes] } };   // a plugin's row keeps to where it came from
@@ -119,22 +119,22 @@ public class PaletteTests
         }
     }
 
-    static Actor Owner(Clock clock) => new Actors(Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock).Owner;
+    static Actor Root(Clock clock) => new Actors(Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock).Root;
 
     [Fact]
-    public async Task A_press_on_an_act_row_of_the_palette_goes_to_the_row_it_is_about_as_the_owner_with_the_version_listed_and_a_verb_the_row_does_not_offer_is_refused()
+    public async Task A_press_on_an_act_row_of_the_palette_goes_to_the_row_it_is_about_as_root_with_the_version_listed_and_a_verb_the_row_does_not_offer_is_refused()
     {
         var unit = new Questions(Question("question/1", "a", Yes, No));
         var clock = new Clock(Noon);
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
 
-        var owner = Owner(clock);
-        var answer = await service.PressAsync(owner, new Press("command/act/question/1/no", "no", null), CancellationToken.None);
-        var other = await service.PressAsync(owner, new Press("command/act/question/1/no", "erase", null), CancellationToken.None);
+        var root = Root(clock);
+        var answer = await service.PressAsync(root, new Press("command/act/question/1/no", "no", null), CancellationToken.None);
+        var other = await service.PressAsync(root, new Press("command/act/question/1/no", "erase", null), CancellationToken.None);
 
         Assert.Equal("question/1", answer.Row!.Id);
-        Assert.Equal([new Press("question/1", "no", null, 1, owner)], unit.Pressed);   // the unit hears who pressed from the seat
+        Assert.Equal([new Press("question/1", "no", null, 1, root)], unit.Pressed);   // the unit hears who pressed from the seat
         Assert.Equal("views.refused.act", other.Refusal!.Key);
     }
 
@@ -146,19 +146,19 @@ public class PaletteTests
         var clock = new Clock(Noon);
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
-        var owner = Owner(clock);
+        var root = Root(clock);
         var changed = service.Changed();
         unit.Change.SetResult();
         await changed.WaitAsync(deadline.Token);   // the row now stands without the act the palette last listed
 
-        var gone = await service.PressAsync(owner, new Press("command/act/question/1/no", "no", null), CancellationToken.None);
-        var still = await service.PressAsync(owner, new Press("command/act/question/1/yes", "yes", null), CancellationToken.None);
+        var gone = await service.PressAsync(root, new Press("command/act/question/1/no", "no", null), CancellationToken.None);
+        var still = await service.PressAsync(root, new Press("command/act/question/1/yes", "yes", null), CancellationToken.None);
         service.Shut("palette");
-        var closed = await service.PressAsync(owner, new Press("command/act/question/1/yes", "yes", null), CancellationToken.None);
+        var closed = await service.PressAsync(root, new Press("command/act/question/1/yes", "yes", null), CancellationToken.None);
 
         Assert.Equal("views.refused.act", gone.Refusal!.Key);
         Assert.Equal("question/1", still.Row!.Id);
-        Assert.Equal([new Press("question/1", "yes", null, 1, owner)], unit.Pressed);
+        Assert.Equal([new Press("question/1", "yes", null, 1, root)], unit.Pressed);
         Assert.Equal("views.refused.row", closed.Refusal!.Key);
         Assert.False(service.Routed("command/act/question/1/yes"));
     }

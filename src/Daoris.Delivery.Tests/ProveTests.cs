@@ -78,7 +78,7 @@ public class ProveTests
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
         var red = rig.All(session).OfType<Red>().Single();
-        Assert.Equal(("src/a.js is missing\n~/x", false), (red.Findings, red.Moved));   // the one rewrite the owner's card uses: no machine path
+        Assert.Equal(("src/a.js is missing\n~/x", false), (red.Findings, red.Moved));   // the one rewrite root's card uses: no machine path
 
         await rig.Delivery.LandAsync(session, Rig.Id, rig.Commit("work", "daoris.json", Gates(script: "other.cjs")), Bound);   // main's declaration still runs the gate
         await rig.Delivery.LookAsync(Bound);
@@ -198,10 +198,10 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_decision_that_changes_from_the_owners_to_a_deny_during_the_proof_never_lands_and_is_asked_for_again_to_be_recorded()
+    public async Task A_decision_that_changes_from_roots_to_a_deny_during_the_proof_never_lands_and_is_asked_for_again_to_be_recorded()
     {
         using var rig = new Rig(Gates(), files: Files);
-        (rig.Reviews.Owner, rig.Reviews.Then) = (true, IReviews.Denied);   // the act starts on "owner"; the rule is a deny by the time the gates have session
+        (rig.Reviews.Root, rig.Reviews.Then) = (true, IReviews.Denied);   // the act starts on "root"; the rule is a deny by the time the gates have session
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(Step.Stopped, rig.Delivery.Judge(session).Step);
@@ -342,10 +342,10 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Files);
         var (session, commit) = await Submitted(rig);
-        var request = rig.Bus.Open(new Request("check:checks", rig.Clock.Now + TimeSpan.FromMinutes(16), $"r/checks@{Tree(rig, commit)}", "check"), rig.Actors.Owner);
+        var request = rig.Bus.Open(new Request("check:checks", rig.Clock.Now + TimeSpan.FromMinutes(16), $"r/checks@{Tree(rig, commit)}", "check"), rig.Actors.Root);
         rig.Log(session).Append(new Requested("checks", request, commit));   // what the process that died had begun
         if (how == "bus") rig.Bus.End(request, Outcome.TimedOut, "no answer came by its deadline", rig.BusActor);
-        if (how == "answered") rig.Bus.End(request, Outcome.Pass, "", rig.Actors.Owner);
+        if (how == "answered") rig.Bus.End(request, Outcome.Pass, "", rig.Actors.Root);
 
         var again = rig.Open();
         await again.LookAsync(Bound);
@@ -396,17 +396,17 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_landing_the_policy_makes_the_owners_waits_on_its_question_as_a_fact_the_look_returning_at_once_and_the_answer_moving_the_landing_on()
+    public async Task A_landing_the_policy_makes_roots_waits_on_its_question_as_a_fact_the_look_returning_at_once_and_the_answer_moving_the_landing_on()
     {
         using var rig = new Rig();
-        rig.Reviews.Owner = true;
+        rig.Reviews.Root = true;
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));   // no look awaits a holder
-        Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
+        Assert.Equal((Step.Prove, "requirement:root"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
         Assert.Equal(RowState.NeedsYou, Assert.Single(await rig.Rows(2), r => r.Kind == "landing").State);
-        Assert.Equal(["b.txt"], rig.Reviews.OwnerPaths);
+        Assert.Equal(["b.txt"], rig.Reviews.RootPaths);
 
-        rig.Reviews.Give("owner", new Said(Outcome.Pass, null));   // its answer wakes the session: no look is asked for
+        rig.Reviews.Give("root", new Said(Outcome.Pass, null));   // its answer wakes the session: no look is asked for
         await rig.UntilEnded(session);
         Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
     }
@@ -452,25 +452,25 @@ public class ProveTests
         Repo.GitIn(copy, "commit", "-q", "-m", "move the declaration");
         await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
         await rig.Delivery.LookAsync(Bound);
-        Assert.Equal(["daoris.json", "daoris.old.json"], rig.Reviews.OwnerPaths);
+        Assert.Equal(["daoris.json", "daoris.old.json"], rig.Reviews.RootPaths);
     }
 
     [Fact]
     public async Task A_yes_to_the_question_about_one_candidate_never_passes_the_next_whose_question_is_its_own()
     {
         using var rig = new Rig();
-        rig.Reviews.Owner = true;
+        rig.Reviews.Root = true;
         var (session, first) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);   // the owner is asked about the first candidate
+        await rig.Delivery.LookAsync(Bound);   // root is asked about the first candidate
         await rig.Delivery.LandAsync(session, Rig.Id, rig.Commit("work", "c.txt", "more\n"), Bound);
         await rig.Delivery.LookAsync(Bound);   // and about the second, while the first's is open
 
-        Assert.Equal(Delivery.Withdrawn, rig.Reviews.RequestOf("owner", first).End!.Evidence);   // the new candidate ended the old one's request
-        rig.Reviews.Give("owner", new Said(Outcome.Pass, "the first is fine"), first);   // a yes to the first, too late
+        Assert.Equal(Delivery.Withdrawn, rig.Reviews.RequestOf("root", first).End!.Evidence);   // the new candidate ended the old one's request
+        rig.Reviews.Give("root", new Said(Outcome.Pass, "the first is fine"), first);   // a yes to the first, too late
         await rig.Delivery.LookAsync(Bound);
 
-        Assert.Equal((Step.Prove, "requirement:owner"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
-        Assert.Equal([Outcome.Refused, (Outcome?)null], rig.Requests(session, "owner").Select(r => r.State.End?.Outcome));   // the first's end stands as withdrawn; the second's is open
+        Assert.Equal((Step.Prove, "requirement:root"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
+        Assert.Equal([Outcome.Refused, (Outcome?)null], rig.Requests(session, "root").Select(r => r.State.End?.Outcome));   // the first's end stands as withdrawn; the second's is open
     }
 
     [Theory]

@@ -200,7 +200,7 @@ public class ToolchainTests : IDisposable
         Assert.Null(AgentAdapter.For(Claude)!.FindCli(dir.Sub("empty")));
     }
 
-    // A version is a folder name and an npm argument: only a plain semver is one, from the owner's press or from the registry alike.
+    // A version is a folder name and an npm argument: only a plain semver is one, from root's press or from the registry alike.
     sealed class SaysLatest(string version) : IToolInstaller
     {
         public Task<string> LatestAsync(string package, CancellationToken ct) => Task.FromResult(version);

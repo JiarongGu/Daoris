@@ -9,7 +9,7 @@ namespace Daoris.Host.Tests;
 [Trait("Category", "Process")]
 public class HostTests
 {
-    /// <summary>The owner's first steps: a repository, an account of the stand-in agent, its sign-in.</summary>
+    /// <summary>Root's first steps: a repository, an account of the stand-in agent, its sign-in.</summary>
     static async Task SetUp(Home home, Repo repo)
     {
         await home.OkAsync("repo", "add", "r", repo.Folder);
@@ -17,7 +17,7 @@ public class HostTests
         await home.OkAsync("account", "sign-in", "a");
     }
 
-    /// <summary>The actors' facts of the home, each as the log keeps it (a kind is its number: 0 owner, 1 agent, 2 job).</summary>
+    /// <summary>The actors' facts of the home, each as the log keeps it (a kind is its number: 0 root, 1 agent, 2 job).</summary>
     static List<System.Text.Json.Nodes.JsonNode> ActorFacts(Home home)
     {
         using var stream = new FileStream(Path.Combine(home.Folder, "actors", "actors.jsonl"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -77,7 +77,7 @@ public class HostTests
         var runtime = HostRuntime.Start(home.Folder);
         await runtime.DisposeAsync();
 
-        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Owner, Bounded.Token));
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Root, Bounded.Token));
 
         Assert.Contains("stopping", refused.Message);
         await using var again = HostRuntime.Start(home.Folder);   // the lock was released
@@ -104,7 +104,7 @@ public class HostTests
         await home.ServeAsync();
 
         Assert.Contains("land", await home.OkAsync("policy", "set", "land", "machine/r", "ask:supervisor", "docs/**", "src/**"));
-        var refusals = new[] { new[] { "set", "nonsense", "machine", "owner" }, ["set", "ask.part", "machine", "sometimes"], ["set", "ask.part", "machine", "ask"], ["set", "ask.part", "machine", "owner", "a.cs"], ["remove", "ask.part", "machine/nowhere"] };
+        var refusals = new[] { new[] { "set", "nonsense", "machine", "root" }, ["set", "ask.part", "machine", "sometimes"], ["set", "ask.part", "machine", "ask"], ["set", "ask.part", "machine", "root", "a.cs"], ["remove", "ask.part", "machine/nowhere"] };
         foreach (var verb in refusals) Assert.False((await home.SeatAsync(["policy", .. verb]))["ok"]!.GetValue<bool>(), string.Join(' ', verb));
         Assert.Contains("ask.part", await home.OkAsync("policy", "set", "ask.part", "machine/r", "deny"));   // a deny is a rule like any
         Assert.Contains("land", await home.OkAsync("policy", "remove", "land", "machine/r", "docs/**", "src/**"));
@@ -112,7 +112,7 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_verb_typed_at_the_seat_is_the_owners_and_the_same_verb_from_another_process_is_anonymous_and_refused_the_owners()
+    public async Task A_verb_typed_at_the_seat_is_roots_and_the_same_verb_from_another_process_is_anonymous_and_refused_roots()
     {
         using var home = new Home();
         var repo = home.NewRepo();
@@ -131,8 +131,8 @@ public class HostTests
             Assert.Equal(1, refused.Exit);
             Assert.Contains("no permission for operate", refused.Error);
         }
-        var anonymousPipe = await home.OwnerPressAsync("policy", "set", "ask.part", "machine", "owner");
-        Assert.False(anonymousPipe["ok"]!.GetValue<bool>());   // the pipe is no owner's door whatever it says
+        var anonymousPipe = await home.RootPressAsync("policy", "set", "ask.part", "machine", "root");
+        Assert.False(anonymousPipe["ok"]!.GetValue<bool>());   // the pipe is no root's door whatever it says
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // reads are anonymous's
     }
 
@@ -189,23 +189,23 @@ public class HostTests
         await home.ServeAsync();
         await SetUp(home, repo);
 
-        var nowhere = await home.OwnerPressAsync("open", "nowhere", "Add b.txt");
+        var nowhere = await home.RootPressAsync("open", "nowhere", "Add b.txt");
         Assert.False(nowhere["ok"]!.GetValue<bool>());
         Assert.DoesNotContain("\tsession\t", await home.OkAsync("rows", "session"));   // nothing was opened
     }
 
     [Fact]
-    public async Task A_landing_the_policy_makes_the_owners_in_one_repository_is_their_card_for_a_run_there()
+    public async Task A_landing_the_policy_makes_roots_in_one_repository_is_their_card_for_a_run_there()
     {
         using var home = new Home();
         var repo = home.NewRepo();
         await home.ServeAsync();
         await SetUp(home, repo);
-        await home.OkAsync("policy", "set", "land", "machine/r", "owner");
+        await home.OkAsync("policy", "set", "land", "machine/r", "root");
 
         await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature");
 
-        await home.UntilAsync("the owner's landing card", t => Regex.IsMatch(t, @"(?m)^question/\S+\tquestion\tNeedsYou\t.*work\.kind.land") && Regex.IsMatch(t, @"(?m)^\s*evidence/\S+\tevidence\t.*\tr [0-9a-f]{40}\b"), "rows", "question");   // its kind, over the candidate it decides on
+        await home.UntilAsync("root's landing card", t => Regex.IsMatch(t, @"(?m)^question/\S+\tquestion\tNeedsYou\t.*work\.kind.land") && Regex.IsMatch(t, @"(?m)^\s*evidence/\S+\tevidence\t.*\tr [0-9a-f]{40}\b"), "rows", "question");   // its kind, over the candidate it decides on
         Assert.False(File.Exists(Path.Combine(repo.Folder, "b.txt")));   // nothing lands before their yes
     }
 
@@ -252,7 +252,7 @@ public class HostTests
         var at = DateTimeOffset.UtcNow.ToString("O");
         File.WriteAllLines(Path.Combine(home.Folder, "work", "ledger.jsonl"),
         [
-            $$$"""{"seq":1,"at":"{{{at}}}","fact":{"type":"said","id":"a-0001","words":"Add b.txt","by":"owner"}}""",
+            $$$"""{"seq":1,"at":"{{{at}}}","fact":{"type":"said","id":"a-0001","words":"Add b.txt","by":"root"}}""",
             $$$"""{"seq":2,"at":"{{{at}}}","fact":{"type":"opened","session":"s-00000001","said":"a-0001","repo":"r","title":"Add b.txt","brief":"stub:build b.txt feature"}}""",
         ]);
 

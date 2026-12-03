@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Host.Tests;
 
-/// <summary>The owner's door to the agents' toolchain: `agent update` and `agent rollback` over the real pipe, installing from a folder that
+/// <summary>Root's door to the agents' toolchain: `agent update` and `agent rollback` over the real pipe, installing from a folder that
 /// stands for a registry (no npm runs).</summary>
 [Trait("Category", "Process")]
 public class ToolchainVerbTests

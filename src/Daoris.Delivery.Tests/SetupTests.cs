@@ -5,7 +5,7 @@ using Xunit;
 namespace Daoris.Delivery.Tests;
 
 /// <summary>The doctrine as a stand-in: its plan names its files (`AGENTS.md` unless the case says), and its apply writes each and names it, then does what
-/// the case asks meanwhile (the owner saving a file, a fault), and fails where the case says.</summary>
+/// the case asks meanwhile (root saving a file, a fault), and fails where the case says.</summary>
 sealed class FakeDoctrine(string[]? names = null, Action<string>? meanwhile = null, bool fails = false) : IDoctrine
 {
     readonly string[] files = names ?? ["AGENTS.md"];
@@ -129,7 +129,7 @@ public class SetupTests
         var shown = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
         var tree = Tree(repo.Folder);
 
-        // The owner's choice moved under the shown plan, then the line did.
+        // Root's choice moved under the shown plan, then the line did.
         var chose = await setup.ApplyAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(Draft) { ["push"] = "yes", ["cast/builder"] = "claude-code/any" }, shown.Digest, Rig.Bound);
         var head = repo.Commit("b.txt", "two\n", "a commit lands");
         var landed = await setup.ApplyAsync(Rig.Id, repo.Folder, Draft, shown.Digest, Rig.Bound);
@@ -212,7 +212,7 @@ public class SetupTests
     }
 
     [Fact]
-    public async Task A_file_the_owner_saves_during_apply_is_left_alone_and_named_and_nothing_is_committed()
+    public async Task A_file_root_saves_during_apply_is_left_alone_and_named_and_nothing_is_committed()
     {
         using var scratch = new Scratch();
         var repo = Repo.Seeded(scratch, Declared, null);

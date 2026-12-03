@@ -128,7 +128,7 @@ public class PatternsTests
         Assert.Equal(matches, asked.Parts is [var part] && asked.Matches(part, pattern));
     }
 
-    /// <summary>The reviews' ways past the ruler: each either cannot be lowered or is no rule's, so it reaches the owner.</summary>
+    /// <summary>The reviews' ways past the ruler: each either cannot be lowered or is no rule's, so it reaches root.</summary>
     [Theory]
     [InlineData("Bash", @"git status \""; echo PWNED; \""", "git status *")]
     [InlineData("Bash", @"ls \""; rm -rf ~; \""", "ls *")]
@@ -152,7 +152,7 @@ public class PatternsTests
     [InlineData("exec_command", "cat link/../secret.txt", "cat {repo}/**")]   // `..` taken after a link
     [InlineData("Glob", "{\"pattern\":\"C:/elsewhere/.ssh/*\",\"path\":\"src\"}", "Glob {repo}/**")]   // a search pattern naming a place of its own
     [InlineData("Glob", "{\"pattern\":\"../../x/*\",\"path\":\"src\"}", "Glob {repo}/**")]
-    public void A_way_past_the_ruler_reaches_the_owner(string tool, string said, string pattern)
+    public void A_way_past_the_ruler_reaches_root(string tool, string said, string pattern)
     {
         var asked = Read(tool, said);
         Assert.False(asked.Parts is { Count: > 0 } parts && parts.All(part => asked.Matches(part, pattern)));
@@ -169,7 +169,7 @@ public class PatternsTests
     }
 
     [Fact]
-    public void The_copy_root_is_no_place_for_a_shell_word_or_a_write_whatever_rule_names_the_copy_so_its_git_and_settings_stay_the_owners()
+    public void The_copy_root_is_no_place_for_a_shell_word_or_a_write_whatever_rule_names_the_copy_so_its_git_and_settings_stay_roots()
     {
         var root = Copy.Replace('\\', '/');
         foreach (var (tool, said, rule) in new[] { ("exec_command", "rm -r .", "rm -r {repo}/**"), ("exec_command", "rm -r ./", "rm -r {repo}/**"), ("exec_command", "git clean -fdx .", "git clean -fdx {repo}/**"),

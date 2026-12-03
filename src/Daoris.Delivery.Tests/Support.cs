@@ -359,7 +359,7 @@ sealed class SpyAgents(IAgents inner) : IAgents
 sealed class SameSession(IActors inner, Actor maker) : IActors
 {
     public string Epoch => inner.Epoch;
-    public Actor Owner => inner.Owner;
+    public Actor Root => inner.Root;
     public Actor Mint(ActorKind kind, Actor? startedBy, ActorScope scope) =>
         inner.Mint(kind, startedBy, scope) is var minted && kind == ActorKind.Agent ? minted with { Session = maker.Session } : minted;
     public void End(Actor actor, string why) => inner.End(actor, why);
@@ -373,7 +373,7 @@ sealed class FakePermits : IPermits
 {
     public HashSet<string> Closers { get; } = [];
     public bool Holds(Actor by, string act, string place = "machine") => IsRoot(by) || act == Acts.Close && Closers.Contains(by.Id);
-    public bool IsRoot(Actor by) => by.Kind == ActorKind.Owner;
+    static bool IsRoot(Actor by) => by.Kind == ActorKind.Root;
 }
 
 sealed class CastOnce(string role, Seat row) : ISeats
@@ -382,11 +382,11 @@ sealed class CastOnce(string role, Seat row) : ISeats
     public Seat? Of(string asked, RepoId repo) => asked == role ? row : null;
 }
 
-/// <summary>What the work unit's holder or the owner said to a review: yes is a pass, no a red or a refusal.</summary>
+/// <summary>What the work unit's holder or root said to a review: yes is a pass, no a red or a refusal.</summary>
 sealed record Said(Outcome Outcome, string? Findings);
 
 /// <summary>The work unit's part, scripted: what the role's holder answers at once (null: only when the test gives it, as a role nobody holds waits
-/// vacant), and whether the owner is asked. A review is one bus request, as Work opens it (kind `review`, its subject the question), about one candidate
+/// vacant), and whether root is asked. A review is one bus request, as Work opens it (kind `review`, its subject the question), about one candidate
 /// as Work's questions are; its answer is the request's end. Asked again about the same candidate it is the same request.</summary>
 sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
 {
@@ -395,11 +395,11 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
 
     public Said? Answer { get; set; }
     public Dictionary<string, Said?> Roles { get; } = [];   // what a role answers at once where it is not the default
-    public bool Owner { get; set; }
-    public string? Role { get; set; }   // the role a review rule on a landing names; the owner's, when set, comes first
+    public bool Root { get; set; }
+    public string? Role { get; set; }   // the role a review rule on a landing names; root's, when set, comes first
     public List<string> Asked { get; } = [];
     public List<(string Why, string IfYes, string IfNo, string? Kind)> Words { get; } = [];
-    public IReadOnlyList<string>? OwnerPaths { get; private set; }
+    public IReadOnlyList<string>? RootPaths { get; private set; }
 
     /// <summary>The subject of the question asked of a role about a candidate: what it is asked for (a requirement, or the landing's decision) is part of it.</summary>
     public static string Id(string role, string commit, string? what = null) => $"q-{role}-{commit[..Math.Min(8, commit.Length)]}" + (what is null || what == role ? "" : "-" + what);
@@ -442,10 +442,10 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
 
     public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
-        OwnerPaths = paths;
+        RootPaths = paths;
         if (once is not null) Recorded++;
-        var now = Owner ? "owner" : Role;
-        if (once is not null && Then is not null && !flipped) { flipped = true; (Owner, Role) = (false, Then); }   // a rule changed after the first decision
+        var now = Root ? "root" : Role;
+        if (once is not null && Then is not null && !flipped) { flipped = true; (Root, Role) = (false, Then); }   // a rule changed after the first decision
         return now;
     }
 }

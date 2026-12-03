@@ -44,7 +44,7 @@ public class ActorsTests
         Assert.Equal("actor.holder agent=codex role=role.assistant", Say(actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "codex")).Id));   // a role like any, named by the catalogue
         Assert.Equal("actor.unnamed.alone", Say(actors.Mint(ActorKind.Agent, null, new ActorScope()).Id));
         Assert.Equal("actor.plugin plugin=stub", Say(actors.Mint(ActorKind.Plugin, null, new ActorScope("plugin:stub")).Id));
-        Assert.Equal("actor.owner", Say(actors.Owner.Id));
+        Assert.Equal("actor.root", Say(actors.Root.Id));
         Assert.Equal("actor.anonymous", Say(Actor.Anonymous.Id));
         Assert.Equal("actor.unknown", Say("actor-0123456789ab"));
     }
