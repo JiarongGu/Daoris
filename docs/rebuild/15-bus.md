@@ -18,7 +18,7 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
   across subjects; the cursor is written after the handler returns. A handler re-reads its subject's facts; the pointer is a
   hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same. A handler that throws, or runs
   past two minutes, parks its subject alone: logged with the subject and why, listed (`Bus.Parked`, drawn by the Host as one `stalled`
-  row per subject), what follows on that subject held, and delivered again in order by a bus timer a minute later, then every five.
+  row per subject), what follows on that subject held, and delivered again in order by a bus timer a minute later, then every five. The park stands until the retry's step on the subject's chain is reached, so a later fact still on its way to the park is held behind the parked one and never delivered before it.
 - **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
   the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer, and may also name a
   fact about its subject that ends it sooner (an asker waits on `question.answered` and the question's deadline).
@@ -227,7 +227,7 @@ correlation, drawn as story rows.
    named repository's pieces publish at once; where every piece ends without a yes and nothing of the ask is published, the ask is its one
    quest for the named repository. Left by slice 2 and closed here: a run's id is its quest's, so a start heard again is the run there is;
    the owner's requirement is a question to the owner at once (`line.land`, the whole card, the line's session where to look), asked, and
-   the landing judged, at the place of the run's repository (the Host gives its places to Answerers), and a role's requirement waits a day
+   the landing judged, at the place of the run's repository (the Host gives its places to Reviews), and a role's requirement waits a day
    past its vacancy; a line's state is folded once a change, not on every look or row. Not yet: a per-row maker flag ("from another maker
    where the role's casting says so"; no case needs it yet). Rejected: the old answer-file box with its undo, assumptions, sources and
    confidence (the answer is the holder's last message, as every holder's); a supervisor standing in for an empty panel (the brainstorm

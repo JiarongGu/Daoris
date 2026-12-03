@@ -92,7 +92,7 @@ internal static class StoryRows
         // as written; where the rest of it is in a file, an ellipsis (the file is the builder's alone).
         Said { By: "delivery", Red: Daoris.Delivery.Delivery.OwnerStop } => (Say(LinesWords.StoryRedStopped), null),   // the owner's own press: the catalogue's words, no English of Daoris's
         Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words).Replace(CheckMoved, "", StringComparison.Ordinal) + (s.Rest is null ? "" : "…"))),
-            red switch { "reader" => Say(LinesWords.StoryRedReader), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
+            red switch { _ when s.Key?.EndsWith(":review", StringComparison.Ordinal) == true => Say(LinesWords.StoryRedReview, ("review", red)), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
                 _ => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StoryRedCheckMoved : LinesWords.StoryRedCheck, ("check", red)) }),
         Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(LinesWords.StorySaid, null, new Dictionary<string, Words> { ["by"] = Speaker(line, s.By) }), null) }),
         TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it

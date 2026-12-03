@@ -12,14 +12,14 @@ public class PortTests
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"roles":[{"role":"{{role}}","place":"{{place}}","agent":"claude","account":"any"}]}""");
 
     /// <summary>The port over a home, handing every question the makers a run has (the asker, unless it is told otherwise), as Delivery does.</summary>
-    sealed class Reviewing(Answerers inner, Func<RunId, IReadOnlyList<string>> makers) : IReviews
+    sealed class Reviewing(Reviews inner, Func<RunId, IReadOnlyList<string>> makers) : IReviews
     {
         public Task<string> AskAsync(RunId run, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, IReadOnlyList<string>? given = null, string? requirement = null) =>
             inner.AskAsync(run, repo, commit, role, why, ct, ifYes, ifNo, kind, paths, given ?? makers(run), requirement);
         public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null) => inner.Resolver(repo, line, paths, once);
     }
 
-    static Reviewing Made(Work work, Func<RepoId, string>? of = null, IClock? clock = null, Func<RunId, IReadOnlyList<string>>? makers = null) => new(new Answerers(work, new Seats(work, of), clock), makers ?? (_ => [work.Asker().Id]));
+    static Reviewing Made(Work work, Func<RepoId, string>? of = null, IClock? clock = null, Func<RunId, IReadOnlyList<string>>? makers = null) => new(new Reviews(work, new Seats(work, of), clock), makers ?? (_ => [work.Asker().Id]));
 
     /// <summary>The question a request Work opened stands for: its subject.</summary>
     static QuestionState Asked(Work work, string request) => work.QuestionOf(work.Bus.Request(request)!.Asked.Subject)!;

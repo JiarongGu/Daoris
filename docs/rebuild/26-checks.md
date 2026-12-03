@@ -81,7 +81,7 @@ a `Reply`.
 
 **What stays, and why.** `Deciding` and `Routed`: Delivery's records behind a review and a route. `Need`, `Red`,
 `Blocked`, the judge and the candidate's keys: the product's better half. `ProveCopy`, the check runner, `run_check`, the
-`PASS`/`RED` prompt and parse. Work's `Answerers.Check`, `NoChecker` and the check card: root's answer to a check not
+`PASS`/`RED` prompt and parse. Work's `Reviews.Check`, `NoChecker` and the check card: root's answer to a check not
 given, and a role's review of a landing, use them. `HeavyPlaces`: slice 8's.
 
 ## The rename
@@ -121,7 +121,7 @@ A repository with a declaration and no doctrine is rewritten by the set-up: its 
   maker's (`Separation.Allows`, `Kernel/Actors.cs:121-124`). A declared check is answered by Delivery's job actor. A
   reader is minted as its own session, as a holder is (`Work/HolderRunner.cs:87`). The makers come through the hook that
   moves from `Answerers` to `DeliveryOptions` (`Host/Units.cs:71`). Makers unknown: no reader starts and the check is
-  root's, as `Answerers.cs:28` does today. Root's answer and a role's review keep Work's check at
+  root's, as `Reviews.cs` does today. Root's answer and a role's review keep Work's check at
   `Questions.AnswerAsync`.
 
 ## Size (a signal, not a gate)
@@ -130,7 +130,7 @@ Planned for the whole slice: Delivery about 70 out and 40 in, Kernel about 8 low
 lower, Doctrine about 25 higher. Measured after the form half, production / tests, before to after:
 
 - **Delivery** 1914 / 2031 to 1970 / 2164 (the old-form refusal, the set-up's rewrite and warning, the guards; the receipts are still there).
-- **Doctrine** 532 / 352 to 577 / 374. **Agents** 3193 / 2807 to 3188 / 2799. **Host** 1287 / 1096 to 1277 / 1096. **Lines** tests 2585 to 2589.
+- **Doctrine** 532 / 302 to 577 / 374. **Agents** 3193 / 2807 to 3188 / 2799. **Host** 1287 / 1096 to 1277 / 1096. **Lines** tests 2585 to 2589.
 - **Kernel** and **Work** unchanged.
 
 Measured after the bus half (CHECKSBUS1), against the ceilings the form half left: **Delivery** 2000 / 2277 (30 and 113 over: the receipts went, about 70 lines, but the request's
@@ -150,7 +150,8 @@ A review's question is keyed by the candidate and what is asked of it (`run/comm
 2. A reading is bound to the change: a clean replay keeps it, a changed patch is read again.
 3. The reader is the seat's agent, account, model and effort; a seat cast anew is read at the next ask.
 4. A check not given is root's: refused, timed out or vacant at once, broken after three retries; yes passes, no is a
-   red to Build.
+   red to Build. A no on a check is mapped to red once, in `Work.AnswerAsync`, whoever answers and through whichever channel (console, card or holder); Delivery
+   reads only a red as a send back, and a review the bus ends past its deadline stays `TimedOut` (only a check's bus end reads as broken).
 5. A kill while a check runs: after the reopen it is asked again; a reply written before the kill is read; an orphan
    the bus timed out is not root's.
 6. A reply from a maker's session is never a pass; makers unknown, no reader starts (Delivery); the makers are wired

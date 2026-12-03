@@ -23,8 +23,9 @@ The owner's rule: there is no owner or guest, only whether you have the permissi
 | `operate` | press the seat's rows and type the console's verbs (anything but reading rows) | Host `Verbs.cs:35`, `ViewService.cs:231`, the assistant's desk `Desk.cs:100` (the desk is reached only through the views' press, which asks for `operate`: its own check was the same one twice, and it keeps only a press with no caller) |
 | `configure` | press a setting: a machine's seat, a builder's mode, a rule's row | `SettingRows.cs:183,212,238` |
 | `grant` | write or remove a rule (bounded, below) | `Gate.cs:199` |
-| `answer` | answer a question that is not one's own to answer, and press its card | `Questions.cs:263`, `Work.cs:318`, `Intake.cs:108` |
-| `close` | close a quest with nothing landed, finish a line | `Work.cs:189`, `Line.cs:386` |
+| `answer` | answer a question that is not one's own to answer, and press its card | `Questions.cs` (once, for every channel), `Intake.cs:108` |
+| `close` | close a quest with nothing landed, finish a line (checked once, where the press enters: `Line.cs`) | `Line.cs` |
+| `interrupt` | say a word at a level that interrupts a turn; the turn it stops is recorded under that actor | `Lines.cs` (was root's alone) |
 | `plugin.switch` | switch a plugin on or off | Plugins (host verbs and rows) |
 | `plugin.accept` | add a plugin, accept or apply an update: grants its surface | Plugins |
 

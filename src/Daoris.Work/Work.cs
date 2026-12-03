@@ -187,7 +187,6 @@ public sealed class Work : IWork, IDisposable
 
     public async Task CloseAsync(QuestId quest, Closing closing, CancellationToken ct)
     {
-        if (closing is Closing.Unchanged unchanged && !policy.Holds(unchanged.By, Acts.Close)) throw WorkWords.NoPermission(Acts.Close);   // nothing landed closes by a Finish alone
         try { await Changed(() => ledger.CloseAsync(quest, closing, ct)); }
         catch (WorkRefusedException e) when (e.Reason.Key == WorkWords.RefusedClosed && Bus.Find(Part, quest.Value) is { End: null } && Closed(quest, closing)) { }   // closed so already, its request not ended: the retry ends it
         Replied(quest);   // a part's asker is told how it ended
@@ -307,8 +306,7 @@ public sealed class Work : IWork, IDisposable
 
     public Gate Access => policy;
 
-    /// <summary>A press on a question's row, from a caller holding `answer`: yes as pass, no as refused; a review's no is red, which sends the change back to its
-    /// builder, as its holder's NO does. An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
+    /// <summary>A press on a question's row, yes as pass, no as refused (made red where Work answers a check, from any channel). An "always" (offered only on a permission ask a rule may name) is a yes, then writes its rules, one a line of the card's field as
     /// the owner left it (the suggestions where it says none; five at most), each answered allow or by the role its
     /// verb names; an allow broader than any suggestion is said on the card, never refused.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
@@ -318,7 +316,7 @@ public sealed class Work : IWork, IDisposable
         try
         {
             var id = new QuestionId(row.Id["question/".Length..]);
-            if (press.By is not { } by || !policy.Holds(by, Acts.Answer, Casting.Normalize(QuestionOf(id.Value)?.Asked.Place))) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Answer));
+            if (press.By is not { } by) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Answer));   // the permission to answer is judged once, where the answer is made
             List<Rule> rules = [];
             if (always && QuestionOf(id.Value)?.Asked is { Suggestion: { } s } asked)
             {
@@ -332,7 +330,7 @@ public sealed class Work : IWork, IDisposable
                     .Select(pattern => new Rule(s.Role, Call.Run, pattern, place, null, role is null ? Effect.Allow : Effect.Ask, role, clock.Now, by.Id))];
             }
             if (rules.FirstOrDefault(r => !policy.Grants(by, r)) is not null) return WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant));   // before the answer stands, so a yes is never given half
-            var outcome = press.Verb != "no" ? Outcome.Pass : QuestionOf(id.Value)?.Asked.ActKind == Answerers.Check ? Outcome.Red : Outcome.Refused;
+            var outcome = press.Verb != "no" ? Outcome.Pass : Outcome.Refused;   // a no on a check is red where Work answers it, from any channel
             var broad = rules.Any(r => r.Effect == Effect.Allow && Policy.Broad(r.Pattern!));
             await AnswerAsync(id, outcome, press.Verb, by, null, broad ? "broad" : null, ct);
             foreach (var rule in rules) await Policy.Written(policy.SetAsync(rule, by, ct));   // only once the answer stands; one a part

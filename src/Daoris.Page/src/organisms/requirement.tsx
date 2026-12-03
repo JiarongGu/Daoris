@@ -9,8 +9,8 @@ import { RowActs } from "../molecules/row-acts.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
 import "./requirement.css";
 
-/// One requirement of a run, in the run's card and in the rail's Progress: its mark, what it is, who answered it (the gate or the agent), the tier that ran, when, and
-/// the acts its unit offers (a gate that runs now offers its stop). A row that says what it opens (a proof: the line that gave it) has its words as the link.
+/// One requirement of a run, in the run's card and in the rail's Progress: its mark, what it is, who answered it (the check or the agent), the tier that ran, when, and
+/// the acts its unit offers (a check that runs now offers its stop). A row that says what it opens (a proof: the line that gave it) has its words as the link.
 export function RequirementRow({ row }: { row: Row }) {
   const press = usePress();
   return (

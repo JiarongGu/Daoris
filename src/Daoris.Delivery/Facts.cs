@@ -26,7 +26,7 @@ public sealed record Submitted(Candidate Candidate, IReadOnlyList<string>? Paths
 public sealed record Requested(string Requirement, string Request, string Commit) : RunFact;
 /// <summary>The run goes back to Build: what the requirement found, for the builder; Question, where a decision's yes sent it (the request that carried it). Moved: a check red on a
 /// candidate whose own `daoris.json` declares that check otherwise, which runs as the line declares it all the same. The requirement `stopped` is the owner's stop of the run.</summary>
-public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false) : RunFact;
+public sealed record Red(string Requirement, string Findings, string Commit = "", string? Question = null, bool Moved = false, bool Review = false) : RunFact;
 /// <summary>Why code could not act at a step; written once per reason, so its time is when the wait began.</summary>
 public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<string> Paths) : RunFact;
 /// <summary>The first line commit seen with the candidate on the line; written once. Before is the line's tip before it landed (the one its merge was proved

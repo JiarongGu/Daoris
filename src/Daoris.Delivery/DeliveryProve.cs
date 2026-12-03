@@ -53,7 +53,7 @@ public sealed partial class Delivery
             {
                 lock (sync)
                     if (Standing(id, run.Candidate.Commit))
-                        Append(id, said.Outcome == Outcome.Red || said.Outcome == Outcome.Refused && said.Answerer == IReviews.Root ? new Red(said.Requirement, said.Findings ?? "", run.Candidate.Commit)
+                        Append(id, said.Outcome == Outcome.Red ? new Red(said.Requirement, said.Findings ?? "", run.Candidate.Commit, Review: Named(needs, said.Requirement).Review)
                             : new Stopped($"{said.Requirement} did not pass: {said.Outcome}", Said: DeliveryWords.Parted(DeliveryWords.StopHolder, ("requirement", DeliveryWords.Requirement(Named(needs, said.Requirement))), ("outcome", said.Outcome.Worded()))));
                 continue;
             }
@@ -77,7 +77,7 @@ public sealed partial class Delivery
         var requirement = need.Name;
         var declaration = Declaration.At(options.Locate(new RepoId(run.Taken.Repo)));
         if (declaration.Checks.FirstOrDefault(c => c.Name == requirement) is not { } check)
-            return await AskReviewAsync(id, run, requirement, requirement, "no answerer is ready", ct: ct);   // a review the policy makes this landing's: the role's holder, or the owner
+            return await AskReviewAsync(id, run, requirement, requirement, "no reviewer is ready", ct: ct);   // a review the policy makes this landing's: the role's holder, or the owner
         var mine = run.History.Where(h => h.Requirement == requirement && h.Check).ToList();
         if (Judgement.RetryAt(mine) is { } at)
         {
@@ -164,5 +164,5 @@ public sealed partial class Delivery
     }
 }
 
-/// <summary>What an answerer said: the outcome, its findings (a red's, or the words of a refusal) and the tier that ran where a model did.</summary>
+/// <summary>What a review or check answered: the outcome, its findings (a red's, or the words of a refusal) and the tier that ran where a model did.</summary>
 sealed record Result(Outcome Outcome, string? Findings, string? Tier, bool Moved = false);

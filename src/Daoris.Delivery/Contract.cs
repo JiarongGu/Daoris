@@ -31,7 +31,7 @@ public interface IDelivery
     /// <summary>Acts once at each open run where code is the waited party, or appends why it could not: the start's look. After it a run is acted on
     /// when something wakes it (a candidate, a holder's answer, a bus timer, a stop).</summary>
     Task LookAsync(CancellationToken ct);
-    /// <summary>The builder's `run_check`: a gate the line declares, by name, run in the run's copy with its declared command, ended at the timeout.</summary>
+    /// <summary>The builder's `run_check`: a check the line declares, by name, run in the run's copy with its declared command, ended at the timeout.</summary>
     Task<Ran> CheckAsync(RunId run, string name, TimeSpan timeout, CancellationToken ct);
     /// <summary>Kind `run` (09-rows.md).</summary>
     IRowSource Rows { get; }

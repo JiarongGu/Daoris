@@ -120,12 +120,15 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>The requirement of the red the owner's stop of a run writes.</summary>
     public const string OwnerStop = "stopped";
 
-    /// <summary>The owner's stop of a run: its candidate goes back to its builder as a red, what proves or lands it ends, and what it asked is withdrawn. The run
+    /// <summary>A press that stops a run, by whoever pressed it: its candidate goes back to its builder as a red naming who stopped it, what proves or lands it ends, and what it asked is withdrawn. The run
     /// waits on Build for the next candidate; only the line's own stop ends the run.</summary>
-    async Task SendBackAsync(string id, CancellationToken ct)
+    async Task SendBackAsync(string id, Actor by, CancellationToken ct)
     {
         if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })
-            Append(id, new Red(OwnerStop, "The owner stopped this run before it landed. Go on as the owner says next; whatever you commit is submitted again.", candidate.Commit));
+        {
+            var who = by.Kind == ActorKind.Owner ? "The owner" : by.Role ?? by.Id;   // worded by who pressed
+            Append(id, new Red(OwnerStop, $"{who} stopped this run before it landed. Go on as {who} says next; whatever you commit is submitted again.", candidate.Commit));
+        }
         lock (sync) { if (stops.TryGetValue(id, out var running)) running.Cancel(); }   // ends the check's process tree, or the reader
         await ActAsync(id, ct);   // takes what the run asked, owed now
     }
@@ -246,9 +249,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
         foreach (var request in Fold(id).Stale ?? []) options.Bus.End(request, Outcome.Refused, Withdrawn, options.Self, evidence: Withdrawn);
     }
 
-    /// <summary>The request as the bus holds it, except that the bus's own end (an orphan past its term) is a broken answer, never a timeout of the check.</summary>
+    /// <summary>The request as the bus holds it, except that the bus's own end of a check (an orphan past its term) is a broken answer, never a timeout of the check; a review's timeout stays one.</summary>
     RequestState? Lookup(string request) =>
-        options.Bus.Request(request) is { End: { Outcome: Outcome.TimedOut } end } held && options.Actors.Get(end.By)?.Role == "bus" ? held with { End = end with { Outcome = Outcome.Broken } } : options.Bus.Request(request);
+        options.Bus.Request(request) is { Asked.Kind: CheckKind, End: { Outcome: Outcome.TimedOut } end } held && options.Actors.Get(end.By)?.Role == "bus" ? held with { End = end with { Outcome = Outcome.Broken } } : options.Bus.Request(request);
 
     IReadOnlyList<string> Makers(string id) => options.Makers?.Invoke(new RunId(id)) ?? [];
 

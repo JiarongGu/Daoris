@@ -359,7 +359,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     // ---- words ----
 
-    public Task SayAsync(string words, string by, Level level, CancellationToken ct) => Keep(state => new Said(state.Words.Count + 1, words, level, by, null), ct);
+    public Task SayAsync(string words, string speaker, Actor by, Level level, CancellationToken ct) => Keep(state => new Said(state.Words.Count + 1, words, level, speaker, null), ct, by);
 
     static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));
@@ -377,7 +377,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
     public Task RewordAsync(int word, string words, CancellationToken ct) => WithGate(() => { Queued(State, word); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
 
     /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of the owner's at that level gets.</summary>
-    public Task SendNowAsync(int word, CancellationToken ct) => Keep(state => { Queued(state, word); return new Hastened(word); }, ct);
+    public Task SendNowAsync(int word, Actor by, CancellationToken ct) => Keep(state => { Queued(state, word); return new Hastened(word); }, ct, by);
 
     /// <summary>The owner's *Finish*: Daoris's words to wrap up, held for the end of a turn, which this never starts. A line whose builder said its ask needs no
     /// commit, idle with its copy unchanged, ends Done with nothing to land instead, decided and written in one hold of the gate.</summary>
@@ -433,7 +433,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
 
     /// <summary>A word kept (or raised to now) under the gate; then the decision says whether it goes now, waits for the turn's end or stops the turn,
     /// and a stopped turn's word goes on in the same conversation once its part has ended.</summary>
-    async Task Keep(Func<LineState, LineFact?> kept, CancellationToken ct)
+    async Task Keep(Func<LineState, LineFact?> kept, CancellationToken ct, Actor? by = null)
     {
         Part stopping;
         await gate.WaitAsync(ct);
@@ -444,7 +444,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
             if (State.TransientEnd is not null) owner.Wake(this);   // the word goes with the try its look makes: now, once the five are spent
             var decision = Decider.Decide(State, Trigger.WordKept);
             if (decision is not Decision.Interrupt || current is null) { await Guarded(() => ActAsync(decision)); return; }
-            stopping = Stop(current, Options.Actors.Owner);   // only root's word carries a level that interrupts
+            stopping = Stop(current, by ?? Options.Actors.Owner);   // the actor whose word carries the level that interrupts (a word of the line's own has none)
         }
         finally { gate.Release(); }
         await EndAsync(stopping);
@@ -761,8 +761,8 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                     {
                         case Taken taken: line = taken.Line; break;
                         case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
-                        case Red red:   // every send back to Build: a check's, a gate's on the merge result, a conflict's, a decision's yes
-                            var key = $"red:{seen}" + (red.Moved ? ":moved" : "");   // a gate the candidate moved: the line's declaration runs it all the same
+                        case Red red:   // every send back to Build: a check's on the merge result, a conflict's, a decision's yes
+                            var key = $"red:{seen}" + (red.Moved ? ":moved" : "") + (red.Review ? ":review" : "");   // a check the candidate moved: the line's declaration runs it all the same; a review's red is marked, so no name tells it
                             if (State.Words.Any(w => w.Key == key)) break;
                             var rest = red.Findings.Length > FindingsCap ? Spilled("red", red.Findings) : null;   // the builder is told the file, no row shows it
                             var moved = red.Moved ? StoryRows.CheckMoved : "";
@@ -771,6 +771,7 @@ internal sealed class Line(Lines owner, string id, RunId run, CopyLease copy, Fa
                             break;
                         case Landed landed:
                             if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!, landed.Before));
+                            Asks.End();   // the landing is seen: no ask of its builder waits on the slower calls the line makes under its lock
                             await LandedAsync();
                             break;
                         case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, stopped.Said); break;

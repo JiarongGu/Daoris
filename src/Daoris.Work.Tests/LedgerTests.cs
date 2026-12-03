@@ -60,20 +60,7 @@ public class LedgerTests
     }
 
     [Fact]
-    public async Task Nothing_landed_closes_a_quest_for_a_caller_holding_close_and_a_rule_is_what_gives_it()
-    {
-        using var s = new Scratch();
-        var (work, quest) = await Published(s);
-        await work.TakeAsync(quest, "a", Ct);
-        var by = work.Asker();
-        await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Unchanged(by), Ct));
-        await work.Access.SetAsync(new Daoris.Access.Rule("builder", Acts.Close, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), work.Actors.Owner, Ct);
-        await work.CloseAsync(quest, new Closing.Unchanged(by), Ct);
-        Assert.Equal(RowState.Done, (await Rows.Of(work, "quest", 1)).Values.Single().State);
-    }
-
-    [Fact]
-    public async Task A_close_by_an_agents_word_is_refused_and_a_landed_witness_is_done()
+    public async Task A_close_on_a_witness_that_did_not_land_is_refused_and_a_landed_witness_is_done()
     {
         using var s = new Scratch();
         var (work, quest) = await Published(s);
@@ -81,7 +68,6 @@ public class LedgerTests
 
         foreach (var word in new[] { Landing.NotLanded, Landing.Unknown })
             await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Done(new BoundWitness(quest, "main", "abc123", word)), Ct));
-        foreach (var by in new[] { work.Asker(), work.Asker() with { Id = work.Actors.Owner.Id } }) await Assert.ThrowsAsync<WorkRefusedException>(() => work.CloseAsync(quest, new Closing.Unchanged(by), Ct));   // nothing landed closes it by the owner's Finish alone
         Assert.Equal(("the thing", "build it", "Make the thing, 做好它"), work.QuestOf(quest));   // read from the ledger
         Assert.Equal(RowState.Working, (await Rows.Of(work, "quest", 1)).Values.Single().State);
 

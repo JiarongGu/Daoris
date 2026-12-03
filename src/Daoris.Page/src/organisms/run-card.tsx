@@ -12,7 +12,7 @@ import { RowView } from "./row-view.tsx";
 import "./run-card.css";
 
 /// A delivery run, inline where the story reached it: its head is Delivery's own words (which attempt it is, and the short commit it judges), where it stands and
-/// what it waits on, and how it is known; under it one line for each requirement (the gates, the reviews, the reader, the landing, what is the owner's). It is drawn
+/// what it waits on, and how it is known; under it one line for each requirement (the checks, the reviews, the reader, the landing, what is the owner's). It is drawn
 /// again in place as each requirement's line changes.
 export function RunCard({ row, press }: { row: Row; press: Press }) {
   return (

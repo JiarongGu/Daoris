@@ -43,15 +43,9 @@ sheet, never back here as a row.
 - **STOPTITLE1** (work, lines): a quest whose line the owner stopped stays `Off` and its title still blocks a new ask with the
   same words ("one title is one quest" holds for open quests only); stopping a line closes its quest with the stop's reason.
   Found at M1.5.
-- **READERWORDS1** (delivery): the reader is not told which gates already passed, so a reader that cannot run them in its
-  read-only copy answers with no verdict word (Broken, asked again after a minute). Its prompt names the gates and their
+- **READERWORDS1** (delivery): the reader is not told which checks already passed, so a reader that cannot run them in its
+  read-only copy answers with no verdict word (Broken, asked again after a minute). Its prompt names the checks and their
   outcomes and says not to run them. Found at M1.5.
-- **CHECKSBUS1** (delivery, work, kernel): the second half of D398 is not built. A check is not yet one bus request of kind `check` bound
-  to its tree or change, and Delivery keeps its `Asked`, `Answered`, `Response` and receipts (`answers`, `taken`, `TakeOwedAsync`), the hop
-  to the role's holder, and `IAnswerers.AnsweredAsync`/`TakeAsync`. To do per `docs/rebuild/26-checks.md`: `Requested`, the fold over the
-  bus's `Request` lookup, the withdrawal of a superseded candidate's open requests, the restart rule, separation where Delivery ends a
-  check request (the makers hook moves to `DeliveryOptions`), `IReviews` in place of `IAnswerers`, and Work ending and withdrawing the
-  request of a question it asked. Found at the checks slice.
 - **CHECKSLINES1** (lines, work): Lines, the panel and intake hear a question by `IWork.AnsweredAsync` and `TakeAnswerAsync` while Delivery
   will hear one by its request: two ways for one job until Lines moves onto the request. The next slice on the asking paths.
 - **CHECKSREWRITE1** (doctrine, delivery): `Declaration.Rewritten` in Doctrine and `Setup.Renamed` in Delivery rewrite the old `gates` and

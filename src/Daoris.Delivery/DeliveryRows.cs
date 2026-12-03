@@ -6,7 +6,7 @@ namespace Daoris.Delivery;
 
 /// <summary>The runs as rows (kind "run"): one per open run and one per run finished in the last day, judged from the run's facts and published through the
 /// kernel's <see cref="RowFeed"/>.</summary>
-internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, CancellationToken, Task> stop, IClock clock) : IRowSource
+internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, Actor, CancellationToken, Task> stop, IClock clock) : IRowSource
 {
     public const string RowKind = "run", RequirementKind = "requirement";
 
@@ -20,7 +20,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
     {
         if (feed.Find(press.RowId) is not { } row) return Refuse(DeliveryWords.RefusedRow, ("id", press.RowId));
         if (row.Acts.All(a => a.Verb != press.Verb)) return Refuse(DeliveryWords.RefusedVerb, ("verb", press.Verb));
-        await stop(press.RowId[..(press.RowId.IndexOf('/') is var cut and > 0 ? cut : press.RowId.Length)], ct);   // a requirement or an actor of the run sends the run back
+        await stop(press.RowId[..(press.RowId.IndexOf('/') is var cut and > 0 ? cut : press.RowId.Length)], press.By ?? Actor.Anonymous, ct);   // a requirement or an actor of the run sends the run back
         return new Answer(feed.Find(press.RowId) ?? throw new KeyNotFoundException(press.RowId), null);
     }
 
@@ -137,11 +137,8 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             // Who answered is worded by the one wording of an actor: a check is run by this unit's job, a reader is the agent that read (its session's, from the request's end), and a review says who answered it (root, or a role's holder).
             Text? detail = answerer.Length == 0 ? null : answerer == "holder" ? (open is null && reply is { } said ? new Text(new Words(DeliveryWords.EvidenceReview, null, new Dictionary<string, Words> { ["by"] = who(said.State.End!.By) }), null) : Text.Of(DeliveryWords.EvidenceHolder))
                 : answerer.StartsWith("check:", StringComparison.Ordinal) ? new Text(new Words(DeliveryWords.EvidenceCheck, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Job, "delivery") }), null)
-                : new Text(new Words(DeliveryWords.EvidenceAgent, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Agent, "reader", null, agent((open?.State ?? reply!.State))) }), null);
-            var title = name switch
-            {
-                "reader" => Text.Of(DeliveryWords.RequirementReader), "owner" => Text.Of(DeliveryWords.RequirementOwner), _ => Text.Written(name),
-            };
+                : new Text(new Words(DeliveryWords.EvidenceAgent, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Agent, answerer.StartsWith("role:", StringComparison.Ordinal) ? answerer["role:".Length..] : null, null, agent((open?.State ?? reply!.State))) }), null);
+            var title = need.Review ? Text.Of(DeliveryWords.RequirementReview, new Dictionary<string, string> { ["name"] = name }) : Text.Written(name);
             return new Row($"{runId}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? run.OpenAt : reply?.At, open?.Deadline, open is not null && answerer.StartsWith("check:", StringComparison.Ordinal) ? Stops : [],
                 new Evidence(how, reply?.At ?? run.CandidateAt, reply?.Tier), [], Shape.Requirement, run.Taken.Quest, Class: need.Review ? "review" : "check");
         }),

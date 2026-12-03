@@ -92,7 +92,7 @@ public class QuestionTests
         Assert.Equal([("work.tried.unset", "role.reader", "place.named ws/repo"), ("work.tried.unset", "role.supervisor", "place.named ws/repo"), ("work.tried.unset", "role.supervisor", "place.named ws"), ("work.tried.unset", "role.supervisor", "place.machine")], tried);   // a workspace never reads as a repository
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
         var again = s.Work();
-        var (same, review) = (await again.AskAsync(ToRole(what: "the same wait, said otherwise"), Ct), await again.AskAsync(ToRole() with { ActKind = Answerers.Check, Subject = "run-2" }, Ct));
+        var (same, review) = (await again.AskAsync(ToRole(what: "the same wait, said otherwise"), Ct), await again.AskAsync(ToRole() with { ActKind = Reviews.Check, Subject = "run-2" }, Ct));
         Assert.Equal((id, (Words?)null, Outcome.Red), (same, (await again.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{review.Value}", "no", null, null, again.Actors.Owner), Ct)).Refusal, (await again.Answer(review)).Outcome));   // the owner's no to a review sends the change back, as its holder's NO does
     }
 
@@ -104,7 +104,7 @@ public class QuestionTests
         using var s = new Scratch();
         Cast(s, Row("reader", "machine/other"));   // nobody holds the role here: the exit is the owner's
         var work = s.Work();
-        var id = await work.AskAsync(ToRole() with { ActKind = Answerers.Check, Subject = "run-2" }, Ct);
+        var id = await work.AskAsync(ToRole() with { ActKind = Reviews.Check, Subject = "run-2" }, Ct);
 
         if (console) await work.AnswerAsync(id, Outcome.Refused, "no", work.Actors.Owner, Ct);
         else Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press($"question/{id.Value}", "no", null, null, work.Actors.Owner), Ct)).Refusal);

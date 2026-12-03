@@ -136,10 +136,10 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 - **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
   is resumed with them at once. A red on a gate the candidate moved in its own `daoris.json` says that the line's declaration runs it, in the word and in
   the story (`lines.story.red.gate-moved`). Findings past their bound are cut, the whole in a file the word names and the builder's brief keeps; the story row
-  shows an ellipsis, never the file. A red is Delivery's `Red` fact, which every send back to Build writes (a check's or a reader's, a gate's
-  on the merge result, a landing conflict's, a decision's yes), so each is said once. The owner's stop of the run is such a red (`stopped`): the story says it in the catalogue's words
-  (`lines.story.red.stopped`), and what the builder commits next is submitted again. Only the line's own *Stop* ends the line, its reason the catalogue's
-  (`lines.stopped.owner`).
+  shows an ellipsis, never the file. A red is Delivery's `Red` fact, which every send back to Build writes (a check's or a review's, a check's
+  on the merge result, a landing conflict's, a decision's yes), so each is said once. A press that stops the run is such a red (`stopped`), whose findings name who pressed: the story says the run was stopped in the catalogue's words
+  (`lines.story.red.stopped`), and what the builder commits next is submitted again. A review's red is marked `:review` in its word's key, so the story names it a review by that mark and never by its name. Only the line's own *Stop* ends the line, its reason the catalogue's and by who pressed
+  (`lines.stopped.owner`, `lines.stopped.by`).
 - **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
   the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
   role's next agent, briefed; none → wait for the earliest reset (its timer), or for an account to change (Agents tells the lines of each change).

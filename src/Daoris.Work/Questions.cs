@@ -289,6 +289,7 @@ sealed class Questions
                 throw WorkWords.Refuse("the asker and the sessions that made the work do not answer this question", WorkWords.RefusedOwnWork);
         }
         if (!holds && q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
+        if (outcome == Outcome.Refused && q.Asked.ActKind == Reviews.Check) outcome = Outcome.Red;   // the one mapping of a no on a check, whoever answers and through whichever channel
         Settle(q, outcome, words, by, tier, Cite(q.Last), reason);   // the tier the answerer told: none from a press, and from an agent that told none, none (its card says so in words)
     }
 

@@ -45,7 +45,7 @@ function RailCard({ id, open }: { id: string; open: (id: string) => void }) {
   );
 }
 
-/// A row's detail over the cards: what it is and how it is known in full, and the rows under it (an agent's or a gate's output, in a well that follows its end). The focus
+/// A row's detail over the cards: what it is and how it is known in full, and the rows under it (an agent's or a check's output, in a well that follows its end). The focus
 /// is on Back when it opens, and Esc goes back (before it closes the sheet: one thing at a time) unless the palette or the shortcuts sheet is over it.
 function Detail({ id, back }: { id: string; back: () => void }) {
   const row = useRow(id);

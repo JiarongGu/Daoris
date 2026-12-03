@@ -9,7 +9,7 @@ internal static class DeliveryWords
     public const string WaitsBuilder = "delivery.waits.builder", WaitsRequirement = "delivery.waits.requirement", WaitsCode = "delivery.waits.code",
         WaitsLease = "delivery.waits.lease", WaitsLanding = "delivery.waits.landing", WaitsConflict = "delivery.waits.conflict", WaitsGit = "delivery.waits.git", WaitsFault = "delivery.waits.fault",
         WaitsPush = "delivery.waits.push", WaitsRoute = "delivery.waits.route", WaitsAbandoned = "delivery.waits.abandoned";
-    public const string RequirementReader = "delivery.requirement.reader", RequirementOwner = "delivery.requirement.owner",
+    public const string
         EvidenceCheck = "delivery.evidence.check", EvidenceAgent = "delivery.evidence.agent", EvidenceHolder = "delivery.evidence.holder", EvidenceReview = "delivery.evidence.review";
     public const string RunTitle = "delivery.run.title", RunCommit = "delivery.run.commit";
     public const string ProcessRunning = "delivery.process.running", ReaderReading = "delivery.reader.reading", ReaderTier = "delivery.reader.tier";
@@ -26,8 +26,8 @@ internal static class DeliveryWords
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
 
-    /// <summary>A requirement in words: the reader's and the owner's by their own words, any other review as a review by its name, a gate as a gate by its name.</summary>
-    public static Words Requirement(Need need) => need.Name switch { "reader" when need.Review => new(RequirementReader), "owner" when need.Review => new(RequirementOwner), _ => Say(need.Review ? RequirementReview : RequirementCheck, ("name", need.Name)) };
+    /// <summary>A requirement in words: a review as a review by its name, a check as a check by its name.</summary>
+    public static Words Requirement(Need need) => Say(need.Review ? RequirementReview : RequirementCheck, ("name", need.Name));
 
     /// <summary>Words whose parts are words themselves, said in the reader's language in their place.</summary>
     public static Words Parted(string key, params (string Name, Words Part)[] parts) => new(key, null, parts.ToDictionary(p => p.Name, p => p.Part));

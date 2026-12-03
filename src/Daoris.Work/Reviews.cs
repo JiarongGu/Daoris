@@ -10,10 +10,10 @@ namespace Daoris.Work;
 /// review a landing (the owner, or a role), judged at that place. Each question has one bus request, opened with it and ended with its answer (who answered, the tier), whose id the port returns; the
 /// request ended first withdraws the question. A review of a run whose makers (which Delivery names) are not known is the owner's, never any holder's. A run's questions are asked as the run's own actor
 /// (a job scoped to Delivery and the run, minted once per run in this process), each about one candidate and what is asked of it (its subject is `run/commit/requirement`, or `/land` for a decision).</summary>
-public sealed class Answerers(Work work, ISeats seats, IClock? clock = null) : IReviews
+public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IReviews
 {
     /// <summary>The act of landing a run's candidate on its line; the owner's card for it decides on the repository and the commit, as its evidence. A requirement
-    /// passed up (a reader's, a gate's) is a check of that commit: yes passes the check, no sends the change back to its builder.</summary>
+    /// passed up (a reader's, a declared check's) is a check of that commit: yes passes the check, no sends the change back to its builder.</summary>
     public const string Check = "change.check";
 
     readonly IClock time = clock ?? new SystemClock();

@@ -5,6 +5,8 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **The checks bus (2026-12-03, delivery, work, kernel; D398, `docs/rebuild/26-checks.md`):** every check is one bus request of kind `check` bound to its tree or change, `Requested` is the run's one record of it, `IReviews` replaces `IAnswerers` (the class is `Work.Reviews`) with Work opening and ending the request of a question, a check not given is root's at once, separation holds where a check ends, an open check is ended broken at the start, a superseded candidate's requests are withdrawn, and the receipts are gone. A no on a check is red, mapped once in `Work.AnswerAsync`; a review the bus times out stays timed out.
+
 - **The window's second slice: Sessions, Asks and the Studio (2026-12-01, views, page, host, agents, lines):** a line's panel shows
   its header, its delivery run with the checks and the reader of another family (state, findings, the tier that ran) and its story
   (texts over 2,000 characters cut in the row); the Asks composer sends an ask for a repository; the Studio adds an account that

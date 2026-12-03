@@ -427,20 +427,6 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_vacant_reader_seat_never_passes_the_reading_goes_to_root_and_the_run_waits()
-    {
-        using var rig = new Rig(Reader, files: Brief("PASS"));
-        await rig.SignIn("a");
-        var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
-
-        Assert.Empty(rig.Spy.Started);
-        Assert.Equal(["root"], rig.Reviews.Asked);
-        Assert.DoesNotContain(rig.Requests(run), r => r.State.End?.Outcome == Outcome.Pass);
-        Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(run).Step, rig.Delivery.Judge(run).On));
-    }
-
-    [Fact]
     public async Task A_reader_seat_cast_anew_is_read_at_the_next_ask()
     {
         using var rig = new Rig(Reader, reader: "stub-quiet", files: Brief("RED fix it"));
@@ -486,20 +472,6 @@ public class ProveTests
         Assert.Equal([Outcome.Refused, (Outcome?)null], rig.Requests(run, "owner").Select(r => r.State.End?.Outcome));   // the first's end stands as withdrawn; the second's is open
     }
 
-    [Fact]
-    public async Task A_reviews_reply_is_read_from_its_request_and_the_makers_are_handed_to_the_review_with_no_fact_of_the_answer_written()
-    {
-        using var rig = new Rig();
-        rig.Reviews.Owner = true;
-        rig.Reviews.Answer = new Said(Outcome.Pass, "fine");
-        var (run, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
-
-        Assert.Equal(Step.Done, rig.Delivery.Judge(run).Step);
-        Assert.Equal([typeof(Taken), typeof(Submitted), typeof(Requested), typeof(Landed), typeof(Returned)], rig.All(run).Select(f => f.GetType()));
-        Assert.Equal(rig.MakerIds, rig.Reviews.Makers);   // Work refuses an answer from them
-    }
-
     [Theory]
     [InlineData(Outcome.Pass)]   // yes passes the check
     [InlineData(Outcome.Red)]   // no is a red to Build (Work maps a no on a check once, from either channel)
@@ -507,10 +479,13 @@ public class ProveTests
     {
         var yes = said == Outcome.Pass;
         using var rig = new Rig(Reader, files: Brief("PASS"));   // nobody is seated: the check is not given
+        await rig.SignIn("a");
         var (run, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
         var (_, ifYes, ifNo, _) = Assert.Single(rig.Reviews.Words);
         Assert.NotEqual(ifYes, ifNo);
+        Assert.Empty(rig.Spy.Started);   // a signed-in agent is never started for a seat nobody holds
+        Assert.Equal(["root"], rig.Reviews.Asked);
 
         rig.Reviews.Give("root", new Said(said, yes ? null : "not good enough"));
         await rig.UntilFact(run, f => f is Returned or Red);

@@ -44,7 +44,7 @@ internal sealed class LineRows : IRowSource
         {
             switch (press.Verb)
             {
-                case "stop": await deeds.StopAsync(line, ct); break;
+                case "stop": await deeds.StopAsync(line, by, ct); break;
                 case "stop-turn": await deeds.StopTurnAsync(line, by, ct); break;
                 case "finish": await deeds.FinishAsync(line, by, ct); break;
                 case "go-on": await deeds.GoOnAsync(line, by, ct); break;
@@ -53,7 +53,7 @@ internal sealed class LineRows : IRowSource
                     await deeds.HandOverAsync(line, Payload("agent")!, by, ct);
                     break;
                 case "remove": await deeds.WithdrawAsync(line, WordOf(row.Id), ct); break;
-                case "send-now": await deeds.SendNowAsync(line, WordOf(row.Id), ct); break;
+                case "send-now": await deeds.SendNowAsync(line, WordOf(row.Id), by, ct); break;
                 default:   // say, say-now and edit carry the owner's words
                     if (Payload("words") is not { } words || string.IsNullOrWhiteSpace(words)) return Refuse($"lines.refused.{press.Verb}.words");
                     await (press.Verb == "edit" ? deeds.RewordAsync(line, WordOf(row.Id), words, ct) : deeds.SayAsync(line, words, press.Verb == "say-now" ? Level.Now : Level.Ordinary, by, ct));
@@ -264,12 +264,12 @@ internal sealed record LimitView(string Account, DateTimeOffset? At, string? Rea
 internal interface ILineDeeds
 {
     Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct);
-    Task StopAsync(string line, CancellationToken ct);
+    Task StopAsync(string line, Actor by, CancellationToken ct);
     Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct);
     Task GoOnAsync(string line, Actor by, CancellationToken ct);
     Task WithdrawAsync(string line, int word, CancellationToken ct);
     Task RewordAsync(string line, int word, string words, CancellationToken ct);
-    Task SendNowAsync(string line, int word, CancellationToken ct);
+    Task SendNowAsync(string line, int word, Actor by, CancellationToken ct);
     Task StopTurnAsync(string line, Actor by, CancellationToken ct);
     Task FinishAsync(string line, Actor by, CancellationToken ct);
     LimitView? Limit(string line, LineState state);

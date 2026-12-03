@@ -13,8 +13,6 @@
   "delivery.waits.route": { "en": "Landing through its route: {why}", "zh": "正经由路由并入：{why}" },
   "delivery.waits.abandoned": { "en": "The route abandoned the landing ({why}); it needs a decision", "zh": "路由放弃了这次并入（{why}），需要作出决定" },
   "delivery.waits.push": { "en": "Landed on the line but not yet pushed: {why}", "zh": "已并入主线，但推送未完成：{why}" },
-  "delivery.requirement.reader": { "en": "The change, read by the reader role", "zh": "由检查者角色阅读改动" },
-  "delivery.requirement.owner": { "en": "The owner's look", "zh": "所有者的确认" },
   "delivery.evidence.check": { "en": "Checked by {by} in a proof copy of its own, never the builder's", "zh": "由{by}在单独的验证副本中检查，而不是在构建者的副本中" },
   "delivery.evidence.agent": { "en": "Read by {by}", "zh": "由{by}检查" },
   "delivery.evidence.holder": { "en": "Answered by the role's holder", "zh": "由角色持有者回答" },

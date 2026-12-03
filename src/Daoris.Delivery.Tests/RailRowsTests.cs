@@ -35,31 +35,20 @@ public class RailRowsTests
         Assert.False(reader.Offers("stop"));
     }
 
-    [Fact]
-    public void A_requirement_is_said_a_review_by_its_attribute_and_never_by_its_name()
-    {
-        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-        var run = RunState.Of([(t, new Taken("r", "quest", "work", "main", "c1", "p")), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change")))], new Requests().Of);
-
-        var rows = DeliveryRows.Requirements("run-1", run, [new Need("reader"), new Need("second", Review: true)], _ => null, Who);
-
-        Assert.Equal(("reader", "delivery.requirement.review"), (rows[0].Title.Authored, rows[1].Title.Words!.Key));
-        Assert.Equal(("delivery.requirement.check", "delivery.requirement.review"), (DeliveryWords.Requirement(new Need("reader")).Key, DeliveryWords.Requirement(new Need("reader", Review: true)).Key));
-    }
-
     static Words Who(string? by) => new("who." + by);
 
     [Fact]
-    public void A_review_answered_by_root_or_a_holder_says_who_answered_and_never_the_role_s_holder_alone()
+    public void A_review_is_told_by_its_attribute_and_never_its_name_and_says_who_answered_and_never_the_role_s_holder_alone()
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var requests = new Requests();
         var answered = requests.End(requests.Ask("supervisor", "abc", "review"), Outcome.Pass, t.AddMinutes(3), by: "actor-9");
         var run = RunState.Of([(t, new Taken("r", "quest", "work", "main", "c1", "p")), (t.AddMinutes(1), new Submitted(new Candidate("abc", "tree", "change"))), (t.AddMinutes(2), answered)], requests.Of);
 
-        var row = Assert.Single(DeliveryRows.Requirements("run-1", run, [new Need("supervisor", Review: true)], _ => null, Who));
+        var rows = DeliveryRows.Requirements("run-1", run, [new Need("reader"), new Need("supervisor", Review: true)], _ => null, Who);
 
-        Assert.Equal(("delivery.evidence.review", "who.actor-9"), (row.Detail!.Words!.Key, row.Detail.Words.Parts!["by"].Key));
+        Assert.Equal(("reader", "delivery.requirement.review"), (rows[0].Title.Authored, rows[1].Title.Words!.Key));   // a check named reader is a check
+        Assert.Equal(("delivery.evidence.review", "who.actor-9"), (rows[1].Detail!.Words!.Key, rows[1].Detail!.Words!.Parts!["by"].Key));
     }
 
     [Fact]

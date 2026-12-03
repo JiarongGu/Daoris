@@ -157,21 +157,41 @@ public sealed partial class Bus
             chains[p.Subject] = prior.ContinueWith(_ => DeliverAsync(p), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
         }
 
-        /// <summary>Under the bus's gate: a parked subject's facts are delivered again, the one it parked at first.</summary>
+        /// <summary>Under the bus's gate: a parked subject's facts are delivered again, the one it parked at first, by one step on its chain. The park stands until that
+        /// step is reached, so a later fact still on its way to it is held behind the parked one and never delivered before it.</summary>
         public void Retry(string subject)
         {
-            if (!parked.Remove(subject, out var park) || stop.IsCancellationRequested) return;
-            foreach (var p in park.Held.Prepend(park.At)) Chain(p);
-            _ = Task.Run(() => bus.ParkedChanged?.Invoke());   // told outside the gate it is called under
+            if (!parked.ContainsKey(subject) || stop.IsCancellationRequested) return;
+            var prior = chains.GetValueOrDefault(subject) ?? Task.CompletedTask;
+            chains[subject] = prior.ContinueWith(_ => RetryAsync(subject), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
         }
 
-        async Task DeliverAsync(Pointer p)
+        async Task RetryAsync(string subject)
+        {
+            Park park;
+            lock (bus.gate)
+            {
+                if (stop.IsCancellationRequested || !parked.Remove(subject, out park!)) return;
+            }
+            _ = Task.Run(() => bus.ParkedChanged?.Invoke());   // told outside the gate it is called under
+            var queue = park.Held.Prepend(park.At).ToList();
+            for (var i = 0; i < queue.Count; i++)
+                if (!await HandleAsync(queue[i], queue[(i + 1)..])) return;   // parked again: what is left is held with it
+        }
+
+        Task DeliverAsync(Pointer p)
         {
             lock (bus.gate)
             {
-                if (stop.IsCancellationRequested) return;
-                if (parked.TryGetValue(p.Subject, out var park)) { park.Held.Add(p); return; }
+                if (stop.IsCancellationRequested) return Task.CompletedTask;
+                if (parked.TryGetValue(p.Subject, out var park)) { park.Held.Add(p); return Task.CompletedTask; }
             }
+            return HandleAsync(p, []);
+        }
+
+        /// <summary>One fact's delivery; false when its handler threw or overran and its subject is parked at it, <paramref name="rest"/> held behind it.</summary>
+        async Task<bool> HandleAsync(Pointer p, IReadOnlyList<Pointer> rest)
+        {
             using var run = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             var bound = bus.clock.UntilAsync(bus.clock.Now + HandlerBound, run.Token);
             Task handling;
@@ -181,35 +201,36 @@ public sealed partial class Bus
             {
                 run.Cancel();
                 _ = handling.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                Hold(p, $"overran its bound of {HandlerBound.TotalMinutes} minutes");
-                return;
+                Hold(p, $"overran its bound of {HandlerBound.TotalMinutes} minutes", rest);
+                return false;
             }
             run.Cancel();   // ends the bound's wait
             try { await handling; }
             catch (Exception e)
             {
-                Hold(p, e.ToString());
-                return;
+                Hold(p, e.ToString(), rest);
+                return false;
             }
             lock (bus.gate)
             {
                 parks.Remove(p.Subject);
                 pending.Remove(p.N);
                 var at = pending.Count > 0 ? pending.Min - 1 : highest;
-                if (at <= saved || stop.IsCancellationRequested) return;
+                if (at <= saved || stop.IsCancellationRequested) return true;
                 saved = at;
                 bus.cursors.Write(subscriber.Name, new Cursor(at));
             }
+            return true;
         }
 
         /// <summary>Parks the subject at the fact, sets its retry, then says so.</summary>
-        void Hold(Pointer p, string why)
+        void Hold(Pointer p, string why, IReadOnlyList<Pointer> rest)
         {
             int times;
             lock (bus.gate)
             {
                 if (stop.IsCancellationRequested) return;
-                parked[p.Subject] = new Park(p, [], bus.clock.Now, why);
+                parked[p.Subject] = new Park(p, [.. rest], bus.clock.Now, why);
                 times = parks[p.Subject] = parks.GetValueOrDefault(p.Subject) + 1;
             }
             var retry = "";
