@@ -260,4 +260,12 @@ public class ViewServiceTests
         // A Latin value is spaced from Chinese, a Chinese one joins it, as the page draws them.
         Assert.Equal("担任 QA 的智能体（x）", lexicon.Say(Text.Of("actor.holder", new Dictionary<string, string> { ["role"] = "QA", ["agent"] = "x" }), "zh-Hans"));
     }
+
+    [Fact]
+    public void An_agents_id_in_words_is_said_by_its_display_name_as_the_page_says_it_and_an_agent_with_no_entry_stands_as_it_is()
+    {
+        var lexicon = new Lexicon(new() { ["lines.part.name"] = new() { ["en"] = "{agent} · start {part}" }, ["agents.provider.claude-code"] = new() { ["en"] = "Claude Code" } });
+        Assert.Equal("Claude Code · start 1", lexicon.Say(Text.Of("lines.part.name", new Dictionary<string, string> { ["agent"] = "claude-code", ["part"] = "1" }), "en"));
+        Assert.Equal("stub · start 2", lexicon.Say(Text.Of("lines.part.name", new Dictionary<string, string> { ["agent"] = "stub", ["part"] = "2" }), "en"));
+    }
 }

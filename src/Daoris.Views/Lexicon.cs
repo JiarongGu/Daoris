@@ -12,7 +12,7 @@ public sealed partial class Lexicon
     readonly Dictionary<string, Dictionary<string, string>> words;
     readonly ConcurrentDictionary<(string Id, string Lang), (long Version, string Text)> searched = new();
 
-    Lexicon(Dictionary<string, Dictionary<string, string>> words) => this.words = words;
+    internal Lexicon(Dictionary<string, Dictionary<string, string>> words) => this.words = words;
 
     /// <summary>The catalogues embedded in `assemblies`, read once: a key a later assembly repeats takes its words.</summary>
     public static Lexicon Of(IEnumerable<Assembly> assemblies)
