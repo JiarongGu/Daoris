@@ -154,6 +154,23 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_reader_waiting_for_the_machine_says_why_on_its_requirement_row_with_its_bound()
+    {
+        using var rig = new Rig(Reader, reader: "stub", files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
+        await rig.SignIn("a");
+        var (session, _) = await Submitted(rig);
+        var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // a session of Daoris's is held, so the measure is read
+        rig.Machine.Memory = 1;
+        var looking = rig.Delivery.LookAsync(Bound);
+        var waiting = await rig.RowWhere(r => r.Id == $"{session.Value}/reader" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
+        Assert.Equal((RowState.Waiting, rig.Clock.Now + TimeSpan.FromMinutes(1)), (waiting.State, waiting.Deadline));   // its own minute, from its ask
+
+        await other.DisposeAsync();
+        await looking;
+        Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
+    }
+
+    [Fact]
     public async Task A_declared_check_is_one_check_request_bound_to_the_tree_it_judged_and_ended_by_the_units_own_job()
     {
         using var rig = new Rig(Gates(), files: Files);

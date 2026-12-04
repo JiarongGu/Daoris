@@ -17,7 +17,7 @@ public sealed partial class Delivery
     {
         var main = options.Locate(new RepoId(landing.Land.Repo));
         var prompt = Prompt(Candidates.Patch(main, landing.Land.Line, landing.Candidate!.Commit, MaxPatch), Candidates.Brief(main, landing.Land.Line, MaxBrief));
-        var answer = await options.Inquirer!.InquireAsync(new InquiryAsk(seat.Agent, seat.Account == "any" ? null : seat.Account, seat.Model, seat.Effort, copyPath, prompt, limit, $"{id}:{seat.Role}", landing.Land.Repo, seat.Role), _ => Task.CompletedTask, ct);
+        var answer = await options.Inquirer!.InquireAsync(new InquiryAsk(seat.Agent, seat.Account == "any" ? null : seat.Account, seat.Model, seat.Effort, copyPath, prompt, limit, ReaderSession(id, seat.Role), landing.Land.Repo, seat.Role), _ => Task.CompletedTask, ct);
         return answer.Outcome == Outcome.Pass ? Parse(answer.LastMessage.Trim(), answer.Tier) : new Result(answer.Outcome, answer.Raw, answer.Tier);
     }
 

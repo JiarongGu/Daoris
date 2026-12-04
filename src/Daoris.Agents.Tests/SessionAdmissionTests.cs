@@ -68,10 +68,6 @@ public class SessionAdmissionTests
         await h.SignedIn(TestAgents.Stub, "a");
         Dictionary<string, List<Cost>>? Learned() => new FileStore(h.Dir.Sub("costs")).Read<Dictionary<string, List<Cost>>>("costs");
 
-        var (failed, failedFacts) = await h.Start(Asked(h.Request("stub:refuse"), role: "failed"));
-        await failedFacts.Until(f => f is Ended);
-        Assert.Null(Learned());   // an agent that failed took what a failure takes
-
         var (cancelled, cancelledFacts) = await h.Start(Asked(h.Request("hi"), role: "cancelled"));
         await cancelledFacts.ThroughTurn();
         await cancelled.CancelAsync();   // a session's normal end is a cancel (landing, stop): it teaches its memory
@@ -81,6 +77,10 @@ public class SessionAdmissionTests
         await doneFacts.ThroughTurn();
         await done.FinishAsync();
         Assert.Equal(["repo|session|cancelled/stub", "repo|session|done/stub"], Learned()!.Keys.Order());
+
+        var (_, failedFacts) = await h.Start(Asked(h.Request("stub:refuse"), role: "failed"));   // last: a failed end puts its account in its back-off, which the next start would wait out
+        await failedFacts.ThroughEnd();
+        Assert.Equal(["repo|session|cancelled/stub", "repo|session|done/stub"], Learned()!.Keys.Order());   // an agent that failed took what a failure takes
     }
 
     [Fact]
@@ -96,6 +96,18 @@ public class SessionAdmissionTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => h.Start(Asked(h.Request("hi", model: "no-such-model"), "s3")));   // refused before the wait
         Assert.Null(h.Scheduler!.Wait(Ask.Session, "s3"));
+    }
+
+    [Fact]
+    public async Task An_idle_session_whose_agent_exits_ends_its_run_and_gives_its_place_back_when_the_exit_is_seen()
+    {
+        using var h = new Harness(machine: new TestMachine { Memory = 1 });
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (_, facts) = await h.Start(Asked(h.Request("stub:gone")));   // nothing held: admitted whatever the reading
+        var next = h.Scheduler!.TakeAsync(Check() with { Holder = "next" }, CancellationToken.None);   // a session is held while it lives: the next waits on the reading
+        Assert.IsType<TurnEnded>((await facts.ThroughTurn()).Last());   // its turn ended, then its agent exited
+        Assert.IsType<Ended>((await facts.ThroughEnd()).Last());   // seen at once: no say, no cancel
+        await using var given = await next.WaitAsync(Harness.Guard);
     }
 
     [Fact]

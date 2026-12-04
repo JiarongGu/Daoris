@@ -124,14 +124,16 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     /// <summary>One wait is one row: the holder's (Waiting), a vacant one's (NeedsYou, its deadline the vacancy's end, no act), root's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended. Under it stand, while nobody can answer it, each holder tried and why (its detail ends naming them), what was put to the holder (a well under its
-    /// caption), what the asker asked to run (a well under its caption, where the question carries it) and the bus's requests it opened; a wait at a holder is its open request's to say.
+    /// caption), what the asker asked to run (a well under its caption, where the question carries it) and the bus's requests it opened; a wait at a holder is its open request's to say, except while the holder's session waits for the machine (<paramref name="machine"/>, by the question's id): the
+    /// card then says why, until when.
     /// A question that names an act kind is said in the policy's words: the kind as its title (a landing's decision a title of its own) and, as its detail, what yes and no do (a
     /// landing's, a decision's, a review's, a publishing's, else the places a permission ask names); its <see cref="Question.What"/> and the asker's English (what yes and no do, where to look, how it is known) are its holder's prompt's,
     /// never a row's. An agent's ask to a role (<paramref name="talk"/> says its asker is a line's agent) is agents' talk: one folded line, the asker, who answered and the
     /// outcome, opening to what was put to the holder, its requests and the answer, whose words stand there once, and only where they are an agent's or a plugin's own;
     /// one nobody could answer is root's card.</summary>
     public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk,
-        Func<string?, IReadOnlyList<string>>? reviewers = null, Func<string?, bool>? sessionOpen = null, Func<Question, IReadOnlySet<string>>? effective = null) =>
+        Func<string?, IReadOnlyList<string>>? reviewers = null, Func<string?, bool>? sessionOpen = null, Func<Question, IReadOnlySet<string>>? effective = null,
+        Func<string, (Words Why, DateTimeOffset Until)?>? machine = null) =>
         questions.SelectMany(q =>
         {
             var a = q.Asked;
@@ -160,7 +162,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
                 : q.Withdrawn ? RowState.Off : q.Held == "role" ? RowState.Waiting : RowState.NeedsYou;   // a vacant one stands on Home and the strip with whom it waits for and until when, as its exit will
             var open = q is { Answer: null, Withdrawn: false };
-            var waits = !open || q.Held == "role" ? null : q.Held == "vacant" ? new Text(new Words(WorkWords.WaitsVacant, null, Said(("role", Wording.Role(a.Role ?? ""))), q.VacantUntil is { } wait ? new Dictionary<string, DateTimeOffset> { ["until"] = wait } : null), null)
+            var machined = open && q.Held == "role" ? machine?.Invoke(q.Id) : null;   // its holder's session not yet admitted: why, and until when it may wait
+            var waits = machined is { } m ? new Text(m.Why, null) : !open || q.Held == "role" ? null : q.Held == "vacant" ? new Text(new Words(WorkWords.WaitsVacant, null, Said(("role", Wording.Role(a.Role ?? ""))), q.VacantUntil is { } wait ? new Dictionary<string, DateTimeOffset> { ["until"] = wait } : null), null)
                 : Text.Of(WorkWords.WaitsRoot);
             var rows = new List<Row>();
             Row Well(string id, string kind, string text, Text caption) => new(id, kind, q.Version, Text.Written(text), caption, RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject);
@@ -187,7 +190,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : a is { ActKind: IReviews.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
             var answers = open && q.Held is "root" or "exit" ? Answers(a, granted) : [];
-            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, open && q.Held == "vacant" ? q.VacantUntil : a.Deadline, answers,
+            var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, machined?.Until ?? (open && q.Held == "vacant" ? q.VacantUntil : a.Deadline), answers,
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject,
                 Form: a.Suggestion is { Act: null, Beneath: null } s && answers.FirstOrDefault(x => x.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)) is { } send ? PatternForm(send, s.Patterns) : null);   // every grant reads the field, a rule a line; the first always is its send
             return rows.Prepend(card);

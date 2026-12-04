@@ -161,7 +161,7 @@ sealed class Rig : IDisposable
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-quiet"),
             Zone = TimeZoneInfo.Utc,
-            OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), QuietPoll = TimeSpan.FromMilliseconds(20),
+            OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), QuietPoll = TimeSpan.FromMilliseconds(20), Scheduler = Scheduler,
         });
         Spy = new SpyAgents(fleet);
         Actors = new Actors(Scratch.Sub("actors"), Clock);
@@ -373,6 +373,7 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public List<StartRequest> Started { get; } = [];
     public IReadOnlyList<AgentInfo> Known => inner.Known;
     public Task<Run> StartAsync(StartRequest request, CancellationToken ct) { Started.Add(request); return inner.StartAsync(request, ct); }
+    public Task<Place?> AdmitAsync(StartRequest request, CancellationToken ct) => inner.AdmitAsync(request, ct);
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => inner.SignInAsync(account, ct, phase);
 }

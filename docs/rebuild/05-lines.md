@@ -152,7 +152,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 - **Restart.** At start, each open line whose part's process is gone is read from its facts: the part ends as lost, the copy (its lease died
   with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
   conversation resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent
-  refuses (lost, gone, not resumable) goes on as a briefed part on the same account, told what the lost one was told; only a conversation
+  refuses (lost, gone, not resumable) goes on as a briefed part on a ready account (only root's pick is pinned: a fresh conversation needs no particular one), told what the lost one was told; only a conversation
   held elsewhere waits for the person. A line whose start died before its first part gets its builder then.
 - **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
   reason; its timer tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `builder` supervisor is asked

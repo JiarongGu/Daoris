@@ -226,7 +226,9 @@ sealed class World : IDisposable
     /// <summary>Every unit over the same folders: what the process starting again is.</summary>
     void Open()
     {
-        Scheduler = new Scheduler(Machine, Clock);
+        var makers = new MakerLimits(Accounts);   // as the host wires them: a start waits while every account that could run it is at its limit
+        var scheduler = Scheduler = new Scheduler(Machine, Clock, null, makers);
+        makers.Moved += () => _ = Task.Run(scheduler.Look);
         Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
@@ -234,6 +236,7 @@ sealed class World : IDisposable
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-quiet"),
             Zone = TimeZoneInfo.Utc,
             OpenTimeout = TimeSpan.FromSeconds(60),
+            Scheduler = Scheduler,
         });
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing root's).

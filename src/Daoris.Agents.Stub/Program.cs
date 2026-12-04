@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 // until one is set), and `stub:mode <id>` on a line of a prompt reports another first (it asks as before). A prompt holding `stub:<cue>`
 // makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line (`stub:echo` says the whole prompt), build (`stub:build <file> <text>`
 // on a line: writes the file in its working directory and commits it on the current branch), start a
-// child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), or wait for a cancel. Named as
+// child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), wait for a cancel, or end its turn and exit once it has answered (`gone`). Named as
 // Claude's program it answers Claude's usage read with `claude-usage.json`.
 Console.OutputEncoding = new UTF8Encoding(false);
 Console.InputEncoding = new UTF8Encoding(false);
@@ -116,6 +116,7 @@ static class Acp
                 }
                 var result = Handle(method, p);
                 if (id is not null && result is not null) Send(new JsonObject { ["id"] = id.DeepClone(), ["result"] = result });
+                if (gone) return 0;   // between turns: its answer was sent first
             }
             catch (Refusal r)
             {
@@ -230,6 +231,7 @@ static class Acp
         if (text.Contains("stub:signout")) throw new Refusal(-32000, "authentication required");
         if (text.Contains("stub:refuse")) return Stop("refusal");
         if (text.Contains("stub:quiet")) return Stop("end_turn");   // a turn that says nothing
+        if (text.Contains("stub:gone")) { gone = true; return Stop("end_turn"); }
         if (text.Contains("stub:limit")) { Update("agent_message_chunk", "You've hit your session limit · resets 7am (UTC)"); return Stop("end_turn"); }
         if (text.Contains("stub:allowkeys"))
         {
@@ -440,4 +442,6 @@ static class Acp
 
     sealed class Refusal(int code, string message) : Exception(message) { public int Code { get; } = code; }
     sealed class Exit(int code) : Exception { public int Code { get; } = code; }
+
+    static bool gone;
 }

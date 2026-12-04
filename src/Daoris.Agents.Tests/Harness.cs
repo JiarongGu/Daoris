@@ -65,7 +65,7 @@ sealed class Harness : IDisposable
 
     public async Task<(Run Run, FactReader Facts)> Start(StartRequest request)
     {
-        var run = await Fleet.StartAsync(request, CancellationToken.None);
+        var run = await Fleet.StartAsync(request, CancellationToken.None).WaitAsync(Guard);   // a start that waits for good fails the test instead of hanging it
         lock (runs) runs.Add(run);
         return (run, new FactReader(run));
     }

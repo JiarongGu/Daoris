@@ -233,19 +233,20 @@ Landing (b) is built as section 6 says; where it departs:
   `session` of its repository with the turn minutes as its patience (`Line.OpenPartAsync`); readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`), their deadline their patience, so a
   wait past it is the inquiry's own "did not start in time". `AgentFleetOptions.Scheduler` is null in a fleet nobody gave one (a test's), and then every start is at once.
 - **The place is held until the run ends** (`RunCore.End`: a cancel, a finish or a failure, a `finally` of each), and given back where the open fails. A session teaches its memory at a cancel or a finish
-  (its normal end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. An idle process that exits is seen at the next say or cancel, not at once (not built).
+  (its normal end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. An agent that exits between turns ends its run when the door sees the exit (`AcpDoor`), so its place goes back then, not at the next say or cancel.
   Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held, so a builder held for its line's life neither disables rule 3 for a landing's check nor
   puts a repository's idle builders ahead of its checks. A cost key names the role and the agent (`repo|session|role/agent`).
 - **Admission waits outside the line's gate.** `IAgents.AdmitAsync` gives the place before the start (`StartRequest.Admitted`); the line releases its gate for the wait and takes it back, and a stop, a hand-over
   or a finish cancels the wait. A start is refused for what it will be refused for (an unknown agent, a model, a resume under another account, an account off) before it waits. Looks of one line coalesce
-  (one runs, one more is asked for); that is not covered by a test.
+  (one runs, one more is asked for); that is not covered by a test: holding one look open needs a gate inside its first, synchronous read, and the line's own wakes would race the count.
 - **Readers and holders:** their patience is their own span (past it, admitted squeezed), their run's deadline starts at the grant, and where none of their agent's accounts is open they are refused at once.
-  A holder's key is its repository; a reader's session key is `landing:role`. The reader's and the holder's wait is not yet drawn on their requirement and question rows (not built).
-- **The maker rule applies to a pick and to no pin of Lines' own:** a resume goes on in its conversation's account and never waits for a maker. A transient or reopened briefed part pins only the owner's pick;
-  a part briefed again after a refused resume still pins its last account (its documented "same account"), which then waits for that account's reset.
+  A holder asks under its question's id (its repository the one its place names), a reader under `landing:role`, and each wait is drawn on its own row from `Scheduler.Wait` under that key, with its
+  deadline: a reader's on its requirement row (Delivery), a holder's on its question row (Work, `WorkOptions.Scheduler`).
+- **The maker rule applies to a pick and to no pin of Lines' own:** a resume goes on in its conversation's account and never waits for a maker. A transient, reopened or retried briefed part (one briefed again after a refused resume) pins
+  only the owner's pick: a fresh conversation needs no particular account, so it starts on a ready account of its agent, waiting for the first to open.
 - **The makers' port reads a snapshot** (`MakerLimits`, taken again at each change of an account, `Moved` raised only where a limit state moved); a failed read says no limit is known.
 - **The session prior is an estimate, not a measure: 1 GB and 1 processor.** A real agent's weight needs a signed-in account and spends the owner's model usage, which a worktree has not and a test
-  must not; the stub agent is not an agent's weight. The key learns its own cost at its first run that ends `Done`, and the prior is read until then.
+  must not; the stub agent is not an agent's weight. The key learns its own memory at its first run that ends by a cancel or a finish (its processors stay at the prior), and the prior is read until then.
 - **The makers' port is `IMakers.LimitedUntil(maker, account)`**, `MakerLimits` over `Accounts.Of` in Agents, wired by the host, and the host looks again at each `Accounts.Changed`. It says
   when the first account that could run the work is believed open, null while one is Ready or NearLimit or where no limit is known (the start then fails as it does today). Where the work is
   pinned to an account (a resume's, a cast's) that account alone is judged: before, a pinned limited account was started into its limit. A maker wait is never squeezed: its bound is the reset, and

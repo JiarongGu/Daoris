@@ -171,8 +171,23 @@ public class MovesTests
         await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
     }
 
+    /// <summary>Until the line's next part waits for the scheduler: why, and until when.</summary>
+    static async Task<(Words Why, DateTimeOffset Until)> Admitting(World world, SessionId line)
+    {
+        var changed = new SemaphoreSlim(0);   // never disposed: a change told as the wait ends must find it
+        void Told() => changed.Release();
+        world.Scheduler.Changed += Told;
+        try
+        {
+            (Words Why, DateTimeOffset Until)? wait;
+            while ((wait = world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value)) is null) await changed.WaitAsync(Bound);
+            return wait.Value;
+        }
+        finally { world.Scheduler.Changed -= Told; }
+    }
+
     [Fact]
-    public async Task A_resume_the_agent_refuses_goes_on_as_a_briefed_new_part_on_the_same_account_with_the_words_it_could_not_take()
+    public async Task A_resume_the_agent_refuses_goes_on_as_a_briefed_new_part_on_a_ready_account_with_the_words_it_could_not_take()
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");
@@ -181,12 +196,16 @@ public class MovesTests
         File.Delete(Path.Combine(world.StubHome, "conversations", first.Conversation));   // a conversation the agent no longer has: its resume is refused
         world.Reopen();
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");   // the briefed part is told the session's brief too, which holds the turn until this exists
+        var wait = await Admitting(world, line);   // the refused resume put the one account in its back-off: the briefed part waits until it is ready again
+        Assert.Equal(MachineWords.WaitsMaker, wait.Why.Key);
+        world.Clock.Now = wait.Until;
+        world.Scheduler.Look();
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "a turn after the refused resume");
 
         var facts = world.Facts(line);
         var parts = facts.OfType<PartOpened>().ToList();
         Assert.Equal(["start", "restart", "retry"], parts.Select(p => p.Why));
-        Assert.Single(parts.Select(p => p.AccountId).Distinct());
+        Assert.Single(parts.Select(p => p.AccountId).Distinct());   // the same account, ready again
         Assert.NotEqual(first.Conversation, parts[2].Conversation);
         Assert.DoesNotContain(facts.OfType<Waits>(), w => w.Why.StartsWith("fault", StringComparison.Ordinal));
         // The briefed part's first turn. A nudge may end a second turn before the facts are read; any turn beyond the first is a nudge's.
@@ -195,6 +214,25 @@ public class MovesTests
         var told = ends[0].Last;
         Assert.Contains("not your memory", told);
         Assert.Contains("remember the second file", told);
+    }
+
+    [Fact]
+    public async Task A_stopped_turn_whose_conversation_is_gone_reopens_briefed_on_a_ready_account_while_its_own_is_limited()
+    {
+        using var world = new World(second: true);
+        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new WindowUse("five_hour", 0.5, null)]));   // a has the room: the line starts there
+        var line = await world.Start("Add w", "stub:hold");
+        var first = world.Facts(line).OfType<PartOpened>().Single();
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "stop-turn", null), Bound)).Refusal);
+        File.Delete(Path.Combine(world.StubHome, "conversations", first.Conversation));   // its resume is refused
+        world.Accounts.Record(world.A, new Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
+        File.WriteAllText(Path.Combine(world.Scratch.Sub("stub-home-b"), "release"), "");   // the briefed part is told the session's brief too, which holds the turn until this exists
+        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "a turn after the refused resume");
+
+        var parts = world.Facts(line).OfType<PartOpened>().ToList();
+        Assert.Equal(["start", "now", "retry"], parts.Select(p => p.Why));
+        Assert.Equal((world.A.Value, world.A.Value, world.B!.Value), (parts[0].AccountId, parts[1].AccountId, parts[2].AccountId));   // the resume on its own account, the briefed part where one is ready
     }
 
     [Fact]

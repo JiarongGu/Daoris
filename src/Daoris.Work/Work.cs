@@ -46,7 +46,10 @@ public sealed class Work : IWork, IDisposable
         questions = new Questions(options.Home, clock, actors, Bus, self, policy);
         questions.Reconcile();   // an answer a kill cut off from its request's end is ended now
         panel = new Panel(this, questions.Casting, clock);
-        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers, id => OpenSession(id) is not null, Effective), PressQuestion);
+        scheduler = options.Scheduler;
+        questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, Reviewers, id => OpenSession(id) is not null, Effective,
+            id => scheduler?.Wait(Ask.Session, id)), PressQuestion);
+        if (scheduler is not null) scheduler.Changed += questionRows.Refresh;   // a holder's place granted or its reason moved: its question's row says so
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, options.Machine);
@@ -62,7 +65,13 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The settings read again (a new account is a new pick of the machine's casting form).</summary>
     public void RefreshSettings() => settings.Refresh();
 
-    public void Dispose() => subscription.Dispose();
+    public void Dispose()
+    {
+        subscription.Dispose();
+        if (scheduler is not null) scheduler.Changed -= questionRows.Refresh;
+    }
+
+    readonly Scheduler? scheduler;
 
     /// <summary>The questions and the holders they stand at are one fold, so they are read together; each subject's earlier questions are counted once here, an
     /// ask's row counts its own, and a count that moved is told (<see cref="EarlierChanged"/>), after the rows.</summary>

@@ -198,8 +198,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>What a stop, a hand-over or a finish ends: the start that waits for the scheduler (the machine's room, a maker's reset).</summary>
     CancellationTokenSource? admitting;
     int looks;
-    /// <summary>How many looks have run: a burst of account changes is one more, not one each.</summary>
-    internal int Looked;
 
     /// <summary>Waits for the scheduler's place for a start outside the gate (the caller holds it, and gets it back): a stop, a hand-over, a word or the landing's watch is heard meanwhile.
     /// A place whose line was stopped or ended while it waited is given back, and the start is cancelled.</summary>
@@ -655,8 +653,8 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     static bool HeldElsewhere(string? raw) =>
         raw is not null && new[] { "thread_active_writer", "active writer", "elsewhere", "in use" }.Any(w => raw.Contains(w, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The conversation a part was resumed in is gone: the next part opens on the same account briefed, and is told what the lost
-    /// one was told (the held words it could not take).</summary>
+    /// <summary>The conversation a part was resumed in is gone: the next part opens briefed, and is told what the lost one was told (the held words it could not take). A fresh
+    /// conversation needs no particular account: it pins only root's pick, as the other briefed paths do, and otherwise starts on a ready account of the agent, waiting for the first to open.</summary>
     Task RetryBriefedAsync(Part lost) => WithGate(async () =>
     {
         var state = State;
@@ -665,7 +663,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         if (told.StartsWith(RestartWords, StringComparison.Ordinal) || told.StartsWith(ResetWords, StringComparison.Ordinal) || told.StartsWith(GoOnStart, StringComparison.Ordinal))
             told = told.Contains("\n\n", StringComparison.Ordinal) ? told[(told.IndexOf("\n\n", StringComparison.Ordinal) + 2)..] : "";   // Daoris's own opening words are not the line's
         var prompt = BriefedPrompt(state) + (told.Length == 0 ? "" : "\n\nWhat the part before you was told and could not take:\n" + told);
-        try { await OpenPartAsync("retry", prompt, null, new AccountId(state.Parts.Last().AccountId), Life); }
+        try { await OpenPartAsync("retry", prompt, null, Options.Accounts.PickedFor(Session), Life); }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     });
 
@@ -995,7 +993,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         do
         {
             Volatile.Write(ref looks, 1);
-            Interlocked.Increment(ref Looked);
             await LookOnceAsync(ct);
         } while (Interlocked.CompareExchange(ref looks, 0, 1) == 2);
     }

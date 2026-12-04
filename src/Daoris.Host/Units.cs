@@ -68,6 +68,7 @@ sealed class Units : IDisposable
             PlaceOf = repo => $"machine/{repo.Value}",   // a repository's place, where its set-up casts its roles and the gate decides its parts
             Machine = ([Desk.Role], Offers),   // the assistant is cast at the machine, by the Settings form
             Start = (session, repo) => Lines!.StartPart(session, repo),   // outside the bus's handler (a start may take minutes), for the host's life; a start that fails is tried again, or the session given up
+            Scheduler = machine,   // a holder waiting for the machine says so on its question's row
         });
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         var seats = new Seats(Work);

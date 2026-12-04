@@ -36,13 +36,20 @@ public sealed partial class Delivery
         finally { lock (askedPlaces) askedPlaces.Remove(holder); }
     }
 
-    /// <summary>The check a landing waits to start, the words that say why and until when it may wait (its bound, after which it starts squeezed); none where it waits on nothing.</summary>
-    (string Name, Words Why, DateTimeOffset Deadline)? WaitingCheck(string id)
+    /// <summary>The requirement a landing waits to start, the words that say why and until when it may wait: a check's place (its bound, after which it starts squeezed), else its open
+    /// reading's session (its own key, <see cref="ReaderSession"/>: a maker's reset, else its bound); none where it waits on nothing.</summary>
+    (string Name, Words Why, DateTimeOffset Deadline)? Waiting(string id, LandingState landing)
     {
         (Ask Ask, DateTimeOffset At) asked;
-        lock (askedPlaces) { if (!askedPlaces.TryGetValue(id, out asked)) return null; }   // its own lock: a rows build holds the feed's gate and must never wait on `sync`
-        return options.Scheduler.Why(asked.Ask) is { } why ? (asked.Ask.Name, why, asked.At + asked.Ask.Patience) : null;
+        bool checking;
+        lock (askedPlaces) checking = askedPlaces.TryGetValue(id, out asked);   // its own lock: a rows build holds the feed's gate and must never wait on `sync`
+        if (checking) return options.Scheduler.Why(asked.Ask) is { } why ? (asked.Ask.Name, why, asked.At + asked.Ask.Patience) : null;
+        return landing.Open is { Who: var who } open && who.StartsWith("role:", StringComparison.Ordinal)
+            && options.Scheduler.Wait(Ask.Session, ReaderSession(id, who["role:".Length..])) is { } wait ? (open.Requirement, wait.Why, wait.Until) : null;
     }
+
+    /// <summary>The session a landing's reading of a role is to the scheduler: what it is asked under, and what its requirement row reads its wait by.</summary>
+    static string ReaderSession(string id, string role) => $"{id}:{role}";
 
     /// <summary>A check's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the landing's log (none for a check, which
     /// passes no tree) and its last lines; ended at the limit.</summary>

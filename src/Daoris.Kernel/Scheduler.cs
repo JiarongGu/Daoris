@@ -87,8 +87,8 @@ public sealed class Place : IAsyncDisposable
 
 /// <summary>The one scheduler of a host's work, in memory (docs/rebuild/30-scheduler.md): what may run now is the machine's reading against what that work took the last time it
 /// ran, and nothing is stored but those costs. Daoris first, everyone squeezes: nothing is reserved for what is not Daoris's, so with nothing of its own held an ask is
-/// admitted whatever the reading, and an ask past its patience is admitted over a busy reading. A look runs at each ask and release and, while something waits on the
-/// measure and only then, at a beat of its own: load outside Daoris changes with no event.</summary>
+/// admitted whatever the reading, and an ask past its patience is admitted over a busy reading. A look runs at each ask and release and, while anything but a key waits and only then,
+/// at a beat of its own: load outside Daoris changes with no event, and a maker's wait keeps the beat too (its reset, its bound, or the beat, whichever comes first).</summary>
 public sealed class Scheduler : IDisposable
 {
     /// <summary>What a check is judged on until its own key has run: measured on this repository's own check.</summary>

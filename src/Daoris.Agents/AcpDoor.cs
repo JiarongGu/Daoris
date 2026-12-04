@@ -55,7 +55,19 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         opened = true;
         s.Core.BeginTurn();
         Turn(prompt);
+        _ = ExitsAsync();
         return conversation;
+    }
+
+    // An agent that exits between turns ends its run when the exit is seen, not at the next say or cancel, so its place goes back at once; an exit during a turn is
+    // that turn's request's to read, and one while the run is being ended is the end's own.
+    async Task ExitsAsync()
+    {
+        string why;
+        try { why = $"the process exited with code {await peer!.Ended}"; }
+        catch (Exception) { why = "the process's output could not be read"; }
+        if (s.Core.TurnRunning || s.Core.Ended) return;
+        await Failed(await Reading(new PeerError(why, fromExit: true)));
     }
 
     public void Say(string words) => Turn(words);

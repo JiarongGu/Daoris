@@ -362,7 +362,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(landing);
             var children = DeliveryRows.Requirements(id, landing, requirements, AgentOf(landing), options.Actors.Describe);
-            if (WaitingCheck(id) is { } waits)   // a check not yet started says why, and until when it may wait
+            if (Waiting(id, landing) is { } waits)   // a check or a reading not yet started says why, and until when it may wait
                 children = [.. children.Select(c => c.Id == $"{id}/{waits.Name}" ? c with { State = RowState.Waiting, WaitsOn = new Text(waits.Why, null), Deadline = waits.Deadline } : c)];
             var outputs = children.Select(c => (c, Output: CheckOutput(id, c))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];

@@ -79,6 +79,32 @@ public class HolderTests
     static async Task<Row> TheRow(Work work, QuestionId id) => (await Rows.Of(work, "question", 1))[$"question/{id.Value}"];
 
     [Fact]
+    public async Task A_holder_waiting_for_the_machine_says_why_on_its_question_row_with_its_bound()
+    {
+        using var rig = new Rig(Cast("reader", "machine", "claude"));
+        var scheduler = new Scheduler(new TestMachine { Memory = 1 }, rig.Clock);
+        var work = rig.Scratch.Work(rig.Clock, scheduler: scheduler);
+        var other = await scheduler.TakeAsync(new Ask(Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "repo" }, Ct);   // a session is held, so the measure is read
+        var inquirer = new ScriptedInquirer(async (ask, started, ct) =>   // the fleet's admission: the holder's session waits under the key it was asked with
+        {
+            await using var place = await scheduler.TakeAsync(new Ask(Ask.Session, ask.Session, ask.Role, ask.Deadline) { Repo = ask.Repo }, ct);
+            await started("s-1");
+            return new InquiryReply(Outcome.Pass, "YES sound", "sonnet-4", "", "s-1");
+        });
+        await using var running = new Running(work, inquirer, rig.Clock);
+
+        var id = await work.AskAsync(rig.Ask(), Ct);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        Row? waiting = null;
+        await foreach (var change in work.Rows.Single(r => r.Kind == "question").Watch(cts.Token))
+            if (change is Upserted { Row: var row } && row.Id == $"question/{id.Value}" && row.WaitsOn?.Words?.Key == MachineWords.WaitsMemory) { waiting = row; break; }
+        Assert.Equal((RowState.Waiting, rig.Clock.Now + TimeSpan.FromMinutes(30)), (waiting!.State, waiting.Deadline));   // its turn, from its ask
+
+        await other.DisposeAsync();
+        Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);
+    }
+
+    [Fact]
     public async Task A_role_question_whose_casting_names_a_holder_starts_one_inquiry_with_the_holders_agent_a_turn_of_30_minutes_where_the_casting_names_none_and_the_askers_words_and_place_fenced()
     {
         using var rig = new Rig(Cast("reader", "machine", "claude", ",\"model\":\"sonnet\",\"effort\":\"high\""));
