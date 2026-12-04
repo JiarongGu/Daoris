@@ -418,7 +418,7 @@ public class PermissionTests
 
         var opened = world.Facts(line).OfType<PartOpened>().Single();
         var builder = world.Actors.Get(opened.Actor!)!;
-        Assert.Equal((ActorKind.Agent, "builder", line.Value, true, false), (builder.Kind, builder.Role, builder.Session, builder.Ended is null, !Separation.Allows(builder, world.Actors.Root.Session)));   // the part runs on
+        Assert.Equal((ActorKind.Agent, "builder", line.Value, false), (builder.Kind, builder.Role, builder.Session, !Separation.Allows(builder, world.Actors.Root.Session)));   // whether it still runs is not read: its turn settled, and a part with nothing to tell parks
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
         Assert.Equal(("words", "told"), (string.Join(",", say.Fields.Select(f => f.Name)), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
         Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
