@@ -85,8 +85,8 @@ public class ViewServiceTests
 
         var rows = service.Compose("home", service.Since, 50);
 
-        var waits = rows["strip/waiting"];   // the title strip's count is the one count in the window: Home's activity and the status bar no longer wear it
-        Assert.Equal((Shape.Status, RowState.NeedsYou, "home", "1", "1"), (waits.Shape, waits.State, waits.Opens, waits.Title.Words!.Args!["count"], waits.Detail!.Words!.Args!["count"]));
+        var waits = rows["strip/waiting"];   // the title strip's count opens the oldest thing that waits (the line a); the title strip's count is the one count in the window: Home's activity and the status bar no longer wear it
+        Assert.Equal((Shape.Status, RowState.NeedsYou, "session/a", "1", "1"), (waits.Shape, waits.State, waits.Opens, waits.Title.Words!.Args!["count"], waits.Detail!.Words!.Args!["count"]));
         Assert.Equal((Shape.Activity, "home"), (rows["activity/home"].Shape, rows["activity/home"].Opens));
         Assert.Null(rows["activity/home"].Detail);
         Assert.DoesNotContain("status/waiting", rows["place/shell"].Children);
