@@ -5,7 +5,7 @@ namespace Daoris.Copies;
 /// <summary>Every catalogue key this unit emits; Words.json holds each in English and Chinese.</summary>
 internal static class CopyWords
 {
-    public const string SlotIdle = "copies.slot.idle", WaitPlace = "copies.wait.place";
+    public const string SlotIdle = "copies.slot.idle", SlotMaking = "copies.slot.making", WaitPlace = "copies.wait.place";
     public const string WaitsAhead = "copies.waits.ahead", WaitsYou = "copies.waits.you";
     public const string FactFolder = "copies.fact.folder", FactFolderHeld = "copies.fact.folder.held", File = "copies.file", FileBinary = "copies.file.binary";
     public const string ActRemove = "copies.act.remove", ActOpenFolder = "copies.act.open-folder";

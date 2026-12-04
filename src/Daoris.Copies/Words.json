@@ -1,4 +1,5 @@
 {
+  "copies.slot.making": { "en": "Making a copy", "zh": "正在创建副本" },
   "copies.slot.idle": { "en": "Free, ready for the next piece of work", "zh": "空闲，可接下一项工作" },
   "copies.wait.place": { "en": "Waiting, place {place} in the queue", "zh": "排队等待，第 {place} 位" },
   "copies.waits.ahead": { "en": "Waiting for the takes ahead of it", "zh": "等待排在前面的申请" },
