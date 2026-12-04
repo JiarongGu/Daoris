@@ -70,14 +70,15 @@ public class SessionAdmissionTests
     }
 
     [Fact]
-    public async Task An_idle_session_whose_agent_exits_ends_its_run_and_gives_its_place_back_when_the_exit_is_seen()
+    public async Task A_say_to_a_run_whose_agent_has_exited_ends_the_run_and_gives_its_place_back()
     {
         using var h = new Harness(machine: new TestMachine { Memory = 1 });
         await h.SignedIn(TestAgents.Stub, "a");
-        var (_, facts) = await Admitted(h, h.Request("stub:gone"), Seat());   // nothing held: admitted whatever the reading
+        var (run, facts) = await Admitted(h, h.Request("stub:gone"), Seat());   // nothing held: admitted whatever the reading
         var next = h.Scheduler!.TakeAsync(Held() with { Holder = "next" }, CancellationToken.None);   // a session is held while it lives: the next waits on the reading
         Assert.IsType<TurnEnded>((await facts.ThroughTurn()).Last());   // its turn ended, then its agent exited
-        Assert.IsType<Ended>((await facts.ThroughEnd()).Last());   // seen at once: no say, no cancel
+        await run.SayAsync("are you there", CancellationToken.None);   // the say reads the exit: no watch of a rest between turns
+        Assert.IsType<Ended>((await facts.ThroughEnd()).Last());
         await using var given = await next.WaitAsync(Harness.Guard);
     }
 
