@@ -61,7 +61,7 @@ public class AccountsTests : IDisposable
     {
         var (a, b) = (accounts.Add(AgentId.ClaudeCode, dir.Sub("a")), accounts.Add(AgentId.CodexAcp, dir.Sub("b")));
         var file = store.Read<System.Text.Json.Nodes.JsonObject>("accounts")!;
-        file["accounts"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "acct-odd", ["agent"] = "claude-code", ["folder"] = dir.Sub("odd"), ["added"] = clock.Now, ["on"] = true });
+        file["accounts"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "acct-odd", ["agent"] = "claude-code", ["folder"] = dir.Sub("odd"), ["added"] = clock.Now, ["on"] = true, ["windows"] = new System.Text.Json.Nodes.JsonArray() });
         store.Write("accounts", file);
 
         Assert.Equal([a, b], accounts.List().Select(x => x.Id).Where(id => id == a || id == b));

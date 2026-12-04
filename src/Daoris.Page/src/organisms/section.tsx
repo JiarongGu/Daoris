@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
-import { AccountFilter, filterOffered } from "../core/accounts.ts";
+import { AccountFilter } from "../core/accounts.ts";
+import { marked } from "../core/filter.ts";
 import { counted, show, ui } from "../core/translate.ts";
 import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -21,18 +22,17 @@ function Value({ id }: { id: string }) {
   return <Text tone="faint">{show(row.title)}: {picked ? show(picked.title) : row.form?.initial ?? ""}</Text>;
 }
 
-/// A section the core says draws its lead beside its members (its class is `beside`): the members stand as one list, with a filter box over it once it is longer than a few, and the lead,
+/// A section the core says draws its lead beside its members (its class holds `beside`): the members stand as one list, with a filter box over it where Views marked it, and the lead,
 /// which the core puts after them, stands at their right where the pane has room and after them where it has not (the stylesheet says where; the rows' order is the core's).
 function Beside({ id }: { id: string }) {
   const row = useRow(id);
   const [query, setQuery] = useState("");
   if (!row) return null;
-  const members = Number(counted(row.title) || 0);
   return (
     <Box as="section" className="section beside" data={id}>
       <Box className="section-head">
         <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />
-        {filterOffered(members) ? <Field label={ui("accounts.filter")} value={query} onChange={setQuery} /> : null}
+        {marked(row, "filter") ? <Field label={ui("accounts.filter")} value={query} onChange={setQuery} /> : null}
       </Box>
       <AccountFilter.Provider value={query}>
         <Box className="beside-grid">{row.children.map((child) => <RowView key={child} id={child} />)}</Box>
@@ -58,7 +58,7 @@ export function Section({ id }: { id: string }) {
         {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
       </Box>
     );
-  if (row.class === "beside") return <Beside id={id} />;
+  if (marked(row, "beside")) return <Beside id={id} />;
   return (
     <Box as="section" className="section" data={id}>
       <Box className="section-head">

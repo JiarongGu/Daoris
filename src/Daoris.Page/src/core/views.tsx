@@ -61,6 +61,14 @@ export function useRow(id: string): Row | undefined {
   return useSyncExternalStore((listener) => store.subscribe(id, listener), () => store.row(id));
 }
 
+/// The first of the given rows that is of a kind (the card's name, its plan), redrawn when any of them changes.
+export function useKind(ids: string[], kind: string): Row | undefined {
+  const store = useStore();
+  return useSyncExternalStore(
+    (listener) => { const stops = ids.map((id) => store.subscribe(id, listener)); return () => stops.forEach((stop) => stop()); },
+    () => { for (const id of ids) { const row = store.row(id); if (row?.kind === kind) return row; } return undefined; });
+}
+
 export type Press = (row: string, verb: string, version: number, payload?: Record<string, string>) => Promise<PressReply>;
 
 /// The places the core's shell lists, in its order (what each activity row opens): the keys that go to a place follow it.

@@ -85,7 +85,7 @@
   "agents.account.act.remove": { "en": "Remove", "zh": "移除" },
   "agents.account.ask.remove": { "en": "Remove this account? Its sign-in in Daoris is deleted. Sessions on it stop using it.", "zh": "移除此账号？它在 Daoris 中的登录会被删除，使用它的会话将不再使用它。" },
   "agents.account.ask.remove-machine": { "en": "Remove this account? Only Daoris’s record of it is deleted; the agent’s own sign-in on this machine stays as it is. Sessions on it stop using it.", "zh": "移除此账号？只会删除 Daoris 中的记录，本机上智能体自己的登录保持不变。使用它的会话将不再使用它。" },
-  "agents.account.refused.remove": { "en": "The account was not removed: its sign-in folder is still in use. Switch it off, wait for its sessions to end, and try again.", "zh": "账号未移除：它的登录文件夹仍在使用。请先关闭它，等它的会话结束后再试。" },
+  "agents.account.refused.remove": { "en": "The account was not removed: its sign-in folder is still in use, and part of the sign-in may already be gone. Switch the account off, wait for its sessions to end, try again, and sign in again if it asks.", "zh": "账号未移除：它的登录文件夹仍在使用，部分登录信息可能已被删除。请先关闭该账号，等它的会话结束后再试；若它要求，请重新登录。" },
   "agents.account.refused.sign-in-cancelled": { "en": "{account}: the sign-in was stopped", "zh": "{account}：登录已停止" },
   "agents.signin.step.said": { "en": "Open {url} and finish signing in there. {said}", "zh": "打开 {url} 并在那里完成登录。智能体说：{said}" },
   "agents.account.stopped.no-method": { "en": "{account}: {agent} offers no sign-in Daoris can run for you (no device code and no terminal login). Update its adapter, or sign in with its own tools.", "zh": "{account}：{agent} 没有提供 Daoris 能为你执行的登录方式（没有设备码，也没有终端登录）。请更新其适配器，或用它自己的工具登录。" },

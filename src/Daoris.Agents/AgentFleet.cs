@@ -33,7 +33,6 @@ public sealed record AgentFleetOptions
 /// <summary>The agents over the protocol door. It decides nothing about where a line goes next or whether a permission is granted.</summary>
 public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clock, AgentFleetOptions? options = null) : IAgents, IDisposable
 {
-    static readonly TimeSpan[] Backoff = new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m)).ToArray();
     static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5);
 
     readonly AgentFleetOptions o = options ?? new();
@@ -199,7 +198,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
         try { signedIn = await door.SignInAsync(phase, asked, limit.Token); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout); }   // nobody finished it in time; the door reaps its own process
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout, limit: o.SignInTimeout); }   // nobody finished it in time; the door reaps its own process
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
         return signedIn;
     }
@@ -257,7 +256,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             if (read is not { Windows.Count: > 0 })
             {
                 var fails = failures.GetValueOrDefault(account.Value).Fails;
-                failures[account.Value] = (fails + 1, now + Backoff[Math.Min(fails, Backoff.Length - 1)]);
+                failures[account.Value] = (fails + 1, now + Backoff.After(fails));
                 return null;
             }
             failures.Remove(account.Value);

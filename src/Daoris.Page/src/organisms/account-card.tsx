@@ -2,7 +2,7 @@ import { useContext, useState } from "react";
 import type { Act, Row } from "../gen/contract.ts";
 import { AccountFilter, accountKept, glanceSlot } from "../core/accounts.ts";
 import { say, show, ui } from "../core/translate.ts";
-import { useRow, type Press } from "../core/views.tsx";
+import { useKind, useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
@@ -43,7 +43,7 @@ function Glance({ id, shares }: { id: string; shares: boolean }) {
 
 /// The name the card shows: the unit's name row (the owner's label, else who the account is signed in as), else the title, which is the provider's own words.
 function useName(row: Row): { name: string; label: string } {
-  const named = useRow(row.children.find((id) => id.endsWith("/name")) ?? "");
+  const named = useKind(row.children, "name");
   const name = named?.detail ? show(named.detail) : show(row.title);
   return { name, label: named?.evidence.how === "said" ? name : "" };   // the owner's own label is said, who it is signed in as is read
 }
@@ -89,7 +89,7 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
   const [said, tell] = useState("");
   const [asking, setAsking] = useState<Act | null>(null);   // the act to confirm (the unit's remove), whose sentence stands under the acts until it is pressed again
   const query = useContext(AccountFilter);
-  const plan = useRow(`${row.id}/plan`);
+  const plan = useKind(row.children, "plan");
   if (!accountKept({ name, provider: show(row.title), plan: plan ? show(plan.title) : "" }, query)) return null;
   return (
     <Card as="section" className="account-card" label={name} state={row.state} data={row.id}>

@@ -127,6 +127,9 @@ public static class Places
     /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
     /// folds by the effect each holds (root's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
     /// fold. Each fold line shows its values.</summary>
+    /// <summary>How long a list is before it has a filter box, which the page draws where a row is marked `filter` and counts nothing: the accounts from this many, the providers above this many.</summary>
+    public const int AccountsFilterFrom = 4, ProvidersFilterAbove = 6;
+
     static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
     {
         var mine = SettingsOf(rows, domain);
@@ -146,7 +149,7 @@ public static class Places
                 new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Class: "fold"),
                 .. rules.Count > 0 ? [new Section("section/settings-rules", "views.settings.risk.rules", Ids(rules))] : Array.Empty<Section>(),
             ],
-            "accounts" => [new Section("section/settings-accounts", DomainTitle(domain), Held(domain), Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: "beside")],
+            "accounts" when Held(domain) is var held => [new Section("section/settings-accounts", DomainTitle(domain), held, Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: held.Count >= AccountsFilterFrom ? "beside filter" : "beside")],
             "machine" => [new Section("section/settings-machine", DomainTitle(domain), Ids(mine), Class: "fold-open")],
             _ => [new Section($"section/settings-{domain}", DomainTitle(domain), Ids(mine))],
         };

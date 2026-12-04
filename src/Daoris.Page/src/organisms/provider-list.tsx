@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Row } from "../gen/contract.ts";
 import { show, ui } from "../core/translate.ts";
-import { filterShown, matches } from "../core/providers.ts";
+import { marked, matches } from "../core/filter.ts";
 import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Field } from "../atoms/field.tsx";
@@ -29,7 +29,7 @@ function Provider({ id, query }: { id: string; query: string }) {
   );
 }
 
-/// The providers an account can be added of, one row each; a filter box stands over them once the list is longer than a screenful. No name is asked: the owner picks
+/// The providers an account can be added of, one row each; a filter box stands over them where Views marked the list. No name is asked: the owner picks
 /// a provider and signs in.
 export function ProviderList({ row }: { row: Row }) {
   const [query, setQuery] = useState("");
@@ -37,7 +37,7 @@ export function ProviderList({ row }: { row: Row }) {
     <Box as="section" className="provider-list" label={show(row.title)}>
       <Heading level={3}>{show(row.title)}</Heading>
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
-      {filterShown(row.children.length) ? <Field label={ui("providers.filter")} value={query} onChange={setQuery} /> : null}
+      {marked(row, "filter") ? <Field label={ui("providers.filter")} value={query} onChange={setQuery} /> : null}
       <Box as="ul" className="provider-rows">{row.children.map((id) => <Provider key={id} id={id} query={query} />)}</Box>
     </Box>
   );

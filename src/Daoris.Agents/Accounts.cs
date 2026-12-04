@@ -10,6 +10,13 @@ public sealed record AccountView(AccountId Id, AgentId Agent, string? Label, int
     public string Tag => $"{Provider ?? Agent.Value} #{Number}";
 }
 
+/// <summary>The wait after a failed start or read: one minute, doubling to sixteen, for the account and the fleet alike.</summary>
+internal static class Backoff
+{
+    static readonly TimeSpan[] Steps = [.. new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m))];
+    public static TimeSpan After(int fails) => Steps[Math.Min(fails, Steps.Length - 1)];
+}
+
 /// <summary>`Issued` is the highest number each kind has handed out, so a number a removed account held is never given again.</summary>
 internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts, IReadOnlyDictionary<string, int>? Issued = null);
 
@@ -53,7 +60,6 @@ public sealed class Accounts
     }
 
     static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
-    static readonly TimeSpan[] Backoff = new[] { 1, 2, 4, 8, 16 }.Select(m => TimeSpan.FromMinutes(m)).ToArray();
 
     /// <summary>Where the agent keeps the machine's own sign-in, for an account that uses it; null for a kind signed in by a key.</summary>
     public string? MachineHomeOf(AgentId agent) => (Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent))).MachineHome;
@@ -78,7 +84,7 @@ public sealed class Accounts
     }
 
     /// <summary>Removes an account: its record, and the folder that holds Daoris's copy of its sign-in. An account that uses the agent's own sign-in on this machine (its folder is the agent's) loses
-    /// its record only, never that folder. A folder that cannot be deleted (an agent still holds it) leaves the account as it was. Its number is never given again. An account not known throws <see cref="KeyNotFoundException"/>.</summary>
+    /// its record only, never that folder. A folder that cannot be deleted (an agent still holds it) leaves the account listed, though part of its sign-in may already be gone. Its number is never given again. An account not known throws <see cref="KeyNotFoundException"/>.</summary>
     public void Remove(AccountId account) =>
         Change((list, _) =>
         {
@@ -87,7 +93,7 @@ public sealed class Accounts
             if (!IsMachine(list[at]) && Directory.Exists(list[at].Folder))
             {
                 try { Directory.Delete(list[at].Folder, true); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"the sign-in folder of {AdapterOf(list[at]).Id.Value} #{list[at].Number} could not be deleted, so the account stays: {e.Message}"); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"the sign-in folder of {AdapterOf(list[at]).Id.Value} #{list[at].Number} could not be deleted, so the account stays, though part of its sign-in may be gone: {e.Message}"); }
             }
             list.RemoveAt(at);
         });
@@ -173,7 +179,7 @@ public sealed class Accounts
         Ended { Kind: EndKind.Transient or EndKind.Fatal } e => a with
         {
             FailCount = a.FailCount + 1,
-            RetryAt = e.At + Backoff[Math.Min(a.FailCount, Backoff.Length - 1)],
+            RetryAt = e.At + Backoff.After(a.FailCount),
             Note = e.Raw,
         },
         _ => a,
@@ -191,9 +197,8 @@ public sealed class Accounts
         return Read().Accounts;
     }
 
-    // A record with no number is of an earlier shape (a name, no number), which is not read: the file then holds no accounts, and the next write replaces it.
     (List<AccountFact> Accounts, Dictionary<string, int> Issued) Read() =>
-        store.Read<AccountsFile>(FileName) is { } file && file.Accounts.All(a => a.Number > 0) ? ([.. file.Accounts], new(file.Issued ?? new Dictionary<string, int>())) : ([], []);
+        store.Read<AccountsFile>(FileName) is { } file ? ([.. file.Accounts], new(file.Issued ?? new Dictionary<string, int>())) : ([], []);
 
     void Update(AccountId account, Func<AccountFact, AccountFact> change) =>
         Change(list =>

@@ -9,6 +9,10 @@ export type Target = { open(): void; scroll(): void; mark(): void; focus(): void
 /// The page as this rule sees it: the row by id, a look at each change of what is drawn, and a deadline. Each of the last two gives the way to let it go.
 export type Scene = { find(id: string): Target | null; watch(look: () => void): () => void; later(give: () => void, ms: number): () => void };
 
+/// How the row is held in the middle: `centre` brings it there and says how far it moved, `watch` looks at each change of the page, `owner` hears the owner's first wheel, touch or key,
+/// and `later` ends the hold at its time. Each of the last three gives the way to let it go.
+export type Settle = { centre(): number; watch(look: () => void): () => void; owner(act: () => void): () => void; later(stop: () => void, ms: number): () => void };
+
 const deadline = 5000;
 const marked = 2600;
 let release: (() => void) | undefined;
@@ -18,6 +22,15 @@ function give(target: Target): void {
   target.scroll();
   target.mark();
   target.focus();
+}
+
+/// Holds the row in the middle while the list settles around it (a sign-in that ends moves its account up the order): at each change it is brought back, until it
+/// stands still, the owner's own hand takes the pane (never pulled back against it), or the time is up.
+export function hold(settle: Settle): void {
+  const stops: (() => void)[] = [];
+  const stop = () => { for (const s of stops.splice(0)) s(); };
+  settle.centre();
+  stops.push(settle.watch(() => { if (settle.centre() === 0) stop(); }), settle.owner(stop), settle.later(stop, marked));
 }
 
 /// Shows the row `id` when it is drawn: at once where it already is, else when it arrives, and never if it has not by the deadline. A later one replaces an earlier that waits.
@@ -49,17 +62,24 @@ const page: Scene = {
         if (own) own.open = true;
       },
       scroll: () => {
-        // The row is brought to the middle of the pane that scrolls it, and held there while the list settles around it (a sign-in that ends moves its account up the order).
+        // The row is brought to the middle of the pane that scrolls it and held there (see `hold`).
         const pane = (() => { for (let up = el.parentElement; up; up = up.parentElement) if (/(auto|scroll)/.test(getComputedStyle(up).overflowY)) return up; return null; })();
-        const centre = () => {
-          if (!pane) { el.scrollIntoView({ block: "center" }); return; }
-          const [row, box] = [el.getBoundingClientRect(), pane.getBoundingClientRect()];
-          pane.scrollTop += row.top - box.top - (box.height - row.height) / 2;
-        };
-        centre();
-        const settling = new MutationObserver(centre);
-        settling.observe(document.body, { childList: true, subtree: true });
-        setTimeout(() => settling.disconnect(), marked);
+        hold({
+          centre: () => {
+            if (!pane) { el.scrollIntoView({ block: "center" }); return 0; }
+            const [row, box] = [el.getBoundingClientRect(), pane.getBoundingClientRect()];
+            const move = row.top - box.top - (box.height - row.height) / 2;
+            pane.scrollTop += move;
+            return Math.abs(move) < 1 ? 0 : move;
+          },
+          watch: page.watch,
+          owner: (act) => {
+            const events = ["wheel", "touchstart", "keydown"] as const;
+            for (const name of events) window.addEventListener(name, act, { passive: true, capture: true });
+            return () => { for (const name of events) window.removeEventListener(name, act, { capture: true }); };
+          },
+          later: page.later,
+        });
       },
       mark: () => { el.classList.add("made"); setTimeout(() => el.classList.remove("made"), marked); },
       focus: () => {

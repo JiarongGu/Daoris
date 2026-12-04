@@ -162,7 +162,11 @@ public sealed class ViewService : IDisposable
                 var children = new List<string>();
                 foreach (var section in region.Sections)
                 {
-                    foreach (var lead in section.Lead ?? []) Take(lead);
+                    foreach (var lead in section.Lead ?? [])
+                    {
+                        Take(lead);
+                        if (rows.TryGetValue(lead, out var led) && led.Shape == Shape.Providers && led.Children.Count > Places.ProvidersFilterAbove) rows[lead] = led with { Class = "filter" };
+                    }
                     foreach (var member in section.Members)
                     {
                         Take(member);

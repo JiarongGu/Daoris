@@ -40,9 +40,9 @@ internal static class AccountWords
 /// <summary>A provider as the window lists it: its name and the line that says what it is, in catalogue words.</summary>
 public static class Providers
 {
-    public static Words Name(AgentId id) => id.Value switch { "claude-code" => new(AccountWords.ProviderClaude), "codex-acp" => new(AccountWords.ProviderCodex), _ => new(AccountWords.ProviderOther, new Dictionary<string, string> { ["agent"] = id.Value }) };
+    public static Words Name(AgentId id) => AgentAdapter.For(id)?.ProviderWords is { } own ? new(own.Name) : new(AccountWords.ProviderOther, new Dictionary<string, string> { ["agent"] = id.Value });
 
-    public static Words About(AgentId id) => id.Value switch { "claude-code" => new(AccountWords.ProviderClaudeAbout), "codex-acp" => new(AccountWords.ProviderCodexAbout), _ => new(AccountWords.ProviderOtherAbout) };
+    public static Words About(AgentId id) => new(AgentAdapter.For(id)?.ProviderWords?.About ?? AccountWords.ProviderOtherAbout);
 
     /// <summary>Where an adapter stands: its version once installed, else not installed; while a job runs, what it does; after one failed, that it did.</summary>
     public static Words State(string? version, AdapterJob? job) => job switch
@@ -157,7 +157,7 @@ public sealed class AccountRows : IRowSource
                 var last = feed.Find(press.RowId)!;
                 await EndSignInAsync(id);
                 try { lock (gate) { accounts.Remove(id); phases.Remove(id.Value); asks.Remove(id.Value); Refresh(); } }
-                catch (InvalidOperationException) { return Refuse(AccountWords.RefusedRemove); }   // its folder is held: the account stays, as it was
+                catch (InvalidOperationException) { return Refuse(AccountWords.RefusedRemove); }   // its folder is held: the account stays, and part of its sign-in may be gone, which the words say
                 return new Answer(last, null);   // done: the card as it stood, which the window no longer shows
             }
             else if (press.Verb == "open-link")
@@ -247,7 +247,7 @@ public sealed class AccountRows : IRowSource
             {
                 SignInWhy.NoMethod => AccountWords.StoppedNoMethod, SignInWhy.NoAddress => AccountWords.StoppedNoAddress, SignInWhy.LoginFailed => AccountWords.StoppedLogin,
                 SignInWhy.Ended => AccountWords.StoppedEnded, _ => AccountWords.StoppedTimeout,
-            }, who, ("agent", e.Agent.Value), ("minutes", "10")));
+            }, who, ("agent", e.Agent.Value), ("minutes", Math.Max(1, (int)Math.Round((e.Limit ?? TimeSpan.Zero).TotalMinutes)).ToString())));
         }
         finally { Settle(id, verdict, cancelled); done.TrySetResult(); }
         // Signed in, the plan and windows are read once, now, through the usage probe: the card shows them at the sign-in's end.

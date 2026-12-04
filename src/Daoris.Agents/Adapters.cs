@@ -64,6 +64,8 @@ internal abstract class AgentAdapter
     public abstract string Program { get; }
     /// <summary>The npm package that is this agent's adapter, which Daoris installs and updates itself; null for an agent that has none.</summary>
     public virtual string? Package => null;
+    /// <summary>The catalogue keys of the provider's name and of the line that says what it is; null for an agent with no words of its own.</summary>
+    public virtual (string Name, string About)? ProviderWords => null;
     /// <summary>The name of the agent's own command line program (its usage read starts it); null when it has none.</summary>
     public virtual string? CliName => null;
     /// <summary>The agent's own command line program inside an install of its package, or null where the install holds none.</summary>
@@ -118,6 +120,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     public override string Program => "claude-code-acp";
     public override string? CredentialFile => ".credentials.json";
     public override string Package => "@agentclientprotocol/claude-agent-acp";
+    public override (string Name, string About)? ProviderWords => (AccountWords.ProviderClaude, AccountWords.ProviderClaudeAbout);
     public override string CliName => Cli;
     // The adapter's SDK brings Claude's own program as an optional package named for the platform.
     public override string? FindCli(string install) =>
@@ -189,6 +192,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     public override string? MachineHome => Path.Combine(profile, ".codex");
     public override string Program => "codex-acp";
     public override string Package => "@agentclientprotocol/codex-acp";
+    public override (string Name, string About)? ProviderWords => (AccountWords.ProviderCodex, AccountWords.ProviderCodexAbout);
     public override string CliName => "codex";
     // The adapter depends on the Codex CLI package, which installs beside it.
     public override string? FindCli(string install) =>

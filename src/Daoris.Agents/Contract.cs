@@ -104,11 +104,13 @@ public enum UnstartedKind { NotInstalled, NotStarted }
 /// its login failed for a reason other than authentication, its process ended, or nobody finished it in time.</summary>
 public enum SignInWhy { NoMethod, NoAddress, LoginFailed, Ended, Timeout }
 
-public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null)
+public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null, TimeSpan? limit = null)
     : InvalidOperationException($"the sign-in of {agent.Value} stopped ({why}){(detail is null ? "" : ": " + detail)}")
 {
     public AgentId Agent { get; } = agent;
     public SignInWhy Why { get; } = why;
+    /// <summary>The time a sign-in was given, for <see cref="SignInWhy.Timeout"/>.</summary>
+    public TimeSpan? Limit { get; } = limit;
 }
 
 /// <summary>Why a sign-in could not start its agent: no adapter is installed, or its program did not start (Why: the system's words).</summary>
