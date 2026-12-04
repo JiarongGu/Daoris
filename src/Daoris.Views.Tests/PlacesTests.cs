@@ -133,6 +133,16 @@ public class PlacesTests
     }
 
     [Fact]
+    public void The_Studio_stands_get_started_first_while_a_step_is_to_do_so_a_fresh_home_sees_the_steps_where_it_sets_up()
+    {
+        IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.NeedsYou), Of("start/2", "start", RowState.Idle)];
+
+        var first = Region(Places.Of("studio", [.. Studio, .. steps], Noon, Places.Tail), "region/main").Sections[0];
+        Assert.Equal(("section/get-started", "start/1,start/2"), (first.Id, string.Join(",", first.Members)));
+        Assert.DoesNotContain(Region(Places.Of("studio", [.. Studio, .. steps.Select(r => r with { State = RowState.Done })], Noon, Places.Tail), "region/main").Sections, s => s.Id == "section/get-started");
+    }
+
+    [Fact]
     public void Home_stands_get_started_first_while_a_step_is_to_do_and_the_empty_desk_offers_the_steps_left_as_its_starters()
     {
         IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.Done), Of("start/2", "start", RowState.NeedsYou), Of("start/3", "start", RowState.Idle)];
