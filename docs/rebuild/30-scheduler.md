@@ -198,3 +198,25 @@ Two. Every test hands the scheduler a test `IMachine` and a `FakeClock` and call
 ## 9. Questions for the owner
 
 None. "Daoris first", no fixed numbers and no reserve are already answered; dropping `heavy` changes no repository's file.
+
+## As built (a)
+
+Landing (a) is built as section 6 says; where it departs, and what it leaves for (b):
+
+- **The processor reading** carries the time it was sampled (`Reading.At`) in place of "an ask that finds it older than one beat waits for the next": the Windows reading
+  samples the system times at most every half second, the first reading has no processors yet (not judged), and an ask counts the cost of what was admitted after the
+  sampling (or earlier in the same look) against the idle processors. Memory and disk are read at each look.
+- **The scheduler is the row source** (`machine`, one row per held check and per waiting check or copy), as the note says, with the check's holder as the row's `Subject`; a
+  press on it is refused (`machine.refused.press`, a new word). A copy's wait also shows in its copy row, from the same reason.
+- **A key is `Ask.Key(key, holder)`**, its property `Exclusion`; `Since` is the time a landing's lease block began where its log has one, else the time it asked. The git
+  writer is the key `git/<hash of the folder>`; `GitRunner.RunAsync` lost its `reason`.
+- **Priors:** one, for a check (2 GB, 2 processors; read until a check has run, set from a run of this repository's own check, not yet measured by the product). The session
+  prior and the makers' port come with (b); `Ask.Kind` and the judge's order are the seam.
+- **A copy** is judged on disk alone and has no processor or memory rule; its cost is the size of the files of the slot just made (a worktree: its working files, the objects
+  stay in the repository), and its patience is `CopiesOptions.Patience`, 15 minutes, the note naming none. `CopiesOptions.Scheduler` may be left out (a scheduler that reads
+  nothing), as for the units' own tests; the host always gives the one scheduler.
+- **`run_check`** answers `[waited N seconds for the machine]` when it waited a second or more; its timeout, stretched where the machine was busy, covers the run alone.
+- **The window words** are as the note's table; `copies.waits.max` and `copies.waits.disk` are gone.
+- **Size:** Kernel grew by about 390 lines, not 115: the note counted the judge, the costs and the machine, not the row source, the exclusion queue's order, the job's two
+  queries, the reading's sampling or the comments the repository keeps. Every ceiling is set to the measure. Copies, Delivery and Host moved by +10, -7 and +4.
+- **Not built:** sessions at the door and the maker port (b); the 300 s bound of `tools/rebuild-checks.ts`, and follow-ups 35 and 41, which are the tool's.

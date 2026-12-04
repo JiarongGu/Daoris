@@ -45,7 +45,7 @@ public interface IDelivery
 
 `CheckAsync` is the builder's `run_check` (`05-lines.md`, *Daoris's own tools*): a check of a command the repository declares, found by name in the declaration at the
 main checkout's committed head (as a landing runs it, never the copy's own `daoris.json`), run by the one check runner in the path the session passes (its copy) with its declared
-command, under the `heavy` places where it is heavy, ended at the caller's timeout, which covers the wait for that place too; it writes no fact, keeps no
+command, once the scheduler admits it (`30-scheduler.md`), ended at the caller's timeout, which covers the run alone (its wait has the check's own bound and the answer says how long it waited); it writes no fact, keeps no
 log (a run's row shows a check's newest log as its output) and decides nothing about the run. A check runs through the kernel's one bounded run
 (`HeldProcesses.RunAsync`), as a builder's script does. An undeclared name is
 refused naming the declared ones.
@@ -72,7 +72,7 @@ The repository's `daoris.json` declares them; a variant is configuration, never 
 ```json
 {
   "checks": [
-    { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 },
+    { "name": "checks", "run": "node tools/rebuild-checks.ts", "minutes": 15 },
     { "name": "reader", "role": "reader", "minutes": 20 }
   ],
   "delivery": {
@@ -89,8 +89,7 @@ backslash, a negation, a character class) is refused there with its words. At a 
 proof nor the proof of the merge result sees them differ, and a generated file the candidate adds that the line lacks is dropped.
 
 - **Checks** (D398): one list, two forms. Exactly one of `run` and `role` is set on each, or the declaration is refused (`DeclarationRefused`). A file in the old form (`gates`,
-  `delivery.readers`) is refused with a sentence naming `daoris apply` and the set-up: a run there is blocked and lands nothing, and either of the two rewrites the file once. A `run` check runs as a process in the run's copy (the kernel's held processes), a heavy one under the
-  machine lease kind `heavy`, each with its deadline. A verdict is keyed by the candidate's tree and the check's name, so a
+  `delivery.readers`) is refused with a sentence naming `daoris apply` and the set-up: a run there is blocked and lands nothing, and either of the two rewrites the file once. A `run` check runs as a process in the run's copy (the kernel's held processes), each admitted by the scheduler from what the machine reads (every command check asks; `heavy` is no longer read) and each with its deadline, which begins at the grant and is stretched, at most three times, where the check was granted short of idle processors. A verdict is keyed by the candidate's tree and the check's name, so a
   candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder, each line as a row may show it (the copy's root relative, the home `~`:
   `CopyPaths.Scrubbed`, its roots read once a check). A red on a check the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`), on the candidate as on
   the merge result: the check runs as the line declares it all the same. A check's row says it ran in a proof copy of its own, never the builder's.
@@ -111,7 +110,7 @@ about one candidate never passes the next and none is left open.
 
 ## Land
 
-Landing on a line is one at a time: a lease kind `land:<repo>:<line>` with one place. Code merges the candidate into the
+Landing on a line is one at a time: the scheduler's key `land.<repo>.<line>`, one holder, first asked first served. Code merges the candidate into the
 line through Copies (new members: `MergeToLineAsync` makes a merge commit, or fast-forwards when the line is an ancestor;
 `PushAsync` runs the network git when the declaration says `push`), then asks Copies' proof. `Landed` is written once,
 with the first line commit seen (a sticky witness) and the line's tip before it landed (`Before`: the tip its merge was proved on, or the one a route was
@@ -134,7 +133,7 @@ and the copy returns. Either fact names the request (the question's) and reads i
 nothing. An `Unknown` with no paths (a read git could not make) waits as `git`. The session returns its own copy, and Copies saves what it holds; files nobody committed were told
 once at Prove and are kept by the save.
 
-A repository may land through a plugin's route instead (`delivery.route`, `<plugin>/<route>`, `15-bus.md`): no merge of Delivery's own and no land lease.
+A repository may land through a plugin's route instead (`delivery.route`, `<plugin>/<route>`, `15-bus.md`): no merge of Delivery's own and no land key.
 At each act the line is first brought up to `origin`'s (`FetchLineAsync`, fast-forward only, so a pull request merged on its host reaches the line here;
 a line that diverged is never moved and is a `git` block that says so), then Copies' proof is read; then the run's branch is pushed where `push` is
 declared and the route is asked through `IRoutes` to perform under the key `<run>/<commit>`, told the push remote's address that Copies reads with its
@@ -155,7 +154,7 @@ withdraws the question. `Landed` is written on Copies' proof alone, never on the
 ## Rows
 
 Kind `landing`, one per open landing and one per landing finished in the last day: Title `delivery.landing.title` ("Landing · attempt {attempt}"), Detail `delivery.landing.commit`; State Working
-(Prove, Land under way), Waiting (a requirement's answer or a lease, with its place), NeedsYou (an root
+(Prove, Land under way), Waiting (a requirement's answer or its line's key, with its place), NeedsYou (an root
 requirement, a spent conflict or an abandoned route, each a decision), Done, Failed (stopped); `WaitsOn`, `Since`, `Deadline` from the judge; acts `stop` (confirm) while a candidate is in hand
 (Prove, Land): root’s stop sends it back to the session as a `Red` (`stopped`), ending what proves or lands it and withdrawing what it asked (a red clears the open
 ask); only the line's stop ends a landing (`StopAsync`). The last look before the line is written (`Standing`) and the merge's checks both find such a red and land
@@ -163,7 +162,7 @@ nothing. A landing stopped with nothing delivered is Off, not Failed. Children: 
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which check
 ran, and when), and each names its session by `Subject`; the requirement a check runs for offers `stop` (the landing's). Beside them stand what works for the landing, as actors the
 session rail lists: a row of kind `process` for the check that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
-each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the landing keeps, as its child). A landing queued for its line's landing lease also has a row of kind `wait` from the moment it stands in the queue (about its session by `Subject`, its `Class` the session of the landing ahead of it, read from that landing), which goes when the landing holds the lease. Words in `src/Daoris.Delivery/Words.json`.
+each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the landing keeps, as its child). A landing queued for its line's key also has a row of kind `wait` from the moment it stands in the queue (about its session by `Subject`, its `Class` the session of the landing ahead of it, read from that landing), which goes when the landing holds the lease. Words in `src/Daoris.Delivery/Words.json`.
 
 ## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)
 

@@ -15,8 +15,6 @@ internal sealed class Keeper : IDisposable
 {
     const string Stranger = "stranger", Unusable = "unusable";   // a folder not ours, and one a removal could not finish: neither is ever handed out
 
-    static readonly TimeSpan Recheck = TimeSpan.FromSeconds(30);
-
     sealed class Slot(int n, DateTimeOffset since)
     {
         public int N = n;
@@ -33,12 +31,13 @@ internal sealed class Keeper : IDisposable
         public long Id = id;
         public CopyRequest Request = request;
         public DateTimeOffset Since = since;
-        public Words Reason = CopyWords.Say(CopyWords.WaitsAhead);
+        public Ask? Ask;   // what the scheduler is asked, once this take is next: it says why the take waits
         public TaskCompletionSource Signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     readonly RepoId repo;
     readonly CopiesOptions options;
+    readonly Scheduler scheduler;
     readonly IClock clock;
     readonly string main;
     readonly string folder;
@@ -51,10 +50,11 @@ internal sealed class Keeper : IDisposable
     FileStream? keeping;   // the repository-wide OS lock, held for the keeper's life
     long waiterIds;
 
-    public Keeper(RepoId repo, CopiesOptions options, IClock clock)
+    public Keeper(RepoId repo, CopiesOptions options, Scheduler scheduler, IClock clock)
     {
         this.repo = repo;
         this.options = options;
+        this.scheduler = scheduler;
         this.clock = clock;
         main = options.Locate(repo);
         folder = Path.Combine(options.Root, repo.Value);
@@ -71,7 +71,7 @@ internal sealed class Keeper : IDisposable
     {
         lock (sync)
             return ([.. slots.Values.Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused, PathOf(s.N), s.Base))],
-                [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, w.Reason, i + 1, w.Since))]);
+                [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, w.Ask is { } ask && scheduler.Why(ask) is { } why ? why : CopyWords.Say(CopyWords.WaitsAhead), i + 1, w.Since))]);
     }
 
     /// <summary>What a held copy holds against its base (see <see cref="CopyChanges"/>), read from its folder; nothing where git cannot say.</summary>
@@ -87,6 +87,9 @@ internal sealed class Keeper : IDisposable
     public async Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
     {
         Waiter? me = null;
+        Task<Place>? admitting = null;   // asked of the scheduler once this take is next and no slot is free: only a new slot is admitted
+        Place? place = null;
+        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
             while (true)
@@ -95,12 +98,11 @@ internal sealed class Keeper : IDisposable
                 await gate.WaitAsync(ct);
                 try
                 {
-                    Words? blocked = null;
                     var turn = false;
                     lock (sync) turn = queue.Count == 0 || queue[0] == me;
                     if (turn)
                     {
-                        var lease = await Task.Run(() => { Start(); return TryTake(request, out blocked); }, CancellationToken.None);
+                        var lease = await Task.Run(() => { Start(); return TryTake(request, place); }, CancellationToken.None);
                         if (lease is not null)
                         {
                             lock (sync) { if (me is not null) queue.Remove(me); }
@@ -111,14 +113,15 @@ internal sealed class Keeper : IDisposable
                     lock (sync)
                     {
                         if (me is null) { me = new Waiter(++waiterIds, request, clock.Now); queue.Add(me); }
-                        me.Reason = blocked ?? CopyWords.Say(CopyWords.WaitsAhead);
                         me.Signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                         signal = me.Signal.Task;
                     }
+                    if (turn && admitting is null) admitting = scheduler.TakeAsync(me.Ask = SlotAsk(request), withdrawn.Token);
                 }
                 finally { gate.Release(); }
                 Changed?.Invoke();
-                try { await signal.WaitAsync(Recheck, ct); } catch (TimeoutException) { }
+                await Task.WhenAny(signal, admitting ?? signal).WaitAsync(ct);
+                if (admitting is { IsCompleted: true } && place is null) place = await Admitted(admitting);
             }
         }
         catch
@@ -126,7 +129,21 @@ internal sealed class Keeper : IDisposable
             if (me is not null) { lock (sync) queue.Remove(me); WakeAll(); }
             throw;
         }
-        finally { Changed?.Invoke(); }
+        finally
+        {
+            withdrawn.Cancel();
+            if (admitting is { IsCompletedSuccessfully: true }) await admitting.Result.DisposeAsync();
+            Changed?.Invoke();
+        }
+    }
+
+    Ask SlotAsk(CopyRequest request) => new(Ask.Copy, "copies", "slot", options.Patience) { Repo = repo.Value, Session = request.Holder, Path = options.Root };
+
+    /// <summary>The place the scheduler granted, or the refusal as the unit says it: the drive stayed short of the room a copy takes.</summary>
+    static async Task<Place> Admitted(Task<Place> admitting)
+    {
+        try { return await admitting; }
+        catch (Scheduler.Refused e) { throw new CopyRefusedException(e.Reason, "the drive has no room for a new copy"); }
     }
 
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => Locked(() => SlotGit.HeadOf(PathOf(Held(copy).N)), ct);
@@ -199,9 +216,9 @@ internal sealed class Keeper : IDisposable
         finally { gate.Release(); Changed?.Invoke(); }
     }
 
-    CopyLease? TryTake(CopyRequest request, out Words? blocked)
+    /// <summary>The slot this take is given: the one it holds, a free one, or a new one where the scheduler has granted <paramref name="place"/> for it; none otherwise.</summary>
+    CopyLease? TryTake(CopyRequest request, Place? place)
     {
-        blocked = null;
         Slot? slot;
         lock (sync)
         {
@@ -211,9 +228,9 @@ internal sealed class Keeper : IDisposable
         }
         if (slot is null)
         {
-            blocked = Block();
-            if (blocked is not null) return null;
+            if (place is null) return null;
             slot = Make(request.Base);
+            place.Spent(new Cost(0, 0, Size(PathOf(slot.N))));   // what the next new slot is judged on
         }
         var lease = $"k-{slot.N}:{Guid.NewGuid():N}";
         string? pinned = null;
@@ -234,14 +251,10 @@ internal sealed class Keeper : IDisposable
         return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
     }
 
-    /// <summary>Why no slot may be made now, or null when one may: the repository's maximum, then the drive's floor.</summary>
-    Words? Block()
+    static long Size(string folder)
     {
-        if (slots.Values.Count(s => s.Lease != Stranger) >= options.Max) return CopyWords.Say(CopyWords.WaitsMax, ("max", options.Max.ToString()));
-        long free;
-        try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(options.Root))!).AvailableFreeSpace; }
-        catch (Exception e) when (e is ArgumentException or IOException) { free = long.MaxValue; }
-        return free <= options.DiskFloor ? CopyWords.Say(CopyWords.WaitsDisk) : null;
+        try { return new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
     }
 
     Slot Make(string baseSpec)

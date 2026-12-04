@@ -44,7 +44,7 @@ account design does in about 1,400 lines what 21,000 do today.
 
 | # | Unit | Purpose and contract | Replaces | Today | Ceiling |
 |---|---|---|---|---|---|
-| 1 | Kernel | The store (atomic files, record locks), the append-only fact log and its folds, held processes, the machine queue (leases), the local pipe, the clock. No domain words. | Driver Store, Bus, Events, Platform, Instance; Modules Platform; Contracts, Ports, Adapters; Driver.Host | ~61k | 8k / 6k |
+| 1 | Kernel | The store (atomic files, record locks), the append-only fact log and its folds, held processes, the machine's scheduler (D403), the local pipe, the clock. No domain words. | Driver Store, Bus, Events, Platform, Instance; Modules Platform; Contracts, Ports, Adapters; Driver.Host | ~61k | 8k / 6k |
 | 2 | Agents | Run another maker's agent as a process under one of the owner's accounts and say which tier ran: `Start(request)`, a run's facts (said, used, limited, ended). | Driver Agents; the account parts of Settings | ~50k | 7k / 5k |
 | 3 | Copies | Bounded working copies under one keeper and every git act: `Take`, `Return`, `IsOn(candidate, line)`; the only caller of git. | Driver Workplace (less landing); GitDoor | ~80k | 9k / 7k |
 | 4 | Delivery | One piece of work from taken to on the line: Build, Prove, Land, Return; a fact log per run, one pure judge, requirement rows, checks, the second reading, the one landing engine. | Driver Workflows, Review, Departments; Workplace's landing; the merge tool | ~108k | 12k / 9k |
@@ -207,7 +207,7 @@ wave 3 opens.
 | After M2 the home's shape is a contract the "no compatibility" rule (D323) meets | The steward proposes when D323 ends, before M2 |
 | A running host updated with a line in the middle of a turn | Restart recovery is proved for a crash; a swap gets its own test at Shell's first slice |
 | What proves a press is the owner's | No actor acts as another (D380): every actor (the owner, an agent's session, the product's own job) is minted by the core and known by the channel the core opened to it, and no press, tool call, argument or word selects who acted. The owner sits at one seat, the console that runs the Host (the window at M2); any other caller of the command line is anonymous and reads rows. Nothing rests on the operating system's accounts or settings, no key, signature or per-user pipe limit: an agent runs under the owner's own account and would pass any of them, and another account on the same machine is accepted as unlikely (the owner, 2026-12-01) |
-| Heavy runs bounded by a fixed lease count again | Measured from the machine at Host slice 1 |
+| Heavy runs bounded by a fixed lease count again | Admitted from the machine's measured headroom by the scheduler (D403) |
 | Design moves fast with one steward, unseen by the owner | The owner sees M1.5 run before the page is built |
 
 ## Replanning

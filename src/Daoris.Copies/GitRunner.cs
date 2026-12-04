@@ -7,11 +7,9 @@ namespace Daoris.Copies;
 sealed record GitResult(int ExitCode, string Error, bool TimedOut);
 
 /// <summary>The external git, for the acts the library cannot do (network: fetch, push, pull). The real git, no shell, no window,
-/// UTF-8, a timeout and a tree kill on each call; a machine-wide `git` lease of four places and one writer per repository.</summary>
+/// UTF-8, a timeout and a tree kill on each call; one writer per repository (the scheduler's key).</summary>
 sealed class GitRunner
 {
-    const string Kind = "git";
-    const int Places = 4;
     const string Holder = "copies";
 
     static readonly string[] Locating =
@@ -21,24 +19,23 @@ sealed class GitRunner
     ];
 
     readonly HeldProcesses processes;
-    readonly Leases leases;
+    readonly Scheduler scheduler;
     readonly TimeSpan timeout;
     readonly IReadOnlyDictionary<string, string?> inherited;
     readonly (string File, IReadOnlyDictionary<string, string> Env) git;
 
-    public GitRunner(HeldProcesses processes, Leases leases, TimeSpan timeout, IReadOnlyDictionary<string, string?>? inherited = null)
+    public GitRunner(HeldProcesses processes, Scheduler scheduler, TimeSpan timeout, IReadOnlyDictionary<string, string?>? inherited = null)
     {
         this.processes = processes;
-        this.leases = leases;
+        this.scheduler = scheduler;
         this.timeout = timeout;
         this.inherited = inherited ?? EnvironmentVariables();
         git = Locate(this.inherited.GetValueOrDefault("PATH"));
     }
 
-    public async Task<GitResult> RunAsync(string folder, IReadOnlyList<string> arguments, string reason, CancellationToken ct)
+    public async Task<GitResult> RunAsync(string folder, IReadOnlyList<string> arguments, CancellationToken ct)
     {
-        await using var writer = await leases.TakeAsync(WriterKind(folder), 1, Holder, reason, Guid.NewGuid().ToString("N"), ct);
-        await using var place = await leases.TakeAsync(Kind, Places, Holder, reason, Guid.NewGuid().ToString("N"), ct);
+        await using var writer = await scheduler.TakeAsync(Ask.Key(WriterKind(folder), Holder), ct);
 
         List<string> line = ["-c", "core.longpaths=true"];
         line.AddRange(arguments);
@@ -98,7 +95,7 @@ sealed class GitRunner
     static string WriterKind(string folder)
     {
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder).ToLowerInvariant())))[..12];
-        return $"git-write-{key}";
+        return $"git/{key}";
     }
 
     /// <summary>Reads a stream to its end and keeps nothing: standard output is drained so a full pipe never stalls git.</summary>

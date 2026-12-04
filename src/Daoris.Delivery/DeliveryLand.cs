@@ -3,7 +3,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-/// <summary>Land: one at a time per line, under its lease. A line that moved since the checks ran is proved again as merged; a conflict goes
+/// <summary>Land: one at a time per line, under its key. A line that moved since the checks ran is proved again as merged; a conflict goes
 /// back to the builder to rebase, and waits on root only once those tries are spent.</summary>
 public sealed partial class Delivery
 {
@@ -39,15 +39,16 @@ public sealed partial class Delivery
         if (conflict is not null) await DecideAsync(id, conflict, ct);   // after the lease is let go: the answer may take a day
     }
 
-    /// <summary>Lands under the line's lease; returns the conflict where the tries are spent and someone must decide.</summary>
+    /// <summary>Lands under the line's key; returns the conflict where the tries are spent and someone must decide.</summary>
     async Task<Conflict?> LandOnLineAsync(string id, LandingState landing, CancellationToken ct)
     {
         var repo = new RepoId(landing.Land.Repo);
         var line = landing.Land.Line;
         var kind = LandKind(repo.Value, line);
         var asked = landing.Candidate!.Commit;
-        if (landing.Block is null && options.Leases.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "lease", "", []));   // when the wait begins
-        await using var lease = await options.Leases.TakeAsync(kind, 1, id, id, id, ct, queued: rows.Refresh);   // the wait row stands once the landing is in the queue
+        if (landing.Block is null && options.Scheduler.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "lease", "", []));   // when the wait begins
+        // The wait row stands once the landing is in the queue; a landing back after a restart asks with the time its wait began, so it keeps its place.
+        await using var lease = await options.Scheduler.TakeAsync(Ask.Key(kind, id) with { Since = landing.Block?.On == "lease" ? landing.BlockedAt : null, Queued = rows.Refresh }, ct);
 
         // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
         landing = Fold(id);
@@ -202,11 +203,12 @@ public sealed partial class Delivery
         {
             if (landing.Kept.TryGetValue(MergedCheck + check.Name, out var kept) && kept.Key == merged.Tree) continue;
             var span = TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes);
-            await using var place = await HeavyPlaceAsync(check, id, $"check {check.Name} as merged", $"{id}:{check.Name}", ct);
+            await using var place = await PlaceAsync(check, id, repo, ct);
+            span = place.Stretch(span);
             var path = await copy.PathAsync(merged.Commit, ct);
             if (OpenCheck(id, MergedCheck + check.Name, "check:" + check.Name, merged.Tree, span, asked.Commit) is not { } request) return new Merged(null);
             Result result;
-            try { result = await RunCheckAsync(id, check, path, merged.Tree, span * options.Minute.TotalMinutes, ct); }
+            try { result = await RunCheckAsync(id, check, path, merged.Tree, span * options.Minute.TotalMinutes, ct, place); }
             catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
             lock (sync)   // the check and its end are one step: a stop or a submit cannot come between them
             {

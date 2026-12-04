@@ -126,7 +126,7 @@ public class LinesTests
     public async Task An_ask_becomes_a_session_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_session_is_done()
     {
         using var world = new World();
-        var landing = await world.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say stands
+        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.Ask.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say stands
         var session = await world.Session("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
         Assert.Equal(line, await world.Lines.StartAsync(session, World.Id, Bound));   // heard again: nothing more starts
@@ -172,7 +172,7 @@ public class LinesTests
     [InlineData("route", "stub/land says it was abandoned: closed, and the supervisor allowed another try. Revise the change and submit it again.")]
     public async Task A_reds_findings_reach_the_idle_builder_once_and_its_fix_is_submitted_as_a_new_candidate(string requirement, string findings)
     {
-        using var world = new World();  var landing = await world.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line, as the delivery now wakes it at once: the red reaches the builder first
+        using var world = new World();  var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.Ask.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line, as the delivery now wakes it at once: the red reaches the builder first
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var first = world.Facts(line).OfType<Submitted>().Single().Commit;

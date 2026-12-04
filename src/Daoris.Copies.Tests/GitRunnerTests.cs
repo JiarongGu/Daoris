@@ -28,10 +28,10 @@ public class GitRunnerTests
             Assert.DoesNotContain("GIT_DIR", runner.Environment().Keys);
 
             repo.Commit("a.txt", "one\n", "base");   // only this repository has a commit: HEAD resolves only where the locator was ignored
-            var head = await runner.RunAsync(repo.Folder, ["rev-parse", "--verify", "HEAD"], "test", CancellationToken.None);
+            var head = await runner.RunAsync(repo.Folder, ["rev-parse", "--verify", "HEAD"], CancellationToken.None);
             Assert.Equal(0, head.ExitCode);
 
-            var longPaths = await runner.RunAsync(repo.Folder, ["config", "--get", "core.longpaths"], "test", CancellationToken.None);
+            var longPaths = await runner.RunAsync(repo.Folder, ["config", "--get", "core.longpaths"], CancellationToken.None);
             Assert.Equal(0, longPaths.ExitCode);
         }
         finally { elsewhere.Dispose(); }

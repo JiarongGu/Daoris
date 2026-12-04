@@ -6,8 +6,8 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Delivery;
 
-/// <summary>Where landings keep their facts and how their repositories are found. Leases is the machine's queue (the land lease is one of its kinds).</summary>
-public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Leases Leases, IClock? Clock = null)
+/// <summary>Where landings keep their facts and how their repositories are found. The scheduler is the machine's one queue: a landing's turn on its line is a key of it, and each command check is a place it admits from what the machine reads.</summary>
+public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Scheduler Scheduler, IClock? Clock = null)
 {
     /// <summary>Starts the checks; null keeps one under State.</summary>
     public HeldProcesses? Held { get; init; }
@@ -25,8 +25,6 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public required IPermits Permits { get; init; }
     /// <summary>Who each role a check names is cast to: the reading is of that seat's agent, account, model and effort, read afresh at each ask.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
-    /// <summary>How many checks marked heavy run at once on this machine.</summary>
-    public int HeavyPlaces { get; init; } = 2;
     /// <summary>What one declared minute lasts when a deadline is enforced.</summary>
     public TimeSpan Minute { get; init; } = TimeSpan.FromMinutes(1);
     /// <summary>The routes plugins serve, for a repository whose declaration lands through one (`delivery.route`); with none, such a landing waits on `route`.</summary>
@@ -35,7 +33,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
 
 /// <summary>Landings, one fact log each (nothing else is stored). Code acts on a landing when something wakes it: a candidate submitted, a holder's answer,
 /// a timer on the bus (a broken answer's retry, a block looked at again), a stop, or the start's one look at each open landing. It lands a candidate
-/// whose requirements all pass, under the line's land lease, and never takes or returns the session's copy (it holds its own; the proof copy is Delivery's); where it cannot, it writes why.
+/// whose requirements all pass, under the line's land key, and never takes or returns the session's copy (it holds its own; the proof copy is Delivery's); where it cannot, it writes why.
 /// One act per landing at a time; a wake while it acts acts once more after it.</summary>
 public sealed partial class Delivery : IDelivery, IDisposable
 {
@@ -264,8 +262,8 @@ public sealed partial class Delivery : IDelivery, IDisposable
         Due(id, clock.Now + Judgement.Delays[Math.Min(n, Judgement.Delays.Length) - 1]);
     }
 
-    /// <summary>The land lease's kind for a line, the repository and the line told apart. It names a file in the lease store, so each part
-    /// is escaped to characters a file name may hold on every system (a `:` is not one on Windows) and its dots, which separate.</summary>
+    /// <summary>The land key for a line, the repository and the line told apart. Each part
+    /// is escaped, its dots (which separate) included.</summary>
     static string LandKind(string repo, string line) => $"land.{Escape(repo)}.{Escape(line)}";
 
     static string Escape(string part) => Uri.EscapeDataString(part).Replace(".", "%2E");
@@ -357,7 +355,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             try { landing = Fold(id); }
             catch (InvalidOperationException) { continue; }   // a log with no Land is not a landing
             if ((landing.Landed is not null || landing.Stopped is not null) && clock.Now - (landing.Stopped is null ? landing.LandedAt : landing.StoppedAt) > Finished && left.Add(id)) continue;
-            var queue = options.Leases.Of(LandKind(landing.Land.Repo, landing.Land.Line));
+            var queue = options.Scheduler.Of(LandKind(landing.Land.Repo, landing.Land.Line));
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(landing);
             var children = DeliveryRows.Requirements(id, landing, requirements, AgentOf(landing), options.Actors.Describe);

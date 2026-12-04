@@ -17,9 +17,10 @@ public sealed class HeldProcesses
     /// <summary>One bounded run, the one way a gate or a builder's script runs: each line of both streams handed to <paramref name="heard"/> as it comes (from two
     /// readers at once), a line past the spec's MaxLine said cut and its stream read on to its end, so a long line never stalls the writer; at the deadline its tree
     /// is ended. The exit code, or none where the deadline ended it; the caller's cancellation ends it too and is thrown.</summary>
-    public async Task<int?> RunAsync(ProcessSpec spec, string owner, TimeSpan deadline, Action<string> heard, CancellationToken ct)
+    public async Task<int?> RunAsync(ProcessSpec spec, string owner, TimeSpan deadline, Action<string> heard, CancellationToken ct, Place? place = null)
     {
         await using var process = Start(spec, owner);
+        place?.Watch(process);
         async Task Pump(Func<IAsyncEnumerable<string>> lines)
         {
             for (var read = true; read;)
@@ -141,6 +142,7 @@ public sealed class HeldProcess : IAsyncDisposable
     readonly Child child;
     readonly JobObject? job;
     readonly int maxLine;
+    volatile Usage? used;   // kept when the job closes, for the cost of what ran
 
     internal HeldProcess(Child child, JobObject? job, Action dropRecord, int maxLine)
     {
@@ -151,6 +153,7 @@ public sealed class HeldProcess : IAsyncDisposable
         Exited = Task.Run(async () =>
         {
             var code = await child.Exited;
+            used = job?.Read();
             job?.Dispose();
             dropRecord();
             return code;
@@ -162,6 +165,9 @@ public sealed class HeldProcess : IAsyncDisposable
     public IAsyncEnumerable<string> Lines => ReadLines(child.Output, maxLine);
     public IAsyncEnumerable<string> ErrorLines => ReadLines(child.Error, maxLine);
     public Task<int> Exited { get; }
+
+    /// <summary>What the process and everything it started have used: the peak memory and the processor time, read from its job while it runs and kept after; null where no job is (not Windows).</summary>
+    public Usage? Usage => used ?? job?.Read();
 
     public async Task EndTreeAsync()
     {

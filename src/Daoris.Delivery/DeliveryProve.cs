@@ -120,8 +120,9 @@ public sealed partial class Delivery
     {
         var requirement = need.Name;
         var span = TimeSpan.FromMinutes(check.Minutes ?? (check.Role is null ? DefaultCheckMinutes : DefaultReaderMinutes));
-        // A heavy check's time begins when its place is granted, so the request, with its deadline, is opened then.
-        await using var place = check.Run is null ? null : await HeavyPlaceAsync(check, id, $"check {check.Name}", $"{id}:{check.Name}", ct);
+        // A check's time begins when its place is granted, so the request, with its deadline, is opened then, over the stretched span where the machine was busy.
+        await using var place = check.Run is null ? null : await PlaceAsync(check, id, new RepoId(landing.Land.Repo), ct);
+        span = place?.Stretch(span) ?? span;
         var path = await copy.PathAsync(landing.Candidate!.Commit, ct);
         Seat? seat = null;
         if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(landing.Land.Repo))) is null) return await NotGivenAsync(id, landing, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
@@ -129,7 +130,7 @@ public sealed partial class Delivery
         var by = seat is null ? options.Self : options.Actors.Mint(ActorKind.Agent, null, new ActorScope(check.Role!, Agent: seat.Agent));
         if (OpenCheck(id, requirement, check.Run is not null ? "check:" + check.Name : "role:" + check.Role, LandingState.KeyOf(need, landing.Candidate), span, landing.Candidate.Commit) is not { } request) return false;
         Result result;
-        try { result = check.Run is not null ? await RunCheckAsync(id, check, path, landing.Candidate.Tree, span * options.Minute.TotalMinutes, ct) : await ReadAsync(id, landing, seat!, path, span * options.Minute.TotalMinutes, ct); }
+        try { result = check.Run is not null ? await RunCheckAsync(id, check, path, landing.Candidate.Tree, span * options.Minute.TotalMinutes, ct, place) : await ReadAsync(id, landing, seat!, path, span * options.Minute.TotalMinutes, ct); }
         catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
         return EndCheck(id, request, need, landing.Candidate, result, by);
     }

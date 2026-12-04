@@ -6,7 +6,7 @@ namespace Daoris.Delivery;
 
 /// <summary>A check of a result: a command run in the candidate's copy (`Run`, keyed by the tree) or a role whose seat reads the change (`Role`, keyed by the
 /// change); exactly one of the two is set.</summary>
-public sealed record Check(string Name, string? Run, string? Role, bool Heavy, int? Minutes);
+public sealed record Check(string Name, string? Run, string? Role, int? Minutes);
 
 /// <summary>A declaration Daoris will not read: the old form, or a check that is neither a command nor a role. Its message says what to do.</summary>
 public sealed class DeclarationRefused(string message) : Exception(message);

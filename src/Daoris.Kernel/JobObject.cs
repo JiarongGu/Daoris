@@ -8,7 +8,7 @@ namespace Daoris.Kernel;
 /// what is left, so a crashed host leaves no tree behind. A process is added while suspended (<see cref="Child"/>), so none escapes.</summary>
 sealed class JobObject : IDisposable
 {
-    const int ExtendedLimitInformation = 9;
+    const int ExtendedLimitInformation = 9, AccountingInformation = 1;
     const uint KillOnClose = 0x2000;
 
     readonly SafeFileHandle handle;
@@ -38,7 +38,41 @@ sealed class JobObject : IDisposable
         if (!handle.IsClosed) TerminateJobObject(handle, 1);
     }
 
-    public void Dispose() => handle.Dispose();
+    public void Dispose()
+    {
+        lock (handle) handle.Dispose();
+    }
+
+    /// <summary>What the job's processes have used so far: the job's peak memory and the processor time of every process it held; null once the job is closed.</summary>
+    public Usage? Read()
+    {
+        lock (handle)
+        {
+            if (handle.IsClosed) return null;
+            var peak = Query<ExtendedLimits>(ExtendedLimitInformation);
+            var time = Query<BasicAccounting>(AccountingInformation);
+            return peak is { } p && time is { } t ? new Usage((long)(ulong)p.PeakJobMemoryUsed, TimeSpan.FromTicks(t.TotalUserTime + t.TotalKernelTime)) : null;
+        }
+    }
+
+    T? Query<T>(int infoClass) where T : struct
+    {
+        var size = Marshal.SizeOf<T>();
+        var buffer = Marshal.AllocHGlobal(size);
+        try { return QueryInformationJobObject(handle, infoClass, buffer, (uint)size, out _) ? Marshal.PtrToStructure<T>(buffer) : null; }
+        finally { Marshal.FreeHGlobal(buffer); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BasicAccounting
+    {
+        public long TotalUserTime, TotalKernelTime, ThisPeriodTotalUserTime, ThisPeriodTotalKernelTime;
+        public uint TotalPageFaultCount, TotalProcesses, ActiveProcesses, TotalTerminatedProcesses;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool QueryInformationJobObject(SafeFileHandle job, int infoClass, IntPtr info, uint length, out uint returned);
 
     [StructLayout(LayoutKind.Sequential)]
     struct BasicLimits

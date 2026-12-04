@@ -29,6 +29,8 @@ sealed class Units : IDisposable
     public readonly Slots Copies;
     public readonly WorkUnit Work;
     public readonly DeliveryUnit Delivery;
+    /// <summary>What may run now: the one in-memory scheduler of this host, asked by Copies and Delivery, and a row source of what waits and why.</summary>
+    public readonly Scheduler Machine;
     public readonly LinesUnit Lines;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
     public readonly HolderRunner Holders;
@@ -55,7 +57,8 @@ sealed class Units : IDisposable
         // A sign-in of a kind with no adapter installs it first, through the toolchain's own update (root's press; no console needed).
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Install = (kind, ct) => Updater.UpdateAsync(kind, null, ct), Log = log });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
-        Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder });
+        Machine = new Scheduler(Machines.Here(), clock, new FileStore(home.Sub("machine")));
+        Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder, Scheduler = Machine });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) {
@@ -67,7 +70,7 @@ sealed class Units : IDisposable
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         var seats = new Seats(Work);
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log });
-        Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery"), new Leases(new FileStore(home.Sub("delivery/leases")), clock), clock)
+        Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery"), Machine, clock)
         {
             Held = new HeldProcesses(home.Sub("delivery/held")),
             Reviews = new Reviews(Work, seats, clock), Permits = Work.Access, Actors = Actors,   // a review asked, and a landing judged, at the place of the run's repository
@@ -93,7 +96,7 @@ sealed class Units : IDisposable
         foreach (var (session, repo) in Work.Open()) Lines.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
         AccountRows = new AccountRows(Accounts, Fleet, clock);
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
+        Sources = [AccountRows, Machine, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
@@ -105,5 +108,6 @@ sealed class Units : IDisposable
         Work.Dispose();
         Fleet.Dispose();
         Copies.Dispose();
+        Machine.Dispose();
     }
 }

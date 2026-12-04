@@ -16,17 +16,17 @@ public sealed class FactLog<T>                          // one append-only JSON-
     public TState Fold<TState>(TState seed, Func<TState, T, TState> step);   // a state is always a fold, never stored
 }
 
-public sealed class Leases                             // the machine queue: places of a kind, first asked first served
+public sealed class Scheduler                          // the machine's one in-memory queue (`30-scheduler.md`): what may run now
 {
-    public Leases(FileStore store, IClock clock);
-    public Task<Lease> TakeAsync(string kind, int places, string holder, string reason, string token, CancellationToken ct, Action? queued = null);   // `queued` is called once when the caller must wait
-    public IReadOnlyList<LeaseView> Of(string kind);    // held and waiting, each with holder, reason, since and place
+    public Scheduler(IMachine machine, IClock clock, FileStore? costs = null);
+    public Task<Place> TakeAsync(Ask ask, CancellationToken ct);   // a check or a copy by the measure, or a key: one holder at a time, first asked first served
+    public IReadOnlyList<Standing> Of(string key);      // under a key: the holder and those waiting, each with since and place
 }
-public sealed class Lease : IAsyncDisposable { public string Kind { get; } public string Holder { get; } }
+public sealed class Place : IAsyncDisposable { }
 ```
 
-A lease records its holder's process and start time; one whose holder is gone is freed at the next take. Waits are
-persisted, so a restart keeps each wait's place.
+Nothing of the scheduler is stored but what each work cost; a host that ends takes its processes with it, and each owner asks again, passing the time it first asked so
+a place under a key is kept.
 
 ## Copies: the contract
 
@@ -73,14 +73,12 @@ than `LeastNode` (`05-lines.md`). The reads, like a commit, open the copy only w
   remote protocols: no shell, no window, UTF-8, a timeout and a tree kill on every call, `-c core.longpaths=true`, and
   every repository-locating `GIT_*` variable dropped. One writer per repository at a time.
 - **Slots.** Worktrees of the one repository at fixed paths `<copies root>/<repo>/k-<n>`, never moved. One keeper per
-  repository takes, resets, saves, returns and removes. A slot is made only when a take waits and the repository is under
-  its declared `max` and the machine's disk floor; otherwise the take waits, first asked first served,
-  with its reason. A leased slot is locked (as `git worktree lock` does) and unlocked when returned. The queue is the keeper's own, in
-memory, not the kernel's leases: the limit is not a fixed count of places but a judgement (maximum, floor) made again at
-each wake, and a wait lives only as long as its caller's task, so a restart ends every wait and each caller asks again. The head
-of the queue shows the limit it waits on, the others "ahead" and their place; a head that cannot be served for a limit rechecks
-every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Locate`, `Root`, `State`, `Max`,
-`DiskFloor`); a repository name is a plain name, so a path never comes from a caller.
+  repository takes, resets, saves, returns and removes. A free slot is always taken. A slot is made only when a take finds none free, and then
+  only where the scheduler admits a `copy` ask: the drive's free space against what the last slot of the repository took, and no fixed count of slots (the old `max` and disk floor
+  are gone); a drive that stays short past `CopiesOptions.Patience` refuses the take with the disk words. A leased slot is locked (as `git worktree lock` does) and unlocked when returned. The queue of takes is the keeper's own, in
+memory: a take that finds one ahead of it waits behind, first asked first served, and a wait lives only as long as its caller's task, so a restart ends every wait and each caller asks again. The head
+of the queue shows the scheduler's reason (`machine.waits.disk`), the others "ahead" and their place; the head wakes when a slot is returned and when the scheduler admits it, with no timer of its own. Creation is `CopiesOptions` (`Locate`, `Root`, `State`, `Scheduler`, `Patience`);
+a repository name is a plain name, so a path never comes from a caller.
 - **Reset in place.** A free slot is detached at `<base>` by a forced checkout and the branch is made there (`switch -C`), through
   the library, so no hook can run; ignored files (built dependencies) stay and only differing files are rewritten. A slot is freed
   clean: after its save the tracked changes are discarded, untracked files removed (ignored stay) and the head detached, so a free
@@ -129,26 +127,26 @@ every 30 seconds, as the drive may have freed. Creation is `CopiesOptions` (`Loc
   squash read alike; once a line has landed or stopped `TidyAsync` removes what Daoris made for it on the repository: each spare branch (a proof copy's, `prove/<run>`, whose
   work the line's branch keeps) whatever its tip, and the named branches (the line's) and the slots' own `k-<n>`, where no slot holds them, each only where Copies'
   proof finds its tip on the line, returning the named ones that stay; any other branch, one with unlanded work, and every slot stay (a free
-  slot is bounded by `Max` and the row's remove, and keeps its built files). The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
+  slot is bounded by the row's remove, and keeps its built files). The commits are read once for a head and a base and kept; the line counts are `PatchStats`, never a text patch. One timer for the source, not one
   for each watcher, reads the held copies again every four seconds, since their work changes in their folders with no word to the keeper; a keeper's act asks for a refresh off its own
   thread, and a reading is made outside the row lock. Words in
   `src/Daoris.Copies/Words.json`, English and Chinese.
 
 ## Behaviours to prove (tests first, through the contract, on scratch repositories under `_fixtures/`)
 
-1. Take makes a slot when none is free and under the limits, reuses a free one by resetting it, and waits first come
-   first served when at `max`; a waiter's reason and place show in its row.
+1. Take makes a slot when none is free and the scheduler admits it (a fourth is made, nothing caps the slots), reuses a free one by resetting it whatever the disk reads, and waits first come
+   first served on a short drive; a waiter's reason and place show in its row.
 2. Return saves anything unsaved (tracked changes and untracked files), then frees, leaving the slot clean.
 3. A return refuses an open merge or rebase, and a link, with its reason.
 4. Removal never deletes outside the slot: a junction inside it to a folder outside survives with its target's files.
 5. `IsOnAsync`: an ancestor is landed; a cherry-pick and a squash on the line are landed; a change not on the line is
    not landed; a conflicting candidate is unknown with its paths.
 6. A restart in the middle of a take, a save and a removal reconciles to a consistent set of slots.
-7. The fact log folds back what was appended across a restart; a lease whose holder died is freed.
+7. The fact log folds back what was appended across a restart.
 
 ## Slices
 
-1. Kernel slice 2 (fact log, leases); the git runner; the proof. 
+1. Kernel slice 2 (fact log, the lease queue that `30-scheduler.md` replaced); the git runner; the proof. 
 2. Slots: take, reset, save, return, link-safe removal, the queue, the limits, reconciling, the rows. Built: the
    keeper (`Keeper.cs`), its library acts (`SlotGit.cs`), its file walks (`SlotFiles.cs`), the facts and their fold
    (`SlotFacts.cs`) and the rows (`CopyRows.cs`, `Words.json`).

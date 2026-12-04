@@ -30,5 +30,10 @@
   "role.assistant": { "en": "Daoris assistant", "zh": "Daoris 助手" },
   "role.named": { "en": "{role}", "zh": "{role}" },
   "place.machine": { "en": "this computer", "zh": "这台电脑" },
-  "place.named": { "en": "{name}", "zh": "{name}" }
+  "place.named": { "en": "{name}", "zh": "{name}" },
+  "machine.waits.memory": { "en": "Waiting for memory: {free} GB free, this needs about {need} GB", "zh": "等待内存：空闲 {free} GB，这项约需 {need} GB" },
+  "machine.waits.processor": { "en": "Waiting for the processors: {idle} of {all} idle, this needs about {need}", "zh": "等待处理器：{all} 个中空闲 {idle} 个，这项约需 {need} 个" },
+  "machine.waits.disk": { "en": "Waiting for disk space: {free} GB free, a copy of this repository takes about {need} GB", "zh": "等待磁盘空间：剩余 {free} GB，该仓库的一个副本约占 {need} GB" },
+  "machine.squeezed": { "en": "Started on a busy machine after waiting {minutes} minutes", "zh": "等待 {minutes} 分钟后，在机器繁忙时启动" },
+  "machine.refused.press": { "en": "The machine's rows offer no act", "zh": "机器的条目没有可执行的操作" }
 }
