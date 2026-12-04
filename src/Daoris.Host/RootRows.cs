@@ -45,17 +45,24 @@ sealed class RootRows : IRowSource
         string? Field(string name) => press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;
         // A pick is the id of one of the composer's own choices, never its display text.
         string? Picked(string name, string prefix) => Field(name) is { } id && id.StartsWith(prefix, StringComparison.Ordinal) && row.Children.Contains(id) ? id[prefix.Length..] : null;
-        string[]? words = row.Id switch
+        // What is missing is said by name, the pick or the field the form needs: never "everything".
+        string? agent = null, name = null;
+        var missing = row.Id switch
         {
-            "composer/ask" when Picked("repo", "repository/") is { } repo && Field("words") is { } said => ["open", repo, said],
-            "composer/repository" when Field("path") is { } path => ["repo", "add", Field("name") ?? Verbs.NameOf(path), path],
-            "composer/account" when Picked("agent", "choice/agent/") is { } agent && Field("name") is { } name =>
-                press.Verb == "add-machine" ? ["account", "add", agent, name, "--machine"] : ["account", "add", agent, name],
-            _ => null,
+            "composer/ask" => Picked("repo", "repository/") is null ? "host.refused.pick.repo" : Field("words") is null ? "host.refused.field.words" : null,
+            "composer/repository" => Field("path") is null ? "host.refused.folder" : null,
+            "composer/account" => (agent = Picked("agent", "choice/agent/")) is null ? "host.refused.pick.agent" : (name = Field("name")) is null ? "host.refused.field.name" : null,
+            _ => "host.refused.row",
         };
         // A kind signed in by a key is not offered, and one named all the same is refused in words: the window takes no key.
         if (row.Id == "composer/account" && Field("agent") is { } named && units.Fleet.Known.Any(a => a.KeySigned && $"choice/agent/{a.Id.Value}" == named)) return Refuse("host.refused.key");
-        if (words is null) return Refuse("host.refused.payload");
+        if (missing is not null) return Refuse(missing);
+        string[] words = row.Id switch
+        {
+            "composer/ask" => ["open", Picked("repo", "repository/")!, Field("words")!],
+            "composer/repository" => ["repo", "add", Field("name") ?? Verbs.NameOf(Field("path")!), Field("path")!],
+            _ => press.Verb == "add-machine" ? ["account", "add", agent!, name!, "--machine"] : ["account", "add", agent!, name!],
+        };
         try { await verbs.RunAsync(words[0], words[1..], press.By ?? Daoris.Kernel.Actor.Anonymous, ct); }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
         return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
@@ -75,10 +82,10 @@ sealed class RootRows : IRowSource
             new Row($"choice/agent/{a.Id.Value}", "choice", 0, Text.Written(a.Id.Value), null, RowState.Idle, null, null, null, [], Seen("read"), [])).ToList();
         // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
         // The account composer's other act sends the same words into the machine's own sign-in instead of a home of Daoris's own.
-        Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, IReadOnlyList<Act>? acts = null, string? hint = null) =>
+        Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, IReadOnlyList<Act>? acts = null, string? hint = null, bool pickNames = false, bool required = false) =>
             new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), hint is null ? null : Text.Of(hint), RowState.Idle, null, null, null, acts ?? [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
-                Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null));
-        return [Composer("ask", "ask", repositories, "words", 3, "repo"), Composer("repository", "add", [], "name", 1, folder: true), Composer("account", "add", agents, "name", 1, "agent", acts: [new Act("add-machine", new Words("host.act.account-machine"), false, true)], hint: "host.composer.account.hint"), .. repositories, .. agents];
+                Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words(id == "account" ? "host.form.account-name" : $"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null, PickNames: pickNames, Required: required));
+        return [Composer("ask", "ask", repositories, "words", 3, "repo", required: true), Composer("repository", "add", [], "name", 1, folder: true), Composer("account", "add", agents, "name", 1, "agent", pickNames: true, required: true, acts: [new Act("add-machine", new Words("host.act.account-machine"), false, true)], hint: "host.composer.account.hint"), .. repositories, .. agents];
     }
 
     Evidence Seen(string how) => new(how, start, null);

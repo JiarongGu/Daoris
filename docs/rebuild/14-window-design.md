@@ -35,12 +35,11 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   the outer two growing alike so the middle is centred on the strip while both fit, and narrowing first when they do not (the earlier
   window's app strip, D56):
   - **Left**: the Daoris mark, then Back and Forward through the places visited (the window's history; Alt+Left and Alt+Right),
-    each greyed where there is nowhere to go.
+    each greyed where there is nowhere to go, then the left panel's toggle (Ctrl+B: from 64rem it shows or hides the side panel, kept per window; below, it opens the drawer), so each toggle stands on the side it controls.
   - **Centre**: the command centre, a bounded field-like press (VS Code's) that says *Search everything* and prints Ctrl+K; it opens the
     palette. **The title is the bar's alone** (a place's title, a session's own with its state): the strip says no title, so none is said twice.
-  - **Right**: what waits on root (◆ and its words in amber, a ghost press that goes Home; *Nothing waits on you* quiet), the sidebar
-    toggle (Ctrl+B: from 64rem it shows or hides the side panel, kept per window; below, it opens the drawer), the rail toggle
-    (Ctrl+Alt+B; every place has a rail), then the room for the caption buttons. The window paints minimize, maximize and close
+  - **Right**: what waits on root (◆ and its words in amber, a ghost press that goes Home; *Nothing waits on you* quiet), the rail toggle
+    (Ctrl+Alt+B; every place has a rail; it stands on the right, the side it controls), then the room for the caption buttons. The window paints minimize, maximize and close
     there itself: the page reserves three slots, reports their rectangles and colours them from its tokens, so the maximize button is
     the system's and offers Snap Layouts.
   - **It is the caption**: the strip's own space (never a control) drags the window once a press travels past 4px, a still click does
@@ -79,7 +78,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   It absorbs the earlier session panel (Passage, Running, Made) and the inspector: a press on a finding, a file, a
   requirement or a call opens its detail over the cards with a back press. The tab is one kept choice per window (a navigation never resets it, so a conversation in progress is not hidden;
   a place without cards shows the assistant whatever it is); the ring and the bar's chip switch to the cards, Ctrl+Alt+I and the palette's *Ask* line to the assistant. Shown or hidden is
-  the one kept state, by the strip's rail toggle or Ctrl+Alt+B (shown by default). **Width**: the rail stands beside the pane only where the pane keeps its reading column (46rem, `--size-column`):
+  the one kept state, by the strip's rail toggle or Ctrl+Alt+B (on by default only where it fits beside the pane and the side panel, from 92.75rem; the owner's own press stands at any width it fits, so hiding the side panel never brings the rail in by itself). **Width**: the rail stands beside the pane only where the pane keeps its reading column (46rem, `--size-column`):
   from 92.75rem with the side panel (activity 3 + side 18.75 + column 46 + rail 25) and from 74rem with it hidden. Narrower it is a sheet over the pane, from the strip's toggle or, in the bar,
   one chip from the same rows (*3 of 5 · +120 -30 · 2 agents running*); the sheet is modal (a scrim and a focus trap, Esc and the scrim put it away). A ring under the composer shows the
   fullest window of the account the line's newest part runs on, with its reset, and opens Usage. The Asks page reuses the cards grouped by repository. Drag-to-resize is later.

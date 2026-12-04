@@ -17,5 +17,5 @@
 .title-strip-room > * { width: var(--size-caption); height: 100%; }
 .title-strip-waits .count { display: none; }
 /* Narrow: the waits' words leave for their count, and under 45rem the command centre is its glyph alone. */
-@media (max-width: 64rem) { .title-strip-waits .title-strip-words { display: none; } .title-strip-waits .count { display: inline-flex; } .title-strip-waits[data-quiet] { display: none; } }
-@media (max-width: 45rem) { .title-strip-centre { flex: none; } .title-strip-centre .button.search { width: var(--size-control-sm); padding: 0; justify-content: center; } .title-strip-centre .button.search .text, .title-strip-centre .kbd { display: none; } }
+@media not all and (min-width: 64rem) { .title-strip-waits .title-strip-words { display: none; } .title-strip-waits .count { display: inline-flex; } .title-strip-waits[data-quiet] { display: none; } }
+@media not all and (min-width: 45rem) { .title-strip-centre { flex: none; } .title-strip-centre .button.search { width: var(--size-control-sm); padding: 0; justify-content: center; } .title-strip-centre .button.search .text, .title-strip-centre .kbd { display: none; } }

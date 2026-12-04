@@ -41,4 +41,41 @@ public class RootRowsTests
         await units.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), units.Actors.Root, Bounded.Token);
         Assert.Equal("no line l (Parameter 'line')", (await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token))).Message);
     }
+
+    [Theory]
+    [InlineData("composer/account", "add", "{}", "host.refused.pick.agent")]
+    [InlineData("composer/account", "add", "{\"agent\":\"choice/agent/claude-code\"}", "host.refused.field.name")]
+    [InlineData("composer/account", "add", "{\"agent\":\"choice/agent/claude-code\",\"name\":\"  \"}", "host.refused.field.name")]
+    [InlineData("composer/account", "add-machine", "{\"name\":\"m\"}", "host.refused.pick.agent")]
+    [InlineData("composer/repository", "add", "{\"name\":\"r\"}", "host.refused.folder")]
+    [InlineData("composer/ask", "ask", "{\"words\":\"hello\"}", "host.refused.pick.repo")]
+    [InlineData("composer/ask", "ask", "{\"repo\":\"repository/none\"}", "host.refused.pick.repo")]
+    public async Task A_form_pressed_with_something_missing_is_refused_in_words_that_name_what_is_missing(string row, string verb, string payload, string key)
+    {
+        using var scratch = new Scratch();
+        var home = new Daoris.Host.Home(scratch.Sub("home"));
+        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: "composer/ask" }) break;   // the rows are built
+        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press(row, verb, JsonDocument.Parse(payload).RootElement, null, units.Actors.Root), Bounded.Token);
+        Assert.Equal(key, refused.Refusal!.Key);
+    }
+
+    [Fact]
+    public async Task A_form_says_which_field_it_must_have_filled_and_whether_the_pick_gives_the_field_its_start()
+    {
+        using var scratch = new Scratch();
+        var home = new Daoris.Host.Home(scratch.Sub("home"));
+        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var seen = new Dictionary<string, FormSpec>();
+        await foreach (var change in rows.Watch(Bounded.Token))
+        {
+            if (change is Upserted { Row: { Form: { } form } row }) seen[row.Id] = form;
+            if (seen.Count == 3) break;
+        }
+        Assert.Equal((true, true), (seen["composer/account"].PickNames, seen["composer/account"].Required));   // the agent's name is the account's to start from; Add needs a name
+        Assert.Equal((false, true), (seen["composer/ask"].PickNames, seen["composer/ask"].Required));
+        Assert.Equal((false, false), (seen["composer/repository"].PickNames, seen["composer/repository"].Required));   // its name may be left to the folder's
+    }
 }

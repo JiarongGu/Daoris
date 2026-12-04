@@ -209,6 +209,37 @@ public class AccountRowsTests : IDisposable
             ? string.Join(' ', account.Children.Select(c => $"{c.Split('/')[^1]}:{rows[c].State}")) : null;
 
     [Fact]
+    public async Task A_signed_out_account_of_an_agent_not_installed_says_so_and_its_one_act_installs_and_signs_in_and_while_the_install_runs_it_says_installing()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        Action<SignInPhase>? report = null;
+        agents.SignInPhased = phase => { report = phase; phase!(SignInPhase.Installing); return release.Task; };
+        var missing = new AccountRows(accounts, agents, clock) { Installed = _ => false };
+        await using var mirror = new Mirror(missing);
+
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+        Assert.Equal((AccountWords.DetailNotInstalled, AccountWords.ActInstallSignIn, "sign-in"), (row.Detail!.Words!.Key, row.Acts[0].Label.Key, row.Acts[0].Verb));
+
+        await missing.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);
+        var installing = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailInstalling))[id.Value];
+        Assert.Equal((RowState.Working, AccountWords.DetailInstalling), (installing.State, installing.Detail!.Words!.Key));
+        report!(SignInPhase.Starting);
+        Assert.Equal(AccountWords.DetailSigningIn, (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailSigningIn))[id.Value].Detail!.Words!.Key);
+        release.SetResult(true);
+    }
+
+    [Fact]
+    public async Task A_signed_out_account_of_an_agent_that_is_installed_offers_plain_sign_in()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var row = await RowOf(id);   // no knowledge of an install: the account reads as it always did
+        Assert.Equal((AccountWords.DetailSignedOut, AccountWords.ActSignIn), (row.Detail!.Words!.Key, row.Acts[0].Label.Key));
+    }
+
+    [Fact]
     public async Task A_sign_in_in_flight_is_shown_as_phase_rows_under_the_account_that_advance_as_the_agent_goes_and_leave_when_it_is_signed_in()
     {
         var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
