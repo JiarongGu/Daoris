@@ -374,7 +374,7 @@ public sealed class AccountRows : IRowSource
             };
             yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(Say(AccountWords.WindowUsed, ("share", share.ToString(CultureInfo.InvariantCulture))), null),
                 share >= 100 ? RowState.Waiting : RowState.Idle, null, null, w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
-                Class: glance.Contains(w.Window) ? "glance" : null, Figures: new Dictionary<string, long> { ["share"] = share });
+                Class: AccountJudge.GlanceClass(glance, w.Window), Figures: new Dictionary<string, long> { ["share"] = share });
         }
     }
 

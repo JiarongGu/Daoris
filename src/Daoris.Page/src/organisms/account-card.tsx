@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import type { Act, Row } from "../gen/contract.ts";
-import { AccountFilter, accountKept } from "../core/accounts.ts";
+import { AccountFilter, accountKept, glanceSlot } from "../core/accounts.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -22,6 +22,8 @@ import { Until } from "../molecules/until.tsx";
 import { FactRow } from "./fact-row.tsx";
 import "./account-card.css";
 
+const longName = 24;   // a name this long may be cut on the closed line, so the opened card holds it whole
+
 /// What the account's usage read last said, under its name: who it is signed in as (where the owner's own name stands over it), the plan, then each window with its share
 /// and reset (a fact the unit names among its children). The name row is the heading's, not a line here.
 function Read({ id, press }: { id: string; press: Press }) {
@@ -29,14 +31,15 @@ function Read({ id, press }: { id: string; press: Press }) {
   return row?.shape === "Fact" && row.kind !== "name" ? <FactRow row={row} press={press} /> : null;
 }
 
-/// One fact of the closed line, by the unit's own choice (its class is `glance`): one that holds a share stands in the glance cell as its title, a short bar and its words, one that holds
+/// One fact of the closed line, by the unit's own choice (its class is `glance`, or `glance-late` for the second slot): one that holds a share stands in the glance cell as its title, a short bar and its words, one that holds
 /// none (the plan) under the name. A full one draws in the colour of what stops, as the meter does.
 function Glance({ id, shares }: { id: string; shares: boolean }) {
   const row = useRow(id);
   const share = row?.figures?.share;
-  if (!row || row.class !== "glance" || (share !== undefined) !== shares) return null;
+  const slot = glanceSlot(row?.class);
+  if (!row || !slot || (share !== undefined) !== shares) return null;
   return share !== undefined
-    ? <Box className="glance"><Text tone="soft">{show(row.title)}</Text><Meter share={share} label={show(row.detail ?? row.title)} /><Text>{show(row.detail ?? row.title)}</Text></Box>
+    ? <Box className={slot === 2 ? "glance late" : "glance"}><Text tone="soft">{show(row.title)}</Text><Meter share={share} label={show(row.detail ?? row.title)} /><Text>{show(row.detail ?? row.title)}</Text></Box>
     : <Text tone="faint">{show(row.title)}</Text>;
 }
 
@@ -95,7 +98,7 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
       <Disclosure open={row.class === "fold-open"} summary={<>
         <Box className="account-name">
           <StateMark state={row.state} quiet />
-          <Heading level={3}>{name}</Heading>
+          <Heading level={3} title={name}>{name}</Heading>
           <Box className="account-sub">
             <Text tone="faint">{show(row.title)}</Text>
             {row.children.map((id) => <Glance key={id} id={id} shares={false} />)}
@@ -111,6 +114,7 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
         </Box>
         <Icon name="chevron" />
       </>}>
+      {name.length > longName ? <Box className="account-fullname"><Text tone="soft">{name}</Text></Box> : null}
       <Box className="account-detail"><MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null]} /></Box>
       <Box className="account-read">{row.children.map((id) => <Read key={id} id={id} press={press} />)}</Box>
       <PhaseList ids={row.children} label={ui("account.signing-in", { name })} />

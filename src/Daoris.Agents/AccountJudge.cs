@@ -71,5 +71,10 @@ internal static class AccountJudge
         return [.. known.Concat(all.Except(known).OrderByDescending(w => w.UsedShare).ThenBy(w => w.Window, StringComparer.Ordinal)).Take(2).Select(w => w.Window)];
     }
 
+    /// <summary>The slot a glanced window stands in on the line: the weekly always in the late one, so it stands in the same place whether or not the account has a five-hour window; the others in order, the first in the early slot.</summary>
+    public static string? GlanceClass(IReadOnlyList<string> glanced, string window) =>
+        !glanced.Contains(window) ? null
+        : window.StartsWith(WeeklyPrefix, StringComparison.Ordinal) || glanced.Where(w => !w.StartsWith(WeeklyPrefix, StringComparison.Ordinal)).Skip(1).Contains(window) ? "glance-late" : "glance";
+
     static bool IsFamily(WindowFact window) => window.Window.StartsWith(FamilyPrefix, StringComparison.Ordinal);
 }
