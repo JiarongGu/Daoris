@@ -45,7 +45,7 @@ test("a row that never comes is given up at the deadline and nothing is shown", 
 test("an answer names the row it made, and only an answer that names one shows anything", () => {
   const s = stage();
   s.arrive();
-  revealMade({ refusal: undefined, made: undefined }, s.scene);
+  revealMade({ made: undefined }, s.scene);
   assert.deepEqual(s.said, []);
   revealMade({ made: "account/1" }, s.scene);
   assert.deepEqual(s.said, ["open", "scroll", "mark", "focus"]);

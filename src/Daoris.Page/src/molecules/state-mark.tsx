@@ -17,6 +17,11 @@ const marks: Record<RowState, { glyph: Glyph; tone: string; word: Key }> = {
   Todo: { glyph: "idle", tone: "idle", word: "state.todo" },
 };
 
+/// The state's word alone, for a line that draws its glyph elsewhere.
+export function StateWord({ state }: { state: RowState }) {
+  return <Text>{ui(marks[state].word)}</Text>;
+}
+
 /// A state is a colour, a glyph and a word together, so none of them has to be seen to be known. `quiet` hides the word where something beside it names the
 /// state already (it stays for assistive tools). What follows as `children` is drawn in the mark's own tone.
 export function StateMark({ state, quiet = false, children }: { state: RowState; quiet?: boolean; children?: ReactNode }) {

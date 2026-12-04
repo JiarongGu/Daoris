@@ -55,7 +55,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
                 var press = request.Payload?.Deserialize<PressRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_PRESS");
                 if (!await ShownAsync(press.Row, ct)) return Element(new PressReply(null, new Words("views.refused.place")));   // a press acts on the place the window shows, nothing else
                 var answer = await seat.Views.PressAsync(seat.Root, new Press(press.Row, press.Verb, press.Payload, press.Version), ct);
-                return Element(new PressReply(answer.Row, answer.Refusal));
+                return Element(new PressReply(answer.Row, answer.Refusal, answer.Made));
             default:
                 throw UnknownType(request);
         }

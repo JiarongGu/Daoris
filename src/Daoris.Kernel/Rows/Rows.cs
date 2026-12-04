@@ -80,6 +80,9 @@ public sealed record Answer
 
     public Row? Row { get; }
     public Words? Refusal { get; }
+
+    /// <summary>The id of the row the act just made (the account a provider's press added, the repository an add made), which the window brings into view; none where it made nothing.</summary>
+    public string? Made { get; init; }
 }
 
 public interface IRowSource

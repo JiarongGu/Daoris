@@ -60,6 +60,15 @@ public static class Palette
                 routes["command/caught-up"] = new Press(HomePlace.Finished, HomePlace.CaughtUpVerb, null);
                 Add("command/caught-up", Text.Of("views.act.caught-up"), null, RowState.Idle, [new Act(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)], null, Say(Text.Of("views.act.caught-up")));
             }
+            // An account is found by its label (the name row), its provider (its title) and its plan, and opens the accounts page at it: the row's `Subject` is the account, which the window brings into view.
+            if (exists(Places.DomainPlace("accounts")))
+                foreach (var account in known.Where(r => r.Kind == "account").OrderBy(r => r.Id, StringComparer.Ordinal))
+                {
+                    var parts = account.Children.Select(c => known.FirstOrDefault(r => r.Id == c)).OfType<Row>().Where(r => r.Kind is "name" or "plan").ToList();
+                    var label = parts.FirstOrDefault(r => r.Kind == "name")?.Detail;
+                    all.Add(new(new Row($"command/account/{account.Id}", "command", 1, label ?? account.Title, label is null ? null : account.Title, account.State, null, null, null, [], new Evidence("measured", now, null), [], Shape.Command, account.Id, Places.DomainPlace("accounts")),
+                        $"{words.Search(account, lang)} {string.Join(' ', parts.Select(p => words.Search(p, lang)))}"));
+                }
             if (exists(Settings))
                 foreach (var name in Named) Add($"command/setting/{name}", Text.Of($"views.setting.{name}"), Text.Of("views.palette.settings"), RowState.Idle, [], Places.DomainPlace(name == "theme" ? "appearance" : name), $"{Say(Text.Of($"views.setting.{name}"))} {Say(Text.Of("views.palette.settings"))} {name}");
         }

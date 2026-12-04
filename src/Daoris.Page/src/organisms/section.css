@@ -3,3 +3,21 @@
 .section-head .row-acts .button { min-height: var(--size-control-sm); }
 .section.folded .disclosed { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
 .section-values { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.section.beside .section-head .field { width: var(--size-field); }
+/* A section whose lead stands beside its members (the accounts, with the providers): one column of cards in a narrow pane; the members as one framed list from a pane's reading width (the lead after
+   them, its rows as tiles); and from the width of both, the lead in a column of its own at their right, kept in view while the list scrolls. */
+.beside-grid { display: flex; flex-direction: column; gap: var(--space-3); }
+@container pane (min-width: 45rem) {
+  .beside-grid { gap: 0; }
+  .beside-grid > .account-card { border-radius: 0; margin-top: -1px; }
+  .beside-grid > .account-card:nth-child(1 of .account-card) { margin-top: 0; border-top-left-radius: var(--radius-card); border-top-right-radius: var(--radius-card); }
+  .beside-grid > .account-card:nth-last-child(1 of .account-card) { border-bottom-left-radius: var(--radius-card); border-bottom-right-radius: var(--radius-card); }
+  .beside-grid > .account-card[data-state="NeedsYou"], .beside-grid > .account-card[data-state="Failed"] { border-color: var(--line); }
+  .beside-grid > .account-card[data-state="NeedsYou"] { box-shadow: inset var(--size-edge) 0 0 var(--you); }
+  .beside-grid > .provider-list { margin-top: var(--space-5); }
+}
+@container pane (min-width: 71rem) {
+  .beside-grid:has(.account-card) { display: grid; grid-template-columns: minmax(0, 1fr) var(--size-inspector); column-gap: var(--space-5); align-items: start; }
+  .beside-grid > .account-card { grid-column: 1; }
+  .beside-grid > .provider-list { grid-column: 2; grid-row: 1 / span 200; margin-top: 0; position: sticky; top: var(--space-5); max-block-size: calc(100dvh - var(--size-bar) - var(--size-strip) - var(--space-7)); overflow-y: auto; }
+}

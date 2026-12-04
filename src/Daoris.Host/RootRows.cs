@@ -74,14 +74,16 @@ sealed class RootRows : IRowSource
                 return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
             }
             // The account is added with no name (the verb's own writer) and signed in by the id the add returned (its card shows the steps, and the sign-in runs on).
+            string made;
             try
             {
                 var added = new AccountId(verbs.AddAccount(kind, press.Verb == "use-machine"));
+                made = added.Value;
                 verbs.Pressed();
                 if (units.Fleet.Installed(new AgentId(kind))) await units.AccountRows.StartSignInAsync(added);   // the row offered this only once installed; a stale press leaves a card that says it is not installed
             }
             catch (Exception e) when (e is Refusal or ArgumentException) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
-            return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
+            return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null) { Made = made };
         }
         string[] words = row.Id switch
         {
@@ -90,7 +92,7 @@ sealed class RootRows : IRowSource
         };
         try { await verbs.RunAsync(words[0], words[1..], press.By ?? Daoris.Kernel.Actor.Anonymous, ct); }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
-        return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
+        return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null) { Made = row.Id == "composer/repository" ? $"repository/{words[2]}" : null };
     }
 
     static Answer Refuse(string key) => new(null, new Words(key));

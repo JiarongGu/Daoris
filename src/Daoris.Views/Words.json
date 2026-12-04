@@ -43,7 +43,7 @@
   "views.ask.rail.progress": { "en": "Progress · {repo}", "zh": "进度 · {repo}" },
   "views.ask.rail.changes": { "en": "Changes · {repo}", "zh": "改动 · {repo}" },
   "views.asks.list": { "en": "Asks", "zh": "请求" },
-  "views.setting.accounts": { "en": "Accounts", "zh": "账户" },
+  "views.setting.accounts": { "en": "Accounts", "zh": "账号" },
   "views.studio.repositories": { "en": "Repositories", "zh": "仓库" },
   "views.studio.plugins": { "en": "Plugins", "zh": "插件" },
   "views.palette.ask": { "en": "Ask the Daoris assistant: “{query}”", "zh": "问 Daoris 助手：“{query}”" },

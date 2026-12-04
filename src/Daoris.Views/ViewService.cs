@@ -172,9 +172,9 @@ public sealed class ViewService : IDisposable
                     }
                     // The section states how many it holds as an argument of its title, so no page counts; one that holds none states no count and says so.
                     var count = section.Members.Count == 0 ? null : Counted(section.Members.Count);
-                    var drawn = section.Opens is null ? [.. section.Lead ?? [], .. section.Members] : (IReadOnlyList<string>)[];   // a link to a place draws no rows
+                    var drawn = section.Opens is null ? section.Class == "beside" ? [.. section.Members, .. section.Lead ?? []] : [.. section.Lead ?? [], .. section.Members] : (IReadOnlyList<string>)[];   // a link to a place draws no rows
                     var empty = section.Detail ?? (section.Members.Count == 0 && section.Opens is null ? Text.Of("views.section.empty") : null);
-                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, section.Args is null ? count : count is null ? section.Args : count.Concat(section.Args).ToDictionary(p => p.Key, p => p.Value)), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens, @class: section.Fold);
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, section.Args is null ? count : count is null ? section.Args : count.Concat(section.Args).ToDictionary(p => p.Key, p => p.Value)), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens, @class: section.Class);
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }

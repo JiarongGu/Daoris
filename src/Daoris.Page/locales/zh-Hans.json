@@ -34,7 +34,7 @@
   "toast.dismiss": "忽略",
   "composer.go": "前往{place}",
   "place.studio": "工作室",
-  "place.accounts": "设置 · 账户",
+  "place.accounts": "设置 · 账号",
   "composer.sent": "已发送：{act}",
   "composer.choose-folder": "选择文件夹…",
   "composer.nothing-to-pick": "还没有可选项，请先添加",
@@ -65,10 +65,11 @@
   "boundary.behind": "只有这个页面停止了；主机和其中的会话仍在后台运行。重新加载页面即可继续。",
   "boundary.reload": "重新加载页面",
   "account.rename": "重命名",
-  "account.rename-label": "账户名称",
+  "account.rename-label": "账号名称",
   "account.rename-save": "保存",
   "account.rename-clear": "使用登录名",
   "account.rename-cancel": "取消",
   "account.confirm-cancel": "取消",
-  "providers.filter": "筛选提供商"
+  "providers.filter": "筛选提供商",
+  "accounts.filter": "筛选账号"
 }

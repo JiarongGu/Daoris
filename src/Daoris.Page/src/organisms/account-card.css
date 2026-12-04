@@ -1,6 +1,28 @@
-.account-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
-.account-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.account-head .heading { font-size: var(--text-body); min-width: 0; overflow-wrap: anywhere; }
-.account-card .phase-list { padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }
+/* An account is one line that opens in place. The line is a grid of four cells (the name with its provider and plan, the two usage meters, where it stands, the chevron) the same in every
+   row of the list, so the cells align down it; where the card is narrow the line takes two rows. */
+.account-card { container: account / inline-size; }
+.account-card > .disclosure > summary { display: grid; grid-template-columns: minmax(0, var(--size-account-name)) minmax(0, 1fr) minmax(0, var(--size-account-standing)) var(--size-icon); align-items: center; gap: var(--space-4); min-height: var(--size-row-2); padding: var(--space-2) var(--space-4); }
+.account-name { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2); min-width: 0; }
+.account-name > .state-mark { grid-row: 1 / 3; }
+.account-name .heading { font-size: var(--text-body); min-width: 0; overflow-wrap: anywhere; grid-column: 2; }
+.account-sub { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 var(--space-2); min-width: 0; font-size: var(--text-caption); }
+.account-sub > * + *::before { content: "·"; margin-right: var(--space-2); }
+.account-glance { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); min-width: 0; font-size: var(--text-small); }
+.glance { display: flex; align-items: center; gap: var(--space-2); min-width: 0; white-space: nowrap; }
+.glance .meter { flex: none; inline-size: var(--size-glance-meter); }
+.account-glance:has(.glance) .account-sentence { display: none; }
+.account-sentence { min-width: 0; overflow-wrap: anywhere; }
+.account-standing { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; font-size: var(--text-small); }
+.account-standing .meta-line { font-size: var(--text-caption); }
+.account-card .disclosed { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3) var(--space-4); }
+.account-detail { display: none; }
+.account-card .disclosure:has(.glance) .account-detail { display: block; }
+.account-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--size-facts), 1fr)); gap: 0 var(--space-5); }
 .account-read:empty { display: none; }
+.account-card .phase-list { padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }
 .account-card .phase-list:not(:has(.phase)) { display: none; }
+@container account (max-width: 45rem) {
+  .account-card > .disclosure > summary { grid-template-columns: minmax(0, 1fr) auto var(--size-icon); row-gap: var(--space-1); }
+  .account-glance { grid-column: 1 / -1; grid-row: 2; }
+  .account-glance:not(:has(.glance)):has(.account-sentence:empty) { display: none; }
+}

@@ -5,9 +5,9 @@ namespace Daoris.Views;
 /// <summary>One section of a region: the rows chosen for it, in order, a note the section itself carries (how many are not shown) and the acts it offers.</summary>
 /// <summary>`State` is the section's own (the sections that wait on root are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.
 /// `Lead` is the rows that stand first in the section and are none of its members (the composer that adds one), so the count the section states is its members'.
-/// A section with an `Opens` is a link to that place: it states its count and draws no rows. A section with a `Fold` (`fold` closed, `fold-open` open) is drawn as a fold whose
-/// line shows its members' values; the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count (the repository a rail card is about).</summary>
-public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Fold = null, IReadOnlyDictionary<string, string>? Args = null);
+/// A section with an `Opens` is a link to that place: it states its count and draws no rows. A section with a `Class` of `fold` (closed) or `fold-open` (open) is drawn as a fold whose
+/// line shows its members' values; of `beside`, its lead stands beside its members where the pane has room (and after them where it has not); the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count (the repository a rail card is about).</summary>
+public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Class = null, IReadOnlyDictionary<string, string>? Args = null);
 
 /// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot. `Title` is its words where the window reads them (the rail's cards tab).</summary>
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own, string? Title = null);
@@ -141,13 +141,13 @@ public static class Places
             "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing
             "risk" =>
             [
-                new Section("section/settings-root", "views.settings.risk.root", Ids(mine.Where(r => r.Class == "root")), Fold: "fold-open"),
-                new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Fold: "fold"),
-                new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Fold: "fold"),
+                new Section("section/settings-root", "views.settings.risk.root", Ids(mine.Where(r => r.Class == "root")), Class: "fold-open"),
+                new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Class: "fold"),
+                new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Class: "fold"),
                 .. rules.Count > 0 ? [new Section("section/settings-rules", "views.settings.risk.rules", Ids(rules))] : Array.Empty<Section>(),
             ],
-            "accounts" => [new Section("section/settings-accounts", DomainTitle(domain), Held(domain), Lead: Ids(rows.Where(r => r.Id == "composer/account")))],
-            "machine" => [new Section("section/settings-machine", DomainTitle(domain), Ids(mine), Fold: "fold-open")],
+            "accounts" => [new Section("section/settings-accounts", DomainTitle(domain), Held(domain), Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: "beside")],
+            "machine" => [new Section("section/settings-machine", DomainTitle(domain), Ids(mine), Class: "fold-open")],
             _ => [new Section($"section/settings-{domain}", DomainTitle(domain), Ids(mine))],
         };
         return (side, sections);

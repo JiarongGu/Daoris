@@ -62,5 +62,14 @@ internal static class AccountJudge
     public static IEnumerable<WindowFact> Live(AccountFact account, DateTimeOffset now) =>
         account.Windows.Where(w => w.ResetsAt is null || w.ResetsAt > now);
 
+    /// <summary>The windows an account's closed line shows (at most two): the five-hour and the weekly where it has them, then the fullest of the rest. The rule sits beside the judge, so the line and the judge
+    /// read the same windows.</summary>
+    public static IReadOnlyList<string> Glanced(IEnumerable<WindowFact> windows)
+    {
+        var all = windows.ToList();
+        var known = all.Where(w => w.Window == "five_hour" || w.Window.StartsWith(WeeklyPrefix, StringComparison.Ordinal)).OrderBy(w => w.Window.StartsWith(WeeklyPrefix, StringComparison.Ordinal)).ToList();
+        return [.. known.Concat(all.Except(known).OrderByDescending(w => w.UsedShare).ThenBy(w => w.Window, StringComparer.Ordinal)).Take(2).Select(w => w.Window)];
+    }
+
     static bool IsFamily(WindowFact window) => window.Window.StartsWith(FamilyPrefix, StringComparison.Ordinal);
 }

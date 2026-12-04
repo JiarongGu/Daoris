@@ -1,5 +1,9 @@
-.provider-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.provider-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--raised); }
 .provider-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.provider { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }
+/* A provider: its words, then its acts under them (four buttons do not fit beside the words in a column). */
+.provider { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }
 .provider-words { display: flex; flex-direction: column; min-width: 0; }
-
+@container pane (45rem <= width < 71rem) {
+  .provider-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size-tile), 1fr)); gap: var(--space-3); }
+  .provider { padding: var(--space-3); border: 1px solid var(--line-subtle); border-radius: var(--radius-control); }
+}

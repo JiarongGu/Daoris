@@ -17,8 +17,8 @@ public sealed record ShutRequest(string Place);
 /// <summary>Request `PRESS`: a press on a row's act, with the version shown.</summary>
 public sealed record PressRequest(string Row, string Verb, JsonElement? Payload, long? Version);
 
-/// <summary>The answer to `PRESS`: the row as it now stands, or the words of the refusal.</summary>
-public sealed record PressReply(Row? Row, Words? Refusal);
+/// <summary>The answer to `PRESS`: the row as it now stands, or the words of the refusal; `Made` names the row the act made, which the window opens, brings into view and marks.</summary>
+public sealed record PressReply(Row? Row, Words? Refusal, string? Made = null);
 
 /// <summary>A place whole, flat by id, each row naming its children.</summary>
 public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows);

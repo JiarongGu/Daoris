@@ -116,7 +116,7 @@ public class RootRowsTests
         Assert.Null(added.Refusal);
         Assert.Equal(units.Accounts.List().Single().Id.Value, added.Made);   // the window brings that account into view
 
-        var repo = scratch.Sub("orchard");
+        var repo = new Repo(scratch.Sub("orchard")).Folder;
         var made = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "orchard", path = repo }), null, units.Actors.Root), Bounded.Token);
         Assert.Equal("repository/orchard", made.Made);
     }

@@ -188,7 +188,7 @@ public sealed class AccountRows : IRowSource
                 }
         }
         catch (KeyNotFoundException) { return Gone(press); }
-        return feed.Find(press.RowId) is { } now ? new Answer(now, null) : Gone(press);
+        return feed.Find(press.RowId) is { } now ? new Answer(now, null) { Made = press.Verb == "sign-in" ? press.RowId : null } : Gone(press);   // a sign-in changes the account: the window shows it
     }
 
     // A refusal when the row is not shown now or does not offer the verb now; null when it does.
@@ -342,6 +342,7 @@ public sealed class AccountRows : IRowSource
         return new Row(a.Id.Value, RowKind, 0, Text.Of(AccountWords.Title, new Dictionary<string, string> { ["agent"] = a.Agent.Value }), new Text(detail, null), state,
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account,
+            Class: state is RowState.NeedsYou or RowState.Working || standing == Standing.Failed ? "fold-open" : "fold",   // what needs the owner, signs in or failed arrives open; the owner's own press on a line stands until the class changes
             Figures: new Dictionary<string, long> { ["rank"] = !a.On ? 2 : a.SignedIn ? 0 : 1, ["at"] = (a.SignedInAt ?? a.Added).ToUnixTimeMilliseconds() });   // where the window stands the card: signed in, then not, then off; each newest first
     }
 
@@ -360,7 +361,8 @@ public sealed class AccountRows : IRowSource
                 new Evidence("read", who.At, null), [], Shape.Fact);
         if (a.Plan is { } plan)
             yield return new Row($"{a.Id.Value}/plan", "plan", 0, new Text(Say(AccountWords.Plan, ("plan", plan)), null), null, RowState.Idle, null, null, null, [],
-                new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value);
+                new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value, Class: "glance");
+        var glance = AccountJudge.Glanced(a.Windows);
         foreach (var w in a.Windows)
         {
             var share = (int)Math.Round(w.UsedShare * 100);
@@ -372,7 +374,7 @@ public sealed class AccountRows : IRowSource
             };
             yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(Say(AccountWords.WindowUsed, ("share", share.ToString(CultureInfo.InvariantCulture))), null),
                 share >= 100 ? RowState.Waiting : RowState.Idle, null, null, w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
-                Figures: new Dictionary<string, long> { ["share"] = share });
+                Class: glance.Contains(w.Window) ? "glance" : null, Figures: new Dictionary<string, long> { ["share"] = share });
         }
     }
 

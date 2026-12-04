@@ -17,3 +17,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 ::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--ink-faint) 55%, transparent); background-clip: padding-box; border: var(--size-scrollbar-edge) solid transparent; border-radius: var(--radius-pill); }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--ink-faint); border-width: var(--size-edge); }
 ::-webkit-scrollbar-button { display: none; }
+
+/* The thing an act just made: the page marks it for a moment (core/shown.ts adds the class and takes it away). */
+@keyframes made { from { box-shadow: 0 0 0 var(--size-edge) var(--accent), 0 0 0 var(--space-2) var(--accent-soft); } to { box-shadow: 0 0 0 var(--size-edge) transparent, 0 0 0 var(--space-2) transparent; } }
+.made { animation: var(--made); box-shadow: 0 0 0 var(--size-edge) var(--accent); }

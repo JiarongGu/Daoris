@@ -86,8 +86,8 @@ public class PaletteTests
         string[] Found(string query) => [.. Palette.Find(rows, DateTimeOffset.MinValue, query, "en", false, Noon, Words).Rows.Where(r => r.Id.StartsWith("command/account/", StringComparison.Ordinal)).Select(r => r.Id)];
 
         Assert.Equal(["command/account/claude-code-1"], Found("work"));   // by its label
-        Assert.Equal(["command/account/codex-acp-1"], Found("codex"));   // by its provider
-        Assert.Equal(["command/account/codex-acp-1"], Found("team"));   // by its plan
+        Assert.Equal(["command/account/codex-acp-1"], Found("codex-acp"));   // by its provider
+        Assert.Equal(["command/account/codex-acp-1"], Found("plan: team"));   // by its plan
         var hit = Palette.Find(rows, DateTimeOffset.MinValue, "work", "en", false, Noon, Words).Rows.Single(r => r.Id == "command/account/claude-code-1");
         Assert.Equal(("settings/accounts", "claude-code-1", "Work max"), (hit.Opens, hit.Subject, hit.Title.Authored));   // the page opens at the account the row names
         Assert.Empty(Palette.Find(rows, DateTimeOffset.MinValue, "work", "en", true, Noon, Words).Rows);   // the side's search is the conversations'

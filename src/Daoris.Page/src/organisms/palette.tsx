@@ -4,6 +4,7 @@ import { comboOf, composing } from "../core/keys.ts";
 import { useBindings } from "../core/use-keys.ts";
 import { close, useOverlay } from "../core/overlay.ts";
 import { go } from "../core/router.ts";
+import { reveal } from "../core/shown.ts";
 import { show, say, ui } from "../core/translate.ts";
 import { usePalette, usePress } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -34,6 +35,7 @@ function Open({ side }: { side: boolean }) {
     if (reply?.refusal) { setRefusal(say(reply.refusal)); return; }
     close();   // before the place opens, so a sheet it opens is not closed with the box
     if (row.opens) go(row.opens);
+    if (row.subject) reveal(row.subject);   // a row that finds a thing opens its place at that thing
   };
   const keyed = (event: KeyboardEvent) => {
     if (composing(event.nativeEvent) || !rows || rows.length === 0) return;   // an input method composing owns its keys

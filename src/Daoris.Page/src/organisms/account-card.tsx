@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { Act, Row } from "../gen/contract.ts";
+import { AccountFilter, accountKept } from "../core/accounts.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
-import { Heading } from "../atoms/text.tsx";
+import { Disclosure } from "../atoms/disclosure.tsx";
+import { Icon } from "../atoms/icon.tsx";
+import { Meter } from "../atoms/meter.tsx";
+import { Heading, Text } from "../atoms/text.tsx";
 import { ActButton } from "../molecules/act-button.tsx";
 import { Card } from "../molecules/card.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
@@ -13,7 +17,7 @@ import { MetaLine } from "../molecules/meta-line.tsx";
 import { Note } from "../molecules/note.tsx";
 import { PhaseList } from "../molecules/phase-list.tsx";
 import { sendAct } from "../molecules/row-acts.tsx";
-import { StateMark } from "../molecules/state-mark.tsx";
+import { StateMark, StateWord } from "../molecules/state-mark.tsx";
 import { Until } from "../molecules/until.tsx";
 import { FactRow } from "./fact-row.tsx";
 import "./account-card.css";
@@ -23,6 +27,17 @@ import "./account-card.css";
 function Read({ id, press }: { id: string; press: Press }) {
   const row = useRow(id);
   return row?.shape === "Fact" && row.kind !== "name" ? <FactRow row={row} press={press} /> : null;
+}
+
+/// One fact of the closed line, by the unit's own choice (its class is `glance`): one that holds a share stands in the glance cell as its title, a short bar and its words, one that holds
+/// none (the plan) under the name. A full one draws in the colour of what stops, as the meter does.
+function Glance({ id, shares }: { id: string; shares: boolean }) {
+  const row = useRow(id);
+  const share = row?.figures?.share;
+  if (!row || row.class !== "glance" || (share !== undefined) !== shares) return null;
+  return share !== undefined
+    ? <Box className="glance"><Text tone="soft">{show(row.title)}</Text><Meter share={share} label={show(row.detail ?? row.title)} /><Text>{show(row.detail ?? row.title)}</Text></Box>
+    : <Text tone="faint">{show(row.title)}</Text>;
 }
 
 /// The name the card shows: the unit's name row (the owner's label, else who the account is signed in as), else the title, which is the provider's own words.
@@ -72,13 +87,31 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
   const [renaming, setRenaming] = useState<Act | null>(null);   // the act that takes the owner's words (the unit's rename), drawn as a box here
   const [said, tell] = useState("");
   const [asking, setAsking] = useState<Act | null>(null);   // the act to confirm (the unit's remove), whose sentence stands under the acts until it is pressed again
+  const query = useContext(AccountFilter);
+  const plan = useRow(`${row.id}/plan`);
+  if (!accountKept({ name, provider: show(row.title), plan: plan ? show(plan.title) : "" }, query)) return null;
   return (
     <Card as="section" className="account-card" label={name} state={row.state} data={row.id}>
-      <Box as="header" className="account-head">
-        <Heading level={3}>{name}</Heading>
-        <StateMark state={row.state} />
-      </Box>
-      <MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null, row.deadline ? <Until iso={row.deadline} /> : null]} />
+      <Disclosure open={row.class === "fold-open"} summary={<>
+        <Box className="account-name">
+          <StateMark state={row.state} quiet />
+          <Heading level={3}>{name}</Heading>
+          <Box className="account-sub">
+            <Text tone="faint">{show(row.title)}</Text>
+            {row.children.map((id) => <Glance key={id} id={id} shares={false} />)}
+          </Box>
+        </Box>
+        <Box className="account-glance">
+          {row.children.map((id) => <Glance key={id} id={id} shares />)}
+          <Box className="account-sentence"><Text tone="soft">{row.detail ? show(row.detail) : ""}</Text></Box>
+        </Box>
+        <Box className="account-standing">
+          <StateWord state={row.state} />
+          <MetaLine items={[row.deadline ? <Until iso={row.deadline} /> : null]} />
+        </Box>
+        <Icon name="chevron" />
+      </>}>
+      <Box className="account-detail"><MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null]} /></Box>
       <Box className="account-read">{row.children.map((id) => <Read key={id} id={id} press={press} />)}</Box>
       <PhaseList ids={row.children} label={ui("account.signing-in", { name })} />
       <EvidenceLine evidence={row.evidence} />
@@ -92,6 +125,7 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
       <Note tone="fail">{said}</Note>
       {asking ? <Confirm row={row} act={asking} press={press} done={() => setAsking(null)} tell={tell} /> : null}
       {renaming ? <Rename row={row} act={renaming} press={press} name={label} done={() => setRenaming(null)} /> : null}
+      </Disclosure>
     </Card>
   );
 }

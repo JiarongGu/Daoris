@@ -91,7 +91,7 @@
   --size-edge: 2px; --size-action: 2.25rem; --size-glyph: 1.125rem; --size-badge: 0.9375rem; --size-bar: 3rem; --size-toast: 28rem; --size-shortcuts: 28rem; --size-dock-max: 24rem; --size-well: 24rem; --size-label: 6rem; --size-meter: 0.375rem; --size-ring: 1.5rem;
   --size-scrollbar: 10px; --size-scrollbar-edge: 3px; --indent-list: 1.4em; --leading-field: 1.6;
   /* The title strip: its height, one caption button's width as Windows draws it (the window paints them in the room the strip keeps), the command centre's widest. */
-  --size-strip: 2.5rem; --size-caption: 2.875rem; --size-command: 30rem; --size-menu: 14rem; --size-menu-max: 28rem; --size-menu-height: 24rem; --size-field: 12rem;
+  --size-strip: 2.5rem; --size-caption: 2.875rem; --size-command: 30rem; --size-menu: 14rem; --size-menu-max: 28rem; --size-menu-height: 24rem; --size-field: 12rem; --size-board: 88rem; --size-tile: 18rem; --size-facts: 18rem; --size-glance-meter: 6rem; --size-account-name: 14rem; --size-account-standing: 8rem;
   /* The close button under the pointer, Windows' red in both themes, and its glyph; the window paints it, the page only names the colours. */
   --close: #c42b1c; --close-pressed: #a3241a; --on-close: #ffffff;
   /* A growing text box: at least one line and a half, at most eight lines (em: the box's own size). */
@@ -104,6 +104,8 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   /* A mark at rest is still: it pulses three times as it arrives, then settles; the word beside it says the rest. */
   --pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 3;
+  /* What an act just made is marked for a moment: a ring that fades. */
+  --made: made 2.4s ease-out;
 
   --z-sticky: 1; --z-sheet: 10; --z-palette: 20; --z-popover: 30; --z-toast: 40; --z-tooltip: 50;
 }
@@ -125,5 +127,5 @@
 
 /* Reduced motion: every duration 0. */
 @media (prefers-reduced-motion: reduce) {
-  :root { --duration-quick: 0ms; --duration-move: 0ms; --duration-sheet: 0ms; --pulse: none; }
+  :root { --duration-quick: 0ms; --duration-move: 0ms; --duration-sheet: 0ms; --pulse: none; --made: none; }
 }

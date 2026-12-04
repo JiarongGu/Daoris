@@ -6,7 +6,7 @@
   "host.form.name": { "en": "Name (optional: the folder's name is used)", "zh": "名称（可选：默认用文件夹名）" },
   "host.form.pick.repo": { "en": "Repository", "zh": "仓库" },
   "host.form.pick.agent": { "en": "1. Pick the agent", "zh": "1. 选择智能体" },
-  "host.composer.account.hint": { "en": "Pick a provider and sign in: no name is asked, and the account shows who it is signed in as once it is. Rename it on its card if you like.", "zh": "选择一个提供商并登录：无需起名，登录后账户会显示登录身份。需要时可在卡片上重命名。" },
+  "host.composer.account.hint": { "en": "Pick a provider and sign in: no name is asked, and the account shows who it is signed in as once it is. Rename it on its card if you like.", "zh": "选择一个提供商并登录：无需起名，登录后账号会显示登录身份。需要时可在卡片上重命名。" },
   "host.act.ask": { "en": "Say", "zh": "说" },
   "host.act.repository": { "en": "Add the repository", "zh": "添加仓库" },
   "host.act.open-folder": { "en": "Open folder", "zh": "打开文件夹" },
@@ -82,5 +82,5 @@
   "host.act.provider.cancel-install": { "en": "Cancel", "zh": "取消" },
   "host.act.provider.sign-in": { "en": "Sign in", "zh": "登录" },
   "host.act.provider.use-machine": { "en": "Use this machine's own sign-in", "zh": "使用本机自带的登录" },
-  "host.tip.provider.use-machine": { "en": "Adds an account that keeps the sign-in already on this computer, instead of a home of Daoris's own", "zh": "添加一个沿用本机已有登录的账户，而不是 Daoris 自己的目录" }
+  "host.tip.provider.use-machine": { "en": "Adds an account that keeps the sign-in already on this computer, instead of a home of Daoris's own", "zh": "添加一个沿用本机已有登录的账号，而不是 Daoris 自己的目录" }
 }

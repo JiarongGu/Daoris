@@ -1,13 +1,16 @@
-import { Fragment } from "react";
-import { counted, show } from "../core/translate.ts";
+import { Fragment, useState } from "react";
+import { AccountFilter, filterOffered } from "../core/accounts.ts";
+import { counted, show, ui } from "../core/translate.ts";
 import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Disclosure } from "../atoms/disclosure.tsx";
+import { Field } from "../atoms/field.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { Text } from "../atoms/text.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
 import { RowList } from "./row-list.tsx";
+import { RowView } from "./row-view.tsx";
 import "./section.css";
 
 /// One setting on its section's fold line: its label and the value it holds (the title of the option it picked, or the words it holds), as its unit states them.
@@ -16,6 +19,27 @@ function Value({ id }: { id: string }) {
   const picked = useRow(row?.form?.pickLabel ? row.form.initial ?? "" : "");
   if (!row) return null;
   return <Text tone="faint">{show(row.title)}: {picked ? show(picked.title) : row.form?.initial ?? ""}</Text>;
+}
+
+/// A section the core says draws its lead beside its members (its class is `beside`): the members stand as one list, with a filter box over it once it is longer than a few, and the lead,
+/// which the core puts after them, stands at their right where the pane has room and after them where it has not (the stylesheet says where; the rows' order is the core's).
+function Beside({ id }: { id: string }) {
+  const row = useRow(id);
+  const [query, setQuery] = useState("");
+  if (!row) return null;
+  const members = Number(counted(row.title) || 0);
+  return (
+    <Box as="section" className="section beside" data={id}>
+      <Box className="section-head">
+        <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />
+        {filterOffered(members) ? <Field label={ui("accounts.filter")} value={query} onChange={setQuery} /> : null}
+      </Box>
+      <AccountFilter.Provider value={query}>
+        <Box className="beside-grid">{row.children.map((child) => <RowView key={child} id={child} />)}</Box>
+      </AccountFilter.Provider>
+      {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
+    </Box>
+  );
 }
 
 /// A section the core chose: its title with how many stand under it (in amber where the core says it waits on the owner), the acts it offers (Home's *Caught up*),
@@ -34,6 +58,7 @@ export function Section({ id }: { id: string }) {
         {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
       </Box>
     );
+  if (row.class === "beside") return <Beside id={id} />;
   return (
     <Box as="section" className="section" data={id}>
       <Box className="section-head">
