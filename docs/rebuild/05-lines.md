@@ -159,7 +159,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   is taken again), and words told to a part whose run ended at its open stay held for the next. Its row says it is parked and what it waits for (`lines.waits.landing`, `.part`, `.say`,
   `.parked`); a part between turns says `lines.waits.word`.
 - **Restart.** At start, each open line whose part's process is gone is read from its facts: a part that was mid-turn, or whose ended turn was not yet decided, ends as lost (an idle one whose turn settled ends parked, and nothing is told until a word comes), the copy (its lease died
-  with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
+  with the host: Copies saved and freed it) is taken again from the line's branch once, at the line's resume and outside its gate (a part that needs it waits until the take ends), and returned by the line when it is over, and the
   conversation of a lost part resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent
   refuses (lost, gone, not resumable) goes on as a briefed part on root's pick, else a ready account, else its own (the back-off its refused resume left is the conversation's), told what the lost one was told (on a busy machine it waits as any part does; a look that then places the line elsewhere withdraws it, and a part placed on its own account once the back-off ends opens briefed, without the lost words); only a conversation
   held elsewhere waits for the person. A line whose start died before its first part gets its builder then.

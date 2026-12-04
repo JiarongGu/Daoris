@@ -234,7 +234,8 @@ internal sealed class Keeper : IDisposable
         {
             if (place is null) return null;
             slot = Make(request.Base);
-            place.Spent(new Cost(0, 0, Size(PathOf(slot.N))));   // what the next new slot is judged on
+            place.Spent(new Cost(0, 0, Size(PathOf(slot.N))));
+            place.Teach();   // the slot made is what the next new slot is judged on
         }
         var lease = $"k-{slot.N}:{Guid.NewGuid():N}";
         string? pinned = null;

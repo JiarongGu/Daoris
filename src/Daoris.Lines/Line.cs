@@ -93,10 +93,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         .. Own.Tools,
     ];
 
-    /// <summary>Whether the copy holds no change: nothing committed past its base, nothing submitted, and nothing uncommitted (git's status names no path). A copy a restart freed is taken again first.</summary>
+    /// <summary>Whether the copy holds no change: nothing committed past its base, nothing submitted, and nothing uncommitted (git's status names no path). False while the copy a restart freed is taken again.</summary>
     async Task<bool> UnchangedAsync(CancellationToken ct)
     {
-        await EnsureCopyAsync();
+        if (!CopyHeld()) return false;
         return State.Submitted is null && await Options.Copies.HeadOfAsync(copy, ct) == State.Started.Base && !(await Options.Copies.StatusAsync(copy, ct)).Contains('\n');
     }
 
@@ -235,7 +235,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     {
         if (Exited) return;
         opening = true;
-        await EnsureCopyAsync();
+        if (!CopyHeld()) return;   // the take's end looks again
         var state = State;
         agent ??= AgentOf(state);
         // The model and effort are the cast row's for the builder role, where the row is for the agent that opens (a model names one agent's own).
@@ -467,6 +467,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     public async Task FinishAsync(Actor by, CancellationToken ct)
     {
         Require(by, Acts.Close);
+        if (!copyHeld) await Retake().WaitAsync(ct);   // outside the gate: nothing of the line waits behind this act
         Part? ending = null;
         var unchanged = false;
         await WithGate(async () =>
@@ -775,18 +776,48 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         await ActAsync(Decider.Decide(state, Trigger.HandOver, ReachOf(state)));
     }
 
-    /// <summary>A host that ended took its copies' leases with it: Copies saved and freed the slot, and the branch keeps the commits. The line
-    /// takes a copy of the branch again; it returns its copy itself when it is over, as it took it.</summary>
-    async Task EnsureCopyAsync()
+    /// <summary>A host that ended took its copies' leases with it: Copies saved and freed the slot, and the branch keeps the commits. The line takes a copy of the branch again, once, at
+    /// its resume and outside its gate (a take can wait in the keeper's queue for minutes): until it ends the open paths see the copy unheld and wait the way a ticket waits, and its end
+    /// looks again. It returns its copy itself when it is over, as it took it.</summary>
+    Task Retake()
     {
-        try { await Options.Copies.HeadOfAsync(copy, Life); }
-        catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.NotHeld)
-        {
-            var started = State.Started;
-            copy = await Options.Copies.TakeAsync(new CopyRequest(new RepoId(started.Repo), id, id, id), Life);
-            copyGone = false;
-        }
+        lock (retakes) return retaking.IsCompleted && !copyHeld ? retaking = TakeAgainAsync() : retaking;
     }
+
+    async Task TakeAgainAsync() => await Guarded(async () =>
+    {
+        using var stop = retakeStop = CancellationTokenSource.CreateLinkedTokenSource(Life);
+        CopyLease? taken = null;
+        try
+        {
+            try { await Options.Copies.HeadOfAsync(copy, stop.Token); }
+            catch (CopyRefusedException e) when (e.Reason.Key == CopyRefusedException.NotHeld)
+            {
+                var started = State.Started;
+                taken = await Options.Copies.TakeAsync(new CopyRequest(new RepoId(started.Repo), id, id, id), stop.Token);
+            }
+            await WithGate(async () =>
+            {
+                if (taken is null) copyHeld = true;
+                else if (copyGone) await Options.Copies.ReturnAsync(taken, CancellationToken.None);   // the line ended while the take waited
+                else (copy, copyHeld) = (taken, true);
+            });
+        }
+        catch (OperationCanceledException) { return; }
+        await LookAsync(Life);
+    });
+
+    /// <summary>Whether the line holds its copy now: where it does not, its take runs (see <see cref="Retake"/>) and nothing here waits for it.</summary>
+    bool CopyHeld()
+    {
+        if (!copyHeld) _ = Retake();
+        return copyHeld;
+    }
+
+    bool copyHeld = true;   // a line found on disk holds none until its take ends
+    readonly object retakes = new();
+    Task retaking = Task.CompletedTask;
+    CancellationTokenSource? retakeStop;
 
     bool copyGone;   // the copy was returned, or found freed, in this process
 
@@ -795,6 +826,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     async Task ReturnCopyAsync()
     {
         if (copyGone) return;
+        retakeStop?.Cancel();   // a take still waiting ends with the line
         try { await Options.Copies.ReturnAsync(copy, CancellationToken.None); }
         catch (CopyRefusedException) { }   // already returned, or freed with the host that ended
         copyGone = true;
@@ -819,7 +851,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     {
         var state = State;
         if (current is { Wrote: false }) return;   // a process of this host holds the part
-        if (!state.Over && state.Landing is null) await EnsureCopyAsync();
+        if (!state.Over && state.Landing is null && !CopyHeld()) return;   // the take's end looks again
         if (state.Open is { } stale)
         {
             if (state.Unsettled is { } turn && state.Stopped is null) { await SubmitHeadAsync(state); Append(new Settled(turn)); }
@@ -1077,6 +1109,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     public void Resume()
     {
         if (State is { Over: false }) Watch();
+        if (State is { Over: false, Landing: null }) { copyHeld = false; _ = Retake(); }
         _ = LookAsync(Life);
     }
 
