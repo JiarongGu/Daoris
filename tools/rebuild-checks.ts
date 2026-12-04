@@ -8,14 +8,16 @@ const kitDir = import.meta.dirname;
 const slnx = "Daoris.Rebuild.slnx";
 const hasTests = (dir: string) => /\.Tests\b/.test(readFileSync(join(dir, slnx), "utf8"));
 
-type Step = { name: string; cmd: string[]; when?: () => boolean; passes?: (out: string) => boolean };
+// timeoutMs: the step's own bound where the default would not do. The test step's guards a hang only: each test carries its own bounds,
+// and another project's load on the same machine can make the whole suite several times slower without anything being wrong.
+type Step = { name: string; cmd: string[]; when?: () => boolean; passes?: (out: string) => boolean; timeoutMs?: number };
 
 export function steps(dir: string): Step[] {
   const sln = existsSync(join(dir, slnx));
   const page = existsSync(join(dir, "src", "Daoris.Page", "tsconfig.json"));
   return [
     { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], when: () => sln },
-    { name: "test", cmd: ["dotnet", "test", slnx, "--no-build"], when: () => sln && hasTests(dir) },
+    { name: "test", cmd: ["dotnet", "test", slnx, "--no-build"], when: () => sln && hasTests(dir), timeoutMs: 20 * 60_000 },
     // The page: its types come from the .NET records (the desktop's build writes them and builds the page), so it follows the build.
     { name: "page-version", cmd: [process.execPath, join(kitDir, "shenora-version.ts"), dir], when: () => page },
     { name: "page", cmd: [process.execPath, join("src", "Daoris.Page", "node_modules", "typescript", "bin", "tsc"), "-p", join("src", "Daoris.Page")], when: () => page },
@@ -43,7 +45,7 @@ export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?
   for (const step of steps(dir)) {
     if (step.when && !step.when()) continue;
     const t = Date.now();
-    const r = spawnTimed(step.cmd[0], step.cmd.slice(1), { cwd: dir, encoding: "utf8", timeout: stepTimeoutMs });
+    const r = spawnTimed(step.cmd[0], step.cmd.slice(1), { cwd: dir, encoding: "utf8", timeout: step.timeoutMs ?? stepTimeoutMs });
     const out = (r.stdout ?? "") + (r.stderr ?? "");
     const green = r.status === 0 && (step.passes?.(out) ?? true);
     console.log(`${green ? "ok  " : "RED "} ${step.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);

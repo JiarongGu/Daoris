@@ -224,7 +224,9 @@ Landing (a) is built as section 6 says; where it departs, after the wide review,
 - **The declaration migrations** (`daoris apply` and the set-up) no longer copy `heavy`; a declaration that keeps it is read and ignored.
 - **Size:** Kernel grew by about 390 lines, not 115: the note counted the judge, the costs and the machine, not the exclusion queue's order, the job's two queries, the
   reading's sampling or the comments the repository keeps. Every ceiling is set to the measure.
-- **Not built:** the 300 s bound of `tools/rebuild-checks.ts`, and follow-ups 35 and 41, which are the tool's.
+- **The tool's bound, later:** `tools/rebuild-checks.ts` gives its test step a bound of its own, twenty minutes, which guards a hang only
+  (each test carries its own bounds, and another project's load can slow the suite several times); the other steps keep five minutes, and
+  `tools/land.ts` allows the whole check set thirty. Follow-ups 35 and 41 are the tool's.
 
 ## As built (b)
 
