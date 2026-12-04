@@ -68,7 +68,7 @@ sealed class RootRows : IRowSource
                 verbs.Pressed();
                 if (units.Fleet.Installed(new AgentId(kind))) await units.AccountRows.StartSignInAsync(added);
             }
-            catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
+            catch (Exception e) when (e is Refusal or ArgumentException) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
             return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
         }
         string[] words = row.Id switch

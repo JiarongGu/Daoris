@@ -289,14 +289,14 @@ public class ViewsTests
         await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Bounded.Token);   // a session under the account: its facts and bus records
         string Kept(string f) { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } }
         using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Any(f => Kept(f).Contains("PartOpened", StringComparison.OrdinalIgnoreCase))) { guard.Token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the part starts on its own task: its facts exist before they are looked in
+        while (!(await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token)).Contains("	part	", StringComparison.Ordinal)) { guard.Token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the part starts on its own task: its row, and so its facts, exist before they are looked in
 
         var out_ = path switch
         {
             "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token),
             "the assistant's read_accounts" => await DeskCall(page, "read_accounts", new { }),
             "the assistant's brief" => await DeskHeard(page, await DeskSay(page, "stub:echo")),
-            _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("accounts.json", StringComparison.Ordinal)).Select(f => { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } })),
+            _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("accounts.json", StringComparison.Ordinal)).Select(Kept)),
         };
 
         Assert.DoesNotContain(Label, out_);
