@@ -78,6 +78,17 @@ public class PlacesTests
     ];
 
     [Fact]
+    public void The_accounts_page_lists_the_cards_by_the_rank_each_states_then_newest_first_and_a_card_with_no_rank_by_its_id()
+    {
+        static Row Card(string id, long rank, long at) => Of(id, "account", RowState.Idle, 0, Shape.Account) with { Figures = new Dictionary<string, long> { ["rank"] = rank, ["at"] = at } };
+        var rows = new[] { Card("off-new", 2, 90), Card("out-new", 1, 80), Card("in-old", 0, 10), Card("in-new", 0, 70), Card("off-old", 2, 5), Of("composer/account", "composer", RowState.Idle, 0, Shape.Form) };
+
+        var accounts = Region(Places.Of("settings/accounts", rows, Noon, Places.Tail), "region/main").Sections.Single(s => s.Id == "section/settings-accounts");
+
+        Assert.Equal(["in-new", "in-old", "out-new", "off-new", "off-old"], accounts.Members);
+    }
+
+    [Fact]
     public void A_sections_composer_stands_in_a_lead_slot_of_its_own_and_not_among_its_members()
     {
         var studio = Places.Of("studio", Studio, Noon, Places.Tail);

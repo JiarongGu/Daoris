@@ -316,70 +316,19 @@ public class StubRunTests : IDisposable
         Assert.Equal("work 1", Git(copy, "rev-parse", "--abbrev-ref", "HEAD").Trim() + " " + Git(copy, "rev-list", "--count", "HEAD").Trim());
     }
 
-    // A sign-in of a kind with no installed adapter installs it first, once for two accounts at once (test-only: the install points the toolchain at the
-    // stub, where the host runs npm); a failed or late install, no installer and a program that does not start are each said with their reason.
+    // A sign-in never installs: the adapter is installed first (Settings, Accounts), and a kind whose adapter is not here or whose program does not start is said so.
     [Fact]
-    public async Task A_sign_in_installs_a_missing_adapter_first_once_for_two_accounts_and_one_that_cannot_be_installed_or_started_says_why()
+    public async Task A_sign_in_of_a_kind_with_no_installed_adapter_installs_nothing_and_says_so_and_one_whose_program_does_not_start_says_that()
     {
-        var (gate, installs, waiting, log, phases, chain) = (new TaskCompletionSource(), 0, 0, new List<string>(), new List<SignInPhase>(), (Toolchain?)null);
-        Func<AgentId, CancellationToken, Task> install = async (kind, ct) => { Interlocked.Increment(ref installs); await gate.Task.WaitAsync(ct); chain!.Set(kind, new ToolEntry("stub", "stub", Harness.Stub)); };
-        using var fleet = new Harness(with: o => (chain = o.Toolchain) is null ? o : o with { Install = (kind, ct) => install(kind, ct), Log = line => { lock (log) log.Add(line); } });
-        void Heard(SignInPhase p) { lock (phases) phases.Add(p); if (p == SignInPhase.Installing && Interlocked.Increment(ref waiting) == 2) gate.SetResult(); }
-        var (a, b) = (fleet.Accounts.Add(AgentId.ClaudeCode, fleet.Home("a")), fleet.Accounts.Add(AgentId.ClaudeCode, fleet.Home("b")));
+        var log = new List<string>();
+        using var bare = new Harness(with: o => o with { Toolchain = new Toolchain(h.Home("bare-home")), Log = line => { lock (log) log.Add(line); } });
+        var missing = bare.Accounts.Add(AgentId.ClaudeCode, bare.Home("a"));
+        Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => bare.Fleet.SignInAsync(missing, CancellationToken.None))).Kind);
+        Assert.False(Directory.Exists(Path.Combine(h.Home("bare-home"), "toolchain")));   // nothing was installed
 
-        Assert.Equal(new bool?[] { true, true }, await Task.WhenAll(fleet.Fleet.SignInAsync(a, CancellationToken.None, Heard), fleet.Fleet.SignInAsync(b, CancellationToken.None, Heard)));
-        Assert.Equal((1, "Installing Installing Starting Starting"), (installs, string.Join(" ", phases)));
-        install = (_, _) => throw new System.Net.Http.HttpRequestException("npm view failed: E404");   // whatever the installer throws keeps its cause
-        var failed = await Assert.ThrowsAsync<AgentUnstarted>(() => fleet.Fleet.SignInAsync(fleet.Accounts.Add(AgentId.CodexAcp, fleet.Home("c")), CancellationToken.None));
-        Assert.Equal((UnstartedKind.InstallFailed, "npm view failed: E404", true), (failed.Kind, failed.Why, log.Any(l => l.Contains("installed claude-code")) && log.Any(l => l.Contains("E404"))));   // and logged
-
-        using var late = new Harness(with: o => o with { Install = (_, ct) => Task.Delay(Timeout.Infinite, ct), InstallTimeout = TimeSpan.FromMilliseconds(50) });
-        Assert.Equal(UnstartedKind.InstallLate, (await Assert.ThrowsAsync<AgentUnstarted>(() => late.Fleet.SignInAsync(late.Accounts.Add(AgentId.ClaudeCode, late.Home("a")), CancellationToken.None))).Kind);
-        Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(h.Accounts.Add(AgentId.ClaudeCode, h.Home("a")), CancellationToken.None))).Kind);   // nothing installs it
         var d = h.Accounts.Add(AgentId.OpenAiCompatible, h.Home("d"));   // its program is on no path
         Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(d, CancellationToken.None))).Kind);
         Assert.Equal((null, AccountState.SignedOut), (await h.Fleet.ReadUsageAsync(d, CancellationToken.None), StateOf(d)));   // the account as it was
-    }
-
-    // The owner cancels the install a sign-in waits on: the sign-in stops saying so, nothing is recorded, and a later sign-in installs afresh.
-    [Fact]
-    public async Task A_cancelled_install_stops_the_sign_in_waiting_on_it_records_nothing_and_the_next_sign_in_installs_afresh()
-    {
-        var (gate, started, installs, chain) = (new TaskCompletionSource(), new TaskCompletionSource(), 0, (Toolchain?)null);
-        using var fleet = new Harness(with: o => (chain = o.Toolchain) is null ? o : o with
-        {
-            Install = async (kind, ct) => { Interlocked.Increment(ref installs); started.TrySetResult(); await gate.Task.WaitAsync(ct); chain!.Set(kind, new ToolEntry("stub", "stub", Harness.Stub)); },
-        });
-        var account = fleet.Accounts.Add(AgentId.ClaudeCode, fleet.Home("a"));
-
-        var signing = fleet.Fleet.SignInAsync(account, CancellationToken.None);
-        await started.Task.WaitAsync(Harness.Guard);
-        Assert.True(await fleet.Fleet.CancelInstallAsync(AgentId.ClaudeCode));
-
-        Assert.Equal(UnstartedKind.InstallCancelled, (await Assert.ThrowsAsync<AgentUnstarted>(() => signing)).Kind);
-        Assert.False(fleet.Fleet.Installed(AgentId.ClaudeCode));
-        gate.SetResult();
-        Assert.Equal((true, 2), (await fleet.Fleet.SignInAsync(account, CancellationToken.None), installs));
-    }
-
-    // An install that is past the point it can be stopped finishes: the cancel is answered false (it had already completed) and the sign-in goes on.
-    [Fact]
-    public async Task A_cancel_that_comes_after_the_install_cannot_be_stopped_answers_that_it_had_already_completed()
-    {
-        var (gate, started, chain) = (new TaskCompletionSource(), new TaskCompletionSource(), (Toolchain?)null);
-        using var fleet = new Harness(with: o => (chain = o.Toolchain) is null ? o : o with
-        {
-            Install = async (kind, _) => { started.TrySetResult(); await gate.Task; chain!.Set(kind, new ToolEntry("stub", "stub", Harness.Stub)); },   // it does not stop for a cancel
-        });
-        var account = fleet.Accounts.Add(AgentId.ClaudeCode, fleet.Home("a"));
-        var signing = fleet.Fleet.SignInAsync(account, CancellationToken.None);
-        await started.Task.WaitAsync(Harness.Guard);
-
-        var cancelling = fleet.Fleet.CancelInstallAsync(AgentId.ClaudeCode);
-        gate.SetResult();
-
-        Assert.Equal((false, true), (await cancelling, await signing));
-        Assert.False(await fleet.Fleet.CancelInstallAsync(AgentId.ClaudeCode));   // none runs now
     }
 
     static string Git(string folder, params string[] args)

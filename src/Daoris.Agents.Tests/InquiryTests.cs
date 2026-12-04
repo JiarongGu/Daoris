@@ -106,7 +106,6 @@ public class InquiryTests : IDisposable
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => Task.FromResult(run);
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) => throw new NotSupportedException();
-        public Task<bool> CancelInstallAsync(AgentId kind) => Task.FromResult(false);
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => throw new NotSupportedException();
     }
 

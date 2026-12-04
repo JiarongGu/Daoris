@@ -92,7 +92,7 @@ public class AccountRowsTests : IDisposable
         var row = await RowOf(id);
         Assert.Equal(("account", AccountWords.Title, null, "claude-code", 0), (row.Kind, row.Title.Words!.Key, row.Title.Authored, row.Detail!.Words!.Args!["agent"], row.Children.Count(c => c.Contains("/phase/", StringComparison.Ordinal))));
         Assert.Equal(state, row.State);
-        Assert.Equal(acts.Split(',').Append("rename"), row.Acts.Select(a => a.Verb));
+        Assert.Equal(acts.Split(',').Append("remove").Append("rename"), row.Acts.Select(a => a.Verb));
         Assert.Equal((waits, deadline), (row.WaitsOn is not null, row.Deadline == clock.Now + Min(90)));
         if (kind == "near") Assert.Equal("93", row.Detail!.Words!.Args!["share"]);
     }
@@ -232,48 +232,141 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_cancel_of_an_install_that_had_already_completed_is_refused_in_words_and_not_answered_as_cancelled()
+    public async Task A_card_stands_by_its_rank_then_its_last_sign_in_or_else_when_it_was_added_so_a_new_sign_in_is_first_and_switched_off_ones_come_last()
+    {
+        var old = Ready("old");
+        clock.Now += Min(5);
+        var outside = accounts.Add(AgentId.ClaudeCode, dir.Sub("out"));   // added later, never signed in
+        clock.Now += Min(5);
+        var off = Ready("off");
+        accounts.Switch(off, false);
+        clock.Now += Min(5);
+        var fresh = Ready("fresh");
+        clock.Now += Min(5);
+        accounts.Record(old, new SignedIn(clock.Now));   // signed in again, the newest
+
+        var shown = (await Snapshot()).Where(r => r.Kind == AccountRows.RowKind).ToDictionary(r => r.Id);
+
+        var order = shown.Values.OrderBy(r => r.Figures!["rank"]).ThenByDescending(r => r.Figures!["at"]).Select(r => r.Id);
+        Assert.Equal([old.Value, fresh.Value, outside.Value, off.Value], order);
+        Assert.Equal(new long?[] { 0, 0, 1, 2 }, new[] { old, fresh, outside, off }.Select(a => (long?)shown[a.Value].Figures!["rank"]));
+    }
+
+    [Theory]
+    [InlineData("off", "sign-in,switch-on,remove")]
+    [InlineData("midway", "sign-in,switch-off,allow-extra,remove")]
+    public async Task A_card_whose_sign_in_never_completed_offers_sign_in_again_and_remove_whether_it_was_switched_off_or_stopped_midway(string how, string acts)
     {
         var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
-        accounts.Record(id, new SignedOut(clock.Now, "x"));
-        var release = new TaskCompletionSource<bool?>();
-        agents.SignInPhased = phase => { phase!(SignInPhase.Installing); return release.Task; };
-        agents.InstallDone = true;
-        var missing = new AccountRows(accounts, agents, clock) { Installed = _ => false };
-        await using var mirror = new Mirror(missing);
-        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
-        await missing.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);
-        var installing = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailInstalling))[id.Value];
+        if (how == "off") accounts.Switch(id, false);
+        else
+        {
+            accounts.Record(id, new SignedOut(clock.Now, "x"));
+            agents.SignInPhased = phase => { phase!(SignInPhase.Starting); phase(SignInPhase.Browser); return Task.FromResult<bool?>(false); };
+            var first = await RowOf(id);
+            await rows.PressAsync(Press(first, "sign-in"), Guard());
+        }
+        var row = await RowOf(id);
 
-        var late = await missing.PressAsync(Press(installing, "cancel-install"), Guard()).WaitAsync(Harness.Guard);
-
-        Assert.Equal(AccountWords.RefusedInstallDone, late.Refusal!.Key);
-        release.SetResult(true);
+        Assert.Equal(acts.Split(',').Append("rename"), row.Acts.Select(a => a.Verb));
+        Assert.Equal(AccountWords.ActSignInAgain, row.Acts.Single(a => a.Verb == "sign-in").Label.Key);
+        Assert.Equal(AccountWords.ActRemove, row.Acts.Single(a => a.Verb == "remove").Label.Key);
     }
 
     [Fact]
-    public async Task A_cancel_while_the_adapter_installs_stops_it_and_the_card_goes_back_to_not_installed_saying_what_would_install_with_no_step_left_failed()
+    public async Task Switching_an_account_off_during_its_sign_in_ends_the_sign_in_and_clears_its_steps_and_the_card_offers_sign_in_again()
     {
         var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
-        var release = new TaskCompletionSource<bool?>();
-        agents.SignInPhased = phase => { phase!(SignInPhase.Installing); return release.Task; };
-        agents.OnCancelInstall = kind => release.SetException(new AgentUnstarted(kind, UnstartedKind.InstallCancelled));
+        var cancelled = new TaskCompletionSource();
+        agents.SignInCt = async (phase, ct) => { phase(SignInPhase.Starting); phase(SignInPhase.Browser); try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { cancelled.SetResult(); throw; } return null; };
+        await using var mirror = new Mirror(rows);
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+        await rows.PressAsync(Press(row, "sign-in"), Guard());
+        var waiting = await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Todo");
+
+        var off = await rows.PressAsync(Press(waiting[id.Value], "switch-off"), Guard());
+
+        await cancelled.Task.WaitAsync(Harness.Guard);   // the agent's process is told to end
+        var after = await mirror.Until(m => m[id.Value].Children.Count == 0 && !m.Keys.Any(k => k.Contains("/phase/")));
+        Assert.Equal((RowState.Off, AccountState.Off), (after[id.Value].State, accounts.List().Single().State));
+        Assert.Equal(["sign-in", "switch-on", "remove", "rename"], after[id.Value].Acts.Select(a => a.Verb));
+        Assert.Null(off.Refusal);
+    }
+
+    [Fact]
+    public async Task Remove_asks_first_what_it_deletes_and_for_a_machine_s_own_sign_in_says_its_folder_stays_then_deletes_the_record_and_its_steps_and_ends_a_sign_in_in_flight()
+    {
+        var profile = dir.Sub("profile");
+        var machineAccounts = new Accounts(store, clock, profile);
+        var machineRows = new AccountRows(machineAccounts, agents, clock);
+        var own = machineAccounts.Add(AgentId.ClaudeCode, dir.Sub("own-home"));
+        var machine = machineAccounts.Add(AgentId.ClaudeCode, machineAccounts.MachineHomeOf(AgentId.ClaudeCode)!);
+        machineAccounts.Record(own, new SignedOut(clock.Now, "x"));
+        var cancelled = new TaskCompletionSource();
+        agents.SignInCt = async (phase, ct) => { phase(SignInPhase.Starting); try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { cancelled.SetResult(); throw; } return null; };
+        await using var mirror = new Mirror(machineRows);
+        var shown = await mirror.Until(m => m.ContainsKey(own.Value) && m.ContainsKey(machine.Value));
+
+        var ask = shown[own.Value].Acts.Single(a => a.Verb == "remove");
+        var askMachine = shown[machine.Value].Acts.Single(a => a.Verb == "remove");
+        Assert.Equal((true, AccountWords.AskRemove, AccountWords.AskRemoveMachine), (ask.Confirm && askMachine.Confirm, ask.Tip!.Key, askMachine.Tip!.Key));
+
+        await machineRows.PressAsync(Press(shown[own.Value], "sign-in"), Guard());
+        await mirror.Until(m => Phases(m, own) is not null);
+        var gone = await machineRows.PressAsync(Press(shown[own.Value], "remove"), Guard());
+
+        await cancelled.Task.WaitAsync(Harness.Guard);
+        var left = await mirror.Until(m => !m.ContainsKey(own.Value) && !m.Keys.Any(k => k.StartsWith(own.Value + "/", StringComparison.Ordinal)));
+        Assert.Equal([machine.Value], machineAccounts.List().Select(a => a.Id.Value));
+        Assert.Equal((null, own.Value), (gone.Refusal, gone.Row!.Id));   // done: the answer is the card as it stood, which the window no longer shows
+        Assert.True(left.ContainsKey(machine.Value));
+    }
+
+    [Fact]
+    public async Task A_card_of_an_adapter_not_installed_says_so_offers_no_sign_in_and_still_offers_remove()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
         var missing = new AccountRows(accounts, agents, clock) { Installed = _ => false };
         await using var mirror = new Mirror(missing);
 
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
-        Assert.Equal((AccountWords.DetailNotInstalled, "@example/adapter", AccountWords.ActInstallSignIn), (row.Detail!.Words!.Key, row.Detail.Words.Args!["package"], row.Acts[0].Label.Key));   // said before anything runs
-        Assert.Empty(agents.Cancelled);
 
-        await missing.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);
-        var installing = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailInstalling))[id.Value];
-        Assert.Equal(("cancel-install", "install:Working"), (installing.Acts[0].Verb, Phases(await mirror.Until(m => Phases(m, id) is not null), id)!.Split(' ')[0]));
+        Assert.Equal((AccountWords.DetailNotInstalled, "@example/adapter"), (row.Detail!.Words!.Key, row.Detail.Words.Args!["package"]));
+        Assert.DoesNotContain(row.Acts, a => a.Verb is "sign-in" or "cancel-install");
+        Assert.Contains(row.Acts, a => a.Verb == "remove");
+    }
 
-        await missing.PressAsync(Press(installing, "cancel-install"), Guard()).WaitAsync(Harness.Guard);
-        var back = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailNotInstalled && m[id.Value].Children.Count == 0))[id.Value];
-        Assert.Equal((AgentId.ClaudeCode, "sign-in", RowState.NeedsYou), (agents.Cancelled.Single(), back.Acts[0].Verb, back.State));
-        Assert.DoesNotContain(back.Acts, a => a.Verb == "cancel-install");
+    [Theory]
+    [InlineData(UnstartedKind.NotInstalled, AccountWords.RefusedNotInstalled)]
+    [InlineData(UnstartedKind.NotStarted, AccountWords.RefusedNotStarted)]
+    public async Task A_sign_in_that_cannot_start_its_agent_says_why_on_the_step_it_stopped_at_with_no_install(UnstartedKind kind, string words)
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        agents.SignInPhased = phase => throw new AgentUnstarted(AgentId.ClaudeCode, kind, "E404");
+
+        var verdict = await rows.SignInAsync(id, CancellationToken.None);
+
+        Assert.Equal((false, words), (verdict.SignedIn, verdict.Words.Key));
+    }
+
+    [Fact]
+    public async Task A_device_code_message_without_a_code_is_shown_on_the_browser_step_whole()
+    {
+        var id = accounts.Add(AgentId.CodexAcp, dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        agents.SignInAsking = (phase, asked) => { phase(SignInPhase.Starting); phase(SignInPhase.Browser); asked(new SignInAsk("https://login.test/a", null, "Open the page and press continue")); return release.Task; };
+        await using var mirror = new Mirror(rows);
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+
+        await rows.PressAsync(Press(row, "sign-in"), Guard());
+        var step = (await mirror.Until(m => m.TryGetValue(id.Value + "/phase/browser", out var b) && b.Detail?.Words?.Key == AccountWords.StepSaid))[id.Value + "/phase/browser"].Detail!.Words!;
+
+        Assert.Equal(("https://login.test/a", "Open the page and press continue"), (step.Args!["url"], step.Args["said"]));
+        release.SetResult(false);
     }
 
     [Fact]
@@ -352,28 +445,6 @@ public class AccountRowsTests : IDisposable
             ? string.Join(' ', account.Children.Select(c => $"{c.Split('/')[^1]}:{rows[c].State}")) : null;
 
     [Fact]
-    public async Task A_signed_out_account_of_an_agent_not_installed_says_so_and_its_one_act_installs_and_signs_in_and_while_the_install_runs_it_says_installing()
-    {
-        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
-        accounts.Record(id, new SignedOut(clock.Now, "x"));
-        var release = new TaskCompletionSource<bool?>();
-        Action<SignInPhase>? report = null;
-        agents.SignInPhased = phase => { report = phase; phase!(SignInPhase.Installing); return release.Task; };
-        var missing = new AccountRows(accounts, agents, clock) { Installed = _ => false };
-        await using var mirror = new Mirror(missing);
-
-        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
-        Assert.Equal((AccountWords.DetailNotInstalled, AccountWords.ActInstallSignIn, "sign-in"), (row.Detail!.Words!.Key, row.Acts[0].Label.Key, row.Acts[0].Verb));
-
-        await missing.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);
-        var installing = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailInstalling))[id.Value];
-        Assert.Equal((RowState.Working, AccountWords.DetailInstalling), (installing.State, installing.Detail!.Words!.Key));
-        report!(SignInPhase.Starting);
-        Assert.Equal(AccountWords.DetailSigningIn, (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailSigningIn))[id.Value].Detail!.Words!.Key);
-        release.SetResult(true);
-    }
-
-    [Fact]
     public async Task A_signed_out_account_of_an_agent_that_is_installed_offers_plain_sign_in()
     {
         var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
@@ -389,26 +460,23 @@ public class AccountRowsTests : IDisposable
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         Action<SignInPhase>? report = null;
-        agents.SignInPhased = phase => { report = phase; phase!(SignInPhase.Installing); return release.Task; };   // its adapter is installed first
+        agents.SignInPhased = phase => { report = phase; return release.Task; };
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
 
-        var pressed = await rows.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);   // the press answers at once: the install and each step after it are the card's phases
+        var pressed = await rows.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);   // the press answers at once: each step is the card's phase
         Assert.Equal((null, RowState.Working), (pressed.Refusal, pressed.Row!.State));
-        Assert.Equal(AccountWords.PhaseInstall, (await mirror.Until(m => Phases(m, id) == "install:Working start:Todo browser:Todo check:Todo"))[id.Value + "/phase/install"].Title.Words!.Key);
-        clock.Now += Min(2);
-        report!(SignInPhase.Starting);
-        var started = await mirror.Until(m => Phases(m, id) == "install:Done start:Working browser:Todo check:Todo");
-        Assert.Equal((AccountWords.PhaseInstalled, "120"), (started[id.Value + "/phase/install"].Detail!.Words!.Key, started[id.Value + "/phase/install"].Detail!.Words!.Args!["seconds"]));   // with its time
+        var started = await mirror.Until(m => report is not null && Phases(m, id) == "start:Working browser:Todo check:Todo");
         Assert.Equal(("phase", Shape.Phase), (started[id.Value + "/phase/browser"].Kind, started[id.Value + "/phase/browser"].Shape));
         // The account itself reads as working with no wait and no second sign-in to press (a reload or a second window sees the same).
         var working = started[id.Value];
         Assert.Equal((RowState.Working, null, AccountWords.DetailSigningIn), (working.State, working.WaitsOn, working.Detail!.Words!.Key));
         Assert.DoesNotContain(working.Acts, a => a.Verb == "sign-in");
-        report(SignInPhase.Browser);
-        await mirror.Until(m => Phases(m, id) == "install:Done start:Done browser:NeedsYou check:Todo");
+        clock.Now += Min(2);
+        report!(SignInPhase.Browser);
+        await mirror.Until(m => Phases(m, id) == "start:Done browser:NeedsYou check:Todo");
         report(SignInPhase.Checking);
-        var checking = await mirror.Until(m => Phases(m, id) == "install:Done start:Done browser:Done check:Working");
+        var checking = await mirror.Until(m => Phases(m, id) == "start:Done browser:Done check:Working");
         Assert.NotNull(checking[id.Value + "/phase/start"].Since);   // a finished step shows its time too
 
         accounts.Record(id, new SignedIn(clock.Now));
@@ -460,12 +528,12 @@ public class AccountRowsTests : IDisposable
     {
         var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
-        agents.SignInPhased = phase => { phase!(SignInPhase.Installing); throw new AgentUnstarted(AgentId.ClaudeCode, UnstartedKind.InstallFailed, "E404"); };
+        agents.SignInPhased = phase => { phase!(SignInPhase.Starting); throw new AgentUnstarted(AgentId.ClaudeCode, UnstartedKind.NotStarted, "E404"); };
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
         Assert.Null((await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal);   // the cause is said on the step it stopped at
-        var unstarted = (await mirror.Until(m => Phases(m, id) == "install:Failed start:Todo browser:Todo check:Todo"))[id.Value + "/phase/install"].Detail!.Words!;
-        Assert.Equal((AccountWords.RefusedInstallFailed, false), (unstarted.Key, unstarted.Args!.Values.Any(v => v.Contains("E404"))));   // a short cause; the whole text is the log's
+        var unstarted = (await mirror.Until(m => Phases(m, id) == "start:Failed browser:Todo check:Todo"))[id.Value + "/phase/start"].Detail!.Words!;
+        Assert.Equal((AccountWords.RefusedNotStarted, false), (unstarted.Key, unstarted.Args!.Values.Any(v => v.Contains("E404"))));   // a short cause; the whole text is the log's
         agents.SignInPhased = phase => { phase!(SignInPhase.Starting); phase(SignInPhase.Browser); return Task.FromResult<bool?>(false); };
 
         var answer = await rows.PressAsync(Press(row, "sign-in"), Guard());
@@ -623,16 +691,13 @@ public class AccountRowsTests : IDisposable
         public Action? Before;
 
         public IReadOnlyList<AgentInfo> Known => [new AgentInfo(AgentId.ClaudeCode, [], Package: "@example/adapter")];
-        public List<AgentId> Cancelled = [];
-        public Action<AgentId>? OnCancelInstall;
-        public Task<bool> CancelInstallAsync(AgentId kind) { Cancelled.Add(kind); OnCancelInstall?.Invoke(kind); return Task.FromResult(!InstallDone); }
-        public bool InstallDone;
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Func<Task<bool?>>? SignIn;
         public Func<Action<SignInPhase>?, Task<bool?>>? SignInPhased;
         public Func<Action<SignInPhase>, Action<SignInAsk>, Task<bool?>>? SignInAsking;
+        public Func<Action<SignInPhase>, CancellationToken, Task<bool?>>? SignInCt;
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) =>
-            SignInAsking?.Invoke(phase!, asked!) ?? SignInPhased?.Invoke(phase) ?? SignIn?.Invoke() ?? throw new NotSupportedException();
+            SignInCt?.Invoke(phase!, ct) ?? SignInAsking?.Invoke(phase!, asked!) ?? SignInPhased?.Invoke(phase) ?? SignIn?.Invoke() ?? throw new NotSupportedException();
 
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
         {
