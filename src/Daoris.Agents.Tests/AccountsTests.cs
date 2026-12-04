@@ -44,7 +44,7 @@ public class AccountsTests : IDisposable
     public void An_account_is_added_with_no_name_and_is_known_by_its_id_and_by_its_provider_and_number_and_a_rename_sets_and_clears_the_owner_s_label()
     {
         var (a, b, c) = (accounts.Add(AgentId.ClaudeCode, dir.Sub("a")), accounts.Add(AgentId.ClaudeCode, dir.Sub("b")), accounts.Add(AgentId.CodexAcp, dir.Sub("c")));
-        Assert.Equal(["claude-code #1", "claude-code #2", "codex #1"], accounts.List().Select(x => x.Tag));
+        Assert.Equal(["claude-code #1", "claude-code #2", "codex-acp #1"], accounts.List().Select(x => x.Tag));
         Assert.Equal((3, true), (new[] { a, b, c }.Distinct().Count(), accounts.List().All(x => x.Label is null)));
         Assert.Equal((b, b), (accounts.Find("claude-code #2")!.Id, accounts.Find(b.Value)!.Id));
         Assert.Null(accounts.Find("nobody"));
@@ -53,6 +53,24 @@ public class AccountsTests : IDisposable
         Assert.Equal(("Work", "claude-code #2"), (View(b).Label, View(b).Tag));   // the label is the owner's and never the key
         accounts.Rename(b, " ");
         Assert.Null(View(b).Label);
+    }
+
+    [Fact]
+    public void A_file_of_an_earlier_shape_with_a_name_and_no_number_reads_as_no_accounts_and_the_next_add_starts_afresh()
+    {
+        store.Write("accounts", new System.Text.Json.Nodes.JsonObject { ["accounts"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
+            { ["id"] = "acct-old", ["agent"] = "claude-code", ["name"] = "a", ["folder"] = dir.Sub("old"), ["added"] = clock.Now, ["on"] = true, ["signedIn"] = true }) });
+        Assert.Empty(accounts.List());
+        var fresh = accounts.Add(AgentId.ClaudeCode, dir.Sub("old"));   // its folder is no one's: the earlier record is not read
+        Assert.Equal(["claude-code #1"], accounts.List().Select(a => a.Tag));
+        Assert.NotEqual("acct-old", fresh.Value);
+    }
+
+    [Fact]
+    public async Task Two_adds_at_once_on_one_folder_make_one_account_and_the_other_is_refused()
+    {
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => { try { accounts.Add(AgentId.ClaudeCode, dir.Sub("one")); return true; } catch (ArgumentException) { return false; } })));
+        Assert.Equal((1, 1), (results.Count(r => r), accounts.List().Count));
     }
 
     [Fact]

@@ -156,6 +156,7 @@ public class AccountRowsTests : IDisposable
     }
 
     // What Claude's own sign-in writes beside its credential (never into it): who signed in, with the file's other keys, a key among them, which nothing reads.
+    const string FullIdentity = "Owner · owner@example.invalid · Example Org";
     const string Profile = """{"oauthAccount":{"emailAddress":"owner@example.invalid","displayName":"Owner","organizationName":"Example Org","accountUuid":"u-1"},"primaryApiKey":"sk-secret-raw-words","userID":"x"}""";
 
     static string Home(string folder) => Directory.CreateDirectory(folder).FullName;
@@ -183,12 +184,13 @@ public class AccountRowsTests : IDisposable
 
         var shown = await Whole(rows, 2);
         var identity = shown[$"{own.Value}/name"];
-        Assert.Equal(("agents.account.name", "Owner · owner@example.invalid · Example Org", Shape.Fact), (identity.Title.Words!.Key, identity.Detail!.Authored, identity.Shape));
+        Assert.Equal(("agents.account.name", "Owner", Shape.Fact), (identity.Title.Words!.Key, identity.Detail!.Authored, identity.Shape));   // the name is the display name, else the address
+        Assert.Equal(FullIdentity, shown[$"{own.Value}/identity"].Detail!.Authored);   // the whole of who it is signed in as stays on its own row
         Assert.Contains(identity.Id, shown[own.Value].Children);
         Assert.Empty(shown[signedOut.Value].Children);
         Assert.DoesNotContain(SecretRaw, JsonSerializer.Serialize(shown.Values));
         var mine = await Whole(new AccountRows(machineAccounts, agents, clock), 1);
-        Assert.Equal("Owner · owner@example.invalid · Example Org", mine[$"{machine.Value}/name"].Detail!.Authored);
+        Assert.Equal("Owner", mine[$"{machine.Value}/name"].Detail!.Authored);
     }
 
     [Fact]
@@ -215,18 +217,38 @@ public class AccountRowsTests : IDisposable
 
         var shown = await Whole(rows, 2);
         Assert.All(new[] { own, before }, id => Assert.Equal((AccountWords.Title, null, "claude-code"), (Account(shown, id).Title.Words!.Key, Account(shown, id).Title.Authored, Account(shown, id).Title.Words!.Args!["agent"])));
-        Assert.Equal(("Owner · owner@example.invalid · Example Org", null, null), (Said(shown, own, "name"), Said(shown, own, "identity"), Said(shown, before, "name")));   // the identity is the name; before sign-in the provider's is
+        Assert.Equal(("Owner", FullIdentity, null), (Said(shown, own, "name"), Said(shown, own, "identity"), Said(shown, before, "name")));   // the identity is the name; before sign-in the provider's is
         Assert.Contains("rename", Account(shown, before).Acts.Select(a => a.Verb));
 
         var named = await rows.PressAsync(new Press(own.Value, "rename", JsonSerializer.SerializeToElement(new { label = "  Work  " })), Guard());
         Assert.Null(named.Refusal);
         shown = await Whole(rows, 2);
-        Assert.Equal(("Work", "Owner · owner@example.invalid · Example Org"), (Said(shown, own, "name"), Said(shown, own, "identity")));   // the label wins and the identity is still shown, as who it is signed in as
+        Assert.Equal(("Work", FullIdentity), (Said(shown, own, "name"), Said(shown, own, "identity")));   // the label wins and the identity is still shown, as who it is signed in as
 
         await rows.PressAsync(new Press(own.Value, "rename", JsonSerializer.SerializeToElement(new { label = "" })), Guard());
         shown = await Whole(rows, 2);
-        Assert.Equal(("Owner · owner@example.invalid · Example Org", null), (Said(shown, own, "name"), Said(shown, own, "identity")));
+        Assert.Equal(("Owner", FullIdentity), (Said(shown, own, "name"), Said(shown, own, "identity")));
         Assert.Equal(AccountWords.RefusedLabel, (await rows.PressAsync(new Press(own.Value, "rename", null), Guard())).Refusal!.Key);   // a rename with no label key is refused in words
+    }
+
+    [Fact]
+    public async Task A_cancel_of_an_install_that_had_already_completed_is_refused_in_words_and_not_answered_as_cancelled()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        agents.SignInPhased = phase => { phase!(SignInPhase.Installing); return release.Task; };
+        agents.InstallDone = true;
+        var missing = new AccountRows(accounts, agents, clock) { Installed = _ => false };
+        await using var mirror = new Mirror(missing);
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+        await missing.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);
+        var installing = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailInstalling))[id.Value];
+
+        var late = await missing.PressAsync(Press(installing, "cancel-install"), Guard()).WaitAsync(Harness.Guard);
+
+        Assert.Equal(AccountWords.RefusedInstallDone, late.Refusal!.Key);
+        release.SetResult(true);
     }
 
     [Fact]
@@ -252,6 +274,28 @@ public class AccountRowsTests : IDisposable
         var back = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailNotInstalled && m[id.Value].Children.Count == 0))[id.Value];
         Assert.Equal((AgentId.ClaudeCode, "sign-in", RowState.NeedsYou), (agents.Cancelled.Single(), back.Acts[0].Verb, back.State));
         Assert.DoesNotContain(back.Acts, a => a.Verb == "cancel-install");
+    }
+
+    [Fact]
+    public void The_name_a_card_takes_from_the_sign_in_is_the_display_name_else_the_address_and_never_the_organisation()
+    {
+        Assert.Equal(("Owner", "owner@example.invalid", null), (AccountIdentity.Of("Owner", "owner@example.invalid", "Example Org")!.Label, AccountIdentity.Of(null, "owner@example.invalid", "Example Org")!.Label, AccountIdentity.Of(null, null, "Example Org")!.Label));
+    }
+
+    [Fact]
+    public async Task A_label_is_capped_and_stripped_of_control_and_bidi_characters_and_newlines_and_one_that_comes_to_nothing_is_refused_in_words()
+    {
+        var id = Ready("a");
+        async Task<Answer> Rename(string label) => await rows.PressAsync(new Press(id.Value, "rename", JsonSerializer.SerializeToElement(new { label })), Guard());
+
+        Assert.Null((await Rename("Wo\u202Ern\nk\u0007 \u2066x")).Refusal);
+        Assert.Equal("Wonk x", accounts.List().Single().Label);
+        Assert.Null((await Rename(new string('y', 90))).Refusal);
+        Assert.Equal(60, accounts.List().Single().Label!.Length);
+        Assert.Equal(AccountWords.RefusedLabelEmpty, (await Rename("\u202E\n\u0007")).Refusal!.Key);
+        Assert.Equal(60, accounts.List().Single().Label!.Length);   // a refused rename changes nothing
+        Assert.Null((await Rename("")).Refusal);   // empty on purpose goes back to the sign-in's name
+        Assert.Null(accounts.List().Single().Label);
     }
 
     // The rows as the window holds them: each change applied as it arrives, and a wait that ends when the rows show what the test is after (or at the guard).
@@ -581,7 +625,8 @@ public class AccountRowsTests : IDisposable
         public IReadOnlyList<AgentInfo> Known => [new AgentInfo(AgentId.ClaudeCode, [], Package: "@example/adapter")];
         public List<AgentId> Cancelled = [];
         public Action<AgentId>? OnCancelInstall;
-        public void CancelInstall(AgentId kind) { Cancelled.Add(kind); OnCancelInstall?.Invoke(kind); }
+        public Task<bool> CancelInstallAsync(AgentId kind) { Cancelled.Add(kind); OnCancelInstall?.Invoke(kind); return Task.FromResult(!InstallDone); }
+        public bool InstallDone;
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Func<Task<bool?>>? SignIn;
         public Func<Action<SignInPhase>?, Task<bool?>>? SignInPhased;

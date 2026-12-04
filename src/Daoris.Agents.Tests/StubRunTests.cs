@@ -354,12 +354,32 @@ public class StubRunTests : IDisposable
 
         var signing = fleet.Fleet.SignInAsync(account, CancellationToken.None);
         await started.Task.WaitAsync(Harness.Guard);
-        fleet.Fleet.CancelInstall(AgentId.ClaudeCode);
+        Assert.True(await fleet.Fleet.CancelInstallAsync(AgentId.ClaudeCode));
 
         Assert.Equal(UnstartedKind.InstallCancelled, (await Assert.ThrowsAsync<AgentUnstarted>(() => signing)).Kind);
         Assert.False(fleet.Fleet.Installed(AgentId.ClaudeCode));
         gate.SetResult();
         Assert.Equal((true, 2), (await fleet.Fleet.SignInAsync(account, CancellationToken.None), installs));
+    }
+
+    // An install that is past the point it can be stopped finishes: the cancel is answered false (it had already completed) and the sign-in goes on.
+    [Fact]
+    public async Task A_cancel_that_comes_after_the_install_cannot_be_stopped_answers_that_it_had_already_completed()
+    {
+        var (gate, started, chain) = (new TaskCompletionSource(), new TaskCompletionSource(), (Toolchain?)null);
+        using var fleet = new Harness(with: o => (chain = o.Toolchain) is null ? o : o with
+        {
+            Install = async (kind, _) => { started.TrySetResult(); await gate.Task; chain!.Set(kind, new ToolEntry("stub", "stub", Harness.Stub)); },   // it does not stop for a cancel
+        });
+        var account = fleet.Accounts.Add(AgentId.ClaudeCode, fleet.Home("a"));
+        var signing = fleet.Fleet.SignInAsync(account, CancellationToken.None);
+        await started.Task.WaitAsync(Harness.Guard);
+
+        var cancelling = fleet.Fleet.CancelInstallAsync(AgentId.ClaudeCode);
+        gate.SetResult();
+
+        Assert.Equal((false, true), (await cancelling, await signing));
+        Assert.False(await fleet.Fleet.CancelInstallAsync(AgentId.ClaudeCode));   // none runs now
     }
 
     static string Git(string folder, params string[] args)

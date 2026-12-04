@@ -287,13 +287,16 @@ public class ViewsTests
         Assert.Null((await page.PressAsync((string)card["id"]!, "rename", new { label = Label }))["refusal"]);
         await page.OpenShowingAsync("home", "composer/desk");
         await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Bounded.Token);   // a session under the account: its facts and bus records
+        string Kept(string f) { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } }
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        while (!Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Any(f => Kept(f).Contains("PartOpened", StringComparison.OrdinalIgnoreCase))) { guard.Token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the part starts on its own task: its facts exist before they are looked in
 
         var out_ = path switch
         {
             "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token),
             "the assistant's read_accounts" => await DeskCall(page, "read_accounts", new { }),
             "the assistant's brief" => await DeskHeard(page, await DeskSay(page, "stub:echo")),
-            _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => Path.GetFileName(f) != "accounts.json").Select(f => { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } })),
+            _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("accounts.json", StringComparison.Ordinal)).Select(f => { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } })),
         };
 
         Assert.DoesNotContain(Label, out_);
@@ -301,6 +304,16 @@ public class ViewsTests
         if (path != "everything the home keeps beside the accounts' file") Assert.Contains("claude-code", out_);
     }
 
+
+    [Fact]
+    public async Task The_set_up_offers_an_account_of_Codex_to_cast_as_it_does_one_of_Claude()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "codex-acp"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        await page.OpenShowingAsync("repository/r", "a Codex account among the choices", r => ((string?)r["id"])?.Contains("/codex-acp/acct-", StringComparison.Ordinal) == true);
+    }
 
     [Fact]
     public async Task An_ask_pressed_for_a_repository_starts_a_session_and_a_line_that_Home_lists_the_lines_panel_holds_its_parts_and_no_row_the_Chinese_window_shows_says_an_id()
