@@ -34,6 +34,7 @@
   "toast.dismiss": "忽略",
   "composer.go": "前往{place}",
   "place.studio": "工作室",
+  "place.accounts": "设置 · 账户",
   "composer.sent": "已发送：{act}",
   "composer.choose-folder": "选择文件夹…",
   "composer.nothing-to-pick": "还没有可选项，请先添加",
@@ -62,5 +63,11 @@
   "silent.never": "主机没有响应，也尚未收到过它的任何消息。尚未发送的文字仍保留在输入框中。",
   "boundary.headline": "页面已停止",
   "boundary.behind": "只有这个页面停止了；主机和其中的会话仍在后台运行。重新加载页面即可继续。",
-  "boundary.reload": "重新加载页面"
+  "boundary.reload": "重新加载页面",
+  "account.rename": "重命名",
+  "account.rename-label": "账户名称",
+  "account.rename-save": "保存",
+  "account.rename-clear": "使用登录名",
+  "account.rename-cancel": "取消",
+  "providers.filter": "筛选提供商"
 }

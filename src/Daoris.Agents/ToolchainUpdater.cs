@@ -99,9 +99,21 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
                 Delete(kind, folder);
                 throw new InvalidOperationException($"{kind} {version} was not installed: {e.Message}");
             }
+            catch (OperationCanceledException)   // the owner's cancel: what it laid down goes, and no record was made
+            {
+                Delete(kind, folder);
+                throw;
+            }
         }
 
-        if (await ShakeHandsAsync(adapter, entry, folder, ct) is { } why)
+        string? why;
+        try { why = await ShakeHandsAsync(adapter, entry, folder, ct); }
+        catch (OperationCanceledException)
+        {
+            if (fresh) Delete(kind, folder);
+            throw;
+        }
+        if (why is not null)
         {
             if (fresh) Delete(kind, folder);
             throw new InvalidOperationException($"{kind} {version} was installed but did not pass the handshake, so the record is unchanged: {why}");

@@ -4,6 +4,7 @@ import { Box } from "../atoms/box.tsx";
 import { Passage } from "../molecules/passage.tsx";
 import { AgentRow } from "./agent-row.tsx";
 import { AccountCard } from "./account-card.tsx";
+import { ProviderList } from "./provider-list.tsx";
 import { Composer } from "./composer.tsx";
 import { DecisionCard } from "./decision-card.tsx";
 import { Digest } from "./digest.tsx";
@@ -27,6 +28,7 @@ export function RowView({ id }: { id: string }) {
     case "Form": return <Composer id={id} />;
     case "Region": return <Section id={id} />;
     case "Setting": return <Setting row={row} press={press} />;
+    case "Providers": return <ProviderList row={row} />;
     case "Account": return <AccountCard row={row} press={press} />;
     case "Card": return <Box as="article" className="row" data={id}><DecisionCard row={row} press={press} /></Box>;
     case "Landing": return <Box as="article" className="row" data={id}><LandingCard row={row} press={press} /></Box>;

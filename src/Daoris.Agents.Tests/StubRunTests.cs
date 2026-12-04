@@ -213,8 +213,8 @@ public class StubRunTests : IDisposable
         await first.FinishAsync();
 
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("two", account: b, resume: first.Conversation), CancellationToken.None));
-        Assert.Contains("'alpha'", refused.Message);
-        Assert.Contains("'beta'", refused.Message);
+        Assert.Contains("'stub #1'", refused.Message);
+        Assert.Contains("'stub #2'", refused.Message);
         Assert.Contains("home", refused.Message);
 
         h.Accounts.Record(a, new Used(h.Clock.Now, [new WindowUse("five_hour", 0.8, h.Clock.Now.AddHours(2))]));

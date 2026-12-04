@@ -117,7 +117,7 @@ public sealed class Lines : IDisposable
             var readings = lines.Options.Accounts.Of(new AgentId(last.Agent));
             var own = readings.FirstOrDefault(a => a.Id.Value == last.AccountId);
             var ready = readings.FirstOrDefault(a => a.Ready && a.Id.Value != last.AccountId);
-            return new LimitView(last.Account, own?.ReadyAt, ready is null ? null : lines.Options.AccountName(ready.Id));
+            return new LimitView(last.Account, own?.ReadyAt, ready is null ? null : lines.Options.AccountTag(ready.Id));
         }
     }
 

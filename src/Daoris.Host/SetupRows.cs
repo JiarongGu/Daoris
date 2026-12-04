@@ -273,7 +273,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     {
         var accounts = units.Accounts.List();
         return [.. units.Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
-            .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Name))))))];
+            .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Tag))))))];
     }
 
     /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>
@@ -284,6 +284,6 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     {
         null => Say($"{key}.vacant", args),
         { Account: "any" } => Say($"{key}.any", [.. args, ("agent", holder.Agent)]),
-        _ => Say($"{key}.account", [.. args, ("agent", holder.Agent), ("name", units.Accounts.List().FirstOrDefault(a => a.Id.Value == holder.Account)?.Name ?? holder.Account)]),
+        _ => Say($"{key}.account", [.. args, ("agent", holder.Agent), ("name", units.Accounts.List().FirstOrDefault(a => a.Id.Value == holder.Account)?.Tag ?? holder.Account)]),
     };
 }

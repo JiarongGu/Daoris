@@ -57,13 +57,13 @@ static class DeskTools
         }
 
         // `account add`'s own checks, and an agent the window signs in.
-        Task<string> Account(string agent, string name)
+        Task<string> Account(string agent)
         {
             var signable = units.Fleet.Known.Where(a => !a.KeySigned).Select(a => a.Id.Value).ToList();
             Check(signable.Contains(agent) ? null : $"{agent} is not an agent the window signs in; those are {string.Join(", ", signable)}");
-            verbs.AddAccount(agent, name, false);
+            var added = units.Accounts.Find(verbs.AddAccount(agent, false))!;
             verbs.Pressed();
-            return Task.FromResult($"done: account {name} of {agent} is added; sign it in next");
+            return Task.FromResult($"done: account {added.Tag} is added; sign it in next");
         }
 
         // A set-up setting: the row the window sets, which changes the draft only; a pick is the id of one of the row's own options, as the window sends it.
@@ -136,10 +136,10 @@ static class DeskTools
             return
             [
                 Act("add_repository", "Register a git repository of this machine: a name (lower-case letters, digits, '.', '_', '-') and the full path of its root.", ["name", "path"], (f, ct) => Configured("add_repository", f, turn, by, () => Repository(f["name"], f["path"]), ct)),
-                Act("add_account", "Add an account of an agent (claude-code or codex-acp) by a name; it is signed in afterwards.", ["agent", "name"], (f, ct) => Configured("add_account", f, turn, by, () => Account(f["agent"], f["name"]), ct)),
-                Act("sign_in", "Start signing an account in through its agent's own sign-in, by the account's name.", ["account"], (f, ct) => Configured("sign_in", f, turn, by, async () =>   // started as the Studio's press starts it: the install and each step are the account card's phases
+                Act("add_account", "Add an account of an agent (claude-code or codex-acp); it has no name, and you know it by its kind and number (claude-code #1). It is signed in afterwards.", ["agent"], (f, ct) => Configured("add_account", f, turn, by, () => Account(f["agent"]), ct)),
+                Act("sign_in", "Start signing an account in through its agent's own sign-in, by its kind and number (claude-code #1).", ["account"], (f, ct) => Configured("sign_in", f, turn, by, async () =>   // started as the Studio's press starts it: the install and each step are the account card's phases
                 {
-                    var id = units.Accounts.List().FirstOrDefault(a => a.Name == f["account"])?.Id ?? throw new Refusal($"there is no account named {f["account"]}");
+                    var id = units.Accounts.Find(f["account"])?.Id ?? throw new Refusal($"there is no account {f["account"]}");
                     if (await units.AccountRows.StartSignInAsync(id) is { } busy) throw new Refusal(RowsText.Say(busy));
                     return $"done: sign-in of {f["account"]} is started; root finishes it in the agent's own page";
                 }, ct)),
@@ -157,7 +157,7 @@ static class DeskTools
         }
         // What a set-up question needs, read now and changed by nothing: what a repository's daoris.json declares, who holds each role at its place (the narrowest
         // row that covers it, with its account, model, effort and mode, and where it is cast), and each account's state. No machine path is said.
-        string NameOf(string id) => units.Accounts.List().FirstOrDefault(a => a.Id.Value == id)?.Name ?? id;
+        string NameOf(string id) => units.Accounts.List().FirstOrDefault(a => a.Id.Value == id)?.Tag ?? id;
         string Held(string role, RepoId repo) => seats.Of(role, repo) is { } seat
             ? $"{role}: {seat.Agent}, {(seat.Account == "any" ? "any account" : $"account {NameOf(seat.Account)}")}{(seat.Model is { } m ? $", model {m}" : "")}"
                 + $"{(seat.Effort is { } e ? $", effort {e}" : "")}, mode {seat.Mode}, cast at {(seat.Place == "machine" ? "the machine" : seat.Place["machine/".Length..])}"
@@ -192,8 +192,8 @@ static class DeskTools
                 var running = units.Work.Open().Select(o => o.Session).ToHashSet();
                 return string.Join('\n', units.Work.PartsOf(new SessionId(by.Session)).Select(p => $"{p.Part.Value} of {p.Repo}, {p.Title}: " + Standing(p.Part, running.Contains(p.Part))).DefaultIfEmpty("you opened no sessions"));
             })),
-            new("read_accounts", "Read each account: its name, its agent and its state now. Changes nothing.", [],
-                (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Name}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),
+            new("read_accounts", "Read each account: its kind and number, its agent and its state now. Changes nothing.", [],
+                (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Tag}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),
         ];
         var folder = home.Sub("desk");
         var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, (by, turn) => [.. Served(by, turn), .. Reads(by)], Read, Cast,

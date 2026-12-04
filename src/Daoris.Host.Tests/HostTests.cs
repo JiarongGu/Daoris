@@ -41,7 +41,7 @@ public class HostTests
         Assert.False(refused["ok"]!.GetValue<bool>());
         Assert.Contains("no sign-in of the machine's own", refused["text"]!.GetValue<string>());
         Assert.False(twice["ok"]!.GetValue<bool>());
-        Assert.Contains("account 'm' already keeps its sign-in", twice["text"]!.GetValue<string>());
+        Assert.Contains("already keeps its sign-in", twice["text"]!.GetValue<string>());
     }
 
     [Fact]

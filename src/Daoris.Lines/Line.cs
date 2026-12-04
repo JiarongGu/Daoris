@@ -173,7 +173,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     {
         var state = State;
         if (Options.Seats.Of(CastRoles.Builder, new RepoId(state.Started.Repo)) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
-        return Options.Accounts.Of(AgentOf(state)).Select(a => a.Id).FirstOrDefault(id => Options.AccountName(id) == cast.Account);
+        return Options.Accounts.Of(AgentOf(state)).Select(a => a.Id).FirstOrDefault(id => id.Value == cast.Account);
     }
 
     /// <summary>The same, the gate held; a line a look found part-less may have been given its part meanwhile.</summary>
@@ -270,7 +270,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(request with { Tools = tools, AskPermission = (ask, _) => Asks.PermitAsync(ask, actor, Life), Admitted = place }, Life);
         var open = !started.Ended;
-        var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null || !open ? "" : prompt, Actor = actor };
+        var part = new Part(state.Parts.Count + 1, started, Options.AccountTag(started.Account)) { Resumed = resume is not null, Sent = resume is null || !open ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields.Select(f => f.Name)))) }.Sent(prompt, root);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,
             Access(started.Mode), started.Mode?.Id, started.Mode?.PreAllowed == true));

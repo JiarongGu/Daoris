@@ -48,9 +48,9 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, Task<Used?>> reading = [];
     readonly Dictionary<string, (int Fails, DateTimeOffset Until)> failures = [];
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
-    readonly Dictionary<string, Task> installing = [];
+    readonly Dictionary<string, (Task Task, CancellationTokenSource Cancel)> installing = [];
 
-    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey))];
+    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey, a.Package, a.MachineHome is not null))];
 
     /// <summary>Whether the agent's program is here: a kind that ships as a package has its install in the toolchain, any other has nothing to install. A sign-in installs a missing one first.</summary>
     public bool Installed(AgentId id) => accounts.Adapters.FirstOrDefault(a => a.Id == id) is not { Package: not null } || o.Toolchain?.Program(id) is not null;
@@ -99,8 +99,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             throw new ArgumentException($"conversation '{request.ResumeConversation}' lives in the home of account '{NameOf(lives)}', not '{NameOf(account)}'; "
                 + "a conversation lives in its account's home and is resumed under that account only", nameof(request));
         var fact = accounts.Fact(account);
-        if (fact.Agent != adapter.AccountKey) throw new ArgumentException($"account '{fact.Name}' belongs to {fact.Agent}, not {request.Agent.Value}", nameof(request));
-        if (!fact.On) throw new InvalidOperationException($"account '{fact.Name}' is switched off");
+        if (fact.Agent != adapter.AccountKey) throw new ArgumentException($"account {TagOf(fact)} belongs to {fact.Agent}, not {request.Agent.Value}", nameof(request));
+        if (!fact.On) throw new InvalidOperationException($"account {TagOf(fact)} is switched off");
     }
 
     async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, Place? place, CancellationToken ct)
@@ -178,7 +178,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         try { return await SignInOnceAsync(account, fact, accounts.AdapterOf(fact), phase, asked, ct); }
         catch (AgentUnstarted e)
         {
-            o.Log($"the sign-in of account '{fact.Name}' could not start its agent: {e.Message}");
+            o.Log($"the sign-in of account {TagOf(fact)} could not start its agent: {e.Message}");
             throw;
         }
     }
@@ -216,18 +216,32 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         phase?.Invoke(SignInPhase.Installing);
         Task shared;
         lock (gate)
-            if (!installing.TryGetValue(adapter.Id.Value, out shared!) || shared.IsCompleted)
-                installing[adapter.Id.Value] = shared = Task.Run(() => Installed(adapter.Id, install));
+        {
+            if (!installing.TryGetValue(adapter.Id.Value, out var running) || running.Task.IsCompleted)
+            {
+                var cancel = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // the owner's cancel of this install
+                installing[adapter.Id.Value] = running = (Task.Run(() => Installed(adapter.Id, install, cancel.Token)), cancel);
+            }
+            shared = running.Task;
+        }
         await shared.WaitAsync(ct);
     }
 
-    async Task Installed(AgentId kind, Func<AgentId, CancellationToken, Task> install)
+    public void CancelInstall(AgentId kind)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
+        CancellationTokenSource? cancel;
+        lock (gate) cancel = installing.TryGetValue(kind.Value, out var running) && !running.Task.IsCompleted ? running.Cancel : null;
+        cancel?.Cancel();
+    }
+
+    async Task Installed(AgentId kind, Func<AgentId, CancellationToken, Task> install, CancellationToken cancelled)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancelled);
         limit.CancelAfter(o.InstallTimeout);
         var took = System.Diagnostics.Stopwatch.StartNew();
         o.Log($"installing {kind.Value} for a sign-in: no adapter of it is installed");
         try { await install(kind, limit.Token); }
+        catch (OperationCanceledException) when (cancelled.IsCancellationRequested && !life.IsCancellationRequested) { o.Log($"the install of {kind.Value} was cancelled"); throw new AgentUnstarted(kind, UnstartedKind.InstallCancelled); }
         catch (OperationCanceledException) when (!life.IsCancellationRequested) { throw new AgentUnstarted(kind, UnstartedKind.InstallLate); }
         catch (Exception e) when (e is not OperationCanceledException) { throw new AgentUnstarted(kind, UnstartedKind.InstallFailed, e.Message); }   // whatever it threw, its cause kept
         o.Log($"installed {kind.Value} in {took.Elapsed.TotalSeconds:0.0} s");
@@ -249,7 +263,10 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     string? ProgramOf(AgentAdapter adapter) => o.Toolchain?.Program(adapter.Id) ?? (adapter.Package is null ? null
         : throw new InvalidOperationException($"{adapter.Id.Value} has no installed adapter: run `agent update {adapter.Id.Value}`"));
 
-    string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value;
+    // What names an account outside the window: its kind and number, never its label or who it is signed in as.
+    static string TagOf(AccountFact fact) => $"{fact.Agent} #{fact.Number}";
+
+    string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Tag ?? id.Value;
 
     // A read asks nothing that would make the agent refresh a near-expiry sign-in (a start renews it first, under the guard: `renewal`, whose
     // refresh is its own); and a sign-in file the agent emptied meanwhile is put back from the bytes seen before.

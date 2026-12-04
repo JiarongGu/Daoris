@@ -72,7 +72,7 @@ public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
 }
 
 /// <summary>`KeySigned` is true for a kind signed in by a key, which no sign-in of the agent's own completes.</summary>
-public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models, bool KeySigned = false);
+public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models, bool KeySigned = false, string? Package = null, bool OwnSignIn = false);
 
 public interface IAgents
 {
@@ -89,6 +89,8 @@ public interface IAgents
     /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
     /// <paramref name="asked"/> hears what the agent's own sign-in asks root to do (an address to open, a code to enter there), as the agent says it.
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);
+    /// <summary>Stops the install of a kind's adapter that a sign-in waits on; the sign-in then says <see cref="UnstartedKind.InstallCancelled"/>. Nothing happens where none runs.</summary>
+    void CancelInstall(AgentId kind);
 }
 
 /// <summary>What the agent's own sign-in asks root to do: open an address (the agent's own page, where root types whatever it asks; Daoris never sees it) and, where the agent
@@ -99,7 +101,7 @@ public sealed record SignInAsk(string Url, string? Code);
 /// agent's own authentication (a browser it opens), and the check of who signed in.</summary>
 public enum SignInPhase { Installing, Starting, Browser, Checking }
 
-public enum UnstartedKind { NotInstalled, InstallFailed, InstallLate, NotStarted }
+public enum UnstartedKind { NotInstalled, InstallFailed, InstallLate, InstallCancelled, NotStarted }
 
 /// <summary>Why a sign-in could not start its agent: no adapter is installed and nothing installs it, its install failed (Why: the installer's words) or passed
 /// its deadline, or its program did not start (Why: the system's words).</summary>

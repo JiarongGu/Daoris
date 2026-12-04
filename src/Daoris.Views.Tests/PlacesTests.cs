@@ -82,7 +82,7 @@ public class PlacesTests
     {
         var studio = Places.Of("studio", Studio, Noon, Places.Tail);
 
-        var accounts = Region(studio, "region/main").Sections.Single(s => s.Id == "section/accounts");
+        var accounts = Region(Places.Of("settings/accounts", Studio, Noon, Places.Tail), "region/main").Sections.Single(s => s.Id == "section/settings-accounts");
         Assert.Equal(["composer/account"], accounts.Lead);
         Assert.Equal(["acct-a", "acct-b"], accounts.Members);
         Assert.Equal(["composer/repository"], Region(studio, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);
@@ -98,9 +98,9 @@ public class PlacesTests
         var home = Region(Places.Of("home", Studio, Noon, Places.Tail), "region/side").Sections;
         var session = Region(Places.Of("session/b", Studio, Noon, Places.Tail), "region/side").Sections;
 
-        Assert.Equal(["side/accounts", "side/repositories"], studio.Select(s => s.Id));
+        Assert.Equal(["side/repositories"], studio.Select(s => s.Id));
         Assert.All(studio, s => Assert.Equal("studio", s.Opens));
-        Assert.Equal(["acct-a", "acct-b"], studio[0].Members);   // the count a link states is its section's members
+        Assert.Equal(["acct-a", "acct-b"], Region(Places.Of("settings/accounts", Studio, Noon, Places.Tail), "region/side").Sections.Single(s => s.Id == "side/settings/accounts").Members);   // the count a link states is its section's members
         Assert.Equal(["side/moving"], home.Select(s => s.Id));
         Assert.Equal(home.Select(s => s.Id), session.Select(s => s.Id));
     }
@@ -137,7 +137,7 @@ public class PlacesTests
     {
         IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.NeedsYou), Of("start/2", "start", RowState.Idle)];
 
-        var first = Region(Places.Of("studio", [.. Studio, .. steps], Noon, Places.Tail), "region/main").Sections[1];
+        var first = Region(Places.Of("studio", [.. Studio, .. steps], Noon, Places.Tail), "region/main").Sections[0];
         Assert.Equal(("section/get-started", "start/1,start/2"), (first.Id, string.Join(",", first.Members)));
         Assert.DoesNotContain(Region(Places.Of("studio", [.. Studio, .. steps.Select(r => r with { State = RowState.Done })], Noon, Places.Tail), "region/main").Sections, s => s.Id == "section/get-started");
     }

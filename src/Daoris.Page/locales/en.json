@@ -34,6 +34,7 @@
   "toast.dismiss": "Dismiss",
   "composer.go": "Go to the {place}",
   "place.studio": "Studio",
+  "place.accounts": "Settings, Accounts",
   "composer.sent": "Sent: {act}",
   "composer.choose-folder": "Choose folder…",
   "composer.nothing-to-pick": "Nothing to pick yet; add one first",
@@ -62,5 +63,11 @@
   "silent.never": "The host is not answering, and nothing has been heard from it yet. Words you have not sent stay in the composer.",
   "boundary.headline": "The page stopped",
   "boundary.behind": "Only this page stopped; the host and its sessions keep running behind it. Reload the page to go on.",
-  "boundary.reload": "Reload the page"
+  "boundary.reload": "Reload the page",
+  "account.rename": "Rename",
+  "account.rename-label": "Account name",
+  "account.rename-save": "Save",
+  "account.rename-clear": "Use the sign-in name",
+  "account.rename-cancel": "Cancel",
+  "providers.filter": "Filter providers"
 }

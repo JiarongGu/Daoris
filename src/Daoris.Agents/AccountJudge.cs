@@ -5,7 +5,8 @@ public enum AccountState { Off, SignedOut, ExtraBilling, Limited, Unclear, NearL
 /// <summary>The latest reading of one usage window of an account. Source is where it came from: a limit message or a readout.</summary>
 public sealed record WindowFact(string Window, double UsedShare, DateTimeOffset? ResetsAt, DateTimeOffset ObservedAt, string Source);
 
-internal sealed record AccountFact(string Id, string Agent, string Name, string Folder, DateTimeOffset Added, bool On, bool SignedIn, bool AllowExtra,
+/// <summary>`Label` is what the owner called the account, if they did; the key is `Id` and `Number` is the account's place among those of its kind, never reused.</summary>
+internal sealed record AccountFact(string Id, string Agent, string? Label, int Number, string Folder, DateTimeOffset Added, bool On, bool SignedIn, bool AllowExtra,
     int FailCount, DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, string? Plan = null, DateTimeOffset? SignedInAt = null);
 
 /// <summary>State and choice are pure functions of the stored facts and the time: nothing derived is stored.</summary>

@@ -66,8 +66,8 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
     /// <summary>The scheduler a line's next part is queued with (through the agents' door, `IAgents.Admit`): a change of it wakes the lines that asked it.</summary>
     public required Scheduler Scheduler { get; init; }
-    /// <summary>An account as root knows it; its id by default.</summary>
-    public Func<AccountId, string> AccountName { get; init; } = id => id.Value;
+    /// <summary>What names an account in the line's facts, rows and words: its kind and number (never the owner's label or who it is signed in as); its id by default.</summary>
+    public Func<AccountId, string> AccountTag { get; init; } = id => id.Value;
     /// <summary>Who each role is cast to, and where a repository sits: the builder's start carries the model and effort its role is cast with.</summary>
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>Whether the home knows a repository by name: a builder's part may be asked only of one it knows.</summary>

@@ -72,7 +72,7 @@ public class RootRowsTests
 
         var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/ask", "ask", JsonSerializer.SerializeToElement(new { repo = "repository/r", words = "hello" }), null, root), Bounded.Token);
 
-        Assert.Equal(("host.refused.no-account", "studio"), (refused.Refusal!.Key, refused.Refusal.Args!["opens"]));   // a refusal that names a place offers it
+        Assert.Equal(("host.refused.no-account", "settings/accounts"), (refused.Refusal!.Key, refused.Refusal.Args!["opens"]));   // a refusal that names a place offers it
         Assert.DoesNotContain("session/", await verbs.RunAsync("rows", [], root, Bounded.Token));
     }
 

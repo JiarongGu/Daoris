@@ -53,14 +53,14 @@ public class ViewServiceTests
 
         var rows = service.Compose("studio", service.Since, 50);
 
-        var accounts = rows["section/accounts"];
+        var accounts = service.Compose("settings/accounts", service.Since, 50)["section/settings-accounts"];
         Assert.Equal("2", accounts.Title.Words!.Args!["count"]);   // two accounts, though the section's children are three with the composer
         Assert.Equal(["composer/account", "acct-a", "acct-b"], accounts.Children);
         Assert.Null(rows["section/repositories"].Title.Words!.Args);   // a section holding none states no count (what waits on root is the strip's one count)
         Assert.Equal("views.section.empty", rows["section/repositories"].Detail!.Words!.Key);
         Assert.Null(accounts.Detail);
-        var link = rows["side/accounts"];   // the Studio's side links to its sections: it states the count and holds no rows
-        Assert.Equal(("studio", "2", 0), (link.Opens, link.Title.Words!.Args!["count"], link.Children.Count));
+        var link = service.Compose("settings/accounts", service.Since, 50)["side/settings/accounts"];   // the Settings side links to its pages: it states the count and holds no rows
+        Assert.Equal(("settings/accounts", "2", 0), (link.Opens, link.Title.Words!.Args!["count"], link.Children.Count));
     }
 
     [Fact]

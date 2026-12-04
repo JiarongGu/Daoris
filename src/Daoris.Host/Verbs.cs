@@ -40,8 +40,8 @@ sealed class Verbs(Home home, Units units, Action pressed)
             {
                 ("rows", _) => await RowsText.OfAsync(units.Sources, args.FirstOrDefault(), ct),
                 ("repo", ["add", var name, var path]) => AddRepository(name, path),
-                ("account", ["add", var agent, var name]) => AddAccount(agent, name, false),
-                ("account", ["add", var agent, var name, "--machine"]) => AddAccount(agent, name, true),
+                ("account", ["add", var agent]) => Tagged(AddAccount(agent, false)),
+                ("account", ["add", var agent, "--machine"]) => Tagged(AddAccount(agent, true)),
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
                 ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
                 ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
@@ -105,19 +105,20 @@ sealed class Verbs(Home home, Units units, Action pressed)
     }
 
     /// <summary>An account of its own home under this home, signed in by `account sign-in`; with `--machine`, one that uses the agent's own sign-in on this
-    /// machine (its own folder), whose `account sign-in` reads the agent's state there and opens a browser only where it is signed out.</summary>
-    internal string AddAccount(string agent, string name, bool machine)
+    /// machine (its own folder), whose `account sign-in` reads the agent's state there and opens a browser only where it is signed out. It has no name: its key is
+    /// an id, and the console and the assistant know it by its kind and number (`claude-code #1`). Returns its id.</summary>
+    internal string AddAccount(string agent, bool machine)
     {
-        if (Misnamed(name, "an account") is { } why) throw new Refusal(why);
-        if (units.Accounts.List().Any(a => a.Name == name)) throw new Refusal($"an account named {name} exists");
-        var folder = !machine ? home.Sub($"agents/homes/{name}")
+        var folder = !machine ? home.Sub($"agents/homes/{Guid.NewGuid().ToString("N")[..8]}")
             : units.Accounts.MachineHomeOf(new AgentId(agent)) ?? throw new Refusal($"{agent} has no sign-in of the machine's own: add it without --machine and give it its key");
-        return units.Accounts.Add(new AgentId(agent), name, folder).Value;
+        return units.Accounts.Add(new AgentId(agent), folder).Value;
     }
+
+    string Tagged(string id) => $"account {units.Accounts.Find(id)!.Tag} added";
 
     async Task<string> SignInAsync(string account, CancellationToken ct)
     {
-        var found = units.Accounts.List().FirstOrDefault(a => a.Name == account || a.Id.Value == account) ?? throw new Refusal($"no account {account}");
+        var found = units.Accounts.Find(account) ?? throw new Refusal($"no account {account}");
         var verdict = await units.AccountRows.SignInAsync(found.Id, ct);   // Agents judges it and words it, as it does for the window's press
         var said = RowsText.Say(verdict.Words);
         return verdict.SignedIn ? said : throw new Refusal(said);

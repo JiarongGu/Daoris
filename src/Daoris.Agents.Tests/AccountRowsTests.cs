@@ -92,7 +92,7 @@ public class AccountRowsTests : IDisposable
         var row = await RowOf(id);
         Assert.Equal(("account", AccountWords.Title, null, "claude-code", 0), (row.Kind, row.Title.Words!.Key, row.Title.Authored, row.Detail!.Words!.Args!["agent"], row.Children.Count(c => c.Contains("/phase/", StringComparison.Ordinal))));
         Assert.Equal(state, row.State);
-        Assert.Equal(acts.Split(','), row.Acts.Select(a => a.Verb));
+        Assert.Equal(acts.Split(',').Append("rename"), row.Acts.Select(a => a.Verb));
         Assert.Equal((waits, deadline), (row.WaitsOn is not null, row.Deadline == clock.Now + Min(90)));
         if (kind == "near") Assert.Equal("93", row.Detail!.Words!.Args!["share"]);
     }
@@ -242,7 +242,7 @@ public class AccountRowsTests : IDisposable
 
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
         Assert.Equal((AccountWords.DetailNotInstalled, "@example/adapter", AccountWords.ActInstallSignIn), (row.Detail!.Words!.Key, row.Detail.Words.Args!["package"], row.Acts[0].Label.Key));   // said before anything runs
-        Assert.Equal(0, agents.Cancelled.Count);
+        Assert.Empty(agents.Cancelled);
 
         await missing.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);
         var installing = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailInstalling))[id.Value];
@@ -250,7 +250,7 @@ public class AccountRowsTests : IDisposable
 
         await missing.PressAsync(Press(installing, "cancel-install"), Guard()).WaitAsync(Harness.Guard);
         var back = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailNotInstalled && m[id.Value].Children.Count == 0))[id.Value];
-        Assert.Equal(([AgentId.ClaudeCode], "sign-in", RowState.NeedsYou), (agents.Cancelled, back.Acts[0].Verb, back.State));
+        Assert.Equal((AgentId.ClaudeCode, "sign-in", RowState.NeedsYou), (agents.Cancelled.Single(), back.Acts[0].Verb, back.State));
         Assert.DoesNotContain(back.Acts, a => a.Verb == "cancel-install");
     }
 

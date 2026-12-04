@@ -3,8 +3,12 @@ using Daoris.Kernel;
 namespace Daoris.Agents;
 
 /// <summary>An account as judged now. Windows are those that hold now (the judge's one rule): one past its reset is not among them.</summary>
-public sealed record AccountView(AccountId Id, AgentId Agent, string Name, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
-    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null);
+public sealed record AccountView(AccountId Id, AgentId Agent, string? Label, int Number, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
+    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null)
+{
+    /// <summary>What names the account outside the window: its kind and number ("claude-code #1"), never who it is signed in as and never the owner's label.</summary>
+    public string Tag => $"{Agent.Value} #{Number}";
+}
 
 internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts);
 
@@ -54,18 +58,24 @@ public sealed class Accounts
     public string? MachineHomeOf(AgentId agent) => (Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent))).MachineHome;
 
     /// <summary>Adds an account of an agent in a folder it owns, which no other account holds: two accounts on one folder are one sign-in and one
-    /// quota counted twice. It is on and not yet known to be signed in.</summary>
-    public AccountId Add(AgentId agent, string name, string folder)
+    /// quota counted twice. It is on and not yet known to be signed in, and has no name: its key is an id.</summary>
+    public AccountId Add(AgentId agent, string folder)
     {
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
         var full = Path.GetFullPath(folder);
         if (Read().FirstOrDefault(a => string.Equals(Path.GetFullPath(a.Folder), full, StringComparison.OrdinalIgnoreCase)) is { } holder)
-            throw new ArgumentException($"account '{holder.Name}' already keeps its sign-in in that folder");
+            throw new ArgumentException($"account {new AccountId(holder.Id).Value} ({holder.Agent} #{holder.Number}) already keeps its sign-in in that folder");
         var id = $"acct-{Guid.NewGuid().ToString("N")[..8]}";
-        Change(list => list.Add(new AccountFact(id, adapter.AccountKey, name, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
+        Change(list => list.Add(new AccountFact(id, adapter.AccountKey, null, list.Where(a => a.Agent == adapter.AccountKey).Select(a => a.Number).DefaultIfEmpty().Max() + 1, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
             FailCount: 0, RetryAt: null, Note: null, Windows: [])));
         return new AccountId(id);
     }
+
+    /// <summary>The account by its id or by its tag ("claude-code #1"); null for none.</summary>
+    public AccountView? Find(string idOrTag) => List().FirstOrDefault(a => a.Id.Value == idOrTag || string.Equals(a.Tag, idOrTag, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Sets the label the owner gives an account; empty clears it, and the window then shows who it is signed in as.</summary>
+    public void Rename(AccountId account, string? label) => Update(account, a => a with { Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim() });
 
     public IReadOnlyList<AccountView> List()
     {
@@ -73,7 +83,7 @@ public sealed class Accounts
         return [.. Load().Select(a => View(a, now))];
     }
 
-    static AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.Added, a.On, a.AllowExtra,
+    static AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Label, a.Number, a.Added, a.On, a.AllowExtra,
         AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt);
 
     /// <summary>Each account as judged now with who its agent's profile says a signed-in one is signed in as (read from its home, never its credential); for the

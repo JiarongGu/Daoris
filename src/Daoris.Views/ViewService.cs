@@ -194,10 +194,10 @@ public sealed class ViewService : IDisposable
                 void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
                 foreach (var name in Places.Rail)
                     Put(Make($"activity/{name}", Text.Of($"views.place.{name}"), [], "activity", Shape.Activity, opens: name));
-                Row Count(string id, string words, int n, RowState state) =>
-                    Make(id, Text.Of(words, Counted(n)), [], "status", Shape.Status, null, state);
+                Row Count(string id, string words, int n, RowState state, string? opens = null) =>
+                    Make(id, Text.Of(words, Counted(n)), [], "status", Shape.Status, null, state, opens: opens);
                 Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
-                Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle));
+                Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle, "settings/accounts"));
                 Put(Strip(around));
                 // A wait not yet shown is a row the page draws a toast for, saying where it opens; it goes from the list when the wait is shown or over.
                 var toasts = unshown.Select(w => Make($"announce/{w.Row}", w.Text, [], "announce", Shape.Item, state: RowState.NeedsYou, opens: w.Opens)).ToList();

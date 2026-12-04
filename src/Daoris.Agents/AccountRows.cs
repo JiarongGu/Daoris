@@ -26,8 +26,23 @@ internal static class AccountWords
     public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check",
         PhaseInstall = "agents.signin.phase.install", PhaseInstalled = "agents.signin.phase.installed";
     public const string StepLink = "agents.signin.step.link", StepCode = "agents.signin.step.code", ActOpenLink = "agents.account.act.open-link";
+    public const string Title = "agents.account.title", NameRow = "agents.account.name", ActRename = "agents.account.act.rename", ActCancelInstall = "agents.account.act.cancel-install",
+        RefusedLabel = "agents.account.refused.label", RefusedInstallCancelled = "agents.account.refused.install-cancelled";
+    public const string ProviderClaude = "agents.provider.claude-code", ProviderClaudeAbout = "agents.provider.claude-code.about", ProviderCodex = "agents.provider.codex-acp",
+        ProviderCodexAbout = "agents.provider.codex-acp.about", ProviderOther = "agents.provider.other", ProviderOtherAbout = "agents.provider.other.about",
+        ProviderInstalled = "agents.provider.installed", ProviderMissing = "agents.provider.missing";
     public const string RefusedNotInstalled = "agents.account.refused.not-installed", RefusedInstallFailed = "agents.account.refused.install-failed",
         RefusedInstallLate = "agents.account.refused.install-late", RefusedNotStarted = "agents.account.refused.not-started";
+}
+
+/// <summary>A provider as the window lists it: its name and the line that says what it is, in catalogue words.</summary>
+public static class Providers
+{
+    public static Words Name(AgentId id) => id.Value switch { "claude-code" => new(AccountWords.ProviderClaude), "codex-acp" => new(AccountWords.ProviderCodex), _ => new(AccountWords.ProviderOther, new Dictionary<string, string> { ["agent"] = id.Value }) };
+
+    public static Words About(AgentId id) => id.Value switch { "claude-code" => new(AccountWords.ProviderClaudeAbout), "codex-acp" => new(AccountWords.ProviderCodexAbout), _ => new(AccountWords.ProviderOtherAbout) };
+
+    public static Words State(bool installed) => new(installed ? AccountWords.ProviderInstalled : AccountWords.ProviderMissing);
 }
 
 /// <summary>What a sign-in came to: signed in or not, said in catalogue words.</summary>
@@ -112,6 +127,17 @@ public sealed class AccountRows : IRowSource
                 if (Check(press) is { } no) return no;
                 if (await agents.ReadUsageAsync(id, ct) is null) return Refuse(AccountWords.RefusedUnread);
             }
+            else if (press.Verb == "rename")
+            {
+                if (Check(press) is { } no) return no;
+                if (press.Payload is not { ValueKind: System.Text.Json.JsonValueKind.Object } p || !p.TryGetProperty("label", out var label) || label.ValueKind != System.Text.Json.JsonValueKind.String) return Refuse(AccountWords.RefusedLabel);
+                lock (gate) accounts.Rename(id, label.GetString());
+            }
+            else if (press.Verb == "cancel-install")
+            {
+                if (Check(press) is { } no) return no;
+                agents.CancelInstall(KindOf(accounts.List().First(a => a.Id == id)));
+            }
             else if (press.Verb == "open-link")
             {
                 // The address is the agent's own, kept here from what it said; the press carries none, so no press can open an address of its own choosing.
@@ -164,8 +190,8 @@ public sealed class AccountRows : IRowSource
     /// An account that is not known throws <see cref="KeyNotFoundException"/>.</summary>
     public async Task<SignInVerdict> SignInAsync(AccountId id, CancellationToken ct)
     {
-        var name = accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? throw new KeyNotFoundException(id.Value);
-        var who = ("account", name);
+        var who = ("account", accounts.List().FirstOrDefault(a => a.Id == id)?.Tag ?? throw new KeyNotFoundException(id.Value));   // the words leave the window (the console, the assistant): the tag, never the label
+        var cancelled = false;
         lock (gate)
         {
             if (!signingIn.Add(id.Value)) return new(false, Say(AccountWords.RefusedSignInBusy, who), Busy: true);
@@ -182,6 +208,11 @@ public sealed class AccountRows : IRowSource
                 null => verdict,
             };
         }
+        catch (AgentUnstarted c) when (c.Kind == UnstartedKind.InstallCancelled)   // the owner's own cancel: the card goes back to not installed, with no failed step
+        {
+            cancelled = true;
+            verdict = new(false, Say(AccountWords.RefusedInstallCancelled, who));
+        }
         catch (AgentUnstarted e)   // a short cause in catalogue words on the step it stopped at; the whole text, which may name a machine path, is the log's (the fleet wrote it)
         {
             verdict = new(false, Say(e.Kind switch
@@ -190,7 +221,7 @@ public sealed class AccountRows : IRowSource
                 UnstartedKind.InstallLate => AccountWords.RefusedInstallLate, _ => AccountWords.RefusedNotStarted,
             }, who, ("agent", e.Agent.Value)));
         }
-        finally { Settle(id, verdict); }
+        finally { Settle(id, verdict, cancelled); }
         // Signed in, the plan and windows are read once, now, through the usage probe: the card shows them at the sign-in's end.
         if (verdict.SignedIn) await agents.ReadUsageAsync(id, ct);
         return verdict;
@@ -215,8 +246,9 @@ public sealed class AccountRows : IRowSource
         {
             var steps = PhaseRows(account).ToList();
             var under = Read(account, who).Concat(steps).ToList();
+            var kind = KindOf(account);
             var installing = steps.Any(s => s.Id.EndsWith("/phase/install", StringComparison.Ordinal) && s.State == RowState.Working);
-            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(account.Agent) != false, installing, OpenLink is not null && asks.ContainsKey(account.Id.Value)) with { Children = [.. under.Select(s => s.Id)] });
+            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(kind) != false, installing, agents.Known.FirstOrDefault(k => k.Id == kind)?.Package, OpenLink is not null && asks.ContainsKey(account.Id.Value)) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
         }
         return current;
@@ -230,7 +262,10 @@ public sealed class AccountRows : IRowSource
 
     enum Standing { None, InFlight, Failed }
 
-    static Row Build(AccountView a, Standing standing, bool installed, bool installing, bool linked)
+    // The agent of an account as the fleet knows it (an account is kept under its kind's key, which is not always the agent's id).
+    AgentId KindOf(AccountView a) => accounts.Adapters.FirstOrDefault(x => x.AccountKey == a.Agent.Value)?.Id ?? a.Agent;
+
+    static Row Build(AccountView a, Standing standing, bool installed, bool installing, string? package, bool linked)
     {
         var agent = ("agent", a.Agent.Value);
         var (state, detail, waits) = a.State switch
@@ -259,11 +294,13 @@ public sealed class AccountRows : IRowSource
         // A sign-in in flight reads as work, not as a wait on root (its browser step is the phase's own), whoever looks; while its install runs it says installing.
         if (standing == Standing.InFlight && a.On) (state, detail, waits) = (RowState.Working, Say(installing ? AccountWords.DetailInstalling : AccountWords.DetailSigningIn, agent), null);
         else if (standing == Standing.Failed && a.State == AccountState.SignedOut) detail = Say(AccountWords.DetailSignInFailed, agent);
-        else if (!installed && a.State == AccountState.SignedOut && a.On) detail = Say(AccountWords.DetailNotInstalled, agent);
+        else if (!installed && a.State == AccountState.SignedOut && a.On) detail = Say(AccountWords.DetailNotInstalled, agent, ("package", package ?? agent.Item2));   // says what installs and why, before anything runs
+        if (installing && standing == Standing.InFlight) acts.Insert(0, new("cancel-install", Say(AccountWords.ActCancelInstall), false));
+        acts.Add(new("rename", Say(AccountWords.ActRename), false, true));
 
         var evidence = newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null);
         if (a.SignedInAt is { } signed && signed > evidence.AsOf) evidence = new Evidence("read", signed, null);   // the agent said it is signed in, then
-        return new Row(a.Id.Value, RowKind, 0, Text.Written(a.Name), new Text(detail, null), state,
+        return new Row(a.Id.Value, RowKind, 0, Text.Of(AccountWords.Title, new Dictionary<string, string> { ["agent"] = a.Agent.Value }), new Text(detail, null), state,
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account);
     }
@@ -274,7 +311,11 @@ public sealed class AccountRows : IRowSource
     /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is no row.</summary>
     static IEnumerable<Row> Read(AccountView a, AccountIdentity? who)
     {
-        if (who is not null)
+        // The name the card shows: the owner's label, else who the agent's profile says it is signed in as (a private reading: only on the card, whose title is the provider's alone).
+        if ((a.Label ?? who?.Said) is { } name)
+            yield return new Row($"{a.Id.Value}/name", "name", 0, Text.Of(AccountWords.NameRow), Text.Written(name), RowState.Idle, null, null, null, [],
+                new Evidence(a.Label is null ? "read" : "said", who?.At ?? a.Added, null), [], Shape.Fact);
+        if (a.Label is not null && who is not null)
             yield return new Row($"{a.Id.Value}/identity", "identity", 0, Text.Of(AccountWords.SignedInAs), Text.Written(who.Said), RowState.Idle, null, null, null, [],
                 new Evidence("read", who.At, null), [], Shape.Fact);
         if (a.Plan is { } plan)
@@ -340,13 +381,13 @@ public sealed class AccountRows : IRowSource
     }
 
     // A sign-in over: signed in, its steps leave; not, the step in flight is the one that failed, and the steps stay until the next try.
-    void Settle(AccountId id, SignInVerdict verdict)
+    void Settle(AccountId id, SignInVerdict verdict, bool cancelled)
     {
         lock (gate)
         {
             signingIn.Remove(id.Value);
             asks.Remove(id.Value);
-            if (verdict.SignedIn || !phases.TryGetValue(id.Value, out var list)) phases.Remove(id.Value);
+            if (verdict.SignedIn || cancelled || !phases.TryGetValue(id.Value, out var list)) phases.Remove(id.Value);
             else phases[id.Value] = [.. list.Select(f => f.State is RowState.Working or RowState.NeedsYou ? f with { State = RowState.Failed, At = clock.Now, Detail = verdict.Words } : f)];
             Refresh();
         }

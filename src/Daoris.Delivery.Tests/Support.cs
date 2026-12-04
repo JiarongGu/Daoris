@@ -379,6 +379,7 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public Ticket Admit(StartRequest request, Seating seat) => inner.Admit(request, seat);
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) => inner.SignInAsync(account, ct, phase, asked);
+    public void CancelInstall(AgentId kind) => inner.CancelInstall(kind);
 }
 
 /// <summary>The actors, but every agent minted is a session of the maker's own: a reader that is not its own session.</summary>
