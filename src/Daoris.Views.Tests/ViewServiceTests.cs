@@ -83,6 +83,7 @@ public class ViewServiceTests
 
         Assert.Equal(("beside", null), (few["section/settings-accounts"].Class, few["composer/account"].Class));
         Assert.Equal(("beside filter", "filter"), (many["section/settings-accounts"].Class, many["composer/account"].Class));
+        Assert.All(new[] { few, many }, page => Assert.Equal("composer/account", page["section/settings-accounts"].Children[^1]));   // marked or not, the providers stand after the accounts
     }
 
     [Fact]
