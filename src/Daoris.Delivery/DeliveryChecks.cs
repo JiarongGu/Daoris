@@ -37,7 +37,7 @@ public sealed partial class Delivery
     }
 
     /// <summary>The requirement a landing waits to start, the words that say why and until when it may wait: a check's place (its bound, after which it starts squeezed), else its open
-    /// reading's session (its own key, <see cref="ReaderSession"/>: a maker's reset, else its bound); none where it waits on nothing.</summary>
+    /// reading's session (its own key, <see cref="ReaderSession"/>: its bound); none where it waits on nothing.</summary>
     (string Name, Words Why, DateTimeOffset Deadline)? Waiting(string id, LandingState landing)
     {
         (Ask Ask, DateTimeOffset At) asked;

@@ -53,10 +53,8 @@ sealed class Units : IDisposable
         var tools = new HeldProcesses(home.Sub("agents/held"));   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
-        // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door, and told when an account changes (a limit that lifted).
-        var makers = new MakerLimits(Accounts);
-        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")), makers);
-        makers.Moved += () => _ = Task.Run(machine.Look);   // only where an account's limit state moved, never inside the writer's call
+        // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door.
+        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")));
         // A sign-in of a kind with no adapter installs it first, through the toolchain's own update (root's press; no console needed).
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Install = (kind, ct) => Updater.UpdateAsync(kind, null, ct), Log = log, Scheduler = machine });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
@@ -89,7 +87,7 @@ sealed class Units : IDisposable
             Turn = () => Work.Turn,   // a line asks the supervisor at its repository's place, for a holder's turn
             Seats = seats,
             Accounts = new FleetAccounts(Accounts),
-            Scheduler = machine,
+            Scheduler = machine,   // a line whose next part waits for the machine looks again at its change
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
             Log = log,

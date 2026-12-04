@@ -298,8 +298,9 @@ them. From this change the old tree no longer builds and is not checked. The cen
 
 ## The scheduler's door (kernel slice 8, landing (b), `30-scheduler.md`)
 
-`StartRequest.For` (`Seating`: session, repository, role, patience) is what `AgentFleet.StartAsync` asks the scheduler with, kind `session`, before it opens the agent; a start with none (the
-assistant's turn) is never asked and never waits. `AgentFleetOptions.Scheduler` is the host's. The ask names the agent and the account it is pinned to (a resume's, or the caller's): while every
-account that could run it is at its limit (`MakerLimits`, the makers' port, over `Accounts.Of`) the start waits until the first is believed open (the limit's reset); then `Choose` picks. The place is held
-until the run ends (`RunCore.End`: a cancel, a finish or a failure; an agent that exits between turns ends its run as soon as the door sees the exit) and is given back where the open fails; a session teaches its memory at a cancel or a finish, never at a failure, its processors staying at the prior. Readers and holders ask through `InquiryAsk`
-(`Session`, `Repo`, `Role`), their patience their deadline.
+`AgentFleet.Admit(request, Seating)` (session, repository, role, patience) refuses first what the start would be refused for (and, where no account is named or owed, a start
+with none of its agent open), then queues a `session` ask with the scheduler and gives its `Ticket`, which nobody need await; `AgentFleetOptions.Scheduler` is the host's. A start
+given the granted place (`StartRequest.Admitted`) holds it until the run ends (`RunCore.End`: a cancel, a finish or a failure; an agent that exits between turns ends its run as
+soon as the door sees the exit) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked and never waits. A session teaches its memory at a
+cancel or a finish, never at a failure, its processors staying at the prior. Readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`, `Patience`) and await the grant.
+An account's limit is not the scheduler's. A run that ends cancelled clears its account's failure count, as one that finishes does.

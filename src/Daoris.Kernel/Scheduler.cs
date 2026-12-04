@@ -6,20 +6,13 @@ namespace Daoris.Kernel;
 /// <summary>Every catalogue key the scheduler says; Words.json holds each in English and Chinese.</summary>
 public static class MachineWords
 {
-    public const string WaitsMemory = "machine.waits.memory", WaitsProcessor = "machine.waits.processor", WaitsDisk = "machine.waits.disk", WaitsMaker = "machine.waits.maker";
-}
-
-/// <summary>What the makers' accounts say, wired by the host from Agents (Kernel cannot see them): when every account of an agent that could run the work is at its limit and the first
-/// is believed open again, null while one is open, or where no limit is known. <paramref name="account"/> is the one account the work is pinned to, if any.</summary>
-public interface IMakers
-{
-    DateTimeOffset? LimitedUntil(string maker, string? account);
+    public const string WaitsMemory = "machine.waits.memory", WaitsProcessor = "machine.waits.processor", WaitsDisk = "machine.waits.disk";
 }
 
 /// <summary>What a work takes of the machine: memory in bytes, processors in use, and the disk a copy takes.</summary>
 public sealed record Cost(long Memory, double Processors, long Disk = 0);
 
-/// <summary>A piece of work asking to start (docs/rebuild/30-scheduler.md). A check, a copy or a session is judged on what the machine reads against its cost (a session also on its maker's limit); a key
+/// <summary>A piece of work asking to start (docs/rebuild/30-scheduler.md). A check, a copy or a session is judged on what the machine reads against its cost; a key
 /// (<see cref="Key"/>) is one holder at a time, first asked first served, and is measured by nothing. <paramref name="Patience"/> is the ask's own span, counted
 /// from <see cref="Since"/> (the first asking of its owner, kept across a restart; the ask's own time where none): past it a memory or processor wait is admitted
 /// squeezed and a disk wait is refused. The holder is the session the work is for, which fairness counts.</summary>
@@ -29,9 +22,6 @@ public sealed record Ask(string Kind, string Holder, string Name, TimeSpan Patie
 
     public string Repo { get; init; } = "";
     public DateTimeOffset? Since { get; init; }
-    /// <summary>The agent whose accounts the work runs under, and the one account it is pinned to: a maker at its limit is a wait.</summary>
-    public string? Maker { get; init; }
-    public string? Account { get; init; }
     /// <summary>Where a copy will be made: the drive it is on is the disk judged.</summary>
     public string? Path { get; init; }
     /// <summary>What the work is judged to cost until its own history says: a copy's is the size of the repository's working tree.</summary>
@@ -85,10 +75,39 @@ public sealed class Place : IAsyncDisposable
     }
 }
 
+/// <summary>An ask in the queue (<see cref="Scheduler.Queue"/>): it keeps its place in the fair order until it is granted, past its patience squeezed, or withdrawn. Its owner never
+/// has to await it: it looks at <see cref="Place"/> again when the scheduler says it changed.</summary>
+public sealed class Ticket
+{
+    readonly Scheduler owner;
+    readonly Scheduler.Item item;
+
+    internal Ticket(Scheduler owner, Scheduler.Item item) => (this.owner, this.item) = (owner, item);
+
+    /// <summary>The place once granted; null while the ask waits.</summary>
+    public Place? Place => item.Source.Task.IsCompletedSuccessfully ? item.Source.Task.Result : null;
+
+    /// <summary>Why the ask waits, in the figures the judge used, and until when it may; null once granted.</summary>
+    public (Words Why, DateTimeOffset Until)? Waits => owner.Why(item.Ask) is { } why ? (why, item.Bound) : null;
+
+    /// <summary>The place, awaited (a one-shot run's); cancelled, the ask leaves the queue.</summary>
+    public Task<Place> GrantedAsync(CancellationToken ct)
+    {
+        if (ct.CanBeCanceled && !item.Source.Task.IsCompleted) { var withdrawn = ct.Register(() => owner.Withdraw(item, ct)); _ = item.Source.Task.ContinueWith(_ => withdrawn.Dispose(), TaskScheduler.Default); }
+        return item.Source.Task;   // itself: granted at a look, it is complete when the look returns
+    }
+
+    /// <summary>Gives back what the ticket holds: its place in the queue, or the place it was granted and nobody used.</summary>
+    public void Withdraw()
+    {
+        if (!owner.Withdraw(item, CancellationToken.None) && Place is { } place) _ = place.DisposeAsync();
+    }
+}
+
 /// <summary>The one scheduler of a host's work, in memory (docs/rebuild/30-scheduler.md): what may run now is the machine's reading against what that work took the last time it
 /// ran, and nothing is stored but those costs. Daoris first, everyone squeezes: nothing is reserved for what is not Daoris's, so with nothing of its own held an ask is
 /// admitted whatever the reading, and an ask past its patience is admitted over a busy reading. A look runs at each ask and release and, while anything but a key waits and only then,
-/// at a beat of its own: load outside Daoris changes with no event, and a maker's wait keeps the beat too (its reset, its bound, or the beat, whichever comes first).</summary>
+/// at a beat of its own: load outside Daoris changes with no event. An owner awaits its place (<see cref="TakeAsync"/>), or holds a ticket it does not await (<see cref="Queue"/>) and looks again when told <see cref="Changed"/>.</summary>
 public sealed class Scheduler : IDisposable
 {
     /// <summary>What a check is judged on until its own key has run: measured on this repository's own check.</summary>
@@ -109,7 +128,6 @@ public sealed class Scheduler : IDisposable
         public readonly long Seq = seq;
         public readonly DateTimeOffset Asked = asked;
         public readonly TaskCompletionSource<Place> Source = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public CancellationTokenRegistration Registration;
         public DateTimeOffset Since => Ask.Since ?? Asked;
         public DateTimeOffset Bound => Since + Ask.Patience;
         public Words? Why;
@@ -119,7 +137,6 @@ public sealed class Scheduler : IDisposable
         public bool Teach, MemoryOnly;
         public bool Sessional => Ask.Kind == Daoris.Kernel.Ask.Session;
         public bool Exclusive => Ask.Kind == Daoris.Kernel.Ask.Exclusive;
-        public DateTimeOffset? Until;
         public bool Measured => Ask.Kind is Daoris.Kernel.Ask.Check or Daoris.Kernel.Ask.Session;
     }
 
@@ -127,7 +144,6 @@ public sealed class Scheduler : IDisposable
 
     readonly IMachine machine;
     readonly IClock clock;
-    readonly IMakers? makers;
     readonly FileStore? store;
     readonly object sync = new(), writing = new();
     readonly List<Item> waiting = [];
@@ -136,10 +152,9 @@ public sealed class Scheduler : IDisposable
     CancellationTokenSource? beating;
     long seq;
 
-    public Scheduler(IMachine machine, IClock clock, FileStore? costs = null, IMakers? makers = null)
+    public Scheduler(IMachine machine, IClock clock, FileStore? costs = null)
     {
         this.machine = machine;
-        this.makers = makers;
         this.clock = clock;
         store = costs;
     }
@@ -150,14 +165,15 @@ public sealed class Scheduler : IDisposable
     internal DateTimeOffset Now => clock.Now;
 
     /// <summary>The place at once if the ask may start, else when it may; cancelled, it leaves the queue. A disk that stayed short past the patience refuses (<see cref="Refused"/>).</summary>
-    public Task<Place> TakeAsync(Ask ask, CancellationToken ct)
+    public Task<Place> TakeAsync(Ask ask, CancellationToken ct) => ct.IsCancellationRequested ? Task.FromCanceled<Place>(ct) : Queue(ask).GrantedAsync(ct);
+
+    /// <summary>The ask put in the queue and judged at once; its ticket keeps its place until it is granted or withdrawn, and nobody need await it.</summary>
+    public Ticket Queue(Ask ask)
     {
-        if (ct.IsCancellationRequested) return Task.FromCanceled<Place>(ct);
         Item item;
         lock (sync) waiting.Add(item = new Item(ask, ++seq, clock.Now));
-        if (ct.CanBeCanceled) item.Registration = ct.Register(() => Withdraw(item, ct));
         Look();
-        return item.Source.Task;
+        return new Ticket(this, item);
     }
 
     /// <summary>Who holds the key and who waits for it, in the order they will be served.</summary>
@@ -174,23 +190,21 @@ public sealed class Scheduler : IDisposable
         lock (sync) return waiting.FirstOrDefault(w => ReferenceEquals(w.Ask, ask))?.Why;
     }
 
-    /// <summary>Why the work of this kind and holder waits and until when it may (a maker's reset, else its patience); null where it does not wait.</summary>
+    /// <summary>Why the work of this kind and holder waits and until when it may (its bound, past which a measured wait is admitted squeezed); null where it does not wait.</summary>
     public (Words Why, DateTimeOffset Until)? Wait(string kind, string holder)
     {
-        lock (sync) return waiting.FirstOrDefault(w => w.Ask.Kind == kind && w.Ask.Holder == holder && w.Why is not null) is { } w ? (w.Why!, w.Until ?? w.Bound) : null;
+        lock (sync) return waiting.FirstOrDefault(w => w.Ask.Kind == kind && w.Ask.Holder == holder && w.Why is not null) is { } w ? (w.Why!, w.Bound) : null;
     }
 
     /// <summary>Reads the machine and admits every waiting ask that fits, in the fair order.</summary>
     public void Look()
     {
-        List<CancellationTokenRegistration> done = [];
         CancellationTokenSource? beat;
         lock (sync)
         {
-            LookLocked(done);
+            LookLocked();
             beat = Beating();
         }
-        foreach (var registration in done) registration.Dispose();
         if (beat is not null) _ = BeatAsync(beat);   // outside the lock: its first look may run at once
         Changed?.Invoke();
     }
@@ -202,7 +216,7 @@ public sealed class Scheduler : IDisposable
 
     // ---- the look ----
 
-    void LookLocked(List<CancellationTokenRegistration> done)
+    void LookLocked()
     {
         var reading = machine.Read();
         var now = clock.Now;
@@ -215,7 +229,6 @@ public sealed class Scheduler : IDisposable
                 w.Why = why;
                 if (verdict == Verdict.Wait) continue;
                 waiting.Remove(w);
-                done.Add(w.Registration);
                 if (verdict == Verdict.Refuse) { w.Source.TrySetException(new Refused(why!)); continue; }
                 Admit(w, now, verdict == Verdict.Squeeze, factor);
                 admitted = true;
@@ -240,12 +253,6 @@ public sealed class Scheduler : IDisposable
         {
             var first = waiting.Where(o => o.Exclusive && o.Ask.Name == ask.Name).OrderBy(o => o.Since).ThenBy(o => o.Seq).First() == w;
             return first && !held.Any(h => h.Exclusive && h.Ask.Name == ask.Name) ? (Verdict.Admit, null, 1) : (Verdict.Wait, null, 1);   // never over its key
-        }
-        w.Until = null;
-        if (ask.Maker is { } maker && makers?.LimitedUntil(maker, ask.Account) is { } until && until > now)   // never over a limit: the reset is the bound
-        {
-            w.Until = until;
-            return (Verdict.Wait, Say(MachineWords.WaitsMaker, ("agent", maker), ("until", until.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))), 1);
         }
         var cost = w.Cost = CostOfLocked(ask);
         var past = now >= w.Bound;
@@ -315,7 +322,7 @@ public sealed class Scheduler : IDisposable
             while (true)
             {
                 DateTimeOffset next;
-                lock (sync) next = waiting.Where(w => !w.Exclusive).Select(w => w.Until ?? w.Bound).Where(at => at > clock.Now).Append(clock.Now + Beat).Min();   // the beat, or an ask's bound or a maker's reset
+                lock (sync) next = waiting.Where(w => !w.Exclusive).Select(w => w.Bound).Where(at => at > clock.Now).Append(clock.Now + Beat).Min();   // the beat, or an ask's bound
                 await clock.UntilAsync(next, own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 Look();
@@ -331,13 +338,15 @@ public sealed class Scheduler : IDisposable
 
     // ---- leaving ----
 
-    void Withdraw(Item item, CancellationToken ct)
+    /// <summary>Takes the ask out of the queue; false where it was granted (or refused) already.</summary>
+    internal bool Withdraw(Item item, CancellationToken ct)
     {
         bool left;
         lock (sync) left = waiting.Remove(item);
-        if (!left) return;
+        if (!left) return false;
         item.Source.TrySetCanceled(ct);
         Look();   // a place in the queue came free
+        return true;
     }
 
     internal void Release(Item item)

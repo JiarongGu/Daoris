@@ -128,7 +128,8 @@ public sealed partial class Delivery
         if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(landing.Land.Repo))) is null) return await NotGivenAsync(id, landing, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
         // A reading is its own session, as a holder is: never one that made the work.
         var by = seat is null ? options.Self : options.Actors.Mint(ActorKind.Agent, null, new ActorScope(check.Role!, Agent: seat.Agent));
-        if (OpenCheck(id, requirement, check.Run is not null ? "check:" + check.Name : "role:" + check.Role, LandingState.KeyOf(need, landing.Candidate), span, landing.Candidate.Commit) is not { } request) return false;
+        // A reading waits for the machine after its request opens (its session is admitted at its start), as long as its span: its deadline leaves it that wait and its whole span.
+        if (OpenCheck(id, requirement, check.Run is not null ? "check:" + check.Name : "role:" + check.Role, LandingState.KeyOf(need, landing.Candidate), (check.Run is null ? span : TimeSpan.Zero) + span, landing.Candidate.Commit) is not { } request) return false;
         Result result;
         try { result = check.Run is not null ? await RunCheckAsync(id, check, path, landing.Candidate.Tree, span * options.Minute.TotalMinutes, ct, place) : await ReadAsync(id, landing, seat!, path, span * options.Minute.TotalMinutes, ct); }
         catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }

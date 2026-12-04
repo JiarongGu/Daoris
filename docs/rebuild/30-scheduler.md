@@ -28,7 +28,7 @@ queues decide it, an agent session is never asked about at all, and nothing read
 
 | Kind | Asked at | Judged on | Held until |
 |---|---|---|---|
-| `session` | the one door every agent process starts through (`AgentFleet.StartAsync`): a builder's part, a reader, a holder | memory, processors, its maker | the process ends (a hand-over, and slice 9's parking, give it back) |
+| `session` | the one door every agent process starts through (`AgentFleet.Admit`, then `StartAsync`): a builder's part, a reader, a holder | memory, processors | the process ends (a hand-over, and slice 9's parking, give it back) |
 | `check` | the three sites that take a heavy place today, every command check, marked or not | memory, processors | the process ends |
 | `copy` | Copies, only when a new slot must be made | disk | the slot is made |
 | a key (`land/<repo>/<line>`, `git/<folder>`) | where the lease is taken today | nothing measured; one holder at a time, first asked first served | released |
@@ -40,9 +40,8 @@ is not a kind: its merge is in-process under the line's key, and its checks are 
 ## 2. The measure
 
 **The port** (`Kernel`): `IMachine.Read()` gives `Reading(MemoryFree, ProcessorsIdle, Processors)` and
-`DiskFree(path)`; a dimension that cannot be read is null and is not judged. Makers are a second port, wired by the host
-from `Accounts` (Kernel cannot see Agents): `LimitedUntil(agent)`, null while an account of that agent is open
-(`AccountJudge.Choose`, `LimitedUntil`, both there already).
+`DiskFree(path)`; a dimension that cannot be read is null and is not judged. An account's limit is not
+the scheduler's (As built (b)): a line places its part on a ready account or waits for a reset, and a reader or a holder is refused at once.
 
 **On Windows, three calls and no dependency**, by P/Invoke as `JobObject.cs` does: `GlobalMemoryStatusEx` (the lower of
 free physical memory and free commit: the old `MachineMemory`'s rule, reference `Review/Heavy/MachineMemory.cs`),
@@ -65,12 +64,12 @@ the disk the last slot of its repository took.
 **The rule** is one pure function, `Judge(reading, held, ask) → why it waits, or null`, in this order:
 
 1. its key is held: wait in place;
-2. its maker is limited: wait until the time read;
+2. (no maker rule: an account's limit stays its caller's, As built (b));
 3. nothing measured is held by Daoris: admit, whatever the reading;
 4. free memory, less what held work has still to climb, is under its cost: wait;
 5. idle processors, less the cost of what was admitted since the last reading, are under its cost: wait;
 6. (a copy) free disk is under its cost: wait;
-7. past its bound (section 4): admit over 4 and 5, never over 1, 2 or 6.
+7. past its bound (section 4): admit over 4 and 5, never over 1 or 6.
 
 "Still to climb" is `max(0, cost − peak so far)` for each held item, read from its job at the look. It is the old
 design's best idea (two runs never climb to their peaks on one reading) without its guess of when a run has "started".
@@ -89,8 +88,8 @@ restart, passing the `Since` it recorded so a landing keeps its place.
 - **Fairness.** A look walks the waiting asks in this order and admits each that fits: the repository holding the
   least first, then the session holding the least, then the oldest. A small ask may pass a large one; rule 7 is what
   keeps the large one from starving. A key's queue is strictly first asked.
-- **Waking.** A look runs at a release, at an ask, when an account changes (`Accounts.Changed`, `Units.cs:67`), at a
-  wait's bound or a maker's reset (one timer to the earliest), and at the beat of section 2. No loop per waiter, no file.
+- **Waking.** A look runs at a release, at an ask, at a
+  wait's bound (one timer to the earliest), and at the beat of section 2. No loop per waiter, no file.
 - **The window.** The scheduler has no rows of its own (D403 as built: nothing draws them). The reason shows where the wait already shows, in the figures
   the judge used (free less what is to climb, idle less what is coming): a check not yet started says it on its requirement row, with the bound it may wait until,
   a copy on its copy row with its deadline, a landing on its card (`delivery.waits.lease` stays). Until slice 11 draws a Machine place, no row says what the machine
@@ -101,15 +100,13 @@ restart, passing the `Since` it recorded so a landing keeps its place.
 | `machine.waits.memory` | Waiting for memory: {free} GB free, this needs about {need} GB | 等待内存：空闲 {free} GB，这项约需 {need} GB |
 | `machine.waits.processor` | Waiting for the processors: {idle} of {all} idle, this needs about {need} | 等待处理器：{all} 个中空闲 {idle} 个，这项约需 {need} 个 |
 | `machine.waits.disk` | Waiting for disk space: {free} GB free, a copy of this repository takes about {need} GB | 等待磁盘空间：剩余 {free} GB，该仓库的一个副本约占 {need} GB |
-| `machine.waits.maker` | Every {agent} account is at its limit until {until} | {agent} 的账号都已到用量上限，{until} 恢复 |
 
   Gone: `copies.waits.max`, `copies.waits.disk`. The naming table's Queued is "waiting for the machine".
 
 ## 4. Bounds
 
 - **No wait is forever.** An ask's `Patience` is its own span: a check's declared minutes, a session's turn minutes
-  from the seat table (`Ports.cs:26-28`). At the bound a memory or processor wait is admitted squeezed (its place says so; `run_check`'s answer says so too). A maker wait ends at the reset it read; where no reset is known it is admitted at the bound, and
-  the start fails into the line's transient path as today (`Line.cs:556-604`), which asks root. A disk wait is refused at
+  from the seat table (`Ports.cs:26-28`). At the bound a memory or processor wait is admitted squeezed (its place says so; `run_check`'s answer says so too). A disk wait is refused at
   the bound with the disk words, and the session's start retries then gives up as today (`Lines.cs:129-160`). A key has
   no bound of its own: its holder's steps each have one.
 - **A starving check** is admitted by rule 3 when Daoris is idle, by the fair order when it is not, and by rule 7 at
@@ -135,7 +132,7 @@ restart, passing the `Since` it recorded so a landing keeps its place.
 | Copies | `Max` (`Contracts.cs:10-11`), `DiskFloor` (`:12-13`), `Keeper.Block` (`Keeper.cs:237-245`), `Recheck` (`:18`, `:121`), the waiter queue down to one signal (`:89-130`), git's four places (`GitRunner.cs:13-14`, `:41`), its own `Leases` (`Copies.cs:25`), two words | the disk ask around `Make` | −20 |
 | Delivery | `HeavyPlaces` (`Delivery.cs:28-29`), `DeliveryOptions.Leases` (`:10`), `HeavyPlaceAsync` (`DeliveryChecks.cs:37-39`), the wait-timeout answer (`:23-28`), `Check.Heavy` (`Declaration.cs:9`) | the stretch | −5 |
 | Agents | nothing | `StartRequest.For` (session and repository; null for the assistant), the take and the release at the door | +20 |
-| Host | two `Leases` (`Units.cs:70`, and Copies') | one scheduler, the maker port | +10 |
+| Host | two `Leases` (`Units.cs:70`, and Copies') | one scheduler | +10 |
 | Lines | nothing | the session row's wait | +8 |
 
 About +130 production in all, +115 of it Kernel (2093/2093 today; every unit named sits at its ceiling). The slice
@@ -159,8 +156,8 @@ Two. Every test hands the scheduler a test `IMachine` and a `FakeClock` and call
 - Copies: a fourth slot is made; a free slot is taken whatever the disk reads; a new one waits on a short disk;
 - Delivery: a check that waited still has its whole minutes, `run_check` too; one granted squeezed has the stretched span.
 
-**(b) Sessions and makers** (Agents, Lines, Host). One test each:
-- a start waits while every account of its agent is limited, its row naming the time, and goes when one opens;
+**(b) Sessions** (Agents, Lines, Host). One test each:
+- a line's part waits for the machine on a ticket it never awaits, its row naming why and until when, and opens when a release grants it;
 - the assistant's start never waits;
 - a place comes back when the process ends, and the next waiting start is admitted.
 
@@ -192,6 +189,9 @@ Two. Every test hands the scheduler a test `IMachine` and a `FakeClock` and call
   check admitted alone still times out under outside load.
 - **Killing or pausing running work under pressure.** Nothing shows it is needed; a look admits no more, and that is all.
 - **A scheduler for the landing tool.** Two mechanisms, one in TypeScript; the tool gets the stretch alone.
+- **Maker limits in the scheduler** (a makers' port judging each account's limit, built in (b)'s first pass): a duplicate of the line's placement
+  (`Decider`, `Waits(place)`, `Accounts.Changed`), two ways for one job, and it misread a failure's back-off as a limit and never matched an agent whose
+  account key is not its id.
 
 ## 9. Questions for the owner
 
@@ -203,8 +203,8 @@ Landing (a) is built as section 6 says; where it departs, after the wide review,
 
 - **A cost belongs to its key.** A key's own history (the largest of its last three peaks, a tenth over), else what the ask itself estimates (a copy: the size of the
   repository's working tree, measured once by its keeper, `.git` and links left out), else the prior: never another key's cost, so a small repository's copy is not judged at a
-  large one's 40 GB. A check's prior is 2 GB and 2 processors (set from a run of this repository's own check, not yet measured by the product); the session prior and the
-  makers' port came with (b), `Ask.Kind` and the judge's order being the seam.
+  large one's 40 GB. A check's prior is 2 GB and 2 processors (set from a run of this repository's own check, not yet measured by the product); the session prior came
+  with (b), `Ask.Kind` and the judge's order being the seam.
 - **Learning is taught.** What a run took is learned only where its caller says it ended on its own and well (`Place.Teach`, after a pass); a stop, a kill or an early red
   teaches nothing. The learning is computed under the lock and written after it; a failed write is dropped, and a release always looks again.
 - **Patience counts from the take's own ask** (`Ask.Since`): a copy take that waited behind others has no more patience than they had, and the copy row shows its deadline.
@@ -229,31 +229,33 @@ Landing (a) is built as section 6 says; where it departs, after the wide review,
 
 Landing (b) is built as section 6 says; where it departs:
 
-- **The door.** `AgentFleet.StartAsync` asks with `StartRequest.For` (`Seating`: session, repository, role, patience; null for the assistant, which is never asked). A builder's part asks as
-  `session` of its repository with the turn minutes as its patience (`Line.OpenPartAsync`); readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`), their deadline their patience, so a
-  wait past it is the inquiry's own "did not start in time". `AgentFleetOptions.Scheduler` is null in a fleet nobody gave one (a test's), and then every start is at once.
-- **The place is held until the run ends** (`RunCore.End`: a cancel, a finish or a failure, a `finally` of each), and given back where the open fails. A session teaches its memory at a cancel or a finish
-  (its normal end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. An agent that exits between turns ends its run when the door sees the exit (`AcpDoor`), so its place goes back then, not at the next say or cancel.
-  Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held, so a builder held for its line's life neither disables rule 3 for a landing's check nor
-  puts a repository's idle builders ahead of its checks. A cost key names the role and the agent (`repo|session|role/agent`).
-- **Admission waits outside the line's gate.** `IAgents.AdmitAsync` gives the place before the start (`StartRequest.Admitted`); the line releases its gate for the wait and takes it back, and a stop, a hand-over
-  or a finish cancels the wait. A start is refused for what it will be refused for (an unknown agent, a model, a resume under another account, an account off) before it waits. Looks of one line coalesce
-  (one runs, one more is asked for); that is not covered by a test: holding one look open needs a gate inside its first, synchronous read, and the line's own wakes would race the count.
-- **Readers and holders:** their patience is their own span (past it, admitted squeezed), their run's deadline starts at the grant, and where none of their agent's accounts is open they are refused at once.
-  A holder asks under its question's id (its repository the one its place names), a reader under `landing:role`, and each wait is drawn on its own row from `Scheduler.Wait` under that key, with its
-  deadline: a reader's on its requirement row (Delivery), a holder's on its question row (Work, `WorkOptions.Scheduler`).
-- **The maker rule applies to a pick and to no pin of Lines' own:** a resume goes on in its conversation's account and never waits for a maker. A transient, reopened or retried briefed part (one briefed again after a refused resume) pins
-  only the owner's pick: a fresh conversation needs no particular account, so it starts on a ready account of its agent, waiting for the first to open.
-- **The makers' port reads a snapshot** (`MakerLimits`, taken again at each change of an account, `Moved` raised only where a limit state moved); a failed read says no limit is known.
-- **The session prior is an estimate, not a measure: 1 GB and 1 processor.** A real agent's weight needs a signed-in account and spends the owner's model usage, which a worktree has not and a test
-  must not; the stub agent is not an agent's weight. The key learns its own memory at its first run that ends by a cancel or a finish (its processors stay at the prior), and the prior is read until then.
-- **The makers' port is `IMakers.LimitedUntil(maker, account)`**, `MakerLimits` over `Accounts.Of` in Agents, wired by the host, and the host looks again at each `Accounts.Changed`. It says
-  when the first account that could run the work is believed open, null while one is Ready or NearLimit or where no limit is known (the start then fails as it does today). Where the work is
-  pinned to an account (a resume's, a cast's) that account alone is judged: before, a pinned limited account was started into its limit. A maker wait is never squeezed: its bound is the reset, and
-  the beat and the reset's own time wake it. The words are `machine.waits.maker` (agent, local time of the reset), in both catalogues.
-- **The row is the line's row.** `Scheduler.Wait(kind, holder)` gives the words and the time the wait may last (the reset, else the ask's bound); `LineRows.Describe` draws it Waiting with that deadline
-  ahead of the line's own waits (`LinesOptions.Scheduler`), and the rows are built again when the scheduler looks. A session squeezed past its span says so in the host's log only; no row keeps it
-  once it has started.
-- **A test race made plain.** The host's ask test read the line's part before the session's open had finished and was kept honest by the order rows happened to publish; it now waits for the part.
-- **Size:** see the census at the landing; the note's +20 Agents, +8 Lines and +10 Host were counted without the readers and holders' fields, the pinned-account rule and the Lines options. Kernel +29 is the port,
-  the prior, `Wait` and the maker's rule in the judge.
+- **A ticket, never a wait, for a line.** `Scheduler.Queue(ask)` puts the ask in the queue, judges it at once and returns a `Ticket`: granted (`Place`) or waiting (`Waits`: the
+  judge's words and the bound past which it is granted squeezed). It keeps its place in the fair order until it is granted or withdrawn (`Withdraw`, which gives back a place
+  granted and not used). `TakeAsync` is the same ticket awaited (`GrantedAsync`), for one-shot work: a check, a copy, a reader, a holder.
+- **The door.** `IAgents.Admit(request, Seating)` refuses first what the start would be refused for (an unknown agent, a model, a resume under another account, an account off, and
+  where no account is named or owed, none of its agent open), then queues a `session` ask (`Seating`: session, repository, role, patience; the cost key `repo|session|role/agent`).
+  The start is given the place (`StartRequest.Admitted`) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked. `AgentFleetOptions.Scheduler`
+  is null in a fleet nobody gave one (a test's): `Admit` then validates and gives no ticket.
+- **A line never awaits admission.** Under its gate, a part that should open asks or keeps its ticket (one per line, asked again for another agent). Granted, the part opens at once
+  on the line's state as it is then, and the place goes to its run; waiting, the line writes `Waits("machine", why, bound)` (once a reason) and returns, holding nothing. The fact
+  folds apart from the line's own wait (`LineState.Machine`), so the look's route is unchanged: the scheduler's `Changed` wakes each line whose ticket it granted or holds for a new
+  reason, through the same coalesced look, which asks again. A stop, a hand-over and a line's end (a landing, a finish that ends it, a session that exited) withdraw the ticket under the gate; a word that
+  reopens a stopped turn while it waits returns at once and opens one part. A move ends the part before it only once the next is admitted. A finish while the next part waits and the
+  copy is unchanged ends the line Done with nothing to land; with work in the copy the finishing word waits for the part that opens.
+- **No maker rule.** An account's limit stays where it was before (b): the line's `Decider` places a part on a ready account or waits for a reset (`Waits(place)`, woken by
+  `Accounts.Changed`), and a reader or a holder with no account of its agent open is refused at once. The scheduler judges a session by the machine alone (section 8).
+- **Readers and holders await their grant.** A reader's patience is its span, so its check request is opened with a deadline of its patience, its span and the grace: squeezed in, it
+  still has its whole span. A holder's run has its turn, never past its request's deadline, and it waits only as long as that leaves (`InquiryAsk.Patience`, `max(0, left − span)`);
+  its request is opened for one turn, so in practice it is admitted at once, squeezed where the machine is busy. Each waits on its own row from `Scheduler.Wait` under its key:
+  a reader's on its requirement row (`landing:role`), a holder's on its question row (the question's id; a holder at the machine counts under no repository).
+- **The place is held until the run ends** (`RunCore.End` in a `finally` of a cancel and a finish, and at a failure). A session teaches its memory at a cancel or a finish (its normal
+  end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. An agent that exits between turns ends its run when the door
+  sees the exit (`AcpDoor`), so its place goes back then. A cancelled run also clears its account's failure count, as a finished one does: it opened and nothing failed it.
+  Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held.
+- **Which account a briefed part opens on.** A resume goes on in its conversation's own account. A transient or reopened briefed part pins only root's pick. A part briefed again
+  after a refused resume pins root's pick, else starts on a ready account, else on the lost part's own: its back-off is the refused conversation's, not the account's, and a real
+  limit there ends the part as a limit, which the line places. A move does not go on in a conversation that ended fatally.
+- **The session prior is an estimate, not a measure: 1 GB and 1 processor.** A real agent's weight needs a signed-in account and spends the owner's model usage, which a worktree
+  has not and a test must not; the stub agent is not an agent's weight. The key learns its own memory at its first run that ends by a cancel or a finish.
+- **A test race made plain.** The host's ask test read the line's part before the session's open had finished; it now waits for the part.
+- **Size:** see the census at the landing.

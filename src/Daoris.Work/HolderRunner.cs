@@ -81,8 +81,10 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
         if (left <= TimeSpan.Zero) return;   // the request's own deadline ends it
 
         var fence = "====asker-" + Guid.NewGuid().ToString("N")[..12];
+        // Its run has its turn, never past its request's deadline; it waits for the machine only as long as that leaves its run whole. A place is `machine/…/<repository>`; the machine is none.
+        var span = work.Turn < left ? work.Turn : left;
         var ask = new InquiryAsk(holder.Agent, holder.Account == "any" ? null : holder.Account, holder.Model, holder.Effort,
-            options.WorkingDirectoryOf(q.Asked.Place ?? "machine"), Prompt(q, holder, fence, q.Asked.Detail), left, q.Id, q.Asked.Place?.Split('/').Last() ?? "", holder.Role);
+            options.WorkingDirectoryOf(q.Asked.Place ?? "machine"), Prompt(q, holder, fence, q.Asked.Detail), span, q.Id, q.Asked.Place?.Split('/') is [_, .., var repo] ? repo : "", holder.Role, left - span);
         var shown = Prompt(q, holder, Fence, q.Asked.Detail);   // what a row may show: no path, the same words each time it is made
         var actor = work.Actors.Mint(ActorKind.Agent, null, new ActorScope(holder.Role, Agent: holder.Agent));   // a holder is its own session: the question's asker is not
         try

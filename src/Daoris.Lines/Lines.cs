@@ -28,7 +28,7 @@ public sealed class Lines : IDisposable
         Options = options;
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "sessions");
-        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line), line => options.Scheduler?.Wait(Daoris.Kernel.Ask.Session, line));   // each line folded once a change, not once a refresh
+        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
         Self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));
         Restore();
         // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.
@@ -38,12 +38,15 @@ public sealed class Lines : IDisposable
             return Task.CompletedTask;
         }));
         options.Accounts.Changed += AccountsChanged;
-        options.Work.EarlierChanged += RowsMoved;
-        if (options.Scheduler is { } scheduler) scheduler.Changed += RowsMoved;
+        options.Work.EarlierChanged += EarlierChanged;
+        if (options.Scheduler is { } scheduler) scheduler.Changed += MachineChanged;
     }
 
-    /// <summary>What a row shows moved outside the line (Work's count of earlier questions, the scheduler's reason a session waits): the rows are built again then, outside the caller, not at the lines' next change.</summary>
-    void RowsMoved() => _ = Task.Run(Changed);
+    /// <summary>Work's questions moved a line's count of earlier questions: the lines' rows are built again then (outside Work's call), not at the lines' next change.</summary>
+    void EarlierChanged() => _ = Task.Run(Changed);
+
+    /// <summary>The scheduler moved: each line whose ask for its next part it granted, or holds for another reason, is looked at again (outside the scheduler's call).</summary>
+    void MachineChanged() => _ = Task.Run(() => { foreach (var line in Open()) if (line.Moved) Wake(line); });
 
     /// <summary>An account changed: each line that waits to be placed, or to be handed over, is looked at again (outside the writer's call).</summary>
     void AccountsChanged() => _ = Task.Run(() =>
@@ -202,8 +205,8 @@ public sealed class Lines : IDisposable
     public void Dispose()
     {
         Options.Accounts.Changed -= AccountsChanged;
-        Options.Work.EarlierChanged -= RowsMoved;
-        if (Options.Scheduler is { } scheduler) scheduler.Changed -= RowsMoved;
+        Options.Work.EarlierChanged -= EarlierChanged;
+        if (Options.Scheduler is { } scheduler) scheduler.Changed -= MachineChanged;
         woken?.Dispose();
         Life.Cancel();
         foreach (var line in Open()) line.Release();
@@ -216,7 +219,7 @@ public sealed class Lines : IDisposable
         lock (sync) return [.. lines.Values];
     }
 
-    internal Line Find(SessionId line)
+    Line Find(SessionId line)
     {
         lock (sync) return lines.TryGetValue(line.Value, out var found) ? found : throw new ArgumentException($"no line {line.Value}", nameof(line));
     }

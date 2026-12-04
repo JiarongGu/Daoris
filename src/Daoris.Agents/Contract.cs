@@ -57,11 +57,11 @@ public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
-    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, Seating? For = null, Place? Admitted = null);
+    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, Place? Admitted = null);
 
-/// <summary>Who a session is for, as the scheduler asks about it: the session and repository it serves, its role, and how long it may wait for the machine (its turn). A start with none
-/// (the assistant's turn: the owner's own words never queue) is not asked about.</summary>
-public sealed record Seating(string Session, string Repo, string Role, TimeSpan Patience, bool WaitsForMaker = false);
+/// <summary>Who a session is for, as the scheduler asks about it: the session and repository it serves, its role, and how long it may wait for the machine before it is admitted
+/// squeezed. A start nobody admitted first (the assistant's turn: the owner's own words never queue) is not asked about.</summary>
+public sealed record Seating(string Session, string Repo, string Role, TimeSpan Patience);
 
 /// <summary>An OpenAI-compatible API an account is held by. The key is sealed: it is handed only in its own variable and never printed.</summary>
 public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
@@ -76,8 +76,9 @@ public interface IAgents
 {
     IReadOnlyList<AgentInfo> Known { get; }
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);
-    /// <summary>Waits for the scheduler's place a start with a seating needs, without holding anything of the caller's; the start is then given it (<see cref="StartRequest.Admitted"/>). None where the start is not asked about.</summary>
-    Task<Place?> AdmitAsync(StartRequest request, CancellationToken ct) => Task.FromResult<Place?>(null);
+    /// <summary>The scheduler's ticket for a session's start, which nobody need await: what the start will be refused for is refused first, then it is queued under its seat. Once
+    /// granted, its place is given to the start (<see cref="StartRequest.Admitted"/>). None where nothing admits sessions.</summary>
+    Ticket? Admit(StartRequest request, Seating seat) => null;
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it

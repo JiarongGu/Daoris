@@ -11,7 +11,7 @@ public sealed record AgentFleetOptions
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
     /// <summary>The API an account of the OpenAI-compatible kind is held by; null when none is configured.</summary>
     public Func<AccountId, ApiEndpoint?> EndpointOf { get; init; } = _ => null;
-    /// <summary>What admits a session (the machine's headroom and each maker's limit); null admits every start at once.</summary>
+    /// <summary>What admits a session (the machine's headroom); null admits every start at once.</summary>
     public Scheduler? Scheduler { get; init; }
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
@@ -54,29 +54,27 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     public void Dispose() => life.Cancel();
 
-    /// <summary>Waits for the scheduler's place for a session (the machine's room, and the maker's limit where the seat says to wait for it), outside whatever the caller holds; null where the start is not asked about.
-    /// What a start will be refused for is refused first. The place is held until the process ends, and the start that is given it gives it back where it fails.</summary>
-    public async Task<Place?> AdmitAsync(StartRequest request, CancellationToken ct)
+    /// <summary>The scheduler's ticket for a session (the machine's room only: an account's limit is its caller's, a line's placement or a reader's refusal), never awaited here. What the
+    /// start will be refused for is refused first, a start with no account named or owed and none of its agent open among it, as it would be at the start. The place is held until the
+    /// process ends; the start given it gives it back where it fails.</summary>
+    public Ticket? Admit(StartRequest request, Seating seat)
     {
-        if (request.For is not { } seat || o.Scheduler is not { } scheduler) return null;
         var (_, lives) = Validate(request);
-        if (!seat.WaitsForMaker && request.Account is null && lives is null && accounts.Choose(request.Agent, request.Model) is null)
-            throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");   // a reader or a holder does not wait for a reset: the vacancy or root is asked at once
-        var ask = new Ask(Ask.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience)
-        {
-            Repo = seat.Repo, Maker = seat.WaitsForMaker && lives is null ? request.Agent.Value : null, Account = request.Account?.Value,   // a conversation can go on in its own account only: nothing better to wait for
-        };
-        var place = await scheduler.TakeAsync(ask, ct);
-        if (place.Squeezed) o.Log($"a {seat.Role} session of {seat.Repo} started on a busy machine after waiting {place.Waited.TotalSeconds:0} s");
-        return place;
+        if (request.Account is null && lives is null && accounts.Choose(request.Agent, request.Model) is null)
+            throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
+        return o.Scheduler?.Queue(new Ask(Ask.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience) { Repo = seat.Repo });
     }
 
     public async Task<Run> StartAsync(StartRequest request, CancellationToken ct)
     {
-        var (adapter, lives) = Validate(request);
-        var place = request.Admitted ?? await AdmitAsync(request, ct);
-        try { return await OpenAsync(request, adapter, lives, place, ct); }
-        catch { if (place is not null) await place.DisposeAsync(); throw; }
+        var place = request.Admitted;
+        try
+        {
+            var (adapter, lives) = Validate(request);
+            if (place is { Squeezed: true }) o.Log($"a session of {request.Agent.Value} started on a busy machine after waiting {place.Waited.TotalSeconds:0} s");
+            return await OpenAsync(request, adapter, lives, place, ct);
+        }
+        catch { if (place is not null) await place.DisposeAsync(); throw; }   // a start that does not run gives its place back
     }
 
     // What a start is refused for whatever the machine reads: an unknown agent, a model or mode not offered, a resume under another account, an account of another agent or one off.
@@ -105,8 +103,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, Place? place, CancellationToken ct)
     {
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
-            ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
-        Pinned(request, adapter, lives, account);
+            ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");   // a pin was judged by Validate, a chosen account is its agent's and on
         var fact = accounts.Fact(account);
 
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);

@@ -108,7 +108,7 @@ public sealed class Accounts
         SignedOut s => a with { SignedIn = false, Note = s.Raw },
         SignedIn s => a with { SignedIn = true, Note = null, SignedInAt = s.At },
         Used u => a with { Plan = u.Plan ?? a.Plan, Windows = u.Windows.Aggregate(a.Windows, (windows, w) => With(windows, new WindowFact(w.Window, w.UsedShare, w.ResetsAt, u.At, "readout"))) },
-        Ended { Kind: EndKind.Done } => a with { SignedIn = true, FailCount = 0, RetryAt = null },
+        Ended { Kind: EndKind.Done or EndKind.Cancelled } => a with { SignedIn = true, FailCount = 0, RetryAt = null },   // a run that opened and that no failure ended: a cancel is a session's normal end
         Ended { Kind: EndKind.Access } e => a with { SignedIn = false, Note = e.Raw },
         Ended { Kind: EndKind.Transient or EndKind.Fatal } e => a with
         {
@@ -154,41 +154,4 @@ public sealed class Accounts
 
     /// <summary>Raised after every write, for the rows that show these accounts and the lines that wait on one.</summary>
     public event Action? Changed;
-}
-
-/// <summary>The accounts as the scheduler's makers' port reads them: an agent's sessions wait while every account that could run them is at its limit, until the first is believed open.
-/// It reads a snapshot in memory (the scheduler asks under its own lock), taken again at each change of an account; <see cref="Moved"/> is raised only where a limit state moved. A snapshot that
-/// could not be read says no limit is known.</summary>
-public sealed class MakerLimits : IMakers
-{
-    readonly Accounts accounts;
-    volatile IReadOnlyList<AccountView> view = [];
-    string seen = "";
-
-    public MakerLimits(Accounts accounts)
-    {
-        this.accounts = accounts;
-        Refresh();
-        accounts.Changed += Refresh;
-    }
-
-    public event Action? Moved;
-
-    void Refresh()
-    {
-        IReadOnlyList<AccountView> now;
-        try { now = accounts.List(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { now = []; }
-        view = now;
-        var key = string.Join(";", now.Select(a => $"{a.Id.Value}:{a.State}:{a.LimitedUntil:O}"));
-        bool moved;
-        lock (this) { moved = key != seen; seen = key; }
-        if (moved) Moved?.Invoke();
-    }
-
-    public DateTimeOffset? LimitedUntil(string maker, string? account)
-    {
-        var of = view.Where(a => a.Agent.Value == maker && (account is null || a.Id.Value == account)).ToList();
-        return of.Any(a => a.State is AccountState.Ready or AccountState.NearLimit) ? null : of.Where(a => a.State == AccountState.Limited).Min(a => a.LimitedUntil);
-    }
 }
