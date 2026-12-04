@@ -113,7 +113,7 @@ sealed class SettingRows
         if (kind != Call.Land) yield break;
         var named = Landing(rules, kind);
         if (named is not null)   // the rule for some files, beside the act's own: the files it names and its effect
-            yield return Made(new Row($"{id}/paths", "setting", 0, new Text(new Words("work.setting.policy.paths", new Dictionary<string, string> { ["paths"] = string.Join(", ", named.Paths!) },
+            yield return Made(new Row($"{id}/paths", "setting", 0, new Text(new Words("work.setting.policy.paths", new Dictionary<string, string> { ["paths"] = Words.List(named.Paths!) },
                 new Dictionary<string, Words> { ["kind"] = new($"work.kind.{kind}") }), null), null, RowState.Idle, null, null, null, [], read, [], Shape.Setting, "risk", null, null,
                 Value(named.Effect, named.Resolver)));
         var files = string.Join('\n', named?.Paths ?? []);
@@ -143,7 +143,7 @@ sealed class SettingRows
             var harness = s.Act == Call.Run;
             return Made(new Row(Gate.IdOf(s), "rule", 0, new Text(harness ? WorkRows.RuleWords(current, s.Role, s.Place, pattern: s.Pattern) : DaorisWords(s, current), null), new Text(detail, null),
                 RowState.Idle, null, s.Made, s.Until, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Entry, "risk",
-                Form: harness && s.Until is null && s.Session is null ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Pattern!]) : null, Class: "fold",
+                Form: harness && s.Until is null && s.Session is null ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Pattern!]) : null, Class: "fold quiet",
                 Figures: new Dictionary<string, long> { ["made"] = s.Made.ToUnixTimeMilliseconds(), ["seed"] = s.By == Gate.Seeded ? 1 : 0, ["uses"] = s.Uses }));
         });
     }
@@ -152,7 +152,7 @@ sealed class SettingRows
     static Words DaorisWords(Rule s, string current)
     {
         var parts = new Dictionary<string, Words> { ["role"] = s.Role == "*" ? new Words(WorkWords.RuleAnyRole) : Wording.Role(s.Role), ["kind"] = new($"work.kind.{s.Act}"), ["scope"] = WorkRows.ScopeWords(WorkWords.RuleScope, s.Place, null), ["answer"] = WorkRows.AnswerWords(current) };
-        return new(s.Paths is { Count: > 0 } files ? WorkWords.RuleOfPaths : WorkWords.RuleOf, s.Paths is null ? null : new Dictionary<string, string> { ["paths"] = string.Join(", ", s.Paths) }, parts);
+        return new(s.Paths is { Count: > 0 } files ? WorkWords.RuleOfPaths : WorkWords.RuleOf, s.Paths is null ? null : new Dictionary<string, string> { ["paths"] = Words.List(s.Paths) }, parts);
     }
 
     /// <summary>An act's effect in words: a role by the one wording of a role, never its id.</summary>

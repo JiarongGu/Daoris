@@ -254,7 +254,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
             var id = $"step/{repo}/{s++:D2}";
             rows.Add(Make(id, "step", repo, Say($"host.setup.step.{step.Name}"), step.Why is { } why ? new Text(why, null) : step.Outcome == StepOutcome.Skipped ? Say("host.setup.step.skipped") : null,
                 step.Outcome switch { StepOutcome.Done => RowState.Done, StepOutcome.Refused => RowState.Failed, _ => RowState.Idle }));   // a skipped step says so once, with no mark
-            if (step.Left is { Count: > 0 } left) rows.Add(Make($"{id}-left", "step", repo, Say("host.setup.step.left", ("files", string.Join(", ", left))), shape: Shape.Item));
+            if (step.Left is { Count: > 0 } left) rows.Add(Make($"{id}-left", "step", repo, Say("host.setup.step.left", ("files", Daoris.Kernel.Rows.Words.List(left))), shape: Shape.Item));
         }
         return rows;
     }

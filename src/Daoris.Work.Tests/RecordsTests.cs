@@ -55,7 +55,7 @@ public class RecordsTests
             if (seen.ContainsKey(Gate.IdOf(rule)) && seen.Values.Any(r => r.Kind == "rule" && r.Figures?.GetValueOrDefault("seed") == 1)) break;
         }
         var entry = seen[Gate.IdOf(rule)];
-        Assert.Equal((Shape.Entry, "fold", "risk", 0L), (entry.Shape, entry.Class, entry.Subject, entry.Figures!.GetValueOrDefault("seed")));
+        Assert.Equal((Shape.Entry, "fold quiet", "risk", 0L), (entry.Shape, entry.Class, entry.Subject, entry.Figures!.GetValueOrDefault("seed")));
         Assert.Equal(rule.Made.ToUnixTimeMilliseconds(), entry.Figures!["made"]);   // the order of *Rules you made*
         Assert.Equal(["remove"], entry.Acts.Select(a => a.Verb).Where(v => v == "remove"));   // the one undo is the rule's own held *Remove*
     }

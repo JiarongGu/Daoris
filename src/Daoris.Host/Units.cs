@@ -102,7 +102,7 @@ sealed class Units : IDisposable
         AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed, OpenLink = openLink };
         Jobs.Changed += () => _ = Task.Run(AccountRows.Refresh);   // an adapter installed or removed changes what a card offers
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock), new MachineRows(machine, clock)];   // the last: each subject the bus stalled
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock), new MachineRows(machine, clock, id => Work.WordsOfSessions().GetValueOrDefault(id)?.Title)];   // the last: each subject the bus stalled
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>

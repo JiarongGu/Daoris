@@ -55,7 +55,7 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
                     : Say("work.audit.role", ("role", who(done.By)), ("outcome", done.Outcome.Worded())))
                 : question is null ? (RowState.Idle, null) : (RowState.NeedsYou, new Words("work.audit.open")),
         };
-        var title = what is null ? Text.Of("work.kind." + v.Act) : Text.Written(what.Split('\n')[0]);
+        var title = what is null ? Text.Of("work.kind." + v.Act) : Text.Written(what.Replace('\n', ' '));
         var session = v.Session is { } s ? titleOf(s) : null;
         var detail = new Text(new Words(session is null ? "work.audit.bare" : "work.audit.who", session is null ? null : new Dictionary<string, string> { ["session"] = session },
             new Dictionary<string, Words> { ["role"] = v.Role is null ? who(v.Actor) : Wording.Role(v.Role), ["place"] = Wording.Place(v.Place) }), null);

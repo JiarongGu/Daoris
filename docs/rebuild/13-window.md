@@ -390,7 +390,7 @@ counted; a step is not a card; a session with no line is counted and has no chil
 ## Slice 11B2: the records
 
 *Rules you made*, the audit and the machine, each an entry or a panel of rows a unit published, never counted by the page.
-- **Rules as entries.** A rule is `Shape.Entry`, class `fold`, with the figures `made` (when, in ms), `seed` (1 for a starting rule) and `uses`; its detail names who made it, its uses and last use, its `Deadline` where it ends. Settings, Permissions opens with
+- **Rules as entries.** A rule is `Shape.Entry`, class `fold quiet` (its line draws no state word), with the figures `made` (when, in ms), `seed` (1 for a starting rule) and `uses`; its detail names who made it, its uses and last use, its `Deadline` where it ends. Settings, Permissions opens with
   `section/settings-grown` (the rules that are not seeds, newest first, `filter rules` from four), then the three act folds, then `section/settings-seeds` (closed). The id of a rule is `Gate.IdOf`, its key hashed. An answer that wrote a rule keeps its id (`Rule` on
   the answered fact); the settled card has a child `made/<question>`, a fact that opens `settings/risk` with the rule's id as its subject: the card's *See the rule* goes there and the page shows the rule by `core/shown.ts`, open, in view, marked.
 - **The audit.** `Gate.Audit(n)` reads `decided.jsonl` and `rules.jsonl`: the newest `n` decisions and rule writes with how many there are. Work's `AuditRows` (kind `decided`) makes `audit/<id>`, an entry whose title is the act (the command, as written),

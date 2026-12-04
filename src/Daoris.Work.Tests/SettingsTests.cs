@@ -177,7 +177,7 @@ public class SettingsTests
 
         Assert.Equal(("none", "daoris.json\ndaoris.lock"), ((await Shown(settings, "policy/land")).Class, (await Shown(settings, "policy/land/paths/files")).Form!.Initial));
         var named = await Shown(settings, "policy/land/paths");   // the landing's statement for files is shown beside the act's own row
-        Assert.Equal(("root", "daoris.json, daoris.lock"), (named.Class, named.Title.Words!.Args!["paths"]));
+        Assert.Equal(("root", Words.List(["daoris.json", "daoris.lock"])), (named.Class, named.Title.Words!.Args!["paths"]));
         await Press("policy/land/paths/files", "set", Said("canon/**\nsrc/**", "pattern"));   // the files of the landing statement: replaced at once
         Assert.Equal(["root", "allow"], [Landing("src/a.cs"), Landing("daoris.json")]);
         var written = JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "policy.json")))!["rules"]!.AsArray().Select(r => (string)r!["act"]!).Where(a => a != "run").Order().ToList();

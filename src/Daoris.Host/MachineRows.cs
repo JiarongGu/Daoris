@@ -12,9 +12,9 @@ sealed class MachineRows : IRowSource
 
     readonly RowFeed feed;
 
-    public MachineRows(Scheduler scheduler, IClock clock)
+    public MachineRows(Scheduler scheduler, IClock clock, Func<string, string?> titleOf)
     {
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var (items, reading) = scheduler.Items(); return [.. Describe(items, reading, clock.Now)]; });
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var (items, reading) = scheduler.Items(); return [.. Describe(items, reading, clock.Now, titleOf)]; });
         scheduler.Changed += feed.Refresh;
     }
 
@@ -26,7 +26,8 @@ sealed class MachineRows : IRowSource
 
     static string One(double value) => value.ToString("F1", CultureInfo.InvariantCulture);
 
-    internal static IEnumerable<Row> Describe(IReadOnlyList<Listed> items, Reading reading, DateTimeOffset now)
+    /// <summary>`titleOf` says a session by its title (its ask is named for its role and agent, which says nothing to the reader).</summary>
+    internal static IEnumerable<Row> Describe(IReadOnlyList<Listed> items, Reading reading, DateTimeOffset now, Func<string, string?>? titleOf = null)
     {
         var taken = new HashSet<string>();
         string Id(Listed i)
@@ -35,7 +36,7 @@ sealed class MachineRows : IRowSource
             return taken.Add(id) ? id : $"{id}/{taken.Count}";
         }
         var evidence = new Evidence("measured", reading.At ?? now, null);
-        var rows = items.OrderByDescending(i => i.Waiting).Select(i => new Row(Id(i), "admitted", 1, Text.Written(i.Name),
+        var rows = items.OrderByDescending(i => i.Waiting).Select(i => new Row(Id(i), "admitted", 1, Text.Written(i.Kind == Ask.Session && titleOf?.Invoke(i.Holder) is { } title ? title : i.Name),
             new Text(new Words(i.Repo.Length == 0 ? "machine.kind." + i.Kind : "machine.detail", new Dictionary<string, string> { ["repo"] = i.Repo }, new Dictionary<string, Words> { ["kind"] = new("machine.kind." + i.Kind) }), null),
             i.Waiting ? RowState.Waiting : RowState.Working, i.Why is null ? null : new Text(new Words("machine.waits", null, new Dictionary<string, Words> { ["why"] = i.Why }, i.Until is { } at ? new Dictionary<string, DateTimeOffset> { ["until"] = at } : null), null),
             i.Since, i.Until, [], new Evidence("measured", i.Since, null), [], Shape.Entry, null, i.Kind == Ask.Copy ? null : $"session/{i.Holder}", null, "fold")).ToList();

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Row } from "../gen/contract.ts";
 import { glanceSlot } from "../core/accounts.ts";
+import { marked } from "../core/filter.ts";
 import { show } from "../core/translate.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -42,7 +43,7 @@ export function EntryLine({ row, name, sub, sentence }: { row: Row; name: ReactN
         <Box className="entry-sentence"><Text tone="soft">{sentence ?? ""}</Text></Box>
       </Box>
       <Box className="entry-standing">
-        <StateWord state={row.state} />
+        {marked(row, "quiet") ? null : <StateWord state={row.state} />}
         <MetaLine items={[row.deadline ? <Until iso={row.deadline} /> : null]} />
       </Box>
       <Icon name="chevron" />
