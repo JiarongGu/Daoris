@@ -262,6 +262,9 @@ public class ViewsTests
         Assert.True(own["refusal"] is null && machine["refusal"] is null, own.ToJsonString() + machine.ToJsonString());
         var listed = await page.OpenShowingAsync("studio", "both accounts", r => Is(r, "account") && (string?)r["title"]!["authored"] == "mine");
         Assert.All(listed["rows"]!.AsArray().Where(r => Is(r, "account")), r => Assert.Equal("Account", (string?)r!["shape"]));
+        Assert.Equal("2", (string?)Row(listed, "status/accounts")!["title"]!["words"]!["args"]!["count"]);   // the status bar counts the cards
+        var twice = await page.PressAsync("composer/account", "add-machine", new { agent = "choice/agent/claude-code", name = "mine-again" });
+        Assert.Contains("already keeps its sign-in in that folder", (string?)twice["refusal"]!["args"]!["why"]);   // one sign-in on one folder: refused in words, never silent
         var folders = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(home.Folder, "accounts.json", SearchOption.AllDirectories).Single()))!["accounts"]!.AsArray()
             .ToDictionary(a => (string)a!["name"]!, a => (string)a!["folder"]!);
         Assert.StartsWith(home.Folder, folders["own"]);

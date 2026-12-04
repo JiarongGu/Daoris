@@ -17,6 +17,7 @@
   "agents.account.act.switch-off": { "en": "Switch off", "zh": "关闭" },
   "agents.account.act.read-usage": { "en": "Read again", "zh": "再读一次" },
   "agents.account.plan": { "en": "Plan: {plan}", "zh": "套餐：{plan}" },
+  "agents.account.signed-in-as": { "en": "Signed in as", "zh": "登录身份" },
   "agents.window.five-hour": { "en": "5-hour window", "zh": "5 小时窗口" },
   "agents.window.seven-day": { "en": "Weekly window", "zh": "每周窗口" },
   "agents.window.extra": { "en": "Extra usage", "zh": "额外用量" },

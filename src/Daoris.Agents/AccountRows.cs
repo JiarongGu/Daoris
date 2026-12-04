@@ -12,7 +12,7 @@ internal static class AccountWords
         DetailLimited = "agents.account.detail.limited", DetailUnclear = "agents.account.detail.unclear",
         DetailSignedOut = "agents.account.detail.signed-out", DetailExtra = "agents.account.detail.extra",
         DetailOff = "agents.account.detail.off", DetailNotInstalled = "agents.account.detail.not-installed", DetailInstalling = "agents.account.detail.installing";
-    public const string Plan = "agents.account.plan", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
+    public const string Plan = "agents.account.plan", SignedInAs = "agents.account.signed-in-as", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
         WindowOther = "agents.window.other", WindowUsed = "agents.window.used", WindowLimit = "agents.window.limit", WindowFamily = "agents.window.family";
     public const string WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
         WaitsSignIn = "agents.account.waits.sign-in", WaitsExtra = "agents.account.waits.extra";

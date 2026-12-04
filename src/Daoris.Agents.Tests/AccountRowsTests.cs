@@ -155,6 +155,55 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(40, Assert.Single(lapsed.Values, r => r.Kind == "window").Figures!["share"]);
     }
 
+    // What Claude's own sign-in writes beside its credential (never into it): who signed in, with the file's other keys, a key among them, which nothing reads.
+    const string Profile = """{"oauthAccount":{"emailAddress":"owner@example.invalid","displayName":"Owner","organizationName":"Example Org","accountUuid":"u-1"},"primaryApiKey":"sk-secret-raw-words","userID":"x"}""";
+
+    static string Home(string folder) => Directory.CreateDirectory(folder).FullName;
+
+    // Every card the window holds, each with all it names under it: the snapshot whole, whatever order its rows arrive in.
+    static async Task<Dictionary<string, Row>> Whole(IRowSource source, int cards)
+    {
+        await using var mirror = new Mirror(source);
+        return await mirror.Until(m => m.Values.Count(r => r.Kind == AccountRows.RowKind) == cards && m.Values.Where(r => r.Kind == AccountRows.RowKind).All(a => a.Children.All(m.ContainsKey)));
+    }
+
+    [Fact]
+    public async Task A_signed_in_account_shows_who_it_is_signed_in_as_read_from_its_agent_s_profile_in_its_home_and_nothing_else_the_file_holds()
+    {
+        var own = Ready("own");
+        File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-own")), ".claude.json"), Profile);
+        var signedOut = accounts.Add(AgentId.ClaudeCode, "out", dir.Sub(SecretFolder + "-out"));   // what an old sign-in left is not who it is signed in as
+        File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-out")), ".claude.json"), Profile);
+        // The machine's own sign-in keeps its profile beside its folder (`~/.claude.json` by `~/.claude`) when it was made with no home named.
+        var profile = Home(dir.Sub("profile"));
+        var machineAccounts = new Accounts(new FileStore(dir.Sub("machine-store")), clock, profile);
+        var machine = machineAccounts.Add(AgentId.ClaudeCode, "machine", machineAccounts.MachineHomeOf(AgentId.ClaudeCode)!);
+        machineAccounts.Record(machine, new SignedIn(clock.Now));
+        File.WriteAllText(Path.Combine(profile, ".claude.json"), Profile);
+
+        var shown = await Whole(rows, 2);
+        var identity = shown[$"{own.Value}/identity"];
+        Assert.Equal((AccountWords.SignedInAs, "Owner · owner@example.invalid · Example Org", Shape.Fact), (identity.Title.Words!.Key, identity.Detail!.Authored, identity.Shape));
+        Assert.Contains(identity.Id, shown[own.Value].Children);
+        Assert.Empty(shown[signedOut.Value].Children);
+        Assert.DoesNotContain(SecretRaw, JsonSerializer.Serialize(shown.Values));
+        var mine = await Whole(new AccountRows(machineAccounts, agents, clock), 1);
+        Assert.Equal("Owner · owner@example.invalid · Example Org", mine[$"{machine.Value}/identity"].Detail!.Authored);
+    }
+
+    [Fact]
+    public async Task An_account_whose_home_keeps_no_profile_or_one_that_cannot_be_read_shows_no_identity_and_no_error()
+    {
+        var bare = Ready("bare");
+        var broken = Ready("broken");
+        File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-broken")), ".claude.json"), "{\"oauthAccount\":");
+        var codex = Ready("codex", AgentId.CodexAcp);
+        File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-codex")), "auth.json"), """{"tokens":{"id_token":"sk-secret-raw-words"}}""");   // a credential: never read
+
+        var shown = await Whole(rows, 3);
+        Assert.All(new[] { bare, broken, codex }, id => Assert.Equal((RowState.Idle, 0), (shown[id.Value].State, shown[id.Value].Children.Count)));
+    }
+
     // The rows as the window holds them: each change applied as it arrives, and a wait that ends when the rows show what the test is after (or at the guard).
     sealed class Mirror : IAsyncDisposable
     {
