@@ -14,6 +14,7 @@
     <Compile Include="..\Daoris.Agents.Tests\TestAgents.cs" Link="TestAgents.cs" />
     <Compile Include="..\Daoris.Delivery.Tests\Support.cs" Link="DeliverySupport.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
   <ItemGroup>

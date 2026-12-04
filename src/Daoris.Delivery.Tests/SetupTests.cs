@@ -73,7 +73,7 @@ public class SetupTests
         Assert.Empty(plan.Stops);
         Assert.Equal(["daoris.json", "AGENTS.md"], plan.Files.Select(f => f.Path));
         Assert.Equal(Declared, plan.Files[0].Before);
-        Assert.Equal([new Check("checks", "node t.ts", null, false, null), new Check("reader", null, "reader", false, null)], Declaration.Parse(plan.Files[0].After).Checks);   // the reading is a check beside the commands
+        Assert.Equal([new Check("checks", "node t.ts", null, null), new Check("reader", null, "reader", null)], Declaration.Parse(plan.Files[0].After).Checks);   // the reading is a check beside the commands
         Assert.Equal("docs/README.md", JsonNode.Parse(plan.Files[0].After!)!["paths"]!["router"]!.GetValue<string>());   // every key it had is kept
         Assert.Equal(tree, Tree(repo.Folder));
         Assert.Equal(head, repo.Git("rev-parse", "HEAD"));
@@ -277,7 +277,7 @@ public class SetupTests
         Assert.Empty(plan.Stops);
         Assert.True(plan.Ready);
         var after = JsonNode.Parse(Assert.Single(plan.Files).After!)!;
-        Assert.Equal([new Check("checks", "node t.ts", null, true, null), new Check("reader", null, "reader", false, 20)], Declaration.Parse(after.ToJsonString()).Checks);
+        Assert.Equal([new Check("checks", "node t.ts", null, null), new Check("reader", null, "reader", 20)], Declaration.Parse(after.ToJsonString()).Checks);
         Assert.Null(after["gates"]);
         Assert.Null(after["delivery"]!["readers"]);
         Assert.Equal(("docs/README.md", "main"), (after["paths"]!["router"]!.GetValue<string>(), after["delivery"]!["line"]!.GetValue<string>()));

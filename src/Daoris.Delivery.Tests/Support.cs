@@ -139,7 +139,7 @@ sealed class Rig : IDisposable
     /// <summary>What the unit mints its readers through: a test wraps it to make a reader that answers from the makers' session.</summary>
     public Func<IActors, IActors> WrapActors { get; set; } = actors => actors;
     readonly AgentFleet fleet;
-    readonly int heavy;
+    public readonly TestMachine Machine = new();
     readonly TimeSpan minute;
     /// <summary>The bus every check and review is a request on. Its waiter runs only where the rig was made with `bus`: otherwise no timer fires and a session is acted on when looked at.</summary>
     public readonly Bus Bus;
@@ -148,13 +148,13 @@ sealed class Rig : IDisposable
     public readonly Actor BusActor;
     readonly CancellationTokenSource running = new();
 
-    public Rig(string? declaration = null, int max = 3, (string, string)[]? files = null, int heavy = 2, TimeSpan? minute = null, bool bus = false, string? reader = null)
+    public Rig(string? declaration = null, (string, string)[]? files = null, TimeSpan? minute = null, bool bus = false, string? reader = null)
     {
         if (reader is not null) Seats = new CastOnce("reader", new Seat("reader", "machine", reader, "any"));
-        this.heavy = heavy;
         this.minute = minute ?? TimeSpan.FromMinutes(1);
         Repo = Repo.Seeded(Scratch, declaration, files);
-        Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
+        Scheduler = new Scheduler(Machine, Clock);
+        Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Scheduler = Scheduler });
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records")), Clock, new AgentFleetOptions
@@ -183,15 +183,31 @@ sealed class Rig : IDisposable
     /// <summary>The routes a declared landing goes through; none by default.</summary>
     public IRoutes? Routes { get; set; }
 
-    public Leases Leases => new(new FileStore(Scratch.Sub("leases")), Clock);
+    /// <summary>The one scheduler of the rig's units: it lives as long as the rig, and a delivery opened again asks the same.</summary>
+    public readonly Scheduler Scheduler;
+
+    /// <summary>Until the scheduler holds <paramref name="count"/> for the key (the one holding it and those waiting); it tells of each change.</summary>
+    public Task UntilQueued(string key, int count) => Until(() => Scheduler.Of(key).Count >= count);
+
+    /// <summary>Until <paramref name="count"/> asks wait on the machine's measure.</summary>
+    public Task UntilWaiting(int count) => Until(() => Scheduler.Waiting >= count);
+
+    async Task Until(Func<bool> done)
+    {
+        using var changed = new SemaphoreSlim(0);
+        void Told() => changed.Release();
+        Scheduler.Changed += Told;
+        try { while (!done()) await changed.WaitAsync(Bound); }
+        finally { Scheduler.Changed -= Told; }
+    }
 
     /// <summary>A delivery over the same folders: what a restart is. With a bus, the one before hears no timer more, as a process that ended.</summary>
     public Delivery Open()
     {
         Delivery?.Dispose();
-        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), Locate, Scratch.Sub("state"), Leases, Clock)
+        return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), Locate, Scratch.Sub("state"), Scheduler, Clock)
         {
-            Reviews = Reviews, Permits = Permits, Seats = Seats, HeavyPlaces = heavy, Minute = minute, Inquirer = new AgentInquirer(Spy),
+            Reviews = Reviews, Permits = Permits, Seats = Seats, Minute = minute, Inquirer = new AgentInquirer(Spy),
             Bus = Bus, Self = self, Actors = WrapActors(Actors), Routes = Routes,
         });
     }

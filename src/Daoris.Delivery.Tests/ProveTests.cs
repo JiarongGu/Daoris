@@ -17,8 +17,8 @@ public class ProveTests
     static readonly (string, string)[] Files = [("gate.mjs", GateScript), ("hang.mjs", "import fs from 'node:fs'; fs.writeFileSync('pid.txt', String(process.pid)); setInterval(() => {}, 1000);"), ("ok.txt", "")];
     static readonly (string, string)[] Bad = [("gate.mjs", GateScript)];
 
-    static string Gates(string name = "checks", string script = "gate.mjs", bool heavy = false) =>
-        $$"""{ "checks": [ { "name": "{{name}}", "run": "node {{script}}", "heavy": {{(heavy ? "true" : "false")}}, "minutes": 1 } ] }""";
+    static string Gates(string name = "checks", string script = "gate.mjs") =>
+        $$"""{ "checks": [ { "name": "{{name}}", "run": "node {{script}}", "minutes": 1 } ] }""";
 
     /// <summary>The reading: a check of the role `reader`, whose seat the rig casts to the agent it is given.</summary>
     const string Reader = """{ "checks": [ { "name": "reader", "role": "reader", "minutes": 1 } ] }""";
@@ -50,7 +50,7 @@ public class ProveTests
     [Fact]
     public async Task A_red_gate_sends_the_landing_to_build_with_the_last_forty_lines_and_a_fix_is_checked_again()
     {
-        using var rig = new Rig(Gates(), max: 2, files: Bad);
+        using var rig = new Rig(Gates(), files: Bad);
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
@@ -74,7 +74,7 @@ public class ProveTests
     [Fact]
     public async Task A_gates_output_names_its_copy_relative_and_the_home_as_tilde_and_a_red_on_a_gate_the_candidate_moves_says_so()
     {
-        using var rig = new Rig(Gates(script: "says.cjs"), max: 2, files: [("says.cjs", "console.log(process.cwd() + '/src/a.js is missing'); console.log(require('os').homedir() + '/x'); process.exit(1);")]);
+        using var rig = new Rig(Gates(script: "says.cjs"), files: [("says.cjs", "console.log(process.cwd() + '/src/a.js is missing'); console.log(require('os').homedir() + '/x'); process.exit(1);")]);
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
         var red = rig.All(session).OfType<Red>().Single();
@@ -86,21 +86,39 @@ public class ProveTests
     }
 
     [Fact]
-    public async Task A_heavy_gate_waits_for_a_place_and_a_gate_past_its_minutes_goes_to_root_at_once_whose_refusal_stops_the_run()
+    public async Task A_check_waits_for_the_machine_and_its_deadline_is_its_whole_minutes_from_its_admission()
     {
-        using var rig = new Rig(Gates(heavy: true), heavy: 1, files: Files);
+        using var rig = new Rig(Gates(), files: Files);
         var (session, _) = await Submitted(rig);
-        var leases = rig.Leases;
-        var other = await leases.TakeAsync("heavy", 1, "someone else", "tests", "other", Bound);
+        await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // something of Daoris's is held, so the measure is read
+        rig.Machine.Memory = 1;
         var looking = rig.Delivery.LookAsync(Bound);
-        while (leases.Of("heavy").Count < 2) await Task.Delay(50, Bound);
+        await rig.UntilWaiting(1);
         Assert.False(Directory.Exists(rig.LandingFolder(session)) && Directory.GetFiles(rig.LandingFolder(session)).Length > 0);   // not started without a place
         Assert.Empty(Asks(rig, session, "checks"));   // and its deadline has not begun
-        await other.DisposeAsync();
+
+        rig.Clock.Now += TimeSpan.FromSeconds(30);   // it has waited, and still has its minute
+        rig.Machine.Memory = 64L << 30;
+        rig.Scheduler.Look();
         await looking;
         Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
+        Assert.Equal(rig.Clock.Now + TimeSpan.FromMinutes(1) + TimeSpan.FromMinutes(1), Assert.Single(Asks(rig, session, "checks")).State.Asked.Deadline);   // its minutes, and the bus's grace
+    }
 
-        using var slow = new Rig(Gates(script: "hang.mjs"), max: 2, files: Files, minute: TimeSpan.FromMilliseconds(200));
+    [Fact]
+    public async Task A_check_admitted_on_a_busy_machine_has_the_stretched_span()
+    {
+        using var rig = new Rig(Gates(), files: Files);
+        var (session, _) = await Submitted(rig);
+        rig.Machine.Idle = 0.01;   // nothing of Daoris's is held, so it is admitted whatever is read, and the processors are far short of what it needs
+        await rig.Delivery.LookAsync(Bound);
+        Assert.Equal(rig.Clock.Now + TimeSpan.FromMinutes(3) + TimeSpan.FromMinutes(1), Assert.Single(Asks(rig, session, "checks")).State.Asked.Deadline);   // three times its minute
+    }
+
+    [Fact]
+    public async Task A_gate_past_its_minutes_goes_to_root_at_once_whose_refusal_stops_the_run()
+    {
+        using var slow = new Rig(Gates(script: "hang.mjs"), files: Files, minute: TimeSpan.FromMilliseconds(200));
         var (stuck, _) = await Submitted(slow);
         await slow.Delivery.LookAsync(Bound);
         Assert.Equal(Outcome.TimedOut, Assert.Single(slow.Checks(stuck, "checks")).State.End!.Outcome);
@@ -232,7 +250,7 @@ public class ProveTests
     [Fact]
     public async Task A_gates_requirement_row_says_the_delivery_unit_checked_it_in_words_and_never_the_internal_answerer_id()
     {
-        using var rig = new Rig(Gates(), max: 2, files: Bad);
+        using var rig = new Rig(Gates(), files: Bad);
         await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
@@ -244,7 +262,7 @@ public class ProveTests
     [Fact]
     public async Task A_stop_ends_the_gate_process_the_landing_holds_and_returns_its_copy()
     {
-        using var rig = new Rig(Gates(script: "hang.mjs"), max: 2, files: Files);
+        using var rig = new Rig(Gates(script: "hang.mjs"), files: Files);
         var (session, _) = await Submitted(rig);
         var looking = rig.Delivery.LookAsync(Bound);
         string? pid = null;
@@ -297,7 +315,7 @@ public class ProveTests
     [Fact]
     public async Task A_refusal_goes_to_root_whose_refusal_stops_the_landing_and_returns_its_copy()
     {
-        using var rig = new Rig(Reader, reader: "stub", max: 2, files: Brief("stub:refuse"));
+        using var rig = new Rig(Reader, reader: "stub", files: Brief("stub:refuse"));
         await rig.SignIn("a");
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -373,10 +391,9 @@ public class ProveTests
         using var rig = new Rig(Both, reader: "stub", files: Brief("PASS"));
         await rig.SignIn("a");
         var (session, _) = await Submitted(rig);
-        var leases = rig.Leases;
-        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
+        var other = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);
         var looking = rig.Delivery.LookAsync(Bound);
-        while (leases.Of("land.r.main").Count < 2) await Task.Delay(50, Bound);   // proved, and waiting for the line
+        await rig.UntilQueued("land.r.main", 2);   // proved, and waiting for the line
 
         var copy = rig.CopyPath("work");
         switch (how)
@@ -537,5 +554,24 @@ public class ProveTests
         rig.Commit("work", "ok.txt", "");
         Assert.Equal(Outcome.Pass, (await rig.Delivery.CheckAsync(session, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound)).Outcome);
         Assert.Contains("checks", (await Assert.ThrowsAsync<ArgumentException>(() => rig.Delivery.CheckAsync(session, Rig.Id, path, "deploy", TimeSpan.FromMinutes(1), Bound))).Message);
+    }
+
+    [Fact]
+    public async Task A_declared_check_that_waited_for_the_machine_still_has_its_whole_timeout_and_its_answer_says_how_long_it_waited()
+    {
+        using var rig = new Rig(Gates(), files: Bad);
+        var session = new SessionId("work"); var path = (await rig.Take(session)).Path;
+        rig.Commit("work", "ok.txt", "");
+        await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);
+        rig.Machine.Memory = 1;
+        var running = rig.Delivery.CheckAsync(session, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound);
+        await rig.UntilWaiting(1);
+
+        rig.Clock.Now += TimeSpan.FromSeconds(50);   // most of its minute is gone, in the queue
+        rig.Machine.Memory = 64L << 30;
+        rig.Scheduler.Look();
+        var ran = await running;
+        Assert.Equal(Outcome.Pass, ran.Outcome);   // the timeout covers the run alone
+        Assert.Contains("waited 50 seconds", ran.Output);
     }
 }

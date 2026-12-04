@@ -14,7 +14,7 @@ public class DeliveryTests
     [Fact]
     public async Task A_candidate_with_no_requirement_lands_and_the_copy_stays_the_sessions_to_return()
     {
-        using var rig = new Rig(max: 2);
+        using var rig = new Rig();
         var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
         await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
         await rig.Delivery.LookAsync(Bound);
@@ -74,12 +74,11 @@ public class DeliveryTests
         var two = await rig.Build("two", "two.txt", "2\n");
         await rig.Delivery.LandAsync(one.Run, Rig.Id, one.Commit, Bound);
         await rig.Delivery.LandAsync(two.Run, Rig.Id, two.Commit, Bound);
-        var leases = rig.Leases;
         var before = rig.Repo.Git("rev-parse", "main").Trim();
 
-        var other = await leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the line is being landed on
+        var other = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);   // the line is being landed on
         var looking = rig.Delivery.LookAsync(Bound);
-        while (leases.Of("land.r.main").Count < 3) await Task.Delay(50, Bound);
+        await rig.UntilQueued("land.r.main", 3);
         var waiting = (await rig.Rows(2)).Select(r => (r.State, r.WaitsOn!.Words!.Key, r.WaitsOn.Words.Args!["place"])).Order().ToList();
         Assert.Equal([(RowState.Waiting, "delivery.waits.lease", "1"), (RowState.Waiting, "delivery.waits.lease", "2")], waiting);
         Assert.Equal(before, rig.Repo.Git("rev-parse", "main").Trim());
@@ -93,7 +92,7 @@ public class DeliveryTests
     [Fact]
     public async Task A_session_that_never_committed_has_no_landing_log_and_stopping_it_is_a_no_op_that_keeps_its_copy()
     {
-        using var rig = new Rig(max: 1);
+        using var rig = new Rig();
         var session = new SessionId("first");
         await rig.Take(session);
         await rig.Delivery.StopAsync(session, "no longer wanted", Bound);
@@ -218,11 +217,11 @@ public class DeliveryTests
         var none = Declaration.Parse(null);
         Assert.Equal(("main", false, 0, 0), (none.Line, none.Push, none.Checks.Count, none.Requirements.Count));
         var full = Declaration.Parse("""
-            { "checks": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "heavy": true, "minutes": 15 }, { "name": "reader", "role": "reader", "minutes": 20 } ],
+            { "checks": [ { "name": "checks", "run": "node tools/rebuild-checks.ts", "minutes": 15 }, { "name": "reader", "role": "reader", "minutes": 20 } ],
               "delivery": { "line": "release", "push": true } }
             """);
         Assert.Equal(("release", true), (full.Line, full.Push));
-        Assert.Equal([new Check("checks", "node tools/rebuild-checks.ts", null, true, 15), new Check("reader", null, "reader", false, 20)], full.Checks);
+        Assert.Equal([new Check("checks", "node tools/rebuild-checks.ts", null, 15), new Check("reader", null, "reader", 20)], full.Checks);
         Assert.Equal([new Need("checks"), new Need("reader", Review: true)], full.Requirements);
     }
 

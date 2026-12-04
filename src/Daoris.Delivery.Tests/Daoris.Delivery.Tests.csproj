@@ -18,6 +18,7 @@
     <!-- The stand-in agents and the test clock are the Agents and Kernel tests' own files, not second copies. -->
     <Compile Include="..\Daoris.Agents.Tests\TestAgents.cs" Link="TestAgents.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

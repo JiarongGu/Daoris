@@ -21,7 +21,7 @@ public class LinesTests
     [Fact]
     public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
     {
-        using var world = new World(max: 2);
+        using var world = new World();
         world.SignInQuiet();
         var plain = await world.Lines.StartAsync(await world.Session("Add a", "stub:say done"), World.Id, Bound);
         world.BuilderCast = new Seat("builder", "machine", "stub-quiet", "any");
@@ -34,7 +34,7 @@ public class LinesTests
     [Fact]
     public async Task A_start_names_its_log_branch_and_copy_holder_by_the_one_id()
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         var session = await world.Session("Add b", "stub:wait");
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
         Assert.Matches("^s-[0-9a-f]{8}$", line.Value);
@@ -48,7 +48,7 @@ public class LinesTests
     [InlineData(Landing.Unknown)]
     public async Task A_landing_whose_proof_says_the_line_does_not_hold_the_commit_never_exits_the_session_as_landed(Landing proof)
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         world.SeenCopies.Says = proof;   // what Lines is told, whatever Delivery landed
         var session = await world.Session("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
@@ -64,7 +64,7 @@ public class LinesTests
     [Fact]
     public async Task A_session_that_exited_is_not_started_no_line_or_copy_is_made_for_it_and_starting_it_is_done_at_once_writing_no_second_exit()
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         var session = await world.Session("Add b", "stub:wait");
         await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Root, Bound);
 
@@ -78,7 +78,7 @@ public class LinesTests
     [Fact]
     public async Task A_session_whose_first_part_cannot_open_for_want_of_an_account_is_not_exited_and_its_builder_opens_once_an_account_is_ready_while_an_exited_ones_timer_opens_nothing()
     {
-        using var world = new World(max: 2);
+        using var world = new World();
         world.Accounts.Switch(world.A, false);   // no account is ready at their start
         var session = await world.Session("Add b", "stub:wait");
         var gone = await world.Session("Add c", "stub:wait");
@@ -96,7 +96,7 @@ public class LinesTests
     [Fact]
     public async Task A_landing_killed_between_the_sessions_exit_and_the_lines_close_is_closed_and_tidied_after_the_restart()
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         world.Work.FailAfterExit = true;
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
@@ -125,8 +125,8 @@ public class LinesTests
     [Fact]
     public async Task An_ask_becomes_a_session_and_a_line_the_builder_commits_the_run_lands_it_returns_the_copy_and_the_session_is_done()
     {
-        using var world = new World(max: 1);
-        var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say stands
+        using var world = new World();
+        var landing = await world.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say stands
         var session = await world.Session("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
         Assert.Equal(line, await world.Lines.StartAsync(session, World.Id, Bound));   // heard again: nothing more starts
@@ -157,7 +157,7 @@ public class LinesTests
     [InlineData("b.txt", "")]
     public async Task A_landing_asks_root_where_the_home_risk_record_names_a_file_the_change_touches_and_not_otherwise(string file, string on)
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         var line = await world.Start("Change " + file, $"stub:build {file} feature");
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         await world.Delivery.LookAsync(Bound);
@@ -172,7 +172,7 @@ public class LinesTests
     [InlineData("route", "stub/land says it was abandoned: closed, and the supervisor allowed another try. Revise the change and submit it again.")]
     public async Task A_reds_findings_reach_the_idle_builder_once_and_its_fix_is_submitted_as_a_new_candidate(string requirement, string findings)
     {
-        using var world = new World();  var landing = await new Leases(new FileStore(world.Scratch.Sub("leases")), world.Clock).TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);   // the landing waits for its line, as the delivery now wakes it at once: the red reaches the builder first
+        using var world = new World();  var landing = await world.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line, as the delivery now wakes it at once: the red reaches the builder first
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var first = world.Facts(line).OfType<Submitted>().Single().Commit;
@@ -242,7 +242,7 @@ public class LinesTests
     [Fact]
     public async Task A_failure_closing_the_session_is_a_wait_its_timer_retries_a_minute_later_and_the_copy_is_already_returned()
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         world.Work.FailNextExit = true;
         var session = await world.Session("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
@@ -259,7 +259,7 @@ public class LinesTests
     [Fact]
     public async Task A_stopped_line_that_never_committed_has_no_landing_returns_its_own_copy_and_declines_its_session_with_the_reason()
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         var session = await world.Session("Never mind", "stub:wait");
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
         await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
@@ -275,7 +275,7 @@ public class LinesTests
     [Fact]
     public async Task A_session_takes_its_copy_again_after_a_restart_and_returns_it_itself_at_its_exit_with_no_landing_log_to_return_it()
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         var line = await world.Start("Add w", "stub:wait");
         world.Reopen();
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part after the restart, on the copy taken again");
@@ -289,7 +289,7 @@ public class LinesTests
     [Fact]
     public async Task A_start_that_failed_after_its_copy_was_taken_is_started_again_on_that_copy_so_a_retry_takes_no_second_slot()
     {
-        using var world = new World(max: 1);
+        using var world = new World();
         var session = await world.Session("Add w", "stub:wait");
         world.Taking.FailNextHead = true;   // the fault between the take and the first fact
         await Assert.ThrowsAsync<IOException>(() => world.Lines.StartAsync(session, World.Id, Bound));

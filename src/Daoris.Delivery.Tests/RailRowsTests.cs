@@ -70,7 +70,7 @@ public class RailRowsTests
     [Fact]
     public async Task A_red_gates_output_stands_as_a_well_under_its_requirement_for_the_rail_to_open()
     {
-        using var rig = new Rig("""{ "checks": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""", max: 2,
+        using var rig = new Rig("""{ "checks": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""",
             files: [("gate.mjs", "console.log('first line'); console.log('broken: no ok.txt'); process.exit(1);")]);
         var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
         await rig.Delivery.LandAsync(session, Rig.Id, commit, Rig.Bound);

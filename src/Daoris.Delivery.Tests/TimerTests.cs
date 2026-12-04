@@ -18,7 +18,7 @@ public class TimerTests
         using var rig = new Rig();
         var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
         await rig.Delivery.LandAsync(session, Rig.Id, commit, Bound);
-        var other = await rig.Leases.TakeAsync("land.r.main", 1, "someone else", "landing", "other", Bound);
+        var other = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);
         using var caller = new CancellationTokenSource();
         var looking = rig.Delivery.LookAsync(caller.Token);
         await rig.UntilFact(session, f => f is Blocked { On: "lease" });   // the act waits for the line

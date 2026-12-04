@@ -193,17 +193,18 @@ sealed class World : IDisposable
         var account = Accounts.Add(TestAgents.StubQuiet, "q", Scratch.Sub("quiet-home"));
         return Fleet.SignInAsync(account, Bound).Result == true ? account : throw new InvalidOperationException("the quiet stub would not sign in");
     }
-    readonly int max;
+    /// <summary>What the machine reads, set by a test, and the one scheduler of the units over it (a restart makes a new one).</summary>
+    public readonly TestMachine Machine = new();
+    public Scheduler Scheduler { get; private set; } = null!;
     CancellationTokenSource holders = null!;
 
     /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
     /// <summary>The agent the reader role is cast to, where a test reads; the home's casting otherwise.</summary>
     public string? ReaderAgent { get; set; }
 
-    public World(int max = 2, string? declaration = null, (string, string)[]? files = null, bool second = false, string? reader = null)
+    public World(string? declaration = null, (string, string)[]? files = null, bool second = false, string? reader = null)
     {
         ReaderAgent = reader;
-        this.max = max;
         Flaky = new FlakyAgents(() => Spy);
         Repo = Repo.Seeded(Scratch, declaration, files);
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
@@ -218,7 +219,8 @@ sealed class World : IDisposable
     /// <summary>Every unit over the same folders: what the process starting again is.</summary>
     void Open()
     {
-        Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state")) { Max = max });
+        Scheduler = new Scheduler(Machine, Clock);
+        Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state")) { Scheduler = Scheduler });
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
         {
@@ -232,7 +234,7 @@ sealed class World : IDisposable
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Start = (session, repo) => { if (!Quiet) _ = Lines.StartPart(session, repo); } });
         Taking = new MovingCopies(Copies, () => { });
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
-            new Leases(new FileStore(Scratch.Sub("leases")), Clock), Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));
+            Scheduler, Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);

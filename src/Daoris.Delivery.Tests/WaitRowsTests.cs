@@ -15,7 +15,7 @@ public class WaitRowsTests
         var behind = await rig.Build("behind", "b.txt", "2\n");
         await rig.Delivery.LandAsync(behind.Run, Rig.Id, behind.Commit, Bound);
         rig.Log(ahead.Run).Append(new Land("r", "main"));   // the landing of the session ahead, as its first candidate opens it
-        var holder = await rig.Leases.TakeAsync("land.r.main", 1, ahead.Run.Value, "landing", "other", Bound);   // the session ahead holds the line
+        var holder = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", ahead.Run.Value), Bound);   // the session ahead holds the line
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await using var changes = rig.Delivery.Rows.Watch(stop.Token).GetAsyncEnumerator();
 

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
+using Daoris.Kernel.Tests;
 using Xunit;
 
 namespace Daoris.Copies.Tests;
@@ -16,7 +17,7 @@ public class SlotTests
     public async Task A_holder_that_takes_the_same_branch_again_is_given_the_slot_it_holds_and_never_a_second()
     {
         using var rig = new Rig();
-        var copies = rig.Open(max: 1);
+        var copies = rig.Open();
         var first = await copies.TakeAsync(new CopyRequest(Id, "work", "main", "session"), CancellationToken.None);
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));   // a second slot would wait for the one there is
 
@@ -38,7 +39,12 @@ public class SlotTests
             Repo = new Repo(Scratch);
             Repo.Commit(".gitignore", "dep\n", "ignore");
             Repo.Commit("a.txt", "one\n", "base");
+            Scheduler = new Scheduler(Machine, new FakeClock());
         }
+
+        /// <summary>What the machine reads, which a test sets, and the one scheduler the copies ask.</summary>
+        public readonly TestMachine Machine = new();
+        public readonly Scheduler Scheduler;
 
         public string Root => Scratch.Sub("copies");
         public string State => Scratch.Sub("state");
@@ -47,10 +53,10 @@ public class SlotTests
         Copies? open;
 
         /// <summary>A new instance over the same folders: what a restart is. The one before lets go of its lock, as a dead process does.</summary>
-        public Copies Open(int max = 2, long floor = 0, bool keepPrevious = false)
+        public Copies Open(bool keepPrevious = false)
         {
             if (!keepPrevious) open?.Dispose();
-            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State) { Max = max, DiskFloor = floor });
+            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State) { Scheduler = Scheduler });
         }
 
         public List<string> Worktrees() => Repo.Git("worktree", "list", "--porcelain").Split('\n')
@@ -155,7 +161,7 @@ public class SlotTests
     public async Task Take_makes_a_slot_reuses_a_free_one_in_place_and_queues_first_come_first_served()
     {
         using var rig = new Rig();
-        var copies = rig.Open(max: 1);
+        var copies = rig.Open();
         var line = rig.Repo.Git("rev-parse", "main").Trim();
 
         var a = await Take(copies, "work-a");
@@ -169,13 +175,14 @@ public class SlotTests
         Assert.Equal("work-b", Branch(b.Path));
         Assert.True(File.Exists(In(b, "dep", "built.txt")), "ignored files stay through a reset");
 
+        rig.Machine.Disk = 1;   // the drive reads a byte free: no new slot is made, and a free one is still taken
         var c = Take(copies, "work-c");
         var d = Take(copies, "work-d");
         var waiting = (await Until(copies, rows => rows.Count(r => r.State == RowState.Waiting) == 2)).Where(r => r.State == RowState.Waiting).ToList();
         var byPlace = waiting.ToDictionary(r => r.Detail!.Words!.Args!["place"]);
         Assert.Contains("work-c", byPlace["1"].Title.Authored);
         Assert.Contains("work-d", byPlace["2"].Title.Authored);
-        Assert.Equal(CopyWords.WaitsMax, byPlace["1"].WaitsOn!.Words!.Key);
+        Assert.Equal(MachineWords.WaitsDisk, byPlace["1"].WaitsOn!.Words!.Key);
         Assert.Equal(CopyWords.WaitsAhead, byPlace["2"].WaitsOn!.Words!.Key);
 
         Assert.False(c.IsCompleted);
@@ -189,17 +196,40 @@ public class SlotTests
     }
 
     [Fact]
-    public async Task A_take_under_the_disk_floor_waits_with_that_reason()
+    public async Task A_new_slot_waits_on_a_short_disk_with_that_reason_and_is_made_when_the_drive_reads_room()
     {
         using var rig = new Rig();
-        var copies = rig.Open(floor: long.MaxValue);
-        var key = CopyWords.WaitsDisk;
-        using var cts = new CancellationTokenSource();
-        var blocked = copies.TakeAsync(Req("next"), cts.Token);
+        var copies = rig.Open();
+        var a = await Take(copies, "work-a");   // the first slot is made, and its size is what the next is judged on
+        rig.Machine.Disk = 1;
+        var blocked = Take(copies, "next");
         var rows = await Until(copies, r => r.Any(x => x.State == RowState.Waiting));
-        Assert.Equal(key, rows.Single(r => r.State == RowState.Waiting).WaitsOn!.Words!.Key);
-        cts.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => blocked);
+        Assert.Equal(MachineWords.WaitsDisk, rows.Single(r => r.State == RowState.Waiting).WaitsOn!.Words!.Key);
+
+        rig.Machine.Disk = long.MaxValue;
+        rig.Scheduler.Look();
+        Assert.NotEqual(a.Path, (await blocked).Path);
+    }
+
+    [Fact]
+    public async Task A_free_slot_is_taken_whatever_the_disk_reads()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open();
+        var a = await Take(copies, "work-a");
+        await copies.ReturnAsync(a, Guard());
+        rig.Machine.Disk = 0;
+        Assert.Equal(a.Path, (await Take(copies, "work-b")).Path);
+    }
+
+    [Fact]
+    public async Task Nothing_caps_the_slots_a_fourth_is_made()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open();
+        var paths = new List<string>();
+        foreach (var branch in new[] { "work-a", "work-b", "work-c", "work-d" }) paths.Add((await Take(copies, branch)).Path);
+        Assert.Equal(4, paths.Distinct().Count());
     }
 
     [Fact]
