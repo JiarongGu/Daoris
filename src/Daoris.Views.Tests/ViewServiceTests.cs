@@ -65,6 +65,27 @@ public class ViewServiceTests
     }
 
     [Fact]
+    public async Task The_accounts_section_and_the_provider_list_are_marked_as_filtered_only_where_each_is_long_enough_so_the_page_counts_nothing()
+    {
+        Row Of(string id, string kind, Shape shape, params string[] children) =>
+            new(id, kind, 1, Text.Written(id), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), children, shape);
+        string[] Ids(string prefix, int n) => [.. Enumerable.Range(0, n).Select(i => $"{prefix}-{i}")];
+        async Task<IReadOnlyDictionary<string, Row>> Page(int accounts, int providers)
+        {
+            var rows = new List<Row>([.. Ids("acct", accounts).Select(id => Of(id, "account", Shape.Account)), .. Ids("provider", providers).Select(id => Of(id, "provider", Shape.Line)),
+                Of("composer/account", "composer", Shape.Providers, Ids("provider", providers)), Line("line/z", RowState.Working, 1)]);
+            using var service = await Started(new Clock(Noon), [.. rows]);
+            return service.Compose("settings/accounts", service.Since, 50);
+        }
+
+        var few = await Page(3, 6);
+        var many = await Page(4, 7);
+
+        Assert.Equal(("beside", null), (few["section/settings-accounts"].Class, few["composer/account"].Class));
+        Assert.Equal(("beside filter", "filter"), (many["section/settings-accounts"].Class, many["composer/account"].Class));
+    }
+
+    [Fact]
     public async Task An_asks_lane_names_its_run_by_id_and_the_run_the_unit_published_stands_in_the_place()
     {
         Row Of(string id, string kind, Shape shape, string? subject = null, params string[] children) =>

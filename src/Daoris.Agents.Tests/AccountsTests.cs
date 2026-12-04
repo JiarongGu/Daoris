@@ -57,14 +57,16 @@ public class AccountsTests : IDisposable
     }
 
     [Fact]
-    public void A_file_of_an_earlier_shape_with_a_name_and_no_number_reads_as_no_accounts_and_the_next_add_starts_afresh()
+    public void A_record_with_no_number_beside_good_ones_leaves_the_good_ones_listed_and_a_write_keeps_them()
     {
-        store.Write("accounts", new System.Text.Json.Nodes.JsonObject { ["accounts"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
-            { ["id"] = "acct-old", ["agent"] = "claude-code", ["name"] = "a", ["folder"] = dir.Sub("old"), ["added"] = clock.Now, ["on"] = true, ["signedIn"] = true }) });
-        Assert.Empty(accounts.List());
-        var fresh = accounts.Add(AgentId.ClaudeCode, dir.Sub("old"));   // its folder is no one's: the earlier record is not read
-        Assert.Equal(["claude-code #1"], accounts.List().Select(a => a.Tag));
-        Assert.NotEqual("acct-old", fresh.Value);
+        var (a, b) = (accounts.Add(AgentId.ClaudeCode, dir.Sub("a")), accounts.Add(AgentId.CodexAcp, dir.Sub("b")));
+        var file = store.Read<System.Text.Json.Nodes.JsonObject>("accounts")!;
+        file["accounts"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "acct-odd", ["agent"] = "claude-code", ["folder"] = dir.Sub("odd"), ["added"] = clock.Now, ["on"] = true });
+        store.Write("accounts", file);
+
+        Assert.Equal([a, b], accounts.List().Select(x => x.Id).Where(id => id == a || id == b));
+        accounts.Rename(a, "Work");
+        Assert.Equal(["Work", null], accounts.List().Where(x => x.Id == a || x.Id == b).Select(x => x.Label));
     }
 
     [Fact]

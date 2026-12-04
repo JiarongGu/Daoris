@@ -353,6 +353,18 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sign_in_stopped_at_the_fleet_s_time_limit_says_that_limit_in_minutes_and_not_a_number_of_its_own()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        agents.SignInPhased = phase => throw new SignInStopped(AgentId.ClaudeCode, SignInWhy.Timeout, limit: TimeSpan.FromMinutes(2));
+
+        var verdict = await rows.SignInAsync(id, CancellationToken.None);
+
+        Assert.Equal((AccountWords.StoppedTimeout, "2"), (verdict.Words.Key, verdict.Words.Args!["minutes"]));
+    }
+
+    [Fact]
     public async Task A_device_code_message_without_a_code_is_shown_on_the_browser_step_whole()
     {
         var id = accounts.Add(AgentId.CodexAcp, dir.Sub("home-a"));
