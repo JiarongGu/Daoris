@@ -91,7 +91,7 @@ public class RootRowsTests
     public void A_stalled_subject_is_a_step_Daoris_retries_its_unit_and_its_exception_are_not_sentences_and_the_why_stands_in_the_detail_alone()
     {
         var row = StalledRows.Describe(new StalledSubject("reader", "line/a", 1, DateTimeOffset.UnixEpoch, "a broken handler"));
-        Assert.Equal(("host.stalled", null, "host.waits.stalled", "a broken handler"), (row.Title.Words!.Key, row.Title.Authored, row.WaitsOn!.Words!.Key, row.Detail!.Authored));
+        Assert.Equal(("host.stalled", null, "host.waits.stalled", "line/a: a broken handler"), (row.Title.Words!.Key, row.Title.Authored, row.WaitsOn!.Words!.Key, row.Detail!.Authored));   // the detail names what stalled, so two stalled rows are told apart
         Assert.Null(row.WaitsOn.Words.Args);   // the subscriber is a unit's name
     }
 

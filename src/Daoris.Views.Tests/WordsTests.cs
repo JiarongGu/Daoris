@@ -19,7 +19,9 @@ public class WordsTests
     /// <summary>Every entry of every catalogue: its file, key, English and Chinese.</summary>
     static IEnumerable<(string File, string Key, string En, string Zh)> Entries()
     {
-        foreach (var file in Directory.GetFiles(Src, "Words.json", SearchOption.AllDirectories).Where(f => Path.GetFileName(Path.GetDirectoryName(f))!.StartsWith("Daoris.", StringComparison.Ordinal) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+        var catalogues = Directory.GetFiles(Src, "Words.json", SearchOption.AllDirectories).Where(f => Path.GetFileName(Path.GetDirectoryName(f))!.StartsWith("Daoris.", StringComparison.Ordinal) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")).ToList();
+        Assert.True(catalogues.Count >= 9, $"found {catalogues.Count} unit catalogues");   // a glob that finds none would pass every rule
+        foreach (var file in catalogues)
             foreach (var (key, texts) in JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(file))!)
                 yield return (Path.GetFileName(Path.GetDirectoryName(file))!, key, texts["en"], texts["zh"]);
         var locales = Path.Combine(Src, "Daoris.Page", "locales");
@@ -30,7 +32,7 @@ public class WordsTests
     }
 
     static readonly string[] Proper = ["Claude Code", "Claude", "Codex", "ChatGPT", "Anthropic", "OpenAI", "Git", "GitHub", "DeepSeek", "Daoris", "daoris.json", "Shenora",
-        "origin", "git", "TypeScript", "JavaScript", "Node", "daoris", "apply", "plan", "check", "managed", "lock", "json", "plugin", "policy", "ID", "YES", "NO", "GB", "Shift", "Enter", "Esc", "Alt", "Left", "Right"];   // product, file, command and key names
+        "plugin.json", "policy.json", ".lock", "check managed", "apply --plan", "apply", "origin", "git", "TypeScript", "JavaScript", "Node", "daoris", "ID", "YES", "NO", "GB", "Shift", "Enter", "Esc", "Alt", "Left", "Right"];   // product, file, command and key names; never a plain English word
 
     [Fact]
     public void Every_key_holds_both_languages_and_no_chinese_sentence_holds_an_english_word_outside_its_arguments_and_the_product_names()
