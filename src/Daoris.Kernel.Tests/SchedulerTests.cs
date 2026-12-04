@@ -80,6 +80,27 @@ public class SchedulerTests
     }
 
     [Fact]
+    public async Task The_scheduler_lists_what_runs_and_what_waits_with_its_reason_and_its_bound_and_the_reading_it_judged_on_and_leaves_its_keys_out()
+    {
+        using var rig = new Rig(memory: GB / 2);
+        await using var first = await rig.Scheduler.TakeAsync(Session("one", "alpha"), Bound());
+        await using var key = await rig.Scheduler.TakeAsync(Ask.Key("landing:main", "one"), Bound());
+        var second = rig.Scheduler.TakeAsync(Check("two", "beta", minutes: 20), Bound());
+
+        var (items, reading) = rig.Scheduler.Items();
+
+        Assert.Equal([("session", "one", false), ("check", "two", true)], items.Select(i => (i.Kind, i.Name, i.Waiting)));   // the keys are the landing's own words
+        var waiting = items[1];
+        Assert.Equal((MachineWords.WaitsMemory, rig.Clock.Now.AddMinutes(20), "beta"), (waiting.Why!.Key, waiting.Until, waiting.Repo));   // the bound it starts anyway at
+        Assert.Null(items[0].Why);
+        Assert.Equal(GB / 2, reading.MemoryFree);
+        rig.Machine.Memory = 8 * GB;
+        rig.Scheduler.Look();
+        await using var got = await second.WaitAsync(Bound());
+        Assert.All(rig.Scheduler.Items().Items, i => Assert.False(i.Waiting));
+    }
+
+    [Fact]
     public async Task Two_asks_on_one_reading_are_not_both_admitted_where_the_first_has_still_to_climb()
     {
         using var rig = new Rig(memory: Scheduler.CheckPrior.Memory * 7 / 4);

@@ -45,6 +45,19 @@ public class ViewServiceTests
     }
 
     [Fact]
+    public async Task The_status_bar_says_what_runs_and_what_waits_on_the_machine_from_the_units_own_figures_and_is_the_waiting_mark_only_while_something_waits()
+    {
+        Row Machine(long running, long waiting) => new Row("machine", "machine", 1, Text.Written("m"), null, waiting > 0 ? RowState.Waiting : RowState.Working, null, Noon, null, [], new Evidence("measured", Noon, null), [], Shape.Region)
+            { Figures = new Dictionary<string, long> { ["running"] = running, ["waiting"] = waiting } };
+        using var service = await Started(new Clock(Noon), Machine(2, 1));
+
+        var item = service.Compose("home", service.Since, 50)["status/machine"];
+
+        Assert.Equal(("views.status.machine", "2", "1", RowState.Waiting), (item.Title.Words!.Key, item.Title.Words.Args!["running"], item.Title.Words.Args["waiting"], item.State));
+        Assert.Equal("home", item.Opens);
+    }
+
+    [Fact]
     public async Task A_section_sends_how_many_it_holds_as_an_argument_of_its_title_with_its_lead_apart_and_an_empty_one_says_so()
     {
         var clock = new Clock(Noon);

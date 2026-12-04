@@ -1,0 +1,35 @@
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+using Xunit;
+
+namespace Daoris.Host.Tests;
+
+/// <summary>The machine as the window shows it: what the scheduler admitted and what it holds back, each waiting item with the scheduler's own reason and the bound it starts anyway at, read through Host's rows.</summary>
+public class MachineRowsTests
+{
+    static readonly DateTimeOffset Noon = new(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
+    const long GB = 1L << 30;
+
+    [Fact]
+    public void A_waiting_item_says_the_schedulers_reason_and_its_bound_and_a_running_one_where_it_runs_and_the_panel_counts_both_and_names_the_reading()
+    {
+        var why = new Words(MachineWords.WaitsMemory, new Dictionary<string, string> { ["free"] = "2.0", ["need"] = "4.0" });
+        var bound = Noon.AddMinutes(20);
+        var items = new[]
+        {
+            new Listed(Ask.Session, "s1", "Add dark mode", "atlas", Noon.AddMinutes(-5), false, null, null),
+            new Listed(Ask.Session, "s2", "Bump the parser", "inkwell", Noon.AddMinutes(-1), true, why, bound),
+        };
+
+        var rows = MachineRows.Describe(items, new Reading(11 * GB, 5, 16, Noon), Noon).ToDictionary(r => r.Id);
+
+        var panel = rows["machine"];
+        Assert.Equal(("machine", RowState.Waiting, 1L, 1L), (panel.Kind, panel.State, panel.Figures!["running"], panel.Figures["waiting"]));
+        Assert.Equal(["machine/reading", "machine/session/s2", "machine/session/s1"], panel.Children);   // the reading, what waits, then what runs
+        var waiting = rows["machine/session/s2"];
+        Assert.Equal((Shape.Entry, RowState.Waiting, "Bump the parser", "session/s2", bound), (waiting.Shape, waiting.State, waiting.Title.Authored, waiting.Opens, waiting.Deadline));
+        Assert.Equal((MachineWords.WaitsMemory, bound), (waiting.WaitsOn!.Words!.Parts!["why"].Key, waiting.WaitsOn.Words.Times!["until"]));   // why it waits, and when it starts anyway
+        Assert.Equal((RowState.Working, null), (rows["machine/session/s1"].State, rows["machine/session/s1"].WaitsOn));
+        Assert.Equal(("11.0", "5.0", "16"), (rows["machine/reading"].Title.Words!.Args!["memory"], rows["machine/reading"].Title.Words!.Args!["idle"], rows["machine/reading"].Title.Words!.Args!["all"]));
+    }
+}
