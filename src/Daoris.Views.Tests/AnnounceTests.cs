@@ -94,9 +94,9 @@ public class AnnounceTests
         var said = service.Announce();
 
         var notice = Assert.Single(outside.Notices);
-        Assert.Equal(("Daoris needs you", "Waiting on you: May I merge the feed fix?", "session/x"), (notice.Headline, notice.Body, notice.Opens));
+        Assert.Equal(("Daoris needs you", "Needs you: May I merge the feed fix?", "session/x"), (notice.Headline, notice.Body, notice.Opens));
         Assert.DoesNotContain("q1", notice.Body);
-        Assert.Equal((1, "1 waiting on you"), outside.Counts[^1]);
+        Assert.Equal((1, "1 need you"), outside.Counts[^1]);
         Assert.Equal(["question/q1"], said.Waits.Select(w => w.Row));
 
         await Until(service, rows => rows.ContainsKey("preference/language"));
@@ -156,7 +156,7 @@ public class AnnounceTests
         Assert.Empty(Toasts(service));
         service.Viewing("studio");
         Assert.Empty(service.Announce().Waits);   // shown once: never a toast again
-        Assert.Equal((1, "1 waiting on you"), outside.Counts[^1]);   // the taskbar says the strip's one count: a shown wait is still waiting
+        Assert.Equal((1, "1 need you"), outside.Counts[^1]);   // the taskbar says the strip's one count: a shown wait is still waiting
     }
 
     [Fact]

@@ -56,7 +56,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             "abandoned" => Text.Of(DeliveryWords.WaitsAbandoned, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             "fault" => Text.Of(DeliveryWords.WaitsFault, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             _ when on.StartsWith("requirement:", StringComparison.Ordinal) =>
-                Text.Of(DeliveryWords.WaitsRequirement, new Dictionary<string, string> { ["name"] = on["requirement:".Length..] }),
+                new Text(DeliveryWords.Waiting(on["requirement:".Length..]), null),
             _ => Text.Of(DeliveryWords.WaitsCode),
         };
         IReadOnlyList<Act> acts = waiting.Step is Step.Prove or Step.Land ? [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)] : [];   // a candidate in hand: stopping sends it back to the session
@@ -141,7 +141,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             Text? detail = answerer.Length == 0 ? null : answerer == "holder" ? (open is null && reply is { } said ? new Text(new Words(DeliveryWords.EvidenceReview, null, new Dictionary<string, Words> { ["by"] = who(said.State.End!.By) }), null) : Text.Of(DeliveryWords.EvidenceHolder))
                 : answerer.StartsWith("check:", StringComparison.Ordinal) ? new Text(new Words(DeliveryWords.EvidenceCheck, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Job, "delivery") }), null)
                 : new Text(new Words(DeliveryWords.EvidenceAgent, null, new Dictionary<string, Words> { ["by"] = Kernel.Actors.Worded(ActorKind.Agent, answerer.StartsWith("role:", StringComparison.Ordinal) ? answerer["role:".Length..] : null, agent: agent((open?.State ?? reply!.State))) }), null);
-            var title = need.Review ? Text.Of(DeliveryWords.RequirementReview, new Dictionary<string, string> { ["name"] = name }) : Text.Written(name);
+            var title = need.Review ? new Text(DeliveryWords.Requirement(need), null) : Text.Written(name);
             return new Row($"{id}/{name}", RequirementKind, 0, title, detail, state, null, open is not null ? landing.OpenAt : reply?.At, open?.Deadline, open is not null && answerer.StartsWith("check:", StringComparison.Ordinal) ? Stops : [],
                 new Evidence(how, reply?.At ?? landing.CandidateAt, reply?.Tier), [], Shape.Requirement, id, Class: need.Review ? "review" : "check");
         }),

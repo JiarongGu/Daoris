@@ -6,8 +6,17 @@ namespace Daoris.Agents;
 public sealed record AccountView(AccountId Id, AgentId Agent, string? Label, int Number, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
     DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null, string? Provider = null, bool SignedIn = false, bool Machine = false)
 {
-    /// <summary>What names the account outside the window: its provider's id and number ("claude-code #1", "codex-acp #1"), never who it is signed in as and never the owner's label.</summary>
-    public string Tag => $"{Provider ?? Agent.Value} #{Number}";
+    /// <summary>What names the account in the window and outside it: its agent's display name and number ("Claude Code 1", "Codex 1"), never who it is signed in as and never the owner's label.</summary>
+    public string Tag => $"{AgentAdapter.For(new AgentId(Provider ?? Agent.Value))?.DisplayName ?? Provider ?? Agent.Value} {Number}";
+
+    /// <summary>The command form of the tag, which a console or an assistant may still type ("claude-code #1").</summary>
+    public string CommandTag => $"{Provider ?? Agent.Value} #{Number}";
+}
+
+/// <summary>A start with no account of its agent ready: the window says it in its own words (the agent's name is the one thing it needs), never by this message.</summary>
+public sealed class NoAccountReady(AgentId agent) : InvalidOperationException($"no account of {agent.Value} is ready to start")
+{
+    public AgentId Agent { get; } = agent;
 }
 
 /// <summary>The wait after a failed start or read: one minute, doubling to sixteen, for the account and the fleet alike.</summary>
@@ -108,8 +117,8 @@ public sealed class Accounts
             || Adapters.Select(x => x.MachineHome).OfType<string>().Any(m => Bare(m) is var own && (own.Equals(full, comparison) || own.StartsWith(full + Path.DirectorySeparatorChar, comparison)));
     }
 
-    /// <summary>The account by its id or by its tag ("claude-code #1"); null for none.</summary>
-    public AccountView? Find(string idOrTag) => List().FirstOrDefault(a => a.Id.Value == idOrTag || string.Equals(a.Tag, idOrTag, StringComparison.OrdinalIgnoreCase));
+    /// <summary>The account by its id, its tag ("Claude Code 1") or the command form of it ("claude-code #1"); null for none.</summary>
+    public AccountView? Find(string idOrTag) => List().FirstOrDefault(a => a.Id.Value == idOrTag || string.Equals(a.Tag, idOrTag, StringComparison.OrdinalIgnoreCase) || string.Equals(a.CommandTag, idOrTag, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Sets the label the owner gives an account; empty clears it, and the window then shows who it is signed in as.</summary>
     public void Rename(AccountId account, string? label) => Update(account, a => a with { Label = Cleaned(label) is { Length: > 0 } clean ? clean : null });

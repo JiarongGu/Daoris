@@ -216,7 +216,7 @@ public class AccountRowsTests : IDisposable
         Row Account(Dictionary<string, Row> shown, AccountId id) => shown[id.Value];
 
         var shown = await Whole(rows, 2);
-        Assert.All(new[] { own, before }, id => Assert.Equal((AccountWords.Title, null, "claude-code"), (Account(shown, id).Title.Words!.Key, Account(shown, id).Title.Authored, Account(shown, id).Title.Words!.Args!["agent"])));
+        Assert.All(new[] { own, before }, id => Assert.Equal((AccountWords.Title, null, "Claude Code "), (Account(shown, id).Title.Words!.Key, Account(shown, id).Title.Authored, Account(shown, id).Title.Words!.Args!["tag"][..12])));   // its tag, never its id
         Assert.Equal(("Owner", FullIdentity, null), (Said(shown, own, "name"), Said(shown, own, "identity"), Said(shown, before, "name")));   // the identity is the name; before sign-in the provider's is
         Assert.Contains("rename", Account(shown, before).Acts.Select(a => a.Verb));
 
@@ -671,7 +671,7 @@ public class AccountRowsTests : IDisposable
         {
             Assert.Equal(["en", "zh"], texts.Keys.Order());
             Assert.All(texts.Values, text => Assert.False(string.IsNullOrWhiteSpace(text), key));
-            Assert.Contains(texts["zh"], c => c >= 0x4e00 && c <= 0x9fff);
+            Assert.True(texts["zh"].Any(c => c >= 0x4e00 && c <= 0x9fff) || texts["zh"] == texts["en"], key);   // a name stands in both languages
         }
         var named = new[] { typeof(AccountWords), typeof(DeskWords) }.SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
             .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order();

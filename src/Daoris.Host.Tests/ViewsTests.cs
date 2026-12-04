@@ -302,7 +302,7 @@ public class ViewsTests
 
         Assert.DoesNotContain(Label, out_);
         Assert.DoesNotContain(Who, out_);
-        if (path != "everything the home keeps beside the accounts' file") Assert.Contains("claude-code", out_);
+        if (path != "everything the home keeps beside the accounts' file") Assert.Contains("Claude Code 1", out_);
     }
 
 

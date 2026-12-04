@@ -31,7 +31,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// and since when. The row goes with the answer.</summary>
     public static IReadOnlyList<Row> HolderRows(IReadOnlyList<QuestionState> questions) =>
         questions.Where(q => q.Answer is null && q.Held == "role" && q.Holder is not null).Select(q =>
-            new Row($"holder/{q.Id}", "holder", q.Version, Text.Written(q.Holder!.Role),
+            new Row($"holder/{q.Id}", "holder", q.Version, new Text(Wording.Role(q.Holder!.Role), null),
                 Text.Of(WorkWords.HolderOn, new Dictionary<string, string> { ["agent"] = q.Holder.Agent, ["account"] = q.Holder.Account }), RowState.Working, null, q.Since, q.Asked.Deadline, [],
                 new Evidence("read", q.Since, q.Holder.Model), [], Shape.Agent, q.Asked.Subject)).ToList();
 
@@ -153,12 +153,15 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var lapsed = kinded && a.Ended is not null && does is WorkWords.PermissionDetail or WorkWords.PermissionDetailBare or WorkWords.ConfigureDetail;   // an earlier grant ended: the detail begins by saying so
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is root's card.
             var talking = a is { Role: not null, ToRoot: false } && q.Held is not ("exit" or "vacant") && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == Question.Say);
+            // At an exit or a vacancy the detail ends naming what was tried: `{tried}` is that heading where a role was tried and nothing where none could run, so a card never ends on a colon.
+            Words WithTried(Words w) => q.Held is not ("exit" or "vacant") ? w : q.Tried.Count > 0 ? w with { Parts = new Dictionary<string, Words>(w.Parts ?? new Dictionary<string, Words>()) { ["tried"] = new Words(WorkWords.Tried + "head") } }
+                : w with { Args = new Dictionary<string, string>(w.Args ?? new Dictionary<string, string>()) { ["tried"] = "" } };
             Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
                 : q.Withdrawn ? Text.Of(WorkWords.WithdrawnDetail)
-                : decided is null && q.Held is "exit" or "vacant" ? new Text(new Words(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, null, null, held), null)
+                : decided is null && q.Held is "exit" or "vacant" ? new Text(WithTried(new Words(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, null, null, held)), null)
                 : a.Suggestion?.Beneath is { } stricter && granted.Count == 0 ? new Text(Beneath(stricter, asker), null)
-                : new Text(new Words(kinded ? does + (lapsed ? ".ended" : "") : WorkWords.QuestionDetail, decided is null && does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker,
-                    decided is not null ? held : lapsed ? new Dictionary<string, DateTimeOffset> { ["until"] = a.Ended!.Value } : null), null);
+                : new Text(WithTried(new Words(kinded ? does + (lapsed ? ".ended" : "") : WorkWords.QuestionDetail, decided is null && does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker,
+                    decided is not null ? held : lapsed ? new Dictionary<string, DateTimeOffset> { ["until"] = a.Ended!.Value } : null)), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
                 : q.Withdrawn ? RowState.Off : q.Held == "role" ? RowState.Waiting : RowState.NeedsYou;   // a vacant one stands on Home and the strip with whom it waits for and until when, as its exit will
             var open = q is { Answer: null, Withdrawn: false };
@@ -167,7 +170,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : Text.Of(WorkWords.WaitsRoot);
             var rows = new List<Row>();
             Row Well(string id, string kind, string text, Text caption) => new(id, kind, q.Version, Text.Written(text), caption, RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject);
-            if (open && q.Held is "exit" or "vacant")   // first under the detail, which ends naming them
+            if (open && q.Held is "exit" or "vacant")
                 rows.AddRange(q.Tried.Select((t, n) => new Row($"tried/{q.Id}/{n}", "tried", q.Version, new Text(new Words(WorkWords.Tried + t.Reason, null, Said(("role", Wording.Role(t.Role)), ("place", Wording.Place(t.Place)))), null), null,
                     RowState.Off, null, null, null, [], new Evidence("read", q.Since, null), [], Shape.Line, a.Subject)));
             // What Daoris put to the holder is folded aside, a row of its own that the card opens on a press; the card says what was asked and what came back.

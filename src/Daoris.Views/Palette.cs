@@ -53,7 +53,12 @@ public static class Palette
                 {
                     var id = $"command/act/{entry.Id}/{act.Verb}";
                     routes[id] = new Press(entry.Id, act.Verb, null, entry.Version);
-                    Add(id, entry.Title, Text.Of(act.Label.Key, act.Label.Args), RowState.Idle, [act], null, $"{words.Search(entry, lang)} {Say(Text.Of(act.Label.Key, act.Label.Args))} {act.Verb}");
+                    // The same act on several rows (a copy's folder, one for each repository) says which row it is on: the row that holds this one.
+                    var on = known.FirstOrDefault(r => r.Children.Contains(entry.Id))?.Title;
+                    var said = on is null ? Text.Of(act.Label.Key, act.Label.Args)
+                        : new Text(new Words("views.palette.act", on.Authored is { } named ? new Dictionary<string, string> { ["on"] = named } : null,
+                            new Dictionary<string, Words>(on.Words is { } onWords ? [new("on", onWords)] : []) { ["act"] = act.Label }), null);
+                    Add(id, entry.Title, said, RowState.Idle, [act], null, $"{words.Search(entry, lang)} {Say(said)} {act.Verb}");
                 }
             if (chosen.Finished.Count > 0)
             {

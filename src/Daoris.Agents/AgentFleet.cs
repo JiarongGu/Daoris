@@ -58,7 +58,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     {
         var (_, lives) = Validate(request);
         if (request.Account is null && lives is null && accounts.Choose(request.Agent, request.Model) is null)
-            throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
+            throw new NoAccountReady(request.Agent);
         return (o.Scheduler ?? throw new InvalidOperationException("the fleet has no scheduler to admit a session")).Queue(new Ask(Ask.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience) { Repo = seat.Repo });
     }
 
@@ -101,7 +101,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, Place? place, CancellationToken ct)
     {
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
-            ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");   // a pin was judged by Validate, a chosen account is its agent's and on
+            ?? throw new NoAccountReady(request.Agent);   // a pin was judged by Validate, a chosen account is its agent's and on
         var fact = accounts.Fact(account);
 
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
@@ -220,7 +220,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         : throw new InvalidOperationException($"{adapter.Id.Value} has no installed adapter: run `agent update {adapter.Id.Value}`"));
 
     // What names an account outside the window: its kind and number, never its label or who it is signed in as.
-    string TagOf(AccountFact fact) => $"{accounts.AdapterOf(fact).Id.Value} #{fact.Number}";
+    string TagOf(AccountFact fact) => $"{accounts.AdapterOf(fact).DisplayName} {fact.Number}";
 
     string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Tag ?? id.Value;
 

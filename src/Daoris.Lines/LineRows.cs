@@ -92,12 +92,13 @@ internal sealed class LineRows : IRowSource
         {
             { Tip: not null } => (RowState.Done, null, null),
             { UnchangedBy: not null } => (RowState.Done, null, null),
-            { Stopped: not null } => (RowState.Failed, null, null),
+            { Stopped: not null } => (who?.Invoke(state.StoppedBy).Key == "actor.root" ? RowState.Stopped : RowState.Failed, null, null),   // root stopped it, or Daoris gave up on it
             { RootAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
             _ when machine is { } held => (RowState.Waiting, new Text(held.Why, null), (DateTimeOffset?)held.Until),   // its next part waits for the machine, read live from its ask: why, and until when it may
             { Waits: Line.TransientWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
             { TransientAsk: "supervisor", Waits: "ended:Transient" } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransientSpent), null),
             { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) => (RowState.NeedsYou, new Text(new Words(LinesWords.WaitsEnded, null, new Dictionary<string, Words> { ["kind"] = LinesWords.Ended(w["ended:".Length..]) }), null), null),
+            { Waits: Line.PlaceWait, Failures: > 0, FailedAgent: { } agent } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetryAccount, Args(("agent", agent))), null),   // no account of the agent ready: its own words, not the exception's English
             { Waits: Line.PlaceWait, Failures: > 0 } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetry, Args(("why", state.FailedWhy ?? ""))), null),
             { Waits: Line.PlaceWait } when limit is not null =>
                 (RowState.Waiting, Text.Of(limit.At is null ? LinesWords.WaitsLimitUnknown : LinesWords.WaitsLimit, Args(("account", limit.Account))), limit.At),

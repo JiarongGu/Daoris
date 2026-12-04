@@ -54,7 +54,7 @@ static class AskPage
                 var key = Key(session);
                 var line = rows.FirstOrDefault(r => r.Kind == "line" && r.Subject == key);
                 var landing = rows.Where(r => r.Kind == "landing" && r.Subject == key).OrderByDescending(HomePlace.At).FirstOrDefault();
-                var over = session.State is RowState.Done or RowState.Off;
+                var over = session.State is RowState.Done or RowState.Off or RowState.Stopped;
                 var from = over || line is null ? session : line;   // a closed session drops the line's detail and evidence
                 var detail = over ? session.State == RowState.Off ? session.Detail : null : line?.Detail;
                 cards.AddRange(Put([Made($"session-card/{key}", "session-card", Shape.Session, session.Title, detail, from.State, over ? null : from.WaitsOn, from.Since, over ? null : from.Deadline, from.Evidence, landing is null ? [] : [landing.Id], key, line is null ? null : $"session/{key}")]));

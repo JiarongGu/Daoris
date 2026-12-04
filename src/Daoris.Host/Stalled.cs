@@ -12,11 +12,13 @@ sealed class StalledRows : IRowSource
 
     public StalledRows(Bus bus, IClock clock)
     {
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. bus.Stalled.Select(p => new Row($"stalled/{p.Subscriber}/{p.Subject}", "stalled", 0, Text.Written(p.Subject),
-            Text.Written(p.Why), RowState.Failed, Text.Of("host.waits.stalled", new Dictionary<string, string> { ["subscriber"] = p.Subscriber }), p.Since, null, [],
-            new Evidence("measured", p.Since, null), [], Subject: p.Subject))]);
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. bus.Stalled.Select(Describe)]);
         bus.StalledChanged += feed.Refresh;
     }
+
+    /// <summary>A subject stalled is a step Daoris tries again: the subscriber is a unit's name and the why an exception's English, so the title and the wait say it in words and the why stands in the detail alone.</summary>
+    internal static Row Describe(StalledSubject p) => new($"stalled/{p.Subscriber}/{p.Subject}", "stalled", 0, Text.Of("host.stalled"), Text.Written(p.Why), RowState.Failed, Text.Of("host.waits.stalled"), p.Since, null, [],
+        new Evidence("measured", p.Since, null), [], Subject: p.Subject);
 
     public string Kind => "stalled";
 

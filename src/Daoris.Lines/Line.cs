@@ -189,7 +189,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>Opening a part failed: the line waits to be placed with the reason, and its timer tries again after a backoff.</summary>
     void Failed(Exception e)
     {
-        Append(new MoveFailed(e.Message));
+        Append(new MoveFailed(e.Message, (e as NoAccountReady)?.Agent.Value));
         var state = State;
         if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
         if (state.FailedAt is { } failed) lines.Due(id, failed + Backoff(state.Failures));   // from the failure's own time, as the look reads it

@@ -45,7 +45,7 @@ public class HolderRowsTests
         };
         var rows = WorkRows.HolderRows(states);
         var row = Assert.Single(rows);
-        Assert.Equal(("holder", Shape.Agent, "line-1", "reviewer", RowState.Working), (row.Kind, row.Shape, row.Subject, row.Title.Authored, row.State));
+        Assert.Equal(("holder", Shape.Agent, "line-1", "role.named", RowState.Working), (row.Kind, row.Shape, row.Subject, row.Title.Words!.Key, row.State));
         Assert.Equal(("work.holder.on", "stub", "any"), (row.Detail!.Words!.Key, row.Detail.Words.Args!["agent"], row.Detail.Words.Args["account"]));
         Assert.Equal(t, row.Since);
     }
@@ -68,9 +68,9 @@ public class HolderRowsTests
         Words Who(string? id) => new("actor." + id);
         var some = WorkRows.QuestionRows([Exit(new Tried("reviewer", "m", "turn"), new Tried("supervisor", "m", "unset"))], Who, _ => false, _ => false);
         var none = WorkRows.QuestionRows([Exit()], Who, _ => false, _ => false);
-        Assert.Equal(["tried/q1/head", "tried/q1/0", "tried/q1/1"], some.Single(r => r.Kind == "question").Children.Where(c => c.StartsWith("tried/", StringComparison.Ordinal)));
-        Assert.Equal("work.tried.head", some.Single(r => r.Id == "tried/q1/head").Title.Words!.Key);
-        Assert.DoesNotContain(none, r => r.Id.StartsWith("tried/", StringComparison.Ordinal));   // a heading over nothing ends the card on a colon
+        Assert.Equal("work.tried.head", some.Single(r => r.Kind == "question").Detail!.Words!.Parts!["tried"].Key);
+        Assert.Equal(["tried/q1/0", "tried/q1/1"], some.Where(r => r.Kind == "tried").Select(r => r.Id));
+        Assert.Equal(("", null), (none.Single(r => r.Kind == "question").Detail!.Words!.Args!["tried"], none.Single(r => r.Kind == "question").Detail!.Words!.Parts));   // a heading over nothing ends the card on a colon
     }
 
     [Fact]

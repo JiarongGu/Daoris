@@ -35,10 +35,10 @@ public static class HomePlace
             var first = row.Subject?.Split('/')[0];
             return first is not null && lines.Any(l => l.Subject == first) ? first : null;
         }
-        var cards = all.Where(r => r.Shape == Shape.Card && r.State is RowState.NeedsYou or RowState.Done or RowState.Failed).ToList();
+        var cards = all.Where(r => r.Shape == Shape.Card && r.State is RowState.NeedsYou or RowState.Done or RowState.Failed or RowState.Stopped).ToList();
         var standingOn = cards.Where(c => c.State == RowState.NeedsYou).Select(LineOf).OfType<string>().ToHashSet();
         var entries = lines.Where(l => !(l.State == RowState.NeedsYou && l.Subject is { } s && standingOn.Contains(s))).Concat(cards).ToList();
-        bool Over(Row r) => r.State is RowState.Done or RowState.Failed;
+        bool Over(Row r) => r.State is RowState.Done or RowState.Failed or RowState.Stopped;
         IReadOnlyList<Row> Oldest(Func<Row, bool> where) => [.. entries.Where(where).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)];
         IReadOnlyList<Row> Newest(Func<Row, bool> where) => [.. entries.Where(where).OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal)];
         var opens = new Dictionary<string, string>();

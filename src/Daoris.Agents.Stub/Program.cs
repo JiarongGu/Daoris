@@ -272,7 +272,7 @@ static class Acp
             // from a helper (after a Task call, its id on the ask as Claude's adapter stamps it).
             var answers = text.Split('\n').Select(l => (Line: l, Helper: l.Contains("stub:helperask "))).Where(l => l.Helper || l.Line.Contains("stub:ask "))
                 .Select(l => (Cue: l.Line[(l.Line.IndexOf(l.Helper ? "stub:helperask " : "stub:ask ", StringComparison.Ordinal) + (l.Helper ? 15 : 9))..].TrimEnd('\r'), l.Helper))
-                .Select(l => { if (l.Helper) Call("task1", "in_progress", null, "Task"); return Ask(l.Cue, "execute", l.Cue[..Math.Max(0, l.Cue.IndexOf(' '))], JsonNode.Parse(l.Cue[(l.Cue.IndexOf(' ') + 1)..]), parent: l.Helper ? "task1" : null); }).ToList();
+                .Select(l => { if (l.Helper) Call("task1", "in_progress", null, "Task"); return Ask(l.Cue, "execute", l.Cue[..Math.Max(0, l.Cue.IndexOf(' '))], Raw(l.Cue[(l.Cue.IndexOf(' ') + 1)..]), parent: l.Helper ? "task1" : null); }).ToList();
             Update("agent_message_chunk", "asked: " + string.Join(" ", answers));
             return Stop("end_turn");
         }
@@ -400,6 +400,9 @@ static class Acp
             if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == id) return m["result"];
         throw new Exit(0);
     }
+
+    // The raw input of a `stub:ask` cue: JSON as written, else the words themselves as a string (`stub:ask Bash ls`), where a parse error once ended the part as fatal.
+    static JsonNode? Raw(string text) { try { return JsonNode.Parse(text); } catch (System.Text.Json.JsonException) { return JsonValue.Create(text); } }
 
     static string Ask(string title, string kind, string name, JsonNode? detail, bool served = false, string? parent = null)
     {

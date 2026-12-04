@@ -51,7 +51,7 @@ public sealed record PartOpened(int Part, string Agent, string Account, string A
 /// <summary>A hand-over to this agent is asked for and waits for the turn that runs to end; a part opening clears it.</summary>
 public sealed record Handing(string Agent) : LineFact;
 /// <summary>Opening the next part failed; the line waits to place it, and the look tries again after a backoff counted from this fact.</summary>
-public sealed record MoveFailed(string Why) : LineFact;
+public sealed record MoveFailed(string Why, string? NoAccountOf = null) : LineFact;   // NoAccountOf: the agent none of whose accounts was ready
 /// <summary>The tier that actually ran, as the agent acknowledged it.</summary>
 public sealed record PartTier(int Part, string? Ran) : LineFact;
 /// <summary>The mode the part's agent said it runs in after it opened, kept as <see cref="PartOpened"/> keeps the one it opened in.</summary>
@@ -157,7 +157,7 @@ internal sealed record LineState(
     int Tries, DateTimeOffset? RetryAt, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     int Faults = 0, DateTimeOffset? FaultAt = null, int Calls = 0,
     bool Redded = false, LandedFiles? Work = null, IReadOnlyList<Asked>? Says = null, bool Tidied = false,
-    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null)
+    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null, string? FailedAgent = null)
 {
     public bool Changed => Work is not null;
     Ask? Last(string kind) => Asks.LastOrDefault(a => a.Kind == kind);
@@ -209,7 +209,7 @@ internal sealed record LineState(
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, RetryAt = null, Asks = Closing(state.Asks, "place"),
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAgent = null, FailedAt = null, RetryAt = null, Asks = Closing(state.Asks, "place"),
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
                 Requested r => state with { Asks = [.. state.Asks, new Ask(r.Topic, r.Question, r.Until, Request: r.Request)] },
@@ -244,7 +244,7 @@ internal sealed record LineState(
                 PartEnded e => state with { Running = false, Asks = Closing(state.Asks, "grant"), Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asks = Closing(state.Asks, "stall"), Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any
                 Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.TransientWait },
-                MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
+                MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAgent = f.NoAccountOf, FailedAt = at },
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why.Length == 0 ? null : w.Why },   // none: a wait that passed
                 Handing h => state with { HandingTo = h.Agent },

@@ -20,6 +20,11 @@ const han = /\p{Script=Han}/u, latin = /[A-Za-z0-9]/;
 /// Whether Chinese typography spaces two neighbours: a Han character beside a Latin letter or a digit.
 const spaced = (a: string, b: string) => (han.test(a) && latin.test(b)) || (latin.test(a) && han.test(b));
 
+/// An agent as the window says it, from the one provider entry (its `agents.provider.` entry): its id never reaches a sentence. An agent with no entry stands as its id.
+function agentName(agent: string): string {
+  return (catalogue as Record<string, string | undefined>)[`agents.provider.${agent}`] ?? agent;
+}
+
 /// A catalogue key with its arguments: `{name}` in the sentence is replaced by the argument of that name.
 export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}, times: Record<string, string> = {}): string {
   const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
@@ -28,7 +33,7 @@ export function ui(key: Key, args: Record<string, string> = {}, parts: Record<st
   // written whole would space them ("在 inkwell 始终允许").
   const pieces = sentence.split(/(\{\w+\})/).map((piece, i) => {
     const name = piece.slice(1, -1);
-    return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts, parts[name].times) : times[name] ? instant(times[name]) : args[name] ?? piece;
+    return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts, parts[name].times) : times[name] ? instant(times[name]) : name === "agent" && args[name] ? agentName(args[name]) : args[name] ?? piece;
   });
   return lang === "zh-Hans" ? pieces.reduce((said, piece) => said + (said && piece && spaced(said.at(-1)!, piece[0]!) ? " " : "") + piece, "") : pieces.join("");
 }

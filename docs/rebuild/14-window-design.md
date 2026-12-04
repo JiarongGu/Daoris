@@ -21,8 +21,8 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 │ A  │ Sidebar       │ Bar: title · state · parts               │ Rail: tabs  │
 │ c  │ search/palette│──────────────────────────────────────────│ cards (env, │
 │ t  │               │ Reading column, 72ch / 720px, centred    │ agents,     │
-│ i  │ Waiting on you│   transcript or the place's sections     │ progress,   │
-│ v  │ Moving now    │                                          │ changes,    │
+│ i  │ Needs you    │   transcript or the place's sections     │ progress,   │
+│ v  │ Running       │                                          │ changes,    │
 │ i  │ Finished …    │──────────────────────────────────────────│ calls, ...) │
 │ ty │               │ Composer, docked, same column            │             │
 ├────┴───────────────┴──────────────────────────────────────────┴─────────────┤
@@ -48,13 +48,13 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   - **Narrow**: under 64rem the waits' words leave for their count; under 45rem the command centre is its glyph alone.
   - **What it takes over** (one way per job): the bar's rail toggle and its menu press (the drawer) move up into it, the side panel's
     wordmark leaves for the strip's mark, and what waits on root leaves the status bar and Home's activity: the strip's is the one
-    count in the window (a section states its own count only when it holds some, so *Waiting on you* on Home and in the side states none when nothing waits). The strip is mounted once above every place. Its toggles are pressed when their region is on show at the width the window has. Its words are rows of
+    count in the window (a section states its own count only when it holds some, so *Needs you* on Home and in the side states none when nothing waits). The strip is mounted once above every place. Its toggles are pressed when their region is on show at the width the window has. Its words are rows of
     `place/shell` (`shell/strip`: the count, the toggles the place offers); the page draws them, and keeps per window only
     whether a region is shown, as it keeps the rail's.
 - **Activity bar** (48px, the `sunken` ground): Home, Asks, Studio at the top; Settings at the foot. An icon with a tip and an
   accessible name; the current place has an accent rule. The places are rows the core sends (`place/shell`), so the page lists only
   the places there are.
-- **Sidebar** (300px, the `page` ground): each place's list. Home's is the conversations: the palette's field, then the sections the core sends (Waiting on you, Moving now, Finished since you left, Earlier), each item a
+- **Sidebar** (300px, the `page` ground): each place's list. Home's is the conversations: the palette's field, then the sections the core sends (Needs you, Running, Finished since you left, Earlier), each item a
   mark, a title, one line of where and what, a time. **Sessions is not an activity**: its list is Home's sidebar, the way the
   Claude app keeps conversations beside the conversation; a line's address stays `#session/<id>`.
 - **Main pane** (the `raised` ground): a bar (title, state mark with its word, the parts as chips), a scroll area with one
@@ -100,7 +100,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 
 | Place | Sidebar | Main pane |
 |---|---|---|
-| **Home** `#home` | conversations | A greeting line, then *Waiting on you* as decision cards, *Moving now* and *Finished since you left* as lines (a *Caught up* press moves the seen mark). The composer is docked: its picks are the repositories and *Daoris assistant*, so the first thing root can do is type. With nothing set up, the *Get started* section stands first (below). |
+| **Home** `#home` | conversations | A greeting line, then *Needs you* as decision cards, *Running* and *Finished since you left* as lines (a *Caught up* press moves the seen mark). The composer is docked: its picks are the repositories and *Daoris assistant*, so the first thing root can do is type. With nothing set up, the *Get started* section stands first (below). |
 | **Session** `#session/<id>` | conversations | The transcript (below), the composer where the line takes words. |
 | **Asks** `#asks`, `#ask/<id>` | the asks, newest first | One ask: root’s words, its requirements each with its evidence, a session row per repository with its session and line (a press opens the session), what waits on what. |
 | **Studio** `#studio` | Repositories as a link to its section, with the count the core states (later Roles, Connectors) | Accounts are Settings, Accounts (`#settings/accounts`): the provider list (one row per agent the window can add: name, what it is, installed with its version or not, *Install* until it is, then *Sign in*, *Use this machine's own sign-in* and *Update*; a filter box once it is longer than a screenful) and one line each that opens in place to its card (the provider's title; the name shown is the owner's rename, else who it is signed in as; state mark, limit and reset as the row words them, acts: sign in or sign in again, switch off or on, remove after its confirm on the card, rename; the cards stand signed in first, then not, then switched off, each newest first). Repositories: one line each (name, state, and *Open folder*, which the desktop answers; no row carries a machine path), *Add a repository* with the folder dialog; a repository's line opens its set-up (`#repository/<name>`, `16-setup.md`): its settings, the plan and what Apply did. Plugins: one line each (its id, version and what it declares, state mark and switch, whose on grants what the line root read declares, the CLI sign-in it uses among it; `15-bus.md`). What a plugin serves follows, its own settings among it: a form, its title as the plugin wrote it over the field, whose confidential field is masked (the browser's own eye shows it to root typing), starts empty and empties however the send ends (D390). *Ask the Daoris assistant* opens it in the rail. |
@@ -138,7 +138,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
   `you-soft`, `on-you`: what waits on root and nothing else; `fail` (crimson) for a failure alone; `ok` (green) for an
   outcome, never a large fill; `close` (Windows' red, both themes) for the close button under the pointer alone. No neutral state colour: waiting, idle, off and ended are told by the mark's shape in `ink-soft`.
 - **State is colour, glyph and word**: NeedsYou ◆ amber, Working ● accent (pulses three times on arriving, then still),
-  Waiting ◷ soft ink, Done ✓ green, Failed ▲ crimson, Idle ○, To do ○ and Off ⊘ faint ink.
+  Waiting ◷ soft ink, Done ✓ green, Failed ▲ crimson, Stopped ⊘ faint ink (a session you stopped; one Daoris gave up on is Failed), Idle ○, To do ○ and Off ⊘ faint ink.
 - **Type**: `font-ui` "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC";
   `font-mono` "Cascadia Mono", Consolas, "Sarasa Mono SC". Scale in rem: caption 12, small 13 (rows, menus, controls), body 14,
   **read 15 (new: the transcript's prose, leading 1.7)**, heading 16, display 20. Nothing under 12px. `:lang(zh)` resets each
@@ -291,7 +291,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 
 - **Asking.** Home's composer has focus when the window opens. Root picks a repository chip (labelled, and the last used stays picked),
   types, presses Enter. The press carries `{ repo, words }` on the composer row; a refusal is said under the box and the words
-  stay (with no account ready the refusal says so and links to Settings, Accounts). Accepted, the words clear and the pick stays, a new item arrives at the top of *Moving now* and the window goes to its session.
+  stay (with no account ready the refusal says so and links to Settings, Accounts). Accepted, the words clear and the pick stays, a new item arrives at the top of *Running* and the window goes to its session.
 - **Handing over.** A line's *Hand over* is a menu of the other agents with an account ready now, one item each (*To codex-acp*); none ready, no menu.
 - **Following a line.** A press on a sidebar item opens `#session/<id>` at its newest entry; while root is at the foot the
   transcript follows new rows, and once they scroll up it holds its place and a *Newest* press appears. Tool bursts stay
@@ -299,7 +299,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 - **Answering.** A decision card says what it is, what each answer does and where to look; each act is a button named for its
   verb, the first primary. One press answers. An act the row marks `Confirm` (irreversible) reads *Hold to …*: pointer or
   Space or Enter held for one second while the button fills; letting go early does nothing; no dialog follows. The card then
-  settles to *You answered: …* and leaves *Waiting on you* when the core removes it. A row that moved under the press is
+  settles to *You answered: …* and leaves *Needs you* when the core removes it. A row that moved under the press is
   refused with its words (`work.refused.version`) and the card redraws. A stale question withdraws itself with a line why.
 - **The Daoris assistant acting.** Root types *add the orchard-api folder and sign Codex in*. The assistant answers in the
   transcript and does both through its tools: the repository orchard-api is registered from the folder root named, and the Codex account's own sign-in starts and your browser

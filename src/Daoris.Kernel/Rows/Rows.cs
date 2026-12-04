@@ -28,8 +28,8 @@ public sealed record Text
     public static Text Written(string authored) => new(null, authored);
 }
 
-/// <summary>Todo is a step not yet done and not yet its turn; Idle an actor or a place with nothing to do.</summary>
-public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo }
+/// <summary>Stopped is a session root stopped (one Daoris gave up on is Failed); Todo is a step not yet done and not yet its turn; Idle an actor or a place with nothing to do.</summary>
+public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo, Stopped }
 
 /// <summary>A press the row offers; the page shows only these. `Needs` marks an act that cannot be taken without root's words in its payload (a hand-over names
 /// the agent, an account added from a composer names it and the account), which a press that carries none, the palette's, is refused. `Label` is the short word on the press and `Tip`, where there is one, the sentence that says what it does.

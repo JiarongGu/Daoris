@@ -30,7 +30,7 @@ what was done or with the writer's refusal. The six that change configuration ar
 | Tool | What it does |
 | --- | --- |
 | `add_repository` (name, full path of its root) | registers it, with `repo add`'s checks |
-| `add_account` (agent) | adds it, with `account add`'s checks; it has no name, and the assistant knows it by its provider and number (`claude-code #1`) |
+| `add_account` (agent) | adds it, with `account add`'s checks; it has no name, and the assistant knows it by its agent's name and number (`Claude Code 1`) |
 | `sign_in` (account) | starts its agent's sign-in; root finishes it in the agent's own page |
 | `set_setting` (repository, setting, value), `cast` (repository, role, agent) | change the repository's set-up draft only, as the window's *set* does; nothing is written until Apply |
 | `apply_setup` (repository) | applies the plan as it reads now, under that plan's own digest, as the window's Apply does |

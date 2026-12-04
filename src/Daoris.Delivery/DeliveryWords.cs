@@ -27,7 +27,13 @@ internal static class DeliveryWords
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
 
     /// <summary>A requirement in words: a review as a review by its name, a check as a check by its name.</summary>
-    public static Words Requirement(Need need) => Say(need.Review ? RequirementReview : RequirementCheck, ("name", need.Name));
+    public static Words Requirement(Need need) => Named(need.Review ? RequirementReview : RequirementCheck, need.Name);
+
+    /// <summary>What a landing waits for, by the requirement's name.</summary>
+    public static Words Waiting(string name) => Named(WaitsRequirement, name);
+
+    // The built-in reading is named by its role's word (the checker's), never by its id; a check a workspace named stands as written.
+    static Words Named(string key, string name) => name == "reader" ? Parted(key, ("name", Kernel.Wording.Role("reader"))) : Say(key, ("name", name));
 
     /// <summary>Words whose parts are words themselves, said in the reader's language in their place.</summary>
     public static Words Parted(string key, params (string Name, Words Part)[] parts) => new(key, null, parts.ToDictionary(p => p.Name, p => p.Part));

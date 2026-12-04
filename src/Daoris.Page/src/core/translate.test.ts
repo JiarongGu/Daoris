@@ -5,8 +5,8 @@ import { say, setLanguage } from "./translate.ts";
 
 test("a part of words is said in its place and an argument that looks like a place stays as it is", () => {
   const words = { key: "actor.holder" as const, args: { role: "{agent}", agent: "x" } };
-  assert.equal(say(words), "the {agent} holder (x)");
-  assert.equal(say({ key: "actor.agent" as const, args: { role: "builder" }, parts: { agent: { key: "actor.root" as const } } }), "the builder agent (root)");
+  assert.equal(say(words), "the {agent} (x)");
+  assert.equal(say({ key: "actor.agent" as const, args: { role: "builder" }, parts: { agent: { key: "actor.root" as const } } }), "the builder agent (you)");
   // An actor carries its role one level down, said in the reader's language too.
   assert.equal(say({ key: "lines.story.said" as const, parts: { by: { key: "actor.agent" as const, args: { agent: "x" }, parts: { role: { key: "role.builder" as const } } } } }), "Said by the builder agent (x)");
 });
@@ -18,10 +18,10 @@ test("in Chinese a value of Latin letters or digits beside a Han character is sp
   const detail = { key: "work.rule.detail" as const, args: { uses: "7" }, parts: { by: { key: "work.rule.seed" as const } } };
   setLanguage("zh-Hans");
   try {
-    assert.equal(say(rule), "“npm *”：构建者在 inkwell：直接放行");
-    assert.equal(say(detail), "由 Daoris 的初始规则设定 · 已使用 7 次，最近一次");
+    assert.equal(say(rule), "“npm *”：构建者在 inkwell：允许");
+    assert.equal(say(detail), "由 Daoris 开始时的规则设定 · 已使用 7 次，最近一次");
   } finally { setLanguage("en"); }
-  assert.equal(say(detail), "By Daoris’s starting rule · used 7 times, last");
+  assert.equal(say(detail), "By Daoris’s rule from the start · used 7 times, last");
 });
 
 test("a time argument of words is the reader's local time in the reader's language, never the instant's raw text", () => {

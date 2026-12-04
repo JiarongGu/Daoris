@@ -14,6 +14,7 @@ const marks: Record<RowState, { glyph: Glyph; tone: string; word: Key }> = {
   Done: { glyph: "done", tone: "done", word: "state.done" },
   Failed: { glyph: "failed", tone: "failed", word: "state.failed" },
   Off: { glyph: "off", tone: "off", word: "state.off" },
+  Stopped: { glyph: "off", tone: "off", word: "state.stopped" },
   Todo: { glyph: "idle", tone: "idle", word: "state.todo" },
 };
 

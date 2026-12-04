@@ -254,8 +254,8 @@ public class ViewServiceTests
         var tricky = new Words("actor.holder", new Dictionary<string, string> { ["role"] = "{agent}", ["agent"] = "x" });
         var part = new Words("actor.agent", null, new Dictionary<string, Words> { ["role"] = new("role.builder"), ["agent"] = new("actor.holder", new Dictionary<string, string> { ["agent"] = "x" }, new Dictionary<string, Words> { ["role"] = new("role.supervisor") }) });   // an actor, its role one level down
 
-        Assert.Equal("the {agent} holder (x)", lexicon.Say(Text.Of(tricky.Key, tricky.Args), "en"));
-        Assert.Equal("the builder agent (the supervisor holder (x))", lexicon.Say(new Text(part, null), "en"));
+        Assert.Equal("the {agent} (x)", lexicon.Say(Text.Of(tricky.Key, tricky.Args), "en"));
+        Assert.Equal("the builder agent (the supervisor (x))", lexicon.Say(new Text(part, null), "en"));
         Assert.Equal("构建者（担任主管的智能体（x））", lexicon.Say(new Text(part, null), "zh-Hans"));
     }
 }

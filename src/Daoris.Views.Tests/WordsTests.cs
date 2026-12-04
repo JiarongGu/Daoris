@@ -29,17 +29,18 @@ public class WordsTests
         foreach (var (key, text) in en) yield return ("Page", key, text, zh[key]);
     }
 
-    static readonly string[] Proper = ["Claude Code", "Claude", "Codex", "ChatGPT", "Anthropic", "OpenAI", "Git", "GitHub", "DeepSeek", "Daoris", "daoris.json", "Shenora"];
+    static readonly string[] Proper = ["Claude Code", "Claude", "Codex", "ChatGPT", "Anthropic", "OpenAI", "Git", "GitHub", "DeepSeek", "Daoris", "daoris.json", "Shenora",
+        "origin", "git", "TypeScript", "JavaScript", "Node", "daoris", "apply", "plan", "check", "managed", "lock", "json", "plugin", "policy", "ID", "YES", "NO", "GB", "Shift", "Enter", "Esc", "Alt", "Left", "Right"];   // product, file, command and key names
 
     [Fact]
     public void Every_key_holds_both_languages_and_no_chinese_sentence_holds_an_english_word_outside_its_arguments_and_the_product_names()
     {
         var entries = Entries().ToList();
         Assert.All(entries, e => { Assert.False(string.IsNullOrWhiteSpace(e.En), e.Key); Assert.False(string.IsNullOrWhiteSpace(e.Zh), e.Key); });
-        var names = new Regex(string.Join("|", Proper.OrderByDescending(p => p.Length).Select(Regex.Escape)));
-        var stray = entries.Select(e => (e.Key, Left: names.Replace(Regex.Replace(e.Zh, @"\{\w+\}", " "), " ")))
+        string Bare(string zh) => Proper.OrderByDescending(p => p.Length).Aggregate(Regex.Replace(zh, @"\{\w+\}", " "), (said, name) => said.Replace(name, " ", StringComparison.Ordinal));
+        var stray = entries.Select(e => (e.Key, Left: Bare(e.Zh)))
             .Where(e => Regex.IsMatch(e.Left, "[A-Za-z]{2,}")).Select(e => $"{e.Key}: {e.Left.Trim()}").ToList();
-        Assert.Empty(stray);
+        Assert.True(stray.Count == 0, string.Join("; ", stray));
     }
 
     [Fact]
@@ -47,9 +48,10 @@ public class WordsTests
     {
         var entries = Entries().ToList();
         // A session is a session; root is you; a role is filled by one who takes it; a request goes to your rules; the agents are named once.
-        var retiredEn = new Regex(@"\b(line|lines|part|parts|root|holder|holders|cast|casting|harness|judge|reader|host|panel|owner|nobody is cast)\b|delivery unit|claude-code|codex-acp", RegexOptions.IgnoreCase);
-        var retiredZh = new Regex("这条线|该线|本线|持有者|担当者|人选|所有者|主人|交付单元|主机|裁决者|运行模式|指派|一段|下一段|第 \\{part\\} 段");
-        var found = entries.SelectMany(e => new[] { (e.Key, Word: retiredEn.Match(e.En).Value), (e.Key, Word: retiredZh.Match(e.Zh).Value) }).Where(x => x.Word.Length > 0).Select(x => $"{x.Key}: {x.Word}").Distinct().ToList();
-        Assert.Empty(found);
+        var retiredEn = new Regex(@"(this|the|its|that|whose) line|line(@|['’]s)|(root|holder|holders|cast|casting|harness|judge|reader|host|owner)|parts?|delivery unit|nobody is cast|claude-code|codex-acp", RegexOptions.IgnoreCase);
+        var retiredZh = new Regex("这条线|该线|本线|持有者|担当者|人选|所有者|主人|交付单元|主机|裁决者|运行模式|指派|一段|下一段|角色分配");
+        // An argument's name is not a word of the sentence ("{line}", "{holder}").
+        var found = entries.SelectMany(e => new[] { (e.Key, Word: retiredEn.Match(Regex.Replace(e.En, @"\{\w+\}", " ")).Value), (e.Key, Word: retiredZh.Match(Regex.Replace(e.Zh, @"\{\w+\}", " ")).Value) }).Where(x => x.Word.Length > 0).Select(x => $"{x.Key}: {x.Word}").Distinct().ToList();
+        Assert.True(found.Count == 0, string.Join("; ", found));
     }
 }

@@ -24,7 +24,7 @@
   "plugins.refused.route-name": { "en": "{route} does not name a plugin and its route", "zh": "{route} 没有写明插件及其路由" },
   "plugins.refused.route": { "en": "{plugin} declares no route {route}", "zh": "{plugin} 没有声明路由 {route}" },
   "plugins.refused.unreadable": { "en": "Its plugin.json does not read as an object", "zh": "它的 plugin.json 无法读取为对象" },
-  "plugins.refused.part": { "en": "Its plugin.json has a part this build does not read: {part}", "zh": "它的 plugin.json 含有此版本无法读取的部分：{part}" },
+  "plugins.refused.part": { "en": "Its plugin.json has a section this build does not read: {part}", "zh": "它的 plugin.json 含有此版本无法读取的部分：{part}" },
   "plugins.refused.reserved": { "en": "Its id {plugin} is reserved for the plugins unit's own folder", "zh": "其 ID {plugin} 已保留给插件单元自己的文件夹" },
   "plugins.refused.wire": { "en": "It speaks wire {wire}; this build speaks wire {spoken}", "zh": "它使用协议版本 {wire}；此版本使用 {spoken}" },
   "plugins.refused.section": { "en": "Its {section} is not a list", "zh": "它的 {section} 不是列表" },

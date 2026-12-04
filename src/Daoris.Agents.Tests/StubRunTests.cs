@@ -215,7 +215,7 @@ public class StubRunTests : IDisposable
         h.Accounts.Switch(account, false);
         await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.StartAsync(h.Request("x", account: account), CancellationToken.None));
         h.Accounts.Switch(account, false);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.StartAsync(h.Request("x"), CancellationToken.None));
+        await Assert.ThrowsAsync<NoAccountReady>(() => h.Fleet.StartAsync(h.Request("x"), CancellationToken.None));
         Assert.Contains(h.Fleet.Known, a => a.Id == TestAgents.Stub && a.Models.Contains("stub-large"));
     }
 
