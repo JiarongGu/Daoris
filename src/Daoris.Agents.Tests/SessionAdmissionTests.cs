@@ -11,7 +11,7 @@ public class SessionAdmissionTests
     static StartRequest Asked(StartRequest request, string session = "s1", string role = "builder") =>
         request with { For = new Seating(session, "repo", role, TimeSpan.FromMinutes(30), WaitsForMaker: true) };
 
-    static Ask Check() => new(Ask.Check, "c", "check", TimeSpan.FromMinutes(15)) { Repo = "repo" };
+    static Ask Check() => new(Ask.Session, "held", "held", TimeSpan.FromMinutes(15)) { Repo = "repo" };   // a session held: what a session is judged against
 
     [Fact]
     public async Task A_session_waits_while_the_machine_has_no_room_and_starts_when_what_held_it_is_given_back()

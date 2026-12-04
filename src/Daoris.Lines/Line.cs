@@ -195,6 +195,37 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
 
+    /// <summary>What a stop, a hand-over or a finish ends: the start that waits for the scheduler (the machine's room, a maker's reset).</summary>
+    CancellationTokenSource? admitting;
+    int looks;
+    /// <summary>How many looks have run: a burst of account changes is one more, not one each.</summary>
+    internal int Looked;
+
+    /// <summary>Waits for the scheduler's place for a start outside the gate (the caller holds it, and gets it back): a stop, a hand-over, a word or the landing's watch is heard meanwhile.
+    /// A place whose line was stopped or ended while it waited is given back, and the start is cancelled.</summary>
+    async Task<Place?> AdmitAsync(StartRequest request, CancellationToken ct)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        admitting = wait;
+        Place? place = null;
+        gate.Release();
+        try { place = await Options.Agents.AdmitAsync(request, wait.Token); }
+        finally
+        {
+            await gate.WaitAsync(CancellationToken.None);
+            admitting = null;
+        }
+        if (place is not null && (wait.IsCancellationRequested || State is { Over: true } or { Stopped: not null }))
+        {
+            await place.DisposeAsync();
+            throw new OperationCanceledException(wait.Token);
+        }
+        return place;
+    }
+
+    internal void CancelAdmission() => admitting?.Cancel();
+    internal bool Admitting => admitting is not null;
+
     /// <summary>Opens the next part, on the part before it agent unless one is named; the one before has ended (its fact written) by now.</summary>
     async Task OpenPartAsync(string why, string prompt, string? resume, AccountId? account, CancellationToken ct, AgentId? agent = null, long root = 0)
     {
@@ -209,9 +240,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, new ActorScope(CastRoles.Builder, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);
-        var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
+        var request = new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
-            Modes.Of(cast?.Mode), CommitIdentity.In(copy.Path), new Seating(id, state.Started.Repo, CastRoles.Builder, Options.Turn())), ct);   // a commit in its own shell is by the repository, as its commit tool's is
+            Modes.Of(cast?.Mode), CommitIdentity.In(copy.Path), new Seating(id, state.Started.Repo, CastRoles.Builder, Options.Turn(), WaitsForMaker: true));   // a commit in its own shell is by the repository, as its commit tool's is
+        var started = await Options.Agents.StartAsync(request with { Admitted = await AdmitAsync(request, ct) }, ct);
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields.Select(f => f.Name)))) }.Sent(prompt, root);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,
@@ -395,6 +427,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     public async Task FinishAsync(Actor by, CancellationToken ct)
     {
         Require(by, Acts.Close);
+        CancelAdmission();
         Part? ending = null;
         var unchanged = false;
         await WithGate(async () =>
@@ -511,7 +544,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var state = State;
         var last = state.Parts[^1];
         var resume = last.Conversation.Length > 0 ? last.Conversation : null;
-        try { await TellAsync((text, root) => OpenPartAsync("now", text, resume, new AccountId(last.AccountId), Life, new AgentId(last.Agent), root), resume is null ? BriefedPrompt(state) : null); }
+        try { await TellAsync((text, root) => OpenPartAsync("now", text, resume, resume is null ? Options.Accounts.PickedFor(Session) : null, Life, new AgentId(last.Agent), root), resume is null ? BriefedPrompt(state) : null); }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
@@ -613,7 +646,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             var account = new AccountId(end.AccountId);
             var agent = new AgentId(end.Agent);
             if (end.Conversation.Length > 0) await TellAsync((text, root) => OpenPartAsync("transient", text, end.Conversation, account, Life, agent, root), told);
-            else await TellAsync((text, root) => OpenPartAsync("transient", text, null, account, Life, agent, root), BriefedPrompt(state) + "\n\n" + told);   // no session was ever opened: briefed, as a fresh part is
+            else await TellAsync((text, root) => OpenPartAsync("transient", text, null, Options.Accounts.PickedFor(Session), Life, agent, root), BriefedPrompt(state) + "\n\n" + told);   // no session was ever opened: briefed, as a fresh part is
         }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     });
@@ -669,6 +702,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// holding `operate`, the act the pick is.</summary>
     public Task HandOverAsync(AgentId agent, Actor by, CancellationToken ct) => WithGate(async () =>
     {
+        CancelAdmission();
         var state = State;
         if (state.Tip is not null) throw Refused("closed", "the session is closed");
         if (state.Stopped is not null) throw Refused("stopped", "the line is stopped");
@@ -866,6 +900,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     public async Task StopAsync(string reason, CancellationToken ct, Actor by, Daoris.Kernel.Rows.Words? said = null)
     {
         Part? part;
+        CancelAdmission();
         await gate.WaitAsync(ct);
         try
         {
@@ -945,7 +980,27 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     }
 
     /// <summary>The look: finishes what a failure left undone.</summary>
-    public Task LookAsync(CancellationToken ct) => Guarded(async () =>
+    public Task LookAsync(CancellationToken ct)
+    {
+        while (true)   // one look runs and one more is asked for: a burst of account changes is not a look each
+        {
+            var was = Volatile.Read(ref looks);
+            if (was == 0 && Interlocked.CompareExchange(ref looks, 1, 0) == 0) return LooksAsync(ct);
+            if (was != 0 && Interlocked.CompareExchange(ref looks, 2, was) == was) return Task.CompletedTask;
+        }
+    }
+
+    async Task LooksAsync(CancellationToken ct)
+    {
+        do
+        {
+            Volatile.Write(ref looks, 1);
+            Interlocked.Increment(ref Looked);
+            await LookOnceAsync(ct);
+        } while (Interlocked.CompareExchange(ref looks, 0, 1) == 2);
+    }
+
+    Task LookOnceAsync(CancellationToken ct) => Guarded(async () =>
     {
         var state = State;
         if (state is { Over: false, Landing: null } && !Options.Work.Open().Any(o => o.Session == Session)) return;   // its session exited: nothing is opened for it

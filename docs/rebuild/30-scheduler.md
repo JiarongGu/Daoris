@@ -232,8 +232,18 @@ Landing (b) is built as section 6 says; where it departs:
 - **The door.** `AgentFleet.StartAsync` asks with `StartRequest.For` (`Seating`: session, repository, role, patience; null for the assistant, which is never asked). A builder's part asks as
   `session` of its repository with the turn minutes as its patience (`Line.OpenPartAsync`); readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`), their deadline their patience, so a
   wait past it is the inquiry's own "did not start in time". `AgentFleetOptions.Scheduler` is null in a fleet nobody gave one (a test's), and then every start is at once.
-- **The place is held until the run ends** (`RunCore.End`), and given back where the open fails. Only an end `Done` teaches (the owner's finish after a turn); a cancel or a failure teaches nothing.
-  Fairness counts held sessions with held checks, so a repository with open sessions goes after one with none.
+- **The place is held until the run ends** (`RunCore.End`: a cancel, a finish or a failure, a `finally` of each), and given back where the open fails. A session teaches its memory at a cancel or a finish
+  (its normal end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. An idle process that exits is seen at the next say or cancel, not at once (not built).
+  Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held, so a builder held for its line's life neither disables rule 3 for a landing's check nor
+  puts a repository's idle builders ahead of its checks. A cost key names the role and the agent (`repo|session|role/agent`).
+- **Admission waits outside the line's gate.** `IAgents.AdmitAsync` gives the place before the start (`StartRequest.Admitted`); the line releases its gate for the wait and takes it back, and a stop, a hand-over
+  or a finish cancels the wait. A start is refused for what it will be refused for (an unknown agent, a model, a resume under another account, an account off) before it waits. Looks of one line coalesce
+  (one runs, one more is asked for); that is not covered by a test.
+- **Readers and holders:** their patience is their own span (past it, admitted squeezed), their run's deadline starts at the grant, and where none of their agent's accounts is open they are refused at once.
+  A holder's key is its repository; a reader's session key is `landing:role`. The reader's and the holder's wait is not yet drawn on their requirement and question rows (not built).
+- **The maker rule applies to a pick and to no pin of Lines' own:** a resume goes on in its conversation's account and never waits for a maker. A transient or reopened briefed part pins only the owner's pick;
+  a part briefed again after a refused resume still pins its last account (its documented "same account"), which then waits for that account's reset.
+- **The makers' port reads a snapshot** (`MakerLimits`, taken again at each change of an account, `Moved` raised only where a limit state moved); a failed read says no limit is known.
 - **The session prior is an estimate, not a measure: 1 GB and 1 processor.** A real agent's weight needs a signed-in account and spends the owner's model usage, which a worktree has not and a test
   must not; the stub agent is not an agent's weight. The key learns its own cost at its first run that ends `Done`, and the prior is read until then.
 - **The makers' port is `IMakers.LimitedUntil(maker, account)`**, `MakerLimits` over `Accounts.Of` in Agents, wired by the host, and the host looks again at each `Accounts.Changed`. It says

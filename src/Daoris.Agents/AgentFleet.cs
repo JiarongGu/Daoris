@@ -54,7 +54,33 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     public void Dispose() => life.Cancel();
 
+    /// <summary>Waits for the scheduler's place for a session (the machine's room, and the maker's limit where the seat says to wait for it), outside whatever the caller holds; null where the start is not asked about.
+    /// What a start will be refused for is refused first. The place is held until the process ends, and the start that is given it gives it back where it fails.</summary>
+    public async Task<Place?> AdmitAsync(StartRequest request, CancellationToken ct)
+    {
+        if (request.For is not { } seat || o.Scheduler is not { } scheduler) return null;
+        var (_, lives) = Validate(request);
+        if (!seat.WaitsForMaker && request.Account is null && lives is null && accounts.Choose(request.Agent, request.Model) is null)
+            throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");   // a reader or a holder does not wait for a reset: the vacancy or root is asked at once
+        var ask = new Ask(Ask.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience)
+        {
+            Repo = seat.Repo, Maker = seat.WaitsForMaker && lives is null ? request.Agent.Value : null, Account = request.Account?.Value,   // a conversation can go on in its own account only: nothing better to wait for
+        };
+        var place = await scheduler.TakeAsync(ask, ct);
+        if (place.Squeezed) o.Log($"a {seat.Role} session of {seat.Repo} started on a busy machine after waiting {place.Waited.TotalSeconds:0} s");
+        return place;
+    }
+
     public async Task<Run> StartAsync(StartRequest request, CancellationToken ct)
+    {
+        var (adapter, lives) = Validate(request);
+        var place = request.Admitted ?? await AdmitAsync(request, ct);
+        try { return await OpenAsync(request, adapter, lives, place, ct); }
+        catch { if (place is not null) await place.DisposeAsync(); throw; }
+    }
+
+    // What a start is refused for whatever the machine reads: an unknown agent, a model or mode not offered, a resume under another account, an account of another agent or one off.
+    (AgentAdapter Adapter, AccountId? Lives) Validate(StartRequest request)
     {
         var adapter = accounts.Adapter(request.Agent) ?? throw new ArgumentException($"unknown agent '{request.Agent.Value}'; known: {Names()}", nameof(request));
         if (request.Model is { } model && adapter.Models.Count > 0 && !adapter.Models.Contains(model, StringComparer.OrdinalIgnoreCase))
@@ -62,24 +88,26 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (request.Mode != RunMode.Own && ModeId(adapter, request.Mode) is null)
             throw new ArgumentException($"{request.Agent.Value} has no {request.Mode switch { RunMode.Read => "read-only", RunMode.Full => "no-ask", _ => "ask" }} mode, so it cannot be started in one", nameof(request));
         var lives = request.ResumeConversation is { } resume ? accounts.OwnerOf(resume) : null;
-        if (request.For is not { } seat || o.Scheduler is not { } scheduler) return await OpenAsync(request, adapter, lives, null, ct);
-        var ask = new Ask(Ask.Session, seat.Session, seat.Role, seat.Patience) { Repo = seat.Repo, Maker = request.Agent.Value, Account = (request.Account ?? lives)?.Value };
-        var place = await scheduler.TakeAsync(ask, ct);   // waits for the machine's room and its maker's limit; held until the process ends (the run's end gives it back)
-        if (place.Squeezed) o.Log($"a {seat.Role} session of {seat.Repo} started on a busy machine after waiting {place.Waited.TotalSeconds:0} s");
-        try { return await OpenAsync(request, adapter, lives, place, ct); }
-        catch { await place.DisposeAsync(); throw; }
+        if ((request.Account ?? lives) is { } pin) Pinned(request, adapter, lives, pin);
+        return (adapter, lives);
     }
 
-    async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, Place? place, CancellationToken ct)
+    void Pinned(StartRequest request, AgentAdapter adapter, AccountId? lives, AccountId account)
     {
-        var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
-            ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
         if (lives is not null && lives != account)
             throw new ArgumentException($"conversation '{request.ResumeConversation}' lives in the home of account '{NameOf(lives)}', not '{NameOf(account)}'; "
                 + "a conversation lives in its account's home and is resumed under that account only", nameof(request));
         var fact = accounts.Fact(account);
         if (fact.Agent != adapter.AccountKey) throw new ArgumentException($"account '{fact.Name}' belongs to {fact.Agent}, not {request.Agent.Value}", nameof(request));
         if (!fact.On) throw new InvalidOperationException($"account '{fact.Name}' is switched off");
+    }
+
+    async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, Place? place, CancellationToken ct)
+    {
+        var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
+            ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
+        Pinned(request, adapter, lives, account);
+        var fact = accounts.Fact(account);
 
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
         var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token), place);
@@ -108,15 +136,15 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             {
                 core.Close();
                 door.Interrupt();
-                await door.ReapAsync();
-                core.End(EndKind.Cancelled, null);
+                try { await door.ReapAsync(); }
+                finally { core.End(EndKind.Cancelled, null); }   // the place goes back whatever the reaping did
             },
             async () =>
             {
                 await core.Settled;
                 core.Close();
-                await door.ReapAsync();
-                core.End(EndKind.Done, null);
+                try { await door.ReapAsync(); }
+                finally { core.End(EndKind.Done, null); }
             }, door.Mode);
     }
 

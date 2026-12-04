@@ -301,5 +301,5 @@ them. From this change the old tree no longer builds and is not checked. The cen
 `StartRequest.For` (`Seating`: session, repository, role, patience) is what `AgentFleet.StartAsync` asks the scheduler with, kind `session`, before it opens the agent; a start with none (the
 assistant's turn) is never asked and never waits. `AgentFleetOptions.Scheduler` is the host's. The ask names the agent and the account it is pinned to (a resume's, or the caller's): while every
 account that could run it is at its limit (`MakerLimits`, the makers' port, over `Accounts.Of`) the start waits until the first is believed open (the limit's reset); then `Choose` picks. The place is held
-until the process ends (`RunCore.End`) and is given back where the open fails; what the process took is learned only from a run that ended `Done`. Readers and holders ask through `InquiryAsk`
+until the run ends (`RunCore.End`: a cancel, a finish or a failure; an idle process that exits is seen at the next say or cancel) and is given back where the open fails; a session teaches its memory at a cancel or a finish, never at a failure, its processors staying at the prior. Readers and holders ask through `InquiryAsk`
 (`Session`, `Repo`, `Role`), their patience their deadline.

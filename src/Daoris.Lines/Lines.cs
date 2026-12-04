@@ -216,7 +216,7 @@ public sealed class Lines : IDisposable
         lock (sync) return [.. lines.Values];
     }
 
-    Line Find(SessionId line)
+    internal Line Find(SessionId line)
     {
         lock (sync) return lines.TryGetValue(line.Value, out var found) ? found : throw new ArgumentException($"no line {line.Value}", nameof(line));
     }

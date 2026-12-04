@@ -15,21 +15,24 @@ public class SessionActsTests
     static LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)Begun)));
 
     [Fact]
-    public async Task A_stop_on_a_line_whose_start_waits_for_admission_returns_at_once_and_many_account_changes_queue_one_look()
+    public async Task A_stop_on_a_line_whose_start_waits_for_admission_returns_at_once_and_ends_the_wait()
     {
         using var world = new World();
-        world.Flaky.Hold = true;   // the start waits for its maker, as it would until a weekly reset
-        var session = await world.Session("Held", "stub:wait");
-        var start = world.Lines.StartAsync(session, World.Id, Bound);
-        var line = world.Lines.Find(session);
-        var token = new CancellationTokenSource(TimeSpan.FromSeconds(20)).Token;
-        var looks = Enumerable.Range(0, 20).Select(_ => line.LookAsync(token)).ToList();
-        Assert.True(line.Looked <= 2);   // one look runs (it waits inside the start); the rest are one more, not twenty
+        var token = new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token;
+        var line = await world.Start("Held", "stub:wait");
+        var row = $"line/{line.Value}";
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press(row, "stop-turn", null), token)).Refusal);   // the turn is stopped: the next word reopens the conversation
+        world.Flaky.Hold = true;   // and that start waits for its maker, as it would until a weekly reset
+        var said = world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, token);
+        var found = world.Lines.Find(line);
+        while (!found.Admitting) { token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the word's reopening waits for its maker
+        var looks = Enumerable.Range(0, 20).Select(_ => found.LookAsync(token)).ToList();
 
-        await world.Lines.StopAsync(session, "stopped by root", world.Actors.Root, token);   // the gate is not held by the wait
-        Assert.NotNull(world.Facts(session).OfType<Stopped>().SingleOrDefault());
-        await Task.WhenAll(looks).WaitAsync(token);
+        await world.Lines.StopAsync(line, "stopped by root", world.Actors.Root, token);   // the gate is not held by the wait
+        Assert.NotNull(world.Facts(line).OfType<Stopped>().SingleOrDefault());
         world.Flaky.Hold = false;
+        await Task.WhenAll(looks).WaitAsync(token);
+        await Task.WhenAny(said);
     }
 
     [Fact]

@@ -20,13 +20,15 @@ public static class Inquiries
     public static async Task<InquiryAnswer> AskAsync(IAgents agents, Inquiry inquiry, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(inquiry.Deadline);
 
         Run reading;
         try
         {
-            reading = await agents.StartAsync(new StartRequest(inquiry.Agent, inquiry.Account, inquiry.WorkingDirectory, inquiry.Prompt, inquiry.Model, inquiry.Effort, null, [],
-                (_, _) => Task.FromResult(PermissionVerdict.Deny("an inquiry reads and changes nothing")), RunMode.Read, For: inquiry.For), deadline.Token);
+            var asked = new StartRequest(inquiry.Agent, inquiry.Account, inquiry.WorkingDirectory, inquiry.Prompt, inquiry.Model, inquiry.Effort, null, [],
+                (_, _) => Task.FromResult(PermissionVerdict.Deny("an inquiry reads and changes nothing")), RunMode.Read, For: inquiry.For);
+            asked = asked with { Admitted = await agents.AdmitAsync(asked, ct) };   // its wait is its own span (its patience); the run's deadline starts at the grant
+            deadline.CancelAfter(inquiry.Deadline);
+            reading = await agents.StartAsync(asked, deadline.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new InquiryAnswer(Outcome.TimedOut, "", null, "the agent did not start in time"); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return new InquiryAnswer(Outcome.Refused, "", null, e.Message); }

@@ -19,7 +19,7 @@ public interface IMakers
 /// <summary>What a work takes of the machine: memory in bytes, processors in use, and the disk a copy takes.</summary>
 public sealed record Cost(long Memory, double Processors, long Disk = 0);
 
-/// <summary>A piece of work asking to start (docs/rebuild/30-scheduler.md). A check or a copy is judged on what the machine reads against its cost; a key
+/// <summary>A piece of work asking to start (docs/rebuild/30-scheduler.md). A check, a copy or a session is judged on what the machine reads against its cost (a session also on its maker's limit); a key
 /// (<see cref="Key"/>) is one holder at a time, first asked first served, and is measured by nothing. <paramref name="Patience"/> is the ask's own span, counted
 /// from <see cref="Since"/> (the first asking of its owner, kept across a restart; the ask's own time where none): past it a memory or processor wait is admitted
 /// squeezed and a disk wait is refused. The holder is the session the work is for, which fairness counts.</summary>
@@ -76,7 +76,7 @@ public sealed class Place : IAsyncDisposable
     public void Spent(Cost used) => Item.Used = () => used;
 
     /// <summary>The work ended on its own: what it took is learned when the place is given back.</summary>
-    public void Teach() => Item.Teach = true;
+    public void Teach(bool memoryOnly = false) => (Item.Teach, Item.MemoryOnly) = (true, memoryOnly);
 
     public ValueTask DisposeAsync()
     {
@@ -116,7 +116,8 @@ public sealed class Scheduler : IDisposable
         public Cost Cost = new(0, 0);
         public DateTimeOffset GrantedAt;
         public Func<Cost?>? Used;
-        public bool Teach;
+        public bool Teach, MemoryOnly;
+        public bool Sessional => Ask.Kind == Daoris.Kernel.Ask.Session;
         public bool Exclusive => Ask.Kind == Daoris.Kernel.Ask.Exclusive;
         public DateTimeOffset? Until;
         public bool Measured => Ask.Kind is Daoris.Kernel.Ask.Check or Daoris.Kernel.Ask.Session;
@@ -223,12 +224,12 @@ public sealed class Scheduler : IDisposable
         }
     }
 
-    /// <summary>The keys first, each key's first asked; then the checks and copies: the repository holding least, then the session holding least, then the oldest.</summary>
+    /// <summary>The keys first, each key's first asked; then the checks, copies and sessions: the repository holding least of its own family (sessions count sessions, checks checks), then the session holding least, then the oldest.</summary>
     IEnumerable<Item> Order() =>
         waiting.Where(w => w.Exclusive).OrderBy(w => w.Since).ThenBy(w => w.Seq)
             .Concat(waiting.Where(w => !w.Exclusive)
-                .OrderBy(w => held.Count(h => h.Measured && h.Ask.Repo == w.Ask.Repo))
-                .ThenBy(w => held.Count(h => h.Measured && h.Ask.Holder == w.Ask.Holder))
+                .OrderBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Ask.Repo == w.Ask.Repo))
+                .ThenBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Ask.Holder == w.Ask.Holder))
                 .ThenBy(w => w.Since).ThenBy(w => w.Seq))
             .ToList();
 
@@ -255,7 +256,7 @@ public sealed class Scheduler : IDisposable
         }
         var (why, factor) = Short(cost, reading, now);
         if (why is null) return (Verdict.Admit, null, 1);
-        if (!held.Any(h => h.Measured)) return (Verdict.Admit, null, factor);   // nothing of Daoris's own is held: whatever the reading
+        if (!held.Any(h => h.Measured && h.Sessional == w.Sessional)) return (Verdict.Admit, null, factor);   // nothing of its own family held (a builder lives as long as its line, a check does not): whatever the reading
         return (past ? Verdict.Squeeze : Verdict.Wait, why, factor);
     }
 
@@ -361,7 +362,8 @@ public sealed class Scheduler : IDisposable
     /// <summary>Takes what a taught work used into the key's memory, under the lock; the write that keeps it is the caller's, outside it.</summary>
     Action? Learn(Item item)
     {
-        if (!item.Teach || item.Used?.Invoke() is not { } used) return null;
+        if (!item.Teach || item.Used?.Invoke() is not { } taken) return null;
+        var used = item.MemoryOnly ? taken with { Processors = SessionPrior.Processors } : taken;
         var all = Costs();
         if (!all.TryGetValue(KeyOf(item.Ask), out var seen)) all[KeyOf(item.Ask)] = seen = [];
         seen.Add(used);

@@ -54,8 +54,9 @@ sealed class Units : IDisposable
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
         // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door, and told when an account changes (a limit that lifted).
-        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")), new MakerLimits(Accounts));
-        Accounts.Changed += () => _ = Task.Run(machine.Look);   // never inside the writer's call
+        var makers = new MakerLimits(Accounts);
+        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")), makers);
+        makers.Moved += () => _ = Task.Run(machine.Look);   // only where an account's limit state moved, never inside the writer's call
         // A sign-in of a kind with no adapter installs it first, through the toolchain's own update (root's press; no console needed).
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Install = (kind, ct) => Updater.UpdateAsync(kind, null, ct), Log = log, Scheduler = machine });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
