@@ -26,6 +26,7 @@
 .account-card .phase-list:not(:has(.phase)) { display: none; }
 @container account (max-width: 45rem) {
   .account-card > .disclosure > summary { grid-template-columns: minmax(0, 1fr) auto var(--size-icon); row-gap: var(--space-1); }
-  .account-glance { grid-column: 1 / -1; grid-row: 2; }
+  .account-glance { grid-column: 1 / -1; grid-row: 2; grid-template-rows: none; }
+  .account-glance > .glance { grid-row: auto; }   /* a card stands alone: its windows follow on, with no empty slot to keep aligned */
   .account-glance:not(:has(.glance)):has(.account-sentence:empty) { display: none; }
 }
