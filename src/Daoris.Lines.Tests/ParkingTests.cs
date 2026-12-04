@@ -288,6 +288,63 @@ public class ParkingTests
     }
 
     [Fact]
+    public void A_word_marked_sending_for_a_part_that_never_opened_leaves_a_parked_line_idle()
+    {
+        LineFact[] facts = [new Started("r", "base", "c", "p", "stub", "main"), new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new TurnEnded(1, "done"), new Settled(1),
+            new PartEnded(1, "Parked"), new Said(1, "go on", Level.Ordinary, "root", null), new Sending(1)];   // a kill before the woken part's PartOpened
+        var state = LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)));
+        Assert.Equal((true, false), (state.Parked, state.Running));   // a turn runs only in an open part
+    }
+
+    [Fact]
+    public async Task A_stop_while_the_copy_is_taken_again_returns_at_once_and_leaves_no_slot_leased_to_the_line()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+        world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);   // the take is inside the keeper's make: nothing stops it now
+        world.Reopen();
+
+        await world.Lines.StopAsync(line, "stopped", world.Actors.Root, Bound).WaitAsync(TimeSpan.FromSeconds(10));
+        world.HeldTakes.SetResult();
+        world.Machine.Disk = 1;   // no new slot: the one the line's take made or found must be free again
+        await world.Copies.TakeAsync(new Daoris.Copies.CopyRequest(new RepoId("r"), "other-branch", "main", "other"), Bound).WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task A_finish_while_the_copy_is_taken_again_waits_for_the_take_alone_and_then_ends_the_line_with_nothing_to_land()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+        world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Reopen();
+
+        var finishing = world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound);
+        await Task.Delay(500);
+        Assert.False(finishing.IsCompleted);   // the take is not done
+        world.HeldTakes.SetResult();
+        Assert.Null((await finishing.WaitAsync(TimeSpan.FromSeconds(30))).Refusal);
+        await world.Until(line, f => f.OfType<Stopped>().Any(), "the line finished");
+        Assert.Single(world.Facts(line).OfType<PartOpened>());
+    }
+
+    [Fact]
+    public async Task A_take_that_fails_after_a_restart_is_tried_again_by_the_lines_timer_a_finish_meanwhile_is_refused_and_the_wait_clears()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+        world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Reopen();
+        world.HeldTakes.SetException(new IOException("git would not do that"));
+        await world.Until(line, Faulted, "the failed take");
+
+        Assert.NotNull((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound)).Refusal);   // its copy cannot be read: refused, never a Finishing word
+        Assert.Empty(world.Facts(line).OfType<Finishing>());
+        world.Taking.Hold = null;
+        world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == LinesWords.WaitsDone);
+    }
+
+    [Fact]
     public async Task A_landing_seen_while_a_session_is_parked_closes_it_and_opens_no_part()
     {
         using var world = new World();

@@ -340,7 +340,7 @@ sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
     public async Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
     {
         lock (TakeFails) if (TakeFails.TryDequeue(out var fail)) { Failures.Release(); throw fail; }
-        if (Hold is { } hold) await hold.WaitAsync(ct);
+        if (Hold is { } hold) { await hold; return await inner.TakeAsync(request, CancellationToken.None); }   // past the hold the take is inside Copies' make, which no cancel stops
         return await inner.TakeAsync(request, ct);
     }
     /// <summary>Makes the next read of a copy's head fail once: a fault between a start's take and its first fact.</summary>

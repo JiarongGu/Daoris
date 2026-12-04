@@ -81,6 +81,21 @@ public class SessionActsTests
     }
 
     [Fact]
+    public async Task A_hand_over_while_the_first_part_waits_for_the_machine_opens_on_the_named_agent_once_the_machine_is_free()
+    {
+        using var world = new World();
+        world.SignInQuiet();
+        var busy = await world.Busy();
+        var line = await world.Start("Held", "stub:say done");
+        await world.Waiting(line);
+
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);   // no account changes after: the line asks for the named agent itself
+        await busy.DisposeAsync();
+        await world.Until(line, f => f.OfType<PartOpened>().Any(), "the first part");
+        Assert.Equal([TestAgents.StubQuiet.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
+    }
+
+    [Fact]
     public async Task A_hand_over_of_a_lines_idle_part_on_a_short_machine_is_admitted_at_once()
     {
         using var world = new World();

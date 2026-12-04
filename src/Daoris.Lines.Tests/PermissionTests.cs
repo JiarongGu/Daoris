@@ -411,7 +411,7 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_part_is_minted_as_a_builder_actor_of_its_line_ends_with_it_and_its_say_is_its_own_question_whose_answer_reaches_the_builder_across_a_restart_and_the_lines_end_withdraws()
+    public async Task A_part_is_minted_as_a_builder_actor_of_its_line_is_ended_when_its_part_ends_and_its_say_is_its_own_question_whose_answer_reaches_the_builder_across_a_restart_and_the_lines_end_withdraws()
     {
         using var world = new World();
         var (line, copy, _) = await Open(world);
