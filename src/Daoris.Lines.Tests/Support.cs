@@ -74,9 +74,9 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
     }
 
     public string LineOf(RepoId repo) => inner.LineOf(repo);
-    public bool FailNextSubmit;
+    public bool FailNextSubmit, FailSubmits;   // the next submit fails, or every one until this fake is replaced (a reopen)
     public Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct) =>
-        FailNextSubmit ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.LandAsync(session, repo, commit, ct);
+        FailNextSubmit || FailSubmits ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.LandAsync(session, repo, commit, ct);
     public Task StopAsync(SessionId session, string reason, CancellationToken ct) => inner.StopAsync(session, reason, ct);
     public Waiting Judge(SessionId session) => inner.Judge(session);
     public Task LookAsync(CancellationToken ct) => inner.LookAsync(ct);

@@ -216,7 +216,7 @@ public class ParkingTests
     public async Task A_restart_that_finds_a_turn_ended_and_not_settled_ends_its_part_lost_and_goes_on_with_a_restart_turn()
     {
         using var world = new World();
-        world.Delivery.FailNextSubmit = true;   // the settle fails: the turn's end is written, its decision is not
+        world.Delivery.FailSubmits = true;   // every settle fails until the restart: the turn's end is written, its decision is not, and no retry settles it first
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, Faulted, "the failed settle");
 
