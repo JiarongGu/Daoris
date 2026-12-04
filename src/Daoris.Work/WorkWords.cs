@@ -6,7 +6,6 @@ namespace Daoris.Work;
 /// <summary>Every catalogue key this unit emits; Words.json holds each in English and Chinese.</summary>
 static class WorkWords
 {
-    public const string AskProgress = "work.ask.progress";
     public const string RefusedEmpty = "work.refused.empty", RefusedAsk = "work.refused.ask", RefusedSession = "work.refused.session",
         RefusedClosed = "work.refused.closed",
         RefusedWord = "work.refused.word", RefusedReason = "work.refused.reason", RefusedPermission = "work.refused.permission",
@@ -19,7 +18,7 @@ static class WorkWords
         WaitsRoot = "work.waits.root", ActYes = "work.act.yes", ActNo = "work.act.no", ActOnce = "work.act.once", Unreadable = "work.setting.policy.unreadable", PolicySource = "work.setting.policy.source", PolicySourceNone = "work.setting.policy.source.none", RuleOf = "work.rule.of", RuleOfPaths = "work.rule.of.paths", RuleAnyRole = "work.rule.anyrole",
         Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
         RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set", RuleAnswerAct = "work.rule.act.answer", RuleAnswerMenu = "work.rule.act.answers",
-        RuleWith = "work.rule.with", Always = "work.act.always", AlwaysAllow = "work.act.always.allow",
+        RuleWith = "work.rule.with", Always = "work.act.always", AlwaysWhile = "work.act.always.while", Never = "work.act.never", NeverDeny = "work.act.never.deny", AlwaysAllow = "work.act.always.allow",
         AlwaysReview = "work.act.always.review", RuleMany = "work.rule.refused.many", ActSession = "work.act.session", ActFor = "work.act.for.", PermissionBeneath = "work.permission.beneath", RuleUntil = "work.rule.detail.until", RuleSession = "work.rule.detail.session",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerUntold = "work.answer.detail.untold", AnswerUntoldBare = "work.answer.detail.bare.untold", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",

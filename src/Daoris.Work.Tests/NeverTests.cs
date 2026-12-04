@@ -29,7 +29,7 @@ public class NeverTests
             { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["npm publish *"]) }, Ct);
         var card = await Shown(questions, $"question/{id.Value}");
 
-        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-group", "always-machine", "no", "never-repository", "never-group", "never-machine"], card.Acts.Select(a => a.Verb));   // Once, From now on, No, Never
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-group", "always-machine", "no", "never-repository", "never-group", "never-machine"], card.Acts.Select(a => a.Verb).Where(v => !v.Contains(':')));   // Once, From now on, No, Never
         var never = card.Acts.Single(a => a.Verb == "never-group");
         Assert.Equal(("work.act.never", "work.act.always.in.group", true), (never.Menu!.Key, never.Group!.Key, never.Confirm));   // an item of the Never menu under its scope
         Assert.Equal("work.act.always.while", card.Acts.Single(a => a.Verb == "for-60").Group!.Key);   // the lifetimes stand in From now on, under their own heading

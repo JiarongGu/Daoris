@@ -16,7 +16,7 @@ public sealed class Work : IWork, IDisposable
     readonly IActors actors;
     readonly Questions questions;
     readonly Panel panel;
-    readonly WorkRows asks, sessions, questionRows, holders, requests;
+    readonly WorkRows asks, questionRows, holders, requests;
     readonly SettingRows settings;
     readonly IDisposable subscription;
     readonly Actor self;
@@ -39,7 +39,6 @@ public sealed class Work : IWork, IDisposable
         start = options.Start;
         placeOf = options.PlaceOf;
         asks = new WorkRows("ask", () => WorkRows.AskRows(Folded().Saids, Folded().Sessions, Earlier()));   // read once the questions are open
-        sessions = new WorkRows("session", () => WorkRows.SessionRows(Folded().Sessions));
         actors = options.Actors ?? new Actors(Path.Combine(options.Home, "actors"), clock);
         self = actors.Mint(ActorKind.Job, null, new ActorScope("work"));   // what this unit writes on its own: a deadline's answer, a holder's failure
         Bus = options.Bus;
@@ -111,7 +110,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, sessions, questionRows, holders, requests, settings.Source];
+    public IReadOnlyList<IRowSource> Rows => [asks, questionRows, holders, requests, settings.Source];
 
     bool Own(string? id) => actors.Get(id ?? "")?.Speaks == true;
 
@@ -162,7 +161,7 @@ public sealed class Work : IWork, IDisposable
     Suggestion? Suggest(ActAsk ask, Actor by, Call call)
     {
         var held = Acts.Held.Contains(ask.Act);
-        if (by.Role is not { } role || !held && ask.Patterns is not { Count: > 0 }) return null;
+        if (by.Role is not { } role || !held && ask.Patterns is not { Count: > 0 } || ask.Act is Acts.Configure or Acts.Grant) return null;   // a standing power over the rules or the roles is given in Settings, never by a press on a card that names one act
         var always = policy.With(call, Policy.Offers(call.Place, role, held ? ask.Act : null, null, ask.Patterns ?? [], [], clock.Now).First(o => o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)).Rules);   // the first is the repository's, or the machine's where it has none
         return new Suggestion(role, held ? [] : ask.Patterns!, held ? ask.Act : null) { Beneath = always.Effect == Effect.Allow ? null : always.Rule };
     }
@@ -379,7 +378,7 @@ public sealed class Work : IWork, IDisposable
             }
             foreach (var rule in rules)   // before the answer stands, so a yes is never given half
                 if (policy.WhyNot(by, rule) is { } why) return why switch { Refusal.Wider => WorkWords.WiderWords(rule.Role), Refusal.Row => WorkWords.Say(WorkWords.RefusedVerb), _ => WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant)) };
-            var outcome = press.Verb != "no" ? Outcome.Pass : Outcome.Refused;   // a no on a check is red where Work answers it, from any channel
+            var outcome = press.Verb == "no" || press.Verb.StartsWith(Policy.Never, StringComparison.Ordinal) ? Outcome.Refused : Outcome.Pass;   // a no on a check is red where Work answers it, from any channel; a never is a no that also writes its deny
             var broad = rules.Any(r => r is { Effect: Effect.Allow, Pattern: { } p } && Policy.Broad(p));
             await AnswerAsync(id, outcome, press.Verb, by, null, broad ? "broad" : null, ct);
             foreach (var rule in rules) await Policy.Written(policy.SetAsync(rule, by, ct));   // only once the answer stands; one a part
@@ -412,7 +411,6 @@ public sealed class Work : IWork, IDisposable
     {
         var result = await write();
         lock (foldGate) folded = null;
-        sessions.Refresh();
         RefreshQuestions();
         return result;
     }

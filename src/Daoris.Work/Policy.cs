@@ -14,6 +14,7 @@ static class Policy
     /// <summary>The times a card offers, in minutes: the one list (a verb `for-<minutes>`, its words `work.act.for.<minutes>`).</summary>
     internal static readonly int[] Lifetimes = [60, 1440];
     internal const string Session = "session", For = "for-";   // the verbs of a grant for the asking session and for a time
+    internal const string Never = "never-", AnyRole = "*";   // the verb of root's *Never* at a scope (`never-group`), which refuses every role there
 
     /// <summary>Where a root's "always" may hold for an ask at a place: its repository (below the machine), its group (the workspace above it, where it has one), everywhere.</summary>
     internal static IReadOnlyList<(string Scope, string Place)> Scopes(string place) =>
@@ -23,18 +24,19 @@ static class Policy
     internal sealed record Offer(string Verb, string Scope, string Place, Effect Effect, string? Resolver, IReadOnlyList<Rule> Rules);
 
     /// <summary>The one list of the answers a card may offer to write a rule for the asking role, in the card's order, which the card, the press that writes them and the ask that hides those changing nothing all read: for the asking session (`session`, none where
-    /// it has none open) and each time of <see cref="Lifetimes"/> at the ask's own place, then under each place a rule may hold (<see cref="Scopes"/>) *always*, allowed and reviewed by each of the `reviewers` (an allow alone for a held act, `act`). A lifetime ends: at the time or with the session.</summary>
+    /// it has none open) and each time of <see cref="Lifetimes"/> at the ask's own place, then under each place a rule may hold (<see cref="Scopes"/>) *always*, allowed and reviewed by each of the `reviewers` (an allow alone for a held act, `act`); last, *never* at each scope: a deny for every role, since a refusal is about the act and trust is the role's. A lifetime ends: at the time or with the session.</summary>
     internal static IReadOnlyList<Offer> Offers(string? place, string role, string? act, string? session, IReadOnlyList<string> patterns, IReadOnlyList<string> reviewers, DateTimeOffset now)
     {
         var scopes = Scopes(Casting.Normalize(place));
         Offer Make(string verb, (string Scope, string Place) at, Effect effect, string? resolver, DateTimeOffset? until = null, string? ofSession = null) => new(verb, at.Scope, at.Place, effect, resolver,
-            [.. (act is null ? patterns.Select(p => (string?)Checked(p)) : [null]).Select(pattern => new Rule(role, act ?? Call.Run, pattern, at.Place, null, effect, resolver, default, "", Until: until, Session: ofSession))]);
+            [.. (act is null ? patterns.Select(p => (string?)Checked(p)) : [null]).Select(pattern => new Rule(effect == Effect.Deny ? AnyRole : role, act ?? Call.Run, pattern, at.Place, null, effect, resolver, default, "", Until: until, Session: ofSession))]);
         return
         [
             .. session is null ? [] : new[] { Make(Session, scopes[0], Effect.Allow, null, ofSession: session) },
             .. Lifetimes.Select(m => Make(For + m, scopes[0], Effect.Allow, null, now.AddMinutes(m))),
             .. scopes.SelectMany(at => new[] { Make(Always + at.Scope, at, Effect.Allow, null) }
                 .Concat(act is null ? reviewers.Select(r => Make($"{Always}{at.Scope}:{r}", at, Effect.Ask, r)) : [])),
+            .. scopes.Select(at => Make(Never + at.Scope, at, Effect.Deny, null)),   // *Never*: a deny for every role at each scope, strictest wins in the gate
         ];
     }
 

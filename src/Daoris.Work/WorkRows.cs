@@ -58,7 +58,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     }
 
     /// <summary>What was said with the sessions opened for it, known as of the newest of it and them (never the moment it is read, so a row nothing changed is not sent
-    /// again), counting the questions about it no row shows.</summary>
+    /// again): its sessions as the lines they run as (`line/<id>`, which Lines publishes) and the figures `done` and `total` of them, counting the questions about it no row shows.
+    /// The window draws it as a thread; a session whose line is not published is counted and has no child.</summary>
     public static IReadOnlyList<Row> AskRows(IReadOnlyList<SaidState> asks, IReadOnlyList<SessionState> sessions, IReadOnlyDictionary<string, long>? earlier = null) =>
         asks.Select(a =>
         {
@@ -66,10 +67,10 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var closed = mine.Count(q => q.Exited);
             var state = mine.Count == 0 ? RowState.Idle :   // no session was opened for it: nothing waits
                 closed == mine.Count ? RowState.Done : RowState.Working;
-            var detail = Text.Of(WorkWords.AskProgress, new Dictionary<string, string> { ["done"] = closed.ToString(), ["total"] = mine.Count.ToString() });
-            return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), detail, state, null, null, null, [],
-                new Evidence("read", mine.Select(q => q.Since).Append(a.Since).Max(), null), [.. mine.Select(q => $"session/{q.Id}")]) with { Since = a.Since,
-                Figures = earlier?.GetValueOrDefault(a.Id) is > 0 and var n ? new Dictionary<string, long> { [QuestionsEarlier] = n } : null };
+            var figures = new Dictionary<string, long> { ["done"] = closed, ["total"] = mine.Count };
+            if (earlier?.GetValueOrDefault(a.Id) is > 0 and var n) figures[QuestionsEarlier] = n;
+            return new Row($"ask/{a.Id}", "ask", a.Version, Text.Written(a.Words), null, state, null, null, null, [],
+                new Evidence("read", mine.Select(q => q.Since).Append(a.Since).Max(), null), [.. mine.Select(q => $"line/{q.Id}")]) with { Since = a.Since, Figures = figures };
         }).ToList();
 
     static readonly IReadOnlyList<Kernel.Rows.Act> YesNo = [new Kernel.Rows.Act("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.Act("no", WorkWords.Say(WorkWords.ActNo), true)];
@@ -77,9 +78,11 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The payload key of the pattern a root's "always" keeps, and of a rule's edit in Settings.</summary>
     internal const string PatternField = "pattern";
 
-    /// <summary>Root's answers: yes and no; to a permission ask, yes once, then the <paramref name="granted"/> answers (<see cref="Grants"/>), then no. A card with none left offers once and no alone.</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, IReadOnlyList<Kernel.Rows.Act> granted) => a.ActKind != Call.Run && a.Suggestion is null ? YesNo :
-        [new("yes", WorkWords.Say(WorkWords.ActOnce), true), .. granted, YesNo[1]];
+    /// <summary>Root's answers: yes and no, worded Yes and No where the card is a judgement; to a permission ask Once, *From now on* (the <paramref name="granted"/> allows), No, then *Never* (its denies), in that order. A card that changes
+    /// the rules or the roles (`grant`, `configure`) or has none left to offer is Once and No alone: a standing power is given in Settings.</summary>
+    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, IReadOnlyList<Kernel.Rows.Act> granted) => a.ActKind is Acts.Configure or Acts.Grant ? [new("yes", WorkWords.Say(WorkWords.ActOnce), true), YesNo[1]]
+        : a.ActKind != Call.Run && a.Suggestion is null ? YesNo
+        : [new("yes", WorkWords.Say(WorkWords.ActOnce), true), .. granted.Where(g => !g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal)), YesNo[1], .. granted.Where(g => g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal))];
 
     /// <summary>The answers that write a rule, each a rule for the asking role: <see cref="Policy.Offers"/>, in its order (for the asking session only where the ledger holds it open: <paramref name="session"/>; then the items of one menu, *Always…*), only the verbs
     /// <paramref name="effective"/> says take effect (none given: every one).</summary>
@@ -88,11 +91,14 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         if (a.Suggestion is not { } s) return [];
         return [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, reviewers(a.Place), default).Where(o => effective?.Contains(o.Verb) != false).Select(o =>
         {
-            var tip = RuleWords(o.Effect == Effect.Allow ? Policy.Allow : Policy.Reviewed + o.Resolver, s.Role, o.Place, o.Scope);
+            var tip = RuleWords(o.Effect == Effect.Deny ? Policy.Deny : o.Effect == Effect.Allow ? Policy.Allow : Policy.Reviewed + o.Resolver, o.Effect == Effect.Deny ? Policy.AnyRole : s.Role, o.Place, o.Scope);
+            if (o.Effect == Effect.Deny)   // *Never*: one item of its menu a scope, refusing every role
+                return new Kernel.Rows.Act(o.Verb, WorkWords.Say(WorkWords.NeverDeny), true, Tip: tip, Menu: WorkWords.Say(WorkWords.Never), Group: ScopeWords(WorkWords.AlwaysIn, o.Place, o.Scope));
             return o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)
                 ? new Kernel.Rows.Act(o.Verb, o.Resolver is null ? WorkWords.Say(WorkWords.AlwaysAllow) : new Words(WorkWords.AlwaysReview, null, Said(("reviewer", Wording.Role(o.Resolver)))), true, Tip: tip,
                     Menu: WorkWords.Say(WorkWords.Always), Group: ScopeWords(WorkWords.AlwaysIn, o.Place, o.Scope))
-                : new Kernel.Rows.Act(o.Verb, WorkWords.Say(o.Verb == Policy.Session ? WorkWords.ActSession : WorkWords.ActFor + o.Verb[Policy.For.Length..]), true, Tip: tip);
+                : new Kernel.Rows.Act(o.Verb, WorkWords.Say(o.Verb == Policy.Session ? WorkWords.ActSession : WorkWords.ActFor + o.Verb[Policy.For.Length..]), true, Tip: tip,
+                    Menu: WorkWords.Say(WorkWords.Always), Group: WorkWords.Say(WorkWords.AlwaysWhile));   // the lifetimes are items of *From now on*, under their own heading
         })];
     }
 
@@ -236,12 +242,5 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 Class: q.Answer is not null && talk(q.Asked.AskerActor) ? "call" : null);   // its end alone raises its version
         })];
 
-    static RowState StateOf(SessionState s) => !s.Exited ? RowState.Working : s.Reason is null ? RowState.Done : RowState.Off;
-
-    /// <summary>A session as a row (kind "session", its Class the repository): working until it exits, done when it landed or had nothing to land, off when it was given up (its
-    /// reason is the detail). Nobody takes a session, so nothing waits for a taker.</summary>
-    public static IReadOnlyList<Row> SessionRows(IReadOnlyList<SessionState> sessions) =>
-        sessions.Select(s => new Row($"session/{s.Id}", "session", s.Version, Text.Written(s.Title),
-            Text.Written(s.Reason ?? s.Brief), StateOf(s), null, s.Since, null, [], new Evidence("read", s.Since, null), [], Class: s.Repo)).ToList();
 }
 
