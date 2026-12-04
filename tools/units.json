@@ -126,7 +126,7 @@
         "src/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1617,
+        "production": 1387,
         "tests": 1221
       }
     },
