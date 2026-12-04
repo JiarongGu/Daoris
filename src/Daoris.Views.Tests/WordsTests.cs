@@ -44,6 +44,25 @@ public class WordsTests
     }
 
     [Fact]
+    public void Every_chinese_string_spaces_latin_letters_digits_and_arguments_from_chinese_and_never_spaces_full_width_punctuation()
+    {
+        const string Han = @"[㐀-䶿一-鿿]", Latin = @"(?:[A-Za-z0-9]|\{\w+\})", Wide = @"[　-〿！-／：-＠［-｀｛-･“”‘’]";
+        var unspaced = new Regex($"{Han}{Latin}|{Latin}{Han}");
+        var padded = new Regex($" {Wide}|{Wide} ");
+        var found = Entries().Where(e => unspaced.IsMatch(e.Zh) || padded.IsMatch(e.Zh)).Select(e => $"{e.Key}: {e.Zh}").ToList();
+        Assert.True(found.Count == 0, $"{found.Count} strings: " + string.Join("; ", found));
+    }
+
+    [Fact]
+    public void No_english_string_puts_a_count_before_a_word_that_takes_its_number()
+    {
+        // "1 need you", "1 earlier acts", "(1 lines)": a count stands after its label ("Needs you: 1"), after "of", or before a word with no number.
+        var agreeing = new Regex(@"(?<!of )\{(count|stops|lines|uses|total)\} (?!(running|open|at work|given)\b)[a-z]+");
+        var found = Entries().Where(e => agreeing.IsMatch(e.En)).Select(e => $"{e.Key}: {e.En}").ToList();
+        Assert.True(found.Count == 0, $"{found.Count} strings: " + string.Join("; ", found));
+    }
+
+    [Fact]
     public void No_window_string_keeps_a_word_the_owner_cannot_read()
     {
         var entries = Entries().ToList();
