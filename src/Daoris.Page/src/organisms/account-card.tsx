@@ -22,8 +22,6 @@ import { Until } from "../molecules/until.tsx";
 import { FactRow } from "./fact-row.tsx";
 import "./account-card.css";
 
-const longName = 24;   // a name this long may be cut on the closed line, so the opened card holds it whole
-
 /// What the account's usage read last said, under its name: who it is signed in as (where the owner's own name stands over it), the plan, then each window with its share
 /// and reset (a fact the unit names among its children). The name row is the heading's, not a line here.
 function Read({ id, press }: { id: string; press: Press }) {
@@ -114,7 +112,6 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
         </Box>
         <Icon name="chevron" />
       </>}>
-      {name.length > longName ? <Box className="account-fullname"><Text tone="soft">{name}</Text></Box> : null}
       <Box className="account-detail"><MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null]} /></Box>
       <Box className="account-read">{row.children.map((id) => <Read key={id} id={id} press={press} />)}</Box>
       <PhaseList ids={row.children} label={ui("account.signing-in", { name })} />
