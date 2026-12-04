@@ -116,7 +116,7 @@ public class MovesTests
         Assert.Equal(parts[2].Agent, parts[3].Agent);
         Assert.NotEqual(parts[2].AccountId, parts[3].AccountId);
         Assert.Equal(["a", "a", "a", "b"], parts.Select(p => p.Account));
-        Assert.Equal(["Parked", "Parked", "Limit"], facts.OfType<PartEnded>().Select(e => e.How));
+        Assert.Equal(["Parked", "Parked", "Limit"], facts.OfType<PartEnded>().Select(e => e.How).Take(3));   // part 4 may already have parked after its first turn: only the three ends before it are this test's
         Assert.NotEqual(parts[2].Conversation, parts[3].Conversation);   // an account's conversation does not cross to another
         Assert.Equal([1, 2, 3], facts.OfType<Delivered>().Select(d => d.Word));   // the word the limit ended on is not said again
 
@@ -142,7 +142,7 @@ public class MovesTests
         var parts = facts.OfType<PartOpened>().ToList();
         Assert.Equal(("start", "restart"), (parts[0].Why, parts[1].Why));
         Assert.Equal((parts[0].Conversation, parts[0].AccountId), (parts[1].Conversation, parts[1].AccountId));
-        Assert.Equal(["Lost"], facts.OfType<PartEnded>().Select(e => e.How));   // the old part ended before the new opened
+        Assert.Equal("Lost", facts.OfType<PartEnded>().First().How);   // the old part ended before the new opened (the new one may have parked since)
         Assert.InRange(int.Parse(world.Turns(line)), 2, 3);   // the same conversation took a second turn (and perhaps the nudge after it)
         var told = facts.OfType<TurnEnded>().First().Last;
         Assert.Contains(Line.RestartWords, told);

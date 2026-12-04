@@ -223,7 +223,7 @@ public class ParkingTests
         world.Reopen();
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restart's part");
         var facts = world.Facts(line);
-        Assert.Equal(["Lost"], facts.OfType<PartEnded>().Select(e => e.How));
+        Assert.Equal("Lost", facts.OfType<PartEnded>().First().How);   // the restart's part may have parked since
         Assert.Equal("restart", facts.OfType<PartOpened>().Last().Why);
     }
 
