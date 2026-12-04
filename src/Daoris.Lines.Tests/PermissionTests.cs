@@ -335,7 +335,7 @@ public class PermissionTests
         await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, CancellationToken.None);
         var asked = await Ask(tool, "other", "write the docs\nstub:hold");
         Assert.Equal(asked, await Ask(tool, "other", "asked again"));   // the same part asked again is the one there is, and nobody is asked
-        var part = new SessionId(world.Work.WordsOfSessions().Single(p => p.Value.Title == "Docs").Key);
+        var part = Titled(world, "Docs");
         Assert.Contains($"line/{part.Value}", (await World.RowWhere(world.WorkRows("ask"), r => r.Children.Contains($"line/{line.Value}"))).Children);   // a session of the asker's ask: the thread holds it
         Assert.Equal("write the docs\nstub:hold", world.Work.WordsOfSessions()[part.Value].Brief);   // the brief is the builder's own words, nothing of an ask's requirements added
 
@@ -355,6 +355,9 @@ public class PermissionTests
         Assert.Contains("Docs", word.Words);
     }
 
+    /// <summary>The session asked under a title: Work publishes no row for a session, its ledger names it.</summary>
+    static SessionId Titled(World world, string title) => new(world.Work.WordsOfSessions().Single(p => p.Value.Title == title).Key);
+
     [Fact]
     public async Task A_part_whose_line_cannot_start_is_tried_again_where_the_failure_may_pass_and_given_up_where_it_cannot_so_its_asker_is_told()
     {
@@ -368,12 +371,12 @@ public class PermissionTests
         await Ask("Docs");
         await world.Taking.Failures.WaitAsync(World.Bound);
         world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
-        var docs = await World.RowWhere(world.WorkRows("ask"), r => r.Title.Authored == "Docs");
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Id["session/".Length..], StringComparison.Ordinal));   // its line started on the retry
+        var docs = Titled(world, "Docs");
+        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Value, StringComparison.Ordinal));   // its line started on the retry
 
         world.Taking.TakeFails.Enqueue(new InvalidOperationException("already taken"));   // not a failure that may pass: given up at once
         await Ask("More");
-        var more = new SessionId((await World.RowWhere(world.WorkRows("ask"), r => r.Title.Authored == "More")).Id["session/".Length..]);
+        var more = Titled(world, "More");
         var reply = await world.Work.ReplyAsync(more, World.Bound);
         Assert.Equal(Outcome.Refused, reply.Outcome);
         Assert.Contains("did not start", reply.Words);
@@ -393,7 +396,7 @@ public class PermissionTests
         for (var i = 1; i <= 4; i++) world.Taking.TakeFails.Enqueue(new IOException($"try {i}"));
         world.Taking.TakeFails.Enqueue(new IOException("a fifth, never asked for"));
         await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "stub:hold" }, World.Bound);
-        var docs = new SessionId((await World.RowWhere(world.WorkRows("ask"), r => r.Title.Authored == "Docs")).Id["session/".Length..]);
+        var docs = Titled(world, "Docs");
         world.Work.FailNextExit = true;   // the decline's own close fails once
         for (var i = 1; i <= 4; i++)
         {
