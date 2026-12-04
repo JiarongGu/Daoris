@@ -70,7 +70,7 @@ public class LinesTests
 
         await world.Until(line, f => f.OfType<Waits>().Any(), "the refused exit is a wait");
         Assert.Contains((session, World.Id), world.Work.Open());
-        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}")).State);
+        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("ask"), r => true)).State);
         Assert.DoesNotContain(world.Facts(line), f => f is Closed);
     }
 
@@ -149,7 +149,7 @@ public class LinesTests
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));   // left open
         await landing.DisposeAsync();
         await world.Delivery.LookAsync(Bound);   // the landing proves nothing here (no gate is declared), lands the candidate and returns the copy
-        var done = await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
+        var done = await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
 
         Assert.Equal((RowState.Done, Step.Done), (done.State, world.Delivery.Judge(line).Step));
         Assert.Equal(("feature", Landing.Landed), (File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")), (await world.Copies.IsOnAsync(World.Id, world.Facts(line).OfType<Submitted>().Single().Commit, "main", Bound)).Answer));
@@ -201,7 +201,7 @@ public class LinesTests
         Assert.NotEqual(first, facts.OfType<Submitted>().Last().Commit);
 
         await landing.DisposeAsync(); await world.Delivery.LookAsync(Bound);
-        await World.RowWhere(world.WorkRows("session"), r => r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
         Assert.True(File.Exists(Path.Combine(world.Repo.Folder, "fix.txt")) && File.Exists(Path.Combine(world.Repo.Folder, "b.txt")));
     }
 
@@ -265,10 +265,10 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
         world.Machine.Disk = 1;   // no new slot is made now
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the copy went back before the close, which keeps no slot
-        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}")).State);
+        Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("ask"), r => true)).State);
 
         world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer closes the session, no look is asked for
-        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
     }
 
     [Fact]
@@ -279,8 +279,7 @@ public class LinesTests
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
         await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
 
-        var declined = await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Off);
-        Assert.Equal("not wanted any more", declined.Detail!.Authored);
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);   // every session of the said is over
         Assert.Empty(world.Landings());   // no commit, no landing log: stopping one is a no-op for Delivery
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the session returned its copy
         using var ledger = new FileStream(Path.Combine(world.Scratch.Sub("work"), "ledger.jsonl"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

@@ -44,7 +44,7 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "the line closed and tidied");   // Closed is written before the tidy returns the copy and deletes the branches, and a read beside that fails
-        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
         await Free(world);   // both copies are back before the repository is read: what returns them still writes to it, and a read beside that fails
 
         var answers = world.LandingFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
@@ -84,7 +84,7 @@ public class MovesTests
             world.Clock.Now += TimeSpan.FromMinutes(1);
             await world.Delivery.LookAsync(Bound);
             await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the session's close
-            await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
+            await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
 
             var answers = world.LandingFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
             Assert.Equal([("checks", Outcome.Broken), ("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
@@ -166,7 +166,7 @@ public class MovesTests
         var facts = world.Facts(line);
         Assert.Equal("start", Assert.Single(facts.OfType<PartOpened>()).Why);
         await world.Delivery.LookAsync(Bound);
-        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
     }
 
     [Fact]

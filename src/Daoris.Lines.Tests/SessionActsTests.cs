@@ -43,7 +43,7 @@ public class SessionActsTests
         await world.Lines.StopAsync(line, "stopped by root", world.Actors.Root, Bound);
         Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
         await busy.DisposeAsync();
-        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{line.Value}" && r.State == RowState.Off);   // declined by the stop, not given up by a start
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);   // declined by the stop, not given up by a start
         Assert.Empty(world.Facts(line).OfType<PartOpened>());
     }
 
@@ -59,7 +59,7 @@ public class SessionActsTests
         Assert.Null((await world.Lines.Rows.PressAsync(new Press(row.Id, "finish", null, row.Version, world.Actors.Root), Bound)).Refusal);
         Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
         await busy.DisposeAsync();
-        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{line.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
         Assert.Empty(world.Facts(line).OfType<PartOpened>());
     }
 

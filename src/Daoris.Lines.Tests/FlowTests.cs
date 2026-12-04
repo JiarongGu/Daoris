@@ -133,7 +133,7 @@ public class FlowTests
         var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("builder")))).Refusal!;
         Assert.Equal(("lines.refused.finish.permission", "close"), (refused.Key, refused.Args!["act"]));   // no permission for close
         Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
-        await World.RowWhere(world.WorkRows("session"), r => r.State == RowState.Done);
+        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.unchanged");
         Assert.Empty(world.Facts(line).OfType<Requested>());
