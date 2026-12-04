@@ -24,7 +24,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal const string NudgeWords = "The session is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
     /// <summary>What the nudge reminds the builder of, which its story entry words (`lines.story.nudge.commit`); the words above are told as written.</summary>
     internal const string NudgeKey = "nudge.commit";
-    internal const string PlaceWait = "place", RetryWait = "retry", MachineWait = "machine";
+    internal const string PlaceWait = "place", RetryWait = "retry";
     const string GoOnStart = "The last request failed on the provider's side";
 
     /// <summary>What a try after a provider failure is told: the provider's own sentence, and that an effect whose result the failure cut off is checked before it is repeated.</summary>
@@ -176,7 +176,9 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     async Task OpenFirstHeldAsync()
     {
         if (State.Parts.Count > 0) return;
-        try { await OpenPartAsync("start", () => BriefedPrompt(State), null, Options.Accounts.PickedFor(Session) ?? CastAccount()); }
+        var agent = State.HandingTo is { } to ? new AgentId(to) : AgentOf(State);   // a hand-over asked before the first part opened names its agent
+        var account = Options.Accounts.PickedFor(Session) ?? CastAccount();
+        try { await OpenPartAsync("start", () => BriefedPrompt(State), null, Options.Accounts.Of(agent).Any(a => a.Id == account) ? account : null, agent); }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
@@ -198,26 +200,32 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     int looks;
 
     /// <summary>The scheduler's ask for the line's next part, for one agent: queued once and kept while it waits (its place in the fair order with it), used when the part opens,
-    /// withdrawn by a stop, a hand-over or the line's end. Never awaited: the scheduler's change wakes the line, whose look asks again under the gate.</summary>
+    /// withdrawn by a stop, a hand-over, the line's end, or a look whose route no longer opens a part (<see cref="opening"/>). Never awaited: the scheduler's grant wakes the line, whose
+    /// look asks again under the gate. Kept in memory only: a restart has none, and asks afresh.</summary>
     Ticket? ticket;
     AgentId? ticketFor;
+    bool opening;   // the look's route asked to open a part in this pass
 
-    /// <summary>Whether the scheduler granted the ask, or holds it for another reason than the row shows: its change is a look then.</summary>
-    internal bool Moved => Volatile.Read(ref ticket) is { } asked && (asked.Place is not null || asked.Waits is { } waits && State.Machine is { } shown && (shown.Why.Key != waits.Why.Key || shown.Until != waits.Until));
+    /// <summary>Whether the scheduler granted the ask: its change is a look then.</summary>
+    internal bool Granted => Volatile.Read(ref ticket)?.Place is not null;
 
-    /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the reason shown is taken off the row.</summary>
+    /// <summary>Why the line's next part waits for the machine and until when, read live from its ask; none without one.</summary>
+    internal (Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Volatile.Read(ref ticket)?.Waits;
+
+    /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the row's wait goes with it.</summary>
     void Withdraw()
     {
         if (Interlocked.Exchange(ref ticket, null) is not { } held) return;
         held.Withdraw();
-        if (State is { Machine: not null, Over: false }) Append(new Waits(MachineWait));
+        lines.Changed();
     }
 
     /// <summary>Opens the next part, on the part before it agent unless one is named, where the machine admits it, the gate held. Its ask is validated (what the start would be refused
-    /// for throws) and queued once, or kept; waiting, the line writes why and until when (once a reason) and opens nothing. The prompt is made only once the part may open; with
+    /// for throws) and queued once, or kept; waiting, it opens nothing, and its row reads why and until when from the ask. The prompt is made only once the part may open; with
     /// <paramref name="tell"/> the held words are told after it, marked told only once the part opened. <paramref name="first"/> runs before (a move ends the part before it).</summary>
     async Task OpenPartAsync(string why, Func<string?> prompt, string? resume, AccountId? account, AgentId? agent = null, bool tell = false, Func<Task>? first = null)
     {
+        opening = true;
         var state = State;
         agent ??= AgentOf(state);
         // The model and effort are the cast row's for the builder role, where the row is for the agent that opens (a model names one agent's own).
@@ -229,14 +237,11 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             Modes.Of(cast?.Mode), CommitIdentity.In(copy.Path));   // a commit in its own shell is by the repository, as its commit tool's is
         if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
         if (ticket is null && Options.Agents.Admit(request, new Seating(id, state.Started.Repo, CastRoles.Builder, Options.Turn())) is { } asked) (ticketFor, ticket) = (agent, asked);
-        if (ticket is { Place: null } waiting)
-        {
-            if (waiting.Waits is { } waits && (State.Machine is not { } shown || shown.Why.Key != waits.Why.Key || shown.Until != waits.Until)) Append(new Waits(MachineWait, waits.Why, waits.Until));
-            return;
-        }
+        if (ticket is { Place: null }) { lines.Changed(); return; }   // its row says why
         if (first is not null) await first();
         var place = ticket?.Place;   // none where nothing admits sessions
         ticket = null;
+        lines.Changed();
         try
         {
             if (tell) await TellAsync((text, root) => StartPartAsync(request with { Prompt = text }, why, root, Interlocked.Exchange(ref place, null)), prompt());
@@ -712,7 +717,9 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>The next part on the named agent, briefed, in the same copy. A turn that runs finishes first; where no account of the agent is
     /// ready the line waits, goes on meanwhile, and the look hands it over when one is. The account a pick named is left only by a caller
     /// holding `operate`, the act the pick is.</summary>
-    public Task HandOverAsync(AgentId agent, Actor by, CancellationToken ct) => WithGate(async () =>
+    public async Task HandOverAsync(AgentId agent, Actor by, CancellationToken ct)
+    {
+        await WithGate(async () =>
     {
         var state = State;
         if (state.Tip is not null) throw Refused("closed", "the session is closed");
@@ -723,11 +730,13 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             throw Refused("permission", $"no permission for {Acts.Operate}", ("act", Acts.Operate));
         if (reach.Named.Count == 0)
             throw agent == AgentOf(state) ? Refused("same", $"the line is on {agent.Value} and its account already", ("agent", agent.Value)) : Refused("no-account", $"{agent.Value} has no account", ("agent", agent.Value));
-        Withdraw();   // a part that waits for the machine opens on the named agent, which asks for itself
+        Withdraw();   // the ask was for the agent it leaves: the line's route, looked at once below, asks for the named one
         Append(new Handing(agent.Value));
         if (state.Open is not null || state.StoppedTurn is not null) await HandHeldAsync();
         else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at its timer
     }, ct);
+        lines.Wake(this);   // its route once: a first part, a try or a reopen that waited for the machine asks for the named agent
+    }
 
     /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready, else when an
     /// account changes.</summary>
@@ -1009,15 +1018,16 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         do
         {
             Volatile.Write(ref looks, 1);
+            opening = false;
             await LookOnceAsync(ct);   // a fault is the look's own (Guarded): nothing but the host's end leaves it early
+            await WithGate(() => { if (!opening) Withdraw(); return Task.CompletedTask; });   // a route that opens no part keeps no ask: a granted place goes back
         } while (Interlocked.CompareExchange(ref looks, 0, 1) == 2);
     }
 
     Task LookOnceAsync(CancellationToken ct) => Guarded(async () =>
     {
         var state = State;
-        if (state is { Over: false, Landing: null } && !Options.Work.Open().Any(o => o.Session == Session))   // its session exited: nothing is opened for it, and its ask is given back
-        { if (Volatile.Read(ref ticket) is not null) await WithGate(() => { Withdraw(); return Task.CompletedTask; }); return; }
+        if (state is { Over: false, Landing: null } && !Options.Work.Open().Any(o => o.Session == Session)) return;   // its session exited: nothing is opened for it
         if (!state.Over) await WithdrawUnwantedAsync();   // one a kill left between the line's fact and its withdrawal
         if (state.Stopped is not null) await ReleaseAsync(ct);
         else if (state.Landing is not null && state.Tip is null) await LandedAsync();

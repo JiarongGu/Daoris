@@ -83,7 +83,8 @@ Daoris's own work is squeezed in rather than starved. Other homes and other prog
 One `Scheduler` in Kernel, in memory, made once by the host and handed to Copies, Delivery and Agents:
 `TakeAsync(Ask(Kind, Holder, Repo, Name, Patience, Key?, Since?), ct)` returns a `Place` that is disposed. Nothing is
 stored but the costs: a host that ends takes its processes with it (`JobObject.cs:8`), and each owner asks again at its
-restart, passing the `Since` it recorded so a landing keeps its place.
+restart, passing the `Since` it recorded so a landing keeps its place. A line's session ask records none: after a restart its patience starts afresh, the squeeze
+bounding the wait.
 
 - **Fairness.** A look walks the waiting asks in this order and admits each that fits: the repository holding the
   least first, then the session holding the least, then the oldest. A small ask may pass a large one; rule 7 is what
@@ -237,10 +238,12 @@ Landing (b) is built as section 6 says; where it departs:
   The start is given the place (`StartRequest.Admitted`) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked. `AgentFleetOptions.Scheduler`
   is null in a fleet nobody gave one (a test's): `Admit` then validates and gives no ticket.
 - **A line never awaits admission.** Under its gate, a part that should open asks or keeps its ticket (one per line, asked again for another agent). Granted, the part opens at once
-  on the line's state as it is then, and the place goes to its run; waiting, the line writes `Waits("machine", why, bound)` (once a reason) and returns, holding nothing. The fact
-  folds apart from the line's own wait (`LineState.Machine`), so the look's route is unchanged: the scheduler's `Changed` wakes each line whose ticket it granted or holds for a new
-  reason, through the same coalesced look, which asks again. A stop, a hand-over and a line's end (a landing, a finish that ends it, a session that exited) withdraw the ticket under the gate; a word that
-  reopens a stopped turn while it waits returns at once and opens one part. A move ends the part before it only once the next is admitted. A finish while the next part waits and the
+  on the line's state as it is then, and the place goes to its run; waiting, it returns, holding nothing but its ask. The wait is no fact: the
+  line's row reads why and until when live from the ticket, so it goes with the ticket and a restart shows none. The scheduler's `Changed` wakes each line whose ticket it granted
+  (and rebuilds the rows while one asks), through the same coalesced look, whose route asks again. One rule ends an ask the line no longer wants: a look whose route opened no part
+  withdraws it at its end (a granted place goes back, a waiting ask leaves the queue), whatever made the route stop (a park, a hand-over that waits, a session that exited); a stop, a
+  hand-over, a finish that ends the line and a landing withdraw it at once. A hand-over then runs the route once, so a first part (on the named agent), a try or a reopen that waited
+  asks for the named agent. A word that reopens a stopped turn while it waits returns at once and opens one part. A move ends the part before it only once the next is admitted. A finish while the next part waits and the
   copy is unchanged ends the line Done with nothing to land; with work in the copy the finishing word waits for the part that opens.
 - **No maker rule.** An account's limit stays where it was before (b): the line's `Decider` places a part on a ready account or waits for a reset (`Waits(place)`, woken by
   `Accounts.Changed`), and a reader or a holder with no account of its agent open is refused at once. The scheduler judges a session by the machine alone (section 8).
@@ -250,11 +253,13 @@ Landing (b) is built as section 6 says; where it departs:
   a reader's on its requirement row (`landing:role`), a holder's on its question row (the question's id; a holder at the machine counts under no repository).
 - **The place is held until the run ends** (`RunCore.End` in a `finally` of a cancel and a finish, and at a failure). A session teaches its memory at a cancel or a finish (its normal
   end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. An agent that exits between turns ends its run when the door
-  sees the exit (`AcpDoor`), so its place goes back then. A cancelled run also clears its account's failure count, as a finished one does: it opened and nothing failed it.
-  Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held.
+  sees the exit (`AcpDoor`), so its place goes back then; a one-shot run (`StartRequest.OneShot`, an inquiry), finished or cancelled by its asker right after its turn, is not
+  watched. A cancelled run also clears its account's failure count, as a finished one does: it opened and nothing failed it.
+  Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held; and a session ask without its own holder's places (rule 3,
+  the climb and the fair order), so a hand-over's next part is never judged against the idle part it replaces.
 - **Which account a briefed part opens on.** A resume goes on in its conversation's own account. A transient or reopened briefed part pins only root's pick. A part briefed again
   after a refused resume pins root's pick, else starts on a ready account, else on the lost part's own: its back-off is the refused conversation's, not the account's, and a real
-  limit there ends the part as a limit, which the line places. A move does not go on in a conversation that ended fatally.
+  limit there ends the part as a limit, which the line places. On a busy machine it waits as any part does; a look that then places the line elsewhere withdraws it, and a part placed on its own account once the back-off ends opens briefed, without the lost words. A move does not go on in a conversation that ended fatally.
 - **The session prior is an estimate, not a measure: 1 GB and 1 processor.** A real agent's weight needs a signed-in account and spends the owner's model usage, which a worktree
   has not and a test must not; the stub agent is not an agent's weight. The key learns its own memory at its first run that ends by a cancel or a finish.
 - **A test race made plain.** The host's ask test read the line's part before the session's open had finished; it now waits for the part.

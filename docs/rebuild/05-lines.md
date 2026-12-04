@@ -152,7 +152,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 - **Restart.** At start, each open line whose part's process is gone is read from its facts: the part ends as lost, the copy (its lease died
   with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
   conversation resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent
-  refuses (lost, gone, not resumable) goes on as a briefed part on root's pick, else a ready account, else its own (the back-off its refused resume left is the conversation's), told what the lost one was told; only a conversation
+  refuses (lost, gone, not resumable) goes on as a briefed part on root's pick, else a ready account, else its own (the back-off its refused resume left is the conversation's), told what the lost one was told (on a busy machine it waits as any part does; a look that then places the line elsewhere withdraws it, and a part placed on its own account once the back-off ends opens briefed, without the lost words); only a conversation
   held elsewhere waits for the person. A line whose start died before its first part gets its builder then.
 - **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
   reason; its timer tries again after 1, 4, then 16 minutes counted from the last failure, and after the third the `builder` supervisor is asked
@@ -168,9 +168,10 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   the tries): a turn that ends well, or the line's end, takes it, which withdraws it where it is unanswered, so a late answer never reaches the
   next episode.
 - **The scheduler's wait (kernel slice 8, landing (b)).** A part that should open asks the scheduler, under the gate, as a `session` of its repository (`Seating(id, repo,
-  builder, turn minutes)`), through `IAgents.Admit`, and keeps its one ticket; it never awaits it. Granted, the part opens at once on the line's state then; waiting, the line
-  writes `Waits(machine)` with the scheduler's words and bound (its row is Waiting with them, ahead of the line's own waits) and opens nothing. `LinesOptions.Scheduler`'s change
-  wakes each line whose ticket it granted or holds for a new reason, through its look; a stop, a hand-over and the line's end withdraw it. A finish while the next part waits and the copy is unchanged ends the line
+  builder, turn minutes)`), through `IAgents.Admit`, and keeps its one ticket; it never awaits it. Granted, the part opens at once on the line's state then; waiting, it opens nothing,
+  and its row is Waiting with the scheduler's words and bound, read live from the ticket (no fact keeps them), ahead of the line's own waits. `LinesOptions.Scheduler`'s change
+  wakes each line whose ticket it granted, through its look. A look whose route opened no part withdraws the ticket at its end; a stop, a hand-over (which then looks once, so the
+  named agent asks for itself) and the line's end withdraw it at once. A finish while the next part waits and the copy is unchanged ends the line
   Done with nothing to land.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of root’s, a turn they stopped), Done, Failed; Since the moment it came to stand

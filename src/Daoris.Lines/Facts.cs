@@ -110,9 +110,8 @@ public sealed record Requested(string Topic, string? Question = null, DateTimeOf
 /// <summary>The line took the answer to a question it asked, written before the line acts on it: after the transient tries, a yes is another round and anything else (a no, no
 /// answer by its deadline) leaves the line to root. A grant's is written when it is answered.</summary>
 public sealed record Replied(string Question, Daoris.Kernel.Outcome Outcome) : LineFact;
-/// <summary>Why the line waits on someone: `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins. `machine` is apart: its next part waits for the scheduler, Said its reason in
-/// the judge's figures and Until when it is admitted squeezed (none: it waits no more); it leaves the line's own wait as it was.</summary>
-public sealed record Waits(string Why, Daoris.Kernel.Rows.Words? Said = null, DateTimeOffset? Until = null) : LineFact;
+/// <summary>Why the line waits on someone: `ended:&lt;kind&gt;` or `fault:&lt;why&gt;`. Cleared when a turn begins.</summary>
+public sealed record Waits(string Why) : LineFact;
 /// <summary>A part ended on a provider failure that passes: the try numbered Try (from one) goes in this conversation at At. A turn that ends ends the count.</summary>
 public sealed record Retrying(int Part, int Try, DateTimeOffset At) : LineFact;
 /// <summary>Why the line stopped: Said, where its landing's stop gave the reason in the catalogue's words, is what the story says; else the reason as written. Unchanged: the
@@ -158,7 +157,7 @@ internal sealed record LineState(
     int Tries, DateTimeOffset? RetryAt, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     int Faults = 0, DateTimeOffset? FaultAt = null, int Calls = 0,
     bool Redded = false, LandedFiles? Work = null, IReadOnlyList<Asked>? Says = null, bool Tidied = false,
-    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null, (Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine = null)
+    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null)
 {
     public bool Changed => Work is not null;
     Ask? Last(string kind) => Asks.LastOrDefault(a => a.Kind == kind);
@@ -208,7 +207,7 @@ internal sealed record LineState(
             {
                 PartOpened p => state with
                 {
-                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, RetryAt = null, Asks = Closing(state.Asks, "place"), Machine = null,
+                    Parts = [.. state.Parts, new PartView(p.Part, p.Agent, p.Account, p.AccountId, p.Conversation, p.Why, at, null, null, at, p.Actor, null, p.Access, Mode: p.Mode, PreAllowed: p.PreAllowed)], Running = true, Waits = null, Failures = 0, FailedWhy = null, FailedAt = null, RetryAt = null, Asks = Closing(state.Asks, "place"),
                     HandingTo = state.HandingTo == p.Agent ? null : state.HandingTo, StoppedTurn = null, Woken = false,
                 },
                 Requested r => state with { Asks = [.. state.Asks, new Ask(r.Topic, r.Question, r.Until, Request: r.Request)] },
@@ -244,7 +243,6 @@ internal sealed record LineState(
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asks = Closing(state.Asks, "stall"), Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any
                 Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.RetryWait },
                 MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
-                Waits { Why: Line.MachineWait } w => state with { Machine = w.Said is { } why ? (why, w.Until ?? at) : null },
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },
                 Handing h => state with { HandingTo = h.Agent },

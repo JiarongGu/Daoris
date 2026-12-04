@@ -55,11 +55,11 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         opened = true;
         s.Core.BeginTurn();
         Turn(prompt);
-        _ = ExitsAsync();
+        if (!s.OneShot) _ = ExitsAsync();   // a one-shot run is finished or cancelled by its asker right after its turn: an exit then is its end's own
         return conversation;
     }
 
-    // An agent that exits between turns ends its run when the exit is seen, not at the next say or cancel, so its place goes back at once. An exit during a turn is
+    // An agent of a run kept between turns (not one-shot) that exits between turns ends its run when the exit is seen, not at the next say or cancel, so its place goes back at once. An exit during a turn is
     // that turn's request's to read first (an answer sent just before the exit ends the turn well), and one while the run is being ended is the end's own.
     async Task ExitsAsync()
     {
