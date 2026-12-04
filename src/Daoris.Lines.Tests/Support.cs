@@ -135,6 +135,13 @@ sealed class FlakyWork(IWork inner) : IWork
 sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 {
     public int Fail;
+    /// <summary>While set, a start waits for its admission until its token is cancelled, as one waits for a maker's reset.</summary>
+    public volatile bool Hold;
+    public async Task<Place?> AdmitAsync(StartRequest request, CancellationToken ct)
+    {
+        if (Hold) await Task.Delay(Timeout.Infinite, ct);
+        return null;
+    }
     public IReadOnlyList<AgentInfo> Known => inner().Known;
     public Task<Daoris.Agents.Run> StartAsync(StartRequest request, CancellationToken ct) =>
         Fail > 0 ? Task.FromException<Daoris.Agents.Run>(new IOException("the agent would not start", Fail--)) : inner().StartAsync(request, ct);

@@ -15,6 +15,24 @@ public class SessionActsTests
     static LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)Begun)));
 
     [Fact]
+    public async Task A_stop_on_a_line_whose_start_waits_for_admission_returns_at_once_and_many_account_changes_queue_one_look()
+    {
+        using var world = new World();
+        world.Flaky.Hold = true;   // the start waits for its maker, as it would until a weekly reset
+        var session = await world.Session("Held", "stub:wait");
+        var start = world.Lines.StartAsync(session, World.Id, Bound);
+        var line = world.Lines.Find(session);
+        var token = new CancellationTokenSource(TimeSpan.FromSeconds(20)).Token;
+        var looks = Enumerable.Range(0, 20).Select(_ => line.LookAsync(token)).ToList();
+        Assert.True(line.Looked <= 2);   // one look runs (it waits inside the start); the rest are one more, not twenty
+
+        await world.Lines.StopAsync(session, "stopped by root", world.Actors.Root, token);   // the gate is not held by the wait
+        Assert.NotNull(world.Facts(session).OfType<Stopped>().SingleOrDefault());
+        await Task.WhenAll(looks).WaitAsync(token);
+        world.Flaky.Hold = false;
+    }
+
+    [Fact]
     public void A_live_line_offers_stop_finish_and_stop_the_turn_as_separate_presses_and_its_form_sends_at_the_end_of_the_turn_or_now()
     {
         var live = LineRows.Describe("q", "T", Of(Open)).First();

@@ -9,7 +9,7 @@ namespace Daoris.Agents.Tests;
 public class SessionAdmissionTests
 {
     static StartRequest Asked(StartRequest request, string session = "s1", string role = "builder") =>
-        request with { For = new Seating(session, "repo", role, TimeSpan.FromMinutes(30)) };
+        request with { For = new Seating(session, "repo", role, TimeSpan.FromMinutes(30), WaitsForMaker: true) };
 
     static Ask Check() => new(Ask.Check, "c", "check", TimeSpan.FromMinutes(15)) { Repo = "repo" };
 
@@ -61,21 +61,71 @@ public class SessionAdmissionTests
     }
 
     [Fact]
-    public async Task A_run_that_ended_on_its_own_teaches_its_cost_and_a_killed_one_teaches_nothing()
+    public async Task A_session_teaches_its_memory_at_a_cancel_or_a_finish_and_a_failed_run_teaches_nothing()
     {
         if (!OperatingSystem.IsWindows()) return;   // what a process took is read from its job object
         using var h = new Harness(machine: new TestMachine());
         await h.SignedIn(TestAgents.Stub, "a");
         Dictionary<string, List<Cost>>? Learned() => new FileStore(h.Dir.Sub("costs")).Read<Dictionary<string, List<Cost>>>("costs");
 
-        var (killed, killedFacts) = await h.Start(Asked(h.Request("hi"), role: "killed"));
-        await killedFacts.ThroughTurn();
-        await killed.CancelAsync();
-        Assert.Null(Learned());
+        var (failed, failedFacts) = await h.Start(Asked(h.Request("stub:refuse"), role: "failed"));
+        await failedFacts.Until(f => f is Ended);
+        Assert.Null(Learned());   // an agent that failed took what a failure takes
+
+        var (cancelled, cancelledFacts) = await h.Start(Asked(h.Request("hi"), role: "cancelled"));
+        await cancelledFacts.ThroughTurn();
+        await cancelled.CancelAsync();   // a session's normal end is a cancel (landing, stop): it teaches its memory
+        Assert.Equal(["repo|session|cancelled/stub"], Learned()!.Keys);
 
         var (done, doneFacts) = await h.Start(Asked(h.Request("hi"), role: "done"));
         await doneFacts.ThroughTurn();
         await done.FinishAsync();
-        Assert.Equal(["repo|session|done"], Learned()!.Keys);
+        Assert.Equal(["repo|session|cancelled/stub", "repo|session|done/stub"], Learned()!.Keys.Order());
+    }
+
+    [Fact]
+    public async Task A_sessions_own_end_gives_its_place_to_the_waiting_start_and_a_failed_open_gives_it_back()
+    {
+        using var h = new Harness(machine: new TestMachine { Memory = 1 });
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (first, firstFacts) = await h.Start(Asked(h.Request("hi"), "s1"));   // nothing held: admitted whatever the reading
+        var second = h.Start(Asked(h.Request("hi"), "s2"));
+        Assert.False(second.IsCompleted);   // a session is held: the next waits on the reading
+        await first.CancelAsync();
+        await second.WaitAsync(Harness.Guard);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => h.Start(Asked(h.Request("hi", model: "no-such-model"), "s3")));   // refused before the wait
+        Assert.Null(h.Scheduler!.Wait(Ask.Session, "s3"));
+    }
+
+    [Fact]
+    public async Task A_reader_on_a_loaded_machine_is_admitted_squeezed_and_one_whose_accounts_are_all_limited_is_refused_at_once()
+    {
+        using var h = new Harness(machine: new TestMachine { Memory = 1 });
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        await using var held = await h.Scheduler!.TakeAsync(Check(), CancellationToken.None);
+        var reader = new Seating("r1", "repo", "reader", TimeSpan.FromMinutes(10));
+        var reading = Inquiries.AskAsync(h.Fleet, new Inquiry(TestAgents.Stub, null, h.Dir.Path, "stub:say ok", TimeSpan.FromMinutes(10), For: reader), CancellationToken.None);
+        Assert.False(reading.IsCompleted);
+        h.Clock.Now += TimeSpan.FromMinutes(11);   // past its own span: squeezed in, and its run has its minutes from the grant
+        h.Scheduler.Look();
+        Assert.Equal(Outcome.Pass, (await reading.WaitAsync(Harness.Guard)).Outcome);
+
+        h.Accounts.Record(account, new Limited(h.Clock.Now, null, h.Clock.Now + TimeSpan.FromHours(2), "limit"));
+        var refused = await Inquiries.AskAsync(h.Fleet, new Inquiry(TestAgents.Stub, null, h.Dir.Path, "stub:say ok", TimeSpan.FromMinutes(10), For: reader with { Session = "r2" }), CancellationToken.None)
+            .WaitAsync(Harness.Guard);
+        Assert.Equal(Outcome.Refused, refused.Outcome);   // as before: the vacancy or root is asked without delay
+    }
+
+    [Fact]
+    public async Task A_resume_on_the_account_its_conversation_lives_in_never_waits_for_a_maker()
+    {
+        using var h = new Harness(machine: new TestMachine());
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("hi"));
+        await facts.ThroughTurn();
+        h.Accounts.Record(account, new Limited(h.Clock.Now, null, h.Clock.Now + TimeSpan.FromHours(2), "limit"));
+        var resumed = h.Start(Asked(h.Request("again", resume: run.Conversation)));
+        await resumed.WaitAsync(Harness.Guard);   // the conversation can go on nowhere else: it starts, and the limit ends it as it did
     }
 }

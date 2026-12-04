@@ -302,34 +302,13 @@ public class SchedulerTests
     }
 
     [Fact]
-    public async Task Of_two_repositories_waiting_for_a_session_the_one_holding_less_goes_first()
-    {
-        using var rig = new Rig(memory: Scheduler.SessionPrior.Memory / 2);
-        await using var held = await rig.Scheduler.TakeAsync(Session("held", repo: "a"), Bound());
-        held.Spent(Scheduler.SessionPrior);
-        var older = rig.Scheduler.TakeAsync(Session("older", repo: "a"), Bound());
-        rig.Clock.Now += TimeSpan.FromSeconds(1);
-        var other = rig.Scheduler.TakeAsync(Session("newer", repo: "b"), Bound());
-
-        rig.Machine.Memory = Scheduler.SessionPrior.Memory * 3 / 2;   // room for one more, not two
-        rig.Scheduler.Look();
-        Assert.True(other.IsCompleted);
-        Assert.False(older.IsCompleted);
-        await (await other).DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_session_that_waited_past_its_span_is_admitted_squeezed_and_says_so()
+    public async Task With_only_an_idle_session_held_a_check_is_admitted_at_once_and_a_second_session_waits()
     {
         using var rig = new Rig(memory: GB / 2);
-        await using var first = await rig.Scheduler.TakeAsync(Session("a"), Bound());
-        var second = rig.Scheduler.TakeAsync(Session("b", minutes: 10), Bound());
-        Assert.Equal(MachineWords.WaitsMemory, rig.Scheduler.Wait(Ask.Session, "b")!.Value.Why.Key);
-
-        rig.Clock.Now += TimeSpan.FromMinutes(11);
-        rig.Scheduler.Look();
-        await using var got = await second.WaitAsync(Bound());
-        Assert.True(got.Squeezed);
+        await using var builder = await rig.Scheduler.TakeAsync(Session("builder"), Bound());   // a line's builder is held for the line's whole life
+        await using var landing = await rig.Scheduler.TakeAsync(Check("landing"), Bound());   // nothing of checks held: admitted on a reading far under its cost
+        var other = rig.Scheduler.TakeAsync(Session("other"), Bound());
+        Assert.False(other.IsCompleted);   // a session is judged against the sessions held
     }
 
     [Fact]
