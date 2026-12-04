@@ -14,6 +14,7 @@ internal sealed record WaitView(long Id, string Branch, Words Reason, int Place,
 internal sealed class Keeper : IDisposable
 {
     const string Stranger = "stranger", Unusable = "unusable";   // a folder not ours, and one a removal could not finish: neither is ever handed out
+    const string Making = "making";   // a new slot reserved under the gate and made outside it: no take picks it, no lease names it, no row shows it
 
     sealed class Slot(int n, DateTimeOffset since)
     {
@@ -71,7 +72,7 @@ internal sealed class Keeper : IDisposable
     public (IReadOnlyList<SlotView> Slots, IReadOnlyList<WaitView> Waits) View()
     {
         lock (sync)
-            return ([.. slots.Values.Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused, PathOf(s.N), s.Base))],
+            return ([.. slots.Values.Where(s => s.Lease != Making).Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused, PathOf(s.N), s.Base))],
                 [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, scheduler.Wait(Ask.Copy, w.Request.Holder)?.Why ?? CopyWords.Say(CopyWords.WaitsAhead), i + 1, w.Since, w.Since + options.Patience))]);
     }
 
@@ -90,6 +91,7 @@ internal sealed class Keeper : IDisposable
         Waiter? me = null;
         Task<Place>? admitting = null;   // asked of the scheduler once this take is next and no slot is free: only a new slot is admitted
         Place? place = null;
+        Slot? fresh = null;   // a new slot reserved for this take: made outside the gate, then leased under it
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
@@ -103,12 +105,14 @@ internal sealed class Keeper : IDisposable
                     lock (sync) turn = queue.Count == 0 || queue[0] == me;
                     if (turn)
                     {
-                        var lease = await Task.Run(() => { Start(); return TryTake(request, place); }, CancellationToken.None);
-                        if (lease is not null)
+                        CopyLease? lease = null;
+                        await Task.Run(() => { Start(); (lease, fresh) = TryTake(request, place); }, CancellationToken.None);
+                        if (lease is not null || fresh is not null)
                         {
                             lock (sync) { if (me is not null) queue.Remove(me); }
-                            WakeAll();
-                            return lease;
+                            WakeAll();   // the next take is judged on its own: the slot reserved is already this one's
+                            if (lease is not null) return lease;
+                            break;   // the gate is let go below, and the slot is made without it
                         }
                     }
                     lock (sync)
@@ -124,6 +128,7 @@ internal sealed class Keeper : IDisposable
                 await Task.WhenAny(signal, admitting ?? signal).WaitAsync(ct);
                 if (admitting is { IsCompleted: true } && place is null) place = await Admitted(admitting);
             }
+            return await Fresh(request, fresh!, place!);
         }
         catch
         {
@@ -147,6 +152,28 @@ internal sealed class Keeper : IDisposable
     {
         try { return await admitting; }
         catch (Scheduler.Refused e) { throw new CopyRefusedException(e.Reason, "the drive has no room for a new copy"); }
+    }
+
+    /// <summary>The git work of a new slot, outside the gate (it may take minutes on a large repository), then the lease under it. A failure frees the reservation
+    /// as a failed make always did (the folder removed, the number free again) and the take fails with it.</summary>
+    async Task<CopyLease> Fresh(CopyRequest request, Slot slot, Place place)
+    {
+        try { await Task.Run(() => { options.WhileMaking?.Invoke(slot.N); SlotGit.Make(main, NameOf(slot.N), PathOf(slot.N), request.Base); }, CancellationToken.None); }
+        catch
+        {
+            await Locked(() => Discard(slot.N), CancellationToken.None);
+            WakeAll();
+            throw;
+        }
+        place.Spent(new Cost(0, 0, Size(PathOf(slot.N))));
+        place.Teach();   // the slot made is what the next new slot is judged on
+        var lease = await Locked(() =>
+        {
+            log.Append(new SlotFact("make", slot.N, SlotFact.End));
+            return Lease(slot, request);
+        }, CancellationToken.None);
+        WakeAll();
+        return lease;
     }
 
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => Locked(() => SlotGit.HeadOf(PathOf(Held(copy).N)), ct);
@@ -220,22 +247,33 @@ internal sealed class Keeper : IDisposable
     }
 
     /// <summary>The slot this take is given: the one it holds, a free one, or a new one where the scheduler has granted <paramref name="place"/> for it; none otherwise.</summary>
-    CopyLease? TryTake(CopyRequest request, Place? place)
+    (CopyLease?, Slot?) TryTake(CopyRequest request, Place? place)
     {
         Slot? slot;
         lock (sync)
         {
             if (slots.Values.FirstOrDefault(s => s.Holder == request.Holder && s.Branch == request.Branch && s.Lease is not null) is { } held)
-                return new CopyLease(held.Lease!, repo, request.Branch, PathOf(held.N));   // a take heard again: the slot it holds
+                return (new CopyLease(held.Lease!, repo, request.Branch, PathOf(held.N)), null);   // a take heard again: the slot it holds
             slot = slots.Values.FirstOrDefault(s => s.Lease is null);
         }
-        if (slot is null)
-        {
-            if (place is null) return null;
-            slot = Make(request.Base);
-            place.Spent(new Cost(0, 0, Size(PathOf(slot.N))));
-            place.Teach();   // the slot made is what the next new slot is judged on
-        }
+        if (slot is not null) return (Lease(slot, request), null);
+        return (null, place is null ? null : Reserve());
+    }
+
+    /// <summary>The number of a new slot, taken under the gate and marked so no other take picks it; its folder is made outside the gate.</summary>
+    Slot Reserve()
+    {
+        var n = 1;
+        while (slots.ContainsKey(n) || Directory.Exists(PathOf(n))) n++;
+        log.Append(new SlotFact("make", n, SlotFact.Intent));
+        var slot = new Slot(n, clock.Now) { Lease = Making };
+        lock (sync) slots[n] = slot;
+        return slot;
+    }
+
+    /// <summary>Puts a holder's branch on a slot that is free or just made, and leases it. Under the gate; a slot that fails stays free.</summary>
+    CopyLease Lease(Slot slot, CopyRequest request)
+    {
         var lease = $"k-{slot.N}:{Guid.NewGuid():N}";
         string? pinned = null;
         log.Append(new SlotFact("take", slot.N, SlotFact.Intent, lease, request.Holder, request.Branch));
@@ -248,6 +286,7 @@ internal sealed class Keeper : IDisposable
         catch
         {
             log.Append(new SlotFact("take", slot.N, SlotFact.End));   // the slot stays free
+            lock (sync) { if (slot.Lease == Making) slot.Lease = null; }
             throw;
         }
         log.Append(new SlotFact("take", slot.N, SlotFact.End, lease, request.Holder, request.Branch, pinned));   // pinned: what the branch held
@@ -264,19 +303,6 @@ internal sealed class Keeper : IDisposable
 
     static long Sum(DirectoryInfo folder) => folder.EnumerateFiles().Sum(f => f.Length)
         + folder.EnumerateDirectories().Where(d => d.Name != ".git" && !d.Attributes.HasFlag(FileAttributes.ReparsePoint)).Sum(Sum);
-
-    Slot Make(string baseSpec)
-    {
-        var n = 1;
-        while (slots.ContainsKey(n) || Directory.Exists(PathOf(n))) n++;
-        log.Append(new SlotFact("make", n, SlotFact.Intent));
-        try { SlotGit.Make(main, NameOf(n), PathOf(n), baseSpec); }
-        catch { Discard(n); throw; }
-        log.Append(new SlotFact("make", n, SlotFact.End));
-        var slot = new Slot(n, clock.Now);
-        lock (sync) slots[n] = slot;
-        return slot;
-    }
 
     Slot Held(CopyLease copy)
     {

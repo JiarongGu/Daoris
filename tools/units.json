@@ -35,8 +35,8 @@
         "src/Daoris.Copies.Tests/"
       ],
       "ceiling": {
-        "production": 1843,
-        "tests": 1192
+        "production": 1871,
+        "tests": 1242
       }
     },
     {
