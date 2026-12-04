@@ -359,7 +359,7 @@ public class MovesTests
         var facts = world.Facts(line);
         var parts = facts.OfType<PartOpened>().ToList();
         Assert.Equal((("stub", "start"), ("stub-quiet", "agent")), ((parts[0].Agent, parts[0].Why), (parts[1].Agent, parts[1].Why)));
-        Assert.Single(facts.OfType<PartEnded>());   // the old part ended first
+        Assert.Single(facts.OfType<PartEnded>(), e => e.Part == 1);   // the old part ended first
         Assert.Contains("not your memory", facts.OfType<TurnEnded>().Single(t => t.Part == 2).Last);
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
         var makers = facts.OfType<PartOpened>().Select(p => world.Actors.Get(p.Actor!)!).ToList();   // each part's actor, its agent
