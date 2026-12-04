@@ -347,7 +347,6 @@ public class SessionPressTests
 
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
         await world.Until(line, f => f.OfType<Requested>().Any(), "the turns after the finish");
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row, "finish") with { By = world.Actors.Root }, Bound)).Refusal);   // again, on the idle line: nothing starts
 
         var facts = world.Facts(line);
         Assert.Single(facts.OfType<TurnEnded>(), t => t.Last.Contains(Line.FinishWords, StringComparison.Ordinal));

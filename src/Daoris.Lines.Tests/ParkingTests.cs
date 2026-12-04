@@ -48,6 +48,11 @@ public class ParkingTests
 
     static Task Say(World world, SessionId line, string words) => world.Lines.SayAsync(line, words, Level.Ordinary, world.Actors.Root, Bound);
 
+    static async Task Press(World world, string row, string verb) =>
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press(row, verb, null, By: world.Actors.Root), Bound)).Refusal);
+
+    static bool Faulted(IReadOnlyList<LineFact> facts) => facts.OfType<Waits>().Any(w => w.Why.StartsWith("fault:", StringComparison.Ordinal));
+
     [Fact]
     public async Task A_turn_that_ends_with_nothing_to_tell_ends_its_part_parked_gives_its_place_to_a_session_waiting_for_memory_and_its_row_says_what_it_waits_for()
     {
@@ -164,11 +169,126 @@ public class ParkingTests
         await Say(world, line, "remember the second file");
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 3), "the briefed part's turn");
 
-        var facts = world.Facts(line);
+        var facts = world.Facts(line).ToList();
         Assert.Equal(["start", "wake", "retry"], facts.OfType<PartOpened>().Select(p => p.Why));
         var told = facts.OfType<TurnEnded>().Single(t => t.Part == 3).Last;   // the stub echoes the first prompt
         Assert.Contains("not your memory", told);
         Assert.Contains("remember the second file", told);
+        Assert.True(facts.FindIndex(f => f is Delivered) > facts.FindIndex(f => f is PartOpened { Part: 3 }));   // the part that ended at its open took nothing: the word was kept for the next
+    }
+
+    [Fact]
+    public async Task After_a_restart_a_hand_over_of_a_parked_session_opens_the_named_agent_on_the_copy_the_line_takes_again()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+
+        world.Reopen();   // the restart freed the line's copy
+        world.SignInQuiet();
+        File.WriteAllText(Path.Combine(world.Scratch.Sub("quiet-home"), "release"), "");   // the brief's hold lets go at once
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        await world.Until(line, f => Parked(f, 2) || Faulted(f), "the handed-over part's turn settled");
+
+        var facts = world.Facts(line);
+        Assert.False(Faulted(facts));   // its settle read the head of a copy the line holds
+        Assert.Equal(("stub-quiet", "agent"), (facts.OfType<PartOpened>().Last().Agent, facts.OfType<PartOpened>().Last().Why));
+    }
+
+    [Fact]
+    public async Task After_a_restart_finish_of_a_parked_session_that_needs_no_commit_ends_it_with_nothing_to_land()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+
+        world.Reopen();
+        await Press(world, $"line/{line.Value}", "finish");
+        await world.Until(line, f => f.OfType<Stopped>().Any(), "the line finished");
+        Assert.Single(world.Facts(line).OfType<PartOpened>());
+    }
+
+    [Fact]
+    public async Task A_restart_that_finds_a_turn_ended_and_not_settled_ends_its_part_lost_and_goes_on_with_a_restart_turn()
+    {
+        using var world = new World();
+        world.Delivery.FailNextSubmit = true;   // the settle fails: the turn's end is written, its decision is not
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, Faulted, "the failed settle");
+
+        world.Reopen();
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restart's part");
+        var facts = world.Facts(line);
+        Assert.Equal(["Lost"], facts.OfType<PartEnded>().Select(e => e.How));
+        Assert.Equal("restart", facts.OfType<PartOpened>().Last().Why);
+    }
+
+    [Fact]
+    public async Task Finish_of_a_parked_session_wakes_it_told_the_finish_words()
+    {
+        using var world = new World();
+        var (line, landing) = await AtLanding(world);
+
+        await Press(world, $"line/{line.Value}", "finish");
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the woken part's turn");
+        Assert.Equal(["start", "wake"], world.Facts(line).OfType<PartOpened>().Select(p => p.Why));
+        Assert.Contains(Line.FinishWords, world.Spy.Started.Last().Prompt);
+        await landing.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_turn_ended_by_going_quiet_settles_without_parking_and_its_process_takes_the_next_word()
+    {
+        using var world = new World();
+        world.SignInQuiet();
+        world.BuilderCast = new Seat("builder", "machine", "stub-quiet", "any");
+        var line = await world.Start("Look", "stub:silent");   // it speaks, then neither ends its turn nor asks anything
+        var done = world.Spy.Started.Last().Tools.Single(t => t.Name == "done");
+        Assert.StartsWith("Noted", await done.Handler(new Dictionary<string, string> { ["why"] = "it asks for a report only" }, Bound));   // nothing is told at its end
+        await world.Until(line, f =>
+        {
+            if (f.OfType<Settled>().Any()) return true;
+            world.Clock.Now += TimeSpan.FromMinutes(1);   // the quiet bound passes once something was heard
+            return false;
+        }, "the quiet end settled");
+
+        await Say(world, line, "and this");   // under the gate, after the settle
+        var facts = world.Facts(line);
+        Assert.Empty(facts.OfType<PartEnded>());
+        Assert.Single(facts.OfType<PartOpened>());
+        Assert.Single(facts.OfType<Delivered>());   // told to the process that went quiet
+    }
+
+    [Fact]
+    public async Task A_word_taken_back_while_its_wake_waits_at_a_limit_leaves_the_session_parked_with_no_wait_for_a_place()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+        world.Accounts.Record(world.A, new Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
+        await Say(world, line, "go on");
+        Assert.Contains(world.Facts(line).OfType<Waits>(), w => w.Why == Line.PlaceWait);
+
+        await Press(world, $"word/{line.Value}/1", "remove");
+        var state = LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f)));
+        Assert.Equal((true, null), (state.Parked, state.Waits));
+    }
+
+    [Fact]
+    public async Task A_word_for_a_parked_session_that_exited_opens_no_part()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+        await world.Work.ExitAsync(line, null, "not wanted", world.Actors.Root, Bound);
+
+        await Say(world, line, "go on");
+        Assert.Single(world.Facts(line).OfType<PartOpened>());
+    }
+
+    [Fact]
+    public void A_word_marked_sending_for_a_part_that_never_opened_leaves_a_parked_line_idle()
+    {
+        LineFact[] facts = [new Started("r", "base", "c", "p", "stub", "main"), new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new TurnEnded(1, "done"), new Settled(1),
+            new PartEnded(1, "Parked"), new Said(1, "go on", Level.Ordinary, "root", null), new Sending(1)];   // a kill before the woken part's PartOpened
+        var state = LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)));
+        Assert.Equal((true, false), (state.Parked, state.Running));
     }
 
     [Fact]
