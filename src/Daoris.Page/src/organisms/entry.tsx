@@ -13,6 +13,7 @@ import { EntryLine } from "../molecules/entry-line.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
 import { RowView } from "./row-view.tsx";
+import "./entry.css";
 
 /// A child drawn as a line (a session of a thread of several) is one line that opens its place: its state, title and repository. Its wait, parts and acts (Finish, Stop) are its own page's.
 function Member({ row }: { row: Row }) {

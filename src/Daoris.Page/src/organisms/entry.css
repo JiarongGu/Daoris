@@ -1,0 +1,8 @@
+/* A thread opened: its words whole, then the cards that wait and a line for each of its sessions. Each thing is said once: a card that waits says its own wait, so the line over it
+   does not say it again while it is open. */
+.entry-card.entry > .disclosure[open]:has(> .disclosed .decision-card:not(.settled)) > summary .entry-sentence { visibility: hidden; }
+@container entry (max-width: 45rem) {
+  .entry-card.entry > .disclosure[open]:has(> .disclosed .decision-card:not(.settled)) > summary .entry-glance:not(:has(.glance)) { display: none; }
+}
+.entry-member { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; padding: var(--space-1) 0; border-top: 1px solid var(--line-subtle); }   /* a session of a thread of several: one line that opens it */
+.entry-member > a, .entry-member > .text:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -37,7 +37,8 @@ It stands once, where its leading session stands (the first by needs you, failed
 (`thread/<id>`, shape `Entry`, class `fold-open` while it needs root, else `fold`): a line that opens in place, its words (one line, cut, whole in its tip), the repositories under them, `thread/<id>/progress` ("1 of 3 sessions
 done", class `glance`, only where there is more than one session), then its state's word with what it waits on. Opened, it holds its words whole, the decision cards that wait (oldest first), "Earlier questions: n"
 (`thread/<id>/earlier`) where some are no longer shown, and `edge/<session>` where a landing queues behind another's. Each thing is said once: a thread of one session is that session (its title opens it, its line says the wait),
-so the session is no line inside it; of several, each session is one line inside it (its state, title and repository) that opens `session/<id>`. A session's Finish and Stop are on its own page. A session whose line is not
+so the session is no line inside it; of several, each session is one line inside it (its state, title and repository) that opens `session/<id>`; a card that waits says its own wait, so
+the opened thread's line does not say it again. A session's Finish and Stop are on its own page. A session whose line is not
 published is counted and has no child; Lines holds a line for every session whose log it has, ended ones included, so this is a session that never started. Its title opens the leading session. The palette finds a thread by
 its words and opens Home at it, and the words sent from Home's composer answer with the thread they made (Host names Work's `ask/<id>`, Views the thread), which the page brings into view, marks and focuses.
 A line and a card that belong to no thread stand on the board as themselves. A question names its line (`Subject`) and stands on it: when the line waits on root too it is the same wait, so the card is the entry and the line is
