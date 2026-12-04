@@ -60,7 +60,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   `PartEnded(part, kind, used)`, `Submitted(commit)`, `Moved(why)`, `Stopped(reason, said, unchanged)` (`used` is what the agent
   reported its turn spent, in Lines' own `Spent` record mapped at the part's pump, so a name changed in Agents never changes a stored fact); for a queued word root takes back,
   changes or sends now, `Withdrawn(word)`, `Reworded(word, words)` and `Hastened(word)` (one fact raises it to `now`, under the gate hold the decision runs in); and
- root’s acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, held for the end of a turn, which it never starts) and
+ root’s acts, each recorded with their actor: `Finishing(word, by)` (Daoris's words to wrap up, a held word like any other: told at a running turn's end, and a parked line wakes for them) and
   `TurnStopped(part, by)` (the part's turn is cancelled and nothing is told: the line waits for root’s next word, which goes on in the same conversation; a
   word of anyone else is held, and the stopped turn counts toward no streak). Daoris's words to an agent are never kept as root’s.
 - **Start.** No take: the session is open in Work's ledger from its `opened` fact (a start of one that exited is refused); the line's own copy (`ICopies.TakeAsync` on the line `IDelivery.LineOf` names, holder and branch the id; Delivery has no part in it); the builder from the `builder` role's casting (Work, the one name `CastRoles.Builder`), in the harness mode its row names (`own`, setting none, unless it says `full` or `ask`; picked in set-up and Settings' *Roles*, a change applies from the
@@ -145,17 +145,20 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   role's next agent, briefed; none → wait for the earliest reset (its timer), or for an account to change (Agents tells the lines of each change).
 - **Hand-over.** The next part on the named agent, briefed, the same copy; a turn that runs finishes first and its end is settled (head
   read, commit submitted) before the part opens. Refused for the same agent and account, a closed quest, a stopped line, an agent with no
-  account. Where no account of the agent is ready the hand-over waits like a limit (woken by its timer at the computed earliest reset, or by any change of an account) and held
-  words wait for the part that opens (a part still running takes them at its turn's end; a parked line has none to tell); a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
+  account. Where no account of the agent is ready the hand-over waits like a limit (woken by its timer at the computed earliest reset, or by any change of an account) and a held
+  word meanwhile goes on the agent the line is on (a part still running takes it at its turn's end; a parked line wakes on its own account where one is ready, and waits with the
+  hand-over only while none is, the part that opens then told it); a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
   when the next part opens, which is at once where an account of the named agent is ready (root’s *Go on now with…* is such a hand-over), and a line whose
   turn root stopped is handed over at once. An account root picked is never left by a limit or a restart, nor by a hand-over of a caller not holding `operate` (the act a pick is); Lines' own
  hand-overs hold no act, so they never leave it.
 - **Parking.** A turn that settles with nothing to tell (`Wait`, the stall `Ask`, a hand-over's `Move`) writes `PartEnded(part, "Parked")`, then finishes its run, and the place goes back; a word held at the
-  turn's end is told in the same process. Only the idle open part parks: an ask to a role and a permission put to root wait inside a running turn. A word kept for a parked line wakes it through the
+  turn's end is told in the same process. Only the idle open part parks, and only at a turn end the agent reported: an ask to a role and a permission put to root wait inside a running
+  turn, and a turn the quiet bound ended (Codex's) keeps its process, since its prompt may still run. A word kept for a parked line, Finish's words included, wakes it through the
   place walk (why `wake`): its own account, ready, resumes the same conversation told the held words alone; a limited account goes through the `Decider`; a refused resume is today's briefed part. A move
-  parks an idle part before the next asks for its place. A landing seen while parked closes the session and opens nothing. Its row says it is parked and what it waits for
-  (`lines.waits.landing`, `.part`, `.say`).
-- **Restart.** At start, each open line whose part's process is gone is read from its facts: a part that was mid-turn ends as lost (an idle one ends parked, and nothing is told until a word comes), the copy (its lease died
+  parks an idle part before the next asks for its place. A landing seen while parked, or a session exited, opens nothing. A part opens only on a copy the line holds (one a restart freed
+  is taken again), and words told to a part whose run ended at its open stay held for the next. Its row says it is parked and what it waits for (`lines.waits.landing`, `.part`, `.say`,
+  `.parked`); a part between turns says `lines.waits.word`.
+- **Restart.** At start, each open line whose part's process is gone is read from its facts: a part that was mid-turn, or whose ended turn was not yet decided, ends as lost (an idle one whose turn settled ends parked, and nothing is told until a word comes), the copy (its lease died
   with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
   conversation of a lost part resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent
   refuses (lost, gone, not resumable) goes on as a briefed part on root's pick, else a ready account, else its own (the back-off its refused resume left is the conversation's), told what the lost one was told (on a busy machine it waits as any part does; a look that then places the line elsewhere withdraws it, and a part placed on its own account once the back-off ends opens briefed, without the lost words); only a conversation

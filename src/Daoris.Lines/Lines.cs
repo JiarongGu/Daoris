@@ -70,7 +70,7 @@ public sealed class Lines : IDisposable
     }
 
     /// <summary>The lines this home already holds: each is read from its facts. Where its session is still open in the ledger it watches its landing again, and where its
-    /// part's process is gone (this host did not start it) resumes it or opens a briefed part; a line whose session exited, and has neither landed nor ended, is held and does nothing (a look of it, by timer or account, opens nothing).</summary>
+    /// part's process is gone (this host did not start it) resumes it or opens a briefed part where its turn was running or not yet decided, and leaves it parked where it had settled; a line whose session exited, and has neither landed nor ended, is held and does nothing (a look of it, by timer or account, opens nothing).</summary>
     void Restore()
     {
         if (!Directory.Exists(Folder)) return;

@@ -229,9 +229,9 @@ internal sealed record LineState(
                 Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },
                 Hastened h => state with { Words = [.. state.Words.Select(w => w.Id == h.Word ? w with { Level = Level.Now } : w)], Woken = state.Woken || state.StoppedTurn is not null },
                 TurnStopped t => state with { StoppedTurn = t.Part, Running = false, Woken = false },
-                Sending s => state with { Words = Mark(state, s.Word, Phase.Sending), Running = true, Waits = null },
+                Sending s => state with { Words = Mark(state, s.Word, Phase.Sending), Running = state.Open is not null, Waits = null },   // a turn runs only in an open part: words sent to one not yet opened run nothing
                 Delivered d => state with { Words = Mark(state, d.Word, Phase.Delivered) },
-                Withdrawn w => state with { Words = Mark(state, w.Word, Phase.Withdrawn) },
+                Withdrawn w => Rested(state with { Words = Mark(state, w.Word, Phase.Withdrawn) }),
                 Reworded r => state with { Words = [.. state.Words.Select(w => w.Id == r.Word ? w with { Words = r.Words } : w)] },
                 Unsent u => state with { Words = Mark(state, u.Word, Phase.Held), Running = false },
                 TurnEnded t when t.Part == state.StoppedTurn => state,   // the end of a turn root stopped: it counts toward nothing
@@ -266,6 +266,10 @@ internal sealed record LineState(
         }
         return state ?? throw new InvalidOperationException("a line's log starts with the session it took");
     }
+
+    /// <summary>A parked line whose wake waited to be placed, with no word left to tell and no hand-over asked, waits for a place no more.</summary>
+    static LineState Rested(LineState state) =>
+        state is { Parked: true, HandingTo: null, Waits: Line.PlaceWait } && state.Pending.Count == 0 ? state with { Waits = null } : state;
 
     /// <summary>The asks of a kind that stand open no longer: what ended them took no answer.</summary>
     static IReadOnlyList<Ask> Closing(IReadOnlyList<Ask> asks, string kind) => [.. asks.Select(a => a.Kind == kind && a.Open ? a with { Open = false } : a)];

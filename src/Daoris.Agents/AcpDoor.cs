@@ -236,7 +236,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             }
             if (quiet && Settle(id))
             {
-                await Stopped("end_turn", null);
+                await Stopped("end_turn", null, quiet: true);
                 return;
             }
         }
@@ -249,7 +249,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     }
 
     // The prompt's result, where the turn had one (a quiet end has none), says the turn's tokens, whatever its stop, and the model that ran.
-    async Task Stopped(string reason, JsonNode? result)
+    async Task Stopped(string reason, JsonNode? result, bool quiet = false)
     {
         string last;
         lock (turn) last = lastMessage.ToString().Trim();
@@ -259,7 +259,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
             case "end_turn":
                 if (last.Length > 0 && s.ReadFinal(last) is { } failure) { await Failed(failure); return; }
                 s.Core.Tier(s.Model, acknowledged, AcpShapes.ModelThatRan(result));
-                s.Core.TurnEnded();
+                s.Core.TurnEnded(quiet);
                 return;
             case "cancelled":
                 await Failed(s.Fatal("the agent cancelled the turn"));

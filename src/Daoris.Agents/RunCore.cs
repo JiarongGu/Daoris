@@ -51,7 +51,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
 
     /// <summary>Ends the turn: whoever reads TurnEnded may say the next turn at once. The account's usage is read after it, off this
     /// path, and handed on as Used if the run is still open then.</summary>
-    public void TurnEnded()
+    public void TurnEnded(bool quiet = false)
     {
         TaskCompletionSource done;
         lock (gate)
@@ -59,7 +59,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
             running = false;
             done = settled;
         }
-        Emit(new TurnEnded(Now));
+        Emit(new TurnEnded(Now, quiet));
         done.TrySetResult();
         _ = ReadUsage();
     }

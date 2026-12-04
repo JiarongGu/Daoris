@@ -6,7 +6,7 @@ namespace Daoris.Lines;
 /// (Brief.cs), not chrome.</summary>
 internal static class LinesWords
 {
-    public const string WaitsLanding = "lines.waits.landing", WaitsPart = "lines.waits.part", WaitsSay = "lines.waits.say", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor", WaitsStalled = "lines.waits.stalled",
+    public const string WaitsLanding = "lines.waits.landing", WaitsParked = "lines.waits.parked", WaitsWord = "lines.waits.word", WaitsPart = "lines.waits.part", WaitsSay = "lines.waits.say", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor", WaitsStalled = "lines.waits.stalled",
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
     public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallPermissionBare = "lines.call.permission-bare", CallAnswered = "lines.call.answered", CallAnsweredBare = "lines.call.answered.bare",

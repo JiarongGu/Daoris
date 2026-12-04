@@ -247,7 +247,7 @@ public class StubRunTests : IDisposable
         await facts.Until(f => f is Said);
         h.Clock.Now += Harness.QuietEnd;
         var turn = await facts.ThroughTurn();
-        Assert.IsType<TurnEnded>(turn.Last());
+        Assert.True(Assert.IsType<TurnEnded>(turn.Last()).Quiet);   // the agent never said so
 
         await run.FinishAsync();
         Assert.Equal(EndKind.Done, ((Ended)(await facts.ThroughEnd()).Last()).Kind);

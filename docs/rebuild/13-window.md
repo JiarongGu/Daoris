@@ -184,7 +184,7 @@ A line's bar says where it stands in one line (state, the cause its unit worded,
 first, in `section/waits`), the words root has queued (rows of kind `word`, `section/queued`: their own ordinary words still held, each labelled with what it
 waits for and offering *Send now*, edit or remove; Delivery's findings and Daoris's own words are never there) and the composer, whose second send, *Send now*
 (`say-now`), stops the turn first; *Newest* stands on the dock's top edge. Once a wait is settled it stands in the story where it arose. The line offers *Hand
-over*, *Finish* (Daoris tells the builder, once, at the end of a turn, to wrap up; it never starts a turn), *Stop the turn* (while one runs: it is cancelled,
+over*, *Finish* (Daoris tells the builder, once, to wrap up: at a running turn's end, and a parked builder wakes for it), *Stop the turn* (while one runs: it is cancelled,
 nothing is told, and the line waits for root’s next word) and *Stop this line* (held to confirm) as separate presses; each refusal is its act's own words.
 A line whose last part ended at its limit says on which account and until when (or that no reset is known), and offers *Go on now with…* where another account of
 the agent is ready. Story rows carry a `Class` (root, turn, part, effect, failure, close); root’s presses stand in the story as window words, a word taken back

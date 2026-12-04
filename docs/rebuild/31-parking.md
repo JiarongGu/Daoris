@@ -81,14 +81,17 @@ A session thus never holds a place while it asks for one: the turn's hand-over p
 ## 4. The window
 
 The session's row says what it waits for; its last part's row says it is parked. The row's default arm
-(`LineRows.cs:113`) splits by what is open (an asked part not yet heard is read by the caller, as `limit` is). The arms
+(`LineRows.cs:113`) gains parked arms, split by what is open (an asked part not yet heard is read by the caller, as `limit` is), and the default itself says what is true of a line
+that is not parked (its part between turns). The arms
 that already name their wait (supervisor, nobody, stalled, done) keep their words. The part row of a `Parked` end is
 Done, not Failed (`LineRows.cs:241`). `Lines/Words.json`:
 
 | Key | English | Chinese |
 |---|---|---|
-| `lines.end.parked` | parked: no process runs, and the next word goes on in its conversation | 已挂起：没有进程在运行，下一句话会在原对话中继续 |
-| `lines.waits.landing` (rewritten, `:3`) | Parked: waiting for its landing's checks and reviews | 已挂起：等待落地的检查与评审 |
+| `lines.end.parked` | parked: its turn ended with nothing to tell it | 已挂起：本轮结束时没有要告诉它的话 |
+| `lines.waits.landing` (rewritten, `:3`; parked with a commit submitted) | Parked: waiting for its landing's checks and reviews | 已挂起：等待落地的检查与评审 |
+| `lines.waits.parked` (parked, nothing else to say) | Parked: waiting for a word | 已挂起：等待下一句话 |
+| `lines.waits.word` (the default: a part between turns) | Waiting for the next word | 等待下一句话 |
 | `lines.waits.part` | Parked: waiting for the session it asked of {repo} | 已挂起：等待向 {repo} 请求的子会话 |
 | `lines.waits.say` | Parked: waiting for the supervisor's answer to what the builder said | 已挂起：等待主管答复构建者说的话 |
 
@@ -128,7 +131,8 @@ One (Lines, Agents). The stub agent, a test machine and the fake clock; no real 
 
 **Flip 6** (`comparison.md` section 5): does a resumed conversation still hit the maker's prompt cache? It needs signed-in accounts and spends the owner's model usage, so only the
 owner starts it. The slice is built without it and no real agent is run; flip 6 is measured at the owner's next real run, before this ships to an install: end an idle agent and
-resume it twenty times per kind, and read the first resumed turn's cached share (`Spent.Cached`). Under nineteen in twenty resumed, parking waits for the neutral context. Resumed but the cache missed inside its time
+resume it twenty times per kind, read the first resumed turn's cached share (`Spent.Cached`), and check that the resumed conversation holds its last turn (ask the agent what it last
+said), since a finish is a kill with no close. Under nineteen in twenty resumed, parking waits for the neutral context. Resumed but the cache missed inside its time
 to live: add a grace equal to the adapter's declared cache life, as a bound, and nothing else changes.
 
 It retires by a revert: a part ended `Parked` reads to the old code as a line with no part, which holds until a hand-over.
@@ -158,6 +162,9 @@ It retires by a revert: a part ended `Parked` reads to the old code as a line wi
 - **A resume is slower than a say.** Each word to a resting session waits for a start; with a busy machine, for a ticket. The row says which.
 - **A resume may miss the maker's cache** if a new process changes the prefix (the agent's own opening context, the served tools' order). Flip 6 reads it; the tools are constants in a fixed order (`Line.cs:62-94`).
 - **Tokens reported after a quiet end** (`Line.cs:305`) are lost if they come after the park. The part's end takes what has come (`:281`).
+- **A quiet end is not the agent's end.** Codex says no end; the door takes 60 s of quiet as one while its prompt may still run. Parking there would end the agent mid-work, so a
+  quiet end settles without parking and its process stays until the next word or a move.
+- **A finish is a kill with no close.** The process tree is ended at the settle; a resume may lose the turn the agent had not yet written down. Flip 6 checks it.
 - **A held word taken back while the wake waits** leaves a place wait with nothing to tell: the walk must end it, not open an empty part.
 - **Actors and part rows grow by one per wake.**
 
@@ -168,9 +175,22 @@ None. At once against a grace is decided by the standing rules (no fixed numbers
 ## As built
 
 - **Where it parks.** `SettleAsync` writes `Settled`, then parks when the decision was `Wait` or `Ask` and the part is idle (`Line.ParkAsync`: `PartEnded(part, "Parked")`, the part marked superseded so what its ending process says is no turn's end, then `Run.FinishAsync`). `MoveAsync` parks an idle part first, so a hand-over's `first:`/`EndOld` are gone.
-- **A restart finds an idle open part ended `Parked`, not `Lost`** (the note said `Lost`, resumed once): a part whose turn had settled has nothing to resume, so no restart turn is told; a part mid-turn is still `Lost` and told the restart words.
-- **The own-holder exemption stays** (`Scheduler.Against`): a session's reader is judged without its own builder's place. A hand-over no longer needs it, a reader does.
-- **The wait on an asked part** comes from `Line.AskedOf` (Work's parts the line asked and has not heard), passed to the row as the reader of a limit is; `AtLimit` reads a `Parked` last part as it reads a `Limit` one. A word taken back while its wake waits leaves the line parked with nothing to tell (the walk returns).
+- **A restart finds an idle open part ended `Parked`, not `Lost`** (the note said `Lost`, resumed once): a part whose turn had settled has nothing to resume, so no restart turn is told; a part mid-turn, or whose ended turn was not yet decided, is still `Lost` and told the restart words.
+- **The own-holder exemption is deleted** (`Scheduler.Against`, after the wide review): a reader's holder is `{session}:{role}`, never its builder's, so it never matched, and after
+  parking no part asks while the one before it holds a place.
+- **Fixed after the wide review.**
+  - *A parked line takes its copy back.* A restart frees every held slot, and a parked line with no word never reaches the restart's recovery. Every part opens through
+    `OpenPartAsync` and the unchanged check reads the copy, so each takes it again first (`EnsureCopyAsync`): a hand-over or a finish after a restart no longer faults for good.
+  - *A restart that finds a turn ended and not settled* (killed between `TurnEnded` and `Settled`) ends that part `Lost`, not `Parked`: it resumes, so its turn is decided.
+  - *Finish wakes a parked line*: its words are a held word like any other.
+  - *Only a turn end the agent reported parks.* A turn the quiet bound ended (`TurnEnded.Quiet`, Codex) settles and keeps its process.
+  - *A word taken back while its wake waits at a limit* clears the line's wait for a place in the fold, so the row and the stall see a parked line.
+  - *Words told to a part whose run ended at its open* (`Run.Ended`, a resume refused) stay held: the briefed part after it is told them, and nothing it never took is carried as told.
+  - *No part opens for a session that exited*, whatever asks for it (a word, a hand-over), as the look already held.
+  - *A word marked `Sending` runs nothing until its part opens*: a kill between leaves a parked line idle, not running.
+  - *Accepted:* an idle part whose settle faulted is no longer watched for an exit; the fault's timer bounds it (1, 4, 16 minutes).
+- **The wait on an asked part** comes from `Line.AskedOf` (Work's parts the line asked and has not heard), passed to the row as the reader of a limit is; `AtLimit` reads a `Parked` last part as it reads a `Limit` one. A word taken back while its wake waits leaves the line parked with nothing to tell (the walk returns, and the fold clears its wait for a place).
 - **The exit watch is gone** after tracing it: a say to a run whose agent exited fails its request with the exit (`LinePeer.RequestAsync`), `AcpDoor.Turn` reads it and ends the run, so nothing was lost; the Agents test now says that.
 - **Flip 6 is not measured here** (steward's decision: it spends the owner's model usage). It is measured at the owner's next real run, before this ships to an install; if resumes miss the cache, a grace before parking is added.
-- **Size.** Lines production +20 (3,039), tests +190 (3,382: the seven-behaviour file and the existing tests that now see a part per wake); Agents production -13 (3,294), tests +1.
+- **Size.** Lines production +42 (3,061), tests +308 (3,500: the seven-behaviour file, the review's eight, and the existing tests that now see a part per wake); Agents production
+  -7 (3,300: `Run.Ended` and `TurnEnded.Quiet` came back after the review), tests +1; Kernel production -3 (2,514, the exemption gone).

@@ -110,11 +110,13 @@ internal sealed class LineRows : IRowSource
             { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody), null),
             { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), state.AskedUntil),
             { SaidDone: true, Submitted: null, Running: false } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsDone), null),   // the builder said nothing needs changing: Finish ends it
-            _ when askedOf is not null => (RowState.Waiting, Text.Of(LinesWords.WaitsPart, Args(("repo", askedOf))), (DateTimeOffset?)null),   // parked, the session it asked of another repository not yet heard
-            _ when state.OpenSays.Any() => (RowState.Waiting, Text.Of(LinesWords.WaitsSay), (DateTimeOffset?)null),
-            _ => (RowState.Waiting, Text.Of(LinesWords.WaitsLanding), (DateTimeOffset?)null),
+            { Parked: true } when askedOf is not null => (RowState.Waiting, Text.Of(LinesWords.WaitsPart, Args(("repo", askedOf))), (DateTimeOffset?)null),   // the session it asked of another repository not yet heard
+            { Parked: true } when state.OpenSays.Any() => (RowState.Waiting, Text.Of(LinesWords.WaitsSay), (DateTimeOffset?)null),
+            { Parked: true, Submitted: not null } => (RowState.Waiting, Text.Of(LinesWords.WaitsLanding), (DateTimeOffset?)null),
+            { Parked: true } => (RowState.Waiting, Text.Of(LinesWords.WaitsParked), (DateTimeOffset?)null),
+            _ => (RowState.Waiting, Text.Of(LinesWords.WaitsWord), (DateTimeOffset?)null),   // its part between turns, or its first not yet open
         };
-        // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.
+        // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end, waking a parked one) and stopping its turn (while one runs) are presses of their own.
         Act[] goOn = limit?.Ready is { } ready ? [LinesWords.Do("go-on", LinesWords.ActGoOn, false, false, ("account", ready))] : [];
         Act[] finish = state.Finishing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
         Act[] stopTurn = state.Running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];

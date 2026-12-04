@@ -255,8 +255,9 @@ Landing (b) is built as section 6 says; where it departs:
   end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. A session whose builder has nothing to do
   ends its run at the turn's settle (it parks, `31-parking.md`), so no run rests between turns and none is watched for an exit: a say to an agent that exited reads the exit and
   ends the run. A cancelled run also clears its account's failure count, as a finished one does: it opened and nothing failed it.
-  Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held; and a session ask without its own holder's places (rule 3,
-  the climb and the fair order), so a reader is never judged against its own session's builder, whose work it reviews (a parked builder holds nothing; one mid-turn holds its place).
+  Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held. A session ask is judged against every session held, its own
+  session's builder too: a parked builder holds nothing, and one mid-turn holds its place. (The first pass judged a session ask without its own holder's places; no ask ever matched,
+  since a reader's holder is its own, and after parking no part asks while the one before it holds a place, so it is deleted.)
 - **Which account a briefed part opens on.** A resume goes on in its conversation's own account. A transient or reopened briefed part pins only root's pick. A part briefed again
   after a refused resume pins root's pick, else starts on a ready account, else on the lost part's own: its back-off is the refused conversation's, not the account's, and a real
   limit there ends the part as a limit, which the line places. On a busy machine it waits as any part does; a look that then places the line elsewhere withdraws it, and a part placed on its own account once the back-off ends opens briefed, without the lost words. A move does not go on in a conversation that ended fatally.

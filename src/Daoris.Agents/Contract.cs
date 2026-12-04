@@ -135,6 +135,7 @@ public sealed record ServerGiven(DateTimeOffset At, string Name, bool Connected)
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
 public sealed record SignedIn(DateTimeOffset At) : RunFact(At);
-public sealed record TurnEnded(DateTimeOffset At) : RunFact(At);
+/// <summary>A turn ended. Quiet: the agent never said so, and the quiet bound took it as ended (its prompt may still be running).</summary>
+public sealed record TurnEnded(DateTimeOffset At, bool Quiet = false) : RunFact(At);
 public sealed record Ended(DateTimeOffset At, EndKind Kind, string? Raw) : RunFact(At);
 public sealed record WindowUse(string Window, double UsedShare, DateTimeOffset? ResetsAt);

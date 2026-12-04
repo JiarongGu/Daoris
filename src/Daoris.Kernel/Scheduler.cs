@@ -241,8 +241,8 @@ public sealed class Scheduler : IDisposable
     IEnumerable<Item> Order() =>
         waiting.Where(w => w.Exclusive).OrderBy(w => w.Since).ThenBy(w => w.Seq)
             .Concat(waiting.Where(w => !w.Exclusive)
-                .OrderBy(w => held.Count(h => Against(h, w) && h.Sessional == w.Sessional && h.Ask.Repo == w.Ask.Repo))
-                .ThenBy(w => held.Count(h => Against(h, w) && h.Sessional == w.Sessional && h.Ask.Holder == w.Ask.Holder))
+                .OrderBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Ask.Repo == w.Ask.Repo))
+                .ThenBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Ask.Holder == w.Ask.Holder))
                 .ThenBy(w => w.Since).ThenBy(w => w.Seq))
             .ToList();
 
@@ -263,7 +263,7 @@ public sealed class Scheduler : IDisposable
         }
         var (why, factor) = Short(w, cost, reading, now);
         if (why is null) return (Verdict.Admit, null, 1);
-        if (!held.Any(h => Against(h, w) && h.Sessional == w.Sessional)) return (Verdict.Admit, null, factor);   // nothing of its own family held (a builder lives as long as its line, a check does not): whatever the reading
+        if (!held.Any(h => h.Measured && h.Sessional == w.Sessional)) return (Verdict.Admit, null, factor);   // nothing of its own family held (a builder holds its place only while it works, a check for its run): whatever the reading
         return (past ? Verdict.Squeeze : Verdict.Wait, why, factor);
     }
 
@@ -275,7 +275,7 @@ public sealed class Scheduler : IDisposable
         var factor = 1.0;
         if (reading.MemoryFree is { } free)
         {
-            var climb = held.Where(h => Against(h, w)).Sum(h => Math.Max(0, h.Cost.Memory - (h.Used?.Invoke()?.Memory ?? 0)));
+            var climb = held.Where(h => h.Measured).Sum(h => Math.Max(0, h.Cost.Memory - (h.Used?.Invoke()?.Memory ?? 0)));
             var room = Math.Max(0, free - climb);
             if (room < cost.Memory)
             {
@@ -297,9 +297,6 @@ public sealed class Scheduler : IDisposable
         }
         return (why, factor);
     }
-
-    /// <summary>Whether a held work counts against an ask: measured, and for a session not its own holder's (a session's reader is never judged against its own builder's place, the builder it reviews).</summary>
-    static bool Against(Item held, Item ask) => held.Measured && !(ask.Sessional && held.Ask.Holder == ask.Ask.Holder);
 
     void Admit(Item w, DateTimeOffset now, bool squeezed, double factor)
     {
