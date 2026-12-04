@@ -42,7 +42,7 @@ public class RecordedShapeTests : IDisposable
     public async Task Sign_in_reads_the_agent_s_own_auth_status_so_a_session_the_agent_takes_while_signed_out_is_still_signed_out(string adapter)
     {
         var r = Recording.Load(adapter);
-        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.StubReplay, h.Home("a"));
 
         Replay(h.Home("a"), SignedState(r, "signedOut"));
         Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
@@ -65,7 +65,7 @@ public class RecordedShapeTests : IDisposable
     {
         var r = Recording.Load(adapter);
         if (r.Root["signedIn"]?["authStatusAtOnce"] is null) return;   // an adapter that always says at once has no such answer
-        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.StubReplay, h.Home("a"));
 
         Replay(h.Home("a"), SignedState(r, "signedIn").With("auth/status", Then(Ok(r.At("signedIn.authStatusAtOnce")), Ok(r.At("signedIn.authStatus")))));
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
@@ -271,7 +271,7 @@ public class RecordedShapeTests : IDisposable
 
     async Task<AccountId> SignedIn(Recording r)
     {
-        var account = h.Accounts.Add(TestAgents.StubReplay, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.StubReplay, h.Home("a"));
         Replay(h.Home("a"), SignedState(r, "signedIn"));
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
         return account;

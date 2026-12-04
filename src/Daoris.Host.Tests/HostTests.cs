@@ -13,8 +13,8 @@ public class HostTests
     static async Task SetUp(Home home, Repo repo)
     {
         await home.OkAsync("repo", "add", "r", repo.Folder);
-        await home.OkAsync("account", "add", "claude-code", "a");
-        await home.OkAsync("account", "sign-in", "a");
+        await home.OkAsync("account", "add", "claude-code");
+        await home.OkAsync("account", "sign-in", "claude-code #1");
     }
 
     /// <summary>The actors' facts of the home, each as the log keeps it (a kind is its number: 0 root, 1 agent, 2 job).</summary>
@@ -32,9 +32,9 @@ public class HostTests
         using var home = new Home();
         await home.ServeAsync();
 
-        await home.OkAsync("account", "add", "claude-code", "m", "--machine");
-        var refused = await home.SeatAsync("account", "add", "openai-compatible", "k", "--machine");
-        var twice = await home.SeatAsync("account", "add", "claude-code", "m2", "--machine");   // one sign-in is one account
+        await home.OkAsync("account", "add", "claude-code", "--machine");
+        var refused = await home.SeatAsync("account", "add", "openai-compatible", "--machine");
+        var twice = await home.SeatAsync("account", "add", "claude-code", "--machine");   // one sign-in is one account
 
         var stored = File.ReadAllText(Path.Combine(home.Folder, "agents", "accounts", "accounts.json"));
         Assert.Contains(JsonSerializer.Serialize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude")).Trim('"'), stored);

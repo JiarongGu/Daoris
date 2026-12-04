@@ -43,10 +43,6 @@ public class RootRowsTests
     }
 
     [Theory]
-    [InlineData("composer/account", "add", "{}", "host.refused.pick.agent")]
-    [InlineData("composer/account", "add", "{\"agent\":\"choice/agent/claude-code\"}", "host.refused.field.name")]
-    [InlineData("composer/account", "add", "{\"agent\":\"choice/agent/claude-code\",\"name\":\"  \"}", "host.refused.field.name")]
-    [InlineData("composer/account", "add-machine", "{\"name\":\"m\"}", "host.refused.pick.agent")]
     [InlineData("composer/repository", "add", "{\"name\":\"r\"}", "host.refused.folder")]
     [InlineData("composer/ask", "ask", "{\"words\":\"hello\"}", "host.refused.pick.repo")]
     [InlineData("composer/ask", "ask", "{\"repo\":\"repository/none\"}", "host.refused.pick.repo")]
@@ -81,20 +77,24 @@ public class RootRowsTests
     }
 
     [Fact]
-    public async Task A_form_says_which_field_it_must_have_filled_and_whether_the_pick_gives_the_field_its_start()
+    public async Task A_form_says_whether_the_send_cannot_do_without_its_field_and_the_provider_list_is_one_row_per_kind_the_window_can_add_with_no_form()
     {
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
-        var seen = new Dictionary<string, FormSpec>();
+        var seen = new Dictionary<string, Row>();
         await foreach (var change in rows.Watch(Bounded.Token))
         {
-            if (change is Upserted { Row: { Form: { } form } row }) seen[row.Id] = form;
-            if (seen.Count == 3) break;
+            if (change is Upserted { Row: var row }) seen[row.Id] = row;
+            if (seen.ContainsKey("composer/account") && seen.ContainsKey("provider/claude-code") && seen.ContainsKey("provider/codex-acp")) break;
         }
-        Assert.Equal((true, true), (seen["composer/account"].PickNames, seen["composer/account"].Required));   // the agent's name is the account's to start from; Add needs a name
-        Assert.Equal((false, true), (seen["composer/ask"].PickNames, seen["composer/ask"].Required));
-        Assert.Equal((false, false), (seen["composer/repository"].PickNames, seen["composer/repository"].Required));   // its name may be left to the folder's
+        Assert.Equal((true, false), (seen["composer/ask"].Form!.Required, seen["composer/repository"].Form!.Required));   // a repository's name may be left to the folder's
+        Assert.Equal((Shape.Providers, null), (seen["composer/account"].Shape, seen["composer/account"].Form));   // no name is asked: the add is the provider and its sign-in
+        Assert.Equal(["provider/claude-code", "provider/codex-acp"], seen["composer/account"].Children.Order());
+        Assert.DoesNotContain("provider/openai-compatible", seen.Keys);   // a kind signed in by a key is not one the window can add
+        Assert.All(new[] { "provider/claude-code", "provider/codex-acp" }, id => Assert.Equal(["sign-in", "use-machine"], seen[id].Acts.Select(a => a.Verb)));
+        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/openai-compatible", "sign-in", null, null, units.Actors.Root), Bounded.Token);
+        Assert.Equal("host.refused.row", refused.Refusal!.Key);
     }
 }

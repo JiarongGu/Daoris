@@ -145,7 +145,7 @@ public class LinesTests
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Done);
         var part = await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.State == RowState.Done);
-        Assert.Equal(("Add b", part.Id, "stub-small", "a"), (row.Title.Authored, row.Children.Single(), part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
+        Assert.Equal(("Add b", part.Id, "stub-small", "stub #1"), (row.Title.Authored, row.Children.Single(), part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
         Assert.Equal("built b.txt", world.Facts(line).OfType<TurnEnded>().Single().Last);   // the whole last message, said in several chunks
         var landed = await World.RowWhere(world.Lines.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
         Assert.Equal(("b.txt", 1L), (landed.Title.Authored, landed.Figures!["added"]));

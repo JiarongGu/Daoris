@@ -60,7 +60,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
             Toolchain = Installed(),
             OpenTimeout = Bound,
         });
-        var account = accounts.Add(agent, "machine", home);
+        var account = accounts.Add(agent, home);
         using var limit = new CancellationTokenSource(Bound);
         Assert.True(await fleet.SignInAsync(account, limit.Token), "the machine's own sign-in is not signed in for " + agent.Value);
 
@@ -122,7 +122,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         {
             Toolchain = Installed(),
         });
-        var account = accounts.Add(AgentId.ClaudeCode, "machine", MachineHome(".claude"));
+        var account = accounts.Add(AgentId.ClaudeCode, MachineHome(".claude"));
 
         var used = await fleet.ReadUsageAsync(account, CancellationToken.None);
 
@@ -139,7 +139,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         var clock = new SystemClock();
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
         using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records")), clock, new AgentFleetOptions { Toolchain = Installed(), OpenTimeout = Bound });
-        var account = accounts.Add(agent, "machine", home);
+        var account = accounts.Add(agent, home);
         using (var signin = new CancellationTokenSource(Bound))
             Assert.True(await fleet.SignInAsync(account, signin.Token), "the machine's own sign-in is not signed in for " + agent.Value);
         var repo = Repository("A scratch repository.\n");

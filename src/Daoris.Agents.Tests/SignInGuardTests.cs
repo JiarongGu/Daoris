@@ -66,7 +66,7 @@ public class SignInGuardTests : IDisposable
     {
         using var api = new FakeApi(HttpStatusCode.Unauthorized);
         using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-wrong-key"));
-        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
+        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, keyed.Home("k"));
 
         var phases = new List<SignInPhase>();
         Assert.False(await keyed.Fleet.SignInAsync(account, CancellationToken.None, phases.Add));
@@ -89,7 +89,7 @@ public class SignInGuardTests : IDisposable
         using var target = new FakeApi(HttpStatusCode.OK);
         using var api = new FakeApi(status, status == HttpStatusCode.Redirect ? target.Url + "/models" : null);
         using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-any"));
-        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, "k", keyed.Home("k"));
+        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, keyed.Home("k"));
 
         Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None))).Kind);
         Assert.Equal((null, 0), (keyed.Accounts.List().Single().Note, target.Seen.Count));   // no words of a refusal were recorded

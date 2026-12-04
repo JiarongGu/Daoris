@@ -54,7 +54,7 @@ sealed class Harness : IDisposable
 
     public async Task<AccountId> SignedIn(AgentId agent, string name)
     {
-        var id = Accounts.Add(agent, name, Home(name));
+        var id = Accounts.Add(agent, Home(name));
         Assert.True(await Fleet.SignInAsync(id, CancellationToken.None));
         return id;
     }

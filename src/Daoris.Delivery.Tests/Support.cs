@@ -240,7 +240,7 @@ sealed class Rig : IDisposable
 
     public async Task<AccountId> SignIn(string name)
     {
-        var id = Accounts.Add(new AgentId("stub"), name, Scratch.Sub("home-" + name));
+        var id = Accounts.Add(new AgentId("stub"), Scratch.Sub("home-" + name));
         Assert.True(await fleet.SignInAsync(id, Bound));
         return id;
     }

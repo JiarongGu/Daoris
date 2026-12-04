@@ -35,13 +35,13 @@ public class SignInStepTests : IDisposable
         Directory.CreateDirectory(home);
         File.WriteAllText(Path.Combine(home, "replay.json"), new JsonObject { ["initialize"] = initialize }.ToJsonString());
         foreach (var file in files.Append("signed-out")) File.WriteAllText(Path.Combine(home, file), "");
-        return h.Accounts.Add(TestAgents.StubReplay, "a", home);
+        return h.Accounts.Add(TestAgents.StubReplay, home);
     }
 
     [Fact]
     public async Task A_sign_in_declares_terminal_login_and_address_showing_to_the_agent_and_a_run_declares_neither()
     {
-        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.Stub, h.Home("a"));
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
         var caps = JsonNode.Parse(File.ReadAllText(Path.Combine(h.Home("a"), "initialize.json")))!["clientCapabilities"]!;
         Assert.True(caps["auth"]!["terminal"]!.GetValue<bool>());

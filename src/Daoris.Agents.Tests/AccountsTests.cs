@@ -19,7 +19,7 @@ public class AccountsTests : IDisposable
 
     AccountId Ready(string name, AgentId? agent = null)
     {
-        var id = accounts.Add(agent ?? AgentId.ClaudeCode, name, dir.Sub(name));
+        var id = accounts.Add(agent ?? AgentId.ClaudeCode, dir.Sub(name));
         accounts.Record(id, new SignedIn(clock.Now));
         return id;
     }
@@ -41,9 +41,24 @@ public class AccountsTests : IDisposable
     }
 
     [Fact]
+    public void An_account_is_added_with_no_name_and_is_known_by_its_id_and_by_its_provider_and_number_and_a_rename_sets_and_clears_the_owner_s_label()
+    {
+        var (a, b, c) = (accounts.Add(AgentId.ClaudeCode, dir.Sub("a")), accounts.Add(AgentId.ClaudeCode, dir.Sub("b")), accounts.Add(AgentId.CodexAcp, dir.Sub("c")));
+        Assert.Equal(["claude-code #1", "claude-code #2", "codex #1"], accounts.List().Select(x => x.Tag));
+        Assert.Equal((3, true), (new[] { a, b, c }.Distinct().Count(), accounts.List().All(x => x.Label is null)));
+        Assert.Equal((b, b), (accounts.Find("claude-code #2")!.Id, accounts.Find(b.Value)!.Id));
+        Assert.Null(accounts.Find("nobody"));
+
+        accounts.Rename(b, "  Work  ");
+        Assert.Equal(("Work", "claude-code #2"), (View(b).Label, View(b).Tag));   // the label is the owner's and never the key
+        accounts.Rename(b, " ");
+        Assert.Null(View(b).Label);
+    }
+
+    [Fact]
     public void A_new_account_is_signed_out_until_signed_in_and_off_beats_every_other_state()
     {
-        var id = accounts.Add(AgentId.CodexAcp, "a", dir.Sub("a"));
+        var id = accounts.Add(AgentId.CodexAcp, dir.Sub("a"));
         Assert.Equal((AccountState.SignedOut, clock.Now), (StateOf(id), View(id).Added));
         accounts.Record(id, new SignedIn(clock.Now));
         Assert.Equal(AccountState.Ready, StateOf(id));
@@ -108,7 +123,7 @@ public class AccountsTests : IDisposable
         var busy = Ready("busy");
         var idle = Ready("idle");
         var off = Ready("off");
-        accounts.Add(AgentId.ClaudeCode, "signed-out", dir.Sub("out"));
+        accounts.Add(AgentId.ClaudeCode, dir.Sub("out"));
         var limited = Ready("limited");
         Ready("codex", AgentId.CodexAcp);
         Use(busy, ("five_hour", 0.6, Min(60)));
@@ -161,7 +176,7 @@ public class AccountsTests : IDisposable
     [Fact]
     public void An_unknown_agent_or_account_is_refused_naming_what_exists()
     {
-        var error = Assert.Throws<ArgumentException>(() => accounts.Add(new AgentId("nope"), "a", dir.Sub("a")));
+        var error = Assert.Throws<ArgumentException>(() => accounts.Add(new AgentId("nope"), dir.Sub("a")));
         Assert.Contains("openai-compatible", error.Message);
         Assert.Throws<ArgumentException>(() => accounts.Choose(new AgentId("nope"), null));
         Assert.Throws<KeyNotFoundException>(() => accounts.Switch(new AccountId("acct-none"), true));

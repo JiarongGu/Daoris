@@ -193,7 +193,7 @@ sealed class World : IDisposable
     /// <summary>An account of the quiet stub, the second stub agent, signed in.</summary>
     public AccountId SignInQuiet()
     {
-        var account = Accounts.Add(TestAgents.StubQuiet, "q", Scratch.Sub("quiet-home"));
+        var account = Accounts.Add(TestAgents.StubQuiet, Scratch.Sub("quiet-home"));
         return Fleet.SignInAsync(account, Bound).Result == true ? account : throw new InvalidOperationException("the quiet stub would not sign in");
     }
     /// <summary>What the machine reads, set by a test, and the one scheduler of the units over it (a restart makes a new one).</summary>
@@ -224,8 +224,8 @@ sealed class World : IDisposable
         Repo = Repo.Seeded(Scratch, declaration, files);
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         StubHome = Scratch.Sub("stub-home");
-        A = Accounts.Add(TestAgents.Stub, "a", StubHome);
-        if (second) B = Accounts.Add(TestAgents.Stub, "b", Scratch.Sub("stub-home-b"));
+        A = Accounts.Add(TestAgents.Stub, StubHome);
+        if (second) B = Accounts.Add(TestAgents.Stub, Scratch.Sub("stub-home-b"));
         Open();
         foreach (var account in new[] { A, B }.OfType<AccountId>())
             if (Fleet.SignInAsync(account, Bound).Result != true) throw new InvalidOperationException("the stub would not sign in");
@@ -259,7 +259,7 @@ sealed class World : IDisposable
         Lines = new Lines(new LinesOptions(Work, Delivery, SeenCopies = new ProofCopies(Taking), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
             Clock = Clock, Bus = work.Bus, Turn = () => work.Turn, Scheduler = Scheduler,
-            AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
+            AccountTag = id => Accounts.List().Single(a => a.Id == id).Tag,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, () => PlaceOverride, new Daoris.Work.Seats(work), () => ReaderAgent),
             Known = name => name is "other" or "r",

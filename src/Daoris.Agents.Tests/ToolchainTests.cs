@@ -108,6 +108,24 @@ public class ToolchainTests : IDisposable
         Assert.Equal(("1.0.0", null), (toolchain.Entry(Claude)!.Version, toolchain.Entry(Claude)!.Previous));
     }
 
+    // The owner cancels an install that is running: it stops, and neither a record nor a folder of it is left.
+    [Fact]
+    public async Task A_cancelled_install_leaves_no_record_and_no_folder_of_it()
+    {
+        registry.Version(Published.Claude, "1.0.0");
+        var installer = new Holding(new FolderRegistry(dir.Sub("registry")));
+        var updater = new ToolchainUpdater(toolchain, installer, held, new FakeClock(), TimeSpan.FromSeconds(30));
+        using var cancel = new CancellationTokenSource();
+
+        var updating = updater.UpdateAsync(Claude, "1.0.0", cancel.Token);
+        while (installer.Entered == 0) await Task.Yield();
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updating);
+        Assert.Null(toolchain.Entry(Claude));
+        Assert.False(Directory.Exists(Installed("claude-code", "1.0.0")));
+    }
+
     // A handshake that fails, or never answers and is ended at its bound, leaves the record as it was and says why.
     [Fact]
     public async Task A_handshake_that_fails_or_never_answers_leaves_the_record_as_it_was_and_says_why()
@@ -321,7 +339,7 @@ public class ToolchainTests : IDisposable
     public async Task A_packaged_kind_with_no_record_ends_its_start_fatal_naming_the_update_that_installs_it()
     {
         using var h = new Harness();
-        var account = h.Accounts.Add(Claude, "a", h.Home("a"));
+        var account = h.Accounts.Add(Claude, h.Home("a"));
 
         var (_, facts) = await h.Start(h.Request("hello", agent: Claude, account: account));
         var ended = (Ended)(await facts.ThroughEnd()).Last();

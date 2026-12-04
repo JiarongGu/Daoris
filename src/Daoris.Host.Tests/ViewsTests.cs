@@ -110,7 +110,7 @@ public class ViewsTests
         File.WriteAllText(Path.Combine(page.Home.Folder, "work", "casting.json"), """{"vacancyHours":0,"roles":[{"role":"permissions","place":"machine","agent":"claude-code","account":"any"}]}""");
         string[][] steps =
         [
-            ["repo", "add", "r", repo.Folder], ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"],
+            ["repo", "add", "r", repo.Folder], ["account", "add", "claude-code"], ["account", "sign-in", "claude-code #1"],
             ["open", "r", "Needs a review\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}"],
         ];
         foreach (var step in steps) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
@@ -194,24 +194,20 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task An_account_is_signed_in_from_the_palette_as_root_while_the_place_the_window_shows_stays_open()
+    public async Task An_account_is_added_and_signed_in_from_a_provider_s_row_with_no_name_asked_and_the_card_is_named_by_its_provider_until_it_is_signed_in()
     {
         using var home = new Home();
         await using var page = new Page(home);
-        await page.OpenShowingAsync("studio", "composer/account");
+        await page.OpenShowingAsync("studio", "provider/claude-code");
         var from = page.Changes.Count;
-        await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "m" });
-        await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from);
-        var account = (string)Row(await page.OpenAsync("studio"), r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!["id"]!;
-
-        var palette = await page.CallAsync("OPEN", new { place = "palette", query = "sign", lang = "en" });
-        var command = Row(palette, $"command/act/{account}/sign-in")!;
-        var signed = await page.PressAsync((string)command["id"]!, "sign-in", (long)command["version"]!);
-
-        Assert.Equal(("palette", "Command"), ((string?)palette["place"], (string?)command["shape"]));
-        Assert.DoesNotContain(signed["row"]!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");   // the account's own row, answered at once: in flight or done
-        await page.ChangeAsync("the studio, still the open place, pushing the account ready", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == account && (string?)r["detail"]?["words"]?["key"] == "agents.account.detail.ready"), from);
+        var added = await page.PressAsync("provider/claude-code", "sign-in", new { });
+        Assert.Null(added["refusal"]);
+        var card = await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account")), from);
+        var id = (string)card["upsert"]!.AsArray().First(r => Is(r, "account"))!["id"]!;
+        Assert.Equal(("agents.account.title", null), ((string?)Row(await page.OpenAsync("studio"), id)!["title"]!["words"]!["key"], (string?)Row(await page.OpenAsync("studio"), id)!["title"]!["authored"]));
+        await page.ChangeAsync("the studio, still the open place, pushing the account ready", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == id && (string?)r["detail"]?["words"]?["key"] == "agents.account.detail.ready"), from);
     }
+
 
     static JsonNode? Row(JsonNode snapshot, Func<JsonNode, bool> where) => snapshot["rows"]!.AsArray().FirstOrDefault(r => where(r!));
 
@@ -226,15 +222,15 @@ public class ViewsTests
         await using var page = new Page(home);
         var repo = home.NewRepo();
         await page.OpenShowingAsync("studio", "composer/repository");
-        await page.OpenShowingAsync("studio", "composer/account");
+        await page.OpenShowingAsync("studio", "provider/claude-code");
         var from = page.Changes.Count;
 
         var reply = await page.PressAsync("composer/repository", "add", new { name = "r", path = repo.Folder });
-        var added = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "m" });
+        var added = await page.PressAsync("provider/claude-code", "sign-in", new { });
 
         Assert.True(reply["refusal"] is null && added["refusal"] is null, reply.ToJsonString() + added.ToJsonString());
         await page.ChangeAsync("the repository", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "repository/r"), from);
-        await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account") && (string?)r!["title"]!["authored"] == "m"), from);
+        await page.ChangeAsync("the account", c => c["upsert"]!.AsArray().Any(r => Is(r, "account")), from);
         var listed = await page.OpenAsync("studio");
         Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
         Assert.Null(Row(listed, "repository/r")!["detail"]);   // a row carries no machine path: the folder is root's to open
@@ -242,39 +238,69 @@ public class ViewsTests
         Assert.True((await page.CallAsync("PRESS", new { row = "repository/r", verb = "open-folder" }))["refusal"] is null);
         Assert.Equal([repo.Folder], page.Opened);
         Assert.Contains("repository/r", Row(listed, "section/repositories")!["children"]!.AsArray().Select(c => (string?)c));
-        Assert.Contains(Row(listed, r => Is(r, "account") && (string?)r["title"]!["authored"] == "m")!["acts"]!.AsArray(), a => (string?)a!["verb"] == "sign-in");
+        Assert.Contains(Row(listed, r => Is(r, "account"))!["acts"]!.AsArray(), a => (string?)a!["verb"] == "rename");
     }
 
     [Fact]
-    public async Task The_account_composer_adds_an_account_in_a_home_of_Daoris_s_own_or_in_the_machine_s_and_offers_no_agent_signed_in_by_a_key()
+    public async Task The_provider_list_adds_an_account_in_a_home_of_Daoris_s_own_or_in_the_machine_s_and_lists_no_agent_signed_in_by_a_key()
     {
         using var home = new Home();
         await using var page = new Page(home);
-        var composer = Row(await page.OpenShowingAsync("studio", "composer/account"), "composer/account")!;
-        Assert.Equal("add", (string?)composer["form"]!["send"]!["verb"]);
-        Assert.Equal(["add-machine"], composer["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
-        Assert.Equal("host.composer.account.hint", (string?)composer["detail"]!["words"]!["key"]);   // signing back in is done on the card
-        Assert.Contains("choice/agent/claude-code", composer["children"]!.AsArray().Select(c => (string?)c));
+        var studio = await page.OpenShowingAsync("studio", "provider/claude-code");
+        var list = Row(studio, "composer/account")!;
+        Assert.Equal(("Providers", new[] { "provider/claude-code", "provider/codex-acp" }), ((string?)list["shape"], list["children"]!.AsArray().Select(c => (string?)c).Order().ToArray()));   // its key is not something the window takes
+        Assert.Equal(["sign-in", "use-machine"], Row(studio, "provider/claude-code")!["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
+        Assert.Null(Row(studio, "provider/openai-compatible"));
 
-        var own = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/claude-code", name = "own" });
-        var machine = await page.PressAsync("composer/account", "add-machine", new { agent = "choice/agent/claude-code", name = "mine" });
+        var own = await page.PressAsync("provider/claude-code", "sign-in", new { });
+        var machine = await page.PressAsync("provider/claude-code", "use-machine", new { });
 
         Assert.True(own["refusal"] is null && machine["refusal"] is null, own.ToJsonString() + machine.ToJsonString());
-        var listed = await page.OpenShowingAsync("studio", "both accounts", r => Is(r, "account") && (string?)r["title"]!["authored"] == "mine");
+        var listed = await page.OpenShowingAsync("studio", "two accounts counted", r => (string?)r["id"] == "status/accounts" && (string?)r["title"]?["words"]?["args"]?["count"] == "2");
         Assert.All(listed["rows"]!.AsArray().Where(r => Is(r, "account")), r => Assert.Equal("Account", (string?)r!["shape"]));
-        Assert.Equal("2", (string?)Row(listed, "status/accounts")!["title"]!["words"]!["args"]!["count"]);   // the status bar counts the cards
-        var twice = await page.PressAsync("composer/account", "add-machine", new { agent = "choice/agent/claude-code", name = "mine-again" });
+        var twice = await page.PressAsync("provider/claude-code", "use-machine", new { });
         Assert.Contains("already keeps its sign-in in that folder", (string?)twice["refusal"]!["args"]!["why"]);   // one sign-in on one folder: refused in words, never silent
-        var folders = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(home.Folder, "accounts.json", SearchOption.AllDirectories).Single()))!["accounts"]!.AsArray()
-            .ToDictionary(a => (string)a!["name"]!, a => (string)a!["folder"]!);
-        Assert.StartsWith(home.Folder, folders["own"]);
-        Assert.DoesNotContain(home.Folder, folders["mine"]);
-        Assert.Equal(Path.Combine(Page.Profile(home), ".claude"), folders["mine"]);   // the scratch profile's, not the user's own
-        Assert.DoesNotContain("choice/agent/openai-compatible", composer["children"]!.AsArray().Select(c => (string?)c));   // its key is not something the window takes
-        var refused = await page.PressAsync("composer/account", "add", new { agent = "choice/agent/openai-compatible", name = "k" });
-        Assert.Equal("host.refused.key", (string?)refused["refusal"]!["key"]);
-        Assert.DoesNotContain(listed["rows"]!.AsArray(), r => Is(r, "account") && (string?)r!["title"]!["authored"] == "k");
+        var folders = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(home.Folder, "accounts.json", SearchOption.AllDirectories).Single()))!["accounts"]!.AsArray().Select(a => (string)a!["folder"]!).ToList();
+        Assert.Equal(1, folders.Count(f => f.StartsWith(home.Folder, StringComparison.Ordinal)));
+        Assert.Contains(Path.Combine(Page.Profile(home), ".claude"), folders);   // the scratch profile's, not the user's own
+        var refused = await page.PressAsync("provider/openai-compatible", "sign-in", new { });
+        Assert.Equal("host.refused.row", (string?)refused["refusal"]!["key"]);
     }
+
+    // What leaves the window carries a provider and a number and never who the account is signed in as nor the label the owner gave it: the console's rows, the assistant's
+    // reads and brief, and everything the home keeps (logs, facts, bus records) but the accounts' own file, which holds the label.
+    [Theory]
+    [InlineData("the console's rows")]
+    [InlineData("the assistant's read_accounts")]
+    [InlineData("the assistant's brief")]
+    [InlineData("everything the home keeps beside the accounts' file")]
+    public async Task What_leaves_the_window_names_an_account_by_its_provider_and_number_and_never_by_its_identity_or_label(string path)
+    {
+        const string Label = "Zed-Private-Label", Who = "owner@example.invalid";
+        using var home = new Home();
+        await using var page = new Page(home);
+        var repo = home.NewRepo();
+        Directory.CreateDirectory(Page.Profile(home));
+        File.WriteAllText(Path.Combine(Page.Profile(home), ".claude.json"), "{\"oauthAccount\":{\"displayName\":\"Owner\",\"emailAddress\":\"" + Who + "\"}}");
+        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "--machine"], ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        var card = Row(await page.OpenShowingAsync("studio", "the account", r => Is(r, "account")), r => Is(r, "account"))!;
+        Assert.Null((await page.PressAsync((string)card["id"]!, "rename", new { label = Label }))["refusal"]);
+        await page.OpenShowingAsync("home", "composer/desk");
+        await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Bounded.Token);   // a session under the account: its facts and bus records
+
+        var out_ = path switch
+        {
+            "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token),
+            "the assistant's read_accounts" => await DeskCall(page, "read_accounts", new { }),
+            "the assistant's brief" => await DeskHeard(page, await DeskSay(page, "stub:echo")),
+            _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => Path.GetFileName(f) != "accounts.json").Select(f => { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } })),
+        };
+
+        Assert.DoesNotContain(Label, out_);
+        Assert.DoesNotContain(Who, out_);
+        if (path != "everything the home keeps beside the accounts' file") Assert.Contains("claude-code", out_);
+    }
+
 
     [Fact]
     public async Task An_ask_pressed_for_a_repository_starts_a_session_and_a_line_that_Home_lists_the_lines_panel_holds_its_parts_and_no_row_the_Chinese_window_shows_says_an_id()
@@ -283,7 +309,7 @@ public class ViewsTests
         await using var page = new Page(home);
         var repo = home.NewRepo();
         await page.OpenShowingAsync("asks", "composer/ask");
-        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "a"], ["account", "sign-in", "a"] })
+        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code"], ["account", "sign-in", "claude-code #1"] })
             await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await page.ChangeAsync("the repository among the composer's choices", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/ask" && r["children"]!.AsArray().Any(k => (string?)k == "repository/r")));
         var from = page.Changes.Count;
@@ -337,7 +363,7 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await page.OpenShowingAsync("home", "composer/desk");
         await Root(page, "policy", "set", "--role", "assistant", "configure", "machine", "allow");   // her configuring tools are decided: a rule, here the machine's, lets them act
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
@@ -409,7 +435,7 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var (one, two) = (home.NewRepo("r1"), home.NewRepo("r2"));
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Root(page, step);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Root(page, step);
         await page.OpenShowingAsync("home", "composer/desk");
         string Open(string repo, string title) => $"stub:tool open_session {JsonSerializer.Serialize(new { repository = repo, title, brief = "look around" })}";
 
@@ -462,14 +488,14 @@ public class ViewsTests
         File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"checks":[{"name":"syntax","run":"node --check a.js"},{"name":"reader","role":"reader"}]}""");
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
-        foreach (var step in new[] { new[] { "account", "add", "claude-code", "a" }, ["account", "sign-in", "a"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await page.OpenShowingAsync("home", "composer/desk");
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.
         var setup = await DeskCall(page, "read_setup", new { repository = "r" });
         Assert.All(new[] { $"{build}: claude-code, any account, mode ask, cast at r", $"{reader}: codex-acp, any account, model m, mode own, cast at the machine", "checks: syntax (node --check a.js); reader (read by the role reader)" },
             said => Assert.Contains(said, setup));
-        Assert.Contains("a: claude-code", (await DeskCall(page, "read_accounts", new { })));
+        Assert.Contains("claude-code #1: claude-code", (await DeskCall(page, "read_accounts", new { })));
 
         // That the changes are read is a yes or no, never a family; the reader's own seat is cast beside it.
         var setUp = await page.OpenShowingAsync("repository/r", "setup/r/reader");

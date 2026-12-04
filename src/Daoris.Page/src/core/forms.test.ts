@@ -1,30 +1,16 @@
-// What a form's field shows and sends: the owner's own words once typed; where the form says so, the title of the pick (the agent's name for an account) is a default
-// the box shows as its placeholder and Add uses when the box is empty, never text the owner's typing is added to. A send that is accepted clears the words and keeps the pick.
+// What a form's field shows and sends: the owner's own words once typed, else what the form was given to start from (a queued word being edited). A send that is accepted
+// clears the words and keeps the pick. No form fills its field from a pick: an account is added with no name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterSend, defaultWords, sentWords, startingWords } from "./forms.ts";
+import { afterSend, startingWords } from "./forms.ts";
 
-const named = { initial: undefined, pickNames: true, pick: "agent", field: "name" };
-const plain = { initial: undefined, pickNames: false, pick: "repo", field: "words" };
+const plain = { initial: undefined, pick: "repo", field: "words" };
 
-test("the box starts empty and is never filled with the pick's title, so typing is never added to a default", () => {
-  assert.equal(startingWords(named, undefined), "");
-  assert.equal(startingWords({ ...named, initial: "queued", pickNames: false }, undefined), "queued");
-  assert.equal(startingWords(named, "mine"), "mine");
-  assert.equal(startingWords(named, ""), "");
-});
-
-test("the pick's title is the box's default where the form says so, and nothing otherwise", () => {
-  assert.equal(defaultWords(named, "claude-code"), "claude-code");
-  assert.equal(defaultWords(named, undefined), "");
-  assert.equal(defaultWords(plain, "lantern"), "");
-});
-
-test("a send carries what was typed, else the default: typing 'My Claude' sends 'My Claude', and an empty box sends the agent's own name", () => {
-  assert.equal(sentWords(named, "My Claude", "claude-code"), "My Claude");
-  assert.equal(sentWords(named, undefined, "claude-code"), "claude-code");
-  assert.equal(sentWords(named, "   ", "claude-code"), "claude-code");
-  assert.equal(sentWords(plain, undefined, "lantern"), "");
+test("the box starts from what the form holds, and what the owner typed (even nothing, once cleared) wins", () => {
+  assert.equal(startingWords(plain, undefined), "");
+  assert.equal(startingWords({ ...plain, initial: "queued" }, undefined), "queued");
+  assert.equal(startingWords({ ...plain, initial: "queued" }, "mine"), "mine");
+  assert.equal(startingWords({ ...plain, initial: "queued" }, ""), "");
 });
 
 test("after an accepted send the words are cleared and the pick stays, so the next words go where the last went", () => {

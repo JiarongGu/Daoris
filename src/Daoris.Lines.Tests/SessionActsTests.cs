@@ -444,6 +444,6 @@ public class SessionPressTests
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 3, "the part on the ready account");   // the limited word woke the parked builder first
 
         var next = world.Facts(line).OfType<PartOpened>().Last();
-        Assert.Equal(("b", "agent"), (next.Account, next.Why));
+        Assert.Equal(("stub #2", "agent"), (next.Account, next.Why));
     }
 }

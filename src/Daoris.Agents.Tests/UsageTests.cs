@@ -111,7 +111,7 @@ public class UsageAndSignInTests : IDisposable
     public async Task A_read_that_runs_out_of_time_keeps_the_old_value_and_does_not_throw()
     {
         using var slow = new Harness(readTimeout: TimeSpan.Zero);
-        var account = slow.Accounts.Add(TestAgents.Stub, "a", slow.Home("a"));
+        var account = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
         slow.Accounts.Record(account, new Used(slow.Clock.Now, [new WindowUse("five_hour", 0.3, null)]));
         Assert.Null(await slow.Fleet.ReadUsageAsync(account, CancellationToken.None));
         Assert.Equal(0.3, slow.Accounts.List().Single().Windows.Single().UsedShare);
@@ -120,7 +120,7 @@ public class UsageAndSignInTests : IDisposable
     [Fact]
     public async Task Signing_in_asks_the_agent_for_a_session_and_authenticates_only_when_it_is_refused_for_want_of_it_reporting_each_phase_it_reaches()
     {
-        var account = h.Accounts.Add(TestAgents.Stub, "a", h.Home("a"));
+        var account = h.Accounts.Add(TestAgents.Stub, h.Home("a"));
         var seen = new List<SignInPhase>();
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None, seen.Add));
         Assert.Equal([SignInPhase.Starting], seen);   // signed in: the start alone

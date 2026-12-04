@@ -34,7 +34,7 @@ public class AccountRowsTests : IDisposable
 
     AccountId Ready(string name, AgentId? agent = null)
     {
-        var id = accounts.Add(agent ?? AgentId.ClaudeCode, name, dir.Sub(SecretFolder + "-" + name));
+        var id = accounts.Add(agent ?? AgentId.ClaudeCode, dir.Sub(SecretFolder + "-" + name));
         accounts.Record(id, new SignedIn(clock.Now));
         return id;
     }
@@ -79,8 +79,8 @@ public class AccountRowsTests : IDisposable
     public async Task An_account_state_shows_as_a_row_state_with_the_acts_it_offers_what_it_waits_on_and_its_deadline(
         string kind, RowState state, string acts, bool waits, bool deadline)
     {
-        accounts.Add(AgentId.CodexAcp, "Other", dir.Sub("o"));
-        var id = kind == "signed-out" ? accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("a")) : Ready("a");
+        accounts.Add(AgentId.CodexAcp, dir.Sub("o"));
+        var id = kind == "signed-out" ? accounts.Add(AgentId.ClaudeCode, dir.Sub("a")) : Ready("a");
         switch (kind)
         {
             case "near": Use(id, "five_hour", 0.93, Min(60)); break;
@@ -90,7 +90,7 @@ public class AccountRowsTests : IDisposable
             case "off": accounts.Switch(id, false); break;
         }
         var row = await RowOf(id);
-        Assert.Equal(("account", "a", null, "claude-code", 0), (row.Kind, row.Title.Authored, row.Title.Words, row.Detail!.Words!.Args!["agent"], row.Children.Count(c => c.Contains("/phase/", StringComparison.Ordinal))));
+        Assert.Equal(("account", AccountWords.Title, null, "claude-code", 0), (row.Kind, row.Title.Words!.Key, row.Title.Authored, row.Detail!.Words!.Args!["agent"], row.Children.Count(c => c.Contains("/phase/", StringComparison.Ordinal))));
         Assert.Equal(state, row.State);
         Assert.Equal(acts.Split(','), row.Acts.Select(a => a.Verb));
         Assert.Equal((waits, deadline), (row.WaitsOn is not null, row.Deadline == clock.Now + Min(90)));
@@ -172,23 +172,23 @@ public class AccountRowsTests : IDisposable
     {
         var own = Ready("own");
         File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-own")), ".claude.json"), Profile);
-        var signedOut = accounts.Add(AgentId.ClaudeCode, "out", dir.Sub(SecretFolder + "-out"));   // what an old sign-in left is not who it is signed in as
+        var signedOut = accounts.Add(AgentId.ClaudeCode, dir.Sub(SecretFolder + "-out"));   // what an old sign-in left is not who it is signed in as
         File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-out")), ".claude.json"), Profile);
         // The machine's own sign-in keeps its profile beside its folder (`~/.claude.json` by `~/.claude`) when it was made with no home named.
         var profile = Home(dir.Sub("profile"));
         var machineAccounts = new Accounts(new FileStore(dir.Sub("machine-store")), clock, profile);
-        var machine = machineAccounts.Add(AgentId.ClaudeCode, "machine", machineAccounts.MachineHomeOf(AgentId.ClaudeCode)!);
+        var machine = machineAccounts.Add(AgentId.ClaudeCode, machineAccounts.MachineHomeOf(AgentId.ClaudeCode)!);
         machineAccounts.Record(machine, new SignedIn(clock.Now));
         File.WriteAllText(Path.Combine(profile, ".claude.json"), Profile);
 
         var shown = await Whole(rows, 2);
-        var identity = shown[$"{own.Value}/identity"];
-        Assert.Equal((AccountWords.SignedInAs, "Owner · owner@example.invalid · Example Org", Shape.Fact), (identity.Title.Words!.Key, identity.Detail!.Authored, identity.Shape));
+        var identity = shown[$"{own.Value}/name"];
+        Assert.Equal(("agents.account.name", "Owner · owner@example.invalid · Example Org", Shape.Fact), (identity.Title.Words!.Key, identity.Detail!.Authored, identity.Shape));
         Assert.Contains(identity.Id, shown[own.Value].Children);
         Assert.Empty(shown[signedOut.Value].Children);
         Assert.DoesNotContain(SecretRaw, JsonSerializer.Serialize(shown.Values));
         var mine = await Whole(new AccountRows(machineAccounts, agents, clock), 1);
-        Assert.Equal("Owner · owner@example.invalid · Example Org", mine[$"{machine.Value}/identity"].Detail!.Authored);
+        Assert.Equal("Owner · owner@example.invalid · Example Org", mine[$"{machine.Value}/name"].Detail!.Authored);
     }
 
     [Fact]
@@ -202,6 +202,56 @@ public class AccountRowsTests : IDisposable
 
         var shown = await Whole(rows, 3);
         Assert.All(new[] { bare, broken, codex }, id => Assert.Equal((RowState.Idle, 0), (shown[id.Value].State, shown[id.Value].Children.Count)));
+    }
+
+    [Fact]
+    public async Task A_card_is_named_by_its_provider_until_signed_in_then_by_who_it_is_signed_in_as_and_the_owner_s_label_wins_until_it_is_cleared()
+    {
+        var own = Ready("own");
+        File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-own")), ".claude.json"), Profile);
+        var before = accounts.Add(AgentId.ClaudeCode, dir.Sub(SecretFolder + "-before"));
+        string? Said(Dictionary<string, Row> shown, AccountId id, string part) => shown.GetValueOrDefault($"{id.Value}/{part}")?.Detail?.Authored;
+        Row Account(Dictionary<string, Row> shown, AccountId id) => shown[id.Value];
+
+        var shown = await Whole(rows, 2);
+        Assert.All(new[] { own, before }, id => Assert.Equal((AccountWords.Title, null, "claude-code"), (Account(shown, id).Title.Words!.Key, Account(shown, id).Title.Authored, Account(shown, id).Title.Words!.Args!["agent"])));
+        Assert.Equal(("Owner · owner@example.invalid · Example Org", null, null), (Said(shown, own, "name"), Said(shown, own, "identity"), Said(shown, before, "name")));   // the identity is the name; before sign-in the provider's is
+        Assert.Contains("rename", Account(shown, before).Acts.Select(a => a.Verb));
+
+        var named = await rows.PressAsync(new Press(own.Value, "rename", JsonSerializer.SerializeToElement(new { label = "  Work  " })), Guard());
+        Assert.Null(named.Refusal);
+        shown = await Whole(rows, 2);
+        Assert.Equal(("Work", "Owner · owner@example.invalid · Example Org"), (Said(shown, own, "name"), Said(shown, own, "identity")));   // the label wins and the identity is still shown, as who it is signed in as
+
+        await rows.PressAsync(new Press(own.Value, "rename", JsonSerializer.SerializeToElement(new { label = "" })), Guard());
+        shown = await Whole(rows, 2);
+        Assert.Equal(("Owner · owner@example.invalid · Example Org", null), (Said(shown, own, "name"), Said(shown, own, "identity")));
+        Assert.Equal(AccountWords.RefusedLabel, (await rows.PressAsync(new Press(own.Value, "rename", null), Guard())).Refusal!.Key);   // a rename with no label key is refused in words
+    }
+
+    [Fact]
+    public async Task A_cancel_while_the_adapter_installs_stops_it_and_the_card_goes_back_to_not_installed_saying_what_would_install_with_no_step_left_failed()
+    {
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        agents.SignInPhased = phase => { phase!(SignInPhase.Installing); return release.Task; };
+        agents.OnCancelInstall = kind => release.SetException(new AgentUnstarted(kind, UnstartedKind.InstallCancelled));
+        var missing = new AccountRows(accounts, agents, clock) { Installed = _ => false };
+        await using var mirror = new Mirror(missing);
+
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+        Assert.Equal((AccountWords.DetailNotInstalled, "@example/adapter", AccountWords.ActInstallSignIn), (row.Detail!.Words!.Key, row.Detail.Words.Args!["package"], row.Acts[0].Label.Key));   // said before anything runs
+        Assert.Equal(0, agents.Cancelled.Count);
+
+        await missing.PressAsync(Press(row, "sign-in"), Guard()).WaitAsync(Harness.Guard);
+        var installing = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailInstalling))[id.Value];
+        Assert.Equal(("cancel-install", "install:Working"), (installing.Acts[0].Verb, Phases(await mirror.Until(m => Phases(m, id) is not null), id)!.Split(' ')[0]));
+
+        await missing.PressAsync(Press(installing, "cancel-install"), Guard()).WaitAsync(Harness.Guard);
+        var back = (await mirror.Until(m => m[id.Value].Detail!.Words!.Key == AccountWords.DetailNotInstalled && m[id.Value].Children.Count == 0))[id.Value];
+        Assert.Equal(([AgentId.ClaudeCode], "sign-in", RowState.NeedsYou), (agents.Cancelled, back.Acts[0].Verb, back.State));
+        Assert.DoesNotContain(back.Acts, a => a.Verb == "cancel-install");
     }
 
     // The rows as the window holds them: each change applied as it arrives, and a wait that ends when the rows show what the test is after (or at the guard).
@@ -260,7 +310,7 @@ public class AccountRowsTests : IDisposable
     [Fact]
     public async Task A_signed_out_account_of_an_agent_not_installed_says_so_and_its_one_act_installs_and_signs_in_and_while_the_install_runs_it_says_installing()
     {
-        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         Action<SignInPhase>? report = null;
@@ -282,7 +332,7 @@ public class AccountRowsTests : IDisposable
     [Fact]
     public async Task A_signed_out_account_of_an_agent_that_is_installed_offers_plain_sign_in()
     {
-        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var row = await RowOf(id);   // no knowledge of an install: the account reads as it always did
         Assert.Equal((AccountWords.DetailSignedOut, AccountWords.ActSignIn), (row.Detail!.Words!.Key, row.Acts[0].Label.Key));
@@ -291,7 +341,7 @@ public class AccountRowsTests : IDisposable
     [Fact]
     public async Task A_sign_in_in_flight_is_shown_as_phase_rows_under_the_account_that_advance_as_the_agent_goes_and_leave_when_it_is_signed_in()
     {
-        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         Action<SignInPhase>? report = null;
@@ -332,7 +382,7 @@ public class AccountRowsTests : IDisposable
     {
         var opened = new List<string>();
         var shown = new AccountRows(accounts, agents, clock) { OpenLink = opened.Add };
-        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         Action<SignInAsk>? ask = null;
@@ -364,7 +414,7 @@ public class AccountRowsTests : IDisposable
     [Fact]
     public async Task A_sign_in_that_did_not_come_to_pass_leaves_the_phase_it_stopped_at_failed_with_the_sentence_and_the_next_attempt_starts_again()
     {
-        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         agents.SignInPhased = phase => { phase!(SignInPhase.Installing); throw new AgentUnstarted(AgentId.ClaudeCode, UnstartedKind.InstallFailed, "E404"); };
         await using var mirror = new Mirror(rows);
@@ -391,7 +441,7 @@ public class AccountRowsTests : IDisposable
     [Fact]
     public async Task A_second_sign_in_for_an_account_while_one_is_in_flight_is_refused_with_words_and_the_first_runs()
     {
-        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         var asked = 0;
@@ -494,7 +544,7 @@ public class AccountRowsTests : IDisposable
     public async Task No_row_field_holds_a_machine_path_or_the_agents_raw_words()
     {
         accounts.Record(Ready("a"), new Limited(clock.Now, null, clock.Now + Min(30), SecretRaw));
-        accounts.Record(accounts.Add(AgentId.ClaudeCode, "b", dir.Sub(SecretFolder)), new SignedOut(clock.Now, SecretRaw));
+        accounts.Record(accounts.Add(AgentId.ClaudeCode, dir.Sub(SecretFolder)), new SignedOut(clock.Now, SecretRaw));
         var text = JsonSerializer.Serialize(await Snapshot(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.DoesNotContain(SecretFolder, text);
         Assert.DoesNotContain(dir.Path, text);
@@ -528,7 +578,10 @@ public class AccountRowsTests : IDisposable
         public string? Plan;
         public Action? Before;
 
-        public IReadOnlyList<AgentInfo> Known => [];
+        public IReadOnlyList<AgentInfo> Known => [new AgentInfo(AgentId.ClaudeCode, [], Package: "@example/adapter")];
+        public List<AgentId> Cancelled = [];
+        public Action<AgentId>? OnCancelInstall;
+        public void CancelInstall(AgentId kind) { Cancelled.Add(kind); OnCancelInstall?.Invoke(kind); }
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Func<Task<bool?>>? SignIn;
         public Func<Action<SignInPhase>?, Task<bool?>>? SignInPhased;
