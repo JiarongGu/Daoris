@@ -257,5 +257,7 @@ public class ViewServiceTests
         Assert.Equal("the {agent} (x)", lexicon.Say(Text.Of(tricky.Key, tricky.Args), "en"));
         Assert.Equal("the builder agent (the supervisor (x))", lexicon.Say(new Text(part, null), "en"));
         Assert.Equal("构建者（担任主管的智能体（x））", lexicon.Say(new Text(part, null), "zh-Hans"));
+        // A Latin value is spaced from Chinese, a Chinese one joins it, as the page draws them.
+        Assert.Equal("担任 QA 的智能体（x）", lexicon.Say(Text.Of("actor.holder", new Dictionary<string, string> { ["role"] = "QA", ["agent"] = "x" }), "zh-Hans"));
     }
 }
