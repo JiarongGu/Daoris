@@ -32,11 +32,11 @@ test("a row that arrives after the answer is shown when it comes, once", () => {
   assert.deepEqual(s.said, ["open", "scroll", "mark", "focus"]);
 });
 
-/// A pane whose centring moves the row by each number in turn (then not at all).
-function pane(moves: number[]) {
+/// A pane that counts how often the row is brought to its middle.
+function pane() {
   let change: (() => void) | undefined, owner: (() => void) | undefined, centred = 0, over: (() => void) | undefined;
   const settle: Settle = {
-    centre: () => { centred++; return moves.shift() ?? 0; },
+    centre: () => { centred++; },
     watch: (look) => { change = look; return () => { change = undefined; }; },
     owner: (act) => { owner = act; return () => { owner = undefined; }; },
     later: (stop) => { over = stop; return () => { over = undefined; }; },
@@ -44,8 +44,8 @@ function pane(moves: number[]) {
   return { settle, centred: () => centred, change: () => change?.(), owner: () => owner?.(), over: () => over?.(), watching: () => change !== undefined || owner !== undefined };
 }
 
-test("the shown row is held in the middle while the list moves it, a still moment included, until its time", () => {
-  const p = pane([40, 0, 12]);
+test("the shown row is brought back to the middle at each change of the list until its time", () => {
+  const p = pane();
   hold(p.settle);
   p.change();
   p.change();
@@ -56,7 +56,7 @@ test("the shown row is held in the middle while the list moves it, a still momen
 });
 
 test("a row shown later lets the earlier one go", () => {
-  const first = pane([40]), second = pane([40]);
+  const first = pane(), second = pane();
   hold(first.settle);
   hold(second.settle);
   assert.equal(first.watching(), false);
@@ -64,7 +64,7 @@ test("a row shown later lets the earlier one go", () => {
 });
 
 test("an owner who scrolls, touches or presses a key is not pulled back by the next change", () => {
-  const p = pane([40, 40, 40]);
+  const p = pane();
   hold(p.settle);
   p.owner();
   p.change();
@@ -73,7 +73,7 @@ test("an owner who scrolls, touches or presses a key is not pulled back by the n
 });
 
 test("the hold ends at its time", () => {
-  const p = pane([40]);
+  const p = pane();
   hold(p.settle);
   p.over();
   assert.equal(p.watching(), false);

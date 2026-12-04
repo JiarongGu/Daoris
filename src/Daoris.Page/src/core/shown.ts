@@ -9,9 +9,9 @@ export type Target = { open(): void; scroll(): void; mark(): void; focus(): void
 /// The page as this rule sees it: the row by id, a look at each change of what is drawn, and a deadline. Each of the last two gives the way to let it go.
 export type Scene = { find(id: string): Target | null; watch(look: () => void): () => void; later(give: () => void, ms: number): () => void };
 
-/// How the row is held in the middle: `centre` brings it there and says how far it moved, `watch` looks at each change of the page, `owner` hears the owner's first wheel, touch or key,
+/// How the row is held in the middle: `centre` brings it there, `watch` looks at each change of the page, `owner` hears the owner's first wheel, touch or key,
 /// and `later` ends the hold at its time. Each of the last three gives the way to let it go.
-export type Settle = { centre(): number; watch(look: () => void): () => void; owner(act: () => void): () => void; later(stop: () => void, ms: number): () => void };
+export type Settle = { centre(): void; watch(look: () => void): () => void; owner(act: () => void): () => void; later(stop: () => void, ms: number): () => void };
 
 const deadline = 5000;
 const marked = 2600;
@@ -24,13 +24,20 @@ function give(target: Target): void {
   target.focus();
 }
 
-/// Holds the row in the middle while the list settles around it (a sign-in that ends moves its account up the order): at each change it is brought back, until it
-/// stands still, the owner's own hand takes the pane (never pulled back against it), or the time is up.
+let letGo: (() => void) | undefined;
+
+/// Holds the row in the middle while the list settles around it (a sign-in that ends moves its account up the order): at each change it is brought back, until the
+/// owner's own hand takes the pane (never pulled back against it), the time is up, or a row shown later takes the hold.
 export function hold(settle: Settle): void {
+  letGo?.();
   const stops: (() => void)[] = [];
-  const stop = () => { for (const s of stops.splice(0)) s(); };
+  const stop = () => {
+    for (const s of stops.splice(0)) s();
+    if (letGo === stop) letGo = undefined;
+  };
+  letGo = stop;
   settle.centre();
-  stops.push(settle.watch(() => { if (settle.centre() === 0) stop(); }), settle.owner(stop), settle.later(stop, marked));
+  stops.push(settle.watch(() => { settle.centre(); }), settle.owner(stop), settle.later(stop, marked));
 }
 
 /// Shows the row `id` when it is drawn: at once where it already is, else when it arrives, and never if it has not by the deadline. A later one replaces an earlier that waits.
@@ -66,11 +73,9 @@ const page: Scene = {
         const pane = (() => { for (let up = el.parentElement; up; up = up.parentElement) if (/(auto|scroll)/.test(getComputedStyle(up).overflowY)) return up; return null; })();
         hold({
           centre: () => {
-            if (!pane) { el.scrollIntoView({ block: "center" }); return 0; }
+            if (!pane) { el.scrollIntoView({ block: "center" }); return; }
             const [row, box] = [el.getBoundingClientRect(), pane.getBoundingClientRect()];
-            const move = row.top - box.top - (box.height - row.height) / 2;
-            pane.scrollTop += move;
-            return Math.abs(move) < 1 ? 0 : move;
+            pane.scrollTop += row.top - box.top - (box.height - row.height) / 2;
           },
           watch: page.watch,
           owner: (act) => {
