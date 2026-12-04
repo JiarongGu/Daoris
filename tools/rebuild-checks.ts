@@ -39,6 +39,14 @@ export function steps(dir: string): Step[] {
   ];
 }
 
+/// What a red step prints: each failed test's block (its name, message and the head of its stack, which `dotnet test` writes before the later
+/// projects' summaries and skips bury it), then the step's last 40 lines.
+export function redExcerpt(out: string): string {
+  const lines = out.split("\n");
+  const failed = lines.flatMap((line, at) => (/^\s+Failed \S/.test(line) ? [lines.slice(at, at + 12).join("\n")] : []));
+  return [...failed, ...(failed.length > 0 ? ["..."] : []), lines.slice(-40).join("\n")].join("\n");
+}
+
 export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?: string; wall: number; ran: string[] } {
   const started = Date.now();
   const ran: string[] = [];
@@ -51,7 +59,7 @@ export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?
     console.log(`${green ? "ok  " : "RED "} ${step.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);
     ran.push(step.name);
     if (!green) {
-      console.log(out.split("\n").slice(-40).join("\n"));
+      console.log(redExcerpt(out));
       return { ok: false, red: step.name, wall: Date.now() - started, ran };
     }
   }
