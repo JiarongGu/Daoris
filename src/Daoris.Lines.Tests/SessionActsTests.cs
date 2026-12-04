@@ -175,6 +175,14 @@ public class SessionActsTests
     }
 
     [Fact]
+    public void A_part_is_titled_in_words_by_its_agent_and_its_start_never_by_its_agents_id()
+    {
+        var title = LineRows.Describe("q", "T", Of(Open)).Single(r => r.Kind == "part").Title;
+        Assert.Null(title.Authored);
+        Assert.Equal(("lines.part.name", "1"), (title.Words!.Key, title.Words.Args!["part"]));
+    }
+
+    [Fact]
     public void A_replied_ask_no_longer_holds_the_line_or_its_part_on_roots_permission()
     {
         var asked = Of(Open, new Requested("grant", "question/1"));

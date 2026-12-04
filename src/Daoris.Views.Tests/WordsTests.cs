@@ -54,6 +54,13 @@ public class WordsTests
     }
 
     [Fact]
+    public void Chinese_quotes_are_one_kind_the_curly_ones()
+    {
+        var found = Entries().Where(e => e.Zh.IndexOfAny(['「', '」', '『', '』']) >= 0).Select(e => $"{e.Key}: {e.Zh}").ToList();
+        Assert.True(found.Count == 0, $"{found.Count} strings: " + string.Join("; ", found));
+    }
+
+    [Fact]
     public void No_english_string_puts_a_count_before_a_word_that_takes_its_number()
     {
         // "1 need you", "1 earlier acts", "(1 lines)": a count stands after its label ("Needs you: 1"), after "of", or before a word with no number.
