@@ -34,12 +34,28 @@ public sealed partial class Lexicon
         var key = text.Words!.Key;
         var sentence = words.TryGetValue(key, out var each) && each.TryGetValue(lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "zh" : "en", out var said) ? said : key;
         var (args, parts, times) = (text.Words.Args, text.Words.Parts, text.Words.Times);
+        var zh = lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
         // One pass: a place takes its part said in its own sentence (with its own parts, an actor's role), else its argument, and what was put in is never read for places again.
-        return Place().Replace(sentence, m => parts is not null && parts.TryGetValue(m.Groups[1].Value, out var part) ? Say(new Text(part, null), lang)
-            : times is not null && times.TryGetValue(m.Groups[1].Value, out var at) ? (lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? at.LocalDateTime.ToString("yyyy年M月d日 HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+        var pieces = Place().Split(sentence).Select((piece, i) => i % 2 == 0 ? piece : parts is not null && parts.TryGetValue(piece, out var part) ? Say(new Text(part, null), lang)
+            : times is not null && times.TryGetValue(piece, out var at) ? (zh ? at.LocalDateTime.ToString("yyyy年M月d日 HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                 : at.LocalDateTime.ToString("MMM d, yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture))   // as the page draws a time: the day and the clock, local, in the reader's language
-            : args is not null && args.TryGetValue(m.Groups[1].Value, out var arg) ? arg : m.Value);
+            : args is not null && args.TryGetValue(piece, out var arg) ? arg : $"{{{piece}}}");
+        return zh ? pieces.Aggregate("", Join) : string.Concat(pieces);
     }
+
+    /// <summary>Where a value meets its Chinese sentence, the two joined as the page joins them (`translate.ts`): a Han character and a Latin letter or digit spaced, and the
+    /// sentence's own space beside a value dropped where Han or full-width punctuation stands on both sides of it.</summary>
+    static string Join(string said, string piece)
+    {
+        if (said.Length == 0 || piece.Length == 0) return said + piece;
+        if (said.Length > 1 && said[^1] == ' ' && Wide(said[^2]) && Wide(piece[0])) return said[..^1] + piece;
+        if (piece.Length > 1 && piece[0] == ' ' && Wide(said[^1]) && Wide(piece[1])) return said + piece[1..];
+        return said + ((Han(said[^1]) && char.IsAsciiLetterOrDigit(piece[0])) || (char.IsAsciiLetterOrDigit(said[^1]) && Han(piece[0])) ? " " : "") + piece;
+    }
+
+    static bool Han(char c) => c is >= '㐀' and <= '䶿' or >= '一' and <= '鿿';
+
+    static bool Wide(char c) => Han(c) || c is >= '　' and <= '〿' or >= '！' and <= '／' or >= '：' and <= '＠' or >= '［' and <= '｀' or >= '｛' and <= '･' or '“' or '”' or '‘' or '’';
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\{(\w+)\}")]
     private static partial System.Text.RegularExpressions.Regex Place();

@@ -54,7 +54,9 @@ built by Vite; React and `@shenora/react` (pinned to the published version) are 
 
 A layer imports only the layers below it; `core` imports none of them. The layer check (`check-layers.ts`, run by
 `tools/rebuild-checks.ts`) fails an upward import and a raw element (JSX or a DOM call) outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
-authored text is never translated; `Intl` formats numbers and dates.
+authored text is never translated; `Intl` formats numbers and dates. A Chinese string spaces a Latin letter, a digit or a `{value}` from Chinese and never
+pads full-width punctuation (`WordsTests`); where a value meets its sentence, the page (`translate.ts`) and Views' lexicon keep that space only beside a Latin
+letter or digit, so a Chinese value joins its sentence.
 
 ## Slice 1: Home and the decision card, through the window
 

@@ -15,10 +15,19 @@ export function setLanguage(choice: string): void {
   document.documentElement.lang = lang;
 }
 
-const han = /\p{Script=Han}/u, latin = /[A-Za-z0-9]/;
+const han = /\p{Script=Han}/u, latin = /[A-Za-z0-9]/, wide = /[\p{Script=Han}　-〿！-／：-＠［-｀｛-･“”‘’]/u;
 
 /// Whether Chinese typography spaces two neighbours: a Han character beside a Latin letter or a digit.
 const spaced = (a: string, b: string) => (han.test(a) && latin.test(b)) || (latin.test(a) && han.test(b));
+
+/// Where a value meets its Chinese sentence, the two joined as Chinese typography writes them: a Han character and a Latin letter or digit spaced, and the sentence's own
+/// space beside a value (the catalogue spaces every `{value}` from Chinese) dropped where Han or full-width punctuation stands on both sides of it.
+function join(said: string, piece: string): string {
+  if (!said || !piece) return said + piece;
+  if (said.length > 1 && said.endsWith(" ") && wide.test(said.at(-2)!) && wide.test(piece[0]!)) return said.slice(0, -1) + piece;
+  if (piece.length > 1 && piece.startsWith(" ") && wide.test(said.at(-1)!) && wide.test(piece[1]!)) return said + piece.slice(1);
+  return said + (spaced(said.at(-1)!, piece[0]!) ? " " : "") + piece;
+}
 
 /// An agent as the window says it, from the one provider entry (its `agents.provider.` entry): its id never reaches a sentence. An agent with no entry stands as its id.
 function agentName(agent: string): string {
@@ -29,13 +38,12 @@ function agentName(agent: string): string {
 export function ui(key: Key, args: Record<string, string> = {}, parts: Record<string, Words> = {}, times: Record<string, string> = {}): string {
   const sentence = catalogue[key] ?? key;   // a key a unit sent that no catalogue holds shows as itself
   // One pass, as the core's lexicon: a place takes its part said in its own sentence (with its own parts, one level down: an actor's role), else its time in local time, else its argument; what was
-  // put in is never read for places again. In Chinese, where a value meets its sentence a Han character and a Latin letter or digit are spaced, as a sentence
-  // written whole would space them ("在 inkwell 始终允许").
+  // put in is never read for places again. In Chinese a value joins its sentence as a sentence written whole would hold it ("在 inkwell 始终允许", "在主仓库").
   const pieces = sentence.split(/(\{\w+\})/).map((piece, i) => {
     const name = piece.slice(1, -1);
     return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts, parts[name].times) : times[name] ? instant(times[name]) : name === "agent" && args[name] ? agentName(args[name]) : args[name] ?? piece;
   });
-  return lang === "zh-Hans" ? pieces.reduce((said, piece) => said + (said && piece && spaced(said.at(-1)!, piece[0]!) ? " " : "") + piece, "") : pieces.join("");
+  return lang === "zh-Hans" ? pieces.reduce(join, "") : pieces.join("");
 }
 
 export function say(words: Words): string {

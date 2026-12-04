@@ -21,7 +21,7 @@ test("in Chinese a value of Latin letters or digits beside a Han character is sp
     assert.equal(say(rule), "“npm *”：构建者在 inkwell：允许");
     assert.equal(say(detail), "由 Daoris 开始时的规则设定 · 已使用 7 次，最近一次");
   } finally { setLanguage("en"); }
-  assert.equal(say(detail), "By Daoris’s rule from the start · used 7 times, last");
+  assert.equal(say(detail), "By Daoris’s rule from the start · uses: 7, last");
 });
 
 test("in Chinese a sentence's own space beside a value stays only where the value meets it with a Latin letter or a digit, so a Chinese value joins its sentence", () => {

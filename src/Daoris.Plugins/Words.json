@@ -5,7 +5,7 @@
   "plugins.grants.cli": { "en": "it signs in through your {cli} login", "zh": "通过你的 {cli} 登录访问" },
   "plugins.act.on": { "en": "Switch on", "zh": "开启" },
   "plugins.act.off": { "en": "Switch off", "zh": "关闭" },
-  "plugins.row.whose": { "en": "From {plugin}", "zh": "来自{plugin}" },
+  "plugins.row.whose": { "en": "From {plugin}", "zh": "来自 {plugin}" },
   "plugins.row.moved": { "en": "The row changed since you read it: read it again", "zh": "该行在你读取后已变化：请重新读取" },
   "plugins.row.act": { "en": "{label}", "zh": "{label}" },
   "plugins.refused.manifest": { "en": "Its plugin.json does not give its {field} as it should", "zh": "它的 plugin.json 没有按要求写明 {field}" },

@@ -33,7 +33,7 @@
   "decision.answered": "你已回答：{act}",
   "decision.sent": "已回答：{act}",
   "toast.dismiss": "忽略",
-  "composer.go": "打开{place}",
+  "composer.go": "打开 {place}",
   "place.studio": "工作室",
   "place.accounts": "设置 · 账号",
   "composer.sent": "已发送：{act}",
