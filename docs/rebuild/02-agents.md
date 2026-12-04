@@ -81,7 +81,7 @@ public interface IAgents
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model or mode not offered, an account of another agent or one off, naming what exists;
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
-    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Installing (only where no adapter is installed), Starting, then (only where `authenticate` runs) Browser and Checking
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Installing (only where no adapter is installed), Starting, then (only where `authenticate` runs) Browser and Checking
                                                            // with the method `initialize` offered (root completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked;
                                                            // AgentUnstarted: the adapter could not be installed (none installs it, the install failed, or passed its deadline) or the program did not start
 }
@@ -131,8 +131,11 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   and no `authenticate` runs), because Claude's adapter takes a
   session while signed out and refuses only at the prompt (-32000, "Authentication required"). An agent with no
   `auth/status` is asked for a session instead, refused as needing authentication (-32000, Codex's `session/new`). Signed
-  out, `authenticate` runs with the first `authMethods` entry that is not an API key (Codex lists `api-key` first, then
-  `chat-gpt`; Claude lists none, its login is its own). A `SignedOut` fact and the account's state follow, in a run and in
+  out, a sign-in's `initialize` declares terminal login (`auth.terminal`, `_meta["terminal-auth"]`) and address showing (`elicitation.url`), which a run's does not (recorded 2026-12-04):
+  Claude then lists `claude-ai-login` (and `console-login`, pay-per-use, never used) as terminal methods whose `_meta["terminal-auth"]` is the command to run; the door runs it in the
+  account's home, hands the first https address it writes to the card (`SignInAsk`), and on its end starts the agent again and asks. Codex lists `api-key`, `chat-gpt` (opens a browser
+  unseen) and, with `elicitation.url`, `chat-gpt-device-code`, which asks the client to show an address and one-time code: preferred, shown on the card, and accepted. The card's browser
+  step carries the words and offers *Open the sign-in page* (the host opens the address the agent gave; no press names one). A `SignedOut` fact and the account's state follow, in a run and in
   `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone). The OpenAI-compatible kind has no agent to
   ask first: its key is checked by `GET {base}/models` (200 accepted, 401 refused, anything else no reading: 403 and a redirect, which is never followed, so the key goes to the endpoint alone), a refused one
   recorded as `SignedOut` without the key in its words and returned false before any process starts.
