@@ -13,6 +13,9 @@
     <None Include="Recordings\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Daoris.Agents\Daoris.Agents.csproj" />
     <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
   </ItemGroup>

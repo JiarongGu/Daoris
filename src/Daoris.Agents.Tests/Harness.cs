@@ -1,3 +1,4 @@
+using Daoris.Kernel.Tests;
 using Daoris.Kernel;
 using Xunit;
 
@@ -21,13 +22,16 @@ sealed class Harness : IDisposable
     public readonly FakeClock Clock = new();
     public readonly Accounts Accounts;
     public readonly AgentFleet Fleet;
+    /// <summary>The scheduler over the machine a test gave, whose makers are the accounts; none where no machine was given.</summary>
+    public readonly Scheduler? Scheduler;
     readonly List<Run> runs = [];
 
     public static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
 
-    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null)
+    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
+        if (machine is not null) Scheduler = new Scheduler(machine, Clock, new FileStore(Dir.Sub("costs")), new MakerLimits(Accounts));
         var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
@@ -39,6 +43,7 @@ sealed class Harness : IDisposable
             StatusWait = TimeSpan.FromSeconds(1),
             QuietEnd = QuietEnd,
             QuietPoll = TimeSpan.FromMilliseconds(20),
+            Scheduler = Scheduler,
         }));
     }
 
@@ -69,6 +74,7 @@ sealed class Harness : IDisposable
     {
         foreach (var run in runs) run.CancelAsync().Wait(Guard);
         Fleet.Dispose();
+        Scheduler?.Dispose();
         Dir.Dispose();
     }
 }

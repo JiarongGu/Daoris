@@ -18,10 +18,10 @@ public class SchedulerTests
         public readonly FakeClock Clock = new();
         public readonly Scheduler Scheduler;
 
-        public Rig(long? memory = null)
+        public Rig(long? memory = null, IMakers? makers = null)
         {
             Machine.Memory = memory ?? Machine.Memory;
-            Scheduler = new Scheduler(Machine, Clock, new FileStore(Scratch.Sub("costs")));
+            Scheduler = new Scheduler(Machine, Clock, new FileStore(Scratch.Sub("costs")), makers);
         }
 
         public Scheduler Again() => new(Machine, Clock, new FileStore(Scratch.Sub("costs")));
@@ -31,6 +31,17 @@ public class SchedulerTests
 
     static Ask Check(string name, string repo = "r", string? session = null, int minutes = 15) =>
         new(Ask.Check, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
+
+    static Ask Session(string name, string repo = "r", string? session = null, int minutes = 30) =>
+        new(Ask.Session, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Maker = "claude-code" };
+
+    /// <summary>The makers' port a test sets: the time each maker's accounts are all limited until.</summary>
+    sealed class Makers : IMakers
+    {
+        public readonly Dictionary<string, DateTimeOffset> Until = [];
+
+        public DateTimeOffset? LimitedUntil(string maker, string? account) => Until.TryGetValue(maker, out var until) ? until : null;
+    }
 
     static Ask Copy(string name, string repo = "r", int minutes = 15) => new(Ask.Copy, "copies", name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Path = "somewhere" };
 
@@ -266,6 +277,59 @@ public class SchedulerTests
         rig.Machine.Memory = 8 * GB;   // other load ended: no event says so
         rig.Clock.Now += Scheduler.Beat;
         await using var got = await second.WaitAsync(Bound());
+    }
+
+    [Fact]
+    public async Task A_session_waits_while_its_makers_accounts_are_limited_past_its_patience_and_starts_at_the_reset()
+    {
+        var makers = new Makers();
+        using var rig = new Rig(makers: makers);
+        var until = makers.Until["claude-code"] = rig.Clock.Now + TimeSpan.FromHours(2);
+        var start = rig.Scheduler.TakeAsync(Session("s", minutes: 30), Bound());
+        Assert.False(start.IsCompleted);
+        var wait = rig.Scheduler.Wait(Ask.Session, "s")!.Value;
+        Assert.Equal((MachineWords.WaitsMaker, "claude-code", until), (wait.Why.Key, wait.Why.Args!["agent"], wait.Until));
+
+        rig.Clock.Now += TimeSpan.FromMinutes(31);   // past its span: a limit is not a squeeze, the reset is its bound
+        rig.Scheduler.Look();
+        Assert.False(start.IsCompleted);
+
+        rig.Clock.Now = until;
+        rig.Scheduler.Look();
+        await using var got = await start.WaitAsync(Bound());
+        Assert.False(got.Squeezed);
+        Assert.Null(rig.Scheduler.Wait(Ask.Session, "s"));
+    }
+
+    [Fact]
+    public async Task Of_two_repositories_waiting_for_a_session_the_one_holding_less_goes_first()
+    {
+        using var rig = new Rig(memory: Scheduler.SessionPrior.Memory / 2);
+        await using var held = await rig.Scheduler.TakeAsync(Session("held", repo: "a"), Bound());
+        held.Spent(Scheduler.SessionPrior);
+        var older = rig.Scheduler.TakeAsync(Session("older", repo: "a"), Bound());
+        rig.Clock.Now += TimeSpan.FromSeconds(1);
+        var other = rig.Scheduler.TakeAsync(Session("newer", repo: "b"), Bound());
+
+        rig.Machine.Memory = Scheduler.SessionPrior.Memory * 3 / 2;   // room for one more, not two
+        rig.Scheduler.Look();
+        Assert.True(other.IsCompleted);
+        Assert.False(older.IsCompleted);
+        await (await other).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_session_that_waited_past_its_span_is_admitted_squeezed_and_says_so()
+    {
+        using var rig = new Rig(memory: GB / 2);
+        await using var first = await rig.Scheduler.TakeAsync(Session("a"), Bound());
+        var second = rig.Scheduler.TakeAsync(Session("b", minutes: 10), Bound());
+        Assert.Equal(MachineWords.WaitsMemory, rig.Scheduler.Wait(Ask.Session, "b")!.Value.Why.Key);
+
+        rig.Clock.Now += TimeSpan.FromMinutes(11);
+        rig.Scheduler.Look();
+        await using var got = await second.WaitAsync(Bound());
+        Assert.True(got.Squeezed);
     }
 
     [Fact]
