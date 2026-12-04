@@ -44,8 +44,8 @@ public class RecordsTests
 
         var rule = Assert.Single(work.Access.Standing().Rules, r => r.Effect == Effect.Deny);
         var settled = await Settled(questions, card.Id);
-        Assert.Contains(Gate.IdOf(rule), settled.Children);   // the card's way to the rule it made: the page's *See the rule*
-        Assert.Equal("settings/risk", settled.Opens);
+        var made = (await Rows.Of(work, "question", 2))[settled.Children.Single(c => c.StartsWith("made/", StringComparison.Ordinal))];   // the card's way to the rule it made: the page's *See the rule*
+        Assert.Equal(("settings/risk", Gate.IdOf(rule)), (made.Opens, made.Subject));
         var settings = work.Rows.Single(r => r.Kind == "setting");
         using var deadline = new CancellationTokenSource(Guard);
         var seen = new Dictionary<string, Row>();
@@ -54,10 +54,10 @@ public class RecordsTests
             if (change is Upserted u) seen[u.Row.Id] = u.Row;
             if (seen.ContainsKey(Gate.IdOf(rule)) && seen.Values.Any(r => r.Kind == "rule" && r.Figures?.GetValueOrDefault("seed") == 1)) break;
         }
-        var made = seen[Gate.IdOf(rule)];
-        Assert.Equal((Shape.Entry, "fold", "risk", 0L), (made.Shape, made.Class, made.Subject, made.Figures!.GetValueOrDefault("seed")));
-        Assert.Equal(rule.Made.ToUnixTimeMilliseconds(), made.Figures!["made"]);   // the order of *Rules you made*
-        Assert.Equal(["remove"], made.Acts.Select(a => a.Verb).Where(v => v == "remove"));   // the one undo is the rule's own held *Remove*
+        var entry = seen[Gate.IdOf(rule)];
+        Assert.Equal((Shape.Entry, "fold", "risk", 0L), (entry.Shape, entry.Class, entry.Subject, entry.Figures!.GetValueOrDefault("seed")));
+        Assert.Equal(rule.Made.ToUnixTimeMilliseconds(), entry.Figures!["made"]);   // the order of *Rules you made*
+        Assert.Equal(["remove"], entry.Acts.Select(a => a.Verb).Where(v => v == "remove"));   // the one undo is the rule's own held *Remove*
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class RecordsTests
         Assert.Null((await questions.PressAsync(new Press(card.Id, "yes", null, card.Version, work.Actors.Root), Ct)).Refusal);
         Assert.Equal(Outcome.Pass, (await asked.WaitAsync(Guard)).Outcome);
 
-        var rows = await Rows.Of(work, "decided", 5);   // the ask, the refusal and the rule, each with the line that names its rule
+        var rows = await Rows.Of(work, "decided", 7);   // the note, the three lines, the ask's question, and the two rules that decided and were made
         var lines = rows.Values.Where(r => r.Kind == "decided").OrderByDescending(r => r.Since).ToList();
 
         Assert.Equal(3, lines.Count);

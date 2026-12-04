@@ -73,5 +73,10 @@
   "account.confirm-cancel": "Cancel",
   "providers.filter": "Filter providers",
   "accounts.filter": "Filter accounts",
-  "board.filter": "Filter sessions"
+  "board.filter": "Filter sessions",
+  "audit.filter": "Filter decisions",
+  "rules.filter": "Filter rules",
+  "decision.rule": "See the rule",
+  "section.value": "{label}: {value}",
+  "machine.fold": "Machine"
 }

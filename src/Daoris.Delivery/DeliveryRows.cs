@@ -49,7 +49,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         Text? waits = waiting.Step is Step.Done or Step.Stopped or Step.Red ? null : on switch
         {
             "land" when place > 0 => Text.Of(DeliveryWords.WaitsLease, new Dictionary<string, string> { ["place"] = place.ToString(CultureInfo.InvariantCulture) }),
-            "conflict" => Text.Of(DeliveryWords.WaitsConflict, new Dictionary<string, string> { ["paths"] = string.Join(", ", block?.Paths ?? []) }),
+            "conflict" => Text.Of(DeliveryWords.WaitsConflict, new Dictionary<string, string> { ["paths"] = Words.List(block?.Paths ?? []) }),
             "git" => Text.Of(DeliveryWords.WaitsGit, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             "push" => Text.Of(DeliveryWords.WaitsPush, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),
             "route" => Text.Of(DeliveryWords.WaitsRoute, new Dictionary<string, string> { ["why"] = block?.Why ?? "" }),

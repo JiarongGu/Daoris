@@ -73,5 +73,10 @@
   "account.confirm-cancel": "取消",
   "providers.filter": "筛选提供商",
   "accounts.filter": "筛选账号",
-  "board.filter": "筛选会话"
+  "board.filter": "筛选会话",
+  "audit.filter": "筛选决定",
+  "rules.filter": "筛选规则",
+  "decision.rule": "查看这条规则",
+  "section.value": "{label}：{value}",
+  "machine.fold": "机器"
 }

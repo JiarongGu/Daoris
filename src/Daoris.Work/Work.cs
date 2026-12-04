@@ -18,6 +18,7 @@ public sealed class Work : IWork, IDisposable
     readonly Panel panel;
     readonly WorkRows asks, questionRows, holders, requests;
     readonly SettingRows settings;
+    readonly AuditRows audit;
     readonly IDisposable subscription;
     readonly Actor self;
 
@@ -52,7 +53,10 @@ public sealed class Work : IWork, IDisposable
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, options.Machine);
+        audit = new AuditRows(policy, clock, actors.Describe, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, asker => questions.States().FirstOrDefault(s => s.Asked.Asker == asker), id => id == actors.Root.Id);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
+        policy.Changed += audit.Refresh;
+        policy.Judged += audit.Refresh;
         subscription = Bus.Subscribe(new Subscriber("work", ["question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
             if (told.Kind == CastingReadKind) await ReadCastingAsync(ct);
@@ -88,6 +92,7 @@ public sealed class Work : IWork, IDisposable
         holders.Refresh();
         requests.Refresh();
         settings.Refresh();   // a casting read or a bus event: the machine's settings and the record are read again
+        audit.Refresh();      // an ask answered shows how
         if (moved) EarlierChanged?.Invoke();
     }
 
@@ -110,7 +115,7 @@ public sealed class Work : IWork, IDisposable
     /// <summary>The bus this unit's questions ride; whoever composes it runs its waiter.</summary>
     public Bus Bus { get; }
 
-    public IReadOnlyList<IRowSource> Rows => [asks, questionRows, holders, requests, settings.Source];
+    public IReadOnlyList<IRowSource> Rows => [asks, questionRows, holders, requests, settings.Source, audit.Source];
 
     bool Own(string? id) => actors.Get(id ?? "")?.Speaks == true;
 
@@ -139,12 +144,13 @@ public sealed class Work : IWork, IDisposable
     {
         var place = PlaceOf(ask.Repo);
         var call = new Call(by.Role, by.Id, ask.Act, place, ask.Act == Call.Run ? ask.Parts ?? [] : null, ask.Paths, by.Session);
-        var decision = policy.Decide(by, call);
+        var role = by.Role ?? "caller";
+        var asker = $"{ask.Label ?? role}:ask-{Guid.NewGuid().ToString("N")[..8]}";
+        var decision = policy.Decide(by, call, asker);   // the question's asker is the decision's subject: the audit joins its answer
         if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);   // a deny refuses with no card
         var resolver = decision.Resolver == IReviews.Root ? null : decision.Resolver;
-        var role = by.Role ?? "caller";
         var subject = ask.Subject ?? role;
-        var question = new Question($"{ask.Label ?? role}:ask-{Guid.NewGuid().ToString("N")[..8]}", ask.Agent, resolver, resolver is null, ask.Words, $"the {role} goes on with it", $"the {role} is refused and goes on without it", subject,
+        var question = new Question(asker, ask.Agent, resolver, resolver is null, ask.Words, $"the {role} goes on with it", $"the {role} is refused and goes on without it", subject,
             $"the {role} asked through its agent's own door", clock.Now + ask.Within, subject)
         {
             Place = Casting.Normalize(place), ActKind = ask.Act, Principal = by.Role, Evidence = ask.Evidence, Places = ask.Places, Paths = ask.Paths,
@@ -331,8 +337,8 @@ public sealed class Work : IWork, IDisposable
         Moved(() => questions.AnswerAsync(id, outcome, words, by, tier, ct));
 
     /// <summary>An answer Daoris read rather than its answerer said, with the reason (<see cref="QuestionAnswer.Reason"/>).</summary>
-    internal Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, string? reason, CancellationToken ct) =>
-        Moved(() => questions.AnswerAsync(id, outcome, words, by, tier, ct, reason));
+    internal Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, string? reason, CancellationToken ct, string? rule = null) =>
+        Moved(() => questions.AnswerAsync(id, outcome, words, by, tier, ct, reason, rule));
 
     public Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct) => questions.HeardAsync(asked, ct);
 
@@ -380,7 +386,7 @@ public sealed class Work : IWork, IDisposable
                 if (policy.WhyNot(by, rule) is { } why) return why switch { Refusal.Wider => WorkWords.WiderWords(rule.Role), Refusal.Row => WorkWords.Say(WorkWords.RefusedVerb), _ => WorkWords.Say(WorkWords.RefusedPermission, ("act", Acts.Grant)) };
             var outcome = press.Verb == "no" || press.Verb.StartsWith(Policy.Never, StringComparison.Ordinal) ? Outcome.Refused : Outcome.Pass;   // a no on a check is red where Work answers it, from any channel; a never is a no that also writes its deny
             var broad = rules.Any(r => r is { Effect: Effect.Allow, Pattern: { } p } && Policy.Broad(p));
-            await AnswerAsync(id, outcome, press.Verb, by, null, broad ? "broad" : null, ct);
+            await AnswerAsync(id, outcome, press.Verb, by, null, broad ? "broad" : null, ct, rules.Count > 0 ? Gate.IdOf(rules[0]) : null);
             foreach (var rule in rules) await Policy.Written(policy.SetAsync(rule, by, ct));   // only once the answer stands; one a part
             return null;
         }

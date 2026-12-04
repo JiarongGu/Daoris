@@ -278,7 +278,7 @@ public sealed partial class Delivery
             else if (yes)
                 Append(id, new Red("conflict", $"The change conflicts with '{asked.Line}' in {Files(asked.Paths)}, and the {asked.Role} allowed one more rebase{said}. The line is at {Short(asked.Tip)} now: rebase your work onto it, resolve these files and submit again.", asked.Commit, asked.Question));
             else Append(id, new Stopped($"the change conflicts with '{asked.Line}' in {string.Join(", ", asked.Paths)}, and the {asked.Role} said no{said}", asked.Question,
-                DeliveryWords.Say(DeliveryWords.StopConflict, ("line", asked.Line), ("paths", string.Join(", ", asked.Paths)))));
+                DeliveryWords.Say(DeliveryWords.StopConflict, ("line", asked.Line), ("paths", Daoris.Kernel.Rows.Words.List(asked.Paths)))));
         }
     }
 }

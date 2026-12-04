@@ -41,7 +41,7 @@ export function ui(key: Key, args: Record<string, string> = {}, parts: Record<st
   // put in is never read for places again. In Chinese a value joins its sentence as a sentence written whole would hold it ("在 inkwell 始终允许", "在主仓库").
   const pieces = sentence.split(/(\{\w+\})/).map((piece, i) => {
     const name = piece.slice(1, -1);
-    return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts, parts[name].times) : times[name] ? instant(times[name]) : name === "agent" && args[name] ? agentName(args[name]) : args[name] ?? piece;
+    return i % 2 === 0 ? piece : parts[name] ? ui(parts[name].key, parts[name].args, parts[name].parts, parts[name].times) : times[name] ? instant(times[name]) : name === "agent" && args[name] ? agentName(args[name]) : args[name]?.replaceAll("\u001F", ui("list.separator")) ?? piece;
   });
   return lang === "zh-Hans" ? pieces.reduce(join, "") : pieces.join("");
 }

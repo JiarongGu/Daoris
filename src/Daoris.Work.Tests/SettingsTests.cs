@@ -57,13 +57,13 @@ public class SettingsTests
         using var s = new Scratch();
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
-        var vacancy = await Shown(settings, "machine/vacancyHours");
+        var vacancy = await Shown(settings, "times/vacancyHours");
         Assert.Equal(("24", "work.setting.source.default", 0), (vacancy.Class, vacancy.Detail!.Words!.Key, vacancy.Acts.Count));
 
         var set = await settings.PressAsync(new Press(vacancy.Id, "set", Said("6"), vacancy.Version, work.Actors.Root), Ct);
         Assert.Equal(("6", "work.setting.source.file", "clear"), (set.Row!.Class, set.Row.Detail!.Words!.Key, set.Row.Acts.Single().Verb));
         Assert.Equal(6, new Casting(s.Path).Read().VacancyHours);
-        foreach (var (row, bad) in new[] { (vacancy, "-1"), (vacancy, "1e9"), (vacancy, "721"), (await Shown(settings, "machine/turnMinutes"), "0") })
+        foreach (var (row, bad) in new[] { (vacancy, "-1"), (vacancy, "1e9"), (vacancy, "721"), (await Shown(settings, "times/turnMinutes"), "0") })
             Assert.Equal("work.setting.refused.number", (await settings.PressAsync(new Press(row.Id, "set", Said(bad), null, work.Actors.Root), Ct)).Refusal!.Key);
 
         var cleared = await settings.PressAsync(new Press(vacancy.Id, "clear", null, null, work.Actors.Root), Ct);
@@ -125,7 +125,7 @@ public class SettingsTests
         using var s = new Scratch();
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
-        var turn = await Shown(settings, "machine/turnMinutes");
+        var turn = await Shown(settings, "times/turnMinutes");
         var press = new Press(turn.Id, "set", Said("5"), null, work.Holder());
         Assert.Equal("work.refused.permission", (await settings.PressAsync(press, Ct)).Refusal!.Key);
         Assert.NotEqual(5, new Casting(s.Path).Read().TurnMinutes);   // nothing was written
@@ -297,7 +297,7 @@ public class SettingsTests
 
         var rule = await RuleOf(feed, "npm *");   // a use never refreshes Settings: the written count does
         var title = rule.Title.Words!;   // as the card's always said it
-        Assert.Equal(("work.rule.with", "npm *", clock.Now, false), (title.Key, title.Args!["pattern"], rule.Since, rule.Detail!.Words!.Args!.ContainsKey("used")));   // its label leads with its pattern; its last use is the row's time, which the window draws in local time
+        Assert.Equal(("work.rule.with", "npm *", clock.Now, false), (title.Key, title.Args!["pattern"], rule.Detail!.Words!.Times!["last"], rule.Detail.Words.Args!.ContainsKey("used")));   // its label leads with its pattern; its last use is in its detail, which the window draws in local time
         Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.root", "answer:root,answer:deny,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
             rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, string.Join(",", rule.Acts.Select(a => a.Verb)), rule.Acts.All(a => a.Confirm), rule.Form!.Send.Verb));   // its effect set to any other, held
         Assert.Equal(["work.rule.act.answers", "work.rule.act.answers", "work.rule.act.answers", null], rule.Acts.Select(a => a.Menu?.Key));   // the other effects are one menu's items, Remove a button of its own

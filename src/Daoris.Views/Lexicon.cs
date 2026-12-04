@@ -39,7 +39,7 @@ public sealed partial class Lexicon
         var pieces = Place().Split(sentence).Select((piece, i) => i % 2 == 0 ? piece : parts is not null && parts.TryGetValue(piece, out var part) ? Say(new Text(part, null), lang)
             : times is not null && times.TryGetValue(piece, out var at) ? (zh ? at.LocalDateTime.ToString("yyyy年M月d日 HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                 : at.LocalDateTime.ToString("MMM d, yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture))   // as the page draws a time: the day and the clock, local, in the reader's language
-            : args is not null && args.TryGetValue(piece, out var arg) ? (piece == "agent" ? AgentName(arg, zh) : arg) : $"{{{piece}}}");
+            : args is not null && args.TryGetValue(piece, out var arg) ? (piece == "agent" ? AgentName(arg, zh) : arg.Replace(Words.Separator.ToString(), Say(Text.Of("list.separator"), lang))) : $"{{{piece}}}");
         return zh ? pieces.Aggregate("", Join) : string.Concat(pieces);
     }
 

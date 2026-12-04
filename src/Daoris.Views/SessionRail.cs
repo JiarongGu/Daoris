@@ -78,6 +78,7 @@ static class SessionRail
         var before = calls.Count - shown.Count + Kind("line").Sum(r => Figure(r, "calls-earlier"));
         Row? Earlier(string what, string key, long count) => count == 0 ? null : new Row($"rail/{what}/earlier/{line}", "earlier", 1, Count(key, ("count", count)), null, RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [], Shape.Fact, line);
+        var audit = new Row($"rail/calls/audit/{line}", "audit-link", 1, Count("views.rail.calls.audit"), null, RowState.Idle, null, null, null, [], new Evidence("measured", DateTimeOffset.UnixEpoch, null), [], Shape.Item, line, $"settings/audit/{line}");   // all the gate decided for this session
         var earlier = Earlier("calls", "views.rail.calls.earlier", before);
         var asked = Earlier("questions", "views.questions.earlier", Kind("line").Sum(r => Figure(r, "questions-earlier")));
 
@@ -115,7 +116,7 @@ static class SessionRail
             new Section("rail/agents", "views.rail.agents", [.. partRows.Select(p => p.Id), .. Ids(actors)], Count("views.rail.working", ("count", working)), Draw: Shape.Agent),
             new Section("rail/progress", "views.rail.card.progress", Ids(requirements).ToList(), landing is null ? null : Count("views.rail.progress", ("done", done), ("total", requirements.Count)), Draw: Shape.Requirement),
             new Section("rail/changes", "views.rail.card.changes", changes, ChangesSaid([stand]), Draw: Shape.Fact),
-            new Section("rail/calls", "views.rail.card.calls", [.. Ids(new[] { earlier, asked }.OfType<Row>()), .. Ids(shown)], Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
+            new Section("rail/calls", "views.rail.card.calls", [.. Ids(new[] { earlier, asked }.OfType<Row>()), .. Ids(shown), audit.Id], Count("views.rail.calls.open", ("count", calls.Count(c => c.State == RowState.Waiting)))),
             new Section("rail/context", "views.rail.card.context", Held("context", context), Said(context.LastOrDefault(), Count("views.rail.context", ("share", context.Count == 0 ? 0 : Figure(context[^1], "share")))), Draw: Shape.Fact),
             new Section("rail/mcp", "views.rail.card.mcp", [.. Held("mcp", mcp), .. partRows.Count == 0 ? [] : new[] { own.Id }], Said(mcp.LastOrDefault(), Count("views.rail.mcp", ("count", servers))), Draw: Shape.Fact),
             new Section("rail/usage", "views.rail.card.usage", [.. Held("usage", usage), .. accounts.SelectMany(a => Ids(Windows(a.Account!)).Prepend(a.Fact.Id))], usage.Any(u => u.Figures is not null)
@@ -131,6 +132,6 @@ static class SessionRail
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
         var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [.. Ids(pieces)], Shape.Line, line);
-        return (new Region(Places.Beside, sections, [chip.Id], "views.place.session"), [.. new[] { checks, earlier, asked }.OfType<Row>(), chip, .. pieces, own, .. extra, .. (ring is null ? [] : new[] { ring })]);
+        return (new Region(Places.Beside, sections, [chip.Id], "views.place.session"), [.. new[] { checks, earlier, asked, audit }.OfType<Row>(), chip, .. pieces, own, .. extra, .. (ring is null ? [] : new[] { ring })]);
     }
 }

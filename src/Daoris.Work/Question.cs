@@ -89,7 +89,7 @@ public sealed record Question
 /// stand under a call that asked it. Reason is set where Daoris read the answer rather than its answerer saying it (`unreadable`, `repeated`, `broke`) or ended it
 /// itself: at its deadline (`deadline`), or where the one holder a panel's question was put to could not answer (its reason, as <see cref="Tried"/> words it). The
 /// row says it by the catalogue's `work.answer.&lt;reason&gt;`, never by the words, which are the asker's to read.</summary>
-public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string? Tier, IReadOnlyList<string>? Requests = null, string? Reason = null);
+public sealed record QuestionAnswer(QuestionId Id, Outcome Outcome, string Words, string By, string? Tier, IReadOnlyList<string>? Requests = null, string? Reason = null, string? Rule = null);
 
 /// <summary>A holder a question could not stand at, and why, as a reason the catalogue words (`work.tried.<reason>`): nobody is cast there (`unset`), the casting
 /// cannot be read (`unreadable`), its run was refused (`refused`), ran out of time (`timed-out`), did not start (`not-started`) or failed (`fault`), or no

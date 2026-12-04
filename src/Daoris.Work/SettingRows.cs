@@ -8,7 +8,7 @@ using RowAct = Daoris.Kernel.Rows.Act;
 namespace Daoris.Work;
 
 /// <summary>The settings this unit owns, as rows the window draws and presses (kind `setting`): one row per Daoris act (`policy/&lt;act&gt;`, its effect at the machine as the pick, the
-/// rule that decides it as the detail) and the casting's two numbers (`machine/vacancyHours`, `machine/turnMinutes`, each with its source and *Clear*). A press on an act's row
+/// rule that decides it as the detail) and the casting's two numbers (`times/vacancyHours`, `times/turnMinutes`, each with its source and *Clear*). A press on an act's row
 /// writes or replaces the machine rule of that act without paths (*Clear* removes it, and the starting rule applies again), and a landing's files are a rule of their own; root's press
 /// writes at once, and the policy checks the channel of every write (D394). The rules stand in one list (`rule/&lt;hash&gt;`), each its action (a harness pattern in a field root
 /// saves), its effect and place, who made it and when, its uses and a held *Remove*. Each builder's casting row offers its harness mode (`mode/&lt;place&gt;/builder`: own, full or ask), the
@@ -124,9 +124,6 @@ sealed class SettingRows
     /// <summary>The machine rule that names files for an act (the first), where the policy has one.</summary>
     static Rule? Landing(IEnumerable<Rule> rules, string kind) => rules.FirstOrDefault(s => s.Role == "*" && s.Act == kind && s.Place == Machine && s.Paths is { Count: > 0 });
 
-    static string RuleId(Rule s) =>
-        "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Gate.Key(s))))[..12].ToLowerInvariant();
-
     /// <summary>The rules, one list: each labelled with its action and its effect for its principal at its place, as the card's always said it; who made it (Daoris's
     /// default for a starting one), its uses and the last, which is the row's time (the window draws it in the reader's own time); a harness rule's pattern in a field root's
     /// channel saves; the items of one menu setting each other effect (allowed, root, a role cast at its place); and a held *Remove*.</summary>
@@ -138,15 +135,16 @@ sealed class SettingRows
             var by = new Dictionary<string, Words> { ["by"] = s.By == Gate.Seeded ? new Words(WorkWords.RuleSeed) : who(s.By) };
             var detail = s.Until is { } until ? new Words(WorkWords.RuleUntil, null, by, new Dictionary<string, DateTimeOffset> { ["until"] = until })   // a rule with a lifetime says its end or its session
                 : s.Session is { } session ? new Words(WorkWords.RuleSession, new Dictionary<string, string> { ["title"] = titleOf(session) ?? session }, by)
-                : new Words(s.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = s.Uses.ToString(CultureInfo.InvariantCulture) }, by);
+                : new Words(s.Used is null ? WorkWords.RuleUnused : WorkWords.RuleDetail, new Dictionary<string, string> { ["uses"] = s.Uses.ToString(CultureInfo.InvariantCulture) }, by, s.Used is { } last ? new Dictionary<string, DateTimeOffset> { ["last"] = last } : null);
             var current = Policy.Wire(s);
             var answers = new[] { Policy.Allow, Policy.Root, Policy.Deny }.Concat(cast[s.Place].Select(x => Policy.Reviewed + x)).Where(a => a != current && s.Until is null && s.Session is null)   // only an allow may end, and an ask or a deny cannot
                 .Select(a => new RowAct(Answering + a, new Words(WorkWords.RuleAnswerAct, null, new Dictionary<string, Words> { ["answer"] = WorkRows.AnswerWords(a) }), true,
                     Menu: Say(WorkWords.RuleAnswerMenu)));
             var harness = s.Act == Call.Run;
-            return Made(new Row(RuleId(s), "rule", 0, new Text(harness ? WorkRows.RuleWords(current, s.Role, s.Place, pattern: s.Pattern) : DaorisWords(s, current), null), new Text(detail, null),
-                RowState.Idle, null, s.Used, null, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Setting, "risk",
-                Form: harness && s.Until is null && s.Session is null ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Pattern!]) : null));
+            return Made(new Row(Gate.IdOf(s), "rule", 0, new Text(harness ? WorkRows.RuleWords(current, s.Role, s.Place, pattern: s.Pattern) : DaorisWords(s, current), null), new Text(detail, null),
+                RowState.Idle, null, s.Made, s.Until, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Entry, "risk",
+                Form: harness && s.Until is null && s.Session is null ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Pattern!]) : null, Class: "fold",
+                Figures: new Dictionary<string, long> { ["made"] = s.Made.ToUnixTimeMilliseconds(), ["seed"] = s.By == Gate.Seeded ? 1 : 0, ["uses"] = s.Uses }));
         });
     }
 
@@ -228,8 +226,8 @@ sealed class SettingRows
         var raw = casting.Setting(name) is { } r && Casting.Valid(name, r) ? r : (double?)null;
         var value = (raw ?? fallback).ToString(CultureInfo.InvariantCulture);
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", Say($"work.setting.machine.{name}"), 1, Initial: value);
-        return Made(new Row($"machine/{name}", "setting", 0, Text.Of($"work.setting.machine.{name}"), Text.Of($"work.setting.source.{(raw is null ? "default" : "file")}"), RowState.Idle, null, null, null,
-            raw is null ? [] : [new RowAct("clear", Say("work.setting.act.clear"), false)], read, [], Shape.Setting, Machine, null, form, value));
+        return Made(new Row($"times/{name}", "setting", 0, Text.Of($"work.setting.machine.{name}"), Text.Of($"work.setting.source.{(raw is null ? "default" : "file")}"), RowState.Idle, null, null, null,
+            raw is null ? [] : [new RowAct("clear", Say("work.setting.act.clear"), false)], read, [], Shape.Setting, "times", null, form, value));
     }
 
     static string? Field(Press press, string key = "value") =>
@@ -278,7 +276,7 @@ sealed class SettingRows
     /// <summary>A rule's edit, its other effect or its held *Remove*, written at once as root's.</summary>
     async Task<Words?> Settle(Row row, Press press, Actor by, CancellationToken ct)
     {
-        if (policy.Standing().Rules.FirstOrDefault(s => RuleId(s) == row.Id) is not { } rule) return Say(WorkWords.RefusedRow);
+        if (policy.Standing().Rules.FirstOrDefault(s => Gate.IdOf(s) == row.Id) is not { } rule) return Say(WorkWords.RefusedRow);
         var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString()?.Trim() : null;
         var answer = press.Verb.StartsWith(Answering, StringComparison.Ordinal) ? Policy.Unwire(press.Verb[Answering.Length..]) : null;
         var pattern = press.Verb == "set" ? Policy.Checked(typed ?? "") : null;
@@ -291,7 +289,7 @@ sealed class SettingRows
 
     Words? Number(Row row, Press press)
     {
-        var name = row.Id["machine/".Length..];
+        var name = row.Id["times/".Length..];
         double? value = null;
         if (press.Verb == "set")
         {

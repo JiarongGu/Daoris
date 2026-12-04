@@ -8,6 +8,12 @@ namespace Daoris.Kernel.Rows;
 /// with the arguments. A part carries parts one level down (an actor its role) and those carry none, checked at construction. Times are instants an argument names, said as the reader's local time in the reader's language where the sentence has its place (a time is never formatted into Args).</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null, IReadOnlyDictionary<string, Words>? Parts = null, IReadOnlyDictionary<string, DateTimeOffset>? Times = null)
 {
+    /// <summary>The mark a list's items are joined with in an argument: each reader's language puts its own separator in its place (the catalogue's `list.separator`), so a unit never writes one.</summary>
+    public const char Separator = '\u001F';
+
+    /// <summary>A list as one argument, said as the reader's language says a list.</summary>
+    public static string List(IEnumerable<string> items) => string.Join(Separator, items);
+
     public IReadOnlyDictionary<string, Words>? Parts { get; init; } = Parts is null || Parts.Values.All(p => p.Parts is null || p.Parts.Values.All(q => q.Parts is null)) ? Parts : throw new ArgumentException("a part of words carries parts one level down and no further", nameof(Parts));
 }
 

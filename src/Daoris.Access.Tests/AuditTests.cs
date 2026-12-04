@@ -21,8 +21,8 @@ public sealed class AuditTests : IDisposable
         await gate.SetAsync(deny, s.Root, Ct);
         await gate.SetAsync(new Rule("builder", Call.Run, "ls", Repo, null, Effect.Allow, null, default, ""), s.Root, Ct);
         clock.Now = clock.Now.AddMinutes(1);
-        Assert.Equal(Effect.Allow, gate.Decide(Call.Running("builder", Repo, "a", [c => c == "ls"], "s1")).Effect);   // a plain allow of a command: counted on its rule, never listed
-        Assert.Equal(Effect.Deny, gate.Decide(Call.Running("builder", Repo, "a", [c => c == "rm"], "s1")).Effect);
+        Assert.Equal(Effect.Allow, gate.Decide(Call.Running("builder", Repo, "a", [p => p == "ls"], "s1")).Effect);   // a plain allow of a command: counted on its rule, never listed
+        Assert.Equal(Effect.Deny, gate.Decide(Call.Running("builder", Repo, "a", [p => p == "rm *"], "s1")).Effect);
         clock.Now = clock.Now.AddMinutes(1);
         await gate.RemoveAsync("*", Call.Run, "rm *", Repo, null, s.Root, Ct);
 

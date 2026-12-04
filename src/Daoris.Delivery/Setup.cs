@@ -90,7 +90,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
     static string Listed(IEnumerable<string> paths)
     {
         var all = paths.Order(StringComparer.Ordinal).ToList();
-        return string.Join(", ", all.Take(5)) + (all.Count > 5 ? ", …" : "");
+        return Words.List(all.Take(5).Concat(all.Count > 5 ? ["…"] : []));
     }
 
     /// <summary>What the plan is read from, cheaply: the checkout's branch and tip, its `daoris.json` and `daoris.lock`, and the casting of its roles. A plan

@@ -202,6 +202,9 @@ public sealed class ViewService : IDisposable
                     Make(id, Text.Of(words, Counted(n)), [], "status", Shape.Status, null, state, opens: opens);
                 Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
                 Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle, "settings/accounts"));
+                if (known.TryGetValue("machine", out var machine) && machine.Figures is { } held)   // what runs and what waits on the machine, the scheduler's own figures: the waiting mark only while something waits
+                    Put(Make("status/machine", Text.Of("views.status.machine", new Dictionary<string, string> { ["running"] = held.GetValueOrDefault("running").ToString(System.Globalization.CultureInfo.InvariantCulture), ["waiting"] = held.GetValueOrDefault("waiting").ToString(System.Globalization.CultureInfo.InvariantCulture) }),
+                        [], "status", Shape.Status, null, held.GetValueOrDefault("waiting") > 0 ? RowState.Waiting : RowState.Idle, opens: "home"));
                 Put(Strip(around));
                 // A wait not yet shown is a row the page draws a toast for, saying where it opens; it goes from the list when the wait is shown or over.
                 var toasts = unshown.Select(w => Make($"announce/{w.Row}", w.Text, [], "announce", Shape.Item, state: RowState.NeedsYou, opens: w.Opens)).ToList();

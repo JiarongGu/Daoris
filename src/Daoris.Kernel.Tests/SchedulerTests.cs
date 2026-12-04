@@ -85,11 +85,11 @@ public class SchedulerTests
         using var rig = new Rig(memory: GB / 2);
         await using var first = await rig.Scheduler.TakeAsync(Session("one", "alpha"), Bound());
         await using var key = await rig.Scheduler.TakeAsync(Ask.Key("landing:main", "one"), Bound());
-        var second = rig.Scheduler.TakeAsync(Check("two", "beta", minutes: 20), Bound());
+        var second = rig.Scheduler.TakeAsync(Session("two", "beta", minutes: 20), Bound());
 
         var (items, reading) = rig.Scheduler.Items();
 
-        Assert.Equal([("session", "one", false), ("check", "two", true)], items.Select(i => (i.Kind, i.Name, i.Waiting)));   // the keys are the landing's own words
+        Assert.Equal([("session", "one", false), ("session", "two", true)], items.Select(i => (i.Kind, i.Name, i.Waiting)));   // the keys are the landing's own words
         var waiting = items[1];
         Assert.Equal((MachineWords.WaitsMemory, rig.Clock.Now.AddMinutes(20), "beta"), (waiting.Why!.Key, waiting.Until, waiting.Repo));   // the bound it starts anyway at
         Assert.Null(items[0].Why);

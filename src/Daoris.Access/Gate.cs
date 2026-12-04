@@ -7,7 +7,7 @@ namespace Daoris.Access;
 /// <summary>The policy: its rules (none written: the starting rules) and the revision of its last change.</summary>
 sealed record PolicyFile(int Revision, IReadOnlyList<Rule>? Rules);
 /// <summary>One decision as the ledger keeps it: who called (role, actor), the act, the place and paths, what was decided, by which resolver and rule, and why.</summary>
-sealed record Verdict(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule, string? Subject = null, string? Session = null, DateTimeOffset? Until = null);
+public sealed record Verdict(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule, string? Subject = null, string? Session = null, DateTimeOffset? Until = null);
 /// <summary>The log of the rules (`rules.jsonl`): `rule.made`, `rule.changed` and `rule.removed` with who wrote it, `rule.expired` (a rule whose time or session ended, swept at the next write: no `by`) and the old and the new rule (what tidying and Undo read),
 /// and `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`, a log of their own (D396).</summary>
 sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string? By = null, int Revision = 0, Verdict? Verdict = null);
@@ -171,11 +171,27 @@ public sealed class Gate : IPermits
             ledger.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject, call.Session, decision.Rule?.Until)));
             if (subject is not null) told.Add(subjectKey);
         }
+        Judged?.Invoke();
         return decision;
     }
 
     /// <summary>The decision of a call by this caller: the seat's actor is allowed every act, and no rule is read against it; anyone else's is `Decide`'s.</summary>
-    public Decision Decide(Actor by, Call call) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(call);
+    public Decision Decide(Actor by, Call call, string? subject = null) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(call, subject);
+
+    /// <summary>One line of the audit: a decision (its verdict) or a rule made, changed or removed (its rule and who wrote it), with its id (d or r and the log's sequence) and when.</summary>
+    public sealed record Audited(string Id, DateTimeOffset At, string Type, Verdict? Verdict, Rule? Rule, string? By);
+
+    /// <summary>The newest decisions and rule writes, newest first, and how many there are in all. A plain allowed command is none: its rule counts it.</summary>
+    public (IReadOnlyList<Audited> Newest, int Total) Audit(int newest)
+    {
+        var all = ledger.Read().Select(l => new Audited("d" + l.Seq, l.At, "decided", l.Fact.Verdict, null, null))
+            .Concat(journal.Read().Where(l => l.Fact.Type is "rule.made" or "rule.changed" or "rule.removed").Select(l => new Audited("r" + l.Seq, l.At, l.Fact.Type, null, l.Fact.New ?? l.Fact.Old, l.Fact.By)))
+            .OrderByDescending(a => a.At).ThenByDescending(a => a.Id.Length).ThenByDescending(a => a.Id, StringComparer.Ordinal).ToList();
+        return ([.. all.Take(newest)], all.Count);
+    }
+
+    /// <summary>The id a rule's row stands under in Settings: its key, hashed.</summary>
+    public static string IdOf(Rule rule) => "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Key(rule))))[..12].ToLowerInvariant();
 
     /// <summary>When the allow a call would have had ended, the latest end, where only rules that have ended stand between it and an allow: what a card says of an earlier grant.</summary>
     DateTimeOffset? EndedOf(Call call)
@@ -240,6 +256,9 @@ public sealed class Gate : IPermits
 
     /// <summary>Tells each time a write changed the policy (a rule made, changed or removed, the uses written), so the rows that show it are read again.</summary>
     public event Action? Changed;
+
+    /// <summary>Told after a decision was written to the ledger (never for a plain allowed command): the audit shows it at once. Settings is not told: a use never refreshes it.</summary>
+    public event Action? Judged;
 
     /// <summary>The policy as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>
     public (int Revision, IReadOnlyList<Rule> Rules, bool Readable) Standing()

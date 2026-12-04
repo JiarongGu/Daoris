@@ -20,7 +20,7 @@ function Value({ id, first }: { id: string; first: boolean }) {
   const row = useRow(id);
   const picked = useRow(row?.form?.pickLabel ? row.form.initial ?? "" : "");
   if (row?.shape !== "Setting") return null;   // a fold line shows the values of settings; the rows of another shape (the earlier threads) have none
-  return <Text tone="faint">{first ? "" : " · "}{show(row.title)}: {picked ? show(picked.title) : row.form?.initial ?? ""}</Text>;
+  return <Text tone="faint">{first ? "" : " · "}{ui("section.value", { label: show(row.title), value: picked ? show(picked.title) : row.form?.initial ?? "" })}</Text>;
 }
 
 /// A section the core says draws its lead beside its members (its class holds `beside`): the members stand as one list, with a filter box over it where Views marked it, and the lead,
@@ -32,7 +32,7 @@ function Beside({ id }: { id: string }) {
   return (
     <Box as="section" className="section beside" data={id}>
       <Box className="section-head">
-        <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />
+        {marked(row, "bare") ? null : <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />}
         {marked(row, "filter") ? <Field label={ui("accounts.filter")} value={query} onChange={setQuery} /> : null}
       </Box>
       <AccountFilter.Provider value={query}>
@@ -66,7 +66,7 @@ export function Section({ id }: { id: string }) {
       <Box className="section-head">
         {head}
         <RowActs row={row} press={press} primary={false} />
-        {marked(row, "filter") ? <Field label={ui("board.filter")} value={board.query} onChange={board.set} /> : null}
+        {marked(row, "filter") ? <Field label={ui(marked(row, "audit") ? "audit.filter" : marked(row, "rules") ? "rules.filter" : "board.filter")} value={board.query} onChange={board.set} /> : null}
       </Box>
       {row.children.length > 0 ? <RowList parentId={id} /> : null}
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}

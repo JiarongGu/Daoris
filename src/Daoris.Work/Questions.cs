@@ -11,7 +11,7 @@ namespace Daoris.Work;
 /// waits on, its term the question's deadline.</summary>
 sealed record QuestionFact(string Type, string Id, string? Key = null, Question? Asked = null, string? Held = null, Seat? Holder = null,
     IReadOnlyList<Tried>? Tried = null, Outcome? Outcome = null, string? Words = null, string? By = null, string? Tier = null, DateTimeOffset? Until = null,
-    string? Request = null, string? Reason = null, string? Review = null);
+    string? Request = null, string? Reason = null, string? Review = null, string? Rule = null);
 
 /// <summary>Last is the sequence of the question's latest fact, which the next one cites; Requests are those the bus opened for it, in order; VacantFrom is when it
 /// first became vacant, which its vacancy is counted from.</summary>
@@ -80,7 +80,7 @@ sealed class Questions
             else if (f.Type == "opened" && i >= 0 && !states[i].Opened)
                 states[i] = states[i] with { VacantUntil = f.Until, Request = f.Request, Review = f.Review, Opened = true, Version = seq, Last = seq, Requests = With(states[i].Requests, f.Request), VacantFrom = f.Until is null ? null : at };
             else if (f.Type == "answered" && i >= 0 && states[i].Answer is null)
-                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier, Reason: f.Reason), Version = seq, Last = seq };
+                states[i] = states[i] with { Answer = new QuestionAnswer(new QuestionId(f.Id), f.Outcome!.Value, f.Words!, f.By!, f.Tier, Reason: f.Reason, Rule: f.Rule), Version = seq, Last = seq };
             else if (f.Type == "withdrawn" && i >= 0 && !states[i].Withdrawn)
                 states[i] = states[i] with { Withdrawn = true, Version = seq, Last = seq };
             else if (f.Type == "holder" && i >= 0 && states[i].Answer is null)
@@ -270,7 +270,7 @@ sealed class Questions
     /// <summary>The session started for a question, if any: the one that may answer it.</summary>
     public string? BoundSession(QuestionId id) => States().FirstOrDefault(s => s.Id == id.Value)?.Session;
 
-    public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, CancellationToken ct, string? reason = null)
+    public async Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, string? tier, CancellationToken ct, string? reason = null, string? rule = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var q = States().FirstOrDefault(s => s.Id == id.Value) ?? throw WorkWords.Refuse($"no question {id.Value}", WorkWords.RefusedQuestion);
@@ -283,13 +283,13 @@ sealed class Questions
             throw WorkWords.Refuse("the session that asked, which made the work, does not answer this question", WorkWords.RefusedOwnWork);
         if (!holds && q.Session != by.Id) throw WorkWords.Refuse("no holder was started as this actor for the question", WorkWords.RefusedUnbound);
         if (outcome == Outcome.Refused && q.Asked.ActKind == Reviews.Check) outcome = Outcome.Red;   // the one mapping of a no on a check, whoever answers and through whichever channel
-        Settle(q, outcome, words, by, tier, Cite(q.Last), reason);   // the tier the answerer told: none from a press, and from an agent that told none, none (its card says so in words)
+        Settle(q, outcome, words, by, tier, Cite(q.Last), reason, rule);   // the tier the answerer told: none from a press, and from an agent that told none, none (its card says so in words)
     }
 
     /// <summary>The answer, then the requests it stood at ended with it: every wait on the question ends.</summary>
-    void Settle(QuestionState q, Outcome outcome, string words, Actor by, string? tier, string[] cause, string? reason = null)
+    void Settle(QuestionState q, Outcome outcome, string words, Actor by, string? tier, string[] cause, string? reason = null, string? rule = null)
     {
-        Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier, Reason: reason), by, cause);
+        Append(new QuestionFact("answered", q.Id, Outcome: outcome, Words: words, By: by.Id, Tier: tier, Reason: reason, Rule: rule), by, cause);
         if (q.Request is { } request) bus.End(request, outcome, words, by, tier);
         bus.End(q.Review!, outcome, words, by, tier);   // who answered and the tier are the reply its asker reads
     }

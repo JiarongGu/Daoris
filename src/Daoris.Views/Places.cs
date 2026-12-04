@@ -42,14 +42,17 @@ public static class Places
     public static readonly IReadOnlyList<string> Rail = ["home", "studio", "settings"];
 
     /// <summary>The Settings place is a list and a page: its domains, in the list's order, each a page of its own (the first is the place itself).</summary>
-    public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "accounts", "risk", "machine", "roles"];
+    public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "accounts", "risk", "audit", "times", "roles"];
 
     /// <summary>The place that shows a domain, which the list and the palette open.</summary>
     public static string DomainPlace(string domain) => domain == Domains[0] ? "settings" : $"settings/{domain}";
 
     static string DomainTitle(string domain) => domain == Domains[0] ? "views.settings.appearance" : $"views.setting.{domain}";
 
-    static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place);
+    /// <summary>The audit of one session: the audit page with its lines kept to that session's (the rail's link).</summary>
+    const string AuditOf = "settings/audit/";
+
+    static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place) ?? (place.StartsWith(AuditOf, StringComparison.Ordinal) && place.Length > AuditOf.Length ? "audit" : null);
 
     public static bool Exists(string place) => Rail.Contains(place) || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
@@ -128,27 +131,31 @@ public static class Places
     /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
     /// folds by the effect each holds (root's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
     /// fold. Each fold line shows its values.</summary>
-    static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
+    static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows, string? session = null)
     {
         var mine = SettingsOf(rows, domain);
         // The accounts are a domain whose page is not settings rows: the provider list (the lead) and a card for each account.
         IReadOnlyList<string> Held(string d) => d == "accounts" ? Ids(Cards(OfKind(rows, "account"))) : Ids(SettingsOf(rows, d));
         var side = new Region(Side, [.. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Held(d), Opens: DomainPlace(d)))], []);
         var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
-        var rules = OfKind(rows, "rule").Where(r => r.Subject == domain)   // the one ruler's rules, the seeds first
-            .OrderBy(r => r.Since ?? DateTimeOffset.MinValue).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        long Made(Row r) => r.Figures?.GetValueOrDefault("made") ?? 0;
+        var rules = OfKind(rows, "rule").Where(r => r.Subject == domain).OrderByDescending(Made).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();   // the one ruler's rules, newest first
+        var (seeds, grown) = (rules.Where(r => r.Figures?.GetValueOrDefault("seed") == 1).ToList(), rules.Where(r => r.Figures?.GetValueOrDefault("seed") != 1).ToList());
+        var decided = OfKind(rows, "decided").Where(r => session is null || r.Opens == $"session/{session}").OrderByDescending(At).ThenByDescending(r => r.Id.Length).ThenByDescending(r => r.Id, StringComparer.Ordinal).ToList();
         IReadOnlyList<Section> sections = domain switch
         {
             "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing
             "risk" =>
             [
+                .. grown.Count > 0 ? [new Section("section/settings-grown", "views.settings.risk.grown", Ids(grown), Class: grown.Count >= ThreadsFilterFrom ? "filter rules" : null)] : Array.Empty<Section>(),
                 new Section("section/settings-root", "views.settings.risk.root", Ids(mine.Where(r => r.Class == "root")), Class: "fold-open"),
                 new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Class: "fold"),
                 new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Class: "fold"),
-                .. rules.Count > 0 ? [new Section("section/settings-rules", "views.settings.risk.rules", Ids(rules))] : Array.Empty<Section>(),
+                .. seeds.Count > 0 ? [new Section("section/settings-seeds", "views.settings.risk.seeds", Ids(seeds), Class: "fold")] : Array.Empty<Section>(),
             ],
             "accounts" when Held(domain) is var held => [new Section("section/settings-accounts", DomainTitle(domain), held, Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: held.Count >= AccountsFilterFrom ? "beside filter" : "beside")],
-            "machine" => [new Section("section/settings-machine", DomainTitle(domain), Ids(mine), Class: "fold-open")],
+            "audit" => [new Section("section/settings-audit", DomainTitle(domain), Ids(decided), Detail: OfKind(rows, "audit-earlier").FirstOrDefault()?.Title, Lead: Ids(rows.Where(r => r.Id == "audit/note")), Class: "filter audit")],   // one entry a decision, newest first; what is not shown is counted
+            "times" => [new Section("section/settings-times", DomainTitle(domain), Ids(mine), Class: "fold-open")],
             _ => [new Section($"section/settings-{domain}", DomainTitle(domain), Ids(mine))],
         };
         return (side, sections);
@@ -166,7 +173,7 @@ public static class Places
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
         if (DomainOf(place) is { } domain)
         {
-            var (settingsSide, settingsMain) = SettingsPlace(domain, rows);
+            var (settingsSide, settingsMain) = SettingsPlace(domain, rows, place.StartsWith(AuditOf, StringComparison.Ordinal) ? place[AuditOf.Length..] : null);
             return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings");
         }
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
@@ -193,7 +200,7 @@ public static class Places
         {
             case "home":
                 var boardLength = chosen.Waiting.Count + chosen.Moving.Count + chosen.Finished.Count + chosen.Earlier.Count;
-                return Place("home", "views.place.home",
+                var home = Place("home", "views.place.home",
                 [
                     .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started), State: started.Any(s => s.State == RowState.NeedsYou) ? RowState.NeedsYou : RowState.Idle)] : Array.Empty<Section>(),   // a step is not a card: the section waits on root, and Needs you holds the threads and cards alone
                     // The threads (and what stands on the board as itself) by where each stands; a thread that needs root arrives open with its cards inside. The filter box stands over the first band from four threads on.
@@ -202,6 +209,7 @@ public static class Places
                     Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
                     .. chosen.Earlier.Count > 0 ? [Of("section/earlier", "views.side.earlier", chosen.Earlier) with { Class = "fold" }] : Array.Empty<Section>(),
                 ], Own("composer/ask"), "greeting");
+                return home with { Regions = [.. home.Regions.Select(r => r.Id == Main ? r with { Own = Own("machine") } : r)] };   // the machine stands beside the board where the pane has room, after it where it has not
             case "studio":
                 return Place("studio", "views.place.studio",
                 [

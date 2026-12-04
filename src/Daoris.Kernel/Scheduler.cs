@@ -31,6 +31,9 @@ public sealed record Ask(string Kind, string Holder, string Name, TimeSpan Patie
     public static Ask Key(string key, string holder) => new(Exclusive, holder, key, TimeSpan.Zero);
 }
 
+/// <summary>One piece of work as the window lists it: what it is, whose, since when, and where it waits the reason the judge gave and the bound it is admitted at anyway.</summary>
+public sealed record Listed(string Kind, string Holder, string Name, string Repo, DateTimeOffset Since, bool Waiting, Words? Why, DateTimeOffset? Until);
+
 /// <summary>Where an ask stands under a key: Place is 0 while held, else the 1-based position in the queue.</summary>
 public sealed record Standing(string Holder, int Place);
 
@@ -186,6 +189,14 @@ public sealed class Scheduler : IDisposable
     public (string Name, Words Why, DateTimeOffset Until)? Wait(string kind, string holder)
     {
         lock (sync) return waiting.FirstOrDefault(w => w.Ask.Kind == kind && w.Ask.Holder == holder && w.Why is not null) is { } w ? (w.Ask.Name, w.Why!, w.Bound) : null;
+    }
+
+    /// <summary>What runs and what waits (the keys are left out: the landing says what waits for what), the held first and each in the order it was asked, and the machine's reading the next look will judge on.</summary>
+    public (IReadOnlyList<Listed> Items, Reading Reading) Items()
+    {
+        lock (sync)
+            return ([.. held.Where(h => !h.Exclusive).Select(h => new Listed(h.Ask.Kind, h.Ask.Holder, h.Ask.Name, h.Ask.Repo, h.GrantedAt, false, null, null)),
+                .. waiting.Where(w => !w.Exclusive).OrderBy(w => w.Since).ThenBy(w => w.Seq).Select(w => new Listed(w.Ask.Kind, w.Ask.Holder, w.Ask.Name, w.Ask.Repo, w.Since, true, w.Why, w.Bound))], machine.Read());
     }
 
     /// <summary>Reads the machine and admits every waiting ask that fits, in the fair order.</summary>

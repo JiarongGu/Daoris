@@ -24,7 +24,8 @@ public class RecordsTests
 
         Assert.Equal(["section/settings-grown", "section/settings-root", "section/settings-role", "section/settings-none", "section/settings-seeds"], risk.Select(s => s.Id));
         Assert.Equal(["rule/never", "rule/mid", "rule/old"], risk[0].Members);   // a rule a Never wrote is the newest: first
-        Assert.Equal((["rule/seed1"], "fold", null), (risk[4].Members, risk[4].Class, risk[0].Class));
+        Assert.Equal(["rule/seed1"], risk[4].Members);
+        Assert.Equal(("fold", null), (risk[4].Class, risk[0].Class));
         var four = Places.Of("settings/risk", [.. rows, Rule("rule/x", -40)], DateTimeOffset.MinValue, 50).Regions.Single(r => r.Id == Places.Main).Sections[0];
         Assert.Equal("filter rules", four.Class);
     }
@@ -43,7 +44,8 @@ public class RecordsTests
 
         Assert.Equal(["settings", "settings/language", "settings/accounts", "settings/risk", "settings/audit", "settings/times", "settings/roles"], all.Regions.Single(r => r.Id == Places.Side).Sections.Select(s => s.Opens));
         var page = all.Regions.Single(r => r.Id == Places.Main).Sections.Single();
-        Assert.Equal((["audit/d2", "audit/r1", "audit/d1"], "filter audit", "audit/earlier"), (page.Members, page.Class, page.Detail is null ? null : "audit/earlier"));
+        Assert.Equal(["audit/d2", "audit/r1", "audit/d1"], page.Members);
+        Assert.Equal(("filter audit", "audit/earlier"), (page.Class, page.Detail is null ? null : "audit/earlier"));
         Assert.Equal(["audit/r1", "audit/d1"], one.Regions.Single(r => r.Id == Places.Main).Sections.Single().Members);
         Assert.True(Places.Exists("settings/audit/s1") && Places.Exists("settings/times") && !Places.Exists("settings/machine"));
     }

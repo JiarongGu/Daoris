@@ -140,11 +140,11 @@ public class RailCardsTests
         var bounded = Places.Of("session/q1", many, Noon, Places.Tail);
         var newest = bounded.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == "rail/calls").Members;
 
-        Assert.Equal(["rail/questions/earlier/q1", "request/rq-1", "call/q1/2", "call/q1/1", "landing-1/route/1"], card.Members);   // the request a call answered stands under that call alone
+        Assert.Equal(["rail/questions/earlier/q1", "request/rq-1", "call/q1/2", "call/q1/1", "landing-1/route/1", "rail/calls/audit/q1"], card.Members);   // the request a call answered stands under that call alone
         var questions = Places.Of("session/q1", rows, Noon, Places.Tail).Extra.Single(r => r.Id == card.Members[0]).Title;   // the questions about the line Work no longer shows
         Assert.Equal(("views.questions.earlier", "3"), (questions.Words!.Key, Arg(questions, "count")));
         Assert.Equal(("views.rail.calls.open", "1"), (card.Detail!.Words!.Key, Arg(card.Detail, "count")));
-        Assert.Equal((51, "call/q1/000005", "call/q1/000054"), (newest.Count, newest[1], newest[^1]));
+        Assert.Equal((52, "call/q1/000005", "call/q1/000054", "rail/calls/audit/q1"), (newest.Count, newest[1], newest[^2], newest[^1]));
         Assert.Equal(("views.rail.calls.earlier", "12"), (bounded.Extra.Single(r => r.Id == newest[0]).Title.Words!.Key, Arg(bounded.Extra.Single(r => r.Id == newest[0]).Title, "count")));   // five held back here, seven the line no longer shows
     }
 

@@ -13,6 +13,7 @@ import { EntryLine } from "../molecules/entry-line.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
 import { RowView } from "./row-view.tsx";
+import { Setting } from "./setting.tsx";
 import "./entry.css";
 
 /// A child drawn as a line (a session of a thread of several) is one line that opens its place: its state, title and repository. Its wait, parts and acts (Finish, Stop) are its own page's.
@@ -46,7 +47,7 @@ export function EntryRow({ row, press }: { row: Row; press: Press }) {
       <Disclosure open={row.class?.split(" ").includes("fold-open") ?? false} summary={<EntryLine row={row} name={row.opens ? <Link href={`#${row.opens}`}>{heading}</Link> : heading} sub={row.detail ? show(row.detail) : undefined} sentence={row.waitsOn ? show(row.waitsOn) : undefined} />}>
         <Paragraph lines>{title}</Paragraph>
         {row.children.map((id) => <Held key={id} id={id} />)}
-        <RowActs row={row} press={press} primary={false} />
+        {row.form ? <Setting row={row} press={press} /> : <RowActs row={row} press={press} primary={false} />}   {/* a rule's pattern is edited in its entry, with its own acts */}
       </Disclosure>
     </Card>
   );

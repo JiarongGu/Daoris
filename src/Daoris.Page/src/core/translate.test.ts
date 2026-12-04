@@ -15,13 +15,13 @@ test("in Chinese a value of Latin letters or digits beside a Han character is sp
   (globalThis as { document?: unknown }).document ??= { documentElement: {} };
   const rule = { key: "work.rule.with" as const, args: { pattern: "npm *" }, parts: { role: { key: "role.builder" as const }, answer: { key: "work.rule.allow" as const },
     scope: { key: "work.rule.scope.place" as const, parts: { place: { key: "place.named" as const, args: { name: "inkwell" } } } } } };
-  const detail = { key: "work.rule.detail" as const, args: { uses: "7" }, parts: { by: { key: "work.rule.seed" as const } } };
+  const detail = { key: "work.rule.detail" as const, args: { uses: "7" }, parts: { by: { key: "work.rule.seed" as const } }, times: { last: "2026-12-02T03:40:37+00:00" } };
   setLanguage("zh-Hans");
   try {
     assert.equal(say(rule), "“npm *”：构建者在 inkwell：允许");
-    assert.equal(say(detail), "由 Daoris 开始时的规则设定 · 已使用 7 次，最近一次");
+    assert.ok(say(detail).startsWith("由 Daoris 开始时的规则设定 · 已使用 7 次，最近一次 "));
   } finally { setLanguage("en"); }
-  assert.equal(say(detail), "By Daoris’s rule from the start · uses: 7, last");
+  assert.ok(say(detail).startsWith("By Daoris’s rule from the start · uses: 7, last "));
 });
 
 test("in Chinese a sentence's own space beside a value stays only where the value meets it with a Latin letter or a digit, so a Chinese value joins its sentence", () => {
@@ -48,10 +48,10 @@ test("a time argument of words is the reader's local time in the reader's langua
 
 test("an agent's id in a sentence is its display name from the one provider entry, in both languages, and an agent with no entry stands as it is", () => {
   (globalThis as { document?: unknown }).document ??= { documentElement: {} };
-  const said = { key: "lines.story.part-opened" as const, args: { agent: "claude-code", account: "Claude Code 1" } };
-  assert.match(say(said), /^Claude Code began|^Claude Code started/);
+  const said = { key: "actor.agent" as const, args: { agent: "claude-code" }, parts: { role: { key: "role.builder" as const } } };
+  assert.ok(say(said).includes("Claude Code"));
   assert.equal(say({ key: "actor.agent" as const, args: { agent: "codex-acp" }, parts: { role: { key: "role.builder" as const } } }).includes("codex-acp"), false);
   setLanguage("zh-Hans");
   try { assert.equal(say(said).includes("claude-code"), false); } finally { setLanguage("en"); }
-  assert.match(say({ key: "lines.story.part-opened" as const, args: { agent: "stub", account: "stub 1" } }), /^stub /);
+  assert.ok(say({ key: "actor.agent" as const, args: { agent: "stub" }, parts: { role: { key: "role.builder" as const } } }).includes("stub"));
 });

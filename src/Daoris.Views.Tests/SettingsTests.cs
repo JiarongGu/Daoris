@@ -74,7 +74,7 @@ public class SettingsTests
         Assert.Contains("preference/language", again["shell/preferences"].Children);   // every place carries them, so the page switches before it draws
         Assert.Contains("preference/language", again["region/main"].Children.SelectMany(c => again[c].Children));
         Assert.Contains("activity/settings", again["place/shell"].Children);
-        Assert.Equal(["settings", "settings/language", "settings/accounts", "settings/risk", "settings/machine", "settings/roles"], again["region/side"].Children.Select(c => again[c].Opens));   // the list; the page is the one open
+        Assert.Equal(["settings", "settings/language", "settings/accounts", "settings/risk", "settings/audit", "settings/times", "settings/roles"], again["region/side"].Children.Select(c => again[c].Opens));   // the list; the page is the one open
         Assert.True(Places.Exists("settings/risk") && !Places.Exists("settings/nothing"));
     }
 
@@ -84,13 +84,13 @@ public class SettingsTests
     [Fact]
     public void Settings_are_picked_by_kind_so_a_repository_named_like_a_domain_never_shows_in_them()
     {
-        var rows = new[] { Setting("risk/spend.money", "setting", "risk"), Setting("setup/machine/line", "setup", "machine"), Setting("setup/risk/line", "setup", "risk"), Setting("machine/vacancyHours", "setting", "machine"), Setting("rule/1a2b", "rule", "risk") };
-        var machine = Places.Of("settings/machine", rows, DateTimeOffset.MinValue, 50);
+        var rows = new[] { Setting("risk/spend.money", "setting", "risk"), Setting("setup/times/line", "setup", "times"), Setting("setup/risk/line", "setup", "risk"), Setting("times/vacancyHours", "setting", "times"), Setting("rule/1a2b", "rule", "risk") };
+        var machine = Places.Of("settings/times", rows, DateTimeOffset.MinValue, 50);
         var risk = Places.Of("settings/risk", rows, DateTimeOffset.MinValue, 50);
 
-        Assert.Equal(["machine/vacancyHours"], machine.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
+        Assert.Equal(["times/vacancyHours"], machine.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
         Assert.DoesNotContain("setup/risk/line", risk.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
-        Assert.Equal(["rule/1a2b"], risk.Regions.Single(r => r.Id == Places.Main).Sections.Single(s => s.Id == "section/settings-rules").Members);   // the one ruler's rules, one list after the acts, counted nowhere
+        Assert.Equal(["rule/1a2b"], risk.Regions.Single(r => r.Id == Places.Main).Sections.Single(s => s.Id == "section/settings-grown").Members);   // the one ruler's rules, one list before the acts, counted nowhere
         Assert.Equal(["risk/spend.money"], risk.Regions.Single(r => r.Id == Places.Side).Sections.Single(s => s.Id == "side/settings/risk").Members);   // nor in the list's count
     }
 

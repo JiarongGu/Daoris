@@ -16,7 +16,7 @@ static class WorkWords
     public const string HolderOn = "work.holder.on";
     public const string WaitsRequest = "work.waits.request", RequestTitle = "work.request", RequestEnded = "work.request.ended", RequestEndedBare = "work.request.ended.bare", TalkAsk = "work.talk.ask", TalkAsking = "work.talk.asking",
         WaitsRoot = "work.waits.root", ActYes = "work.act.yes", ActNo = "work.act.no", ActOnce = "work.act.once", Unreadable = "work.setting.policy.unreadable", PolicySource = "work.setting.policy.source", PolicySourceNone = "work.setting.policy.source.none", RuleOf = "work.rule.of", RuleOfPaths = "work.rule.of.paths", RuleAnyRole = "work.rule.anyrole",
-        Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
+        Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleMade = "work.rule.made", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
         RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set", RuleAnswerAct = "work.rule.act.answer", RuleAnswerMenu = "work.rule.act.answers",
         RuleWith = "work.rule.with", Always = "work.act.always", AlwaysWhile = "work.act.always.while", Never = "work.act.never", NeverDeny = "work.act.never.deny", AlwaysAllow = "work.act.always.allow",
         AlwaysReview = "work.act.always.review", RuleMany = "work.rule.refused.many", ActSession = "work.act.session", ActFor = "work.act.for.", PermissionBeneath = "work.permission.beneath", RuleUntil = "work.rule.detail.until", RuleSession = "work.rule.detail.session",

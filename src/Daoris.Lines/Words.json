@@ -102,7 +102,7 @@
   "lines.refused.go-on.stopped": { "en": "Cannot go on: the session is stopped", "zh": "无法继续：这个会话已停止" },
   "lines.refused.go-on.same": { "en": "Cannot go on: no other account of {agent} is ready", "zh": "无法继续：{agent} 没有其他可用的账号" },
   "lines.story.started": { "en": "The session began: {title}", "zh": "这个会话开始：{title}" },
-  "lines.story.part-opened": { "en": "{agent} started on account {account}", "zh": "{agent} 用账号 {account} 启动" },
+  "lines.story.part-opened": { "en": "Started on account {account}", "zh": "用账号 {account} 启动" },
   "lines.story.said": { "en": "Said by {by}", "zh": "说话者：{by}" },
   "lines.story.said-lines": { "en": "What Daoris told the builder", "zh": "Daoris 对构建者说的话" },
   "lines.story.red.check": { "en": "Daoris passed on: the {check} check is red", "zh": "Daoris 转达：检查 {check} 未通过" },

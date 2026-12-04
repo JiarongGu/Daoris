@@ -1,0 +1,75 @@
+using System.Globalization;
+using Daoris.Access;
+using Daoris.Kernel;
+using Daoris.Kernel.Rows;
+
+namespace Daoris.Work;
+
+/// <summary>The audit (kind `decided`): one entry a decision the gate wrote (an ask, a refusal, a held act) or a rule made, changed or removed, the newest <see cref="Shown"/>, newest first (the page's order is `Since`), and one line counting what is not shown. A plain allowed
+/// command is none (its rule counts it). An ask's outcome is joined from its question by the verdict's subject (the question's asker); a decision names its rule, which stands in Settings, and its session, which stands on its page. It offers no act.</summary>
+sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func<string, string?> titleOf, Func<string, QuestionState?> asked, Func<string?, bool> isRoot)
+{
+    /// <summary>How many lines the page holds; the rest are counted.</summary>
+    public const int Shown = 100;
+
+    public const string Earlier = "audit/earlier";
+
+    readonly Evidence read = new("read", clock.Now, null);
+
+    WorkRows? rows;
+
+    public WorkRows Source => rows ??= new("decided", Build);
+
+    public void Refresh() => Source.Refresh();
+
+    IReadOnlyList<Row> Build()
+    {
+        var (lines, total) = policy.Audit(Shown);
+        var rules = policy.Standing().Rules.ToDictionary(r => Gate.Key(r).Replace('\n', ' '), Gate.IdOf);
+        var built = new List<Row> { new("audit/note", "audit-note", 1, Text.Of("work.audit.note"), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit") };
+        foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules) : Written(line));
+        if (total > lines.Count)
+            built.Add(new Row(Earlier, "audit-earlier", 1, Text.Of("work.audit.earlier", new Dictionary<string, string> { ["count"] = (total - lines.Count).ToString(CultureInfo.InvariantCulture) }), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit"));
+        return built;
+    }
+
+    Row Line(Gate.Audited line, Text title, Text? detail, RowState state, Words? says, string? opens, List<Row> children) =>
+        new($"audit/{line.Id}", "decided", 1, title, detail, state, says is null ? null : new Text(says, null), line.At, null, [], new Evidence("read", line.At, null), [.. children.Select(c => c.Id)], Shape.Entry, "audit", opens, null, "fold");
+
+    static Words Say(string key, params (string, Words)[] parts) => new(key, null, parts.ToDictionary(p => p.Item1, p => p.Item2));
+
+    IEnumerable<Row> Decided(Gate.Audited line, Verdict v, Dictionary<string, string> rules)
+    {
+        var question = v.Subject is { } subject ? asked(subject) : null;
+        var what = question?.Asked.Evidence ?? (v.Paths is { Count: > 0 } paths ? string.Join('\n', paths) : null);
+        var children = new List<Row>();
+        if (what is not null) children.Add(new Row($"audit/{line.Id}/what", "well", 1, Text.Written(what), Text.Of("work.audit.what"), RowState.Idle, null, line.At, null, [], read, [], Shape.Well, "audit"));
+        if (v.Rule is { } key && rules.TryGetValue(key, out var rule)) children.Add(Link(line, rule));
+        var (state, says) = v.Effect switch
+        {
+            Effect.Allow => (RowState.Done, new Words("work.audit.allowed")),
+            Effect.Deny => (RowState.Stopped, new Words("work.audit.denied")),
+            _ => question?.Answer is { } done
+                ? (done.Outcome == Outcome.Pass ? RowState.Done : RowState.Stopped, isRoot(done.By)
+                    ? new Words(done.Outcome == Outcome.Pass ? "work.audit.yes" : "work.audit.no")
+                    : Say("work.audit.role", ("role", who(done.By)), ("outcome", done.Outcome.Worded())))
+                : question is null ? (RowState.Idle, null) : (RowState.NeedsYou, new Words("work.audit.open")),
+        };
+        var title = what is null ? Text.Of("work.kind." + v.Act) : Text.Written(what.Split('\n')[0]);
+        var session = v.Session is { } s ? titleOf(s) : null;
+        var detail = new Text(new Words(session is null ? "work.audit.bare" : "work.audit.who", session is null ? null : new Dictionary<string, string> { ["session"] = session },
+            new Dictionary<string, Words> { ["role"] = v.Role is null ? who(v.Actor) : Wording.Role(v.Role), ["place"] = Wording.Place(v.Place) }), null);
+        return children.Prepend(Line(line, title, detail, state, says, v.Session is null ? null : $"session/{v.Session}", children));
+    }
+
+    IEnumerable<Row> Written(Gate.Audited line)
+    {
+        var rule = line.Rule!;
+        var title = new Text(WorkRows.RuleWords(Policy.Wire(rule), rule.Role, rule.Place, null, rule.Pattern), null);
+        var children = new List<Row> { Link(line, Gate.IdOf(rule)) };
+        return children.Prepend(Line(line, title, line.By is null ? null : new Text(who(line.By), null), RowState.Done, new Words("work.audit." + line.Type["rule.".Length..]), null, children));
+    }
+
+    /// <summary>The rule that decided or was written: a line that opens Permissions, which reveals the rule where it still stands.</summary>
+    Row Link(Gate.Audited line, string rule) => new($"audit/{line.Id}/rule", "fact", 1, Text.Of("work.audit.rule"), null, RowState.Idle, null, line.At, null, [], read, [], Shape.Fact, rule, "settings/risk");
+}

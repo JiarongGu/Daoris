@@ -11,7 +11,7 @@ public static class Palette
     public const string Place = "palette", Side = "palette/side", Settings = "settings", Ask = "command/ask";
 
     /// <summary>The settings the palette finds, each by its catalogue name; they open the place that shows them, which is offered only once it exists.</summary>
-    static readonly string[] Named = ["theme", "language", "risk", "machine"];
+    static readonly string[] Named = ["theme", "language", "risk", "times"];
 
     const int Shown = 40;
 

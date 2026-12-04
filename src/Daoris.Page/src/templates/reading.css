@@ -1,6 +1,6 @@
 .reading { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--raised); }
 .reading-scroll { flex: 1; min-height: 0; overflow-y: auto; container: pane / inline-size; }
-.reading-column:has(.section.beside .account-card) { max-width: var(--size-board); }
+.reading-column:has(.section.beside .account-card), .reading-column:has(.home-board) { max-width: var(--size-board); }
 .reading-column { display: flex; flex-direction: column; gap: var(--space-5); max-width: var(--size-column); margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-6); }
 .reading-dock { max-width: var(--size-column); width: 100%; margin: 0 auto; padding: 0 var(--space-5) var(--space-3); }
 .reading-foot { position: relative; }

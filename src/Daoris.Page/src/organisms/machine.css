@@ -1,0 +1,15 @@
+/* Home's board and the machine: one column in a narrow pane, with the machine a closed fold after the board; from the width of both, the machine in a column of its own at the board's right, kept in view
+   while the board scrolls (the accounts page's rule). */
+.home-board { display: flex; flex-direction: column; gap: var(--space-5); }
+.home-board-list { display: flex; flex-direction: column; gap: var(--space-5); width: 100%; max-width: var(--size-column); margin-inline: auto; }
+.machine-panel { display: none; }
+.machine-fold { width: 100%; max-width: var(--size-column); margin-inline: auto; }
+.machine-fold summary { display: flex; align-items: center; gap: var(--space-3); }
+.machine-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+@container pane (min-width: 71rem) {
+  .home-board { display: grid; grid-template-columns: minmax(0, 1fr) var(--size-inspector); column-gap: var(--space-5); align-items: start; }
+  .home-board-list { margin-inline: 0; max-width: none; }
+  .machine { position: sticky; top: var(--space-5); max-block-size: calc(100dvh - var(--size-bar) - var(--size-strip) - var(--space-7)); overflow-y: auto; }
+  .machine-panel { display: block; }
+  .machine-fold { display: none; }
+}

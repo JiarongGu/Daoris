@@ -4,7 +4,10 @@ import { show, ui } from "../core/translate.ts";
 import { useRow } from "../core/views.tsx";
 import { Heading, Paragraph } from "../atoms/text.tsx";
 import { Bar } from "../molecules/bar.tsx";
+import { MachinePanel } from "../organisms/machine.tsx";
 import { RowList } from "../organisms/row-list.tsx";
+import { RowView } from "../organisms/row-view.tsx";
+import { Box } from "../atoms/box.tsx";
 import { SideList } from "../organisms/side-list.tsx";
 import { Reading } from "../templates/reading.tsx";
 import { Shell } from "../templates/shell.tsx";
@@ -20,7 +23,12 @@ export function Home({ place }: { place: string }) {
     <Shell place={place} side={<SideList region="region/side" place={place} />}>
       <Reading bar={<Bar title={root ? show(root.title) : ui("home.connecting")} />} dock={(dock?.children ?? []).length > 0 ? <RowList parentId="region/composer" /> : undefined}>
         {main ? <Heading level={1}>{show(main.title)}</Heading> : <Paragraph tone="faint">{ui("home.connecting")}</Paragraph>}
-        <BoardFilter.Provider value={{ query, set }}><RowList parentId="region/main" /></BoardFilter.Provider>
+        <BoardFilter.Provider value={{ query, set }}>
+          <Box className="home-board">
+            <Box className="home-board-list">{(main?.children ?? []).filter((id) => id !== "machine").map((id) => <RowView key={id} id={id} />)}</Box>
+            <MachinePanel />
+          </Box>
+        </BoardFilter.Provider>
       </Reading>
     </Shell>
   );
