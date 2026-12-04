@@ -130,4 +130,61 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(used.Windows, w => w.Window == "five_hour");
         Assert.Contains(used.Windows, w => w.Window == "seven_day");
     }
+
+    /// <summary>Flip 6 (D404): ends a run as parking does (a finish at the settle), resumes its conversation on the same account and asks what it was told. A measurement:
+    /// the cache share of the resumed turn is reported, never asserted; that the resumed agent holds its last turn is.</summary>
+    async Task Flip6(AgentId agent, string home, string name, int defaultN)
+    {
+        var n = int.TryParse(Environment.GetEnvironmentVariable("DAORIS_FLIP6_N"), out var given) && given > 0 ? given : defaultN;
+        var clock = new SystemClock();
+        var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
+        using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records")), clock, new AgentFleetOptions { Toolchain = Installed(), OpenTimeout = Bound });
+        var account = accounts.Add(agent, "machine", home);
+        using (var signin = new CancellationTokenSource(Bound))
+            Assert.True(await fleet.SignInAsync(account, signin.Token), "the machine's own sign-in is not signed in for " + agent.Value);
+        var repo = Repository("A scratch repository.\n");
+
+        async Task<(string Conversation, string Said, Tokens? Spent)> Turn(string prompt, string? resume)
+        {
+            using var limit = new CancellationTokenSource(Bound);
+            var run = await fleet.StartAsync(new StartRequest(agent, account, repo, prompt, null, null, resume, [],
+                (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Own), limit.Token);
+            var last = new StringBuilder();
+            Tokens? spent = null;
+            try
+            {
+                await foreach (var fact in run.Facts.WithCancellation(limit.Token))
+                {
+                    if (fact is Said said) last.Append(said.Text);
+                    if (fact is MessageEnded) last.Clear();
+                    if (fact is TurnTokens t) spent = spent is null ? t.Turn : spent.Plus(t.Turn);
+                    if (fact is TurnEnded) await run.FinishAsync();
+                }
+            }
+            catch (OperationCanceledException) { await run.CancelAsync(); throw; }
+            return (run.Conversation, last.ToString().Trim(), spent);
+        }
+
+        var recalled = 0;
+        var shares = new List<double>();
+        for (var i = 1; i <= n; i++)
+        {
+            var word = "w" + Guid.NewGuid().ToString("N")[..8];
+            var first = await Turn($"Remember the word {word}. Reply with only: noted.", null);
+            var second = await Turn("What word did I ask you to remember? Reply with only the word.", first.Conversation);
+            var hit = second.Said.Contains(word, StringComparison.OrdinalIgnoreCase);
+            if (hit) recalled++;
+            var share = second.Spent is { } s && s.Input + s.Cached > 0 ? (double)s.Cached / (s.Input + s.Cached) : double.NaN;
+            if (!double.IsNaN(share)) shares.Add(share);
+            output.WriteLine($"run {i}: turn1 {first.Spent}; turn2 {second.Spent}; cache share {share:P1}; recalled {hit}; answer '{second.Said}'");
+        }
+        output.WriteLine($"flip6 {name}: n={n} recall={recalled}/{n} cache={(shares.Count == 0 ? "n/a" : $"{shares.Min():P0}..{shares.Max():P0}")}");
+        Assert.Equal(n, recalled);
+    }
+
+    [RealFact]
+    public Task Claude_resumed_after_its_process_ends_hits_the_cache_and_recalls_its_last_turn() => Flip6(AgentId.ClaudeCode, MachineHome(".claude"), "claude", 3);
+
+    [RealFact]
+    public Task Codex_resumed_after_its_process_ends_hits_the_cache_and_recalls_its_last_turn() => Flip6(AgentId.CodexAcp, MachineHome(".codex"), "codex", 1);
 }

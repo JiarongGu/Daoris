@@ -134,6 +134,7 @@ owner starts it. The slice is built without it and no real agent is run; flip 6 
 resume it twenty times per kind, read the first resumed turn's cached share (`Spent.Cached`), and check that the resumed conversation holds its last turn (ask the agent what it last
 said), since a finish is a kill with no close. Under nineteen in twenty resumed, parking waits for the neutral context. Resumed but the cache missed inside its time
 to live: add a grace equal to the adapter's declared cache life, as a bound, and nothing else changes.
+The measuring tests are `RealAgentTests.Claude_resumed_after_its_process_ends_hits_the_cache_and_recalls_its_last_turn` and its Codex twin: set `DAORIS_REAL_AGENTS=1`, `DAORIS_HOME` and optionally `DAORIS_FLIP6_N` (default 3 Claude, 1 Codex) for the process, and read the `flip6` summary line.
 
 It retires by a revert: a part ended `Parked` reads to the old code as a line with no part, which holds until a hand-over.
 
