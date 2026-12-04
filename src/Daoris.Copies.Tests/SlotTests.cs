@@ -171,6 +171,8 @@ public class SlotTests
         var b = Take(copies, "work-b");   // no slot is free: the second is made, and held open
         Assert.True(await Task.Run(() => making.Wait(TimeSpan.FromSeconds(30))), "the second slot was never begun");
         var head = await copies.HeadOfAsync(a, Guard()).WaitAsync(TimeSpan.FromSeconds(10));   // the gate is free meanwhile
+        var making_ = (await Until(copies, rows => rows.Any(r => r.Id == "r/k-2"))).Single(r => r.Id == "r/k-2");
+        Assert.Equal((RowState.Working, "work-b"), (making_.State, making_.Subject));
         Assert.Equal(Sha(a.Path), head);
         Assert.False(b.IsCompleted);
 
@@ -193,20 +195,96 @@ public class SlotTests
     }
 
     [Fact]
-    public async Task Two_takes_at_once_make_two_slots_and_never_hand_out_the_same_one()
+    public async Task Two_takes_at_once_get_two_slots_made_one_after_the_other()
     {
         using var rig = new Rig();
-        using var both = new ManualResetEventSlim();
+        using var begun = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        var begun = 0;
-        var copies = rig.Open(whileMaking: _ => { if (Interlocked.Increment(ref begun) == 2) both.Set(); release.Wait(TimeSpan.FromSeconds(60)); });
+        int active = 0, most = 0;
+        var copies = rig.Open(whileMaking: _ =>
+        {
+            var now = Interlocked.Increment(ref active);
+            most = Math.Max(most, now);
+            begun.Set();
+            release.Wait(TimeSpan.FromSeconds(60));
+            Interlocked.Decrement(ref active);
+        });
 
         var a = Take(copies, "work-a");
+        Assert.True(await Task.Run(() => begun.Wait(TimeSpan.FromSeconds(30))), "the first slot was never begun");
         var b = Take(copies, "work-b");
-        Assert.True(await Task.Run(() => both.Wait(TimeSpan.FromSeconds(30))), "the two slots were not made side by side");
+        await Until(copies, rows => rows.Any(r => r.State == RowState.Waiting)).WaitAsync(TimeSpan.FromSeconds(10));   // the second waits for the make ahead of it
         release.Set();
 
         Assert.NotEqual((await a).Path, (await b).Path);
+        Assert.Equal(1, most);
+    }
+
+    [Fact]
+    public async Task A_take_behind_a_make_is_judged_on_the_disk_after_that_make_and_is_refused_with_the_disk_words_past_its_patience()
+    {
+        using var rig = new Rig();
+        using var making = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var copies = rig.Open(whileMaking: n => { if (n == 2) { making.Set(); release.Wait(TimeSpan.FromSeconds(60)); } });
+        await Take(copies, "work-a");   // its size is what a new slot is judged on
+        var b = Take(copies, "work-b");
+        Assert.True(await Task.Run(() => making.Wait(TimeSpan.FromSeconds(30))), "the second slot was never begun");
+        var c = Take(copies, "work-c");
+        await Until(copies, rows => rows.Any(r => r.State == RowState.Waiting)).WaitAsync(TimeSpan.FromSeconds(10));
+        rig.Machine.Disk = 1;   // the second slot took what room there was
+        release.Set();
+        await b;
+
+        var started = rig.Clock.Now;
+        var waiting = (await Until(copies, rows => rows.Any(r => r.WaitsOn?.Words?.Key == MachineWords.WaitsDisk))).Single(r => r.State == RowState.Waiting);
+        Assert.Equal(started + TimeSpan.FromMinutes(15), waiting.Deadline);
+        rig.Clock.Now += TimeSpan.FromMinutes(16);
+        rig.Scheduler.Look();
+        Assert.Equal(MachineWords.WaitsDisk, (await Assert.ThrowsAsync<CopyRefusedException>(() => c)).Reason.Key);
+    }
+
+    [Fact]
+    public async Task A_tidy_while_a_slot_is_being_made_leaves_the_slots_own_branch_and_completes()
+    {
+        using var rig = new Rig();
+        using var making = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var copies = rig.Open(whileMaking: n => { if (n == 2) { making.Set(); release.Wait(TimeSpan.FromSeconds(60)); } });
+        await Take(copies, "work-a");
+        var b = Take(copies, "work-b");
+        Assert.True(await Task.Run(() => making.Wait(TimeSpan.FromSeconds(30))), "the second slot was never begun");
+        rig.Repo.Git("branch", "k-2", "main");   // what the library makes at the start of a worktree
+
+        var kept = await copies.TidyAsync(Id, "main", [], [], Guard()).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(kept);
+        Assert.Contains("k-2", rig.Repo.Git("branch", "--list", "k-2"));
+        rig.Repo.Git("branch", "-D", "k-2");   // the make goes on as the library would have it
+        release.Set();
+        await b;
+    }
+
+    [Fact]
+    public async Task A_make_that_fails_and_cannot_clean_up_leaves_the_slot_gone_and_the_makes_own_failure_is_the_one_raised()
+    {
+        using var rig = new Rig();
+        FileStream? held = null;
+        var copies = rig.Open(whileMaking: n =>
+        {
+            var entry = Path.Combine(rig.Repo.Folder, ".git", "worktrees", $"k-{n}");
+            Directory.CreateDirectory(entry);
+            File.WriteAllText(Path.Combine(entry, "gitdir"), Path.Combine(rig.Root, "r", $"k-{n}", ".git"));
+            held = new FileStream(Path.Combine(entry, "gitdir"), FileMode.Open, FileAccess.Read, FileShare.None);   // the clean-up cannot read it
+            throw new InvalidOperationException("the make failed");
+        });
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Take(copies, "work"));
+            held!.Dispose();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Take(copies, "again").WaitAsync(TimeSpan.FromSeconds(10)));   // no reservation stays to block the next make
+        }
+        finally { held?.Dispose(); }
     }
 
     [Fact]
