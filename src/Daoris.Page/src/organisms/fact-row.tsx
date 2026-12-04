@@ -1,7 +1,6 @@
 import type { Row } from "../gen/contract.ts";
 import { show, ui } from "../core/translate.ts";
-import { reveal } from "../core/shown.ts";
-import { Link } from "../atoms/button.tsx";
+import { OpensAt } from "../molecules/opens-at.tsx";
 import type { Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Meter } from "../atoms/meter.tsx";
@@ -17,7 +16,7 @@ export function FactRow({ row, press }: { row: Row; press: Press }) {
   const share = row.figures?.share;
   return (
     <Box className="fact" data-row={row.id}>
-      {row.opens ? <Link href={`#${row.opens}`} onClick={() => { if (row.subject) reveal(row.subject); }}>{show(row.title)}</Link> : <Text tone="soft">{show(row.title)}</Text>}
+      {row.opens ? <OpensAt row={row}>{show(row.title)}</OpensAt> : <Text tone="soft">{show(row.title)}</Text>}
       {row.detail ? <Text tone="strong">{show(row.detail)}</Text> : null}
       {share !== undefined ? <Meter share={share} label={show(row.detail ?? row.title)} /> : null}
       {row.deadline ? <Text tone="faint">{ui("meter.resets")} <Time iso={row.deadline} brief /></Text> : null}

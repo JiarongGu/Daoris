@@ -99,9 +99,9 @@ public sealed record Submitted(string Commit) : LineFact;
 /// role's holder or root (Verdict `role:&lt;role&gt;` or `root`), as its tool and the places it names as the window may show them (Asked; never its raw
 /// arguments). Outcome and Words are the answer (a `say` told is a pass; an own tool's output as rows show it, folded), By the actor that settled it, Tier the tier that ran,
 /// Request the bus request of a `say`'s question, Requests the bus requests its question opened, Reason the catalogue key of why Daoris refused it with nothing asked (its Outcome `Refused`), Why the copy's own words
-/// where Copies refused an own tool, Opener the tool call a helper was started by where a helper asked (tracing only), Question a `say`'s own question, whose answer the line tells its builder. An ask a rule allows writes none: the line counts it by tool.</summary>
+/// where Copies refused an own tool, Opener the tool call a helper was started by where a helper asked (tracing only), Question a `say`'s own question, whose answer the line tells its builder, Rule the id of the rule its answer made (From now on, Never). An ask a rule allows writes none: the line counts it by tool.</summary>
 public sealed record Called(string Tool, string Asked, Daoris.Kernel.Outcome? Outcome = null, string? Words = null, string? Verdict = null, string? By = null, string? Tier = null, IReadOnlyList<string>? Requests = null, string? Reason = null,
-    string? Question = null, Daoris.Kernel.Rows.Words? Why = null, string? Request = null, string? Opener = null) : LineFact;
+    string? Question = null, Daoris.Kernel.Rows.Words? Why = null, string? Request = null, string? Opener = null, string? Rule = null) : LineFact;
 /// <summary>The line asked: Topic is `grant` (a builder's permission ask put to root: the line needs them until it is answered or its part ends), `stall` (the
 /// supervisor, about a streak of commitless turns, a new commit ends it; Until when the wait on it reaches root), `place` (the supervisor, about a part that could
 /// not be opened) or `transient` (the supervisor, about a provider that kept failing: the line reads its answer). Question is Work's question and Request the bus request it

@@ -8,7 +8,6 @@ import { Field } from "../atoms/field.tsx";
 import { Link } from "../atoms/button.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
-import { reveal } from "../core/shown.ts";
 import { Card } from "../molecules/card.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
 import { Note } from "../molecules/note.tsx";
@@ -54,8 +53,6 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
 function Held({ id }: { id: string }) {
   const child = useRow(id);
   if (child?.shape === "Line") return <Paragraph>{show(child.title)}</Paragraph>;
-  if (child?.shape === "Fact" && child.opens)   // the rule this answer made: its link opens Permissions at it, open, in view and marked (the one rule for what an act made)
-    return <Paragraph>{show(child.title)} <Link href={`#${child.opens}`} onClick={() => { if (child.subject) reveal(child.subject); }}>{ui("decision.rule")}</Link></Paragraph>;
   if (child?.shape !== "Well") return null;
   return <Passage caption={child.detail ? show(child.detail) : undefined} text={show(child.title)} data={id} />;
 }

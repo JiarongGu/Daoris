@@ -135,6 +135,7 @@
   "lines.call.permission-bare": { "en": "{tool}: {verdict}", "zh": "请求许可：{tool}，{verdict}" },
   "lines.call.answered": { "en": "{by} answered: {outcome}. {words}", "zh": "{by} 的答复：{outcome}。{words}" },
   "lines.call.answered.bare": { "en": "{by} answered: {outcome}", "zh": "{by} 的答复：{outcome}" },
+  "lines.call.rule": { "en": "See the rule", "zh": "查看这条规则" },
   "lines.call.told": { "en": "Told the session’s supervisor", "zh": "已告知该会话的主管" },
   "lines.call.allowed": { "en": "{tool} ×{count}: a rule allows it", "zh": "{tool} ×{count}：规则允许" },
   "lines.call.refused.denied": { "en": "Refused by a rule, and nobody asked", "zh": "被规则拒绝，也未询问任何人" },

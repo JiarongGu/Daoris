@@ -53,7 +53,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
             }
             else append(new Called(lowered.Tool, lowered.Act.Places!, Outcome.Refused, Reason: LinesWords.RefusedDenied, Opener: ask.Opener));   // nobody is asked
         }
-        else append(new Called(lowered.Tool, lowered.Act.Places!, answered.Outcome, Own(answered), acted.Resolver is null ? "root" : $"role:{acted.Resolver}", answered.By, answered.Tier, answered.Requests, Opener: ask.Opener));
+        else append(new Called(lowered.Tool, lowered.Act.Places!, answered.Outcome, Own(answered), acted.Resolver is null ? "root" : $"role:{acted.Resolver}", answered.By, answered.Tier, answered.Requests, Opener: ask.Opener, Rule: answered.Rule));
         return RoleAsk.Mapped(acted);
     }
 
