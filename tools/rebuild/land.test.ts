@@ -141,3 +141,10 @@ test("the check set skips the dotnet build and test steps while the solution is 
   assert.deepEqual(names, ["census", "references", "sleeps", "duplicates", "decisions", "kit-tests"]);
   assert.equal(typeof check, "function");
 });
+
+test("the test step's bound guards a hang, not the machine's load: at least twenty minutes, longer than any other step's", () => {
+  const all = steps(join(import.meta.dirname, "..", ".."));
+  const test = all.find((s) => s.name === "test")!;
+  assert.ok((test.timeoutMs ?? 0) >= 20 * 60_000);
+  for (const s of all.filter((s) => s.name !== "test")) assert.ok((s.timeoutMs ?? 300_000) < test.timeoutMs!);
+});
