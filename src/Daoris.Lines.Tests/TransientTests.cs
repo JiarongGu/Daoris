@@ -28,7 +28,9 @@ public class TransientTests
         using var world = new World();
         var line = await world.Start("Add w", "stub:overloaded");   // the first turn meets the provider's failure
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the transient end and its first wait");
-        await world.Lines.SayAsync(line, "remember the second file stub:overloaded", Level.Ordinary, world.Actors.Root, Bound);   // held; the try that carries it fails once more
+        var down = Path.Combine(world.StubHome, "provider-down");
+        File.WriteAllText(down, "");   // down for the next try, whether that part ends at its open (the word stays held) or after taking the word: which of the two is the run's timing
+        await world.Lines.SayAsync(line, "remember the second file", Level.Ordinary, world.Actors.Root, Bound);   // held
         await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Waiting);
 
         async Task Parts(TimeSpan wait, int count)   // only the clock moves: the bus's timer opens the try, no look is asked for
@@ -39,6 +41,7 @@ public class TransientTests
         }
         await Parts(TimeSpan.FromMinutes(1), 2);
         await world.Until(line, f => f.OfType<Retrying>().Count() == 2, "the word's try failing too, and its wait");
+        File.Delete(down);   // the provider is back for the second try
         await Parts(TimeSpan.FromMinutes(2), 3);   // the second wait is two minutes
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn that answers");
 
