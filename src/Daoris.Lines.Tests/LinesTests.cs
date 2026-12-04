@@ -69,8 +69,7 @@ public class LinesTests
         await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Root, Bound);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
-        world.Machine.Disk = 1;   // no new slot is made now
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // no line, and the slot was never taken
+        Assert.Empty(Directory.Exists(world.Scratch.Sub("root")) ? Directory.GetFileSystemEntries(world.Scratch.Sub("root"), "*", SearchOption.AllDirectories) : []);   // no line, and no copy was made for it
         await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));   // no wait is set by the clock, which never moves here
         Assert.Empty(world.Logged);   // a second exit would be refused and logged
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", world.Actors.Root, Bound));   // the first exit stands
