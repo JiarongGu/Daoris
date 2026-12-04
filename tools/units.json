@@ -208,7 +208,7 @@
       }
     }
   ],
-  "sleeps": 14,
+  "sleeps": 10,
   "cutOvers": [
     {
       "unit": "baseline",
