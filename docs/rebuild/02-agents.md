@@ -173,7 +173,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   key variables dropped by name (a session never bills pay-per-use), every `DAORIS_` variable stripped; the account's home
   variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the agent's own program from its install
   (Claude: `CLAUDE_CODE_EXECUTABLE` and the program of its usage command; Codex: the program of its usage command); for the third kind its endpoint variables; and for a run given who commits (`StartRequest.CommitAs`, a builder's: Copies' `CommitIdentity` of its copy) `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, so a commit in the agent's own shell is by the repository, never the machine's global identity (it limits nothing). Homes are created before the start.
-- **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: agent, name, added,
+- **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: id, agent, the owner's label if given, number in its kind, added,
   folder, on, signedIn, failCount, retryAt, note; per window: used share, resetsAt, observedAt, source). No history.
   State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.
   Five events change facts: switch, limit message, readout, start result, clock. Off is one flag and tears nothing down;
@@ -312,3 +312,11 @@ given the granted place (`StartRequest.Admitted`) holds it until the run ends (`
 exited reads the exit and ends the run) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked and never waits. A session teaches what it took (its memory and processors) at a
 cancel or a finish, never at a failure. Readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`, `Patience`) and await the grant.
 An account's limit is not the scheduler's. A run that ends cancelled clears its account's failure count, as one that finishes does.
+
+## Accounts, the owner's way
+
+An account has no name to add: its key is an id (`acct-xxxxxxxx`) and `Accounts.Add(agent, folder)` takes none. `AccountFact` holds `Label` (the owner's, set by `Rename`, empty clears it) and `Number` (its place among its kind, never reused); `AccountView.Tag` (`claude-code #1`) is what names it outside the window: the host log, fleet errors, facts and part rows of the lines (`LinesOptions.AccountTag`), the console's sign-in words and rows, the assistant's brief and tools, the set-up rows. Who it is signed in as (`AccountIdentity`) and the label appear only in the account card's `<id>/name` and `<id>/identity` rows' details. An old home's `accounts.json` (a `name` key, no `number`) is not read: its accounts are added again (D379's rebuild keeps no reader for an older shape); the owner's home has none yet.
+
+Where a kind ships as an adapter package, the card says what installs and why before anything runs; `IAgents.CancelInstall(kind)` cancels the one install a sign-in waits on (`UnstartedKind.InstallCancelled`), and the updater deletes what a cancelled install laid down, so no record is made. `AgentInfo` carries the package and whether the kind keeps a sign-in of the machine's own.
+
+Can Claude Code speak ACP itself? Not as measured: `claude --version` (2.1.336) and `claude --help` name no ACP mode; its non-interactive protocol is its own `stream-json` over stdio (`-p --input-format stream-json --output-format stream-json`), which is what the usage read uses. ACP comes from the adapter package `@agentclientprotocol/claude-agent-acp`, which wraps Claude's agent SDK. The adapter is plain npm files installed with `--ignore-scripts` into `toolchain/<kind>/<version>/`, so it could be shipped with the app or installed ahead (a first-run copy into the toolchain, with the handshake as now); it needs Node at run time either way.

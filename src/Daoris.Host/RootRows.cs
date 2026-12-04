@@ -66,8 +66,10 @@ sealed class RootRows : IRowSource
         try
         {
             await verbs.RunAsync(words[0], words[1..], press.By ?? Daoris.Kernel.Actor.Anonymous, ct);
-            // An account added from a provider is signed in at once: its card shows the steps, and the sign-in runs on (its words are the card's).
-            if (row.Id.StartsWith("provider/", StringComparison.Ordinal) && units.Accounts.List().LastOrDefault() is { } added) await units.AccountRows.StartSignInAsync(added.Id);
+            // An account added from a provider whose adapter is here is signed in at once (its card shows the steps, and the sign-in runs on); one whose adapter is not
+            // installed waits on its card, which says what installs and why, and installs only when the owner presses *Install and sign in*.
+            if (row.Id.StartsWith("provider/", StringComparison.Ordinal) && units.Fleet.Installed(new AgentId(row.Id["provider/".Length..])) && units.Accounts.List().LastOrDefault() is { } added)
+                await units.AccountRows.StartSignInAsync(added.Id);
         }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
         return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
