@@ -82,6 +82,16 @@ public class SessionAdmissionTests
     }
 
     [Fact]
+    public async Task An_inquiry_whose_agent_exits_right_after_it_answers_reads_its_answer()
+    {
+        using var h = new Harness();
+        await h.SignedIn(TestAgents.Stub, "a");
+        for (var tries = 0; tries < 3; tries++)   // the exit and the inquiry's finish race: each ask is one chance for the exit to win
+            Assert.Equal(Outcome.Pass, (await Inquiries.AskAsync(h.Fleet, new Inquiry(TestAgents.Stub, null, h.Dir.Path, "stub:gone", TimeSpan.FromMinutes(1)), CancellationToken.None)
+                .WaitAsync(Harness.Guard)).Outcome);   // a one-shot run is finished by its asker: no exit watch ends it first
+    }
+
+    [Fact]
     public async Task A_reader_whose_agent_has_no_account_open_is_refused_at_once()
     {
         using var h = new Harness(machine: new TestMachine());

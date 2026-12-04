@@ -25,8 +25,9 @@ public class SessionActsTests
         return held;
     }
 
+    /// <summary>Until the line's row says its next part waits for the machine: the ticket's live reason, which no fact keeps.</summary>
     static Task Waiting(World world, SessionId line) =>
-        world.Until(line, f => f.LastOrDefault(w => w is Waits { Why: Line.MachineWait }) is Waits { Said: not null }, "the line waiting for the machine");
+        World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
 
     [Fact]
     public async Task A_part_the_machine_has_no_room_for_says_so_on_the_lines_row_and_opens_when_a_release_grants_it()
@@ -106,6 +107,66 @@ public class SessionActsTests
         await busy.DisposeAsync();
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the named agent");
         Assert.Equal(["stub", TestAgents.StubQuiet.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
+    }
+
+    [Fact]
+    public async Task A_hand_over_while_the_first_part_waits_for_the_machine_opens_on_the_named_agent_once_the_machine_is_free()
+    {
+        using var world = new World();
+        world.SignInQuiet();
+        var busy = await Busy(world);
+        var line = await world.Start("Held", "stub:say done");
+        await Waiting(world, line);
+
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);   // no account changes after: the line asks for the named agent itself
+        await busy.DisposeAsync();
+        await world.Until(line, f => f.OfType<PartOpened>().Any(), "the first part");
+        Assert.Equal([TestAgents.StubQuiet.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
+    }
+
+    [Fact]
+    public async Task A_hand_over_of_a_lines_idle_part_on_a_short_machine_is_admitted_at_once()
+    {
+        using var world = new World();
+        world.SignInQuiet();
+        var line = await world.Start("Idle", "stub:say done");
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the first turn");
+        world.Machine.Memory = 1;   // nothing of Daoris's held but the line's own part
+
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the named agent");   // its own part is not judged against it
+    }
+
+    [Fact]
+    public async Task A_granted_part_whose_start_fails_shows_the_retry_wait_not_the_machines()
+    {
+        using var world = new World();
+        var busy = await Busy(world);
+        var line = await world.Start("Held", "stub:say done");
+        await Waiting(world, line);
+
+        world.Flaky.Fail = 1;
+        await busy.DisposeAsync();
+        await world.Until(line, f => f.OfType<MoveFailed>().Any(), "the failed start");
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == LinesWords.WaitsRetry);
+    }
+
+    [Fact]
+    public async Task A_line_whose_move_parks_after_its_ask_queued_holds_no_place_and_no_ask()
+    {
+        using var world = new World(second: true);
+        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new Daoris.Agents.WindowUse("five_hour", 0.5, null)]));   // a has the room: the line starts there
+        var line = await world.Start("Limited", "stub:say done");
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the first turn");
+        var busy = await Busy(world);
+        await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // its account at its limit: the line moves to b, whose start waits for the machine
+        await Waiting(world, line);
+
+        world.Accounts.Record(world.B!, new Daoris.Agents.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // b at its limit too: the line parks
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Waiting && r.WaitsOn?.Words?.Key != MachineWords.WaitsMemory);
+        await busy.DisposeAsync();
+        Assert.NotNull(world.Scheduler.Queue(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, "next", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }).Place);   // nothing of sessions held: admitted on the short reading
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
     }
 
     [Fact]
