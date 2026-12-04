@@ -24,6 +24,17 @@ test("in Chinese a value of Latin letters or digits beside a Han character is sp
   assert.equal(say(detail), "By Daoris’s rule from the start · used 7 times, last");
 });
 
+test("in Chinese a sentence's own space beside a value stays only where the value meets it with a Latin letter or a digit, so a Chinese value joins its sentence", () => {
+  (globalThis as { document?: unknown }).document ??= { documentElement: {} };
+  const at = (name: string) => ({ key: "work.rule.scope.place" as const, parts: { place: { key: "place.named" as const, args: { name } } } });
+  setLanguage("zh-Hans");
+  try {
+    assert.equal(say(at("inkwell")), "在 inkwell");
+    assert.equal(say(at("主仓库")), "在主仓库");
+    assert.equal(say(at("“主仓库”")), "在“主仓库”");
+  } finally { setLanguage("en"); }
+});
+
 test("a time argument of words is the reader's local time in the reader's language, never the instant's raw text", () => {
   (globalThis as { document?: unknown }).document ??= { documentElement: {} };
   const iso = "2026-12-02T03:40:37+00:00";
