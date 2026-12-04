@@ -22,8 +22,8 @@ sealed class Harness : IDisposable
     public readonly FakeClock Clock = new();
     public readonly Accounts Accounts;
     public readonly AgentFleet Fleet;
-    /// <summary>The scheduler over the machine a test gave; none where no machine was given.</summary>
-    public readonly Scheduler? Scheduler;
+    /// <summary>The scheduler over the machine a test gave; an unloaded machine where none was given.</summary>
+    public readonly Scheduler Scheduler;
     readonly List<Run> runs = [];
 
     public static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
@@ -31,7 +31,7 @@ sealed class Harness : IDisposable
     public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
-        if (machine is not null) Scheduler = new Scheduler(machine, Clock, new FileStore(Dir.Sub("costs")));
+        Scheduler = new Scheduler(machine ?? new TestMachine(), Clock, new FileStore(Dir.Sub("costs")));
         var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
@@ -74,7 +74,7 @@ sealed class Harness : IDisposable
     {
         foreach (var run in runs) run.CancelAsync().Wait(Guard);
         Fleet.Dispose();
-        Scheduler?.Dispose();
+        Scheduler.Dispose();
         Dir.Dispose();
     }
 }

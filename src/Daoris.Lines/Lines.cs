@@ -31,7 +31,7 @@ public sealed class Lines : IDisposable
         rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures, l.Machine, l.AskedOf); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
         Self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));
         Restore();
-        // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold parks its subject.
+        // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold stalls its subject.
         woken = options.Bus?.Subscribe(new Subscriber("lines", [DueKind[..DueKind.IndexOf('@')]], (told, _) =>
         {
             Wake(Find(new SessionId(told.Subject)));
@@ -39,7 +39,7 @@ public sealed class Lines : IDisposable
         }));
         options.Accounts.Changed += AccountsChanged;
         options.Work.EarlierChanged += EarlierChanged;
-        if (options.Scheduler is { } scheduler) scheduler.Changed += MachineChanged;
+        options.Scheduler.Changed += MachineChanged;
     }
 
     /// <summary>Work's questions moved a line's count of earlier questions: the lines' rows are built again then (outside Work's call), not at the lines' next change.</summary>
@@ -211,7 +211,7 @@ public sealed class Lines : IDisposable
     {
         Options.Accounts.Changed -= AccountsChanged;
         Options.Work.EarlierChanged -= EarlierChanged;
-        if (Options.Scheduler is { } scheduler) scheduler.Changed -= MachineChanged;
+        Options.Scheduler.Changed -= MachineChanged;
         woken?.Dispose();
         Life.Cancel();
         foreach (var line in Open()) line.Release();

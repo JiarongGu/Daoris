@@ -11,7 +11,7 @@ public sealed record AgentFleetOptions
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
     /// <summary>The API an account of the OpenAI-compatible kind is held by; null when none is configured.</summary>
     public Func<AccountId, ApiEndpoint?> EndpointOf { get; init; } = _ => null;
-    /// <summary>What admits a session (the machine's headroom); null admits every start at once.</summary>
+    /// <summary>What admits a session (the machine's headroom); `Admit` refuses without one.</summary>
     public Scheduler? Scheduler { get; init; }
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
@@ -57,12 +57,12 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     /// <summary>The scheduler's ticket for a session (the machine's room only: an account's limit is its caller's, a line's placement or a reader's refusal), never awaited here. What the
     /// start will be refused for is refused first, a start with no account named or owed and none of its agent open among it, as it would be at the start. The place is held until the
     /// process ends; the start given it gives it back where it fails.</summary>
-    public Ticket? Admit(StartRequest request, Seating seat)
+    public Ticket Admit(StartRequest request, Seating seat)
     {
         var (_, lives) = Validate(request);
         if (request.Account is null && lives is null && accounts.Choose(request.Agent, request.Model) is null)
             throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
-        return o.Scheduler?.Queue(new Ask(Ask.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience) { Repo = seat.Repo });
+        return (o.Scheduler ?? throw new InvalidOperationException("the fleet has no scheduler to admit a session")).Queue(new Ask(Ask.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience) { Repo = seat.Repo });
     }
 
     public async Task<Run> StartAsync(StartRequest request, CancellationToken ct)

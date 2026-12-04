@@ -243,7 +243,7 @@ internal sealed record LineState(
                 Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, Asks = Closing(state.Asks, "grant"), Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asks = Closing(state.Asks, "stall"), Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any
-                Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.RetryWait },
+                Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.TransientWait },
                 MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
                 Waits w => state with { Waits = w.Why },

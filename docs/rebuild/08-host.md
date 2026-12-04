@@ -15,7 +15,7 @@ references Host.
 `actors/` (the Kernel's record of every actor), `bus/` (the bus's journal, the due times of its requests and timers, and its subscribers'
 cursors, D387), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
 `lines/`), `repositories.json` (each registered repository: a name and its path), `policy.json` (Access's, D394) and `casting.json` (Work's), `host.log`
-(a line for each subject the bus parked, each long-running task that ended with a fault, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
+(a line for each subject the bus stalled, each long-running task that ended with a fault, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
 programs and their installs, Agents'; the tests point a kind at the stub by writing the record).
 `host.lock` holds `{ pid, pipe, since }` and stays readable to others while held.
 
@@ -26,7 +26,7 @@ Lines over the home with Work's implementations of the kernel's ports, recovers 
 reopens its lines and looks at each once, Delivery judges each open run once, and each session opened and not exited whose line never began, a
 start a host's end cut short, is started), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
 it limits nothing). There is no periodic look (D387): a fact, a holder's answer, an account's change or a bus timer wakes the run or the line it makes due. A
-subject whose subscriber throws, or runs past its bound, is parked alone and shown as one `stalled` row (`rows stalled`) until the bus
+subject whose subscriber throws, or runs past its bound, is stalled alone and shown as one `stalled` row (`rows stalled`) until the bus
 delivers it again. Each long-running task (the start's look at the runs, the pipe, the bus's waiter, the holder runner) is logged the moment
 it ends with a fault.
 

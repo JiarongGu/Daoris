@@ -43,8 +43,8 @@ to the supervisor), and a hand-over's `Move`. `Resume` and `Nudge` start the nex
 **At once, with no span.** No number is fixed or learned. Most of these waits outlast any grace (a landing's checks and
 reviews, another repository's work, the owner away), and the moment a builder commits is the moment its checks want the
 memory it holds. The cost is a process start and a resume before each word to a resting session, seconds, shown as the
-part opening. The place goes back with the process (`RunCore.cs:90-108`), and the session's memory is taught at each
-park (`:106`), so its cost is learned per turn stretch, not per life.
+part opening. The place goes back with the process (`RunCore.cs:90-108`), and the session's cost is taught at each
+park (`RunCore.cs:106`), so it is learned per turn stretch, not per life.
 
 ## 2. What parking is
 
@@ -90,7 +90,7 @@ Done, not Failed (`LineRows.cs:241`). `Lines/Words.json`:
 |---|---|---|
 | `lines.end.parked` | parked: its turn ended with nothing to tell it | 已挂起：本轮结束时没有要告诉它的话 |
 | `lines.waits.landing` (rewritten, `:3`; parked with a commit submitted) | Parked: waiting for its landing's checks and reviews | 已挂起：等待落地的检查与评审 |
-| `lines.waits.parked` (parked, nothing else to say) | Parked: waiting for a word | 已挂起：等待下一句话 |
+| `lines.waits.parked` (parked, nothing else to say) | Parked: waiting for the next word | 已挂起：等待下一句话 |
 | `lines.waits.word` (the default: a part between turns) | Waiting for the next word | 等待下一句话 |
 | `lines.waits.part` | Parked: waiting for the session it asked of {repo} | 已挂起：等待向 {repo} 请求的子会话 |
 | `lines.waits.say` | Parked: waiting for the supervisor's answer to what the builder said | 已挂起：等待主管答复构建者说的话 |

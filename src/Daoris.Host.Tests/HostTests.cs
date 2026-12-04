@@ -272,8 +272,8 @@ public class HostTests
         new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.Now, job);
         await home.ServeAsync();
 
-        await home.LogUntilAsync("the subject parked", t => t.Contains("parked gone"));
-        await home.UntilAsync("the stalled row", t => t.Contains("stalled/lines/gone"), "rows", "stalled");   // the subject is parked in the log before its row is read
+        await home.LogUntilAsync("the subject stalled", t => t.Contains("stalled gone"));
+        await home.UntilAsync("the stalled row", t => t.Contains("stalled/lines/gone"), "rows", "stalled");   // the subject is stalled in the log before its row is read
     }
 
     [Fact]

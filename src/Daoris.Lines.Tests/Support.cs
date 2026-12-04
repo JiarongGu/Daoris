@@ -135,7 +135,7 @@ sealed class FlakyWork(IWork inner) : IWork
 sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 {
     public int Fail;
-    public Ticket? Admit(StartRequest request, Seating seat) => inner().Admit(request, seat);
+    public Ticket Admit(StartRequest request, Seating seat) => inner().Admit(request, seat);
     public IReadOnlyList<AgentInfo> Known => inner().Known;
     public Task<Daoris.Agents.Run> StartAsync(StartRequest request, CancellationToken ct) =>
         Fail > 0 ? Task.FromException<Daoris.Agents.Run>(new IOException("the agent would not start", Fail--)) : inner().StartAsync(request, ct);
@@ -199,6 +199,18 @@ sealed class World : IDisposable
     /// <summary>What the machine reads, set by a test, and the one scheduler of the units over it (a restart makes a new one).</summary>
     public readonly TestMachine Machine = new();
     public Scheduler Scheduler { get; private set; } = null!;
+
+    /// <summary>A session of Daoris's held and the memory read short: the next session asked waits on the machine. Disposing it gives the room back.</summary>
+    public async Task<Place> Busy()
+    {
+        var held = await Scheduler.TakeAsync(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }, Bound);
+        Machine.Memory = 1;
+        return held;
+    }
+
+    /// <summary>Until the line's row says its next part waits for the machine: the ticket's live reason, which no fact keeps.</summary>
+    public Task<Row> Waiting(SessionId line) =>
+        RowWhere(Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
     CancellationTokenSource holders = null!;
 
     /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
@@ -235,7 +247,7 @@ sealed class World : IDisposable
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing root's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Start = (session, repo) => { if (!Quiet) _ = Lines.StartPart(session, repo); } });
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Start = (session, repo) => { if (!Quiet) _ = Lines.StartPart(session, repo); }, Scheduler = Scheduler });
         Taking = new MovingCopies(Copies, () => { }) { Hold = HeldTakes?.Task };
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
             Scheduler, Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));

@@ -22,7 +22,7 @@ public sealed record Pointer([property: JsonIgnore(Condition = JsonIgnoreConditi
 public sealed record Subscriber(string Name, IReadOnlyList<string> Kinds, Func<Pointer, CancellationToken, Task> Handle);
 
 /// <summary>A subject a subscriber's handler could not get past (it threw, or overran its bound): what is held at it, since when, and why.</summary>
-public sealed record ParkedSubject(string Subscriber, string Subject, long N, DateTimeOffset Since, string Why);
+public sealed record StalledSubject(string Subscriber, string Subject, long N, DateTimeOffset Since, string Why);
 
 /// <summary>The units' fact logs, routed (D387). A unit's log stays its truth; each enveloped fact gains one pointer in `journal.jsonl`, written after the
 /// fact under the stream's lock and repaired from the log when the log is attached again. Delivery is in memory, at least once, serial per subject and
@@ -70,13 +70,13 @@ public sealed partial class Bus
     /// <summary>The journal after <paramref name="after"/>, in its one order.</summary>
     public IReadOnlyList<Pointer> Journal(long after = 0) => [.. journal.Read(after).Select(l => l.Fact with { N = l.Seq })];
 
-    /// <summary>Told each time a subject is parked, or tried again: whoever shows the stalled reads <see cref="Parked"/> anew.</summary>
-    public event Action? ParkedChanged;
+    /// <summary>Told each time a subject is stalled, or tried again: whoever shows the stalled reads <see cref="Stalled"/> anew.</summary>
+    public event Action? StalledChanged;
 
-    /// <summary>Every subject a subscriber is parked at now: one row each, for whoever shows the stalled.</summary>
-    public IReadOnlyList<ParkedSubject> Parked
+    /// <summary>Every subject a subscriber is stalled at now: one row each, for whoever shows the stalled.</summary>
+    public IReadOnlyList<StalledSubject> Stalled
     {
-        get { lock (gate) return [.. routes.SelectMany(r => r.Parked)]; }
+        get { lock (gate) return [.. routes.SelectMany(r => r.Stalled)]; }
     }
 
     /// <summary>Journals the log's facts from now on, and first each one it holds that the journal lacks: the repair at start.</summary>
@@ -115,23 +115,23 @@ public sealed partial class Bus
         }
     }
 
-    /// <summary>How long one handler may run on one fact before its subject is parked as if it threw.</summary>
+    /// <summary>How long one handler may run on one fact before its subject is stalled as if it threw.</summary>
     static readonly TimeSpan HandlerBound = TimeSpan.FromMinutes(2);
 
-    /// <summary>The bus's own timer that tries a parked subject again: a minute after its first park, five after each one after.</summary>
+    /// <summary>The bus's own timer that tries a stalled subject again: a minute after its first stall, five after each one after.</summary>
     const string RetryKind = "bus.retry@1";
 
-    /// <summary>One subscriber's delivery: a chain per subject, and the cursor. A handler that throws, or runs past its bound, parks its subject
+    /// <summary>One subscriber's delivery: a chain per subject, and the cursor. A handler that throws, or runs past its bound, stalls its subject
     /// alone: it is logged and shown, what comes after it on that subject is held, the cursor stays before it (so the next start delivers it
     /// again), and the bus's retry timer delivers it and what was held again, in order.</summary>
     sealed class Route(Bus bus, Subscriber subscriber, long cursor) : IDisposable
     {
-        sealed record Park(Pointer At, List<Pointer> Held, DateTimeOffset Since, string Why);
+        sealed record Stall(Pointer At, List<Pointer> Held, DateTimeOffset Since, string Why);
 
         readonly Dictionary<string, Task> chains = [];
         readonly SortedSet<long> pending = [];
-        readonly Dictionary<string, Park> parked = [];
-        readonly Dictionary<string, int> parks = [];   // how many times in a row each subject parked
+        readonly Dictionary<string, Stall> stalled = [];
+        readonly Dictionary<string, int> stalls = [];   // how many times in a row each subject stalled
         readonly CancellationTokenSource stop = new();
         long saved = cursor;
         long highest = cursor;
@@ -141,7 +141,7 @@ public sealed partial class Bus
         public bool Reads(Pointer p) => p.N > highest && subscriber.Kinds.Contains(Name(p.Kind));
 
         /// <summary>Under the bus's gate.</summary>
-        public IEnumerable<ParkedSubject> Parked => parked.Values.Select(k => new ParkedSubject(subscriber.Name, k.At.Subject, k.At.N, k.Since, k.Why));
+        public IEnumerable<StalledSubject> Stalled => stalled.Values.Select(k => new StalledSubject(subscriber.Name, k.At.Subject, k.At.N, k.Since, k.Why));
 
         /// <summary>Under the bus's gate, in the journal's order.</summary>
         public void Enqueue(Pointer p)
@@ -157,26 +157,26 @@ public sealed partial class Bus
             chains[p.Subject] = prior.ContinueWith(_ => DeliverAsync(p), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
         }
 
-        /// <summary>Under the bus's gate: a parked subject's facts are delivered again, the one it parked at first, by one step on its chain. The park stands until that
-        /// step is reached, so a later fact still on its way to it is held behind the parked one and never delivered before it.</summary>
+        /// <summary>Under the bus's gate: a stalled subject's facts are delivered again, the one it stalled at first, by one step on its chain. The stall stands until that
+        /// step is reached, so a later fact still on its way to it is held behind the stalled one and never delivered before it.</summary>
         public void Retry(string subject)
         {
-            if (!parked.ContainsKey(subject) || stop.IsCancellationRequested) return;
+            if (!stalled.ContainsKey(subject) || stop.IsCancellationRequested) return;
             var prior = chains.GetValueOrDefault(subject) ?? Task.CompletedTask;
             chains[subject] = prior.ContinueWith(_ => RetryAsync(subject), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
         }
 
         async Task RetryAsync(string subject)
         {
-            Park park;
+            Stall stall;
             lock (bus.gate)
             {
-                if (stop.IsCancellationRequested || !parked.Remove(subject, out park!)) return;
+                if (stop.IsCancellationRequested || !stalled.Remove(subject, out stall!)) return;
             }
-            _ = Task.Run(() => bus.ParkedChanged?.Invoke());   // told outside the gate it is called under
-            var queue = park.Held.Prepend(park.At).ToList();
+            _ = Task.Run(() => bus.StalledChanged?.Invoke());   // told outside the gate it is called under
+            var queue = stall.Held.Prepend(stall.At).ToList();
             for (var i = 0; i < queue.Count; i++)
-                if (!await HandleAsync(queue[i], queue[(i + 1)..])) return;   // parked again: what is left is held with it
+                if (!await HandleAsync(queue[i], queue[(i + 1)..])) return;   // stalled again: what is left is held with it
         }
 
         Task DeliverAsync(Pointer p)
@@ -184,12 +184,12 @@ public sealed partial class Bus
             lock (bus.gate)
             {
                 if (stop.IsCancellationRequested) return Task.CompletedTask;
-                if (parked.TryGetValue(p.Subject, out var park)) { park.Held.Add(p); return Task.CompletedTask; }
+                if (stalled.TryGetValue(p.Subject, out var stall)) { stall.Held.Add(p); return Task.CompletedTask; }
             }
             return HandleAsync(p, []);
         }
 
-        /// <summary>One fact's delivery; false when its handler threw or overran and its subject is parked at it, <paramref name="rest"/> held behind it.</summary>
+        /// <summary>One fact's delivery; false when its handler threw or overran and its subject is stalled at it, <paramref name="rest"/> held behind it.</summary>
         async Task<bool> HandleAsync(Pointer p, IReadOnlyList<Pointer> rest)
         {
             using var run = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -213,7 +213,7 @@ public sealed partial class Bus
             }
             lock (bus.gate)
             {
-                parks.Remove(p.Subject);
+                stalls.Remove(p.Subject);
                 pending.Remove(p.N);
                 var at = pending.Count > 0 ? pending.Min - 1 : highest;
                 if (at <= saved || stop.IsCancellationRequested) return true;
@@ -223,21 +223,21 @@ public sealed partial class Bus
             return true;
         }
 
-        /// <summary>Parks the subject at the fact, sets its retry, then says so.</summary>
+        /// <summary>Stalls the subject at the fact, sets its retry, then says so.</summary>
         void Hold(Pointer p, string why, IReadOnlyList<Pointer> rest)
         {
             int times;
             lock (bus.gate)
             {
                 if (stop.IsCancellationRequested) return;
-                parked[p.Subject] = new Park(p, [.. rest], bus.clock.Now, why);
-                times = parks[p.Subject] = parks.GetValueOrDefault(p.Subject) + 1;
+                stalled[p.Subject] = new Stall(p, [.. rest], bus.clock.Now, why);
+                times = stalls[p.Subject] = stalls.GetValueOrDefault(p.Subject) + 1;
             }
             var retry = "";
             try { bus.Set(RetryKind, p.Subject, bus.clock.Now + TimeSpan.FromMinutes(times == 1 ? 1 : 5), bus.self); }
             catch (Exception e) { retry = $" (its retry could not be set, so the next start retries it: {e.Message})"; }
-            bus.log($"bus: {subscriber.Name} parked {p.Subject} at {p.N} ({p.Kind}){retry}: {why}");
-            bus.ParkedChanged?.Invoke();
+            bus.log($"bus: {subscriber.Name} stalled {p.Subject} at {p.N} ({p.Kind}){retry}: {why}");
+            bus.StalledChanged?.Invoke();
         }
 
         public void Dispose()

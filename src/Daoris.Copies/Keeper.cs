@@ -31,7 +31,6 @@ internal sealed class Keeper : IDisposable
         public long Id = id;
         public CopyRequest Request = request;
         public DateTimeOffset Since = since;
-        public Ask? Ask;   // what the scheduler is asked, once this take is next: it says why the take waits
         public TaskCompletionSource Signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -73,7 +72,7 @@ internal sealed class Keeper : IDisposable
     {
         lock (sync)
             return ([.. slots.Values.Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused, PathOf(s.N), s.Base))],
-                [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, w.Ask is { } ask && scheduler.Why(ask) is { } why ? why : CopyWords.Say(CopyWords.WaitsAhead), i + 1, w.Since, w.Since + options.Patience))]);
+                [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, scheduler.Wait(Ask.Copy, w.Request.Holder)?.Why ?? CopyWords.Say(CopyWords.WaitsAhead), i + 1, w.Since, w.Since + options.Patience))]);
     }
 
     /// <summary>What a held copy holds against its base (see <see cref="CopyChanges"/>), read from its folder; nothing where git cannot say.</summary>
@@ -118,7 +117,7 @@ internal sealed class Keeper : IDisposable
                         me.Signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                         signal = me.Signal.Task;
                     }
-                    if (turn && admitting is null) admitting = scheduler.TakeAsync(me.Ask = SlotAsk(request, me.Since, await treeSize.Value), withdrawn.Token);
+                    if (turn && admitting is null) admitting = scheduler.TakeAsync(SlotAsk(request, me.Since, await treeSize.Value), withdrawn.Token);
                 }
                 finally { gate.Release(); }
                 Changed?.Invoke();

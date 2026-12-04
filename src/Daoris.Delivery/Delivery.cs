@@ -56,7 +56,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, FactLog<LandingFact>> logs = new();   // read without `sync`: the rows build reads logs while an act holds `sync` and appends, which refreshes the rows
     readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the check or reader a look is running for a landing
     readonly Dictionary<string, Acting> acting = [];   // the landings an act is carrying out now
-    readonly Dictionary<string, (Ask Ask, DateTimeOffset At)> askedPlaces = [];   // the check each landing has asked the scheduler for and is not yet granted
     readonly HashSet<string> waiting = [];   // each request (a route's, a review's) whose end is waited on
     readonly Dictionary<string, int> rechecks = [];   // the looks again in a row at a landing's block
     readonly Dictionary<string, List<Channel<(long Seq, LandingFact Fact)>>> watchers = [];
@@ -274,7 +273,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>Writes why code could not act, once per reason: the wait began at the first.</summary>
     void Block(string id, Blocked why)
     {
-        if (why.On is not ("lease" or "conflict")) Recheck(id);   // the line's key is waited for in the act; a conflict is decided (an abandoned route's line is read again while it is)
+        if (why.On is not ("land" or "conflict")) Recheck(id);   // the line's key is waited for in the act; a conflict is decided (an abandoned route's line is read again while it is)
         if (Fold(id).Block is { } now && now.Step == why.Step && now.On == why.On && now.Why == why.Why && now.Paths.SequenceEqual(why.Paths)) return;
         Append(id, why);
     }
@@ -363,7 +362,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             var requirements = Requirements(landing);
             var children = DeliveryRows.Requirements(id, landing, requirements, AgentOf(landing), options.Actors.Describe);
             if (Waiting(id, landing) is { } waits)   // a check or a reading not yet started says why, and until when it may wait
-                children = [.. children.Select(c => c.Id == $"{id}/{waits.Name}" ? c with { State = RowState.Waiting, WaitsOn = new Text(waits.Why, null), Deadline = waits.Deadline } : c)];
+                children = [.. children.Select(c => c.Id == $"{id}/{waits.Name}" ? c with { State = RowState.Waiting, WaitsOn = new Text(waits.Why, null), Deadline = waits.Until } : c)];
             var outputs = children.Select(c => (c, Output: CheckOutput(id, c))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(landing, requirements);

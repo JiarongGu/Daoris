@@ -444,13 +444,6 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
 
     /// <summary>A declaration in the old form as the new one: `gates` and `delivery.readers` become one `checks` list (the readers a check of the role `reader`, keeping its minutes), at the
     /// place `gates` held; every other key stays. One that holds both forms is not read. Where nothing is old, the same object.</summary>
-    /// <summary>A gate as a check: the old `heavy` mark is dropped, for nothing reads it now (the scheduler admits every command check from what the machine reads).</summary>
-    static System.Text.Json.Nodes.JsonNode? Unheavy(System.Text.Json.Nodes.JsonNode? gate)
-    {
-        (gate as System.Text.Json.Nodes.JsonObject)?.Remove("heavy");
-        return gate;
-    }
-
     static JsonObject Renamed(JsonObject root)
     {
         var readers = (root["delivery"] as JsonObject)?["readers"] as JsonObject;
@@ -460,7 +453,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         if (asked is not null and not JsonObject) throw new JsonException("delivery.readers is not an object: remove it by hand, and add a check { \"name\": \"reader\", \"role\": \"reader\" } if the changes are to be read");
         if (root.ContainsKey("checks")) throw new JsonException("it holds both the old keys (gates, delivery.readers) and checks");
         var next = root.DeepClone().AsObject();
-        var list = new JsonArray([.. (next["gates"] as JsonArray ?? []).Select(g => Unheavy(g?.DeepClone()))]);
+        var list = new JsonArray([.. (next["gates"] as JsonArray ?? []).Select(g => g?.DeepClone())]);
         if (readers is not null)
         {
             var reading = new JsonObject { ["name"] = "reader", ["role"] = "reader" };

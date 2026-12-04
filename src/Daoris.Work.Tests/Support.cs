@@ -22,7 +22,7 @@ sealed class Scratch : IDisposable
         clock ??= new FakeClock();
         var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
         var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus")));
-        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine, Start = start, PlaceOf = repo => $"machine/{repo.Value}", Scheduler = scheduler });
+        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine, Start = start, PlaceOf = repo => $"machine/{repo.Value}", Scheduler = scheduler ?? new Scheduler(new TestMachine(), clock) });
     }
 
     public void Dispose()

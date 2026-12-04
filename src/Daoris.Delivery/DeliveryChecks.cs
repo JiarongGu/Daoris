@@ -27,26 +27,17 @@ public sealed partial class Delivery
         return new Ran(result.Outcome, waited + whole.Text(result.Outcome != Outcome.Pass));
     }
 
-    /// <summary>The scheduler's place for a command check, asked every time: a cheap check learns a small cost and is admitted at once. Its own span is how long it may wait.</summary>
-    async Task<Place> PlaceAsync(Check check, string holder, RepoId repo, CancellationToken ct)
-    {
-        var ask = new Ask(Ask.Check, holder, check.Name, TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes) * options.Minute.TotalMinutes) { Repo = repo.Value };
-        lock (askedPlaces) askedPlaces[holder] = (ask, clock.Now);   // while it waits, the landing's row for the check says why
-        try { return await options.Scheduler.TakeAsync(ask, ct); }
-        finally { lock (askedPlaces) askedPlaces.Remove(holder); }
-    }
+    /// <summary>The scheduler's place for a command check, asked every time: a cheap check learns a small cost and is admitted at once. Its own span is how long it may wait; while it waits,
+    /// the landing's row for the check says why (<see cref="Waiting"/>).</summary>
+    Task<Place> PlaceAsync(Check check, string holder, RepoId repo, CancellationToken ct) =>
+        options.Scheduler.TakeAsync(new Ask(Ask.Check, holder, check.Name, TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes) * options.Minute.TotalMinutes) { Repo = repo.Value }, ct);
 
     /// <summary>The requirement a landing waits to start, the words that say why and until when it may wait: a check's place (its bound, after which it starts squeezed), else its open
     /// reading's session (its own key, <see cref="ReaderSession"/>: its bound); none where it waits on nothing.</summary>
-    (string Name, Words Why, DateTimeOffset Deadline)? Waiting(string id, LandingState landing)
-    {
-        (Ask Ask, DateTimeOffset At) asked;
-        bool checking;
-        lock (askedPlaces) checking = askedPlaces.TryGetValue(id, out asked);   // its own lock: a rows build holds the feed's gate and must never wait on `sync`
-        if (checking) return options.Scheduler.Why(asked.Ask) is { } why ? (asked.Ask.Name, why, asked.At + asked.Ask.Patience) : null;
-        return landing.Open is { Who: var who } open && who.StartsWith("role:", StringComparison.Ordinal)
+    (string Name, Words Why, DateTimeOffset Until)? Waiting(string id, LandingState landing) =>
+        options.Scheduler.Wait(Ask.Check, id) is { } check ? check
+        : landing.Open is { Who: var who } open && who.StartsWith("role:", StringComparison.Ordinal)
             && options.Scheduler.Wait(Ask.Session, ReaderSession(id, who["role:".Length..])) is { } wait ? (open.Requirement, wait.Why, wait.Until) : null;
-    }
 
     /// <summary>The session a landing's reading of a role is to the scheduler: what it is asked under, and what its requirement row reads its wait by.</summary>
     static string ReaderSession(string id, string role) => $"{id}:{role}";

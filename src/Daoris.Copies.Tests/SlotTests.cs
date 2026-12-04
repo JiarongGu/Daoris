@@ -72,7 +72,7 @@ public class SlotTests
     }
 
     static CancellationToken Guard() => new CancellationTokenSource(TimeSpan.FromSeconds(120)).Token;
-    static CopyRequest Req(string branch) => new(Id, branch, "main", "test");
+    static CopyRequest Req(string branch) => new(Id, branch, "main", "test:" + branch);   // a holder asks one take at a time: the scheduler names a wait by its holder
     static Task<CopyLease> Take(Copies c, string branch) => c.TakeAsync(Req(branch), Guard());
     static string Sha(string folder) => Repo.GitIn(folder, true, "rev-parse", "HEAD").Trim();
     static string Branch(string folder) => Repo.GitIn(folder, true, "rev-parse", "--abbrev-ref", "HEAD").Trim();

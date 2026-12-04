@@ -336,7 +336,7 @@ sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
     public readonly Queue<Exception> TakeFails = new();
     public readonly SemaphoreSlim Failures = new(0);
     /// <summary>While set and not complete, a take waits for it: a copy no free slot is there for.</summary>
-    public Task? Hold;
+    public Task? Hold { get; set; }
     public async Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
     {
         lock (TakeFails) if (TakeFails.TryDequeue(out var fail)) { Failures.Release(); throw fail; }
@@ -376,7 +376,7 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public List<StartRequest> Started { get; } = [];
     public IReadOnlyList<AgentInfo> Known => inner.Known;
     public Task<Run> StartAsync(StartRequest request, CancellationToken ct) { Started.Add(request); return inner.StartAsync(request, ct); }
-    public Ticket? Admit(StartRequest request, Seating seat) => inner.Admit(request, seat);
+    public Ticket Admit(StartRequest request, Seating seat) => inner.Admit(request, seat);
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => inner.SignInAsync(account, ct, phase);
 }

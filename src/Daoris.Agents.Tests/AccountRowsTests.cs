@@ -406,6 +406,7 @@ public class AccountRowsTests : IDisposable
 
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
     {
+        public Ticket Admit(StartRequest request, Seating seat) => throw new NotSupportedException();
         public int ReadCount;
         public IReadOnlyList<WindowUse>? Reads;
         public string? Plan;

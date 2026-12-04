@@ -1,7 +1,7 @@
 {
   "lines.waits.permission": { "en": "The builder asks your leave for something the policy makes yours; see the question", "zh": "构建者请求你批准一项按策略归你决定的操作，请查看该问题" },
   "lines.waits.landing": { "en": "Parked: waiting for its landing's checks and reviews", "zh": "已挂起：等待落地的检查与评审" },
-  "lines.waits.parked": { "en": "Parked: waiting for a word", "zh": "已挂起：等待下一句话" },
+  "lines.waits.parked": { "en": "Parked: waiting for the next word", "zh": "已挂起：等待下一句话" },
   "lines.waits.word": { "en": "Waiting for the next word", "zh": "等待下一句话" },
   "lines.waits.part": { "en": "Parked: waiting for the session it asked of {repo}", "zh": "已挂起：等待向 {repo} 请求的子会话" },
   "lines.waits.say": { "en": "Parked: waiting for the supervisor's answer to what the builder said", "zh": "已挂起：等待主管答复构建者说的话" },

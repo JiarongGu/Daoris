@@ -424,7 +424,7 @@ public class PluginsTests
         Assert.Equal(Outcome.Broken, end.Outcome);
         Assert.Contains(why, end.Words);
         Assert.Empty(rig.Held.LivePrograms());
-        Assert.Empty(rig.Bus.Parked);
+        Assert.Empty(rig.Bus.Stalled);
         Assert.Equal(RowState.Idle, (await rig.Row("stub")).State);
     }
 

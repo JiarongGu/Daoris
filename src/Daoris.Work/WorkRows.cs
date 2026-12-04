@@ -133,7 +133,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// one nobody could answer is root's card.</summary>
     public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk,
         Func<string?, IReadOnlyList<string>>? reviewers = null, Func<string?, bool>? sessionOpen = null, Func<Question, IReadOnlySet<string>>? effective = null,
-        Func<string, (Words Why, DateTimeOffset Until)?>? machine = null) =>
+        Func<string, (string Name, Words Why, DateTimeOffset Until)?>? machine = null) =>
         questions.SelectMany(q =>
         {
             var a = q.Asked;

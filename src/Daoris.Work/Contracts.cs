@@ -19,8 +19,8 @@ public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IAc
     /// <summary>Where a repository sits ("machine/group/repository"), which the gate decides `ask.part` at; the machine where the composition names no more.</summary>
     public Func<RepoId, string>? PlaceOf { get; init; }
 
-    /// <summary>What admits a holder's session (its key is the question's id): a question held at a role whose holder waits for the machine says why on its row. None: nothing waits.</summary>
-    public Scheduler? Scheduler { get; init; }
+    /// <summary>What admits a holder's session (its key is the question's id): a question held at a role whose holder waits for the machine says why on its row.</summary>
+    public required Scheduler Scheduler { get; init; }
 }
 
 /// <summary>A session to open at a repository, by the one path (<see cref="IWork.PartAsync"/>). Said is root's words it comes of (root's say), From the session whose part it is

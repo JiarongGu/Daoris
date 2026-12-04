@@ -263,7 +263,7 @@ public class SetupTests
         Assert.Equal(head, repo.Git("rev-parse", "HEAD"));
     }
 
-    const string Old = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts", "heavy": true } ], "delivery": { "line": "main", "readers": { "families": ["openai"], "minutes": 20 } } }""";
+    const string Old = """{ "paths": { "router": "docs/README.md" }, "gates": [ { "name": "checks", "run": "node t.ts" } ], "delivery": { "line": "main", "readers": { "families": ["openai"], "minutes": 20 } } }""";
 
     [Fact]
     public async Task A_declaration_in_the_old_form_is_planned_as_a_rename_and_apply_writes_it_keeping_every_other_key()
@@ -278,7 +278,6 @@ public class SetupTests
         Assert.True(plan.Ready);
         var after = JsonNode.Parse(Assert.Single(plan.Files).After!)!;
         Assert.Equal([new Check("checks", "node t.ts", null, null), new Check("reader", null, "reader", 20)], Declaration.Parse(after.ToJsonString()).Checks);
-        Assert.DoesNotContain("heavy", after.ToJsonString());   // nothing reads it now
         Assert.Null(after["gates"]);
         Assert.Null(after["delivery"]!["readers"]);
         Assert.Equal(("docs/README.md", "main"), (after["paths"]!["router"]!.GetValue<string>(), after["delivery"]!["line"]!.GetValue<string>()));

@@ -251,8 +251,8 @@ Landing (b) is built as section 6 says; where it departs:
   still has its whole span. A holder's run has its turn, never past its request's deadline, and it waits only as long as that leaves (`InquiryAsk.Patience`, `max(0, left − span)`);
   its request is opened for one turn, so in practice it is admitted at once, squeezed where the machine is busy. Each waits on its own row from `Scheduler.Wait` under its key:
   a reader's on its requirement row (`landing:role`), a holder's on its question row (the question's id; a holder at the machine counts under no repository).
-- **The place is held until the run ends** (`RunCore.End` in a `finally` of a cancel and a finish, and at a failure). A session teaches its memory at a cancel or a finish (its normal
-  end is a cancel), never at a failure; its processors stay at the prior, a life's CPU saying nothing of a busy turn. A session whose builder has nothing to do
+- **The place is held until the run ends** (`RunCore.End` in a `finally` of a cancel and a finish, and at a failure). A session teaches what it took (memory and processors) at a cancel or a finish (its normal
+  end is a cancel), never at a failure: since D404 a run lives one stretch of turns, so its processor time says what a busy turn takes. A session whose builder has nothing to do
   ends its run at the turn's settle (it parks, `31-parking.md`), so no run rests between turns and none is watched for an exit: a say to an agent that exited reads the exit and
   ends the run. A cancelled run also clears its account's failure count, as a finished one does: it opened and nothing failed it.
   Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held. A session ask is judged against every session held, its own

@@ -88,13 +88,13 @@ public class BusTests
     }
 
     [Fact]
-    public async Task A_retry_that_comes_while_a_later_fact_is_still_on_its_way_to_the_park_never_delivers_it_before_the_parked_one()
+    public async Task A_retry_that_comes_while_a_later_fact_is_still_on_its_way_to_the_stall_never_delivers_it_before_the_stalled_one()
     {
         using var rig = new Rig();
         var maker = rig.Agent();
         var logged = Signal<bool>();
         using var release = new ManualResetEventSlim();
-        var bus = rig.Bus(line => { if (line.Contains("parked")) { logged.TrySetResult(true); release.Wait(Bound); } });   // the park is told after it stands and its retry is set: the later fact waits behind that
+        var bus = rig.Bus(line => { if (line.Contains("stalled")) { logged.TrySetResult(true); release.Wait(Bound); } });   // the stall is told after it stands and its retry is set: the later fact waits behind that
         var notes = rig.Notes();
         bus.Attach("unit", notes);
         var seen = new ConcurrentQueue<string>();
@@ -115,7 +115,7 @@ public class BusTests
         await logged.Task.WaitAsync(Bound);
         rig.Clock.Now += TimeSpan.FromSeconds(61);   // the retry's timer fires while the second fact is still behind the first's delivery
         Assert.True(SpinWait.SpinUntil(() => bus.Journal().Any(p => p.Kind == "bus.retry@1"), Bound));   // the retry fact is journaled
-        _ = bus.Parked;   // the bus's gate: the retry has been handled when it returns
+        _ = bus.Stalled;   // the bus's gate: the retry has been handled when it returns
         release.Set();
 
         await both.Task.WaitAsync(Bound);
@@ -127,12 +127,12 @@ public class BusTests
     [Theory]
     [InlineData("throws")]
     [InlineData("overruns")]
-    public async Task A_handler_that_throws_or_overruns_parks_its_subject_alone_logged_and_shown_and_a_minute_later_its_facts_come_again_in_order(string how)
+    public async Task A_handler_that_throws_or_overruns_stalls_its_subject_alone_logged_and_shown_and_a_minute_later_its_facts_come_again_in_order(string how)
     {
         using var rig = new Rig();
         var maker = rig.Agent();
-        var parked = Signal<string>();
-        var bus = rig.Bus(line => { if (line.Contains("parked")) parked.TrySetResult(line); });
+        var stalled = Signal<string>();
+        var bus = rig.Bus(line => { if (line.Contains("stalled")) stalled.TrySetResult(line); });
         var notes = rig.Notes();
         bus.Attach("unit", notes);
         var entered = Signal<bool>();
@@ -160,15 +160,15 @@ public class BusTests
             await entered.Task.WaitAsync(Bound);
             rig.Clock.Now += TimeSpan.FromMinutes(3);   // past a handler's bound
         }
-        var said = await parked.Task.WaitAsync(Bound);
+        var said = await stalled.Task.WaitAsync(Bound);
         Assert.Contains(how == "throws" ? "a broken handler" : "overran", said);
-        Assert.Equal(("reader", "a", 1L), bus.Parked.Select(p => (p.Subscriber, p.Subject, p.N)).Single());
+        Assert.Equal(("reader", "a", 1L), bus.Stalled.Select(p => (p.Subscriber, p.Subject, p.N)).Single());
         rig.Clock.Now += TimeSpan.FromSeconds(61);   // the retry's timer
 
         await a3.Task.WaitAsync(Bound);
         Assert.Equal(["a1", "a3"], seen.Where(s => s.StartsWith('a')));
         Assert.Contains("b2", seen);
-        Assert.Empty(bus.Parked);
+        Assert.Empty(bus.Stalled);
         life.Cancel();
         await running.WaitAsync(Bound);
     }

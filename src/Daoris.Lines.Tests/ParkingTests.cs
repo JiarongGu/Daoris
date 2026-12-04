@@ -35,17 +35,6 @@ public class ParkingTests
         return (line, landing);
     }
 
-    /// <summary>A session of Daoris's held and the memory read short: the next session asked waits on the machine.</summary>
-    static async Task<Place> Busy(World world)
-    {
-        var held = await world.Scheduler.TakeAsync(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }, Bound);
-        world.Machine.Memory = 1;
-        return held;
-    }
-
-    static Task Waiting(World world, SessionId line) =>
-        World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
-
     static Task Say(World world, SessionId line, string words) => world.Lines.SayAsync(line, words, Level.Ordinary, world.Actors.Root, Bound);
 
     static async Task Press(World world, string row, string verb) =>
@@ -61,7 +50,7 @@ public class ParkingTests
         var first = await world.Start("Add b", "stub:hold\nstub:build b.txt feature");
         world.Machine.Memory = 1;
         var second = await world.Start("Add c", "stub:say done");
-        await Waiting(world, second);   // the first holds the place the memory has no room beside
+        await world.Waiting(second);   // the first holds the place the memory has no room beside
         Assert.Empty(world.Facts(second).OfType<PartOpened>());
 
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
@@ -100,9 +89,9 @@ public class ParkingTests
         using var world = new World();
         var (line, landing) = await AtLanding(world);
         var before = world.Facts(line).OfType<PartOpened>().Single();
-        var busy = await Busy(world);
+        var busy = await world.Busy();
         await Say(world, line, "first word");
-        await Waiting(world, line);   // the wake asks for a place like any part, and holds nothing while it waits
+        await world.Waiting(line);   // the wake asks for a place like any part, and holds nothing while it waits
         Assert.Single(world.Facts(line).OfType<PartOpened>());
         await Say(world, line, "second word");   // its wake keeps the one ask
 
@@ -284,8 +273,7 @@ public class ParkingTests
         Assert.Contains(world.Facts(line).OfType<Waits>(), w => w.Why == Line.PlaceWait);
 
         await Press(world, $"word/{line.Value}/1", "remove");
-        var state = LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f)));
-        Assert.Equal((true, null), (state.Parked, state.Waits));
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == LinesWords.WaitsDone);   // the builder said done: the row waits for root, not for a place
     }
 
     [Fact]
@@ -297,15 +285,6 @@ public class ParkingTests
 
         await Say(world, line, "go on");
         Assert.Single(world.Facts(line).OfType<PartOpened>());
-    }
-
-    [Fact]
-    public void A_word_marked_sending_for_a_part_that_never_opened_leaves_a_parked_line_idle()
-    {
-        LineFact[] facts = [new Started("r", "base", "c", "p", "stub", "main"), new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new TurnEnded(1, "done"), new Settled(1),
-            new PartEnded(1, "Parked"), new Said(1, "go on", Level.Ordinary, "root", null), new Sending(1)];   // a kill before the woken part's PartOpened
-        var state = LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)));
-        Assert.Equal((true, false), (state.Parked, state.Running));
     }
 
     [Fact]

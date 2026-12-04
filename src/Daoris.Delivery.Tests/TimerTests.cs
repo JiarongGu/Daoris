@@ -21,7 +21,7 @@ public class TimerTests
         var other = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);
         using var caller = new CancellationTokenSource();
         var looking = rig.Delivery.LookAsync(caller.Token);
-        await rig.UntilFact(session, f => f is Blocked { On: "lease" });   // the act waits for the line
+        await rig.UntilFact(session, f => f is Blocked { On: "land" });   // the act waits for the line
 
         caller.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looking);   // the caller's wait ends, not the act

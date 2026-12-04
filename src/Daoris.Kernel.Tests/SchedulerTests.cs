@@ -45,7 +45,7 @@ public class SchedulerTests
         await using var held = await scheduler.TakeAsync(Check("held-while-asking"), Bound());   // never taught, so it costs nothing to learn
         using var withdraw = new CancellationTokenSource();
         var waiting = scheduler.TakeAsync(ask, withdraw.Token);
-        var need = scheduler.Why(ask)!.Args!["need"];
+        var need = scheduler.Wait(ask.Kind, ask.Holder)!.Value.Why.Args!["need"];
         withdraw.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         machine.Memory = room;
@@ -68,7 +68,7 @@ public class SchedulerTests
         var ask = Check("b");
         var second = rig.Scheduler.TakeAsync(ask, Bound());
         Assert.False(second.IsCompleted);
-        var why = rig.Scheduler.Why(ask)!;
+        var why = rig.Scheduler.Wait(ask.Kind, ask.Holder)!.Value.Why;
         Assert.Equal(MachineWords.WaitsMemory, why.Key);
         Assert.Equal(Gb(Scheduler.CheckPrior.Memory), why.Args!["need"]);
         Assert.Equal("0.0", why.Args["free"]);   // the free memory less what the first has yet to climb, never the raw reading
@@ -278,11 +278,11 @@ public class SchedulerTests
         var held = await rig.Scheduler.TakeAsync(Session("held"), Bound());   // nothing of sessions held: admitted on a reading far under its cost
         var ticket = rig.Scheduler.Queue(Session("s"));
         Assert.Null(ticket.Place);
-        Assert.Equal((MachineWords.WaitsMemory, rig.Clock.Now + TimeSpan.FromMinutes(30)), (ticket.Waits!.Value.Why.Key, ticket.Waits.Value.Until));
+        Assert.Equal((MachineWords.WaitsMemory, rig.Clock.Now + TimeSpan.FromMinutes(30)), (rig.Scheduler.Wait(Ask.Session, "s")!.Value.Why.Key, rig.Scheduler.Wait(Ask.Session, "s")!.Value.Until));
 
         await held.DisposeAsync();
         Assert.NotNull(ticket.Place);   // granted at the release: nobody awaited it
-        Assert.Null(ticket.Waits);
+        Assert.Null(rig.Scheduler.Wait(Ask.Session, "s"));
         var next = rig.Scheduler.Queue(Session("next"));
         Assert.Null(next.Place);   // the granted ticket holds its place
 
@@ -291,7 +291,7 @@ public class SchedulerTests
     }
 
     [Fact]
-    public async Task With_only_an_idle_session_held_a_check_is_admitted_at_once_and_a_second_session_waits()
+    public async Task With_only_a_session_held_a_check_is_admitted_at_once_and_a_second_session_waits()
     {
         using var rig = new Rig(memory: GB / 2);
         await using var builder = await rig.Scheduler.TakeAsync(Session("builder"), Bound());   // a line's builder mid-turn

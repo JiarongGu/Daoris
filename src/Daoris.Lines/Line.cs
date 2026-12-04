@@ -24,7 +24,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal const string NudgeWords = "The session is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
     /// <summary>What the nudge reminds the builder of, which its story entry words (`lines.story.nudge.commit`); the words above are told as written.</summary>
     internal const string NudgeKey = "nudge.commit";
-    internal const string PlaceWait = "place", RetryWait = "retry";
+    internal const string PlaceWait = "place", TransientWait = "retry";
     const string GoOnStart = "The last request failed on the provider's side";
 
     /// <summary>What a try after a provider failure is told: the provider's own sentence, and that an effect whose result the failure cut off is checked before it is repeated.</summary>
@@ -214,7 +214,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal bool Granted => Volatile.Read(ref ticket)?.Place is not null;
 
     /// <summary>Why the line's next part waits for the machine and until when, read live from its ask; none without one.</summary>
-    internal (Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Volatile.Read(ref ticket)?.Waits;
+    internal (string Name, Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Options.Scheduler.Wait(Daoris.Kernel.Ask.Session, id);
 
     /// <summary>The repository of a session the builder asked of another that has not answered yet, the line's wait while parked; none without one.</summary>
     internal string? AskedOf => Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
@@ -246,9 +246,9 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var request = new StartRequest(agent, account, copy.Path, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionVerdict.Deny("not started")),
             Modes.Of(cast?.Mode), CommitIdentity.In(copy.Path));   // a commit in its own shell is by the repository, as its commit tool's is
         if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
-        if (ticket is null && Options.Agents.Admit(request, new Seating(id, state.Started.Repo, CastRoles.Builder, Options.Turn())) is { } asked) (ticketFor, ticket) = (agent, asked);
-        if (ticket is { Place: null }) { lines.Changed(); return; }   // its row says why
-        var place = ticket?.Place;   // none where nothing admits sessions
+        if (ticket is null) (ticketFor, ticket) = (agent, Options.Agents.Admit(request, new Seating(id, state.Started.Repo, CastRoles.Builder, Options.Turn())));
+        Place? place = ticket.Place;
+        if (place is null) { lines.Changed(); return; }   // its row says why
         ticket = null;
         lines.Changed();
         try
@@ -446,7 +446,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>Whoever said a queued word, or an actor holding `interrupt`, changes what it says.</summary>
     public Task RewordAsync(int word, string words, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
 
-    /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of root's at that level gets.</summary>
     /// <summary>Whether the actor holds the act at this line's repository place, where a rule for it is read.</summary>
     internal bool Holds(Actor by, string act) => Options.Work.Access.Holds(by, act, Options.Seats.PlaceOf(new RepoId(State.Started.Repo)));
 
@@ -456,6 +455,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         if (!Holds(by, act)) throw Refused("permission", $"no permission for {act}", ("act", act));
     }
 
+    /// <summary>A queued word goes now: one fact raises it, under the same gate hold as the decision any word of root's at that level gets.</summary>
     public Task SendNowAsync(int word, Actor by, CancellationToken ct)
     {
         Require(by, Acts.Interrupt);   // a word raised to now interrupts a turn, as a word said at that level does
@@ -826,7 +826,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     async Task ReturnCopyAsync()
     {
         if (copyGone) return;
-        retakeStop?.Cancel();   // a take still waiting ends with the line
+        try { retakeStop?.Cancel(); } catch (ObjectDisposedException) { }   // a take still waiting ends with the line
         try { await Options.Copies.ReturnAsync(copy, CancellationToken.None); }
         catch (CopyRefusedException) { }   // already returned, or freed with the host that ended
         copyGone = true;
