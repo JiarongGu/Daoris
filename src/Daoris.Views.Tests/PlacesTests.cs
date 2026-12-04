@@ -18,7 +18,7 @@ public class PlacesTests
         Of("line/d", "line", RowState.Failed, -90, subject: "d"), Of("line/e", "line", RowState.NeedsYou, 5, subject: "e"),
         Of("question/1", "question", RowState.NeedsYou, 4, Shape.Card, "a"), Of("question/2", "question", RowState.Waiting, 4, Shape.Card, "b"),
         Of("b", "landing", RowState.Working, 2, Shape.Landing, "b"), Of("part/b/1", "part", RowState.Working, 2), Of("slot/1", "copy", RowState.Working, 2),
-        Of("ask/1", "ask", RowState.Working, 2), Of("acct", "account", RowState.Waiting), Of("composer/ask", "composer", RowState.Idle, 0, Shape.Form),
+        Of("acct", "account", RowState.Waiting), Of("composer/ask", "composer", RowState.Idle, 0, Shape.Form),
     ];
 
     static Region Region(Layout layout, string id) => layout.Regions.Single(r => r.Id == id);
@@ -65,7 +65,6 @@ public class PlacesTests
 
         Assert.Equal("session/a", home.Opens["question/1"]);
         Assert.Equal("session/b", home.Opens["line/b"]);
-        Assert.DoesNotContain("ask/1", home.Opens.Keys);
         var said = Places.Of("home", [.. Rows(), Of("question/3", "question", RowState.NeedsYou, 6, Shape.Card, "e/say-1"), Of("question/4", "question", RowState.Done, 6, Shape.Card, "b/c0ffee")], Noon, Places.Tail);
         Assert.Equal(("session/e", "session/b"), (said.Opens["question/3"], said.Opens["question/4"]));   // by the first segment of what it is about: a line (a session), the same for a question of its landing
         Assert.DoesNotContain("line/e", Sections(said, "region/side")["side/waiting"]);   // a builder's say at its exit stands for its stalled line: one card
@@ -163,7 +162,9 @@ public class PlacesTests
         var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
         Assert.Equal(("section/get-started", "start/1,start/2,start/3"), (first.Id, string.Join(",", first.Members)));
         var (before, home) = (Places.Of("home", Rows(), Noon, Places.Tail), Places.Of("home", rows, Noon, Places.Tail));
-        Assert.Equal((before.Waiting + 1, home.Waiting, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Count, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the rows Home's Waiting holds, the step that waits on root among them
+        Assert.Equal((before.Waiting + 1, false), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the step that waits on root, but a step is not a card: Needs you does not hold it
+        Assert.Equal(RowState.NeedsYou, Region(home, Places.Main).Sections[0].State);   // Get started is the amber one while a step is to do
+        Assert.Equal(Sections(before, Places.Main)[HomePlace.Waiting], Sections(home, Places.Main)[HomePlace.Waiting]);
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
 
         // The assistant stands in a region of every place: the composer, the story, and the steps left as its starters while nothing has been said.
@@ -178,7 +179,7 @@ public class PlacesTests
     [Fact]
     public void Every_place_has_the_assistants_region_for_the_rail()
     {
-        foreach (var place in new[] { "home", "asks", "studio", "settings", "settings/risk", "repository/orchard", "session/a" })
+        foreach (var place in new[] { "home", "studio", "settings", "settings/risk", "repository/orchard", "session/a" })
             Assert.Contains(Places.Of(place, Rows(), Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
         Assert.Equal("views.place.session", Places.Of("session/a", Rows(), Noon, Places.Tail).Regions.Single(r => r.Id == Places.Beside).Title);   // the cards tab is named by the place
     }

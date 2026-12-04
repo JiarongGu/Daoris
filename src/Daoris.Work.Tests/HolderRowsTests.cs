@@ -21,13 +21,9 @@ public class HolderRowsTests
         Row Of(params SessionState[] sessions) => WorkRows.AskRows([Said], sessions).Single();
         Assert.Equal((RowState.Idle, T), (Of().State, Of().Since));   // no session was opened for it: nothing waits
         var mixed = Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs"));
-        Assert.Equal((RowState.Working, "1", "2", "session/s1,session/s2"), (mixed.State, mixed.Detail!.Words!.Args!["done"], mixed.Detail.Words.Args["total"], string.Join(",", mixed.Children)));
-        Assert.Equal(("work.ask.progress", T.AddMinutes(9)), (mixed.Detail.Words.Key, mixed.Evidence.AsOf));   // known as of its newest session, never the moment it was read
+        Assert.Equal((RowState.Working, 1L, 2L, "line/s1,line/s2", T.AddMinutes(9)), (mixed.State, mixed.Figures!["done"], mixed.Figures["total"], string.Join(",", mixed.Children), mixed.Evidence.AsOf));   // its sessions by the line each runs as; known as of its newest session, never the moment it was read
+        Assert.Null(mixed.Detail);   // the thread says its own progress
         Assert.Equal(RowState.Done, Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs", true)).State);
-
-        var rows = WorkRows.SessionRows([Session("s2", "docs"), Session("s1", "api", true, "main@abcdef0123"), Session("s3", "api", true, null, "not wanted")]);
-        Assert.Equal([("docs", RowState.Working, "brief"), ("api", RowState.Done, "brief"), ("api", RowState.Off, "not wanted")], rows.Select(r => (r.Class!, r.State, r.Detail!.Authored!)));
-        Assert.All(rows, r => Assert.Null(r.WaitsOn));   // nobody takes a session: nothing waits for a taker
     }
 
     [Fact]
@@ -139,14 +135,14 @@ public class HolderRowsTests
         Assert.DoesNotContain("YES", System.Text.Json.JsonSerializer.Serialize(card));   // the holder's instruction is the holder's alone
         Assert.Equal(("yes,no", null), (string.Join(",", card.Acts.Select(a => a.Verb)), card.Form));   // a compound command: once or no, no rule
         var named = Card(asked with { Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) })[0];
-        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-group", "always-group:supervisor", "always-machine", "always-machine:supervisor", "no"], named.Acts.Select(a => a.Verb));
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-group", "always-group:supervisor", "always-machine", "always-machine:supervisor", "no", "never-repository", "never-group", "never-machine"], named.Acts.Select(a => a.Verb));
         var (item, group) = (named.Acts[6], named.Acts[6].Tip!.Parts!);   // always, reviewed by a role cast there, for the asking role in its group: said before the press, an item of one menu under its scope
         Assert.Equal(("work.act.always", "work.act.always.in.group", "ws", "work.act.always.review"), (item.Menu!.Key, item.Group!.Key, item.Group.Parts!["place"].Args!["name"], item.Label.Key));
-        Assert.All(new[] { named.Acts[0], named.Acts[^1] }, act => Assert.True(act.Menu is null && act.Group is null));   // once and no stand as buttons of their own
+        Assert.All(new[] { named.Acts[0], named.Acts.Single(a => a.Verb == "no") }, act => Assert.True(act.Menu is null && act.Group is null));   // once and no stand as buttons of their own
         Assert.Equal(("work.rule.review", "role.supervisor", "role.builder", "work.rule.scope.group", "ws", true), (group["answer"].Key, group["answer"].Parts!["reviewer"].Key, group["role"].Key, group["scope"].Key, group["scope"].Parts!["place"].Args!["name"], named.Acts.All(a => a.Confirm)));
         Assert.Equal(("pattern", "rm -rf build", "always-repository"), (named.Form!.Field, named.Form.Initial, named.Form.Send.Verb));   // every always keeps the field's pattern, prefilled with the suggestion
         var exit = Card(asked with { Place = "machine/repo", Suggestion = new("builder", ["rm -rf build"]), Role = "permissions", ToRoot = false }, "exit")[0].Acts;
-        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no"], exit.Select(a => a.Verb));   // no group where the place has none; the exit is root's
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no", "never-repository", "never-machine"], exit.Select(a => a.Verb));   // no group where the place has none; the exit is root's
         var scope = exit[3].Tip!.Parts!["scope"];   // a repository under the machine is no group
         Assert.Equal(("work.rule.scope.place", "repo"), (scope.Key, scope.Parts!["place"].Args!["name"]));
         Assert.Equal([("work.kind.land", "work.land.detail", "", "work.evidence.land"), ("work.kind.ask.part", "work.publish.detail", "", "work.evidence.piece"), ("work.land.decide", "work.land.decide.detail", "", "work.evidence.land"), ("work.land.decide", "work.land.decide.exit", "since", "work.evidence.land"), ("work.land.decide", "work.land.decide.vacant", "until", "work.evidence.land"), ("work.kind.change.check", "work.check.exit", "since", "work.evidence.land")], new[] { ("land", (string?)null, "root"), ("ask.part", null, "root"), ("land", "supervisor", "role"), ("land", "supervisor", "exit"), ("land", "supervisor", "vacant"), ("change.check", "reader", "exit") }

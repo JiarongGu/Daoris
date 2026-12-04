@@ -16,6 +16,9 @@ public class ActTests
 
     static ActAsk Configure(string repo) => new(Acts.Configure, new RepoId(repo), "The Daoris assistant asks to change configuration", "stub", TimeSpan.FromMinutes(5), "set_setting line main");
 
+    /// <summary>A held act a rule may name (closing a session): unlike a configuration or a grant, a card for it offers the answers that write a rule.</summary>
+    static ActAsk Closing(string repo) => new(Acts.Close, new RepoId(repo), "The Daoris assistant asks to close a session", "stub", TimeSpan.FromMinutes(5), "close line main");
+
     static async Task<Row> Card(Work work)
     {
         using var cts = new CancellationTokenSource(Guard);
@@ -51,7 +54,10 @@ public class ActTests
         var by = Assistant(work);
 
         var once = work.ActAsync(Configure("r"), by, Ct);
-        await Press(work, await Card(work), "yes");
+        var configure = await Card(work);
+        Assert.Equal(["yes", "no"], configure.Acts.Select(x => x.Verb));   // a card that changes configuration offers Once and No alone: a standing power is given in Settings
+        Assert.Equal("work.act.once", configure.Acts[0].Label.Key);
+        await Press(work, configure, "yes");
         Assert.Equal(Outcome.Pass, (await once.WaitAsync(Guard)).Outcome);
 
         var again = work.ActAsync(Configure("r"), by, Ct);   // asked again: nothing was remembered
@@ -69,18 +75,18 @@ public class ActTests
         var work = s.Work();
         var by = Assistant(work);
 
-        var always = work.ActAsync(Configure("r"), by, Ct);
+        var always = work.ActAsync(Closing("r"), by, Ct);
         await Press(work, await Card(work), "always-repository");
         Assert.Equal(Outcome.Pass, (await always.WaitAsync(Guard)).Outcome);
-        Assert.Contains(work.Access.Standing().Rules, r => (r.Role, r.Act, r.Place, r.Effect) == ("assistant", Acts.Configure, "machine/r", Effect.Allow));
-        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), by, Ct).WaitAsync(Guard)).Outcome);   // no card: it came back
+        Assert.Contains(work.Access.Standing().Rules, r => (r.Role, r.Act, r.Place, r.Effect) == ("assistant", Acts.Close, "machine/r", Effect.Allow));
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Closing("r"), by, Ct).WaitAsync(Guard)).Outcome);   // no card: it came back
 
-        var other = work.ActAsync(Configure("other"), by, Ct);   // a rule at one repository covers no other
+        var other = work.ActAsync(Closing("other"), by, Ct);   // a rule at one repository covers no other
         await Press(work, await Card(work), "no");
         Assert.Equal(Outcome.Refused, (await other.WaitAsync(Guard)).Outcome);
 
-        await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine/z", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);
-        var denied = await work.ActAsync(Configure("z"), by, Ct).WaitAsync(Guard);
+        await work.Access.SetAsync(new Rule("assistant", Acts.Close, null, "machine/z", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);
+        var denied = await work.ActAsync(Closing("z"), by, Ct).WaitAsync(Guard);
         Assert.Equal(Outcome.Refused, denied.Outcome);
         Assert.Null(denied.Answered);   // nobody was asked
     }
@@ -95,15 +101,15 @@ public class ActTests
         Actor Builder(SessionId id) => work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", Session: id.Value));
         var (a, b) = (Builder(one), Builder(two));
 
-        var first = work.ActAsync(Configure("r"), a, Ct);
+        var first = work.ActAsync(Closing("r"), a, Ct);
         var card = await Card(work);
-        Assert.Equal(["yes", "session", "for-60", "for-1440", "always-repository", "always-machine", "no"], card.Acts.Select(x => x.Verb));
+        Assert.Equal(["yes", "session", "for-60", "for-1440", "always-repository", "always-machine", "no", "never-repository", "never-machine"], card.Acts.Select(x => x.Verb));
         await Press(work, card, "session");
         Assert.Equal(Outcome.Pass, (await first.WaitAsync(Guard)).Outcome);
-        Assert.Contains(work.Access.Standing().Rules, r => (r.Role, r.Act, r.Place, r.Session) == ("builder", Acts.Configure, "machine/r", one.Value));
-        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), a, Ct).WaitAsync(Guard)).Outcome);   // no card: the same session
+        Assert.Contains(work.Access.Standing().Rules, r => (r.Role, r.Act, r.Place, r.Session) == ("builder", Acts.Close, "machine/r", one.Value));
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Closing("r"), a, Ct).WaitAsync(Guard)).Outcome);   // no card: the same session
 
-        var other = work.ActAsync(Configure("r"), b, Ct);   // another session of the same role is asked
+        var other = work.ActAsync(Closing("r"), b, Ct);   // another session of the same role is asked
         await Press(work, await Card(work), "no");
         Assert.Equal(Outcome.Refused, (await other.WaitAsync(Guard)).Outcome);
 
@@ -137,14 +143,14 @@ public class ActTests
 
         var unruled = work.ActAsync(Run("make docs"), by, Ct);   // no rule: root, and every answer would change the decision
         var card = await Card(work);
-        Assert.Equal(["yes", "for-60", "for-1440", "always-machine", "no"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));   // not the reviews of each role cast
+        Assert.Equal(["yes", "for-60", "for-1440", "always-machine", "no", "never-machine"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));   // not the reviews of each role cast
         await Press(work, card, "no");
         Assert.Equal(Outcome.Refused, (await unruled.WaitAsync(Guard)).Outcome);
 
         await Rule("make docs", Effect.Ask, "root");   // an ask of root stands at the machine: only the always that replaces it changes anything
         var asked = work.ActAsync(Run("make docs"), by, Ct);
         card = await Card(work);
-        Assert.Equal(["yes", "always-machine", "no"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));
+        Assert.Equal(["yes", "always-machine", "no", "never-machine"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));
         await Press(work, card, "always-machine");
         Assert.Equal(Outcome.Pass, (await asked.WaitAsync(Guard)).Outcome);
         Assert.Equal((Outcome.Pass, false), await Acted(work.ActAsync(Run("make docs"), by, Ct)));   // the always took the ask's place
@@ -181,17 +187,17 @@ public class ActTests
         var by = Assistant(work);
         var start = clock.Now;
 
-        var first = work.ActAsync(Configure("r"), by, Ct);
+        var first = work.ActAsync(Closing("r"), by, Ct);
         await Press(work, await Card(work), "for-60");
         Assert.Equal(Outcome.Pass, (await first.WaitAsync(Guard)).Outcome);
-        Assert.Equal(start.AddHours(1), work.Access.Standing().Rules.Single(r => r.Act == Acts.Configure).Until);
+        Assert.Equal(start.AddHours(1), work.Access.Standing().Rules.Single(r => r.Act == Acts.Close).Until);
         clock.Now = start.AddMinutes(59);
-        Assert.Equal(Outcome.Pass, (await work.ActAsync(Configure("r"), by, Ct).WaitAsync(Guard)).Outcome);   // no card
+        Assert.Equal(Outcome.Pass, (await work.ActAsync(Closing("r"), by, Ct).WaitAsync(Guard)).Outcome);   // no card
 
         clock.Now = start.AddMinutes(61);
-        var later = work.ActAsync(Configure("r"), by, Ct);
+        var later = work.ActAsync(Closing("r"), by, Ct);
         var card = await Card(work);
-        Assert.Equal(("work.configure.detail.ended", start.AddHours(1)), (card.Detail!.Words!.Key, card.Detail.Words.Times!["until"]));
+        Assert.Equal(("work.permission.detail.bare.ended", start.AddHours(1)), (card.Detail!.Words!.Key, card.Detail.Words.Times!["until"]));
         await Press(work, card, "no");
         await later.WaitAsync(Guard);
     }

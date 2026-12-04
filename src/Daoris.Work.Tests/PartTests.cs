@@ -102,7 +102,6 @@ public class PartTests
         var reply = await work.ReplyAsync(part, Ct);
         Assert.Equal((Outcome.Pass, null), (reply.Outcome, reply.Evidence));
         Assert.Equal("finished with nothing to land", reply.Words);
-        Assert.Equal(Daoris.Kernel.Rows.RowState.Done, (await Rows.Of(work, "session", 2))[$"session/{part.Value}"].State);   // and its row is Done
     }
 
     [Fact]
