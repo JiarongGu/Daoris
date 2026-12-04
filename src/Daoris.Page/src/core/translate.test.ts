@@ -34,3 +34,13 @@ test("a time argument of words is the reader's local time in the reader's langua
   setLanguage("zh-Hans");
   try { assert.ok(say(detail).includes(local("zh-Hans"))); } finally { setLanguage("en"); }
 });
+
+test("an agent's id in a sentence is its display name from the one provider entry, in both languages, and an agent with no entry stands as it is", () => {
+  (globalThis as { document?: unknown }).document ??= { documentElement: {} };
+  const said = { key: "lines.story.part-opened" as const, args: { agent: "claude-code", account: "Claude Code 1" } };
+  assert.match(say(said), /^Claude Code began|^Claude Code started/);
+  assert.equal(say({ key: "actor.agent" as const, args: { agent: "codex-acp" }, parts: { role: { key: "role.builder" as const } } }).includes("codex-acp"), false);
+  setLanguage("zh-Hans");
+  try { assert.equal(say(said).includes("claude-code"), false); } finally { setLanguage("en"); }
+  assert.match(say({ key: "lines.story.part-opened" as const, args: { agent: "stub", account: "stub 1" } }), /^stub /);
+});

@@ -77,6 +77,25 @@ public class RootRowsTests
     }
 
     [Fact]
+    public void The_refusal_for_want_of_an_account_names_every_cause_and_not_only_the_one_where_none_is_signed_in()
+    {
+        var assembly = typeof(Daoris.Host.Home).Assembly;
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal)))!;
+        var said = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!["host.refused.no-account"];
+        Assert.DoesNotContain("signed in yet", said["en"]);   // accounts at their limit are signed in
+        Assert.Contains("limit", said["en"]);
+        Assert.Contains("上限", said["zh"]);
+    }
+
+    [Fact]
+    public void A_stalled_subject_is_a_step_Daoris_retries_its_unit_and_its_exception_are_not_sentences_and_the_why_stands_in_the_detail_alone()
+    {
+        var row = StalledRows.Describe(new StalledSubject("reader", "line/a", 1, DateTimeOffset.UnixEpoch, "a broken handler"));
+        Assert.Equal(("host.stalled", null, "host.waits.stalled", "a broken handler"), (row.Title.Words!.Key, row.Title.Authored, row.WaitsOn!.Words!.Key, row.Detail!.Authored));
+        Assert.Null(row.WaitsOn.Words.Args);   // the subscriber is a unit's name
+    }
+
+    [Fact]
     public async Task A_form_says_whether_the_send_cannot_do_without_its_field_and_the_provider_list_is_one_row_per_kind_the_window_can_add_with_no_form()
     {
         using var scratch = new Scratch();

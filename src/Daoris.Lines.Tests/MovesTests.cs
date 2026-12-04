@@ -115,7 +115,7 @@ public class MovesTests
         Assert.Equal(["start", "wake", "wake", "limit"], parts.Select(p => p.Why));
         Assert.Equal(parts[2].Agent, parts[3].Agent);
         Assert.NotEqual(parts[2].AccountId, parts[3].AccountId);
-        Assert.Equal(["stub #1", "stub #1", "stub #1", "stub #2"], parts.Select(p => p.Account));
+        Assert.Equal(["stub 1", "stub 1", "stub 1", "stub 2"], parts.Select(p => p.Account));
         Assert.Equal(["Parked", "Parked", "Limit"], facts.OfType<PartEnded>().Select(e => e.How).Take(3));   // part 4 may already have parked after its first turn: only the three ends before it are this test's
         Assert.NotEqual(parts[2].Conversation, parts[3].Conversation);   // an account's conversation does not cross to another
         Assert.Equal([1, 2, 3], facts.OfType<Delivered>().Select(d => d.Word));   // the word the limit ended on is not said again
@@ -291,7 +291,7 @@ public class MovesTests
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 3, "the next part");   // the word woke the parked builder (part 2), whose limited turn is handed over
 
         var next = world.Facts(line).OfType<PartOpened>().Last();
-        Assert.Equal(("stub-quiet", "agent", "stub #2"), (next.Agent, next.Why, next.Account));
+        Assert.Equal(("stub-quiet", "agent", "stub 2"), (next.Agent, next.Why, next.Account));
     }
 
     [Fact]

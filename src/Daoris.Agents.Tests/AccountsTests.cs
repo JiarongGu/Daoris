@@ -45,13 +45,13 @@ public class AccountsTests : IDisposable
     public void An_account_is_added_with_no_name_and_is_known_by_its_id_and_by_its_provider_and_number_and_a_rename_sets_and_clears_the_owner_s_label()
     {
         var (a, b, c) = (accounts.Add(AgentId.ClaudeCode, dir.Sub("a")), accounts.Add(AgentId.ClaudeCode, dir.Sub("b")), accounts.Add(AgentId.CodexAcp, dir.Sub("c")));
-        Assert.Equal(["claude-code #1", "claude-code #2", "codex-acp #1"], accounts.List().Select(x => x.Tag));
+        Assert.Equal(["Claude Code 1", "Claude Code 2", "Codex 1"], accounts.List().Select(x => x.Tag));
         Assert.Equal((3, true), (new[] { a, b, c }.Distinct().Count(), accounts.List().All(x => x.Label is null)));
-        Assert.Equal((b, b), (accounts.Find("claude-code #2")!.Id, accounts.Find(b.Value)!.Id));
+        Assert.Equal((b, b, b), (accounts.Find("Claude Code 2")!.Id, accounts.Find(b.Value)!.Id, accounts.Find("claude-code #2")!.Id));   // the command form of an account keeps working
         Assert.Null(accounts.Find("nobody"));
 
         accounts.Rename(b, "  Work  ");
-        Assert.Equal(("Work", "claude-code #2"), (View(b).Label, View(b).Tag));   // the label is the owner's and never the key
+        Assert.Equal(("Work", "Claude Code 2"), (View(b).Label, View(b).Tag));   // the label is the owner's and never the key
         accounts.Rename(b, " ");
         Assert.Null(View(b).Label);
     }

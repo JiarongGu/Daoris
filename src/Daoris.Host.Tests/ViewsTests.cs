@@ -390,7 +390,7 @@ public class ViewsTests
         Assert.Contains("is not the root of a git repository", (await Call("add_repository", new { name = "r", path = home.Folder })));
         Assert.Contains("ok: done: ", await Call("add_repository", new { name = "r", path = repo.Folder }));
         Assert.Contains("not done: a repository named r is registered", (await Call("add_repository", new { name = "r", path = repo.Folder })));
-        Assert.Contains("ok: done: account claude-code #2 is added", (await Call("add_account", new { agent = "claude-code" })));
+        Assert.Contains("ok: done: account Claude Code 2 is added", (await Call("add_account", new { agent = "claude-code" })));
         Assert.Contains("ok: done: ", (await Call("sign_in", new { account = "claude-code #2" })));
         Assert.Contains("the settings are line, push, checks, reader, generated, doctrine", (await Call("set_setting", new { repository = "r", setting = "delivery.line", value = "main" })));
         await Call("set_setting", new { repository = "r", setting = "generated", value = "dist/**" });
@@ -508,7 +508,7 @@ public class ViewsTests
         var setup = await DeskCall(page, "read_setup", new { repository = "r" });
         Assert.All(new[] { $"{build}: claude-code, any account, mode ask, cast at r", $"{reader}: codex-acp, any account, model m, mode own, cast at the machine", "checks: syntax (node --check a.js); reader (read by the role reader)" },
             said => Assert.Contains(said, setup));
-        Assert.Contains("claude-code #1: claude-code", (await DeskCall(page, "read_accounts", new { })));
+        Assert.Contains("Claude Code 1: claude-code", (await DeskCall(page, "read_accounts", new { })));
 
         // That the changes are read is a yes or no, never a family; the reader's own seat is cast beside it.
         var setUp = await page.OpenShowingAsync("repository/r", "setup/r/reader");

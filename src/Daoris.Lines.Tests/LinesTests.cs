@@ -19,6 +19,19 @@ public class LinesTests
         LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "base", "c", "p", "stub", "main"))));
 
     [Fact]
+    public void A_session_root_stopped_is_drawn_stopped_and_one_Daoris_gave_up_on_is_drawn_failed_and_a_retry_for_want_of_an_account_has_its_own_words()
+    {
+        var by = (Func<string?, Words>)(id => new Words(id == "root-1" ? "actor.root" : "actor.job"));
+        Assert.Equal(RowState.Stopped, LineRows.Describe("q", "T", Of(new Stopped("stopped", null, Actor: "root-1")), who: by).First().State);
+        Assert.Equal(RowState.Failed, LineRows.Describe("q", "T", Of(new Stopped("gave up", null, Actor: "job-1")), who: by).First().State);
+
+        var waiting = Of(new MoveFailed("no account of claude-code is ready to start", "claude-code"), new Waits("place"));
+        var row = LineRows.Describe("q", "T", waiting).First();
+        Assert.Equal(("lines.waits.retry.account", "claude-code"), (row.WaitsOn!.Words!.Key, row.WaitsOn.Words.Args!["agent"]));   // the exception's English is not a sentence of the window
+        Assert.Equal("lines.waits.retry", LineRows.Describe("q", "T", Of(new MoveFailed("disk full"), new Waits("place"))).First().WaitsOn!.Words!.Key);
+    }
+
+    [Fact]
     public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
     {
         using var world = new World();
@@ -145,7 +158,7 @@ public class LinesTests
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Done);
         var part = await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.State == RowState.Done);
-        Assert.Equal(("Add b", part.Id, "stub-small", "stub #1"), (row.Title.Authored, row.Children.Single(), part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
+        Assert.Equal(("Add b", part.Id, "stub-small", "stub 1"), (row.Title.Authored, row.Children.Single(), part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
         Assert.Equal("built b.txt", world.Facts(line).OfType<TurnEnded>().Single().Last);   // the whole last message, said in several chunks
         var landed = await World.RowWhere(world.Lines.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
         Assert.Equal(("b.txt", 1L), (landed.Title.Authored, landed.Figures!["added"]));

@@ -51,6 +51,29 @@ public class HolderRowsTests
     }
 
     [Fact]
+    public void A_holder_row_is_titled_by_its_roles_words_and_not_by_the_role_id()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var asked = new Question("asker", "m", "builder", false, "is it right?", "", "", "", "", t.AddHours(1), "line-1");
+        var row = Assert.Single(WorkRows.HolderRows([new QuestionState("q1", "q1", asked, "role", new Seat("builder", "m/w/r", "stub", "any", "stub-large"), [], null, 1, t, null)]));
+        Assert.Equal(("role.builder", null), (row.Title.Words!.Key, row.Title.Authored));
+    }
+
+    [Fact]
+    public void An_exit_card_lists_what_was_tried_under_one_heading_and_none_where_nothing_could_run()
+    {
+        var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var asked = new Question("asker", "m", "reviewer", false, "is it right?", "", "", "", "", t.AddHours(1), "line-1");
+        QuestionState Exit(params Tried[] tried) => new("q1", "q1", asked, "exit", null, [], null, 1, t, null) { Tried = tried };
+        Words Who(string? id) => new("actor." + id);
+        var some = WorkRows.QuestionRows([Exit(new Tried("reviewer", "m", "turn"), new Tried("supervisor", "m", "unset"))], Who, _ => false, _ => false);
+        var none = WorkRows.QuestionRows([Exit()], Who, _ => false, _ => false);
+        Assert.Equal(["tried/q1/head", "tried/q1/0", "tried/q1/1"], some.Single(r => r.Kind == "question").Children.Where(c => c.StartsWith("tried/", StringComparison.Ordinal)));
+        Assert.Equal("work.tried.head", some.Single(r => r.Id == "tried/q1/head").Title.Words!.Key);
+        Assert.DoesNotContain(none, r => r.Id.StartsWith("tried/", StringComparison.Ordinal));   // a heading over nothing ends the card on a colon
+    }
+
+    [Fact]
     public void A_holders_wait_is_its_open_requests_who_answers_who_is_next_and_until_when_the_question_holds_its_requests_and_an_agents_ask_folds_until_its_exit()
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);

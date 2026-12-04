@@ -679,6 +679,19 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public void An_agents_display_name_is_one_word_in_both_languages_and_is_the_name_an_account_tag_carries()
+    {
+        var assembly = typeof(AccountRows).Assembly;
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal)))!;
+        var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
+        foreach (var id in new[] { AgentId.ClaudeCode, AgentId.CodexAcp })
+        {
+            var name = AgentAdapter.For(id)!.DisplayName;
+            Assert.Equal([name, name], [catalogue["agents.provider." + id.Value]["en"], catalogue["agents.provider." + id.Value]["zh"]]);   // a product's name is not translated
+        }
+    }
+
+    [Fact]
     public async Task A_row_that_needs_the_owner_or_is_signing_in_arrives_open_and_a_settled_one_closed_by_its_own_class()
     {
         var ready = Ready("ready");

@@ -52,6 +52,15 @@ public class RailRowsTests
     }
 
     [Fact]
+    public void The_built_in_reading_is_named_by_the_checkers_role_word_never_by_its_id()
+    {
+        var words = DeliveryWords.Requirement(new Need("reader", Review: true));
+        Assert.Equal(("delivery.requirement.review", "role.reader"), (words.Key, words.Parts!["name"].Key));
+        Assert.Equal("role.reader", DeliveryWords.Waiting("reader").Parts!["name"].Key);
+        Assert.Equal("deploy", DeliveryWords.Waiting("deploy").Args!["name"]);   // a check a workspace named stands as written
+    }
+
+    [Fact]
     public void A_stopped_landing_has_no_gate_process_at_work_and_no_stop_on_its_open_requirement()
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);

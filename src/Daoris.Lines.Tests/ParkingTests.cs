@@ -137,7 +137,7 @@ public class ParkingTests
         await Say(world, line, "go on");
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == "lines.waits.limit");
-        Assert.Equal((RowState.Waiting, "stub #1"), (row.State, row.WaitsOn!.Words!.Args!["account"]));
+        Assert.Equal((RowState.Waiting, "stub 1"), (row.State, row.WaitsOn!.Words!.Args!["account"]));
         Assert.Single(world.Facts(line).OfType<PartOpened>());
         var reset = world.Accounts.Of(TestAgents.Stub).Single().LimitedUntil!.Value;
         await world.UntilDue(line, reset);

@@ -79,6 +79,17 @@ public class StubRunTests : IDisposable
         Assert.Equal(heard[0] with { Opener = null }, heard[1]);
     }
 
+    // Followup 51: a cue whose raw input is not JSON (`stub:ask Bash ls`) threw in the stub and ended its part as fatal, so a permission card could not be reached by it.
+    [Fact]
+    public async Task A_stub_ask_whose_raw_input_is_not_json_still_asks_with_the_input_as_a_string()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var heard = new List<PermissionAsk>();
+        var (_, facts) = await h.Start(h.Request("stub:ask Bash ls -la", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+        await facts.ThroughTurn();
+        Assert.Equal("Bash", Assert.Single(heard).Tool);
+    }
+
     [Fact]
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
     {
@@ -237,8 +248,8 @@ public class StubRunTests : IDisposable
         await first.FinishAsync();
 
         var refused = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("two", account: b, resume: first.Conversation), CancellationToken.None));
-        Assert.Contains("'stub #1'", refused.Message);
-        Assert.Contains("'stub #2'", refused.Message);
+        Assert.Contains("'stub 1'", refused.Message);
+        Assert.Contains("'stub 2'", refused.Message);
         Assert.Contains("home", refused.Message);
 
         h.Accounts.Record(a, new Used(h.Clock.Now, [new WindowUse("five_hour", 0.8, h.Clock.Now.AddHours(2))]));

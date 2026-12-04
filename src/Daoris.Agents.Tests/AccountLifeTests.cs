@@ -27,7 +27,7 @@ public class AccountLifeTests : IDisposable
 
         Assert.Empty(accounts.List());
         Assert.False(Directory.Exists(own));
-        Assert.Equal("claude-code #2", accounts.Find(accounts.Add(AgentId.ClaudeCode, h.Home("again")).Value)!.Tag);   // 1 was issued: a number is never reused, though the account holding it is gone
+        Assert.Equal("Claude Code 2", accounts.Find(accounts.Add(AgentId.ClaudeCode, h.Home("again")).Value)!.Tag);   // 1 was issued: a number is never reused, though the account holding it is gone
         Assert.Throws<KeyNotFoundException>(() => accounts.Remove(first));
     }
 
