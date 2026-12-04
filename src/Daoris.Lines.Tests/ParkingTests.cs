@@ -319,8 +319,7 @@ public class ParkingTests
         world.Reopen();
 
         var finishing = world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound);
-        await Task.Delay(500);
-        Assert.False(finishing.IsCompleted);   // the take is not done
+        await Assert.ThrowsAsync<TimeoutException>(() => finishing.WaitAsync(TimeSpan.FromMilliseconds(500)));   // the take is not done
         world.HeldTakes.SetResult();
         Assert.Null((await finishing.WaitAsync(TimeSpan.FromSeconds(30))).Refusal);
         await world.Until(line, f => f.OfType<Stopped>().Any(), "the line finished");
