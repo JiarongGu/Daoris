@@ -22,7 +22,7 @@ sealed class Harness : IDisposable
     public readonly FakeClock Clock = new();
     public readonly Accounts Accounts;
     public readonly AgentFleet Fleet;
-    /// <summary>The scheduler over the machine a test gave, whose makers are the accounts; none where no machine was given.</summary>
+    /// <summary>The scheduler over the machine a test gave; none where no machine was given.</summary>
     public readonly Scheduler? Scheduler;
     readonly List<Run> runs = [];
 
@@ -31,7 +31,7 @@ sealed class Harness : IDisposable
     public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
-        if (machine is not null) Scheduler = new Scheduler(machine, Clock, new FileStore(Dir.Sub("costs")), new MakerLimits(Accounts));
+        if (machine is not null) Scheduler = new Scheduler(machine, Clock, new FileStore(Dir.Sub("costs")));
         var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
@@ -65,7 +65,7 @@ sealed class Harness : IDisposable
 
     public async Task<(Run Run, FactReader Facts)> Start(StartRequest request)
     {
-        var run = await Fleet.StartAsync(request, CancellationToken.None).WaitAsync(Guard);   // a start that waits for good fails the test instead of hanging it
+        var run = await Fleet.StartAsync(request, CancellationToken.None);
         lock (runs) runs.Add(run);
         return (run, new FactReader(run));
     }

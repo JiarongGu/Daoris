@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Agents.Tests;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -14,25 +15,97 @@ public class SessionActsTests
 
     static LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)Begun)));
 
+    static CancellationToken Bound => World.Bound;
+
+    /// <summary>A session of Daoris's held and the memory read short: the next session asked waits on the machine. Disposing it gives the room back.</summary>
+    static async Task<Place> Busy(World world)
+    {
+        var held = await world.Scheduler.TakeAsync(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }, Bound);
+        world.Machine.Memory = 1;
+        return held;
+    }
+
+    static Task Waiting(World world, SessionId line) =>
+        world.Until(line, f => f.LastOrDefault(w => w is Waits { Why: Line.MachineWait }) is Waits { Said: not null }, "the line waiting for the machine");
+
     [Fact]
-    public async Task A_stop_on_a_line_whose_start_waits_for_admission_returns_at_once_and_ends_the_wait()
+    public async Task A_part_the_machine_has_no_room_for_says_so_on_the_lines_row_and_opens_when_a_release_grants_it()
     {
         using var world = new World();
-        var token = new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token;
-        var line = await world.Start("Held", "stub:wait");
-        var row = $"line/{line.Value}";
-        Assert.Null((await world.Lines.Rows.PressAsync(new Press(row, "stop-turn", null), token)).Refusal);   // the turn is stopped: the next word reopens the conversation
-        world.Flaky.Hold = true;   // and that start waits for its maker, as it would until a weekly reset
-        var said = world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, token);
-        var found = world.Lines.Find(line);
-        while (!found.Admitting) { token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the word's reopening waits for its maker
-        var looks = Enumerable.Range(0, 20).Select(_ => found.LookAsync(token)).ToList();
+        var busy = await Busy(world);
+        var line = await world.Start("Held", "stub:say done");   // the start returns: the line never awaits the machine
+        await Waiting(world, line);
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
+        Assert.Equal((RowState.Waiting, world.Clock.Now + TimeSpan.FromMinutes(30)), (row.State, row.Deadline));   // its turn, from its ask
+        Assert.Empty(world.Facts(line).OfType<PartOpened>());
 
-        await world.Lines.StopAsync(line, "stopped by root", world.Actors.Root, token);   // the gate is not held by the wait
-        Assert.NotNull(world.Facts(line).OfType<Stopped>().SingleOrDefault());
-        world.Flaky.Hold = false;
-        await Task.WhenAll(looks).WaitAsync(token);
-        await Task.WhenAny(said);
+        await busy.DisposeAsync();
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the part's first turn");
+        Assert.Single(world.Facts(line).OfType<PartOpened>());
+    }
+
+    [Fact]
+    public async Task Words_said_while_a_reopened_part_waits_for_the_machine_return_at_once_and_open_one_part()
+    {
+        using var world = new World();
+        var line = await world.Start("Held", "stub:wait");
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "stop-turn", null), Bound)).Refusal);   // the next word reopens the conversation
+        var busy = await Busy(world);
+        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
+        await Waiting(world, line);
+        await world.Lines.SayAsync(line, "and this", Level.Ordinary, world.Actors.Root, Bound);   // its reopening keeps the one ask
+
+        await busy.DisposeAsync();
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the reopened part's turn");
+        Assert.Equal([1, 2], world.Facts(line).OfType<PartOpened>().Select(p => p.Part));
+    }
+
+    [Fact]
+    public async Task A_stop_while_the_part_waits_for_the_machine_withdraws_its_ask_and_stops_the_line()
+    {
+        using var world = new World();
+        var busy = await Busy(world);
+        var line = await world.Start("Held", "stub:say done");
+        await Waiting(world, line);
+
+        await world.Lines.StopAsync(line, "stopped by root", world.Actors.Root, Bound);
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
+        await busy.DisposeAsync();
+        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{line.Value}" && r.State == RowState.Off);   // declined by the stop, not given up by a start
+        Assert.Empty(world.Facts(line).OfType<PartOpened>());
+    }
+
+    [Fact]
+    public async Task A_finish_while_the_first_part_waits_for_the_machine_withdraws_its_ask_and_finishes_the_line_with_nothing_to_land()
+    {
+        using var world = new World();
+        var busy = await Busy(world);
+        var line = await world.Start("Held", "stub:say done");
+        await Waiting(world, line);
+
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Acts.Any(a => a.Verb == "finish"));
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press(row.Id, "finish", null, row.Version, world.Actors.Root), Bound)).Refusal);
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
+        await busy.DisposeAsync();
+        await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{line.Value}" && r.State == RowState.Done);
+        Assert.Empty(world.Facts(line).OfType<PartOpened>());
+    }
+
+    [Fact]
+    public async Task A_hand_over_while_the_part_waits_for_the_machine_opens_on_the_named_agent_when_the_machine_admits_it()
+    {
+        using var world = new World();
+        world.SignInQuiet();
+        var line = await world.Start("Held", "stub:wait");
+        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "stop-turn", null), Bound)).Refusal);
+        var busy = await Busy(world);
+        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
+        await Waiting(world, line);
+
+        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);   // the stub's ask is withdrawn, the quiet stub's waits in its stead
+        await busy.DisposeAsync();
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the named agent");
+        Assert.Equal(["stub", TestAgents.StubQuiet.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
     }
 
     [Fact]

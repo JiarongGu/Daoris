@@ -171,6 +171,25 @@ public class ProveTests
     }
 
     [Fact]
+    public async Task A_reader_squeezed_in_past_its_patience_still_has_its_whole_span_on_the_bus()
+    {
+        using var rig = new Rig(Reader, reader: "stub", files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
+        await rig.SignIn("a");
+        var (session, _) = await Submitted(rig);
+        await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // a session of Daoris's is held, so the measure is read
+        rig.Machine.Memory = 1;
+        var asked = rig.Clock.Now;
+        var looking = rig.Delivery.LookAsync(Bound);
+        await rig.RowWhere(r => r.Id == $"{session.Value}/reader" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
+
+        rig.Clock.Now += TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(1);   // past its minute of patience: squeezed in
+        rig.Scheduler.Look();
+        await looking;
+        Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
+        Assert.Equal(asked + TimeSpan.FromMinutes(1) + TimeSpan.FromMinutes(1) + TimeSpan.FromMinutes(1), Assert.Single(rig.Checks(session, "reader")).State.Asked.Deadline);   // its patience, its minute and the bus's grace
+    }
+
+    [Fact]
     public async Task A_declared_check_is_one_check_request_bound_to_the_tree_it_judged_and_ended_by_the_units_own_job()
     {
         using var rig = new Rig(Gates(), files: Files);

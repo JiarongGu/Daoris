@@ -135,13 +135,7 @@ sealed class FlakyWork(IWork inner) : IWork
 sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 {
     public int Fail;
-    /// <summary>While set, a start waits for its admission until its token is cancelled, as one waits for a maker's reset.</summary>
-    public volatile bool Hold;
-    public async Task<Place?> AdmitAsync(StartRequest request, CancellationToken ct)
-    {
-        if (Hold) await Task.Delay(Timeout.Infinite, ct);
-        return null;
-    }
+    public Ticket? Admit(StartRequest request, Seating seat) => inner().Admit(request, seat);
     public IReadOnlyList<AgentInfo> Known => inner().Known;
     public Task<Daoris.Agents.Run> StartAsync(StartRequest request, CancellationToken ct) =>
         Fail > 0 ? Task.FromException<Daoris.Agents.Run>(new IOException("the agent would not start", Fail--)) : inner().StartAsync(request, ct);
@@ -226,9 +220,7 @@ sealed class World : IDisposable
     /// <summary>Every unit over the same folders: what the process starting again is.</summary>
     void Open()
     {
-        var makers = new MakerLimits(Accounts);   // as the host wires them: a start waits while every account that could run it is at its limit
-        var scheduler = Scheduler = new Scheduler(Machine, Clock, null, makers);
-        makers.Moved += () => _ = Task.Run(scheduler.Look);
+        Scheduler = new Scheduler(Machine, Clock);
         Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
@@ -252,7 +244,7 @@ sealed class World : IDisposable
         Work = new FlakyWork(work);
         Lines = new Lines(new LinesOptions(Work, Delivery, SeenCopies = new ProofCopies(Taking), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
-            Clock = Clock, Bus = work.Bus, Turn = () => work.Turn,
+            Clock = Clock, Bus = work.Bus, Turn = () => work.Turn, Scheduler = Scheduler,
             AccountName = id => Accounts.List().Single(a => a.Id == id).Name,
             Accounts = new FleetAccounts(Accounts, _ => Pick),
             Seats = new BuilderCastOver(() => BuilderCast, () => Supervised, () => PlaceOverride, new Daoris.Work.Seats(work), () => ReaderAgent),

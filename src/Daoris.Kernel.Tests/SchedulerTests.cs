@@ -18,10 +18,10 @@ public class SchedulerTests
         public readonly FakeClock Clock = new();
         public readonly Scheduler Scheduler;
 
-        public Rig(long? memory = null, IMakers? makers = null)
+        public Rig(long? memory = null)
         {
             Machine.Memory = memory ?? Machine.Memory;
-            Scheduler = new Scheduler(Machine, Clock, new FileStore(Scratch.Sub("costs")), makers);
+            Scheduler = new Scheduler(Machine, Clock, new FileStore(Scratch.Sub("costs")));
         }
 
         public Scheduler Again() => new(Machine, Clock, new FileStore(Scratch.Sub("costs")));
@@ -33,15 +33,7 @@ public class SchedulerTests
         new(Ask.Check, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
 
     static Ask Session(string name, string repo = "r", string? session = null, int minutes = 30) =>
-        new(Ask.Session, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Maker = "claude-code" };
-
-    /// <summary>The makers' port a test sets: the time each maker's accounts are all limited until.</summary>
-    sealed class Makers : IMakers
-    {
-        public readonly Dictionary<string, DateTimeOffset> Until = [];
-
-        public DateTimeOffset? LimitedUntil(string maker, string? account) => Until.TryGetValue(maker, out var until) ? until : null;
-    }
+        new(Ask.Session, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
 
     static Ask Copy(string name, string repo = "r", int minutes = 15) => new(Ask.Copy, "copies", name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Path = "somewhere" };
 
@@ -280,25 +272,22 @@ public class SchedulerTests
     }
 
     [Fact]
-    public async Task A_session_waits_while_its_makers_accounts_are_limited_past_its_patience_and_starts_at_the_reset()
+    public async Task A_ticket_waits_in_its_place_unawaited_is_granted_at_a_release_and_withdrawn_gives_its_place_back()
     {
-        var makers = new Makers();
-        using var rig = new Rig(makers: makers);
-        var until = makers.Until["claude-code"] = rig.Clock.Now + TimeSpan.FromHours(2);
-        var start = rig.Scheduler.TakeAsync(Session("s", minutes: 30), Bound());
-        Assert.False(start.IsCompleted);
-        var wait = rig.Scheduler.Wait(Ask.Session, "s")!.Value;
-        Assert.Equal((MachineWords.WaitsMaker, "claude-code", until), (wait.Why.Key, wait.Why.Args!["agent"], wait.Until));
+        using var rig = new Rig(memory: GB / 2);
+        var held = await rig.Scheduler.TakeAsync(Session("held"), Bound());   // nothing of sessions held: admitted on a reading far under its cost
+        var ticket = rig.Scheduler.Queue(Session("s"));
+        Assert.Null(ticket.Place);
+        Assert.Equal((MachineWords.WaitsMemory, rig.Clock.Now + TimeSpan.FromMinutes(30)), (ticket.Waits!.Value.Why.Key, ticket.Waits.Value.Until));
 
-        rig.Clock.Now += TimeSpan.FromMinutes(31);   // past its span: a limit is not a squeeze, the reset is its bound
-        rig.Scheduler.Look();
-        Assert.False(start.IsCompleted);
+        await held.DisposeAsync();
+        Assert.NotNull(ticket.Place);   // granted at the release: nobody awaited it
+        Assert.Null(ticket.Waits);
+        var next = rig.Scheduler.Queue(Session("next"));
+        Assert.Null(next.Place);   // the granted ticket holds its place
 
-        rig.Clock.Now = until;
-        rig.Scheduler.Look();
-        await using var got = await start.WaitAsync(Bound());
-        Assert.False(got.Squeezed);
-        Assert.Null(rig.Scheduler.Wait(Ask.Session, "s"));
+        ticket.Withdraw();
+        Assert.NotNull(next.Place);
     }
 
     [Fact]

@@ -433,15 +433,6 @@ public class LinesTests
     }
 
     [Fact]
-    public void A_line_the_scheduler_makes_wait_says_why_on_its_own_row_with_the_time_it_may_wait_until()
-    {
-        var until = DateTimeOffset.UnixEpoch + TimeSpan.FromHours(2);
-        var why = new Words(MachineWords.WaitsMaker, new Dictionary<string, string> { ["agent"] = "claude-code", ["until"] = "x" });
-        var row = LineRows.Describe("q", "T", Of(), waiting: (why, until)).First();
-        Assert.Equal((RowState.Waiting, why, until), (row.State, row.WaitsOn!.Words, row.Deadline));
-    }
-
-    [Fact]
     public void A_word_has_two_receipts_a_sending_without_delivered_is_uncertain_shown_and_never_said_again_unasked()
     {
         var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start");

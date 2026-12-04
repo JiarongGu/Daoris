@@ -139,7 +139,7 @@ public class AccountsTests : IDisposable
     }
 
     [Fact]
-    public void A_failed_start_stores_a_wait_that_doubles_to_sixteen_minutes_and_a_switch_or_a_done_start_clears_it()
+    public void A_failed_start_stores_a_wait_that_doubles_to_sixteen_minutes_and_a_switch_or_a_done_or_cancelled_run_clears_it()
     {
         var id = Ready("a");
         accounts.Record(id, new Ended(clock.Now, EndKind.Transient, "overloaded"));
@@ -152,6 +152,10 @@ public class AccountsTests : IDisposable
         Assert.Equal(In(Min(16)), View(id).RetryAt);
         accounts.Record(id, new Ended(clock.Now, EndKind.Done, null));
         Assert.Null(View(id).RetryAt);
+        accounts.Record(id, new Ended(clock.Now, EndKind.Transient, "x"));
+        accounts.Record(id, new Ended(clock.Now, EndKind.Cancelled, null));   // a session's normal end: its run opened and nothing failed it
+        accounts.Record(id, new Ended(clock.Now, EndKind.Transient, "x"));
+        Assert.Equal(In(Min(1)), View(id).RetryAt);   // the count began again
     }
 
     [Fact]
