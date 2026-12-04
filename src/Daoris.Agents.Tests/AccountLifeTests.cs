@@ -15,24 +15,19 @@ public class AccountLifeTests : IDisposable
     static string Say(SignInVerdict v) => v.Words.Key;
 
     [Fact]
-    public void A_remove_deletes_the_record_and_the_account_s_own_folder_but_never_the_machine_s_own_sign_in_folder_and_its_number_is_never_reused()
+    public void A_remove_deletes_the_record_and_the_account_s_own_folder_and_its_number_is_never_reused()
     {
         var profile = h.Home("profile");
         var accounts = new Accounts(new FileStore(h.Home("store2")), h.Clock, profile);
         var own = h.Home("own-home");
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(own).FullName, "sign-in"), "x");
-        var machineFolder = Directory.CreateDirectory(Path.Combine(profile, ".claude")).FullName;
-        File.WriteAllText(Path.Combine(machineFolder, "sign-in"), "x");
-        var (first, machine) = (accounts.Add(AgentId.ClaudeCode, own), accounts.Add(AgentId.ClaudeCode, machineFolder));
-        Assert.True(accounts.List().Single(a => a.Id == machine).Machine);
+        var first = accounts.Add(AgentId.ClaudeCode, own);
 
         accounts.Remove(first);
-        accounts.Remove(machine);
 
         Assert.Empty(accounts.List());
         Assert.False(Directory.Exists(own));
-        Assert.True(File.Exists(Path.Combine(machineFolder, "sign-in")));   // the machine's folder is the agent's own, not Daoris's copy
-        Assert.Equal("claude-code #3", accounts.Find(accounts.Add(AgentId.ClaudeCode, h.Home("again")).Value)!.Tag);   // 1 and 2 were issued: a number is never reused, though the account holding the top one is gone
+        Assert.Equal("claude-code #2", accounts.Find(accounts.Add(AgentId.ClaudeCode, h.Home("again")).Value)!.Tag);   // 1 was issued: a number is never reused, though the account holding it is gone
         Assert.Throws<KeyNotFoundException>(() => accounts.Remove(first));
     }
 

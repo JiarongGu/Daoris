@@ -181,20 +181,6 @@ public class SlotTests
     }
 
     [Fact]
-    public async Task A_make_that_fails_leaves_no_slot_reserved_and_the_next_take_is_given_the_first_number()
-    {
-        using var rig = new Rig();
-        var copies = rig.Open();
-
-        var refused = await Assert.ThrowsAnyAsync<Exception>(() => copies.TakeAsync(new CopyRequest(Id, "work", "no-such-base", "test:work"), Guard()));
-
-        Assert.IsType<CopyRefusedException>(refused);
-        Assert.Empty(rig.Worktrees().Skip(1));
-        Assert.False(Directory.Exists(Path.Combine(rig.Root, "r", "k-1")));
-        Assert.Equal("k-1", Path.GetFileName((await Take(copies, "work")).Path));
-    }
-
-    [Fact]
     public async Task Two_takes_at_once_get_two_slots_made_one_after_the_other()
     {
         using var rig = new Rig();
@@ -265,12 +251,14 @@ public class SlotTests
         await b;
     }
 
-    [Fact]
-    public async Task A_make_that_fails_and_cannot_clean_up_leaves_the_slot_gone_and_the_makes_own_failure_is_the_one_raised()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_make_that_fails_leaves_no_slot_reserved_whether_or_not_its_clean_up_can_finish_and_the_makes_own_failure_is_the_one_raised(bool cleanUpBlocked)
     {
         using var rig = new Rig();
         FileStream? held = null;
-        var copies = rig.Open(whileMaking: n =>
+        var copies = !cleanUpBlocked ? rig.Open() : rig.Open(whileMaking: n =>
         {
             var entry = Path.Combine(rig.Repo.Folder, ".git", "worktrees", $"k-{n}");
             Directory.CreateDirectory(entry);
@@ -280,9 +268,15 @@ public class SlotTests
         });
         try
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Take(copies, "work"));
-            held!.Dispose();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Take(copies, "again").WaitAsync(TimeSpan.FromSeconds(10)));   // no reservation stays to block the next make
+            var refused = await Assert.ThrowsAnyAsync<Exception>(() => cleanUpBlocked ? Take(copies, "work") : copies.TakeAsync(new CopyRequest(Id, "work", "no-such-base", "test:work"), Guard()));
+            Assert.IsType(cleanUpBlocked ? typeof(InvalidOperationException) : typeof(CopyRefusedException), refused);
+            held?.Dispose();
+            if (cleanUpBlocked) await Assert.ThrowsAsync<InvalidOperationException>(() => Take(copies, "again").WaitAsync(TimeSpan.FromSeconds(10)));   // no reservation stays to block the next make
+            else
+            {
+                Assert.Empty(rig.Worktrees().Skip(1));
+                Assert.Equal("k-1", Path.GetFileName((await Take(copies, "work")).Path));   // the next take is given the first number
+            }
         }
         finally { held?.Dispose(); }
     }

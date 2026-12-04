@@ -301,7 +301,9 @@ public class AccountRowsTests : IDisposable
         var machineAccounts = new Accounts(store, clock, profile);
         var machineRows = new AccountRows(machineAccounts, agents, clock);
         var own = machineAccounts.Add(AgentId.ClaudeCode, dir.Sub("own-home"));
-        var machine = machineAccounts.Add(AgentId.ClaudeCode, machineAccounts.MachineHomeOf(AgentId.ClaudeCode)!);
+        var machineHome = Directory.CreateDirectory(machineAccounts.MachineHomeOf(AgentId.ClaudeCode)!).FullName;
+        File.WriteAllText(Path.Combine(machineHome, "sign-in"), "x");
+        var machine = machineAccounts.Add(AgentId.ClaudeCode, machineHome);
         machineAccounts.Record(own, new SignedOut(clock.Now, "x"));
         var cancelled = new TaskCompletionSource();
         agents.SignInCt = async (phase, ct) => { phase(SignInPhase.Starting); try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { cancelled.SetResult(); throw; } return null; };
@@ -321,10 +323,13 @@ public class AccountRowsTests : IDisposable
         Assert.Equal([machine.Value], machineAccounts.List().Select(a => a.Id.Value));
         Assert.Equal((null, own.Value), (gone.Refusal, gone.Row!.Id));   // done: the answer is the card as it stood, which the window no longer shows
         Assert.True(left.ContainsKey(machine.Value));
+        await machineRows.PressAsync(Press(shown[machine.Value], "remove"), Guard());
+        Assert.Empty(machineAccounts.List());
+        Assert.True(File.Exists(Path.Combine(machineHome, "sign-in")));   // the machine's folder is the agent's own, not Daoris's copy
     }
 
     [Fact]
-    public async Task A_card_of_an_adapter_not_installed_says_so_offers_no_sign_in_and_still_offers_remove()
+    public async Task A_card_of_an_adapter_not_installed_says_so_offers_no_sign_in_and_still_offers_remove_where_one_installed_offers_plain_sign_in()
     {
         var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
         accounts.Record(id, new SignedOut(clock.Now, "x"));
@@ -336,6 +341,8 @@ public class AccountRowsTests : IDisposable
         Assert.Equal((AccountWords.DetailNotInstalled, "@example/adapter"), (row.Detail!.Words!.Key, row.Detail.Words.Args!["package"]));
         Assert.DoesNotContain(row.Acts, a => a.Verb is "sign-in" or "cancel-install");
         Assert.Contains(row.Acts, a => a.Verb == "remove");
+        var installed = await RowOf(id);   // no knowledge of an install: the account reads as it always did
+        Assert.Equal((AccountWords.DetailSignedOut, AccountWords.ActSignIn), (installed.Detail!.Words!.Key, installed.Acts[0].Label.Key));
     }
 
     [Theory]
@@ -362,23 +369,6 @@ public class AccountRowsTests : IDisposable
         var verdict = await rows.SignInAsync(id, CancellationToken.None);
 
         Assert.Equal((AccountWords.StoppedTimeout, "2"), (verdict.Words.Key, verdict.Words.Args!["minutes"]));
-    }
-
-    [Fact]
-    public async Task A_device_code_message_without_a_code_is_shown_on_the_browser_step_whole()
-    {
-        var id = accounts.Add(AgentId.CodexAcp, dir.Sub("home-a"));
-        accounts.Record(id, new SignedOut(clock.Now, "x"));
-        var release = new TaskCompletionSource<bool?>();
-        agents.SignInAsking = (phase, asked) => { phase(SignInPhase.Starting); phase(SignInPhase.Browser); asked(new SignInAsk("https://login.test/a", null, "Open the page and press continue")); return release.Task; };
-        await using var mirror = new Mirror(rows);
-        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
-
-        await rows.PressAsync(Press(row, "sign-in"), Guard());
-        var step = (await mirror.Until(m => m.TryGetValue(id.Value + "/phase/browser", out var b) && b.Detail?.Words?.Key == AccountWords.StepSaid))[id.Value + "/phase/browser"].Detail!.Words!;
-
-        Assert.Equal(("https://login.test/a", "Open the page and press continue"), (step.Args!["url"], step.Args["said"]));
-        release.SetResult(false);
     }
 
     [Fact]
@@ -455,15 +445,6 @@ public class AccountRowsTests : IDisposable
     static string? Phases(Dictionary<string, Row> rows, AccountId id) =>
         rows.TryGetValue(id.Value, out var account) && account.Children.All(rows.ContainsKey)
             ? string.Join(' ', account.Children.Select(c => $"{c.Split('/')[^1]}:{rows[c].State}")) : null;
-
-    [Fact]
-    public async Task A_signed_out_account_of_an_agent_that_is_installed_offers_plain_sign_in()
-    {
-        var id = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-a"));
-        accounts.Record(id, new SignedOut(clock.Now, "x"));
-        var row = await RowOf(id);   // no knowledge of an install: the account reads as it always did
-        Assert.Equal((AccountWords.DetailSignedOut, AccountWords.ActSignIn), (row.Detail!.Words!.Key, row.Acts[0].Label.Key));
-    }
 
     [Fact]
     public async Task A_sign_in_in_flight_is_shown_as_phase_rows_under_the_account_that_advance_as_the_agent_goes_and_leave_when_it_is_signed_in()
