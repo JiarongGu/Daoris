@@ -295,3 +295,11 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
 Deleted in one change: `src/Daoris.Desktop/Daoris.Desktop.Driver/Agents/` and the account parts of `Settings/`, their
 tests in every project, their fixtures, `docs/areas/agents-and-harnesses.md`, and every open backlog row that repairs
 them. From this change the old tree no longer builds and is not checked. The census records the cut-over.
+
+## The scheduler's door (kernel slice 8, landing (b), `30-scheduler.md`)
+
+`StartRequest.For` (`Seating`: session, repository, role, patience) is what `AgentFleet.StartAsync` asks the scheduler with, kind `session`, before it opens the agent; a start with none (the
+assistant's turn) is never asked and never waits. `AgentFleetOptions.Scheduler` is the host's. The ask names the agent and the account it is pinned to (a resume's, or the caller's): while every
+account that could run it is at its limit (`MakerLimits`, the makers' port, over `Accounts.Of`) the start waits until the first is believed open (the limit's reset); then `Choose` picks. The place is held
+until the process ends (`RunCore.End`) and is given back where the open fails; what the process took is learned only from a run that ended `Done`. Readers and holders ask through `InquiryAsk`
+(`Session`, `Repo`, `Role`), their patience their deadline.

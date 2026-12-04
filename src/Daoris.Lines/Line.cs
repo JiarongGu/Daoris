@@ -211,7 +211,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(new StartRequest(agent, account, copy.Path, prompt, tier?.Model, tier?.Effort, resume,
             tools, (ask, _) => Asks.PermitAsync(ask, actor, Life),
-            Modes.Of(cast?.Mode), CommitIdentity.In(copy.Path)), ct);   // a commit in its own shell is by the repository, as its commit tool's is
+            Modes.Of(cast?.Mode), CommitIdentity.In(copy.Path), new Seating(id, state.Started.Repo, CastRoles.Builder, Options.Turn())), ct);   // a commit in its own shell is by the repository, as its commit tool's is
         var part = new Part(state.Parts.Count + 1, started, Options.AccountName(started.Account)) { Resumed = resume is not null, Sent = resume is null ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields.Select(f => f.Name)))) }.Sent(prompt, root);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,

@@ -155,3 +155,13 @@ public sealed class Accounts
     /// <summary>Raised after every write, for the rows that show these accounts and the lines that wait on one.</summary>
     public event Action? Changed;
 }
+
+/// <summary>The accounts as the scheduler's makers' port reads them: an agent's sessions wait while every account that could run them is at its limit, until the first is believed open.</summary>
+public sealed class MakerLimits(Accounts accounts) : IMakers
+{
+    public DateTimeOffset? LimitedUntil(string maker, string? account)
+    {
+        var of = accounts.Of(new AgentId(maker)).Where(a => account is null || a.Id.Value == account).ToList();
+        return of.Any(a => a.State is AccountState.Ready or AccountState.NearLimit) ? null : of.Where(a => a.State == AccountState.Limited).Min(a => a.LimitedUntil);
+    }
+}

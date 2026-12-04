@@ -82,7 +82,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
 
         var fence = "====asker-" + Guid.NewGuid().ToString("N")[..12];
         var ask = new InquiryAsk(holder.Agent, holder.Account == "any" ? null : holder.Account, holder.Model, holder.Effort,
-            options.WorkingDirectoryOf(q.Asked.Place ?? "machine"), Prompt(q, holder, fence, q.Asked.Detail), left);
+            options.WorkingDirectoryOf(q.Asked.Place ?? "machine"), Prompt(q, holder, fence, q.Asked.Detail), left, q.Id, q.Asked.Place ?? "", holder.Role);
         var shown = Prompt(q, holder, Fence, q.Asked.Detail);   // what a row may show: no path, the same words each time it is made
         var actor = work.Actors.Mint(ActorKind.Agent, null, new ActorScope(holder.Role, Agent: holder.Agent));   // a holder is its own session: the question's asker is not
         try

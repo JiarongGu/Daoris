@@ -167,6 +167,9 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   (NeedsYou), the final exit. A word said after that tries once more, at once. The question is the episode's own (about the part that spent
   the tries): a turn that ends well, or the line's end, takes it, which withdraws it where it is unanswered, so a late answer never reaches the
   next episode.
+- **The scheduler's wait (kernel slice 8, landing (b)).** A builder's start asks the scheduler as a `session` of its repository (`Seating(id, repo, builder, turn minutes)`). While it waits for the
+  machine's room or for an account's limit the line's row is Waiting with the scheduler's words (`machine.waits.*`) and the time it may wait until, ahead of the line's own waits; `LinesOptions.Scheduler`
+  is the host's, and the rows are built again when it looks.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of root’s, a turn they stopped), Done, Failed; Since the moment it came to stand
   where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held; where the builder said `done` and the line is idle with its copy unchanged, it ends the line Done with

@@ -203,8 +203,8 @@ Landing (a) is built as section 6 says; where it departs, after the wide review,
 
 - **A cost belongs to its key.** A key's own history (the largest of its last three peaks, a tenth over), else what the ask itself estimates (a copy: the size of the
   repository's working tree, measured once by its keeper, `.git` and links left out), else the prior: never another key's cost, so a small repository's copy is not judged at a
-  large one's 40 GB. Only a check has a prior (2 GB, 2 processors; set from a run of this repository's own check, not yet measured by the product); the session prior and the
-  makers' port come with (b), and `Ask.Kind` and the judge's order are the seam.
+  large one's 40 GB. A check's prior is 2 GB and 2 processors (set from a run of this repository's own check, not yet measured by the product); the session prior and the
+  makers' port came with (b), `Ask.Kind` and the judge's order being the seam.
 - **Learning is taught.** What a run took is learned only where its caller says it ended on its own and well (`Place.Teach`, after a pass); a stop, a kill or an early red
   teaches nothing. The learning is computed under the lock and written after it; a failed write is dropped, and a release always looks again.
 - **Patience counts from the take's own ask** (`Ask.Since`): a copy take that waited behind others has no more patience than they had, and the copy row shows its deadline.
@@ -223,4 +223,26 @@ Landing (a) is built as section 6 says; where it departs, after the wide review,
 - **The declaration migrations** (`daoris apply` and the set-up) no longer copy `heavy`; a declaration that keeps it is read and ignored.
 - **Size:** Kernel grew by about 390 lines, not 115: the note counted the judge, the costs and the machine, not the exclusion queue's order, the job's two queries, the
   reading's sampling or the comments the repository keeps. Every ceiling is set to the measure.
-- **Not built:** sessions at the door and the maker port (b); the 300 s bound of `tools/rebuild-checks.ts`, and follow-ups 35 and 41, which are the tool's.
+- **Not built:** the 300 s bound of `tools/rebuild-checks.ts`, and follow-ups 35 and 41, which are the tool's.
+
+## As built (b)
+
+Landing (b) is built as section 6 says; where it departs:
+
+- **The door.** `AgentFleet.StartAsync` asks with `StartRequest.For` (`Seating`: session, repository, role, patience; null for the assistant, which is never asked). A builder's part asks as
+  `session` of its repository with the turn minutes as its patience (`Line.OpenPartAsync`); readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`), their deadline their patience, so a
+  wait past it is the inquiry's own "did not start in time". `AgentFleetOptions.Scheduler` is null in a fleet nobody gave one (a test's), and then every start is at once.
+- **The place is held until the run ends** (`RunCore.End`), and given back where the open fails. Only an end `Done` teaches (the owner's finish after a turn); a cancel or a failure teaches nothing.
+  Fairness counts held sessions with held checks, so a repository with open sessions goes after one with none.
+- **The session prior is an estimate, not a measure: 1 GB and 1 processor.** A real agent's weight needs a signed-in account and spends the owner's model usage, which a worktree has not and a test
+  must not; the stub agent is not an agent's weight. The key learns its own cost at its first run that ends `Done`, and the prior is read until then.
+- **The makers' port is `IMakers.LimitedUntil(maker, account)`**, `MakerLimits` over `Accounts.Of` in Agents, wired by the host, and the host looks again at each `Accounts.Changed`. It says
+  when the first account that could run the work is believed open, null while one is Ready or NearLimit or where no limit is known (the start then fails as it does today). Where the work is
+  pinned to an account (a resume's, a cast's) that account alone is judged: before, a pinned limited account was started into its limit. A maker wait is never squeezed: its bound is the reset, and
+  the beat and the reset's own time wake it. The words are `machine.waits.maker` (agent, local time of the reset), in both catalogues.
+- **The row is the line's row.** `Scheduler.Wait(kind, holder)` gives the words and the time the wait may last (the reset, else the ask's bound); `LineRows.Describe` draws it Waiting with that deadline
+  ahead of the line's own waits (`LinesOptions.Scheduler`), and the rows are built again when the scheduler looks. A session squeezed past its span says so in the host's log only; no row keeps it
+  once it has started.
+- **A test race made plain.** The host's ask test read the line's part before the session's open had finished and was kept honest by the order rows happened to publish; it now waits for the part.
+- **Size:** see the census at the landing; the note's +20 Agents, +8 Lines and +10 Host were counted without the readers and holders' fields, the pinned-account rule and the Lines options. Kernel +29 is the port,
+  the prior, `Wait` and the maker's rule in the judge.

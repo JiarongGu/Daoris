@@ -6,7 +6,14 @@ namespace Daoris.Kernel;
 /// <summary>Every catalogue key the scheduler says; Words.json holds each in English and Chinese.</summary>
 public static class MachineWords
 {
-    public const string WaitsMemory = "machine.waits.memory", WaitsProcessor = "machine.waits.processor", WaitsDisk = "machine.waits.disk";
+    public const string WaitsMemory = "machine.waits.memory", WaitsProcessor = "machine.waits.processor", WaitsDisk = "machine.waits.disk", WaitsMaker = "machine.waits.maker";
+}
+
+/// <summary>What the makers' accounts say, wired by the host from Agents (Kernel cannot see them): when every account of an agent that could run the work is at its limit and the first
+/// is believed open again, null while one is open, or where no limit is known. <paramref name="account"/> is the one account the work is pinned to, if any.</summary>
+public interface IMakers
+{
+    DateTimeOffset? LimitedUntil(string maker, string? account);
 }
 
 /// <summary>What a work takes of the machine: memory in bytes, processors in use, and the disk a copy takes.</summary>
@@ -18,10 +25,13 @@ public sealed record Cost(long Memory, double Processors, long Disk = 0);
 /// squeezed and a disk wait is refused. The holder is the session the work is for, which fairness counts.</summary>
 public sealed record Ask(string Kind, string Holder, string Name, TimeSpan Patience)
 {
-    public const string Check = "check", Copy = "copy", Exclusive = "key";
+    public const string Check = "check", Copy = "copy", Session = "session", Exclusive = "key";
 
     public string Repo { get; init; } = "";
     public DateTimeOffset? Since { get; init; }
+    /// <summary>The agent whose accounts the work runs under, and the one account it is pinned to: a maker at its limit is a wait.</summary>
+    public string? Maker { get; init; }
+    public string? Account { get; init; }
     /// <summary>Where a copy will be made: the drive it is on is the disk judged.</summary>
     public string? Path { get; init; }
     /// <summary>What the work is judged to cost until its own history says: a copy's is the size of the repository's working tree.</summary>
@@ -84,6 +94,9 @@ public sealed class Scheduler : IDisposable
     /// <summary>What a check is judged on until its own key has run: measured on this repository's own check.</summary>
     public static readonly Cost CheckPrior = new(2L << 30, 2);
 
+    /// <summary>What a session is judged on until its own key has run: an estimate (an agent process and what it starts), not yet measured by the product.</summary>
+    public static readonly Cost SessionPrior = new(1L << 30, 1);
+
     /// <summary>How often the measure is read again while something waits on it.</summary>
     public static readonly TimeSpan Beat = TimeSpan.FromSeconds(5);
 
@@ -105,13 +118,15 @@ public sealed class Scheduler : IDisposable
         public Func<Cost?>? Used;
         public bool Teach;
         public bool Exclusive => Ask.Kind == Daoris.Kernel.Ask.Exclusive;
-        public bool Measured => Ask.Kind == Daoris.Kernel.Ask.Check;
+        public DateTimeOffset? Until;
+        public bool Measured => Ask.Kind is Daoris.Kernel.Ask.Check or Daoris.Kernel.Ask.Session;
     }
 
     enum Verdict { Wait, Admit, Squeeze, Refuse }
 
     readonly IMachine machine;
     readonly IClock clock;
+    readonly IMakers? makers;
     readonly FileStore? store;
     readonly object sync = new(), writing = new();
     readonly List<Item> waiting = [];
@@ -120,9 +135,10 @@ public sealed class Scheduler : IDisposable
     CancellationTokenSource? beating;
     long seq;
 
-    public Scheduler(IMachine machine, IClock clock, FileStore? costs = null)
+    public Scheduler(IMachine machine, IClock clock, FileStore? costs = null, IMakers? makers = null)
     {
         this.machine = machine;
+        this.makers = makers;
         this.clock = clock;
         store = costs;
     }
@@ -155,6 +171,12 @@ public sealed class Scheduler : IDisposable
     public Words? Why(Ask ask)
     {
         lock (sync) return waiting.FirstOrDefault(w => ReferenceEquals(w.Ask, ask))?.Why;
+    }
+
+    /// <summary>Why the work of this kind and holder waits and until when it may (a maker's reset, else its patience); null where it does not wait.</summary>
+    public (Words Why, DateTimeOffset Until)? Wait(string kind, string holder)
+    {
+        lock (sync) return waiting.FirstOrDefault(w => w.Ask.Kind == kind && w.Ask.Holder == holder && w.Why is not null) is { } w ? (w.Why!, w.Until ?? w.Bound) : null;
     }
 
     /// <summary>Reads the machine and admits every waiting ask that fits, in the fair order.</summary>
@@ -217,6 +239,12 @@ public sealed class Scheduler : IDisposable
         {
             var first = waiting.Where(o => o.Exclusive && o.Ask.Name == ask.Name).OrderBy(o => o.Since).ThenBy(o => o.Seq).First() == w;
             return first && !held.Any(h => h.Exclusive && h.Ask.Name == ask.Name) ? (Verdict.Admit, null, 1) : (Verdict.Wait, null, 1);   // never over its key
+        }
+        w.Until = null;
+        if (ask.Maker is { } maker && makers?.LimitedUntil(maker, ask.Account) is { } until && until > now)   // never over a limit: the reset is the bound
+        {
+            w.Until = until;
+            return (Verdict.Wait, Say(MachineWords.WaitsMaker, ("agent", maker), ("until", until.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))), 1);
         }
         var cost = w.Cost = CostOfLocked(ask);
         var past = now >= w.Bound;
@@ -286,7 +314,7 @@ public sealed class Scheduler : IDisposable
             while (true)
             {
                 DateTimeOffset next;
-                lock (sync) next = waiting.Where(w => !w.Exclusive).Select(w => w.Bound).Append(clock.Now + Beat).Min();   // the beat, or an ask's bound
+                lock (sync) next = waiting.Where(w => !w.Exclusive).Select(w => w.Until ?? w.Bound).Where(at => at > clock.Now).Append(clock.Now + Beat).Min();   // the beat, or an ask's bound or a maker's reset
                 await clock.UntilAsync(next, own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 Look();
@@ -354,7 +382,7 @@ public sealed class Scheduler : IDisposable
     {
         if (Costs().TryGetValue(KeyOf(ask), out var seen) && seen.Count > 0)
             return new Cost((long)Math.Ceiling(seen.Max(c => c.Memory) * Over), seen.Max(c => c.Processors) * Over, (long)Math.Ceiling(seen.Max(c => c.Disk) * Over));
-        return ask.Estimate ?? (ask.Kind == Ask.Check ? CheckPrior : new Cost(0, 0));
+        return ask.Estimate ?? (ask.Kind == Ask.Check ? CheckPrior : ask.Kind == Ask.Session ? SessionPrior : new Cost(0, 0));
     }
 
     /// <summary>The disk stayed short of what a copy takes past the ask's patience.</summary>

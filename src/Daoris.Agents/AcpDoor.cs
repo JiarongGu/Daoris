@@ -112,6 +112,7 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process);
         peer = new LinePeer(process, Incoming);
+        s.Core.Watch(process);
         return null;
     }
 

@@ -7,7 +7,7 @@ namespace Daoris.Agents;
 /// when named), where it reads, the words, and when the run is ended whatever it is doing. Started is told the run's conversation as soon as
 /// the run exists.</summary>
 public sealed record Inquiry(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt, TimeSpan Deadline, string? Model = null, string? Effort = null,
-    Func<string, Task>? Started = null);
+    Func<string, Task>? Started = null, Seating? For = null);
 
 /// <summary>What came of it. Outcome is Pass when the run ended Done; LastMessage is the agent's last message as said (never interpreted
 /// here); Tier is what ran; Raw is the agent's or the mechanism's words when the outcome is not Pass; Session is the run's conversation, when
@@ -26,7 +26,7 @@ public static class Inquiries
         try
         {
             reading = await agents.StartAsync(new StartRequest(inquiry.Agent, inquiry.Account, inquiry.WorkingDirectory, inquiry.Prompt, inquiry.Model, inquiry.Effort, null, [],
-                (_, _) => Task.FromResult(PermissionVerdict.Deny("an inquiry reads and changes nothing")), RunMode.Read), deadline.Token);
+                (_, _) => Task.FromResult(PermissionVerdict.Deny("an inquiry reads and changes nothing")), RunMode.Read, For: inquiry.For), deadline.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new InquiryAnswer(Outcome.TimedOut, "", null, "the agent did not start in time"); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return new InquiryAnswer(Outcome.Refused, "", null, e.Message); }

@@ -1,8 +1,9 @@
 namespace Daoris.Kernel;
 
 /// <summary>A question put to an agent that reads and changes nothing: the agent kind, the account (null: any ready one), the model and
-/// effort when named, where it reads, the words, and when the run is ended whatever it is doing.</summary>
-public sealed record InquiryAsk(string Agent, string? Account, string? Model, string? Effort, string WorkingDirectory, string Prompt, TimeSpan Deadline);
+/// effort when named, where it reads, the words, and when the run is ended whatever it is doing. The session and repository it is asked for and its role are what the scheduler's
+/// fairness counts it under.</summary>
+public sealed record InquiryAsk(string Agent, string? Account, string? Model, string? Effort, string WorkingDirectory, string Prompt, TimeSpan Deadline, string Session = "", string Repo = "", string Role = "reader");
 
 /// <summary>What came of it. Outcome is Pass when the run ended well; LastMessage is the agent's last message as said; Tier is what ran; Raw
 /// is the agent's or the mechanism's words when the outcome is not Pass; Session is the run's session, when one started.</summary>

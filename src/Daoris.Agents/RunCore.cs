@@ -6,7 +6,7 @@ namespace Daoris.Agents;
 /// <summary>What a run's door reports into. Facts are recorded into the account, then handed on, in the order they happen; once the
 /// run is closing or ended nothing more is taken, and Ended is the last. It also holds whether a turn runs, so a say, a finish and a
 /// door agree on it.</summary>
-internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn)
+internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn, Place? place = null)
 {
     readonly Channel<RunFact> channel = Channel.CreateUnbounded<RunFact>(new UnboundedChannelOptions { SingleReader = true });
     readonly object gate = new();
@@ -21,6 +21,9 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
 
     /// <summary>Completes once the turn running now has ended (its TurnEnded handed on), or the run has. It is complete when no turn runs.</summary>
     public Task Settled { get { lock (gate) return settled.Task; } }
+
+    /// <summary>The process this run's place is for, so its peak is what the place has taken.</summary>
+    public void Watch(HeldProcess process) => place?.Watch(process);
 
     public void Said(string text) => Emit(new Said(Now, text));
 
@@ -100,6 +103,8 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
         }
         life.Cancel();
         done.TrySetResult();
+        if (kind == EndKind.Done) place?.Teach();   // a kill or a failure teaches nothing
+        _ = place?.DisposeAsync();
     }
 
     void Emit(RunFact fact, bool record = true)

@@ -53,11 +53,12 @@ sealed class Units : IDisposable
         var tools = new HeldProcesses(home.Sub("agents/held"));   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
+        // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door, and told when an account changes (a limit that lifted).
+        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")), new MakerLimits(Accounts));
+        Accounts.Changed += () => _ = Task.Run(machine.Look);   // never inside the writer's call
         // A sign-in of a kind with no adapter installs it first, through the toolchain's own update (root's press; no console needed).
-        Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Install = (kind, ct) => Updater.UpdateAsync(kind, null, ct), Log = log });
+        Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Install = (kind, ct) => Updater.UpdateAsync(kind, null, ct), Log = log, Scheduler = machine });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
-        // What may run now: one in-memory scheduler for this host, asked by Copies and Delivery.
-        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")));
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder, Scheduler = machine });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")), log);
@@ -86,6 +87,7 @@ sealed class Units : IDisposable
             Turn = () => Work.Turn,   // a line asks the supervisor at its repository's place, for a holder's turn
             Seats = seats,
             Accounts = new FleetAccounts(Accounts),
+            Scheduler = machine,
             AccountName = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Name ?? id.Value,
             Bus = Bus,
             Log = log,

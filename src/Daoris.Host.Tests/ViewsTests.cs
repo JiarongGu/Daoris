@@ -294,9 +294,9 @@ public class ViewsTests
         var place = "session/" + line.Replace("line/", "");
         from = page.Changes.Count;
         var panel = await page.OpenAsync(place);
-        if (Row(panel, "section/story")!["children"]!.AsArray().Count == 0)   // the story's rows come after the line's
+        if (Row(panel, r => Is(r, "part")) is null)   // the part and its story come after the line's: the part opens when the scheduler admits its session and its agent answers
         {
-            await page.ChangeAsync("the line's story", c => c["upsert"]!.AsArray().Any(r => Is(r, "story")), from);
+            await page.ChangeAsync("the line's part", c => c["upsert"]!.AsArray().Any(r => Is(r, "part")), from);
             panel = await page.OpenAsync(place);
         }
         Assert.Contains(line, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));

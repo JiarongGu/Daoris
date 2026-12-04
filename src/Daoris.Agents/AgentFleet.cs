@@ -11,6 +11,8 @@ public sealed record AgentFleetOptions
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
     /// <summary>The API an account of the OpenAI-compatible kind is held by; null when none is configured.</summary>
     public Func<AccountId, ApiEndpoint?> EndpointOf { get; init; } = _ => null;
+    /// <summary>What admits a session (the machine's headroom and each maker's limit); null admits every start at once.</summary>
+    public Scheduler? Scheduler { get; init; }
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>How long a sign-in may take, the owner's part in a browser included.</summary>
@@ -60,6 +62,16 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (request.Mode != RunMode.Own && ModeId(adapter, request.Mode) is null)
             throw new ArgumentException($"{request.Agent.Value} has no {request.Mode switch { RunMode.Read => "read-only", RunMode.Full => "no-ask", _ => "ask" }} mode, so it cannot be started in one", nameof(request));
         var lives = request.ResumeConversation is { } resume ? accounts.OwnerOf(resume) : null;
+        if (request.For is not { } seat || o.Scheduler is not { } scheduler) return await OpenAsync(request, adapter, lives, null, ct);
+        var ask = new Ask(Ask.Session, seat.Session, seat.Role, seat.Patience) { Repo = seat.Repo, Maker = request.Agent.Value, Account = (request.Account ?? lives)?.Value };
+        var place = await scheduler.TakeAsync(ask, ct);   // waits for the machine's room and its maker's limit; held until the process ends (the run's end gives it back)
+        if (place.Squeezed) o.Log($"a {seat.Role} session of {seat.Repo} started on a busy machine after waiting {place.Waited.TotalSeconds:0} s");
+        try { return await OpenAsync(request, adapter, lives, place, ct); }
+        catch { await place.DisposeAsync(); throw; }
+    }
+
+    async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, Place? place, CancellationToken ct)
+    {
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
             ?? throw new InvalidOperationException($"no account of {request.Agent.Value} is ready to start");
         if (lives is not null && lives != account)
@@ -70,7 +82,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (!fact.On) throw new InvalidOperationException($"account '{fact.Name}' is switched off");
 
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
-        var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token));
+        var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token), place);
         var door = Door(adapter, request, fact, core);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.OpenTimeout);

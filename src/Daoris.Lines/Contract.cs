@@ -64,6 +64,8 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
 
     public IClock? Clock { get; init; }
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
+    /// <summary>What admits a part's session: its reason for a wait is drawn on the line's row; none draws none.</summary>
+    public Scheduler? Scheduler { get; init; }
     /// <summary>An account as root knows it; its id by default.</summary>
     public Func<AccountId, string> AccountName { get; init; } = id => id.Value;
     /// <summary>Who each role is cast to, and where a repository sits: the builder's start carries the model and effort its role is cast with.</summary>
