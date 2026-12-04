@@ -181,7 +181,7 @@ None. At once against a grace is decided by the standing rules (no fixed numbers
 - **Fixed after the wide review.**
   - *A parked line takes its copy back.* A restart frees every held slot, and a parked line with no word never reaches the restart's recovery. Every part opens through
     `OpenPartAsync` and the unchanged check reads the copy, so the line takes it again once, at its resume and outside its gate (`Line.Retake`; a take can wait in the keeper's queue for
-    minutes): until it ends a part that needs the copy waits the way a ticket waits and the take's end looks again, and a finish waits for it outside the gate.
+    minutes): until it ends a part that needs the copy waits the way a ticket waits and the take's end looks again, and a finish waits for that take alone, outside the gate. A take that fails is a fault, and the fault's timer looks again and takes it again (no supervisor is asked for it: a failing take is the drive's or git's, shown as the fault's words); a finish while it has failed is refused with words. A line the take finds over returns what it took.
   - *A restart that finds a turn ended and not settled* (killed between `TurnEnded` and `Settled`) ends that part `Lost`, not `Parked`: it resumes, so its turn is decided.
   - *Finish wakes a parked line*: its words are a held word like any other.
   - *Only a turn end the agent reported parks.* A turn the quiet bound ended (`TurnEnded.Quiet`, Codex) settles and keeps its process.

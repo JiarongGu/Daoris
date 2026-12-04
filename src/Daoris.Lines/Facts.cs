@@ -246,7 +246,7 @@ internal sealed record LineState(
                 Retrying r => state with { Tries = r.Try, RetryAt = r.At, Waits = Line.TransientWait },
                 MoveFailed f => state with { Failures = state.Failures + 1, FailedWhy = f.Why, FailedAt = at },
                 Waits w when w.Why.StartsWith("fault:", StringComparison.Ordinal) => state with { Waits = w.Why, Faults = state.Faults + 1, FaultAt = at },
-                Waits w => state with { Waits = w.Why },
+                Waits w => state with { Waits = w.Why.Length == 0 ? null : w.Why },   // none: a wait that passed
                 Handing h => state with { HandingTo = h.Agent },
                 Called c => state with { Calls = state.Calls + 1, Says = c is { Tool: "say", Question: { } q, Request: { } r } ? [.. state.Says ?? [], new Asked(q, r)] : state.Says },
                 Stopped s => state with { Stopped = s.Reason, Running = false, UnchangedBy = s.By, StoppedBy = s.Actor },

@@ -81,7 +81,7 @@ public sealed class Lines : IDisposable
             var log = new FactLog<LineFact>(Folder, session, Clock);
             if (log.Read().FirstOrDefault().Fact is not Started started) continue;
             if (!known.TryGetValue(session, out var words)) continue;   // a log whose session the ledger does not hold has nothing to carry on
-            lines[session] = new Line(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath), log);
+            lines[session] = new Line(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath), log) { Unheld = true };
         }
         foreach (var line in lines.Values.Where(l => open.Contains(l.Id) || l.State.Over || l.State.Landing is not null)) line.Resume();   // an over or landed line still closes and tidies what a kill left
     }
