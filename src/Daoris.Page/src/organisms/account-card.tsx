@@ -1,17 +1,18 @@
 import { useState } from "react";
-import type { Row } from "../gen/contract.ts";
-import { show, ui } from "../core/translate.ts";
+import type { Act, Row } from "../gen/contract.ts";
+import { say, show, ui } from "../core/translate.ts";
 import { useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Heading } from "../atoms/text.tsx";
+import { ActButton } from "../molecules/act-button.tsx";
 import { Card } from "../molecules/card.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
 import { MetaLine } from "../molecules/meta-line.tsx";
 import { Note } from "../molecules/note.tsx";
 import { PhaseList } from "../molecules/phase-list.tsx";
-import { RowActs, sendAct } from "../molecules/row-acts.tsx";
+import { sendAct } from "../molecules/row-acts.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
 import { Until } from "../molecules/until.tsx";
 import { FactRow } from "./fact-row.tsx";
@@ -32,10 +33,10 @@ function useName(row: Row): { name: string; label: string } {
 }
 
 /// A rename: the new name in a box, saved with the account's own *rename* press; empty goes back to who it is signed in as.
-function Rename({ row, press, name, done }: { row: Row; press: Press; name: string; done: () => void }) {
+function Rename({ row, act, press, name, done }: { row: Row; act: Act; press: Press; name: string; done: () => void }) {
   const [label, setLabel] = useState(name);
   const [refusal, setRefusal] = useState("");
-  const save = async (value: string) => { if (await sendAct(row, press, "rename", { label: value }, setRefusal)) done(); };
+  const save = async (value: string) => { if (await sendAct(row, press, act.verb, { label: value }, setRefusal)) done(); };
   return (
     <Box className="account-rename">
       <Field label={ui("account.rename-label")} value={label} onChange={setLabel} focused onKeyDown={(e) => { if (e.key === "Enter") void save(label); if (e.key === "Escape") done(); }} />
@@ -55,8 +56,8 @@ function Rename({ row, press, name, done }: { row: Row; press: Press; name: stri
 /// drawn as a fault. Drawn again in place as its steps change.
 export function AccountCard({ row, press }: { row: Row; press: Press }) {
   const { name, label } = useName(row);
-  const [renaming, setRenaming] = useState(false);
-  const rename = row.acts.some((a) => a.verb === "rename");
+  const [renaming, setRenaming] = useState<Act | null>(null);   // the act that takes the owner's words (the unit's rename), drawn as a box here
+  const [said, tell] = useState("");
   return (
     <Card as="section" className="account-card" label={name} state={row.state} data={row.id}>
       <Box as="header" className="account-head">
@@ -67,9 +68,13 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
       <Box className="account-read">{row.children.map((id) => <Read key={id} id={id} press={press} />)}</Box>
       <PhaseList ids={row.children} label={ui("account.signing-in", { name })} />
       <EvidenceLine evidence={row.evidence} />
-      <RowActs row={row} press={press} primary={false} acts={row.acts.filter((a) => a.verb !== "rename")} />
-      {renaming ? <Rename row={row} press={press} name={label} done={() => setRenaming(false)} />
-        : rename ? <Box className="row-acts"><Button size="sm" onClick={() => setRenaming(true)}>{ui("account.rename")}</Button></Box> : null}
+      <Box className="row-acts">
+        {row.acts.map((act) => act.needs
+          ? <Button key={act.verb} size="sm" onClick={() => setRenaming(act)}>{say(act.label)}</Button>
+          : <ActButton key={act.verb} act={act} primary={false} press={async () => { await sendAct(row, press, act.verb, undefined, tell); }} />)}
+      </Box>
+      <Note tone="fail">{said}</Note>
+      {renaming ? <Rename row={row} act={renaming} press={press} name={label} done={() => setRenaming(null)} /> : null}
     </Card>
   );
 }
