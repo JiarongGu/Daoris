@@ -55,6 +55,30 @@ public class StubRunTests : IDisposable
         Assert.Equal(["count=3;paths=[\"a.txt\"];staged=true", ""], given);   // the third never ran
     }
 
+    // A helper the session started (Claude's Task tool) is the session; its updates come in the session's own stream, stamped with the call that opened it (D405).
+    [Fact]
+    public async Task A_helpers_words_are_not_the_sessions_and_its_calls_do_not_break_the_sessions_message_the_record_names_the_opener()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (_, facts) = await h.Start(h.Request("stub:helper own first |own second"));
+        var turn = await facts.ThroughTurn();
+        Assert.Equal(["own first ", "own second"], turn.OfType<Said>().Select(s => s.Text));   // the helper's words before, between and after are not the session's
+        Assert.DoesNotContain(turn, f => f is MessageEnded);   // the helper's call between the two did not end the session's message
+        Assert.Equal([("task1", (string?)null), ("h1", "task1"), ("h1", "task1")], turn.OfType<ToolCalled>().Select(t => (t.Id, t.Opener)));   // the session's own call names none
+    }
+
+    // The same ask, judged by the same hand, whoever opened the call; the ask says who did.
+    [Fact]
+    public async Task A_helpers_permission_ask_reaches_the_same_judge_as_the_sessions_and_names_its_opener()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var heard = new List<PermissionAsk>();
+        var (_, facts) = await h.Start(h.Request("stub:helperask Bash {\"command\":\"ls\"}\nstub:ask Bash {\"command\":\"ls\"}", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+        await facts.ThroughTurn();
+        Assert.Equal([("Bash", "task1"), ("Bash", null)], heard.Select(a => (a.Tool, a.Opener)));
+        Assert.Equal(heard[0] with { Opener = null }, heard[1]);
+    }
+
     [Fact]
     public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
     {

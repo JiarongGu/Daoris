@@ -106,6 +106,18 @@ public class PermissionTests
         Assert.Equal(("Write", 0), (counted.Title.Words!.Args!["tool"], world.Facts(line).OfType<Called>().Count()));
     }
 
+    [Fact]
+    public async Task A_helpers_ask_is_put_to_root_as_the_sessions_would_be_and_its_record_names_the_opener()
+    {
+        using var world = new World();
+        var (line, _, ask) = await Open(world);
+        var asking = ask(new PermissionAsk("Bash", """{"command":"git push --force origin main"}""", Opener: "task1"));
+        var question = await QuestionAbout(world, "git push --force origin main");   // the same question, the same card
+        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
+        Assert.Equal(VerdictKind.Deny, (await asking).Kind);
+        Assert.Equal("task1", world.Facts(line).OfType<Called>().Single(c => c.Verdict == "root").Opener);
+    }
+
     [Theory]
     [InlineData("Bash", """{"command":"git push --force origin main"}""")]
     [InlineData("Bash", """{"command":"git reset --hard origin/main"}""")]
