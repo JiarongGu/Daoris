@@ -257,7 +257,7 @@ internal sealed class LineRows : IRowSource
         };
         Act[] stop = running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
         var number = part.Id.ToString(CultureInfo.InvariantCulture);
-        return new Row($"{PartKind}/{line}/{number}", PartKind, 0, Text.Written(part.Agent), detail, rowState, now, part.At, atLimit ? limit!.At : null, stop,
+        return new Row($"{PartKind}/{line}/{number}", PartKind, 0, Text.Of(LinesWords.PartName, Args(("agent", part.Agent), ("part", number))), detail, rowState, now, part.At, atLimit ? limit!.At : null, stop,
             new Evidence("read", part.At, part.Tier), [$"{OutputKind}/{line}/{number}"], Shape.Agent, line);
     }
 }

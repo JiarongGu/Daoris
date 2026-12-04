@@ -16,7 +16,7 @@
   "plugins.refused.digest": { "en": "{plugin} goes on only with the digest of what it declares, as its row shows it", "zh": "{plugin} 只能按其行所示声明的摘要开启" },
   "plugins.refused.source": { "en": "{plugin}'s source changed since its update was shown: update it again to see what it changes", "zh": "{plugin} 的来源在显示更新后已变化：请重新更新以查看改动" },
   "plugins.refused.copy": { "en": "{plugin}'s folder could not be copied, and what was installed stands", "zh": "无法复制 {plugin} 的文件夹，已安装的内容保持不变" },
-  "plugins.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有「{act}」的权限" },
+  "plugins.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有“{act}”的权限" },
   "plugins.refused.off": { "en": "{plugin} is off: you switch it on", "zh": "{plugin} 已关闭：需由你开启" },
   "plugins.refused.surface": { "en": "{plugin}'s surface is not the one granted: accept its update first", "zh": "{plugin} 的声明内容不是已授权的那份：请先接受其更新" },
   "plugins.refused.unknown": { "en": "No plugin named {plugin} is installed", "zh": "没有安装名为 {plugin} 的插件" },

@@ -60,7 +60,7 @@
   "agents.desk.start.repository": { "en": "Add a repository", "zh": "添加仓库" },
   "agents.desk.start.repository.when": { "en": "Done when a repository is registered.", "zh": "注册了一个仓库时即完成。" },
   "agents.desk.start.setup": { "en": "Set the repository up", "zh": "配置仓库" },
-  "agents.desk.start.setup.when": { "en": "Done when each repository holds its declaration (daoris.json), which its set-up’s Apply writes.", "zh": "每个仓库都有自己的声明（daoris.json）时即完成，由其配置页的「应用」写入。" },
+  "agents.desk.start.setup.when": { "en": "Done when each repository holds its declaration (daoris.json), which its set-up’s Apply writes.", "zh": "每个仓库都有自己的声明（daoris.json）时即完成，由其配置页的“应用”写入。" },
   "agents.desk.start.roles": { "en": "Fill the roles", "zh": "分配角色" },
   "agents.desk.start.roles.when": { "en": "Done when each repository has a builder filled in this computer’s roles file; its set-up picks who drives.", "zh": "每个仓库都在本机的角色文件中有构建者时即完成；在它的配置页选择由谁驱动。" },
   "agents.desk.start.ask": { "en": "Say what you want done", "zh": "说出你要做的事" },

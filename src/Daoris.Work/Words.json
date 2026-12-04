@@ -18,7 +18,7 @@
   "work.refused.question": { "en": "No such question", "zh": "没有这个问题" },
   "work.refused.answered": { "en": "The question is already answered, or its asker withdrew it", "zh": "问题已经有了回答，或提问者已将其撤回" },
   "work.withdrawn.detail": { "en": "Withdrawn by its asker: what it asked about has changed", "zh": "提问者已撤回：所问的内容已经变了" },
-  "work.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有「{act}」的权限" },
+  "work.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有“{act}”的权限" },
   "work.refused.own-work": { "en": "The asker and the sessions that made the work cannot answer this question", "zh": "提问者和做出这份工作的会话都不能回答这个问题" },
   "work.refused.unbound": { "en": "Only the session started for this question answers it", "zh": "只有为此问题启动的会话才能回答" },
   "work.refused.moved": { "en": "The question has moved on to another role", "zh": "问题已转交给其他角色" },
