@@ -24,7 +24,7 @@ internal interface IDoor
 internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
     string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> Ask,
     TimeSpan QuietEnd, TimeSpan QuietPoll, string? Secret = null, string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
-    Func<string, ModeRan>? Ran = null, bool OneShot = false)
+    Func<string, ModeRan>? Ran = null)
 {
     /// <summary>Words an agent left, with the account's key as *** and a URL's userinfo cut, before they reach a fact or a row.</summary>
     public string Clean(string words) => Redaction.Clean(words, Secret);

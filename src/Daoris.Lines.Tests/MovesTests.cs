@@ -80,8 +80,7 @@ public class MovesTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looking);
             world.Reopen();
 
-            await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the builder's part resumed");
-            await world.Delivery.LookAsync(Bound);   // what was asked is closed as broken; it is asked again after the minute
+            await world.Delivery.LookAsync(Bound);   // the builder is parked: the restart resumes none, and the landing goes on   // what was asked is closed as broken; it is asked again after the minute
             world.Clock.Now += TimeSpan.FromMinutes(1);
             await world.Delivery.LookAsync(Bound);
             await world.Until(line, f => f.OfType<Closed>().Any(), "the line closed");   // the line writes it after the session's close
@@ -107,25 +106,25 @@ public class MovesTests
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
-        await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the red's turn");
+        await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the red's turn");   // the red wakes the parked builder: part 2, in its conversation
         await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // this turn ends limited
-        await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the next part's first turn");
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 3), "the next part's first turn");
 
         var facts = world.Facts(line);
         var parts = facts.OfType<PartOpened>().ToList();
-        Assert.Equal(("start", "limit"), (parts[0].Why, parts[1].Why));
-        Assert.Equal(parts[0].Agent, parts[1].Agent);
-        Assert.NotEqual(parts[0].AccountId, parts[1].AccountId);
-        Assert.Equal(("a", "b"), (parts[0].Account, parts[1].Account));
-        Assert.Equal(["Limit"], facts.OfType<PartEnded>().Select(e => e.How));
-        Assert.NotEqual(parts[0].Conversation, parts[1].Conversation);   // an account's conversation does not cross to another
+        Assert.Equal(("start", "wake", "limit"), (parts[0].Why, parts[1].Why, parts[2].Why));
+        Assert.Equal(parts[1].Agent, parts[2].Agent);
+        Assert.NotEqual(parts[1].AccountId, parts[2].AccountId);
+        Assert.Equal(("a", "a", "b"), (parts[0].Account, parts[1].Account, parts[2].Account));
+        Assert.Equal(["Parked", "Limit"], facts.OfType<PartEnded>().Select(e => e.How));
+        Assert.NotEqual(parts[1].Conversation, parts[2].Conversation);   // an account's conversation does not cross to another
         Assert.Equal([1, 2, 3], facts.OfType<Delivered>().Select(d => d.Word));   // the word the limit ended on is not said again
 
-        var brief = facts.OfType<TurnEnded>().Single(t => t.Part == 2).Last;   // the stub echoes the first prompt
+        var brief = facts.OfType<TurnEnded>().Single(t => t.Part == 3).Last;   // the stub echoes the first prompt
         foreach (var told in new[] { "not your memory", "Add a file.", "Only think about it.", "checks is red: b.txt is wrong.", "answer 3" })
             Assert.Contains(told, brief);
         Assert.True(Brief.Weight(brief) < 40_000);
-        Assert.Equal(RowState.Idle, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.EndsWith("/2", StringComparison.Ordinal))).State);   // open, between turns
+        Assert.Equal(RowState.Done, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.EndsWith("/3", StringComparison.Ordinal) && r.State == RowState.Done)).State);   // its turn settled with nothing to tell: parked
     }
 
     [Fact]
@@ -268,14 +267,15 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Accounts.Switch(world.A, false);
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);   // no account of it is ready
-        await world.Lines.SayAsync(line, "stub:say hello", Level.Ordinary, world.Actors.Root, Bound);
-        await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the word's turn");
+        await world.Lines.SayAsync(line, "stub:say hello", Level.Ordinary, world.Actors.Root, Bound);   // the parked line has no part to tell: the word waits for an account
+        await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Line.PlaceWait), "the wait for an account");
 
-        Assert.Equal([1, 2], world.Facts(line).OfType<Delivered>().Select(d => d.Word));
+        Assert.Equal([1], world.Facts(line).OfType<Delivered>().Select(d => d.Word));
         Assert.Single(world.Facts(line).OfType<PartOpened>());
         world.Accounts.Switch(world.A, true);   // the change wakes the line: neither the clock nor a look moves
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over");
         Assert.Equal(("stub-quiet", "agent"), (world.Facts(line).OfType<PartOpened>().Last().Agent, world.Facts(line).OfType<PartOpened>().Last().Why));
+        await world.Until(line, f => f.OfType<Delivered>().Any(d => d.Word == 2), "the held word told to the handed-over part");
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Delivered>().Count() == 2, "the turn running");
         await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
-        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the next part");
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 3, "the next part");   // the word woke the parked builder (part 2), whose limited turn is handed over
 
         var next = world.Facts(line).OfType<PartOpened>().Last();
         Assert.Equal(("stub-quiet", "agent", "b"), (next.Agent, next.Why, next.Account));
@@ -387,8 +387,8 @@ public class MovesTests
 
         Assert.Equal(new Decision.Move(new AgentId("stub"), new AccountId("b"), "limit"), Place(null, [Cool("a-id", 5), Ready("b")], Next(Ready("c"))));
         Assert.Equal(new Decision.Move(new AgentId("other"), new AccountId("c"), "agent"), Place(null, [Cool("a-id", 5), Cool("b", 3)], Next(Cool("x", 1), Ready("c"))));
-        Assert.Equal(new Decision.Park(now.AddHours(1)), Place(null, [Cool("a-id", 5), Cool("b", 3)], Next(Cool("c", 1))));   // the earliest, computed
-        Assert.Equal(new Decision.Park(now.AddHours(5)), Place(new AccountId("a-id"), [Cool("a-id", 5), Ready("b")], Next(Ready("c"))));   // root's pick: its own reset
+        Assert.Equal(new Decision.Later(now.AddHours(1)), Place(null, [Cool("a-id", 5), Cool("b", 3)], Next(Cool("c", 1))));   // the earliest, computed
+        Assert.Equal(new Decision.Later(now.AddHours(5)), Place(new AccountId("a-id"), [Cool("a-id", 5), Ready("b")], Next(Ready("c"))));   // root's pick: its own reset
         Assert.Equal(new Decision.Move(new AgentId("stub"), new AccountId("a-id"), "limit"), Place(new AccountId("a-id"), [Ready("a-id"), Ready("b")]));   // and back to it when it is ready
         Assert.IsType<Decision.Hold>(Place(null, []));
 

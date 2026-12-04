@@ -164,3 +164,13 @@ It retires by a revert: a part ended `Parked` reads to the old code as a line wi
 ## 10. Questions for the owner
 
 None. At once against a grace is decided by the standing rules (no fixed numbers, measured room, saving tokens), and 挂起 for "parked" is a catalogue word slice 11 may change.
+
+## As built
+
+- **Where it parks.** `SettleAsync` writes `Settled`, then parks when the decision was `Wait` or `Ask` and the part is idle (`Line.ParkAsync`: `PartEnded(part, "Parked")`, the part marked superseded so what its ending process says is no turn's end, then `Run.FinishAsync`). `MoveAsync` parks an idle part first, so a hand-over's `first:`/`EndOld` are gone.
+- **A restart finds an idle open part ended `Parked`, not `Lost`** (the note said `Lost`, resumed once): a part whose turn had settled has nothing to resume, so no restart turn is told; a part mid-turn is still `Lost` and told the restart words.
+- **The own-holder exemption stays** (`Scheduler.Against`): a session's reader is judged without its own builder's place. A hand-over no longer needs it, a reader does.
+- **The wait on an asked part** comes from `Line.AskedOf` (Work's parts the line asked and has not heard), passed to the row as the reader of a limit is; `AtLimit` reads a `Parked` last part as it reads a `Limit` one. A word taken back while its wake waits leaves the line parked with nothing to tell (the walk returns).
+- **The exit watch is gone** after tracing it: a say to a run whose agent exited fails its request with the exit (`LinePeer.RequestAsync`), `AcpDoor.Turn` reads it and ends the run, so nothing was lost; the Agents test now says that.
+- **Flip 6 is not measured here** (steward's decision: it spends the owner's model usage). It is measured at the owner's next real run, before this ships to an install; if resumes miss the cache, a grace before parking is added.
+- **Size.** Lines production +20 (3,039), tests +190 (3,382: the seven-behaviour file and the existing tests that now see a part per wake); Agents production -13 (3,294), tests +1.

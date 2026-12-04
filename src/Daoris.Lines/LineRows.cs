@@ -16,13 +16,13 @@ internal sealed class LineRows : IRowSource
     readonly Func<string?, Words> who;
     readonly RowFeed feed;
 
-    public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures, (Words Why, DateTimeOffset Until)? Machine)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
+    public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures, (Words Why, DateTimeOffset Until)? Machine, string? Asked)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
         Func<string, long>? questionsEarlier = null)
     {
         this.who = who;
         earlier = questionsEarlier;
         this.deeds = deeds;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine)
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked)
             .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
     }
 
@@ -78,13 +78,13 @@ internal sealed class LineRows : IRowSource
     static Answer Refuse(string key, params (string, string)[] args) => new(null, LinesWords.Say(key, args));
 
     /// <summary>Whether the line waits at the limit its last part ended on: only then do the accounts say when it goes on, and which other is ready.</summary>
-    public static bool AtLimit(LineState state) => state.Waits == Line.PlaceWait && state.Parts.LastOrDefault() is { Ended: "Limit" };
+    public static bool AtLimit(LineState state) => state.Waits == Line.PlaceWait && state.Parts.LastOrDefault() is { Ended: "Limit" or "Parked" };
 
     static Dictionary<string, string> Args(params (string Name, string Value)[] args) => args.ToDictionary(a => a.Name, a => a.Value);
 
     /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word root still has queued. `limit` is what
-    /// the accounts say of a line that waits at a limit, read by the caller. `machine` is why its next part waits for the machine and until when, read live from its ask. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
-    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (Words Why, DateTimeOffset Until)? machine = null)
+    /// the accounts say of a line that waits at a limit, read by the caller. `askedOf` is the repository of a session it asked that has not answered. `machine` is why its next part waits for the machine and until when, read live from its ask. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
+    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (Words Why, DateTimeOffset Until)? machine = null, string? askedOf = null)
     {
         var id = $"{LineKind}/{line}";
         limit = AtLimit(state) ? limit : null;
@@ -110,6 +110,8 @@ internal sealed class LineRows : IRowSource
             { Asked: "nobody" } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsNobody), null),
             { Asked: "supervisor" } => (RowState.Waiting, Text.Of(LinesWords.WaitsSupervisor), state.AskedUntil),
             { SaidDone: true, Submitted: null, Running: false } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsDone), null),   // the builder said nothing needs changing: Finish ends it
+            _ when askedOf is not null => (RowState.Waiting, Text.Of(LinesWords.WaitsPart, Args(("repo", askedOf))), (DateTimeOffset?)null),   // parked, the session it asked of another repository not yet heard
+            _ when state.OpenSays.Any() => (RowState.Waiting, Text.Of(LinesWords.WaitsSay), (DateTimeOffset?)null),
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsLanding), (DateTimeOffset?)null),
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end) and stopping its turn (while one runs) are presses of their own.
@@ -238,7 +240,7 @@ internal sealed class LineRows : IRowSource
         if (who is not null) said["actor"] = who(part.Actor);
         var detail = new Text(new Words(part.Ended is null ? LinesWords.PartRunning : LinesWords.PartEnded, args, said), null);
         var running = part.Ended is null && state.Running;
-        var rowState = part.Ended switch { null => running ? RowState.Working : RowState.Idle, "Done" or "Cancelled" => RowState.Done, _ => RowState.Failed };
+        var rowState = part.Ended switch { null => running ? RowState.Working : RowState.Idle, "Done" or "Cancelled" or "Parked" => RowState.Done, _ => RowState.Failed };
         // What the part does now: it asks root's leave, it is in a tool (a call its agent reported is open in the turn), it thinks, it is between turns, it is at
         // its limit (until the deadline, where a reset is known), or it has ended.
         var atLimit = part.Ended == "Limit" && limit is not null && state.Parts[^1].Id == part.Id;

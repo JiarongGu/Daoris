@@ -177,6 +177,8 @@ internal sealed record LineState(
     /// <summary>The builder's `say` questions whose answer it was not told yet.</summary>
     public IEnumerable<Asked> OpenSays => (Says ?? []).Where(q => !Words.Any(w => w.Key?.EndsWith("/" + q.Value, StringComparison.Ordinal) == true && w.Key.StartsWith("heard.", StringComparison.Ordinal)));
     public PartView? Open => Parts.LastOrDefault(p => p.Ended is null);
+    /// <summary>The builder has nothing to do: no part is open, the line is not over, and the last part ended `Parked` (its process ended at the turn's settle); a word wakes it.</summary>
+    public bool Parked => Open is null && !Over && Parts.LastOrDefault() is { Ended: "Parked" };
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
     /// <summary>The held words a speaker may still send now, change or take back: their own, at the end of the turn.</summary>
     public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => !LinesOptions.Own(w.By) && w.Level == Level.Ordinary)];

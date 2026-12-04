@@ -1,6 +1,8 @@
 {
   "lines.waits.permission": { "en": "The builder asks your leave for something the policy makes yours; see the question", "zh": "构建者请求你批准一项按策略归你决定的操作，请查看该问题" },
-  "lines.waits.landing": { "en": "Waiting for the landing's next step", "zh": "等待落地的下一步" },
+  "lines.waits.landing": { "en": "Parked: waiting for its landing's checks and reviews", "zh": "已挂起：等待落地的检查与评审" },
+  "lines.waits.part": { "en": "Parked: waiting for the session it asked of {repo}", "zh": "已挂起：等待向 {repo} 请求的子会话" },
+  "lines.waits.say": { "en": "Parked: waiting for the supervisor's answer to what the builder said", "zh": "已挂起：等待主管答复构建者说的话" },
   "lines.waits.nobody": { "en": "The builder made no commit in two turns and nobody supervises the builder role; it needs you", "zh": "构建者连续两轮没有提交，而构建者角色没有人监督，需要你来处理" },
   "lines.waits.supervisor": { "en": "The builder made no commit in two turns; the builder's supervisor was asked", "zh": "构建者连续两轮没有提交，已询问构建者的主管" },
   "lines.waits.stalled": { "en": "The session waits for the builder's commit, the builder made none after the supervisor was asked, and nobody answered in time: it needs you", "zh": "会话在等构建者的提交，询问主管后构建者仍未提交，且无人及时回答：需要你来处理" },
@@ -115,6 +117,7 @@
   "lines.tier.untold": { "en": "not reported", "zh": "未报告" },
   "lines.end.done": { "en": "done", "zh": "已完成" },
   "lines.end.cancelled": { "en": "stopped", "zh": "已停止" },
+  "lines.end.parked": { "en": "parked: no process runs, and the next word goes on in its conversation", "zh": "已挂起：没有进程在运行，下一句话会在原对话中继续" },
   "lines.end.lost": { "en": "lost when Daoris stopped", "zh": "Daoris 停止时中断" },
   "lines.end.limit": { "en": "its account reached its limit", "zh": "账号已达上限" },
   "lines.end.access": { "en": "its account could not be used", "zh": "账号无法使用" },

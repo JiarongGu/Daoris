@@ -400,10 +400,10 @@ public class LinesTests
         Assert.False(world.Facts(line).OfType<PartEnded>().Any());
 
         await world.Lines.SayAsync(line, "stub:build n.txt now", Level.Now, world.Actors.Root, Bound);
-        await world.Until(line, f => f.OfType<Submitted>().Any(), "the work after the stop submitted");
+        await world.Until(line, f => f.OfType<Submitted>().Any() && f.OfType<PartEnded>().Count() == 2, "the work after the stop submitted, and its part parked");
 
         var facts = world.Facts(line);
-        Assert.Equal(["Cancelled"], facts.OfType<PartEnded>().Select(e => e.How));
+        Assert.Equal(["Cancelled", "Parked"], facts.OfType<PartEnded>().Select(e => e.How));
         var parts = facts.OfType<PartOpened>().ToList();
         Assert.Equal(("start", "now"), (parts[0].Why, parts[1].Why));
         Assert.Equal(parts[0].Conversation, parts[1].Conversation);   // the same conversation goes on

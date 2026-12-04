@@ -21,7 +21,7 @@ internal abstract record Decision
     public sealed record Resume : Decision;
     /// <summary>Stop the running turn, then go on in the same conversation with the words.</summary>
     public sealed record Interrupt : Decision;
-    /// <summary>Root stopped the turn and has spoken since (or a word of theirs goes now): the conversation goes on, told the held words.</summary>
+    /// <summary>Root stopped the turn and has spoken since (or a word of theirs goes now), or a word is held for a parked line: the conversation goes on, told the held words.</summary>
     public sealed record Reopen : Decision;
     /// <summary>The turn ended with no commit while the landing waits for one: say so once, as an ordinary word.</summary>
     public sealed record Nudge : Decision;
@@ -32,10 +32,10 @@ internal abstract record Decision
     /// <summary>The line is closed, stopped or has no part: nothing is done.</summary>
     public sealed record Hold : Decision;
     /// <summary>Open the next part on this agent and account: the part's own account, where it is ready again, goes on in its conversation;
-    /// any other is briefed. Why is `limit`, `restart`, `transient`, `now` (root's word after a stopped turn) or `agent`.</summary>
+    /// any other is briefed. Why is `limit`, `restart`, `transient`, `now` (root's word after a stopped turn), `wake` (a word for a parked line) or `agent`.</summary>
     public sealed record Move(AgentId Agent, AccountId Account, string Why) : Decision;
     /// <summary>No account is ready: wait for the earliest moment one is.</summary>
-    public sealed record Park(DateTimeOffset Until) : Decision;
+    public sealed record Later(DateTimeOffset Until) : Decision;
 }
 
 /// <summary>The one pure decision: a function of the line's facts, the trigger and what accounts were read for it.</summary>
@@ -54,7 +54,7 @@ static class Decider
         if (trigger == Trigger.Place) return Place(line, reach!);
         if (trigger == Trigger.HandOver)
         {
-            if (line.Open is null && line.StoppedTurn is null || line.HandingTo is null) return new Decision.Hold();   // a line whose turn root stopped is handed over at once
+            if (line.Open is null && line.StoppedTurn is null && !line.Parked || line.HandingTo is null) return new Decision.Hold();   // a line whose turn root stopped, or that is parked, is handed over at once
             if (line.Running) return new Decision.Wait();
             return HandOver(line, reach) is { } handing ? handing : new Decision.Wait();   // the look asks again
         }
@@ -65,7 +65,7 @@ static class Decider
             if (line.StoppedTurn is not null)   // the line waits for root's next word; nobody else's starts it
                 return line.Open is not null ? new Decision.Wait()
                     : line.Woken || pending.Any(w => w.Level == Level.Now) ? new Decision.Reopen() : new Decision.Wait();
-            if (line.Open is null) return new Decision.Hold();
+            if (line.Open is null) return line.Parked && line.Landing is null ? new Decision.Reopen() : new Decision.Hold();   // a word wakes a parked line, unless its landing is seen
             if (!line.Running) return new Decision.Resume();
             return pending.Any(w => w.Level == Level.Now) ? new Decision.Interrupt() : new Decision.Wait();
         }
@@ -92,7 +92,7 @@ static class Decider
     {
         var last = line.Parts.LastOrDefault();
         var agent = new AgentId(last?.Agent ?? line.Started.Agent);
-        var why = last?.Ended switch { "Lost" => "restart", "Transient" => "transient", "Cancelled" => "now", _ => "limit" };
+        var why = last?.Ended switch { "Lost" => "restart", "Transient" => "transient", "Cancelled" => "now", "Parked" => "wake", _ => "limit" };
         var picked = reach.Picked is { } p && reach.Same.Any(a => a.Id == p) ? p : null;   // a pick of another agent's account does not bind this one
         IReadOnlyList<AccountReading> same = picked is { } pick ? [.. reach.Same.Where(a => a.Id == pick)] : reach.Same;
         IReadOnlyList<Candidate> next = picked is null ? reach.Next : [];
@@ -102,6 +102,6 @@ static class Decider
         foreach (var candidate in next)
             if (candidate.Accounts.FirstOrDefault(a => a.Ready) is { } ready) return new Decision.Move(candidate.Agent, ready.Id, "agent");
         var earliest = same.Concat(next.SelectMany(c => c.Accounts)).Min(a => a.ReadyAt);
-        return earliest is { } at ? new Decision.Park(at) : new Decision.Hold();
+        return earliest is { } at ? new Decision.Later(at) : new Decision.Hold();
     }
 }

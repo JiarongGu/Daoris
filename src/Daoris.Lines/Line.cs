@@ -212,6 +212,9 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>Why the line's next part waits for the machine and until when, read live from its ask; none without one.</summary>
     internal (Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Volatile.Read(ref ticket)?.Waits;
 
+    /// <summary>The repository of a session the builder asked of another that has not answered yet, the line's wait while parked; none without one.</summary>
+    internal string? AskedOf => Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
+
     /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the row's wait goes with it.</summary>
     void Withdraw()
     {
@@ -222,8 +225,8 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     /// <summary>Opens the next part, on the part before it agent unless one is named, where the machine admits it, the gate held. Its ask is validated (what the start would be refused
     /// for throws) and queued once, or kept; waiting, it opens nothing, and its row reads why and until when from the ask. The prompt is made only once the part may open; with
-    /// <paramref name="tell"/> the held words are told after it, marked told only once the part opened. <paramref name="first"/> runs before (a move ends the part before it).</summary>
-    async Task OpenPartAsync(string why, Func<string?> prompt, string? resume, AccountId? account, AgentId? agent = null, bool tell = false, Func<Task>? first = null)
+    /// <paramref name="tell"/> the held words are told after it, marked told only once the part opened.</summary>
+    async Task OpenPartAsync(string why, Func<string?> prompt, string? resume, AccountId? account, AgentId? agent = null, bool tell = false)
     {
         opening = true;
         var state = State;
@@ -238,7 +241,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
         if (ticket is null && Options.Agents.Admit(request, new Seating(id, state.Started.Repo, CastRoles.Builder, Options.Turn())) is { } asked) (ticketFor, ticket) = (agent, asked);
         if (ticket is { Place: null }) { lines.Changed(); return; }   // its row says why
-        if (first is not null) await first();
         var place = ticket?.Place;   // none where nothing admits sessions
         ticket = null;
         lines.Changed();
@@ -345,12 +347,24 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             var state = State;
             if (state.Over || state.Unsettled is not { } turn) return;
             await SubmitHeadAsync(state);
-            await ActAsync(DecideEnd(State));
+            var decision = DecideEnd(State);
+            await ActAsync(decision);
             Append(new Settled(turn));
+            if (decision is Decision.Wait or Decision.Ask) await ParkAsync();   // nothing to tell this part: its process ends, its place goes back
             Stalled();
             await WithdrawUnwantedAsync();   // a turn that ended well ends a transient episode: its question is withdrawn
         }
         finally { gate.Release(); }
+    }
+
+    /// <summary>The open part is idle and has nothing to tell: its end is written as `Parked` (the fact before the act), then its process ends and its place goes back. The line goes on
+    /// in the same conversation when a word is kept (<see cref="Decision.Reopen"/>). A part whose turn runs, or that is not this process's, is left. The gate is held.</summary>
+    async Task ParkAsync()
+    {
+        if (State is not { Running: false, Over: false, Open: { } open } || current is not { Wrote: false } part || part.Id != open.Id) return;
+        part.Superseded = true;   // its process is ending: nothing it says after is a turn's end or a limit to act on
+        WriteEnd(part, "Parked");
+        await part.Run.FinishAsync();
     }
 
     /// <summary>A line whose supervisor was asked about a stall waits for the holder's turn: its wake is set again at each look and settling (a sooner wake takes the
@@ -513,8 +527,14 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>Acts on a decision, the gate held.</summary>
     async Task ActAsync(Decision decision)
     {
-        if (decision is Decision.Reopen) { await ReopenAsync(); return; }
-        if (current is null) return;   // after a restart nothing is told to a part until one is open again
+        if (decision is Decision.Reopen)
+        {
+            if (!State.Parked) { await ReopenAsync(); return; }
+            await EnsureCopyAsync();   // a word after a restart finds the copy freed
+            await PlaceHeldAsync();   // a parked line goes on through the one place walk
+            return;
+        }
+        if (current is null && (decision is not Decision.Move || State.Open is not null)) return;   // after a restart nothing is told to a part until one is open again; a parked line's hand-over has none to tell
         switch (decision)
         {
             case Decision.Move move:
@@ -589,6 +609,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     {
         var state = State;
         if (state.Over || state.Open is not null || state.Parts.Count == 0) return;
+        if (state.Parked && state.Pending.Count == 0 && state.HandingTo is null) return;   // the word that woke it was taken back: nothing to tell
         var decision = Decider.Decide(state, Trigger.Place, ReachOf(state));
         if (decision is Decision.Move move)
         {
@@ -596,7 +617,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             return;
         }
         if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
-        if (decision is Decision.Park park) lines.Due(id, park.Until);
+        if (decision is Decision.Later later) lines.Due(id, later.Until);
     }
 
     /// <summary>A provider failure that passes, read from the part that ended and nothing else: the next try is written with its time, and its timer
@@ -686,8 +707,8 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     });
 
-    /// <summary>Opens the part a move says, the gate held. The turn's end is settled first (its head read and submitted); once the machine admits the new part, a part still running
-    /// is ended, then the new part opens: the account the decision judged is the account opened. Its own account, ready again, goes on in its own conversation told only why (one
+    /// <summary>Opens the part a move says, the gate held. The turn's end is settled first (its head read and submitted), an idle part is parked, then the new part asks for its place:
+    /// the account the decision judged is the account opened. Its own account, ready again, goes on in its own conversation told only why (one
     /// that ended fatally, a resume refused, is not gone on in); anything else is briefed. A part that cannot be opened is a wait its timer retries.</summary>
     async Task MoveAsync(Decision.Move move)
     {
@@ -698,18 +719,13 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         }
         try
         {
+            await ParkAsync();   // an idle part ends before the next asks for a place: the session never holds one while it asks for another
             var last = State.Parts.Last();
             var goesOn = move.Account.Value == last.AccountId && move.Agent.Value == last.Agent && last.Conversation.Length > 0 && last.Ended != nameof(EndKind.Fatal);
-            async Task EndOld()
-            {
-                if (current is not { Wrote: false } old) return;
-                await old.Run.FinishAsync();   // the old part ends before the new one opens
-                WriteEnd(old, "Done");
-            }
             if (goesOn)
-                await OpenPartAsync(move.Why, () => move.Why switch { "restart" => RestartWords, "transient" => GoOnWords(last.EndedWords), "now" => null, _ => ResetWords }, last.Conversation, move.Account, move.Agent, tell: true, first: EndOld);
+                await OpenPartAsync(move.Why, () => move.Why switch { "restart" => RestartWords, "transient" => GoOnWords(last.EndedWords), "now" or "wake" => null, _ => ResetWords }, last.Conversation, move.Account, move.Agent, tell: true);
             else
-                await OpenPartAsync(move.Why, () => BriefedPrompt(State), null, move.Account, move.Agent, first: EndOld);
+                await OpenPartAsync(move.Why, () => BriefedPrompt(State), null, move.Account, move.Agent);
         }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
@@ -732,7 +748,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             throw agent == AgentOf(state) ? Refused("same", $"the line is on {agent.Value} and its account already", ("agent", agent.Value)) : Refused("no-account", $"{agent.Value} has no account", ("agent", agent.Value));
         Withdraw();   // the ask was for the agent it leaves: the line's route, looked at once below, asks for the named one
         Append(new Handing(agent.Value));
-        if (state.Open is not null || state.StoppedTurn is not null) await HandHeldAsync();
+        if (state.Open is not null || state.StoppedTurn is not null || state.Parked) await HandHeldAsync();
         else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at its timer
     }, ct);
         lines.Wake(this);   // its route once: a first part, a try or a reopen that waited for the machine asks for the named agent
@@ -794,9 +810,9 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         if (state.Open is { } stale)
         {
             if (state.Unsettled is { } turn && state.Stopped is null) { await SubmitHeadAsync(state); Append(new Settled(turn)); }
-            Append(new PartEnded(stale.Id, state.Stopped is not null || state.StoppedTurn == stale.Id ? "Cancelled" : state.Landing is not null || state.Tip is not null ? "Done" : "Lost"));
+            Append(new PartEnded(stale.Id, state.Stopped is not null || state.StoppedTurn == stale.Id ? "Cancelled" : state.Landing is not null || state.Tip is not null ? "Done" : state.Running ? "Lost" : "Parked"));   // an idle part's process went with the host: it is parked
             state = State;
-            if (!state.Over && state.Landing is null && state.StoppedTurn is null) Append(new Waits(PlaceWait));   // a turn root stopped waits for their word, not a place
+            if (!state.Over && state.Landing is null && state.StoppedTurn is null && !state.Parked) Append(new Waits(PlaceWait));   // a turn root stopped waits for their word, a parked line for a word, not a place
         }
         state = State;
         if (state.Over || state.Landing is not null) return;
@@ -811,7 +827,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             Append(new Requested("place", placed?.Value, Request: placed?.Request));
         }
         if (state.Parts.Count == 0) await OpenFirstHeldAsync();
-        else if (state.Waits == PlaceWait && state.Open is null) await PlaceHeldAsync();
+        else if ((state.Waits == PlaceWait || state.Parked) && state.Open is null) await PlaceHeldAsync();
         else if (state.StoppedTurn is not null && state.Open is null)   // a word that came for a stopped turn goes now, on the agent a hand-over names where one of its accounts is ready
             await ActAsync(state.HandingTo is not null && Decider.Decide(state, Trigger.HandOver, ReachOf(state)) is Decision.Move hand ? hand : Decider.Decide(state, Trigger.WordKept));
     }));

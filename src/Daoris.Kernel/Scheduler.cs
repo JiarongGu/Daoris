@@ -298,7 +298,7 @@ public sealed class Scheduler : IDisposable
         return (why, factor);
     }
 
-    /// <summary>Whether a held work counts against an ask: measured, and for a session not its own holder's (a line's next part is never judged against the part it replaces).</summary>
+    /// <summary>Whether a held work counts against an ask: measured, and for a session not its own holder's (a session's reader is never judged against its own builder's place, the builder it reviews).</summary>
     static bool Against(Item held, Item ask) => held.Measured && !(ask.Sessional && held.Ask.Holder == ask.Ask.Holder);
 
     void Admit(Item w, DateTimeOffset now, bool squeezed, double factor)

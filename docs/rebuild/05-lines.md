@@ -13,7 +13,8 @@ Builders read this note and `05-lines-harvest.md`.
 ## What stays from the old rules (the harvest has the sources)
 
 - A line is one quest's work; each part is one agent conversation, resumed only by the id kept from the wire; a part left
-  is never resumed again, going back opens a new part. The old part ends before the new one opens.
+  is never resumed again, going back opens a new part. The old part ends before the new one opens. A builder with nothing to do holds no process: its part ends `Parked` at the
+  turn's settle, and a word opens a new part in the same conversation (`31-parking.md`, D404).
 - One pure decision answers every trigger (a word kept, a turn's end, a limit, a red, a restart, a hand-over): resume,
   new part, wait (until when, why) or hold (why). It never walks accounts itself: it reads Agents' choice as handed. A walk
   happens once: the account judged is the account opened.
@@ -132,8 +133,8 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   ends it). Root’s stop of the run is a red no streak counts: the builder waits for root’s word. The session has nothing landing while nothing is submitted, or once a red about the last submit was said since it (a
   red about a candidate since replaced counts for nothing); where a supervisor was asked, the line waits for its holder's turn (the casting's `turnMinutes`), its
   wake set again at each look and settling (a sooner wake takes the line's one timer), and at its end, with no commit since, it needs root (`lines.waits.stalled`).
-- **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; an idle part
-  is resumed with them at once. A red on a gate the candidate moved in its own `daoris.json` says that the line's declaration runs it, in the word and in
+- **Reds.** The line reads its run's facts (Delivery's `Watch`); a red's findings become an ordinary word; a parked line
+  is woken with them at once. A red on a gate the candidate moved in its own `daoris.json` says that the line's declaration runs it, in the word and in
   the story (`lines.story.red.gate-moved`). Findings past their bound are cut, the whole in a file the word names and the builder's brief keeps; the story row
   shows an ellipsis, never the file. A red is Delivery's `Red` fact, which every end of the act for a candidate writes (a check's or a review's, a check's
   on the merge result, a landing conflict's, a decision's yes), so each is said once. A press that stops the run is such a red (`stopped`), whose findings name who pressed: the story says the run was stopped in the catalogue's words
@@ -145,13 +146,18 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 - **Hand-over.** The next part on the named agent, briefed, the same copy; a turn that runs finishes first and its end is settled (head
   read, commit submitted) before the part opens. Refused for the same agent and account, a closed quest, a stopped line, an agent with no
   account. Where no account of the agent is ready the hand-over waits like a limit (woken by its timer at the computed earliest reset, or by any change of an account) and held
-  words go to the current part meanwhile; a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
+  words wait for the part that opens (a part still running takes them at its turn's end; a parked line has none to tell); a hand-over asked while a limit ends the turn, or while the line waits to be placed, is honoured
   when the next part opens, which is at once where an account of the named agent is ready (root’s *Go on now with…* is such a hand-over), and a line whose
   turn root stopped is handed over at once. An account root picked is never left by a limit or a restart, nor by a hand-over of a caller not holding `operate` (the act a pick is); Lines' own
  hand-overs hold no act, so they never leave it.
-- **Restart.** At start, each open line whose part's process is gone is read from its facts: the part ends as lost, the copy (its lease died
+- **Parking.** A turn that settles with nothing to tell (`Wait`, the stall `Ask`, a hand-over's `Move`) writes `PartEnded(part, "Parked")`, then finishes its run, and the place goes back; a word held at the
+  turn's end is told in the same process. Only the idle open part parks: an ask to a role and a permission put to root wait inside a running turn. A word kept for a parked line wakes it through the
+  place walk (why `wake`): its own account, ready, resumes the same conversation told the held words alone; a limited account goes through the `Decider`; a refused resume is today's briefed part. A move
+  parks an idle part before the next asks for its place. A landing seen while parked closes the session and opens nothing. Its row says it is parked and what it waits for
+  (`lines.waits.landing`, `.part`, `.say`).
+- **Restart.** At start, each open line whose part's process is gone is read from its facts: a part that was mid-turn ends as lost (an idle one ends parked, and nothing is told until a word comes), the copy (its lease died
   with the host: Copies saved and freed it) is taken again from the line's branch and returned by the line when it is over, and the
-  conversation resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent
+  conversation of a lost part resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent
   refuses (lost, gone, not resumable) goes on as a briefed part on root's pick, else a ready account, else its own (the back-off its refused resume left is the conversation's), told what the lost one was told (on a busy machine it waits as any part does; a look that then places the line elsewhere withdraws it, and a part placed on its own account once the back-off ends opens briefed, without the lost words); only a conversation
   held elsewhere waits for the person. A line whose start died before its first part gets its builder then.
 - **Failures.** A part that cannot be opened (a move, a restart, a hand-over, the first part) is a `MoveFailed` fact and a wait with its
@@ -179,8 +185,8 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   nothing to land, decided and written in one hold of the gate, the session exited by root’s act, an exit with neither a landed reference nor a reason, its story `lines.story.unchanged`), `stop-turn` (while a turn runs), `stop` (confirm) and,
   where the last part ended at its limit and another account of the agent is ready, `go-on`; that limit wait names the account, its reset as the Deadline (or
   says none is known). The form sends `say` at the turn's end, and its urgent send `say-now` now. A refusal is `lines.refused.<verb>.<reason>`. Children: one
-  `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, between turns, a permission, at
-  its limit; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each word root has queued (their own,
+  `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, a permission, at
+  its limit; a part ended `Parked` is Done; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each word root has queued (their own,
   ordinary, held: `send-now`, `remove`, `edit`), labelled with what it waits for; Delivery's findings and Daoris's own words are never offered. In the story a
   word taken back says so, a changed word shows what was told, and root’s presses are window words. Beside them stand `Fact` rows (kind `fact`, about the line by `Subject`, no state mark) for the session rail: the repository, the access the builder
   runs with (the mode its agent last reported for the part that last opened, named in words by what its asks come to: full, ask, its own, read-only; Codex's own review worded as its
@@ -206,7 +212,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 4. A limit at a turn's end opens a briefed part on another account of the same agent; the brief holds the ask, the last
    message and the red, and fits its bound.
 5. A word said while a turn runs waits for its end and is delivered once; a `now` word stops the turn first.
-6. A restart in the middle of a turn resumes the same conversation with a restart word.
+6. A restart in the middle of a turn resumes the same conversation with a restart word; a restart while parked opens nothing.
 
 ## Follow-ups
 

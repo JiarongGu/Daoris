@@ -6,7 +6,7 @@ namespace Daoris.Lines;
 /// (Brief.cs), not chrome.</summary>
 internal static class LinesWords
 {
-    public const string WaitsLanding = "lines.waits.landing", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor", WaitsStalled = "lines.waits.stalled",
+    public const string WaitsLanding = "lines.waits.landing", WaitsPart = "lines.waits.part", WaitsSay = "lines.waits.say", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor", WaitsStalled = "lines.waits.stalled",
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
         WaitsLimitUnknown = "lines.waits.limit-unknown", WaitsStopped = "lines.waits.stopped";
     public const string CallTool = "lines.call.tool", CallPermission = "lines.call.permission", CallPermissionBare = "lines.call.permission-bare", CallAnswered = "lines.call.answered", CallAnsweredBare = "lines.call.answered.bare",
@@ -29,7 +29,7 @@ internal static class LinesWords
         StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
         StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StoryRedCheck = "lines.story.red.check", StoryRedCheckMoved = "lines.story.red.check-moved", StoryRedReview = "lines.story.red.review",
         StoryRedConflict = "lines.story.red.conflict", StoryRedRoute = "lines.story.red.route", StoryRedStopped = "lines.story.red.stopped", StoryUnchanged = "lines.story.unchanged",
-        StoppedBy = "lines.stopped.by", WaitsDone = "lines.waits.done", RefusedCommitted = "lines.call.refused.committed", FactKept = "lines.fact.kept", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndCancelled = "lines.end.cancelled",
+        StoppedBy = "lines.stopped.by", WaitsDone = "lines.waits.done", RefusedCommitted = "lines.call.refused.committed", FactKept = "lines.fact.kept", TierUntold = "lines.tier.untold", EndDone = "lines.end.done", EndParked = "lines.end.parked", EndCancelled = "lines.end.cancelled",
         EndLost = "lines.end.lost", EndLimit = "lines.end.limit", EndAccess = "lines.end.access", EndTransient = "lines.end.transient", EndFatal = "lines.end.fatal", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back",
         StoryHeardRoot = "lines.story.heard.root", StoryHeardPart = "lines.story.heard.part", StoryHeardPartLate = "lines.story.heard.part-late", StoryHeardSupervisor = "lines.story.heard.supervisor", StoryHeardTimeout = "lines.story.heard.timeout";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
