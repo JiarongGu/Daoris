@@ -220,7 +220,7 @@ sealed class World : IDisposable
     void Open()
     {
         Scheduler = new Scheduler(Machine, Clock);
-        Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state")) { Scheduler = Scheduler });
+        Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
         {

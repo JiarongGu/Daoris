@@ -20,6 +20,13 @@ sealed record Declaration(
     /// <summary>The declaration with the old form (`gates`, `delivery.readers`) rewritten as one `checks` list (`gates` where it stood, the readers a check of the role `reader`
     /// keeping its minutes), every other key kept; comments and blank lines are lost. None where it holds neither key; a Stop where it holds the old and the new. Deleted with
     /// the old form (rebuild slice 11).</summary>
+    /// <summary>A gate as a check: the old `heavy` mark is dropped, for nothing reads it now (the scheduler admits every command check from what the machine reads).</summary>
+    static System.Text.Json.Nodes.JsonNode? Unheavy(System.Text.Json.Nodes.JsonNode? gate)
+    {
+        (gate as System.Text.Json.Nodes.JsonObject)?.Remove("heavy");
+        return gate;
+    }
+
     public static (string? Text, string? Stop) Rewritten(string root)
     {
         var path = System.IO.Path.Combine(root, File);
@@ -31,7 +38,7 @@ sealed record Declaration(
         if (json.ContainsKey("checks")) return (null, $"daoris.json holds both {old} and checks, so nothing was rewritten: remove the old key by hand");
         if (json["gates"] is { } gl && gl is not JsonArray) return (null, "daoris.json: gates is not a list, so nothing was rewritten: make it the list of checks, or remove it, by hand");
         if (asked is not null && readers is null) return (null, "daoris.json: delivery.readers is not an object, so nothing was rewritten: remove it by hand, and add a check { \"name\": \"reader\", \"role\": \"reader\" } if the changes are to be read");
-        var list = new JsonArray([.. (json["gates"] as JsonArray ?? []).Select(g => g?.DeepClone())]);
+        var list = new JsonArray([.. (json["gates"] as JsonArray ?? []).Select(g => Unheavy(g?.DeepClone()))]);
         if (readers is not null)
         {
             var reading = new JsonObject { ["name"] = "reader", ["role"] = "reader" };

@@ -116,6 +116,6 @@ internal sealed class CopyRows : IRowSource
         foreach (var w in waits)
             yield return new Row($"{keeper.Name}/wait-{w.Id}", RowKind, 0, Text.Written($"{keeper.Name} {w.Branch}"),
                 Text.Of(CopyWords.WaitPlace, new Dictionary<string, string> { ["place"] = w.Place.ToString(CultureInfo.InvariantCulture) }),
-                RowState.Waiting, new Text(w.Reason, null), w.Since, null, [], new Evidence("read", w.Since, null), []);
+                RowState.Waiting, new Text(w.Reason, null), w.Since, w.Deadline, [], new Evidence("read", w.Since, null), []);
     }
 }

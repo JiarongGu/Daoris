@@ -18,7 +18,7 @@ public class ChangeRowsTests
         repo.Commit("old.txt", "same\n", "old");
         repo.Commit("gone.txt", "g\n", "gone");
         string? opened = null;
-        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("copies"), scratch.Sub("state")) { OpenFolder = path => opened = path });
+        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("copies"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler(), OpenFolder = path => opened = path });
         var lease = await copies.TakeAsync(new CopyRequest(new RepoId("r"), "work", "main", "test"), Guard());
         Repo.GitIn(lease.Path, true, "config", "user.name", "t");
         File.WriteAllText(Path.Combine(lease.Path, "b.txt"), "x\ny\n");

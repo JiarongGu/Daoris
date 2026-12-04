@@ -9,7 +9,7 @@ public class MergeToLineTests
 
     static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(90)).Token;
 
-    static Copies Open(Scratch scratch, Repo repo) => new(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
+    static Copies Open(Scratch scratch, Repo repo) => new(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
 
     /// <summary>main: base, then `feature` with b.txt; the line is left at base and checked out in the main checkout.</summary>
     static (Repo Repo, string Feature) Fork(Scratch scratch)

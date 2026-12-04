@@ -54,6 +54,16 @@ public class HeldProcessesTests : IDisposable
     string[] Records() => Directory.GetFiles(dir.Sub("records"), "*.json");
 
     [Fact]
+    public async Task A_process_reports_its_peak_memory_and_processor_time_from_its_job_while_it_ran_and_after_it_ended()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // the job object is Windows'
+        var p = Start(Node("let x = 0; const end = Date.now() + 300; while (Date.now() < end) x++; console.log(x > 0)"));
+        await All(p.Lines);
+        await p.Exited;
+        Assert.True(p.Usage is { PeakMemory: > 1_000_000 } usage && usage.Cpu > TimeSpan.Zero);
+    }
+
+    [Fact]
     public async Task Output_is_read_as_utf8_lines_and_the_exit_code_is_reported()
     {
         var p = Start(Node("console.log('世界 é'); console.error('warn'); process.exit(7)"));

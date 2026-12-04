@@ -91,9 +91,10 @@ restart, passing the `Since` it recorded so a landing keeps its place.
   keeps the large one from starving. A key's queue is strictly first asked.
 - **Waking.** A look runs at a release, at an ask, when an account changes (`Accounts.Changed`, `Units.cs:67`), at a
   wait's bound or a maker's reset (one timer to the earliest), and at the beat of section 2. No loop per waiter, no file.
-- **The window.** The scheduler is a row source (kind `machine`): a row per held and per waiting item. Until slice 11
-  draws a Machine place, the reason shows where the wait already shows: the session's row, the landing's card
-  (`delivery.waits.lease` stays, fed from here), the copy's row. New words, `Kernel/Words.json`:
+- **The window.** The scheduler has no rows of its own (D403 as built: nothing draws them). The reason shows where the wait already shows, in the figures
+  the judge used (free less what is to climb, idle less what is coming): a check not yet started says it on its requirement row, with the bound it may wait until,
+  a copy on its copy row with its deadline, a landing on its card (`delivery.waits.lease` stays). Until slice 11 draws a Machine place, no row says what the machine
+  holds. New words, `Kernel/Words.json`:
 
 | Key | English | Chinese |
 |---|---|---|
@@ -101,20 +102,18 @@ restart, passing the `Since` it recorded so a landing keeps its place.
 | `machine.waits.processor` | Waiting for the processors: {idle} of {all} idle, this needs about {need} | 等待处理器：{all} 个中空闲 {idle} 个，这项约需 {need} 个 |
 | `machine.waits.disk` | Waiting for disk space: {free} GB free, a copy of this repository takes about {need} GB | 等待磁盘空间：剩余 {free} GB，该仓库的一个副本约占 {need} GB |
 | `machine.waits.maker` | Every {agent} account is at its limit until {until} | {agent} 的账号都已到用量上限，{until} 恢复 |
-| `machine.squeezed` | Started on a busy machine after waiting {minutes} minutes | 等待 {minutes} 分钟后，在机器繁忙时启动 |
 
   Gone: `copies.waits.max`, `copies.waits.disk`. The naming table's Queued is "waiting for the machine".
 
 ## 4. Bounds
 
 - **No wait is forever.** An ask's `Patience` is its own span: a check's declared minutes, a session's turn minutes
-  from the seat table (`Ports.cs:26-28`). At the bound a memory or processor wait is admitted and its row says
-  `machine.squeezed`. A maker wait ends at the reset it read; where no reset is known it is admitted at the bound, and
+  from the seat table (`Ports.cs:26-28`). At the bound a memory or processor wait is admitted squeezed (its place says so; `run_check`'s answer says so too). A maker wait ends at the reset it read; where no reset is known it is admitted at the bound, and
   the start fails into the line's transient path as today (`Line.cs:556-604`), which asks root. A disk wait is refused at
   the bound with the disk words, and the session's start retries then gives up as today (`Lines.cs:129-160`). A key has
   no bound of its own: its holder's steps each have one.
 - **A starving check** is admitted by rule 3 when Daoris is idle, by the fair order when it is not, and by rule 7 at
-  its minutes: from ask to end it takes at most its minutes twice.
+  its minutes: from ask to end it takes at most its wait (its minutes) plus its run (its minutes, stretched at most three times where it was granted short).
 - **From admission.** The place is taken before the check's request is opened, as today, and now for every command
   check. `run_check`'s `timeout` covers the run alone; its wait has the check's own bound and its answer says how long
   it waited. The "no heavy place came free" answer goes (`DeliveryChecks.cs:23-28`).
@@ -142,8 +141,7 @@ restart, passing the `Since` it recorded so a landing keeps its place.
 About +130 production in all, +115 of it Kernel (2093/2093 today; every unit named sits at its ceiling). The slice
 grows the product: it reads a machine nothing read. Each ceiling is set to the measure at its landing. Tests: the lease
 tests go (`FactLogAndLeasesTests.cs:24-113`, about 85) for scheduler tests of about 140; the rigs lose `max` and `heavy`
-(`Delivery.Tests/Support.cs:142-194`, `Lines.Tests/Support.cs:221`); the sleeps census falls by two
-(`FactLogAndLeasesTests.cs:32`, `ProveTests.cs:96`), since a test calls `Look()` on a test reading and never waits on the beat.
+(`Delivery.Tests/Support.cs:142-194`, `Lines.Tests/Support.cs:221`); the sleeps census falls by four (14 to 10: the lease tests' and `ProveTests`' waits), since a test calls `Look()` on a test reading and never waits on the beat.
 No store is converted: the lease files are left for the developer to delete, and `heavy` in a declaration is no longer read.
 
 ## 6. The landings
@@ -201,22 +199,28 @@ None. "Daoris first", no fixed numbers and no reserve are already answered; drop
 
 ## As built (a)
 
-Landing (a) is built as section 6 says; where it departs, and what it leaves for (b):
+Landing (a) is built as section 6 says; where it departs, after the wide review, and what it leaves for (b):
 
-- **The processor reading** carries the time it was sampled (`Reading.At`) in place of "an ask that finds it older than one beat waits for the next": the Windows reading
-  samples the system times at most every half second, the first reading has no processors yet (not judged), and an ask counts the cost of what was admitted after the
-  sampling (or earlier in the same look) against the idle processors. Memory and disk are read at each look.
-- **The scheduler is the row source** (`machine`, one row per held check and per waiting check or copy), as the note says, with the check's holder as the row's `Subject`; a
-  press on it is refused (`machine.refused.press`, a new word). A copy's wait also shows in its copy row, from the same reason.
-- **A key is `Ask.Key(key, holder)`**, its property `Exclusion`; `Since` is the time a landing's lease block began where its log has one, else the time it asked. The git
+- **A cost belongs to its key.** A key's own history (the largest of its last three peaks, a tenth over), else what the ask itself estimates (a copy: the size of the
+  repository's working tree, measured once by its keeper, `.git` and links left out), else the prior: never another key's cost, so a small repository's copy is not judged at a
+  large one's 40 GB. Only a check has a prior (2 GB, 2 processors; set from a run of this repository's own check, not yet measured by the product); the session prior and the
+  makers' port come with (b), and `Ask.Kind` and the judge's order are the seam.
+- **Learning is taught.** What a run took is learned only where its caller says it ended on its own and well (`Place.Teach`, after a pass); a stop, a kill or an early red
+  teaches nothing. The learning is computed under the lock and written after it; a failed write is dropped, and a release always looks again.
+- **Patience counts from the take's own ask** (`Ask.Since`): a copy take that waited behind others has no more patience than they had, and the copy row shows its deadline.
+- **The stretch is the judge's own shortfall** (memory and processors, need over room, at most three), not the raw reading. The processor reading carries the time it
+  was sampled (`Reading.At`): what was admitted after it counts against the idle processors. The Windows sampling is at most every half second, the first reading has no
+  processors yet (not judged), and `WindowsMachine` takes its system times from a seam a test sets.
+- **A check takes its copy first, then its place**, so waiting for a copy holds no place of the machine.
+- **No row source.** The scheduler is not an `IRowSource`; the reason is drawn where the window already looks (section 3). Nothing of `Place` is a row.
+- **The beat** is decided under the lock and started outside it; it never dies (a failed loop clears itself and the next look starts it again).
+- **A key is `Ask.Key(key, holder)`**, named by its key; `Since` is the time a landing's lease block began where its log has one, else the time it asked. The git
   writer is the key `git/<hash of the folder>`; `GitRunner.RunAsync` lost its `reason`.
-- **Priors:** one, for a check (2 GB, 2 processors; read until a check has run, set from a run of this repository's own check, not yet measured by the product). The session
-  prior and the makers' port come with (b); `Ask.Kind` and the judge's order are the seam.
-- **A copy** is judged on disk alone and has no processor or memory rule; its cost is the size of the files of the slot just made (a worktree: its working files, the objects
-  stay in the repository), and its patience is `CopiesOptions.Patience`, 15 minutes, the note naming none. `CopiesOptions.Scheduler` may be left out (a scheduler that reads
-  nothing), as for the units' own tests; the host always gives the one scheduler.
+- **A copy** is judged on disk alone and has no processor or memory rule; `CopiesOptions.Scheduler` is required, and `CopiesOptions.Patience` is 15 minutes, the note naming none.
 - **`run_check`** answers `[waited N seconds for the machine]` when it waited a second or more; its timeout, stretched where the machine was busy, covers the run alone.
-- **The window words** are as the note's table; `copies.waits.max` and `copies.waits.disk` are gone.
-- **Size:** Kernel grew by about 390 lines, not 115: the note counted the judge, the costs and the machine, not the row source, the exclusion queue's order, the job's two
-  queries, the reading's sampling or the comments the repository keeps. Every ceiling is set to the measure. Copies, Delivery and Host moved by +10, -7 and +4.
+- **Two things left as they are, said:** a check whose processor figure is at or above the core count runs alone or squeezed (right for a whole-machine job); and the idle
+  average after a long idle period is stale for the first look, which "nothing held admits" covers for the first ask.
+- **The declaration migrations** (`daoris apply` and the set-up) no longer copy `heavy`; a declaration that keeps it is read and ignored.
+- **Size:** Kernel grew by about 390 lines, not 115: the note counted the judge, the costs and the machine, not the exclusion queue's order, the job's two queries, the
+  reading's sampling or the comments the repository keeps. Every ceiling is set to the measure.
 - **Not built:** sessions at the door and the maker port (b); the 300 s bound of `tools/rebuild-checks.ts`, and follow-ups 35 and 41, which are the tool's.

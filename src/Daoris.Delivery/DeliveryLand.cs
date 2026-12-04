@@ -36,7 +36,7 @@ public sealed partial class Delivery
             return;
         }
         var conflict = await LandOnLineAsync(id, landing, ct);
-        if (conflict is not null) await DecideAsync(id, conflict, ct);   // after the lease is let go: the answer may take a day
+        if (conflict is not null) await DecideAsync(id, conflict, ct);   // after the key is let go: the answer may take a day
     }
 
     /// <summary>Lands under the line's key; returns the conflict where the tries are spent and someone must decide.</summary>
@@ -47,8 +47,8 @@ public sealed partial class Delivery
         var kind = LandKind(repo.Value, line);
         var asked = landing.Candidate!.Commit;
         if (landing.Block is null && options.Scheduler.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "lease", "", []));   // when the wait begins
-        // The wait row stands once the landing is in the queue; a landing back after a restart asks with the time its wait began, so it keeps its place.
-        await using var lease = await options.Scheduler.TakeAsync(Ask.Key(kind, id) with { Since = landing.Block?.On == "lease" ? landing.BlockedAt : null, Queued = rows.Refresh }, ct);
+        // The scheduler tells the rows once the landing is in the queue; a landing back after a restart asks with the time its wait began, so it keeps its place.
+        await using var lease = await options.Scheduler.TakeAsync(Ask.Key(kind, id) with { Since = landing.Block?.On == "lease" ? landing.BlockedAt : null }, ct);
 
         // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
         landing = Fold(id);
@@ -203,9 +203,9 @@ public sealed partial class Delivery
         {
             if (landing.Kept.TryGetValue(MergedCheck + check.Name, out var kept) && kept.Key == merged.Tree) continue;
             var span = TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes);
+            var path = await copy.PathAsync(merged.Commit, ct);   // the copy first: waiting for one holds no place of the machine
             await using var place = await PlaceAsync(check, id, repo, ct);
             span = place.Stretch(span);
-            var path = await copy.PathAsync(merged.Commit, ct);
             if (OpenCheck(id, MergedCheck + check.Name, "check:" + check.Name, merged.Tree, span, asked.Commit) is not { } request) return new Merged(null);
             Result result;
             try { result = await RunCheckAsync(id, check, path, merged.Tree, span * options.Minute.TotalMinutes, ct, place); }

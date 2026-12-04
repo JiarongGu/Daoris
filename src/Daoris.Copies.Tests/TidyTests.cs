@@ -21,7 +21,7 @@ public class TidyTests
         var repo = new Repo(scratch);
         repo.Commit("old.txt", "same\n", "base");
         repo.Commit("gone.txt", "a\nb\n", "more");
-        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
+        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
         var lease = await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound);
         await copies.ReturnAsync(await copies.TakeAsync(new CopyRequest(Id, "prove/run-1", "main", "test:prove"), Bound), Bound);
         Repo.GitIn(lease.Path, true, "mv", "old.txt", "moved.txt");
@@ -59,7 +59,7 @@ public class TidyTests
         using var scratch = new Scratch();
         var repo = new Repo(scratch);
         repo.Commit("a.txt", "a\n", "base");
-        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
+        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
         var first = await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound);
         var second = await copies.TakeAsync(new CopyRequest(Id, "q-2", "main", "test"), Bound);
         await copies.ReturnAsync(first, Bound);

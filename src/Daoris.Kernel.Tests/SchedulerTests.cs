@@ -1,6 +1,5 @@
 using System.Globalization;
 using Daoris.Kernel;
-using Daoris.Kernel.Rows;
 using Xunit;
 
 namespace Daoris.Kernel.Tests;
@@ -31,9 +30,31 @@ public class SchedulerTests
     }
 
     static Ask Check(string name, string repo = "r", string? session = null, int minutes = 15) =>
-        new(Ask.Check, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Session = session };
+        new(Ask.Check, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
 
-    static Ask Copy(string name, int minutes = 15) => new(Ask.Copy, "copies", name, TimeSpan.FromMinutes(minutes)) { Repo = "r", Path = "somewhere" };
+    static Ask Copy(string name, string repo = "r", int minutes = 15) => new(Ask.Copy, "copies", name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Path = "somewhere" };
+
+    /// <summary>What the scheduler judges the ask to need, as it says it to a waiting ask: asked beside something held, on a machine that reads no room, then withdrawn.</summary>
+    static async Task<string> Need(Scheduler scheduler, TestMachine machine, Ask ask)
+    {
+        var room = machine.Memory;
+        machine.Memory = 1;
+        await using var held = await scheduler.TakeAsync(Check("held-while-asking"), Bound());   // never taught, so it costs nothing to learn
+        using var withdraw = new CancellationTokenSource();
+        var waiting = scheduler.TakeAsync(ask, withdraw.Token);
+        var need = scheduler.Why(ask)!.Args!["need"];
+        withdraw.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        machine.Memory = room;
+        return need;
+    }
+
+    static async Task Ran(Scheduler scheduler, Ask ask, Cost used)
+    {
+        await using var run = await scheduler.TakeAsync(ask, Bound());
+        run.Spent(used);
+        run.Teach();
+    }
 
     [Fact]
     public async Task With_nothing_held_an_ask_is_admitted_whatever_the_reading_and_with_something_held_it_waits_on_memory_until_the_reading_rises()
@@ -45,12 +66,14 @@ public class SchedulerTests
         var second = rig.Scheduler.TakeAsync(ask, Bound());
         Assert.False(second.IsCompleted);
         var why = rig.Scheduler.Why(ask)!;
-        Assert.Equal((MachineWords.WaitsMemory, Gb(GB / 2), Gb(Scheduler.CheckPrior.Memory)), (why.Key, why.Args!["free"], why.Args["need"]));
+        Assert.Equal(MachineWords.WaitsMemory, why.Key);
+        Assert.Equal(Gb(Scheduler.CheckPrior.Memory), why.Args!["need"]);
+        Assert.Equal("0.0", why.Args["free"]);   // the free memory less what the first has yet to climb, never the raw reading
 
         rig.Machine.Memory = 8 * GB;
         rig.Scheduler.Look();
         await using var got = await second.WaitAsync(Bound());
-        Assert.Null(got.Squeezed);
+        Assert.False(got.Squeezed);
     }
 
     [Fact]
@@ -67,19 +90,52 @@ public class SchedulerTests
     }
 
     [Fact]
-    public async Task A_runs_peak_is_the_next_asks_cost_a_tenth_over_a_key_never_run_takes_its_kinds_and_then_the_prior()
+    public async Task A_runs_peak_is_the_next_asks_cost_a_tenth_over_and_a_key_never_run_takes_the_prior_never_another_keys_cost()
     {
         using var rig = new Rig();
-        Assert.Equal(Scheduler.CheckPrior, rig.Scheduler.CostOf(Check("tests")));   // nothing has run
+        Assert.Equal(Gb(Scheduler.CheckPrior.Memory), await Need(rig.Scheduler, rig.Machine, Check("tests")));   // nothing has run
 
-        foreach (var peak in new[] { 6L, 1, 1, 1 })
-            await using (var run = await rig.Scheduler.TakeAsync(Check("tests"), Bound())) run.Spent(new Cost(peak * GB, 3));
-        var learned = rig.Again().CostOf(Check("tests"));   // kept in the home: a restart reads it
-        Assert.Equal((long)Math.Ceiling(1L * GB * 1.1), learned.Memory);   // the largest of the last three
-        Assert.Equal(3.3, learned.Processors, 6);
+        foreach (var peak in new[] { 6L, 1, 1, 1 }) await Ran(rig.Scheduler, Check("tests"), new Cost(peak * GB, 3));
+        Assert.Equal("1.1", await Need(rig.Again(), rig.Machine, Check("tests")));   // the largest of the last three, a tenth over, kept in the home
 
-        await using (var run = await rig.Scheduler.TakeAsync(Check("slow", repo: "elsewhere"), Bound())) run.Spent(new Cost(4 * GB, 1));
-        Assert.Equal((long)Math.Ceiling(4L * GB * 1.1), rig.Scheduler.CostOf(Check("never-run")).Memory);   // the largest learned of its kind in the home
+        await Ran(rig.Scheduler, Check("slow", repo: "elsewhere"), new Cost(40 * GB, 1));
+        Assert.Equal(Gb(Scheduler.CheckPrior.Memory), await Need(rig.Scheduler, rig.Machine, Check("never-run")));   // 40 GB is another key's
+    }
+
+    [Fact]
+    public async Task Runs_that_were_not_taught_leave_the_learned_cost_as_it_was()
+    {
+        using var rig = new Rig();
+        await Ran(rig.Scheduler, Check("tests"), new Cost(3 * GB, 2));
+        for (var killed = 0; killed < 3; killed++)
+            await using (var run = await rig.Scheduler.TakeAsync(Check("tests"), Bound())) run.Spent(new Cost(60 * GB, 16));   // a stop, a kill, an early red: it ended on no answer of its own
+        Assert.Equal("3.3", await Need(rig.Scheduler, rig.Machine, Check("tests")));
+    }
+
+    [Fact]
+    public async Task A_small_repositorys_copy_is_admitted_beside_a_large_ones_history()
+    {
+        using var rig = new Rig();
+        await Ran(rig.Scheduler, Copy("slot", repo: "large"), new Cost(0, 0, 40 * GB));
+
+        rig.Machine.Disk = GB;
+        await using var small = await rig.Scheduler.TakeAsync(Copy("slot", repo: "small") with { Estimate = new Cost(0, 0, 1000) }, Bound());   // the repository's own size, not 40 GB
+    }
+
+    [Fact]
+    public async Task A_failing_cost_write_still_wakes_the_next_waiter()
+    {
+        using var rig = new Rig();
+        Directory.CreateDirectory(Path.Combine(rig.Scratch.Sub("costs"), "costs.json"));
+        var holder = await rig.Scheduler.TakeAsync(Ask.Key("k", "holder"), Bound());
+        var next = rig.Scheduler.TakeAsync(Ask.Key("k", "next"), Bound());
+        var run = await rig.Scheduler.TakeAsync(Check("tests"), Bound());
+        run.Spent(new Cost(GB, 1));
+        run.Teach();
+
+        await run.DisposeAsync();   // the write fails and is dropped
+        await holder.DisposeAsync();
+        await using var got = await next.WaitAsync(Bound());
     }
 
     [Fact]
@@ -92,21 +148,22 @@ public class SchedulerTests
         rig.Clock.Now += TimeSpan.FromMinutes(11);
         rig.Scheduler.Look();
         await using var got = await second.WaitAsync(Bound());
-        Assert.Equal((MachineWords.Squeezed, "11"), (got.Squeezed!.Key, got.Squeezed.Args!["minutes"]));
+        Assert.True(got.Squeezed);
     }
 
     [Fact]
-    public async Task A_disk_wait_past_its_patience_is_refused_with_the_disk_words_where_a_memory_wait_would_be_admitted()
+    public async Task A_disk_wait_past_its_patience_counted_from_its_own_ask_is_refused_with_the_disk_words()
     {
         using var rig = new Rig();
         rig.Machine.Disk = 0;
-        var waiting = rig.Scheduler.TakeAsync(Copy("k-1", minutes: 10), Bound());
-        Assert.False(waiting.IsCompleted);
-
+        var start = rig.Clock.Now;
+        var first = rig.Scheduler.TakeAsync(Copy("k-1", minutes: 10) with { Since = start }, Bound());
         rig.Clock.Now += TimeSpan.FromMinutes(11);
-        rig.Scheduler.Look();
-        var refused = await Assert.ThrowsAsync<Scheduler.Refused>(() => waiting);
+        var late = rig.Scheduler.TakeAsync(Copy("k-2", minutes: 10) with { Since = start }, Bound());   // asked later, but its take began with the first's
+
+        var refused = await Assert.ThrowsAsync<Scheduler.Refused>(() => late);
         Assert.Equal(MachineWords.WaitsDisk, refused.Reason.Key);
+        await Assert.ThrowsAsync<Scheduler.Refused>(() => first);
     }
 
     [Fact]
@@ -120,6 +177,23 @@ public class SchedulerTests
         await using (var half = await rig.Scheduler.TakeAsync(Check("b"), Bound())) Assert.Equal(span * 2, half.Stretch(span));
         rig.Machine.Idle = 0.01;
         await using (var starved = await rig.Scheduler.TakeAsync(Check("c"), Bound())) Assert.Equal(span * 3, starved.Stretch(span));
+    }
+
+    [Fact]
+    public async Task The_stretch_is_taken_from_the_shortfall_the_judge_saw_not_the_raw_reading()
+    {
+        using var rig = new Rig();
+        rig.Machine.Idle = Scheduler.CheckPrior.Processors * 3 / 2;   // 3 idle: room for one, and the raw reading would say room for this one too
+        rig.Machine.At = rig.Clock.Now - TimeSpan.FromSeconds(1);   // read before the first was admitted
+        await using var first = await rig.Scheduler.TakeAsync(Check("a"), Bound());
+        var second = rig.Scheduler.TakeAsync(Check("b", minutes: 10), Bound());
+        Assert.False(second.IsCompleted);
+
+        rig.Clock.Now += TimeSpan.FromMinutes(11);
+        rig.Scheduler.Look();
+        await using var got = await second.WaitAsync(Bound());
+        Assert.True(got.Squeezed);
+        Assert.Equal(TimeSpan.FromMinutes(20), got.Stretch(TimeSpan.FromMinutes(10)));   // 1 idle of the 2 it needs
     }
 
     [Fact]
@@ -187,51 +261,38 @@ public class SchedulerTests
         using var rig = new Rig(memory: GB / 2);
         await using var first = await rig.Scheduler.TakeAsync(Check("a"), Bound());
         var second = rig.Scheduler.TakeAsync(Check("b"), Bound());
-        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Scheduler.Beat, Bound());   // the one timer, set because something waits on the measure
+        await rig.Clock.UntilWaiting(rig.Clock.Now + Scheduler.Beat, Bound());   // the one timer, set because something waits on the measure
 
         rig.Machine.Memory = 8 * GB;   // other load ended: no event says so
-        rig.Clock.Now += rig.Scheduler.Beat;
+        rig.Clock.Now += Scheduler.Beat;
         await using var got = await second.WaitAsync(Bound());
     }
 
     [Fact]
-    public async Task A_held_and_a_waiting_check_are_rows_of_the_machine_the_waiting_one_saying_why()
-    {
-        using var rig = new Rig(memory: GB / 2);
-        await using var first = await rig.Scheduler.TakeAsync(Check("a", session: "land-1"), Bound());
-        var second = rig.Scheduler.TakeAsync(Check("b", session: "land-2"), Bound());
-
-        var rows = new Dictionary<string, Row>();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await foreach (var change in rig.Scheduler.Watch(stop.Token))
-        {
-            if (change is Upserted u) rows[u.Row.Id] = u.Row;
-            if (rows.Count == 2) break;
-        }
-        var waiting = rows.Values.Single(r => r.State == RowState.Waiting);
-        var working = rows.Values.Single(r => r.State == RowState.Working);
-        Assert.Equal(("machine", "land-2", MachineWords.WaitsMemory), (waiting.Kind, waiting.Subject, waiting.WaitsOn!.Words!.Key));
-        Assert.Equal("land-1", working.Subject);
-        rig.Machine.Memory = 8 * GB;
-        rig.Scheduler.Look();
-        await (await second).DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_press_on_a_machine_row_is_refused()
-    {
-        using var rig = new Rig();
-        var answer = await rig.Scheduler.PressAsync(new Press("machine/1", "anything", null), Bound());
-        Assert.Equal(MachineWords.RefusedPress, answer.Refusal!.Key);
-    }
-
-    [Fact]
-    public void The_windows_reading_gives_memory_processors_and_disk_in_range()
+    public void The_windows_reading_gives_memory_and_disk_in_range()
     {
         if (!OperatingSystem.IsWindows()) return;
         var machine = new WindowsMachine();
         var reading = machine.Read();
         Assert.True(reading.MemoryFree > 0 && reading.Processors > 0, "memory and the processor count are read");
         Assert.True(machine.DiskFree(AppContext.BaseDirectory) > 0);
+    }
+
+    [Fact]
+    public void The_windows_idle_share_is_read_between_two_samplings_of_the_system_times_and_never_closer_than_half_a_second()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        ulong idle = 1000, total = 4000;
+        var now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var machine = new WindowsMachine(() => (idle, total / 2, total / 2), () => now);
+
+        Assert.Null(machine.Read().ProcessorsIdle);   // the first sampling has nothing to compare with
+        idle += 600; total += 1000;
+        now += TimeSpan.FromMilliseconds(100);
+        Assert.Null(machine.Read().ProcessorsIdle);   // too soon to sample again
+        now += TimeSpan.FromSeconds(1);
+        var reading = machine.Read();
+        Assert.Equal(0.6 * Environment.ProcessorCount, reading.ProcessorsIdle!.Value, 6);
+        Assert.Equal(now, reading.At);
     }
 }

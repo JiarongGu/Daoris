@@ -34,9 +34,19 @@ public sealed class WindowsMachine : IMachine
     static readonly TimeSpan Apart = TimeSpan.FromMilliseconds(500);
 
     readonly object sync = new();
+    readonly Func<(ulong Idle, ulong Kernel, ulong User)?> times;
+    readonly Func<DateTimeOffset> clock;
     (ulong Idle, ulong Total)? last;
     double? share;
     DateTimeOffset sampled;
+
+    /// <param name="times">The system times (idle, kernel, user); none gives the machine's own. A test gives a source it sets.</param>
+    /// <param name="now">The clock the samplings are spaced by; none gives the system's.</param>
+    public WindowsMachine(Func<(ulong Idle, ulong Kernel, ulong User)?>? times = null, Func<DateTimeOffset>? now = null)
+    {
+        this.times = times ?? (() => GetSystemTimes(out var idle, out var kernel, out var user) ? (idle, kernel, user) : null);
+        clock = now ?? (() => DateTimeOffset.UtcNow);
+    }
 
     public Reading Read()
     {
@@ -44,8 +54,8 @@ public sealed class WindowsMachine : IMachine
         long? free = GlobalMemoryStatusEx(ref memory) ? (long)Math.Min(memory.AvailPhys, memory.AvailPageFile) : null;
         lock (sync)
         {
-            var now = DateTimeOffset.UtcNow;
-            if (now - sampled >= Apart && GetSystemTimes(out var idle, out var kernel, out var user))
+            var now = clock();
+            if (now - sampled >= Apart && times() is var (idle, kernel, user))
             {
                 var (i, t) = (idle, kernel + user);   // the kernel's time includes the idle's
                 if (last is { } before && t > before.Total) share = Math.Clamp((double)(i - before.Idle) / (t - before.Total), 0, 1);
@@ -76,10 +86,4 @@ public sealed class WindowsMachine : IMachine
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
-}
-
-public static class Machines
-{
-    /// <summary>The reading this host can make.</summary>
-    public static IMachine Here() => OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured();
 }

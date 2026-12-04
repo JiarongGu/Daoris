@@ -69,7 +69,8 @@ public class LinesTests
         await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Root, Bound);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // no line, and the one copy this repository may hold was never taken
+        world.Machine.Disk = 1;   // no new slot is made now
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // no line, and the slot was never taken
         await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));   // no wait is set by the clock, which never moves here
         Assert.Empty(world.Logged);   // a second exit would be refused and logged
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", world.Actors.Root, Bound));   // the first exit stands
@@ -140,7 +141,8 @@ public class LinesTests
 
         Assert.Equal((RowState.Done, Step.Done), (done.State, world.Delivery.Judge(line).Step));
         Assert.Equal(("feature", Landing.Landed), (File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")), (await world.Copies.IsOnAsync(World.Id, world.Facts(line).OfType<Submitted>().Single().Commit, "main", Bound)).Answer));
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the one copy this repository may hold was returned
+        world.Machine.Disk = 1;   // no new slot is made now
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the slot was returned
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Done);
         var part = await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.State == RowState.Done);
@@ -249,6 +251,7 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
+        world.Machine.Disk = 1;   // no new slot is made now
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the copy went back before the close, which keeps no slot
         Assert.NotEqual(RowState.Done, (await World.RowWhere(world.WorkRows("session"), r => r.Id == $"session/{session.Value}")).State);
 
@@ -299,6 +302,7 @@ public class LinesTests
 
         Assert.Equal(session.Value, line.Value);
         await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
+        world.Machine.Disk = 1;   // no new slot is made now
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), bound.Token);   // the one copy was the session's, and went back once
     }
 

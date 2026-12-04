@@ -5,7 +5,7 @@ namespace Daoris.Copies;
 
 /// <summary>What a row shows of a slot or of a take waiting for one.</summary>
 internal sealed record SlotView(int N, string? Branch, bool Held, DateTimeOffset Since, Words? Refused, string Path = "", string? Base = null);
-internal sealed record WaitView(long Id, string Branch, Words Reason, int Place, DateTimeOffset Since);
+internal sealed record WaitView(long Id, string Branch, Words Reason, int Place, DateTimeOffset Since, DateTimeOffset Deadline);
 
 /// <summary>The one keeper of a repository's slots: it takes, resets, saves, returns and removes, one act at a time (the gate). Its
 /// queue is its own: a take that finds a waiter ahead of it waits behind, first asked first served; a restart ends every wait, and
@@ -40,6 +40,7 @@ internal sealed class Keeper : IDisposable
     readonly Scheduler scheduler;
     readonly IClock clock;
     readonly string main;
+    readonly Lazy<Task<long>> treeSize;   // the repository's own working tree, measured once: what a copy never measured is judged at
     readonly string folder;
     readonly FactLog<SlotFact> log;
     readonly SemaphoreSlim gate = new(1, 1);
@@ -57,6 +58,7 @@ internal sealed class Keeper : IDisposable
         this.scheduler = scheduler;
         this.clock = clock;
         main = options.Locate(repo);
+        treeSize = new(() => Task.Run(() => Size(main)));
         folder = Path.Combine(options.Root, repo.Value);
         log = new FactLog<SlotFact>(Path.Combine(options.State, repo.Value), "slots", clock);
     }
@@ -71,7 +73,7 @@ internal sealed class Keeper : IDisposable
     {
         lock (sync)
             return ([.. slots.Values.Select(s => new SlotView(s.N, s.Branch, s.Lease is not null, s.Since, s.Refused, PathOf(s.N), s.Base))],
-                [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, w.Ask is { } ask && scheduler.Why(ask) is { } why ? why : CopyWords.Say(CopyWords.WaitsAhead), i + 1, w.Since))]);
+                [.. queue.Select((w, i) => new WaitView(w.Id, w.Request.Branch, w.Ask is { } ask && scheduler.Why(ask) is { } why ? why : CopyWords.Say(CopyWords.WaitsAhead), i + 1, w.Since, w.Since + options.Patience))]);
     }
 
     /// <summary>What a held copy holds against its base (see <see cref="CopyChanges"/>), read from its folder; nothing where git cannot say.</summary>
@@ -116,7 +118,7 @@ internal sealed class Keeper : IDisposable
                         me.Signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                         signal = me.Signal.Task;
                     }
-                    if (turn && admitting is null) admitting = scheduler.TakeAsync(me.Ask = SlotAsk(request), withdrawn.Token);
+                    if (turn && admitting is null) admitting = scheduler.TakeAsync(me.Ask = SlotAsk(request, me.Since, await treeSize.Value), withdrawn.Token);
                 }
                 finally { gate.Release(); }
                 Changed?.Invoke();
@@ -137,7 +139,9 @@ internal sealed class Keeper : IDisposable
         }
     }
 
-    Ask SlotAsk(CopyRequest request) => new(Ask.Copy, "copies", "slot", options.Patience) { Repo = repo.Value, Session = request.Holder, Path = options.Root };
+    /// <summary>The ask for a new slot, counted from the take's own start so a take that waited behind others has no more patience than they had.</summary>
+    Ask SlotAsk(CopyRequest request, DateTimeOffset since, long treeBytes) =>
+        new(Ask.Copy, request.Holder, "slot", options.Patience) { Repo = repo.Value, Path = options.Root, Since = since, Estimate = new Cost(0, 0, treeBytes) };
 
     /// <summary>The place the scheduler granted, or the refusal as the unit says it: the drive stayed short of the room a copy takes.</summary>
     static async Task<Place> Admitted(Task<Place> admitting)
@@ -183,7 +187,7 @@ internal sealed class Keeper : IDisposable
     }
 
     /// <summary>Once a line landed: each named branch and each slot's own (`k-&lt;n&gt;`) that no slot holds goes where <paramref name="landed"/> finds its tip on the
-    /// line, and each spare one whatever its tip. Nothing else is touched, nothing unlanded, and no slot: the free ones are bounded by the limits and the row's remove, and
+    /// line, and each spare one whatever its tip. Nothing else is touched, nothing unlanded, and no slot: the free ones are kept by the row's remove, and
     /// keep their built files. The named branches that stay are returned.</summary>
     public async Task<IReadOnlyList<string>> TidyAsync(string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, Func<string, bool> landed, CancellationToken ct)
     {
@@ -251,11 +255,15 @@ internal sealed class Keeper : IDisposable
         return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
     }
 
+    /// <summary>The bytes of a folder's files, without its `.git` and past no link.</summary>
     static long Size(string folder)
     {
-        try { return new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); }
+        try { return Sum(new DirectoryInfo(folder)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
     }
+
+    static long Sum(DirectoryInfo folder) => folder.EnumerateFiles().Sum(f => f.Length)
+        + folder.EnumerateDirectories().Where(d => d.Name != ".git" && !d.Attributes.HasFlag(FileAttributes.ReparsePoint)).Sum(Sum);
 
     Slot Make(string baseSpec)
     {

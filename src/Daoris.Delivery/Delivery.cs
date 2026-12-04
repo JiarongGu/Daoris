@@ -56,6 +56,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, FactLog<LandingFact>> logs = new();   // read without `sync`: the rows build reads logs while an act holds `sync` and appends, which refreshes the rows
     readonly Dictionary<string, CancellationTokenSource> stops = [];   // what ends the check or reader a look is running for a landing
     readonly Dictionary<string, Acting> acting = [];   // the landings an act is carrying out now
+    readonly Dictionary<string, (Ask Ask, DateTimeOffset At)> askedPlaces = [];   // the check each landing has asked the scheduler for and is not yet granted
     readonly HashSet<string> waiting = [];   // each request (a route's, a review's) whose end is waited on
     readonly Dictionary<string, int> rechecks = [];   // the looks again in a row at a landing's block
     readonly Dictionary<string, List<Channel<(long Seq, LandingFact Fact)>>> watchers = [];
@@ -69,6 +70,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
         folder = Path.Combine(options.State, "landings");
         rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Land.Repo))), clock);
+        options.Scheduler.Changed += rows.Refresh;   // a place granted or a reason moved: the rows say so
         woken = options.Bus.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
             Wake(told.Subject);   // the act runs on its own: a check may take a quarter of an hour, past any handler's bound
@@ -80,6 +82,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     public void Dispose()
     {
         life.Cancel();
+        options.Scheduler.Changed -= rows.Refresh;
         woken?.Dispose();
     }
 
@@ -271,7 +274,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     /// <summary>Writes why code could not act, once per reason: the wait began at the first.</summary>
     void Block(string id, Blocked why)
     {
-        if (why.On is not ("lease" or "conflict")) Recheck(id);   // a lease is waited for in the act; a conflict is decided (an abandoned route's line is read again while it is)
+        if (why.On is not ("lease" or "conflict")) Recheck(id);   // the line's key is waited for in the act; a conflict is decided (an abandoned route's line is read again while it is)
         if (Fold(id).Block is { } now && now.Step == why.Step && now.On == why.On && now.Why == why.Why && now.Paths.SequenceEqual(why.Paths)) return;
         Append(id, why);
     }
@@ -336,7 +339,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         return new Row($"{requirement.Id}/output", "output", 0, Text.Written(string.Join('\n', tail)), null, RowState.Idle, null, null, null, [], new Evidence("read", log.LastWriteTimeUtc, null), [], Shape.Well, id);
     }
 
-    /// <summary>The session whose landing holds a lease, or null where its holder is no landing of this unit.</summary>
+    /// <summary>The session whose landing holds a key, or null where its holder is no landing of this unit.</summary>
     string? HolderLanding(string? holder) => holder is not null && Log(holder).Read().FirstOrDefault().Fact is Land ? holder : null;
 
     /// <summary>Whether a landing's row has left the window (it finished more than a day ago), as the last build of the rows found it: what was asked about the landing
@@ -359,6 +362,8 @@ public sealed partial class Delivery : IDelivery, IDisposable
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(landing);
             var children = DeliveryRows.Requirements(id, landing, requirements, AgentOf(landing), options.Actors.Describe);
+            if (WaitingCheck(id) is { } waits)   // a check not yet started says why, and until when it may wait
+                children = [.. children.Select(c => c.Id == $"{id}/{waits.Name}" ? c with { State = RowState.Waiting, WaitsOn = new Text(waits.Why, null), Deadline = waits.Deadline } : c)];
             var outputs = children.Select(c => (c, Output: CheckOutput(id, c))).ToList();
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(landing, requirements);

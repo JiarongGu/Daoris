@@ -89,8 +89,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
     `{repo}` token), and one that names no place in the copy (beyond it, `..`, a wildcard, or a path with a part named `.git`, `.claude`, `.codex` or
     `.mcp.json` at any depth) refuses the call with nothing run. Paths reach git taken literally (no pathspec magic).
   - `run_check { name, timeout? }`: a gate the repository declares in its `daoris.json` at the main checkout's committed head (as a landing runs it, never the
-    copy's own), by name, through Delivery's gate runner (`CheckAsync`) in the session's copy (the path it passes) with its declared command, under the `heavy` places where it is
-    heavy, the timeout covering the wait for that place too. It keeps no log (a run's row shows a gate's newest log as its output). Never free text; an
+    copy's own), by name, through Delivery's gate runner (`CheckAsync`) in the session's copy (the path it passes) with its declared command, once the scheduler admits it (`30-scheduler.md`), the timeout covering the run alone (the answer says how long it waited). It keeps no log (a run's row shows a gate's newest log as its output). Never free text; an
     unknown name is refused naming the declared ones. The command is the repository's, but the code it runs is the copy's, which the builder may have
     changed: the same trust as the gate a landing runs, so it is not confined to the copy.
   - `commit { message }`: Copies' `CommitAsync`, everything changed (changes, deletions, new files not ignored) on the line's branch, in-process with no

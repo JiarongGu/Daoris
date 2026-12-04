@@ -154,7 +154,7 @@ sealed class Rig : IDisposable
         this.minute = minute ?? TimeSpan.FromMinutes(1);
         Repo = Repo.Seeded(Scratch, declaration, files);
         Scheduler = new Scheduler(Machine, Clock);
-        Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state")) { Scheduler = Scheduler });
+        Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records")), Clock, new AgentFleetOptions
@@ -189,12 +189,18 @@ sealed class Rig : IDisposable
     /// <summary>Until the scheduler holds <paramref name="count"/> for the key (the one holding it and those waiting); it tells of each change.</summary>
     public Task UntilQueued(string key, int count) => Until(() => Scheduler.Of(key).Count >= count);
 
-    /// <summary>Until <paramref name="count"/> asks wait on the machine's measure.</summary>
-    public Task UntilWaiting(int count) => Until(() => Scheduler.Waiting >= count);
+    /// <summary>The first row the delivery shows that satisfies <paramref name="match"/>: a snapshot first, then each change.</summary>
+    public async Task<Daoris.Kernel.Rows.Row> RowWhere(Func<Daoris.Kernel.Rows.Row, bool> match)
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await foreach (var change in Delivery.Rows.Watch(stop.Token))
+            if (change is Daoris.Kernel.Rows.Upserted { Row: var row } && match(row)) return row;
+        throw new InvalidOperationException("no row matched");
+    }
 
     async Task Until(Func<bool> done)
     {
-        using var changed = new SemaphoreSlim(0);
+        var changed = new SemaphoreSlim(0);   // never disposed: a change told as the wait ends must find it
         void Told() => changed.Release();
         Scheduler.Changed += Told;
         try { while (!done()) await changed.WaitAsync(Bound); }

@@ -2,6 +2,12 @@ using System.Diagnostics;
 
 namespace Daoris.Copies.Tests;
 
+/// <summary>A scheduler over a machine that reads all the room there is: for tests that are not about the machine.</summary>
+static class Quiet
+{
+    public static Daoris.Kernel.Scheduler Scheduler() => new(new Daoris.Kernel.Tests.TestMachine(), new FakeClock());
+}
+
 sealed class FakeClock : Daoris.Kernel.IClock
 {
     public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);

@@ -121,9 +121,9 @@ public sealed partial class Delivery
         var requirement = need.Name;
         var span = TimeSpan.FromMinutes(check.Minutes ?? (check.Role is null ? DefaultCheckMinutes : DefaultReaderMinutes));
         // A check's time begins when its place is granted, so the request, with its deadline, is opened then, over the stretched span where the machine was busy.
+        var path = await copy.PathAsync(landing.Candidate!.Commit, ct);   // the copy first: waiting for one holds no place of the machine
         await using var place = check.Run is null ? null : await PlaceAsync(check, id, new RepoId(landing.Land.Repo), ct);
         span = place?.Stretch(span) ?? span;
-        var path = await copy.PathAsync(landing.Candidate!.Commit, ct);
         Seat? seat = null;
         if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(landing.Land.Repo))) is null) return await NotGivenAsync(id, landing, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
         // A reading is its own session, as a holder is: never one that made the work.

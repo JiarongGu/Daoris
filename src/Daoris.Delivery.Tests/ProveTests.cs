@@ -93,7 +93,8 @@ public class ProveTests
         await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // something of Daoris's is held, so the measure is read
         rig.Machine.Memory = 1;
         var looking = rig.Delivery.LookAsync(Bound);
-        await rig.UntilWaiting(1);
+        var waiting = await rig.RowWhere(r => r.Kind == "requirement" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);   // it says why it waits, with its bound
+        Assert.Equal((RowState.Waiting, rig.Clock.Now + TimeSpan.FromMinutes(1)), (waiting.State, waiting.Deadline));
         Assert.False(Directory.Exists(rig.LandingFolder(session)) && Directory.GetFiles(rig.LandingFolder(session)).Length > 0);   // not started without a place
         Assert.Empty(Asks(rig, session, "checks"));   // and its deadline has not begun
 
@@ -565,7 +566,7 @@ public class ProveTests
         await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);
         rig.Machine.Memory = 1;
         var running = rig.Delivery.CheckAsync(session, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound);
-        await rig.UntilWaiting(1);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + Scheduler.Beat, Bound);   // it waits on the measure: the one timer is set
 
         rig.Clock.Now += TimeSpan.FromSeconds(50);   // most of its minute is gone, in the queue
         rig.Machine.Memory = 64L << 30;

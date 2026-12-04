@@ -68,7 +68,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Landing, id);
     }
 
-    /// <summary>A landing queued for its line's landing lease names the session of the landing ahead of it (kind "wait", about the waiting landing's session, its Class the session of the landing ahead: the
+    /// <summary>A landing queued for its line's landing key names the session of the landing ahead of it (kind "wait", about the waiting landing's session, its Class the session of the landing ahead: the
     /// holder at place 1, the one before it after), so an ask's page can tell what waits on what across its sessions. None for a landing that holds it, is not queued, or whose landing ahead is not known.</summary>
     public static Row? Wait(string id, Waiting waiting, string? aheadSession, int place) =>
         place == 0 || aheadSession is null ? null

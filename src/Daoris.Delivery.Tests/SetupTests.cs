@@ -278,6 +278,7 @@ public class SetupTests
         Assert.True(plan.Ready);
         var after = JsonNode.Parse(Assert.Single(plan.Files).After!)!;
         Assert.Equal([new Check("checks", "node t.ts", null, null), new Check("reader", null, "reader", 20)], Declaration.Parse(after.ToJsonString()).Checks);
+        Assert.DoesNotContain("heavy", after.ToJsonString());   // nothing reads it now
         Assert.Null(after["gates"]);
         Assert.Null(after["delivery"]!["readers"]);
         Assert.Equal(("docs/README.md", "main"), (after["paths"]!["router"]!.GetValue<string>(), after["delivery"]!["line"]!.GetValue<string>()));

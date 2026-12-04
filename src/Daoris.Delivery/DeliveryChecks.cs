@@ -1,6 +1,7 @@
 using System.Text;
 using Daoris.Copies;
 using Daoris.Kernel;
+using Daoris.Kernel.Rows;
 
 namespace Daoris.Delivery;
 
@@ -22,13 +23,26 @@ public sealed partial class Delivery
         await using var place = await PlaceAsync(check, session.Value, repo, ct);
         var whole = new ToolOutput();
         var result = await RunCheckAsync(session.Value, check, copyPath, null, place.Stretch(timeout), ct, place, line => whole.Add(line + "\n"));
-        var waited = place.Waited.TotalSeconds >= 1 ? $"[waited {(int)place.Waited.TotalSeconds} seconds for the machine]\n" : "";
+        var waited = place.Waited.TotalSeconds >= 1 ? $"[waited {(int)place.Waited.TotalSeconds} seconds for the machine{(place.Squeezed ? ", then started on a busy machine" : "")}]\n" : "";
         return new Ran(result.Outcome, waited + whole.Text(result.Outcome != Outcome.Pass));
     }
 
     /// <summary>The scheduler's place for a command check, asked every time: a cheap check learns a small cost and is admitted at once. Its own span is how long it may wait.</summary>
-    Task<Place> PlaceAsync(Check check, string holder, RepoId repo, CancellationToken ct) =>
-        options.Scheduler.TakeAsync(new Ask(Ask.Check, holder, check.Name, TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes) * options.Minute.TotalMinutes) { Repo = repo.Value }, ct);
+    async Task<Place> PlaceAsync(Check check, string holder, RepoId repo, CancellationToken ct)
+    {
+        var ask = new Ask(Ask.Check, holder, check.Name, TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes) * options.Minute.TotalMinutes) { Repo = repo.Value };
+        lock (askedPlaces) askedPlaces[holder] = (ask, clock.Now);   // while it waits, the landing's row for the check says why
+        try { return await options.Scheduler.TakeAsync(ask, ct); }
+        finally { lock (askedPlaces) askedPlaces.Remove(holder); }
+    }
+
+    /// <summary>The check a landing waits to start, the words that say why and until when it may wait (its bound, after which it starts squeezed); none where it waits on nothing.</summary>
+    (string Name, Words Why, DateTimeOffset Deadline)? WaitingCheck(string id)
+    {
+        (Ask Ask, DateTimeOffset At) asked;
+        lock (askedPlaces) { if (!askedPlaces.TryGetValue(id, out asked)) return null; }   // its own lock: a rows build holds the feed's gate and must never wait on `sync`
+        return options.Scheduler.Why(asked.Ask) is { } why ? (asked.Ask.Name, why, asked.At + asked.Ask.Patience) : null;
+    }
 
     /// <summary>A check's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the landing's log (none for a check, which
     /// passes no tree) and its last lines; ended at the limit.</summary>
@@ -58,6 +72,7 @@ public sealed partial class Delivery
                 }
             }, ct, place);
             var outcome = code is null ? Outcome.TimedOut : code == 0 ? Outcome.Pass : Outcome.Red;
+            if (outcome == Outcome.Pass) place?.Teach();   // a run that ended on its own, and well, is what the next is judged on
             lock (tail)
             {
                 if (code is null) tail.Enqueue($"[ended: no answer within {check.Minutes ?? DefaultCheckMinutes} minutes]");

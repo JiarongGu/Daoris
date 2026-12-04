@@ -7,8 +7,8 @@ namespace Daoris.Copies;
 /// repository; each repository's fact log goes under State.</summary>
 public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, string State, IClock? Clock = null)
 {
-    /// <summary>The scheduler a new slot is asked of (the disk the last slot took is its cost) and the git writers queue under; none: one that reads nothing, so everything is admitted.</summary>
-    public Scheduler? Scheduler { get; init; }
+    /// <summary>The scheduler a new slot is asked of (the disk the last slot of the repository took is its cost) and the git writers queue under.</summary>
+    public required Scheduler Scheduler { get; init; }
     /// <summary>How long a take waits for the drive to have room for a new slot before it is refused.</summary>
     public TimeSpan Patience { get; init; } = TimeSpan.FromMinutes(15);
     /// <summary>Opens a slot's folder for root on the desktop; where none is given the copy rows offer no such act. A row never carries the path.</summary>
@@ -70,7 +70,7 @@ public interface ICopies
     /// commits and never from a copy (see <see cref="LandedWork"/>).</summary>
     Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct);
     /// <summary>What Daoris made on the repository for a line that landed and no longer needs: the named branches and every copy's own (`k-&lt;n&gt;`) that no
-    /// copy holds, each only where Copies' proof finds its tip on the line; any other branch, one with unlanded work, and every copy (bounded by the limits
+    /// copy holds, each only where Copies' proof finds its tip on the line; any other branch, one with unlanded work, and every copy (kept by the row's remove
     /// and the row's remove, its built files kept) stay; each of <paramref name="spare"/> (a proof copy's, whose work the line's own branch keeps) goes whatever its tip.
     /// Returns the named branches that stay, holding work that is not on the line.</summary>
     Task<IReadOnlyList<string>> TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, CancellationToken ct);

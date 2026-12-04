@@ -19,7 +19,8 @@ public class SlotTests
         using var rig = new Rig();
         var copies = rig.Open();
         var first = await copies.TakeAsync(new CopyRequest(Id, "work", "main", "session"), CancellationToken.None);
-        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));   // a second slot would wait for the one there is
+        rig.Machine.Disk = 1;   // no new slot is made now: a second would wait for the one there is
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
 
         var again = await copies.TakeAsync(new CopyRequest(Id, "work", "main", "session"), bound.Token);
 
@@ -39,11 +40,12 @@ public class SlotTests
             Repo = new Repo(Scratch);
             Repo.Commit(".gitignore", "dep\n", "ignore");
             Repo.Commit("a.txt", "one\n", "base");
-            Scheduler = new Scheduler(Machine, new FakeClock());
+            Scheduler = new Scheduler(Machine, Clock);
         }
 
         /// <summary>What the machine reads, which a test sets, and the one scheduler the copies ask.</summary>
         public readonly TestMachine Machine = new();
+        public readonly FakeClock Clock = new();
         public readonly Scheduler Scheduler;
 
         public string Root => Scratch.Sub("copies");
@@ -56,7 +58,7 @@ public class SlotTests
         public Copies Open(bool keepPrevious = false)
         {
             if (!keepPrevious) open?.Dispose();
-            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State) { Scheduler = Scheduler });
+            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State, Clock) { Scheduler = Scheduler });
         }
 
         public List<string> Worktrees() => Repo.Git("worktree", "list", "--porcelain").Split('\n')
@@ -209,6 +211,23 @@ public class SlotTests
         rig.Machine.Disk = long.MaxValue;
         rig.Scheduler.Look();
         Assert.NotEqual(a.Path, (await blocked).Path);
+    }
+
+    [Fact]
+    public async Task Takes_waiting_on_a_full_disk_are_all_refused_at_one_patience_counted_from_each_takes_own_ask_and_each_row_shows_its_deadline()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open();
+        await Take(copies, "work-a");   // the one slot, held; its size is what a new one is judged on
+        rig.Machine.Disk = 1;
+        var started = rig.Clock.Now;
+        var takes = new[] { "work-b", "work-c", "work-d", "work-e" }.Select(b => Take(copies, b)).ToList();
+        var waiting = (await Until(copies, rows => rows.Count(r => r.State == RowState.Waiting) == 4)).Where(r => r.State == RowState.Waiting).ToList();
+        Assert.All(waiting, r => Assert.Equal(started + TimeSpan.FromMinutes(15), r.Deadline));
+
+        rig.Clock.Now += TimeSpan.FromMinutes(16);   // one patience, not four
+        rig.Scheduler.Look();
+        foreach (var take in takes) Assert.Equal(MachineWords.WaitsDisk, (await Assert.ThrowsAsync<CopyRefusedException>(() => take)).Reason.Key);
     }
 
     [Fact]

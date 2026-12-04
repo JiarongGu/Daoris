@@ -24,7 +24,7 @@ public class RemoteTests
         var origin = url switch { "pushed apart" => "https://example.test/org/r.git", "a folder here" => scratch.Sub("elsewhere"), _ => url };
         if (origin is not null) repo.Git("remote", "add", "origin", origin);
         if (url == "pushed apart") repo.Git("remote", "set-url", "--push", "origin", "https://someone:a-token@example.test/org/pushed.git");
-        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
+        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
 
         var read = copies.RemoteAsync(new RepoId("r"), CancellationToken.None);
 
@@ -48,7 +48,7 @@ public class RemoteTests
         repo.Git("push", "-q", "origin", "elsewhere:main");
         repo.Git("switch", "-q", "main");
         if (diverged) here = repo.Commit("c.txt", "only here\n", "a commit of the line's own");
-        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")));
+        using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
 
         var fetch = copies.FetchLineAsync(new RepoId("r"), "main", Bound);
 

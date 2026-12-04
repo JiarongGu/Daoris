@@ -21,7 +21,7 @@ public class BuilderToolsTests
         var repo = new Repo(scratch);
         repo.Commit(".gitignore", "dep\n", "ignore");
         repo.Commit("a.txt", "one\n", "base");
-        var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { LeastNode = leastNode });
+        var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler(), LeastNode = leastNode });
         return (scratch, copies, await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound));
     }
 

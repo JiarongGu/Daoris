@@ -22,7 +22,7 @@ public sealed class Copies : ICopies, IDisposable
     {
         this.options = options;
         clock = options.Clock ?? new SystemClock();
-        scheduler = options.Scheduler ?? new Scheduler(new Unmeasured(), clock);
+        scheduler = options.Scheduler;
         runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held")), scheduler, TimeSpan.FromMinutes(2)));
         scripts = new Lazy<HeldProcesses>(() => new HeldProcesses(Path.Combine(options.State, ".scripts", "held")));
         rows = new CopyRows(StartAllAsync, Keepers, clock, options.OpenFolder);
