@@ -276,6 +276,42 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(("read", clock.Now, 1), (done[id.Value].Evidence.How, done[id.Value].Evidence.AsOf, agents.ReadCount));   // as of the sign-in, its plan and windows read once at its end
     }
 
+    // What the agent's own sign-in asks of the owner (open its address, enter its code) is the browser step's words on the card, and the card offers to open the address
+    // (the host opens it: no press names an address); the step goes with the sign-in, and its words are the failure's when the sign-in fails.
+    [Fact]
+    public async Task A_sign_in_that_asks_the_owner_to_act_says_it_on_the_browser_step_with_its_link_and_code_offers_to_open_the_link_and_the_step_goes_with_the_sign_in()
+    {
+        var opened = new List<string>();
+        var shown = new AccountRows(accounts, agents, clock) { OpenLink = opened.Add };
+        var id = accounts.Add(AgentId.ClaudeCode, "a", dir.Sub("home-a"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        Action<SignInAsk>? ask = null;
+        agents.SignInAsking = (phase, asked) => { phase(SignInPhase.Starting); phase(SignInPhase.Browser); ask = asked; asked(new SignInAsk("https://login.test/a", null)); return release.Task; };
+        await using var mirror = new Mirror(shown);
+        var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
+        Assert.DoesNotContain(row.Acts, a => a.Verb == "open-link");
+
+        Assert.Null((await shown.PressAsync(Press(row, "sign-in"), Guard())).Refusal);
+        var link = await mirror.Until(m => m.TryGetValue(id.Value + "/phase/browser", out var b) && b.Detail?.Words?.Key == AccountWords.StepLink);
+        Assert.Equal("https://login.test/a", link[id.Value + "/phase/browser"].Detail!.Words!.Args!["url"]);
+        Assert.Equal(RowState.NeedsYou, link[id.Value + "/phase/browser"].State);
+        ask!(new SignInAsk("https://login.test/a", "AB-12"));
+        var code = await mirror.Until(m => m[id.Value + "/phase/browser"].Detail?.Words?.Key == AccountWords.StepCode);
+        Assert.Equal(("https://login.test/a", "AB-12"), (code[id.Value + "/phase/browser"].Detail!.Words!.Args!["url"], code[id.Value + "/phase/browser"].Detail!.Words!.Args!["code"]));
+        Assert.Contains(code[id.Value].Acts, a => a.Verb == "open-link");
+
+        var pressed = await shown.PressAsync(Press(code[id.Value], "open-link"), Guard());
+        Assert.Null(pressed.Refusal);
+        Assert.Equal(["https://login.test/a"], opened);   // the address the agent gave, which the press never carried
+
+        release.SetResult(false);
+        var failed = await mirror.Until(m => m[id.Value + "/phase/browser"].State == RowState.Failed);
+        Assert.Equal(AccountWords.RefusedSignIn, failed[id.Value + "/phase/browser"].Detail!.Words!.Key);
+        Assert.DoesNotContain(failed[id.Value].Acts, a => a.Verb == "open-link");
+        Assert.Equal(AccountWords.RefusedVerb, (await shown.PressAsync(Press(code[id.Value], "open-link"), Guard())).Refusal!.Key);
+    }
+
     [Fact]
     public async Task A_sign_in_that_did_not_come_to_pass_leaves_the_phase_it_stopped_at_failed_with_the_sentence_and_the_next_attempt_starts_again()
     {
@@ -447,8 +483,9 @@ public class AccountRowsTests : IDisposable
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Func<Task<bool?>>? SignIn;
         public Func<Action<SignInPhase>?, Task<bool?>>? SignInPhased;
-        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) =>
-            SignInPhased?.Invoke(phase) ?? SignIn?.Invoke() ?? throw new NotSupportedException();
+        public Func<Action<SignInPhase>, Action<SignInAsk>, Task<bool?>>? SignInAsking;
+        public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) =>
+            SignInAsking?.Invoke(phase!, asked!) ?? SignInPhased?.Invoke(phase) ?? SignIn?.Invoke() ?? throw new NotSupportedException();
 
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
         {

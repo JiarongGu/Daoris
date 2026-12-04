@@ -62,6 +62,25 @@ public class RootRowsTests
     }
 
     [Fact]
+    public async Task Words_at_a_repository_with_no_account_ready_are_refused_up_front_naming_the_place_that_mends_it_and_open_no_session()
+    {
+        using var scratch = new Scratch();
+        var repo = new Repo(scratch.Sub("repo"));
+        var home = new Daoris.Host.Home(scratch.Sub("home"));
+        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
+        var verbs = new Verbs(home, units, () => { });
+        var rows = new RootRows(home, units, verbs, new SystemClock());
+        var root = units.Actors.Root;
+        Assert.Null((await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder }), null, root), Bounded.Token)).Refusal);
+        await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: "repository/r" }) break;
+
+        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/ask", "ask", JsonSerializer.SerializeToElement(new { repo = "repository/r", words = "hello" }), null, root), Bounded.Token);
+
+        Assert.Equal(("host.refused.no-account", "studio"), (refused.Refusal!.Key, refused.Refusal.Args!["opens"]));   // a refusal that names a place offers it
+        Assert.DoesNotContain("session/", await verbs.RunAsync("rows", [], root, Bounded.Token));
+    }
+
+    [Fact]
     public async Task A_form_says_which_field_it_must_have_filled_and_whether_the_pick_gives_the_field_its_start()
     {
         using var scratch = new Scratch();

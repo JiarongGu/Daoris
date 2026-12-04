@@ -30,6 +30,16 @@ switch (args.FirstOrDefault() ?? "acp")
         var file = Path.Combine(home, "usage.json");
         Console.WriteLine(File.Exists(file) ? File.ReadAllText(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
+    case "login":
+        // Test-only: the program an adapter's `terminal-auth` method names (Claude's `--cli auth login`): it says where to sign in as Claude's does (a hyperlink escape round the address),
+        // records its arguments, waits while `login-hold` exists (the owner at the browser; a minute at most), and ends signed in.
+        File.WriteAllText(Path.Combine(home, "login-args"), string.Join(' ', args.Skip(1)));
+        Console.WriteLine("Opening browser to sign in...");
+        Console.WriteLine("If the browser didn't open, visit:\n\u001b]8;;https://login.test/authorize?abc\u0007https://login.test/authorize?abc\u001b]8;;\u0007");
+        Console.Write("Paste code here if prompted > ");
+        for (var held = Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && held.Elapsed < TimeSpan.FromMinutes(1);) Thread.Sleep(20);
+        if (!File.Exists(Path.Combine(home, "login-refused"))) File.Delete(Path.Combine(home, "signed-out"));
+        return 0;
     case "idle":
         using (new FileStream(args[1], FileMode.Create, FileAccess.ReadWrite, FileShare.None)) Thread.Sleep(Timeout.Infinite);
         return 0;
@@ -173,6 +183,7 @@ static class Acp
                 };
             case "authenticate":
                 // Test-only: the owner's browser, which a capture holds open to show the sign-in's phases. It lets go after a minute whatever the file says, so no stub outlives its run.
+                if (File.Exists(Path.Combine(home, "login-elicit"))) Elicit();   // Codex's device-code login: the address and the one-time code are asked of the client to show
                 for (var held = System.Diagnostics.Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && held.Elapsed < TimeSpan.FromMinutes(1);) Thread.Sleep(20);
                 if (File.Exists(Path.Combine(home, "login-refused"))) throw new Refusal(-32000, "login not completed");
                 if (File.Exists(Path.Combine(home, "login-crashed"))) throw new Refusal(-32603, "browser flow cancelled");
@@ -392,6 +403,21 @@ static class Acp
     }
 
     // One permission request to the client; the option it chose, or "cancelled".
+    static void Elicit()
+    {
+        Send(new JsonObject { ["id"] = 9100, ["method"] = "elicitation/create", ["params"] = new JsonObject
+        {
+            ["mode"] = "url", ["url"] = "https://login.test/device", ["message"] = "Sign in to ChatGPT and enter this code: ABCD-1234", ["elicitationId"] = "e1",
+        } });
+        while (Console.In.ReadLine() is { } line)
+            if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == 9100)
+            {
+                File.WriteAllText(Path.Combine(home, "elicit-answer"), m["result"]?["action"]?.GetValue<string>() ?? "none");
+                return;
+            }
+        throw new Exit(0);
+    }
+
     static string Permission(JsonObject ask)
     {
         ask["sessionId"] = conversation;

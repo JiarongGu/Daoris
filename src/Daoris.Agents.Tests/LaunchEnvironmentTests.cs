@@ -37,6 +37,25 @@ public class LaunchEnvironmentTests : IDisposable
         Assert.True(Directory.Exists(dir.Sub("home")));   // the home is created before the start
     }
 
+    // What a Claude Code or Codex session sets for its own children (its flag, entry point, port, thread and a base URL it was pointed at) is on no list here,
+    // so a name is not kept for being missing from one: every variable named for those agents or their makers is left behind.
+    [Theory]
+    [InlineData("claude-code")]
+    [InlineData("codex-acp")]
+    public void A_launch_inherits_no_variable_named_for_the_agents_or_their_makers_whatever_its_name(string agent)
+    {
+        var inherited = new Dictionary<string, string>(Inherited, StringComparer.OrdinalIgnoreCase)
+        {
+            ["CLAUDECODE"] = "1", ["CLAUDE_CODE_ENTRYPOINT"] = "cli", ["CLAUDE_CODE_SSE_PORT"] = "5000", ["ANTHROPIC_BASE_URL"] = "https://proxy.test",
+            ["CODEX_THREAD_ID"] = "t", ["CODEX_SANDBOX"] = "seatbelt", ["OPENAI_BASE_URL"] = "https://proxy.test", ["DEEPSEEK_BASE_URL"] = "https://x.test",
+        };
+        var spec = LaunchEnvironment.Prepare(AgentAdapter.For(new AgentId(agent))!, new LaunchInput(dir.Sub("home"), dir.Path, inherited));
+        string[] makers = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK"];
+        var named = spec.Environment.Keys.Where(k => makers.Any(m => k.StartsWith(m, StringComparison.OrdinalIgnoreCase))).Order();
+        Assert.Equal(agent == "claude-code" ? ["CLAUDE_CONFIG_DIR"] : ["CODEX_HOME"], named);   // only the account's home, which the adapter itself sets
+        Assert.Equal("C:\\tools", spec.Environment["PATH"]);
+    }
+
     [Fact]
     public void A_run_given_who_commits_names_it_to_git_so_a_commit_in_the_agents_own_shell_is_by_the_repository_never_the_machines_global_identity()
     {
