@@ -183,8 +183,11 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     }
 
     [RealFact]
-    public Task Claude_resumed_after_its_process_ends_hits_the_cache_and_recalls_its_last_turn() => Flip6(AgentId.ClaudeCode, MachineHome(".claude"), "claude", 3);
+    public Task Claude_resumed_after_its_process_ends_hits_the_cache_and_recalls_its_last_turn() => Flip6(AgentId.ClaudeCode, Flip6Home("CLAUDE", ".claude"), "claude", 3);
 
     [RealFact]
-    public Task Codex_resumed_after_its_process_ends_hits_the_cache_and_recalls_its_last_turn() => Flip6(AgentId.CodexAcp, MachineHome(".codex"), "codex", 1);
+    public Task Codex_resumed_after_its_process_ends_hits_the_cache_and_recalls_its_last_turn() => Flip6(AgentId.CodexAcp, Flip6Home("CODEX", ".codex"), "codex", 1);
+
+    /// <summary>The account home flip 6 runs on: a Daoris account's own folder where `DAORIS_FLIP6_<KIND>_HOME` names one, else the machine's own sign-in.</summary>
+    static string Flip6Home(string kind, string machine) => Environment.GetEnvironmentVariable($"DAORIS_FLIP6_{kind}_HOME") is { Length: > 0 } home ? home : MachineHome(machine);
 }

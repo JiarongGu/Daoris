@@ -196,3 +196,9 @@ None. At once against a grace is decided by the standing rules (no fixed numbers
 - **Flip 6 is not measured here** (steward's decision: it spends the owner's model usage). It is measured at the owner's next real run, before this ships to an install; if resumes miss the cache, a grace before parking is added.
 - **Size.** Lines production +42 (3,061), tests +308 (3,500: the seven-behaviour file, the review's eight, and the existing tests that now see a part per wake); Agents production
   -7 (3,300: `Run.Ended` and `TurnEnded.Quiet` came back after the review), tests +1; Kernel production -3 (2,514, the exemption gone).
+
+**Flip 6, measured (2026-12-05, the owner's go-ahead):**
+- Each run ended an agent's process as parking does (a finish at the settle, a kill), then resumed its conversation on the same account and asked for a word told before.
+- Claude Code (a Daoris account home, `DAORIS_FLIP6_CLAUDE_HOME`): 3 of 3 recalled the word. The resumed turn's cache share was 76 to 100% (about 44 to 58k of 58k tokens read from cache).
+- Codex (the machine's own sign-in): 1 of 1 recalled the word, with a 99% cache share.
+- So a park loses no turn, and its resume reads the maker's cache. No grace is added before parking; the at-once park stands.
