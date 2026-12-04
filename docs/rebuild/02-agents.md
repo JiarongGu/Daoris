@@ -185,6 +185,11 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read. A read never runs on a look,
   and never on an account at its limit or whose sign-in is near expiry. The read many callers wait on runs under the fleet's own token and each caller
   waits with its own, so one caller's cancel never fails another's.
+- **Who an account is signed in as** is read, for a signed-in account, from the profile the agent's own sign-in keeps beside its credential (`AgentAdapter.Identity`):
+  Claude's `.claude.json` in the account's home (and, for the machine's own sign-in, the one beside its folder in the user's profile, the newer wins), its
+  `oauthAccount`'s name, address and organisation, nothing else of the file; never the credential (`.credentials.json`, Codex's `auth.json`), so Codex, whose
+  only record of who signed in is its credential, says none. It is read when the account rows are built, again only once the file changed, and goes only to
+  the account card (`AccountRows`); no fact, log or prompt holds it, and a missing or unreadable file says nothing.
 - **Limits** push: a recorded limit message makes the window full until its reset (reset plus two minutes; fifteen
   minutes of grace for a date-only reset; nothing past eight days; else sixty minutes). A model family's limit holds
   that family only.

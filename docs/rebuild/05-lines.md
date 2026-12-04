@@ -184,7 +184,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   Done with nothing to land.
 - **Rows.** Kind `line`: Title the quest; State Working (a turn runs), Waiting (on a turn's end, an account's reset, the
   run's next step, the instant in its Deadline), NeedsYou (a question of root’s, a turn they stopped), Done, Failed; Since the moment it came to stand
-  where it stands (a word or a tier does not move it). Acts `hand-over`, `finish` (until one is held; where the builder said `done` and the line is idle with its copy unchanged, it ends the line Done with
+  where it stands (a word or a tier does not move it). Acts `hand-over:<agent>`, one for each other agent with an account ready now, as the items of one *Hand over* menu (so no act is offered that can only refuse, and no press names an agent of its own), `finish` (until one is held; where the builder said `done` and the line is idle with its copy unchanged, it ends the line Done with
   nothing to land, decided and written in one hold of the gate, the session exited by root’s act, an exit with neither a landed reference nor a reason, its story `lines.story.unchanged`), `stop-turn` (while a turn runs), `stop` (confirm) and,
   where the last part ended at its limit and another account of the agent is ready, `go-on`; that limit wait names the account, its reset as the Deadline (or
   says none is known). The form sends `say` at the turn's end, and its urgent send `say-now` now. A refusal is `lines.refused.<verb>.<reason>`. Children: one

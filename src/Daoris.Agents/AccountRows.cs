@@ -34,7 +34,8 @@ internal static class AccountWords
 public sealed record SignInVerdict(bool SignedIn, Words Words, bool Busy = false);
 
 /// <summary>The accounts as rows (kind "account"), one per account. State, wait and deadline are judged here from the account's
-/// facts; a press names a verb the row offered or is refused. Nothing the account's folder or the agent's raw words hold is shown.</summary>
+/// facts; a press names a verb the row offered or is refused. Of the account's folder only who its agent's profile says it is signed in as is shown, and nothing
+/// the agent's raw words hold.</summary>
 public sealed class AccountRows : IRowSource
 {
     public const string RowKind = "account";
@@ -210,10 +211,10 @@ public sealed class AccountRows : IRowSource
     List<Row> Current()
     {
         var current = new List<Row>();
-        foreach (var account in accounts.List())
+        foreach (var (account, who) in accounts.Shown())
         {
             var steps = PhaseRows(account).ToList();
-            var under = Read(account).Concat(steps).ToList();
+            var under = Read(account, who).Concat(steps).ToList();
             var installing = steps.Any(s => s.Id.EndsWith("/phase/install", StringComparison.Ordinal) && s.State == RowState.Working);
             current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(account.Agent) != false, installing, OpenLink is not null && asks.ContainsKey(account.Id.Value)) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
@@ -267,11 +268,15 @@ public sealed class AccountRows : IRowSource
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account);
     }
 
-    /// <summary>What was last read of an account, under its card: the plan its usage probe names, then each window that holds now with its share and reset
-    /// (a limit the agent said is one too, worded as a limit), rows of the account, Subject its id, so the session rail and its ring show the windows of the
-    /// account a line runs on. A window past its reset is no row.</summary>
-    static IEnumerable<Row> Read(AccountView a)
+    /// <summary>What was last read of an account, under its card: who it is signed in as, where its agent's profile says (in the detail alone, authored, with no
+    /// Subject: the command line's rows print titles and the session rail reads the account's facts by Subject, so the address stays on the card), the plan its
+    /// usage probe names, then each window that holds now with its share and reset (a limit the agent said is one too, worded as a limit), rows of the account,
+    /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is no row.</summary>
+    static IEnumerable<Row> Read(AccountView a, AccountIdentity? who)
     {
+        if (who is not null)
+            yield return new Row($"{a.Id.Value}/identity", "identity", 0, Text.Of(AccountWords.SignedInAs), Text.Written(who.Said), RowState.Idle, null, null, null, [],
+                new Evidence("read", who.At, null), [], Shape.Fact);
         if (a.Plan is { } plan)
             yield return new Row($"{a.Id.Value}/plan", "plan", 0, new Text(Say(AccountWords.Plan, ("plan", plan)), null), null, RowState.Idle, null, null, null, [],
                 new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value);

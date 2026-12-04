@@ -22,8 +22,8 @@
         "src/Daoris.Agents.Tests/"
       ],
       "ceiling": {
-        "production": 3426,
-        "tests": 3217
+        "production": 3451,
+        "tests": 3266
       }
     },
     {
@@ -127,7 +127,7 @@
       ],
       "ceiling": {
         "production": 1389,
-        "tests": 1240
+        "tests": 1243
       }
     },
     {

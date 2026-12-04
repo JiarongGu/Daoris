@@ -70,8 +70,18 @@ public sealed class Accounts
     public IReadOnlyList<AccountView> List()
     {
         var now = clock.Now;
-        return Load().Select(a => new AccountView(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.Added, a.On, a.AllowExtra,
-            AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt)).ToList();
+        return [.. Load().Select(a => View(a, now))];
+    }
+
+    static AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Name, a.Added, a.On, a.AllowExtra,
+        AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt);
+
+    /// <summary>Each account as judged now with who its agent's profile says a signed-in one is signed in as (read from its home, never its credential); for the
+    /// account rows alone, so no other reader of the accounts holds it.</summary>
+    internal IReadOnlyList<(AccountView View, AccountIdentity? Who)> Shown()
+    {
+        var now = clock.Now;
+        return [.. Load().Select(a => (View(a, now), a.SignedIn ? Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Identity(a.Folder) : null))];
     }
 
     /// <summary>The accounts an agent runs under, in the order they were added, each as judged now.</summary>

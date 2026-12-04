@@ -58,6 +58,9 @@ internal abstract class AgentAdapter
     public virtual string? CredentialFile => null;
     /// <summary>True for a kind signed in by a key, which sign-in checks against the endpoint before any agent starts (<see cref="KeyCheck"/>).</summary>
     public virtual bool ChecksKey => false;
+    /// <summary>Who the agent's own sign-in says the account in `home` is signed in as, from the profile it keeps there beside its credential (never the credential
+    /// itself); null for an agent that keeps none (Codex's one record of who signed in is its credential, `auth.json`, so it says nothing here).</summary>
+    public virtual AccountIdentity? Identity(string home) => null;
     public abstract string Program { get; }
     /// <summary>The npm package that is this agent's adapter, which Daoris installs and updates itself; null for an agent that has none.</summary>
     public virtual string? Package => null;
@@ -134,6 +137,13 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     ];
     public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
+
+    // Claude's own sign-in writes who signed in to `.claude.json` in its folder (`oauthAccount`; its tokens are in `.credentials.json`, never read here); the machine's own,
+    // made with no folder named, keeps that file beside the folder, in the user's profile.
+    public override AccountIdentity? Identity(string home) => AccountIdentity.Newest(
+        string.Equals(Path.GetFullPath(home).TrimEnd('\\', '/'), Path.GetFullPath(MachineHome!), StringComparison.OrdinalIgnoreCase)
+            ? [Path.Combine(home, ".claude.json"), Path.Combine(profile, ".claude.json")] : [Path.Combine(home, ".claude.json")],
+        file => file["oauthAccount"] is { } who ? AccountIdentity.Of(Json.Str(who["displayName"]), Json.Str(who["emailAddress"]), Json.Str(who["organizationName"])) : null);
 
     public override UsageProbe Usage => new(
         new Command(Cli, ["--system-prompt-snapshot", "off", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]),
