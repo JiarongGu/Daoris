@@ -728,6 +728,14 @@ public class AccountRowsTests : IDisposable
         await rows.PressAsync(Press(await RowOf(other), "read-usage"), Guard());
         var second = await Whole(rows, 3);
         Assert.Equal(["window/extra", "window/family:b"], second.Values.Where(r => r.Class is "glance" or "glance-late" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
+        Assert.Equal(("glance", "glance-late"), (second[other.Value + "/window/extra"].Class, second[other.Value + "/window/family:b"].Class));   // two of no known kind take the two slots, the fuller first
+
+        // Two weekly windows and no five-hour one never share a slot.
+        var two = Ready("two");
+        (agents.Reads, agents.Plan) = ([new WindowUse("seven_day", 0.3, clock.Now + Min(600)), new WindowUse("seven_day_opus", 0.6, clock.Now + Min(600))], null);
+        await rows.PressAsync(Press(await RowOf(two), "read-usage"), Guard());
+        var third = await Whole(rows, 4);
+        Assert.Equal(["glance", "glance-late"], new[] { "seven_day", "seven_day_opus" }.Select(w => third[two.Value + "/window/" + w].Class).Order());
     }
 
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
