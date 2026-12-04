@@ -208,7 +208,7 @@ public sealed class DeskTests : IDisposable
     public async Task Get_started_steps_advance_as_the_machines_facts_change_and_with_no_agent_the_desk_points_at_the_form()
     {
         var first = await Seen(r => r.Id == "start/1");
-        Assert.Equal((RowState.NeedsYou, "studio"), (first.State, first.Opens));   // the first account is added by its form: there is no agent to ask yet
+        Assert.Equal((RowState.NeedsYou, "settings/accounts"), (first.State, first.Opens));   // the first account is added in Settings, Accounts: there is no agent to ask yet
         Assert.Equal("agents.desk.refused.none", (await Tell("hello")).Refusal?.Key);
 
         h.Clock.Now += TimeSpan.FromMinutes(5);
