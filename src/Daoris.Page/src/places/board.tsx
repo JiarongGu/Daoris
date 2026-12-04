@@ -6,7 +6,7 @@ import { SideList } from "../organisms/side-list.tsx";
 import { Reading } from "../templates/reading.tsx";
 import { Shell } from "../templates/shell.tsx";
 
-/// The board places, each the bar over the sections the core sends with no composer docked, and the side the core gives it: the Studio (the accounts, a card each with the form
+/// The board places, each the bar over the sections the core sends with no composer docked, and the side the core gives it: the Studio (the repositories, a line each with the form
 /// that adds one; the repositories, a line each; a repository's set-up with its settings, its plan and what Apply did) and Settings (the list of domains at the side, one domain
 /// as the page).
 export function Board({ place }: { place: string }) {

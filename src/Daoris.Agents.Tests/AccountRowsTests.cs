@@ -289,7 +289,7 @@ public class AccountRowsTests : IDisposable
         async Task<Answer> Rename(string label) => await rows.PressAsync(new Press(id.Value, "rename", JsonSerializer.SerializeToElement(new { label })), Guard());
 
         Assert.Null((await Rename("Wo\u202Ern\nk\u0007 \u2066x")).Refusal);
-        Assert.Equal("Wonk x", accounts.List().Single().Label);
+        Assert.Equal("Wornk x", accounts.List().Single().Label);
         Assert.Null((await Rename(new string('y', 90))).Refusal);
         Assert.Equal(60, accounts.List().Single().Label!.Length);
         Assert.Equal(AccountWords.RefusedLabelEmpty, (await Rename("\u202E\n\u0007")).Refusal!.Key);
@@ -570,7 +570,7 @@ public class AccountRowsTests : IDisposable
         await watch.MoveNextAsync();
 
         var broken = store.Read<JsonObject>("accounts")!;
-        broken["accounts"]!.AsArray().Add(new JsonObject { ["id"] = "bad", ["agent"] = "claude-code", ["on"] = true, ["signedIn"] = true });
+        broken["accounts"]!.AsArray().Add(new JsonObject { ["id"] = "bad", ["agent"] = "claude-code", ["number"] = 9, ["on"] = true, ["signedIn"] = true });
         store.Write("accounts", broken);
         accounts.Switch(id, false);   // the writer's call returns though the rows cannot be read
         await faults.Reader.ReadAsync(Guard());   // the refresh the write set off said so

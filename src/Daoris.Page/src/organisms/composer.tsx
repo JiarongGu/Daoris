@@ -58,7 +58,7 @@ export function Composer({ id, keep }: { id: string; keep?: string }) {
     void submit(form.send);
   };
   const folder = form.folder;
-  // A form that gathers a few words (an account's name, a repository's) is steps in order, each with its visible label and a box to type in; the chat box (more than one line) keeps its words bare inside its one edge.
+  // A form that gathers a few words (a repository's) is steps in order, each with its visible label and a box to type in; the chat box (more than one line) keeps its words bare inside its one edge.
   const steps = form.lines === 1 && !form.titled && !form.confidential;
   const star = form.required ? " *" : "";
   const field = form.lines > 0 ? <Field bare={!steps} confidential={form.confidential} label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} invalid={steps && !!form.required && refusal !== "" && words.trim() === ""} /> : null;

@@ -57,20 +57,26 @@ sealed class RootRows : IRowSource
         if (missing is not null) return Refuse(missing);
         // Words no agent can take would open a session that waits for ever: refused here, naming the place where an account is added and signed in.
         if (row.Id == "composer/ask" && !units.Fleet.Known.Any(k => units.Accounts.Of(k.Id).Any(a => a.On && a.State is AccountState.Ready or AccountState.NearLimit))) return new Answer(null, new Words("host.refused.no-account", new Dictionary<string, string> { ["opens"] = "settings/accounts" }));
+        if (row.Id.StartsWith("provider/", StringComparison.Ordinal))
+        {
+            // The account is added with no name (the verb's own writer) and signed in by the id the add returned, where the adapter is here (its card shows the steps, and the
+            // sign-in runs on); one whose adapter is not installed waits on its card, which says what installs and why, and installs only on *Install and sign in*.
+            var kind = row.Id["provider/".Length..];
+            try
+            {
+                var added = new AccountId(verbs.AddAccount(kind, press.Verb == "use-machine"));
+                verbs.Pressed();
+                if (units.Fleet.Installed(new AgentId(kind))) await units.AccountRows.StartSignInAsync(added);
+            }
+            catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
+            return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
+        }
         string[] words = row.Id switch
         {
             "composer/ask" => ["open", Picked("repo", "repository/")!, Field("words")!],
-            "composer/repository" => ["repo", "add", Field("name") ?? Verbs.NameOf(Field("path")!), Field("path")!],
-            _ => press.RowId.StartsWith("provider/", StringComparison.Ordinal) ? press.Verb == "use-machine" ? ["account", "add", press.RowId["provider/".Length..], "--machine"] : ["account", "add", press.RowId["provider/".Length..]] : ["composer"],
+            _ => ["repo", "add", Field("name") ?? Verbs.NameOf(Field("path")!), Field("path")!],
         };
-        try
-        {
-            await verbs.RunAsync(words[0], words[1..], press.By ?? Daoris.Kernel.Actor.Anonymous, ct);
-            // An account added from a provider whose adapter is here is signed in at once (its card shows the steps, and the sign-in runs on); one whose adapter is not
-            // installed waits on its card, which says what installs and why, and installs only when the owner presses *Install and sign in*.
-            if (row.Id.StartsWith("provider/", StringComparison.Ordinal) && units.Fleet.Installed(new AgentId(row.Id["provider/".Length..])) && units.Accounts.List().LastOrDefault() is { } added)
-                await units.AccountRows.StartSignInAsync(added.Id);
-        }
+        try { await verbs.RunAsync(words[0], words[1..], press.By ?? Daoris.Kernel.Actor.Anonymous, ct); }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
         return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
     }
@@ -90,7 +96,6 @@ sealed class RootRows : IRowSource
                 a.OwnSignIn ? [new Act("sign-in", new Words("host.act.provider.sign-in"), false), new Act("use-machine", new Words("host.act.provider.use-machine"), false, Tip: new Words("host.tip.provider.use-machine"))] : [new Act("sign-in", new Words("host.act.provider.sign-in"), false)],
                 Seen("read"), [])).ToList();
         // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
-        // The account composer's other act sends the same words into the machine's own sign-in instead of a home of Daoris's own.
         Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, bool required = false) =>
             new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
                 Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null, Required: required));

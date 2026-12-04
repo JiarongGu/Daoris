@@ -219,19 +219,26 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         {
             if (!installing.TryGetValue(adapter.Id.Value, out var running) || running.Task.IsCompleted)
             {
-                var cancel = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // the owner's cancel of this install
-                installing[adapter.Id.Value] = running = (Task.Run(() => Installed(adapter.Id, install, cancel.Token)), cancel);
+                var cancel = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // the owner's cancel of this install, let go when it ends
+                var task = Task.Run(() => Installed(adapter.Id, install, cancel.Token));
+                _ = task.ContinueWith(_ => cancel.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                installing[adapter.Id.Value] = running = (task, cancel);
             }
             shared = running.Task;
         }
         await shared.WaitAsync(ct);
     }
 
-    public void CancelInstall(AgentId kind)
+    public async Task<bool> CancelInstallAsync(AgentId kind)
     {
-        CancellationTokenSource? cancel;
-        lock (gate) cancel = installing.TryGetValue(kind.Value, out var running) && !running.Task.IsCompleted ? running.Cancel : null;
-        cancel?.Cancel();
+        (Task Task, CancellationTokenSource Cancel) running;
+        lock (gate)
+            if (!installing.TryGetValue(kind.Value, out running) || running.Task.IsCompleted) return false;
+        try { running.Cancel.Cancel(); }
+        catch (ObjectDisposedException) { return false; }   // it ended as the cancel came
+        try { await running.Task.WaitAsync(life.Token); return false; }   // it was past the point it can be stopped, and finished
+        catch (AgentUnstarted e) when (e.Kind == UnstartedKind.InstallCancelled) { return true; }
+        catch (Exception e) when (e is not OperationCanceledException) { return false; }
     }
 
     async Task Installed(AgentId kind, Func<AgentId, CancellationToken, Task> install, CancellationToken cancelled)
@@ -264,7 +271,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         : throw new InvalidOperationException($"{adapter.Id.Value} has no installed adapter: run `agent update {adapter.Id.Value}`"));
 
     // What names an account outside the window: its kind and number, never its label or who it is signed in as.
-    static string TagOf(AccountFact fact) => $"{fact.Agent} #{fact.Number}";
+    string TagOf(AccountFact fact) => $"{accounts.AdapterOf(fact).Id.Value} #{fact.Number}";
 
     string NameOf(AccountId id) => accounts.List().FirstOrDefault(a => a.Id == id)?.Tag ?? id.Value;
 

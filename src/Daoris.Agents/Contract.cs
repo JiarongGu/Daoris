@@ -89,8 +89,8 @@ public interface IAgents
     /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
     /// <paramref name="asked"/> hears what the agent's own sign-in asks root to do (an address to open, a code to enter there), as the agent says it.
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);
-    /// <summary>Stops the install of a kind's adapter that a sign-in waits on; the sign-in then says <see cref="UnstartedKind.InstallCancelled"/>. Nothing happens where none runs.</summary>
-    void CancelInstall(AgentId kind);
+    /// <summary>Stops the install of a kind's adapter that a sign-in waits on, and answers once it has ended: true when it was stopped (the sign-in then says <see cref="UnstartedKind.InstallCancelled"/>), false when none runs or it had already completed (past its handshake it is not stopped).</summary>
+    Task<bool> CancelInstallAsync(AgentId kind);
 }
 
 /// <summary>What the agent's own sign-in asks root to do: open an address (the agent's own page, where root types whatever it asks; Daoris never sees it) and, where the agent

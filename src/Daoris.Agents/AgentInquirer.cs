@@ -2,7 +2,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Agents;
 
-/// <summary>Work's port over the agents: an ask by agent kind and account name becomes the one inquiry, and its answer goes back as the
+/// <summary>Work's port over the agents: an ask by agent kind and account (its id) becomes the one inquiry, and its answer goes back as the
 /// kernel's words.</summary>
 public sealed class AgentInquirer(IAgents agents) : IInquirer
 {

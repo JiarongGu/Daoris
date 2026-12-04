@@ -4,10 +4,10 @@ namespace Daoris.Agents;
 
 /// <summary>An account as judged now. Windows are those that hold now (the judge's one rule): one past its reset is not among them.</summary>
 public sealed record AccountView(AccountId Id, AgentId Agent, string? Label, int Number, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
-    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null)
+    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null, string? Provider = null)
 {
-    /// <summary>What names the account outside the window: its kind and number ("claude-code #1"), never who it is signed in as and never the owner's label.</summary>
-    public string Tag => $"{Agent.Value} #{Number}";
+    /// <summary>What names the account outside the window: its provider's id and number ("claude-code #1", "codex-acp #1"), never who it is signed in as and never the owner's label.</summary>
+    public string Tag => $"{Provider ?? Agent.Value} #{Number}";
 }
 
 internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts);
@@ -63,11 +63,14 @@ public sealed class Accounts
     {
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
         var full = Path.GetFullPath(folder);
-        if (Read().FirstOrDefault(a => string.Equals(Path.GetFullPath(a.Folder), full, StringComparison.OrdinalIgnoreCase)) is { } holder)
-            throw new ArgumentException($"account {new AccountId(holder.Id).Value} ({holder.Agent} #{holder.Number}) already keeps its sign-in in that folder");
         var id = $"acct-{Guid.NewGuid().ToString("N")[..8]}";
-        Change(list => list.Add(new AccountFact(id, adapter.AccountKey, null, list.Where(a => a.Agent == adapter.AccountKey).Select(a => a.Number).DefaultIfEmpty().Max() + 1, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
-            FailCount: 0, RetryAt: null, Note: null, Windows: [])));
+        Change(list =>   // the folder is looked at under the lock the add is written under, so two adds at once on one folder make one account
+        {
+            if (list.FirstOrDefault(a => string.Equals(Path.GetFullPath(a.Folder), full, StringComparison.OrdinalIgnoreCase)) is { } holder)
+                throw new ArgumentException($"account {holder.Id} ({AdapterOf(holder).Id.Value} #{holder.Number}) already keeps its sign-in in that folder");
+            list.Add(new AccountFact(id, adapter.AccountKey, null, list.Where(a => a.Agent == adapter.AccountKey).Select(a => a.Number).DefaultIfEmpty().Max() + 1, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
+            FailCount: 0, RetryAt: null, Note: null, Windows: []));
+        });
         return new AccountId(id);
     }
 
@@ -75,7 +78,16 @@ public sealed class Accounts
     public AccountView? Find(string idOrTag) => List().FirstOrDefault(a => a.Id.Value == idOrTag || string.Equals(a.Tag, idOrTag, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Sets the label the owner gives an account; empty clears it, and the window then shows who it is signed in as.</summary>
-    public void Rename(AccountId account, string? label) => Update(account, a => a with { Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim() });
+    public void Rename(AccountId account, string? label) => Update(account, a => a with { Label = Cleaned(label) is { Length: > 0 } clean ? clean : null });
+
+    public const int LabelMax = 60;
+
+    /// <summary>A label as it is kept: no control, format (bidi, zero-width) or line characters, trimmed, at most <see cref="LabelMax"/> long.</summary>
+    internal static string Cleaned(string? label)
+    {
+        var kept = new string([.. (label ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator))]).Trim();
+        return kept.Length > LabelMax ? kept[..LabelMax].TrimEnd() : kept;
+    }
 
     public IReadOnlyList<AccountView> List()
     {
@@ -83,8 +95,8 @@ public sealed class Accounts
         return [.. Load().Select(a => View(a, now))];
     }
 
-    static AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Label, a.Number, a.Added, a.On, a.AllowExtra,
-        AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt);
+    AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Label, a.Number, a.Added, a.On, a.AllowExtra,
+        AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt, Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Id.Value);
 
     /// <summary>Each account as judged now with who its agent's profile says a signed-in one is signed in as (read from its home, never its credential); for the
     /// account rows alone, so no other reader of the accounts holds it.</summary>
@@ -151,7 +163,8 @@ public sealed class Accounts
         return Read();
     }
 
-    List<AccountFact> Read() => [.. store.Read<AccountsFile>(FileName)?.Accounts ?? []];
+    // A record with no number is of an earlier shape (a name, no number), which is not read: the file then holds no accounts, and the next write replaces it.
+    List<AccountFact> Read() => store.Read<AccountsFile>(FileName)?.Accounts is { } all && all.All(a => a.Number > 0) ? [.. all] : [];
 
     void Update(AccountId account, Func<AccountFact, AccountFact> change) =>
         Change(list =>

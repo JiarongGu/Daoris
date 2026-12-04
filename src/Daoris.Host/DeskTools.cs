@@ -136,8 +136,8 @@ static class DeskTools
             return
             [
                 Act("add_repository", "Register a git repository of this machine: a name (lower-case letters, digits, '.', '_', '-') and the full path of its root.", ["name", "path"], (f, ct) => Configured("add_repository", f, turn, by, () => Repository(f["name"], f["path"]), ct)),
-                Act("add_account", "Add an account of an agent (claude-code or codex-acp); it has no name, and you know it by its kind and number (claude-code #1). It is signed in afterwards.", ["agent"], (f, ct) => Configured("add_account", f, turn, by, () => Account(f["agent"]), ct)),
-                Act("sign_in", "Start signing an account in through its agent's own sign-in, by its kind and number (claude-code #1).", ["account"], (f, ct) => Configured("sign_in", f, turn, by, async () =>   // started as the Studio's press starts it: the install and each step are the account card's phases
+                Act("add_account", "Add an account of an agent (claude-code or codex-acp); it has no name, and you know it by its provider and number (claude-code #1, codex-acp #1). It is signed in afterwards.", ["agent"], (f, ct) => Configured("add_account", f, turn, by, () => Account(f["agent"]), ct)),
+                Act("sign_in", "Start signing an account in through its agent's own sign-in, by its provider and number (claude-code #1, codex-acp #1).", ["account"], (f, ct) => Configured("sign_in", f, turn, by, async () =>   // started as the Studio's press starts it: the install and each step are the account card's phases
                 {
                     var id = units.Accounts.Find(f["account"])?.Id ?? throw new Refusal($"there is no account {f["account"]}");
                     if (await units.AccountRows.StartSignInAsync(id) is { } busy) throw new Refusal(RowsText.Say(busy));

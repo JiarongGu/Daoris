@@ -40,7 +40,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | Verb | Does |
 |---|---|
 | `repo add <name> <path>` | registers a repository (its git root; refuses a path that is not one) |
-| `account add <agent> <name> [--machine]` / `account sign-in <account>` | Agents' accounts: one of its own home under this home, whose sign-in runs the agent's ACP authentication (root completes it in the browser it opens), or with `--machine` one that uses the agent's own sign-in on this machine (its own folder, whose sign-in reads the agent's state there; refused for a kind signed in by a key). No two accounts keep one folder |
+| `account add <agent> [--machine]` / `account sign-in <account>` (the account's id or its tag, `claude-code #1`) | Agents' accounts: one of its own home under this home, whose sign-in runs the agent's ACP authentication (root completes it in the browser it opens), or with `--machine` one that uses the agent's own sign-in on this machine (its own folder, whose sign-in reads the agent's state there; refused for a kind signed in by a key). No two accounts keep one folder |
 | `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only, root's own press and never evaluated |
 | `open <repo> "<words>"` | The words said, then one session in that repository by Work's one path (`PartAsync`), answered at once with its id; its line starts after the press returns and no question is asked; a repository not registered opens nothing |
 | `answer <question> yes|no "<words>"` | Work's answer as root’s actor (the seat's) |

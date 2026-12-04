@@ -12,13 +12,13 @@ namespace Daoris.Host;
 /// make due. One that is refused says why; <paramref name="pressed"/> is told after each verb that is not a read.</summary>
 sealed class Verbs(Home home, Units units, Action pressed)
 {
-    // The one rule for a repository's or an account's name, and the name a folder's own becomes under it.
+    // The one rule for a repository's name, and the name a folder's own becomes under it.
     static readonly Regex Name = new("^[a-z0-9][a-z0-9._-]*$"), Unnamed = new("[^a-z0-9._-]+");
 
     /// <summary>A name from a folder's: what the rule does not allow becomes '-', and the ends lose '-', '.' and '_'.</summary>
     public static string NameOf(string path) => Unnamed.Replace(Path.GetFileName(path.TrimEnd('\\', '/')).ToLowerInvariant(), "-").Trim('-', '.', '_');
 
-    /// <summary>Why `name` breaks the one rule for `what` ("a repository", "an account"), or null: what `repo add` and `account add` refuse (the
+    /// <summary>Why `name` breaks the one rule for `what` ("a repository"), or null: what `repo add` refuses (the
     /// Daoris assistant's tools reach them through the verbs).</summary>
     internal static string? Misnamed(string name, string what) => Name.IsMatch(name) ? null : $"'{name}' is not {what} name (lower-case letters, digits, '.', '_' and '-')";
 

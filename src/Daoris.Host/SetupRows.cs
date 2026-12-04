@@ -271,9 +271,8 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// <summary>Who a role may be cast to: each agent the window can sign in, with any of its accounts or one of them.</summary>
     List<Row> CastOptions(string id, string repo)
     {
-        var accounts = units.Accounts.List();
         return [.. units.Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
-            .Concat(accounts.Where(c => c.Agent == a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Tag))))))];
+            .Concat(units.Accounts.Of(a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Tag))))))];
     }
 
     /// <summary>Words with parts said in the reader's language (a role, a place) beside their arguments, made new so the depth of their parts is checked.</summary>

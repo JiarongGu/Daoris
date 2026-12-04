@@ -120,7 +120,7 @@ public sealed class Desk : IRowSource, IDisposable
         if (string.IsNullOrEmpty(words)) return Refuse(DeskWords.RefusedPayload);
         if (turning) return Refuse(DeskWords.RefusedBusy);
         var who = Choose();   // the row is read at each turn: a change to it applies from this one
-        if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is the Studio form's: no agent can act for it
+        if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is added in Settings, Accounts: no agent can act for it
         kept ??= Loaded();
         if (kept.Agent != who.Agent || kept.Account != who.Account) { (conversation, speaker) = (null, null); Keep(kept with { Agent = who.Agent, Account = who.Account, Conversation = null }); }   // another agent or account starts a conversation of its own, in the same session
         else conversation ??= kept.Conversation;
@@ -263,7 +263,7 @@ public sealed class Desk : IRowSource, IDisposable
             + "what they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
             + "Work on a repository's files is a session opened there: call open_session with the repository, a title and a brief (what is wanted and the context it needs); it answers at once, and how the session ended you read later with read_sessions, for nothing wakes you. "
             + "Changing configuration asks root the first time: where it is refused, say so and do not try again. You may tidy rules with set_rule and remove_rule, never leaving a role looser than you are yourself. "
-            + "The first account is added in the Studio's form, never by you. Answer briefly, in root's language.\n"
+            + "The first account is added in Settings, Accounts, never by you. Answer briefly, in root's language.\n"
             + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Tag} ({a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }

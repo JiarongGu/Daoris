@@ -27,7 +27,8 @@ internal static class AccountWords
         PhaseInstall = "agents.signin.phase.install", PhaseInstalled = "agents.signin.phase.installed";
     public const string StepLink = "agents.signin.step.link", StepCode = "agents.signin.step.code", ActOpenLink = "agents.account.act.open-link";
     public const string Title = "agents.account.title", NameRow = "agents.account.name", ActRename = "agents.account.act.rename", ActCancelInstall = "agents.account.act.cancel-install",
-        RefusedLabel = "agents.account.refused.label", RefusedInstallCancelled = "agents.account.refused.install-cancelled";
+        RefusedLabel = "agents.account.refused.label", RefusedLabelEmpty = "agents.account.refused.label-empty", RefusedInstallCancelled = "agents.account.refused.install-cancelled",
+        RefusedInstallDone = "agents.account.refused.install-done";
     public const string ProviderClaude = "agents.provider.claude-code", ProviderClaudeAbout = "agents.provider.claude-code.about", ProviderCodex = "agents.provider.codex-acp",
         ProviderCodexAbout = "agents.provider.codex-acp.about", ProviderOther = "agents.provider.other", ProviderOtherAbout = "agents.provider.other.about",
         ProviderInstalled = "agents.provider.installed", ProviderMissing = "agents.provider.missing";
@@ -131,12 +132,14 @@ public sealed class AccountRows : IRowSource
             {
                 if (Check(press) is { } no) return no;
                 if (press.Payload is not { ValueKind: System.Text.Json.JsonValueKind.Object } p || !p.TryGetProperty("label", out var label) || label.ValueKind != System.Text.Json.JsonValueKind.String) return Refuse(AccountWords.RefusedLabel);
-                lock (gate) accounts.Rename(id, label.GetString());
+                var given = label.GetString() ?? "";
+                if (given.Trim().Length > 0 && Accounts.Cleaned(given).Length == 0) return Refuse(AccountWords.RefusedLabelEmpty);   // all of it was control or direction marks
+                lock (gate) accounts.Rename(id, given);
             }
             else if (press.Verb == "cancel-install")
             {
                 if (Check(press) is { } no) return no;
-                agents.CancelInstall(KindOf(accounts.List().First(a => a.Id == id)));
+                if (!await agents.CancelInstallAsync(KindOf(accounts.List().First(a => a.Id == id)))) return Refuse(AccountWords.RefusedInstallDone);   // past its handshake the install is not stopped
             }
             else if (press.Verb == "open-link")
             {
@@ -305,17 +308,17 @@ public sealed class AccountRows : IRowSource
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account);
     }
 
-    /// <summary>What was last read of an account, under its card: who it is signed in as, where its agent's profile says (in the detail alone, authored, with no
+    /// <summary>What was last read of an account, under its card: its name (the owner's label, else the display name or address of who it is signed in as), then who it is signed in as whole, where its agent's profile says (in the detail alone, authored, with no
     /// Subject: the command line's rows print titles and the session rail reads the account's facts by Subject, so the address stays on the card), the plan its
     /// usage probe names, then each window that holds now with its share and reset (a limit the agent said is one too, worded as a limit), rows of the account,
     /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is no row.</summary>
     static IEnumerable<Row> Read(AccountView a, AccountIdentity? who)
     {
-        // The name the card shows: the owner's label, else who the agent's profile says it is signed in as (a private reading: only on the card, whose title is the provider's alone).
-        if ((a.Label ?? who?.Said) is { } name)
+        // The name the card shows: the owner's label, else the display name (else the address) of who the agent's profile says it is signed in as (a private reading: only on the card, whose title is the provider's alone).
+        if ((a.Label ?? who?.Label) is { } name)
             yield return new Row($"{a.Id.Value}/name", "name", 0, Text.Of(AccountWords.NameRow), Text.Written(name), RowState.Idle, null, null, null, [],
                 new Evidence(a.Label is null ? "read" : "said", who?.At ?? a.Added, null), [], Shape.Fact);
-        if (a.Label is not null && who is not null)
+        if (who is not null)
             yield return new Row($"{a.Id.Value}/identity", "identity", 0, Text.Of(AccountWords.SignedInAs), Text.Written(who.Said), RowState.Idle, null, null, null, [],
                 new Evidence("read", who.At, null), [], Shape.Fact);
         if (a.Plan is { } plan)

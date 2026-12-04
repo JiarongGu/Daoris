@@ -9,8 +9,9 @@ public class AccountsTests : IDisposable
     readonly Scratch dir = new();
     readonly FakeClock clock = new();
     readonly Accounts accounts;
+    readonly FileStore store;
 
-    public AccountsTests() => accounts = new Accounts(new FileStore(dir.Path), clock);
+    public AccountsTests() => accounts = new Accounts(store = new FileStore(dir.Path), clock);
 
     public void Dispose() => dir.Dispose();
 

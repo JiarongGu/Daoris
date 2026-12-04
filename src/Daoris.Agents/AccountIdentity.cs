@@ -7,7 +7,10 @@ namespace Daoris.Agents;
 /// written. It is the window's alone: shown on the account's card, in its detail, never logged, kept as a fact or put in a prompt.</summary>
 internal sealed record AccountIdentity(string? Name, string? Email, string? Organisation, DateTimeOffset At)
 {
-    /// <summary>What the card says: the parts given, in that order.</summary>
+    /// <summary>The name the card takes from the sign-in: the display name, else the address; never the organisation.</summary>
+    public string? Label => new[] { Name, Email }.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
+
+    /// <summary>What the identity row says whole: the parts given, in that order.</summary>
     public string Said => string.Join(" · ", new[] { Name, Email, Organisation }.Where(p => !string.IsNullOrWhiteSpace(p)));
 
     /// <summary>An identity of the parts given, or null where the profile gave none of them.</summary>
