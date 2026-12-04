@@ -179,6 +179,22 @@ public class PermissionTests
     }
 
     [Fact]
+    public async Task An_ask_answered_from_now_on_stands_in_the_sessions_calls_with_See_the_rule_which_opens_permissions_at_the_rule_it_made()
+    {
+        using var world = new World();
+        var (_, _, ask) = await Open(world);
+        var always = ask(new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""));
+        var card = await QuestionAbout(world, "rm build/tmp.txt");
+        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-repository", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
+        Assert.Equal(VerdictKind.AllowOnce, (await always).Kind);
+        var made = Gate.IdOf(Assert.Single(world.Work.Access.Standing().Rules, r => r.Pattern == "rm build/tmp.txt"));
+
+        var call = await World.RowWhere(world.Lines.Rows, r => r is { Kind: "call", Class: "permission" } && r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));
+        var see = await World.RowWhere(world.Lines.Rows, r => r.Id == call.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal)));
+        Assert.Equal(("lines.call.rule", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule the answer made
+    }
+
+    [Fact]
     public async Task A_builders_ask_with_one_part_under_a_stricter_rule_reaches_root_offering_only_once_and_no_and_naming_it_while_one_with_every_part_unmatched_offers_the_lifetimes()
     {
         using var world = new World();

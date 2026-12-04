@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Daoris.Work.Tests;
 
-/// <summary>The records of what was decided: a rule is an entry with its newest-first order and its use, a settled card that made a rule holds its id, and the audit is one line a decision (an ask answered, a refusal, a rule made).</summary>
+/// <summary>The records of what was decided: a rule is an entry with its newest-first order and its use, and the audit is one line a decision (an ask answered, a refusal, a rule made), the one that made a rule holding its way to it.</summary>
 public class RecordsTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;
@@ -21,16 +21,8 @@ public class RecordsTests
         throw new InvalidOperationException("no card");
     }
 
-    static async Task<Row> Settled(IRowSource questions, string id)
-    {
-        using var deadline = new CancellationTokenSource(Guard);
-        await foreach (var change in questions.Watch(deadline.Token))
-            if (change is Upserted { Row: { State: RowState.Done } r } && r.Id == id) return r;
-        throw new InvalidOperationException("no settled card");
-    }
-
     [Fact]
-    public async Task A_never_makes_a_rule_the_settled_card_holds_it_and_the_rule_is_an_entry_made_now_and_not_a_seed_while_a_starting_rule_is_one()
+    public async Task A_never_makes_a_rule_and_the_rule_is_an_entry_made_now_and_not_a_seed_while_a_starting_rule_is_one()
     {
         using var s = new Scratch();
         var clock = new FakeClock();
@@ -43,9 +35,6 @@ public class RecordsTests
         Assert.Null((await questions.PressAsync(new Press(card.Id, "never-repository", null, card.Version, work.Actors.Root), Ct)).Refusal);
 
         var rule = Assert.Single(work.Access.Standing().Rules, r => r.Effect == Effect.Deny);
-        var settled = await Settled(questions, card.Id);
-        var made = (await Rows.Of(work, "question", 2))[settled.Children.Single(c => c.StartsWith("made/", StringComparison.Ordinal))];   // the card's way to the rule it made: the page's *See the rule*
-        Assert.Equal(("settings/risk", Gate.IdOf(rule)), (made.Opens, made.Subject));
         var settings = work.Rows.Single(r => r.Kind == "setting");
         using var deadline = new CancellationTokenSource(Guard);
         var seen = new Dictionary<string, Row>();
@@ -83,11 +72,39 @@ public class RecordsTests
 
         Assert.Equal(3, lines.Count);
         var (ask, refusal, made) = (lines[0], lines[1], lines[2]);
-        Assert.All(lines, l => Assert.Equal((Shape.Entry, "fold", "audit"), (l.Shape, l.Class, l.Subject)));
+        Assert.All(lines, l => Assert.Equal((Shape.Entry, "fold quiet", "audit"), (l.Shape, l.Class, l.Subject)));   // a decision is no session that stopped: its outcome says what happened, no state word
         Assert.Equal(("session/s-desk0001", RowState.Done, "work.audit.yes"), (ask.Opens, ask.State, ask.WaitsOn!.Words!.Key));   // the ask's outcome is joined from its question
         Assert.Equal((RowState.Stopped, "work.audit.denied"), (refusal.State, refusal.WaitsOn!.Words!.Key));
         var rule = rows[refusal.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal))];
         Assert.Equal(("settings/risk", Gate.IdOf(denied)), (rule.Opens, rule.Subject));   // *See the rule*: where it is undone
         Assert.Equal("work.audit.made", made.WaitsOn!.Words!.Key);
+    }
+
+    [Fact]
+    public async Task A_from_now_on_answer_is_an_audit_line_that_says_it_made_a_rule_and_holds_See_the_rule_which_opens_permissions_at_that_rule()
+    {
+        using var s = new Scratch();
+        using var work = s.Work(new FakeClock());
+        var by = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Session: "s-desk0001"));
+        var questions = work.Rows.Single(r => r.Kind == "question");
+        var asked = work.ActAsync(Closing("r"), by, Ct);
+        var card = await Waiting(questions);
+        Assert.Null((await questions.PressAsync(new Press(card.Id, "always-repository", null, card.Version, work.Actors.Root), Ct)).Refusal);
+        Assert.Equal(Outcome.Pass, (await asked.WaitAsync(Guard)).Outcome);
+        var made = Gate.IdOf(Assert.Single(work.Access.Standing().Rules, r => (r.Act, r.Effect) == (Acts.Close, Effect.Allow)));
+
+        using var deadline = new CancellationTokenSource(Guard);
+        var seen = new Dictionary<string, Row>();
+        Row? ask = null;
+        await foreach (var change in work.Rows.Single(r => r.Kind == "decided").Watch(deadline.Token))
+        {
+            if (change is Upserted u) seen[u.Row.Id] = u.Row;
+            ask = seen.Values.FirstOrDefault(r => r.Kind == "decided" && r.Opens == "session/s-desk0001");
+            if (ask is not null && ask.Children.All(seen.ContainsKey)) break;
+        }
+
+        Assert.Equal(("fold quiet", "work.audit.always"), (ask!.Class, ask.WaitsOn!.Words!.Key));   // not "once": the answer made a rule
+        var see = seen[ask.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal))];
+        Assert.Equal(("work.audit.rule", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule this answer made
     }
 }
