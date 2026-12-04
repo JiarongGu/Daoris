@@ -213,7 +213,7 @@ public sealed class DoctrineTests
     const string OldDeclaration = """
         { // a comment goes with the rewrite
           "paths": { "router": "docs/README.md" },
-          "gates": [ { "name": "checks", "run": "node t.ts", "heavy": true, "minutes": 15 } ],
+          "gates": [ { "name": "checks", "run": "node t.ts", "minutes": 15 } ],
           "copies": { "carry": ["local/x.txt"] },
           "delivery": { "line": "release", "readers": { "families": ["openai"], "minutes": 20 } } }
         """;
@@ -236,7 +236,7 @@ public sealed class DoctrineTests
         Assert.Null(after["delivery"]!["readers"]);
         var checks = after["checks"]!.AsArray();
         Assert.Equal(["checks", "reader"], checks.Select(c => (string?)c!["name"]));
-        Assert.Equal(("node t.ts", false, 15, "reader", 20), ((string?)checks[0]!["run"], (bool?)checks[0]!["heavy"] ?? false, (int?)checks[0]!["minutes"] ?? 0, (string?)checks[1]!["role"], (int?)checks[1]!["minutes"] ?? 0));
+        Assert.Equal(("node t.ts", 15, "reader", 20), ((string?)checks[0]!["run"], (int?)checks[0]!["minutes"] ?? 0, (string?)checks[1]!["role"], (int?)checks[1]!["minutes"] ?? 0));
         Assert.Equal(("docs/README.md", "release", "local/x.txt"), ((string?)after["paths"]!["router"], (string?)after["delivery"]!["line"], (string?)after["copies"]!["carry"]![0]));   // every other key stays
 
         var before = scratch.Snapshot();

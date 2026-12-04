@@ -103,7 +103,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
         }
         life.Cancel();
         done.TrySetResult();
-        if (kind is EndKind.Done or EndKind.Cancelled) place?.Teach(memoryOnly: true);   // a session's normal end is a cancel; a failure teaches nothing, and its processors stay at the prior (a life's CPU says nothing of a busy turn)
+        if (kind is EndKind.Done or EndKind.Cancelled) place?.Teach();   // a session's normal end is a cancel; a failure teaches nothing
         _ = place?.DisposeAsync();
     }
 

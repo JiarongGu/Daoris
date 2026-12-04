@@ -17,8 +17,8 @@ steward's scratch. Budget about 2,000 production lines across the Kernel, a new 
 - **Router.** A subscriber is a name, a set of kinds and a durable cursor; delivery in memory, serial per subject, parallel
   across subjects; the cursor is written after the handler returns. A handler re-reads its subject's facts; the pointer is a
   hint. A consuming fact keyed by its cause is the receipt, so a second delivery decides the same. A handler that throws, or runs
-  past two minutes, parks its subject alone: logged with the subject and why, listed (`Bus.Parked`, drawn by the Host as one `stalled`
-  row per subject), what follows on that subject held, and delivered again in order by a bus timer a minute later, then every five. The park stands until the retry's step on the subject's chain is reached, so a later fact still on its way to the park is held behind the parked one and never delivered before it.
+  past two minutes, stalls its subject alone: logged with the subject and why, listed (`Bus.Stalled`, drawn by the Host as one `stalled`
+  row per subject), what follows on that subject held, and delivered again in order by a bus timer a minute later, then every five. The stall stands until the retry's step on the subject's chain is reached, so a later fact still on its way to the stall is held behind the stalled one and never delivered before it.
 - **Requests.** `request { answerer: actor | role, deadline, subject }`, answered by one of the five outcomes; at its deadline
   the bus writes `TimedOut`, and Work's chain names who is next. Every wait names a request or a timer, and may also name a
   fact about its subject that ends it sooner (an asker waits on `question.answered` and the question's deadline).

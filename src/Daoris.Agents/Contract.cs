@@ -79,8 +79,8 @@ public interface IAgents
     IReadOnlyList<AgentInfo> Known { get; }
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);
     /// <summary>The scheduler's ticket for a session's start, which nobody need await: what the start will be refused for is refused first, then it is queued under its seat. Once
-    /// granted, its place is given to the start (<see cref="StartRequest.Admitted"/>). None where nothing admits sessions.</summary>
-    Ticket? Admit(StartRequest request, Seating seat) => null;
+    /// granted, its place is given to the start (<see cref="StartRequest.Admitted"/>).</summary>
+    Ticket Admit(StartRequest request, Seating seat);
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it

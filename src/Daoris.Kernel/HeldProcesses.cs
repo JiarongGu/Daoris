@@ -12,7 +12,11 @@ public sealed class HeldProcesses
 
     readonly FileStore records;
 
-    public HeldProcesses(string recordsFolder) => records = new FileStore(recordsFolder);
+    readonly Action<string>? log;
+    static int unjobbed;
+
+    /// <param name="log">Where the one note goes that a process started with no job to hold its children (a leaked process would have that cause); none says nothing.</param>
+    public HeldProcesses(string recordsFolder, Action<string>? log = null) => (records, this.log) = (new FileStore(recordsFolder), log);
 
     /// <summary>One bounded run, the one way a gate or a builder's script runs: each line of both streams handed to <paramref name="heard"/> as it comes (from two
     /// readers at once), a line past the spec's MaxLine said cut and its stream read on to its end, so a long line never stalls the writer; at the deadline its tree
@@ -73,6 +77,7 @@ public sealed class HeldProcesses
 
         // On Windows the program starts suspended, joins its job and only then runs, so nothing it starts can be outside the job.
         var job = JobObject.Create();
+        if (job is null && OperatingSystem.IsWindows() && Interlocked.Exchange(ref unjobbed, 1) == 0) log?.Invoke("a process started with no job object to hold it: what it starts is not killed with it");
         Child child;
         try { child = OperatingSystem.IsWindows() && job is not null ? Child.StartIn(job, info) : Child.Start(info); }
         catch

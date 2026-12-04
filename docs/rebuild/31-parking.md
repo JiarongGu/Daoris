@@ -43,8 +43,8 @@ to the supervisor), and a hand-over's `Move`. `Resume` and `Nudge` start the nex
 **At once, with no span.** No number is fixed or learned. Most of these waits outlast any grace (a landing's checks and
 reviews, another repository's work, the owner away), and the moment a builder commits is the moment its checks want the
 memory it holds. The cost is a process start and a resume before each word to a resting session, seconds, shown as the
-part opening. The place goes back with the process (`RunCore.cs:90-108`), and the session's memory is taught at each
-park (`:106`), so its cost is learned per turn stretch, not per life.
+part opening. The place goes back with the process (`RunCore.cs:90-108`), and the session's cost is taught at each
+park (`RunCore.cs:106`), so it is learned per turn stretch, not per life.
 
 ## 2. What parking is
 
@@ -90,7 +90,7 @@ Done, not Failed (`LineRows.cs:241`). `Lines/Words.json`:
 |---|---|---|
 | `lines.end.parked` | parked: its turn ended with nothing to tell it | 已挂起：本轮结束时没有要告诉它的话 |
 | `lines.waits.landing` (rewritten, `:3`; parked with a commit submitted) | Parked: waiting for its landing's checks and reviews | 已挂起：等待落地的检查与评审 |
-| `lines.waits.parked` (parked, nothing else to say) | Parked: waiting for a word | 已挂起：等待下一句话 |
+| `lines.waits.parked` (parked, nothing else to say) | Parked: waiting for the next word | 已挂起：等待下一句话 |
 | `lines.waits.word` (the default: a part between turns) | Waiting for the next word | 等待下一句话 |
 | `lines.waits.part` | Parked: waiting for the session it asked of {repo} | 已挂起：等待向 {repo} 请求的子会话 |
 | `lines.waits.say` | Parked: waiting for the supervisor's answer to what the builder said | 已挂起：等待主管答复构建者说的话 |
@@ -181,7 +181,8 @@ None. At once against a grace is decided by the standing rules (no fixed numbers
   parking no part asks while the one before it holds a place.
 - **Fixed after the wide review.**
   - *A parked line takes its copy back.* A restart frees every held slot, and a parked line with no word never reaches the restart's recovery. Every part opens through
-    `OpenPartAsync` and the unchanged check reads the copy, so each takes it again first (`EnsureCopyAsync`): a hand-over or a finish after a restart no longer faults for good.
+    `OpenPartAsync` and the unchanged check reads the copy, so the line takes it again once, at its resume and outside its gate (`Line.Retake`; a take can wait in the keeper's queue for
+    minutes): until it ends a part that needs the copy waits the way a ticket waits and the take's end looks again, and a finish waits for that take alone, outside the gate. A take that fails is a fault, and the fault's timer looks again and takes it again (no supervisor is asked for it: a failing take is the drive's or git's, shown as the fault's words); a finish while it has failed is refused with words. A line the take finds over returns what it took.
   - *A restart that finds a turn ended and not settled* (killed between `TurnEnded` and `Settled`) ends that part `Lost`, not `Parked`: it resumes, so its turn is decided.
   - *Finish wakes a parked line*: its words are a held word like any other.
   - *Only a turn end the agent reported parks.* A turn the quiet bound ended (`TurnEnded.Quiet`, Codex) settles and keeps its process.

@@ -8,8 +8,11 @@ function emit(): void {
   for (const listener of [...listeners]) listener();
 }
 
-/// Whether the owner has the rail shown (it is, until they hide it); kept for the window. Where the pane would lose its reading column the stylesheet keeps it closed whatever this says.
-const shown = (): boolean => localStorage.getItem(key) !== "hidden";
+/// Whether the rail is on: the owner's own choice where they made one (kept for the window), else on where it fits beside the pane with the side panel shown, so hiding the side panel
+/// never brings the rail in on its own. Where the pane would lose its reading column the stylesheet keeps it closed whatever this says.
+export const railOn = (kept: string | null, roomWithSide: boolean): boolean => kept === "shown" ? true : kept === "hidden" ? false : roomWithSide;
+
+const shown = (): boolean => railOn(localStorage.getItem(key), matchMedia(railQuery(true)).matches);
 
 /// The width from which the rail stands beside the pane: the activity bar, the side panel where it is on show, the reading column and the rail, in the tokens' rem
 /// (3 + 18.75 + 46 + 25, and without the side panel 3 + 46 + 25). `shell.css` says the same two widths; a test holds them to the tokens.
@@ -64,7 +67,10 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export const useRailShown = (): boolean => useSyncExternalStore(subscribe, shown);
+export function useRailShown(): boolean {
+  useMedia(railQuery(true));   // the default follows the width
+  return useSyncExternalStore(subscribe, shown);
+}
 export const useSideShown = (): boolean => useSyncExternalStore(subscribe, sideShown);
 /// Whether the width holds a media query now.
 function useMedia(query: string): boolean {

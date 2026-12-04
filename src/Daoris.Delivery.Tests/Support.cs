@@ -335,10 +335,13 @@ sealed class MovingCopies(ICopies inner, Action afterMergeResult) : ICopies
     /// <summary>Failures the next takes throw, one each; Failures counts those thrown.</summary>
     public readonly Queue<Exception> TakeFails = new();
     public readonly SemaphoreSlim Failures = new(0);
-    public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
+    /// <summary>While set and not complete, a take waits for it: a copy no free slot is there for.</summary>
+    public Task? Hold { get; set; }
+    public async Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
     {
-        lock (TakeFails) if (TakeFails.TryDequeue(out var fail)) { Failures.Release(); return Task.FromException<CopyLease>(fail); }
-        return inner.TakeAsync(request, ct);
+        lock (TakeFails) if (TakeFails.TryDequeue(out var fail)) { Failures.Release(); throw fail; }
+        if (Hold is { } hold) { await hold; return await inner.TakeAsync(request, CancellationToken.None); }   // past the hold the take is inside Copies' make, which no cancel stops
+        return await inner.TakeAsync(request, ct);
     }
     /// <summary>Makes the next read of a copy's head fail once: a fault between a start's take and its first fact.</summary>
     public bool FailNextHead;
@@ -373,7 +376,7 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public List<StartRequest> Started { get; } = [];
     public IReadOnlyList<AgentInfo> Known => inner.Known;
     public Task<Run> StartAsync(StartRequest request, CancellationToken ct) { Started.Add(request); return inner.StartAsync(request, ct); }
-    public Ticket? Admit(StartRequest request, Seating seat) => inner.Admit(request, seat);
+    public Ticket Admit(StartRequest request, Seating seat) => inner.Admit(request, seat);
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => inner.SignInAsync(account, ct, phase);
 }

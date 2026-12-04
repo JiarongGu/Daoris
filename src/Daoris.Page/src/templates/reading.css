@@ -6,4 +6,4 @@
 .reading-newest { position: absolute; left: 50%; bottom: 100%; margin-bottom: var(--space-2); transform: translateX(-50%); }
 .reading-newest .button { background: var(--overlay); box-shadow: var(--shadow-popover); }
 .reading-newest .icon { transform: rotate(180deg); }
-@media (max-width: 45rem) { .reading-column { padding-inline: var(--space-4); } .reading-dock { padding-inline: var(--space-4); } }
+@media not all and (min-width: 45rem) { .reading-column { padding-inline: var(--space-4); } .reading-dock { padding-inline: var(--space-4); } }

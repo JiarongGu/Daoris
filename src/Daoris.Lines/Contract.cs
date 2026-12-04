@@ -64,8 +64,8 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
 
     public IClock? Clock { get; init; }
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
-    /// <summary>The scheduler a line's next part is queued with (through the agents' door, `IAgents.Admit`): a change of it wakes the lines that asked it; none wakes none.</summary>
-    public Scheduler? Scheduler { get; init; }
+    /// <summary>The scheduler a line's next part is queued with (through the agents' door, `IAgents.Admit`): a change of it wakes the lines that asked it.</summary>
+    public required Scheduler Scheduler { get; init; }
     /// <summary>An account as root knows it; its id by default.</summary>
     public Func<AccountId, string> AccountName { get; init; } = id => id.Value;
     /// <summary>Who each role is cast to, and where a repository sits: the builder's start carries the model and effort its role is cast with.</summary>

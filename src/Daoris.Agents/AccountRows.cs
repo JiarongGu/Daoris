@@ -11,7 +11,7 @@ internal static class AccountWords
     public const string DetailReady = "agents.account.detail.ready", DetailNear = "agents.account.detail.near",
         DetailLimited = "agents.account.detail.limited", DetailUnclear = "agents.account.detail.unclear",
         DetailSignedOut = "agents.account.detail.signed-out", DetailExtra = "agents.account.detail.extra",
-        DetailOff = "agents.account.detail.off";
+        DetailOff = "agents.account.detail.off", DetailNotInstalled = "agents.account.detail.not-installed", DetailInstalling = "agents.account.detail.installing";
     public const string Plan = "agents.account.plan", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
         WindowOther = "agents.window.other", WindowUsed = "agents.window.used", WindowLimit = "agents.window.limit", WindowFamily = "agents.window.family";
     public const string WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
@@ -22,7 +22,7 @@ internal static class AccountWords
     public const string RefusedVerb = "agents.account.refused.verb", RefusedRow = "agents.account.refused.row",
         RefusedUnread = "agents.account.refused.unread", RefusedSignIn = "agents.account.refused.sign-in",
         RefusedSignInUnasked = "agents.account.refused.sign-in-unasked", RefusedSignInBusy = "agents.account.refused.sign-in-busy", DoneSignIn = "agents.account.done.sign-in";
-    public const string ActSignIn = "agents.account.act.sign-in", DetailSigningIn = "agents.account.detail.signing-in", DetailSignInFailed = "agents.account.detail.sign-in-failed";
+    public const string ActSignIn = "agents.account.act.sign-in", ActInstallSignIn = "agents.account.act.install-sign-in", DetailSigningIn = "agents.account.detail.signing-in", DetailSignInFailed = "agents.account.detail.sign-in-failed";
     public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check",
         PhaseInstall = "agents.signin.phase.install", PhaseInstalled = "agents.signin.phase.installed";
     public const string RefusedNotInstalled = "agents.account.refused.not-installed", RefusedInstallFailed = "agents.account.refused.install-failed",
@@ -57,6 +57,9 @@ public sealed class AccountRows : IRowSource
     }
 
     public string Kind => RowKind;
+
+    /// <summary>Whether the program of an agent is installed here (its adapter ships as a package and the toolchain holds none, or not); unset, every agent reads as installed. A signed-out account of one that is not says so, and its sign-in says it installs first.</summary>
+    public Func<AgentId, bool>? Installed { get; init; }
 
     /// <summary>How often a lapsed limit is looked for while someone watches; the clock changes a row with no write.</summary>
     internal TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(30);
@@ -198,7 +201,8 @@ public sealed class AccountRows : IRowSource
         {
             var steps = PhaseRows(account).ToList();
             var under = Read(account).Concat(steps).ToList();
-            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None) with { Children = [.. under.Select(s => s.Id)] });
+            var installing = steps.Any(s => s.Id.EndsWith("/phase/install", StringComparison.Ordinal) && s.State == RowState.Working);
+            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(account.Agent) != false, installing) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
         }
         return current;
@@ -212,7 +216,7 @@ public sealed class AccountRows : IRowSource
 
     enum Standing { None, InFlight, Failed }
 
-    static Row Build(AccountView a, Standing standing)
+    static Row Build(AccountView a, Standing standing, bool installed, bool installing)
     {
         var agent = ("agent", a.Agent.Value);
         var (state, detail, waits) = a.State switch
@@ -236,10 +240,11 @@ public sealed class AccountRows : IRowSource
         if (canRead) acts.Add(new("read-usage", Say(AccountWords.ActReadUsage), false));
         acts.Add(a.AllowExtra ? new("forbid-extra", Say(AccountWords.ActForbidExtra), true) : new("allow-extra", Say(AccountWords.ActAllowExtra), true));
         if (!a.On) acts.RemoveAll(x => x.Verb is "allow-extra" or "forbid-extra" or "read-usage");
-        else if (a.State == AccountState.SignedOut && standing != Standing.InFlight) acts.Insert(0, new("sign-in", Say(AccountWords.ActSignIn), false));
-        // A sign-in in flight reads as work, not as a wait on root (its browser step is the phase's own), whoever looks.
-        if (standing == Standing.InFlight && a.On) (state, detail, waits) = (RowState.Working, Say(AccountWords.DetailSigningIn, agent), null);
+        else if (a.State == AccountState.SignedOut && standing != Standing.InFlight) acts.Insert(0, new("sign-in", Say(installed ? AccountWords.ActSignIn : AccountWords.ActInstallSignIn), false));
+        // A sign-in in flight reads as work, not as a wait on root (its browser step is the phase's own), whoever looks; while its install runs it says installing.
+        if (standing == Standing.InFlight && a.On) (state, detail, waits) = (RowState.Working, Say(installing ? AccountWords.DetailInstalling : AccountWords.DetailSigningIn, agent), null);
         else if (standing == Standing.Failed && a.State == AccountState.SignedOut) detail = Say(AccountWords.DetailSignInFailed, agent);
+        else if (!installed && a.State == AccountState.SignedOut && a.On) detail = Say(AccountWords.DetailNotInstalled, agent);
 
         var evidence = newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null);
         if (a.SignedInAt is { } signed && signed > evidence.AsOf) evidence = new Evidence("read", signed, null);   // the agent said it is signed in, then

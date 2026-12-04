@@ -32,7 +32,7 @@ export type Glyph = keyof typeof glyphs;
 export function Icon({ name, tone = "" }: { name: Glyph; tone?: string }) {
   const glyph: { d: string; fill?: boolean } = glyphs[name];
   return (
-    <svg className={`icon ${name}${glyph.fill ? " solid" : ""}${tone ? ` ${tone}` : ""}`} viewBox="0 0 16 16" aria-hidden="true">
+    <svg className={`icon glyph-${name}${glyph.fill ? " solid" : ""}${tone ? ` ${tone}` : ""}`} viewBox="0 0 16 16" aria-hidden="true">
       <path d={glyph.d} />
     </svg>
   );

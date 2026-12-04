@@ -203,6 +203,7 @@ public static class Places
                 return Place("studio", "views.place.studio",
                 [
                     new Section("section/accounts", "views.studio.accounts", Ids(accounts), Lead: Own("composer/account")),
+                    .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started))] : Array.Empty<Section>(),   // the same steps as Home's, where they are done
                     new Section("section/repositories", "views.studio.repositories", Ids(repositories), Lead: Own("composer/repository")),
                     new Section("section/plugins", "views.studio.plugins", Ids(ByTitle(OfKind(rows, "plugin")))),   // added at the seat (`plugin add`), each with its switch
                     new Section("section/plugin-rows", "views.studio.plugin-rows", PluginRows(rows)),

@@ -46,9 +46,9 @@ public sealed partial class Delivery
         var line = landing.Land.Line;
         var kind = LandKind(repo.Value, line);
         var asked = landing.Candidate!.Commit;
-        if (landing.Block is null && options.Scheduler.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "lease", "", []));   // when the wait begins
+        if (landing.Block is null && options.Scheduler.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "land", "", []));   // when the wait begins
         // The scheduler tells the rows once the landing is in the queue; a landing back after a restart asks with the time its wait began, so it keeps its place.
-        await using var lease = await options.Scheduler.TakeAsync(Ask.Key(kind, id) with { Since = landing.Block?.On == "lease" ? landing.BlockedAt : null }, ct);
+        await using var lease = await options.Scheduler.TakeAsync(Ask.Key(kind, id) with { Since = landing.Block?.On == "land" ? landing.BlockedAt : null }, ct);
 
         // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
         landing = Fold(id);

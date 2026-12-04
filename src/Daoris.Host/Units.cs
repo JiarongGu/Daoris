@@ -50,7 +50,7 @@ sealed class Units : IDisposable
     {
         var clock = new SystemClock();
         var toolchain = new Toolchain(home.Folder);
-        var tools = new HeldProcesses(home.Sub("agents/held"));   // the agents' own records: an update keeps the version a running agent uses
+        var tools = new HeldProcesses(home.Sub("agents/held"), log);   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
         // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door.
@@ -73,7 +73,7 @@ sealed class Units : IDisposable
         Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery"), machine, clock)
         {
-            Held = new HeldProcesses(home.Sub("delivery/held")),
+            Held = new HeldProcesses(home.Sub("delivery/held"), log),
             Reviews = new Reviews(Work, seats, clock), Permits = Work.Access, Actors = Actors,   // a review asked, and a landing judged, at the place of the run's repository
             Seats = seats,
             Inquirer = new AgentInquirer(Fleet),
@@ -96,9 +96,9 @@ sealed class Units : IDisposable
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
         foreach (var (session, repo) in Work.Open()) Lines.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
-        AccountRows = new AccountRows(Accounts, Fleet, clock);
-        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"))), Copies.PushAsync, seats);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus parked
+        AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed };
+        Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus stalled
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>

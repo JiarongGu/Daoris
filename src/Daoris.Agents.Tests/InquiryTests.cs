@@ -102,6 +102,7 @@ public class InquiryTests : IDisposable
 
     sealed class OneRun(Run run) : IAgents
     {
+        public Ticket Admit(StartRequest request, Seating seat) => new Scheduler(new Daoris.Kernel.Tests.TestMachine(), new SystemClock()).Queue(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, seat.Session, seat.Role, seat.Patience));
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => Task.FromResult(run);
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null) => throw new NotSupportedException();

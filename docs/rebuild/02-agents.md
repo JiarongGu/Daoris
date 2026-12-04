@@ -301,6 +301,6 @@ them. From this change the old tree no longer builds and is not checked. The cen
 `AgentFleet.Admit(request, Seating)` (session, repository, role, patience) refuses first what the start would be refused for (and, where no account is named or owed, a start
 with none of its agent open), then queues a `session` ask with the scheduler and gives its `Ticket`, which nobody need await; `AgentFleetOptions.Scheduler` is the host's. A start
 given the granted place (`StartRequest.Admitted`) holds it until the run ends (`RunCore.End`: a cancel, a finish or a failure; a line parks a part that has nothing to tell by finishing its run, so none rests between turns and none is watched for an exit: a say to an agent that
-exited reads the exit and ends the run) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked and never waits. A session teaches its memory at a
-cancel or a finish, never at a failure, its processors staying at the prior. Readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`, `Patience`) and await the grant.
+exited reads the exit and ends the run) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked and never waits. A session teaches what it took (its memory and processors) at a
+cancel or a finish, never at a failure. Readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`, `Patience`) and await the grant.
 An account's limit is not the scheduler's. A run that ends cancelled clears its account's failure count, as one that finishes does.

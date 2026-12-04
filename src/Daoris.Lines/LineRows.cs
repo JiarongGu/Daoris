@@ -16,7 +16,7 @@ internal sealed class LineRows : IRowSource
     readonly Func<string?, Words> who;
     readonly RowFeed feed;
 
-    public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures, (Words Why, DateTimeOffset Until)? Machine, string? Asked)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
+    public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures, (string Name, Words Why, DateTimeOffset Until)? Machine, string? Asked)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
         Func<string, long>? questionsEarlier = null)
     {
         this.who = who;
@@ -84,7 +84,7 @@ internal sealed class LineRows : IRowSource
 
     /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word root still has queued. `limit` is what
     /// the accounts say of a line that waits at a limit, read by the caller. `askedOf` is the repository of a session it asked that has not answered. `machine` is why its next part waits for the machine and until when, read live from its ask. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
-    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (Words Why, DateTimeOffset Until)? machine = null, string? askedOf = null)
+    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (string Name, Words Why, DateTimeOffset Until)? machine = null, string? askedOf = null)
     {
         var id = $"{LineKind}/{line}";
         limit = AtLimit(state) ? limit : null;
@@ -95,7 +95,7 @@ internal sealed class LineRows : IRowSource
             { Stopped: not null } => (RowState.Failed, null, null),
             { RootAsks.Count: > 0 } => (RowState.NeedsYou, Text.Of(LinesWords.WaitsPermission), null),
             _ when machine is { } held => (RowState.Waiting, new Text(held.Why, null), (DateTimeOffset?)held.Until),   // its next part waits for the machine, read live from its ask: why, and until when it may
-            { Waits: Line.RetryWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
+            { Waits: Line.TransientWait } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransient, Args(("try", state.Tries.ToString(CultureInfo.InvariantCulture)))), state.RetryAt),
             { TransientAsk: "supervisor", Waits: "ended:Transient" } => (RowState.Waiting, Text.Of(LinesWords.WaitsTransientSpent), null),
             { Waits: { } w } when w.StartsWith("ended:", StringComparison.Ordinal) => (RowState.NeedsYou, new Text(new Words(LinesWords.WaitsEnded, null, new Dictionary<string, Words> { ["kind"] = LinesWords.Ended(w["ended:".Length..]) }), null), null),
             { Waits: Line.PlaceWait, Failures: > 0 } => (RowState.Waiting, Text.Of(LinesWords.WaitsRetry, Args(("why", state.FailedWhy ?? ""))), null),

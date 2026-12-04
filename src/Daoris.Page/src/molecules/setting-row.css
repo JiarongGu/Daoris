@@ -3,4 +3,4 @@
 .setting-row-control { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); min-width: 0; }
 .setting-row-control .field { flex: 1 1 var(--size-field); min-width: 0; }
 .setting-row > .note { grid-column: 1 / -1; }
-@media (max-width: 45rem) { .setting-row { grid-template-columns: minmax(0, 1fr); } }
+@media not all and (min-width: 45rem) { .setting-row { grid-template-columns: minmax(0, 1fr); } }

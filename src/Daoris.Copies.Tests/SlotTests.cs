@@ -72,7 +72,7 @@ public class SlotTests
     }
 
     static CancellationToken Guard() => new CancellationTokenSource(TimeSpan.FromSeconds(120)).Token;
-    static CopyRequest Req(string branch) => new(Id, branch, "main", "test");
+    static CopyRequest Req(string branch) => new(Id, branch, "main", "test:" + branch);   // a holder asks one take at a time: the scheduler names a wait by its holder
     static Task<CopyLease> Take(Copies c, string branch) => c.TakeAsync(Req(branch), Guard());
     static string Sha(string folder) => Repo.GitIn(folder, true, "rev-parse", "HEAD").Trim();
     static string Branch(string folder) => Repo.GitIn(folder, true, "rev-parse", "--abbrev-ref", "HEAD").Trim();
@@ -239,6 +239,22 @@ public class SlotTests
         await copies.ReturnAsync(a, Guard());
         rig.Machine.Disk = 0;
         Assert.Equal(a.Path, (await Take(copies, "work-b")).Path);
+    }
+
+    [Fact]
+    public async Task A_second_new_slot_is_judged_on_the_size_of_the_first_the_tree_estimate_no_longer_applies()
+    {
+        using var rig = new Rig();
+        Directory.CreateDirectory(Path.Combine(rig.Repo.Folder, "dep"));
+        File.WriteAllBytes(Path.Combine(rig.Repo.Folder, "dep", "big.bin"), new byte[200_000]);   // ignored: the tree estimate counts it, a made slot does not hold it
+        var copies = rig.Open();
+        await Take(copies, "work-a");
+        rig.Machine.Disk = 50_000;   // room for what the first slot took, none for the estimate
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        var second = await copies.TakeAsync(Req("work-b"), bound.Token);
+
+        Assert.True(Directory.Exists(second.Path));
     }
 
     [Fact]

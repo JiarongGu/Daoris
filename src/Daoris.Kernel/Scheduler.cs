@@ -66,7 +66,7 @@ public sealed class Place : IAsyncDisposable
     public void Spent(Cost used) => Item.Used = () => used;
 
     /// <summary>The work ended on its own: what it took is learned when the place is given back.</summary>
-    public void Teach(bool memoryOnly = false) => (Item.Teach, Item.MemoryOnly) = (true, memoryOnly);
+    public void Teach() => Item.Teach = true;
 
     public ValueTask DisposeAsync()
     {
@@ -86,9 +86,6 @@ public sealed class Ticket
 
     /// <summary>The place once granted; null while the ask waits.</summary>
     public Place? Place => item.Source.Task.IsCompletedSuccessfully ? item.Source.Task.Result : null;
-
-    /// <summary>Why the ask waits, in the figures the judge used, and until when it may; null once granted.</summary>
-    public (Words Why, DateTimeOffset Until)? Waits => owner.Why(item.Ask) is { } why ? (why, item.Bound) : null;
 
     /// <summary>The place, awaited (a one-shot run's); cancelled, the ask leaves the queue.</summary>
     public Task<Place> GrantedAsync(CancellationToken ct)
@@ -134,7 +131,7 @@ public sealed class Scheduler : IDisposable
         public Cost Cost = new(0, 0);
         public DateTimeOffset GrantedAt;
         public Func<Cost?>? Used;
-        public bool Teach, MemoryOnly;
+        public bool Teach;
         public bool Sessional => Ask.Kind == Daoris.Kernel.Ask.Session;
         public bool Exclusive => Ask.Kind == Daoris.Kernel.Ask.Exclusive;
         public bool Measured => Ask.Kind is Daoris.Kernel.Ask.Check or Daoris.Kernel.Ask.Session;
@@ -184,16 +181,11 @@ public sealed class Scheduler : IDisposable
                 .. waiting.Where(w => w.Exclusive && w.Ask.Name == key).OrderBy(w => w.Since).ThenBy(w => w.Seq).Select((w, i) => new Standing(w.Ask.Holder, i + 1))];
     }
 
-    /// <summary>Why the ask waits (the words the window says, in the figures the judge used), or null where it does not wait on the machine.</summary>
-    public Words? Why(Ask ask)
+    /// <summary>The one reader of a wait: the name of the work of this kind and holder, why it waits (the words the window says, in the figures the judge used) and until when it may (its
+    /// bound, past which a measured wait is admitted squeezed); null where it does not wait on the machine.</summary>
+    public (string Name, Words Why, DateTimeOffset Until)? Wait(string kind, string holder)
     {
-        lock (sync) return waiting.FirstOrDefault(w => ReferenceEquals(w.Ask, ask))?.Why;
-    }
-
-    /// <summary>Why the work of this kind and holder waits and until when it may (its bound, past which a measured wait is admitted squeezed); null where it does not wait.</summary>
-    public (Words Why, DateTimeOffset Until)? Wait(string kind, string holder)
-    {
-        lock (sync) return waiting.FirstOrDefault(w => w.Ask.Kind == kind && w.Ask.Holder == holder && w.Why is not null) is { } w ? (w.Why!, w.Bound) : null;
+        lock (sync) return waiting.FirstOrDefault(w => w.Ask.Kind == kind && w.Ask.Holder == holder && w.Why is not null) is { } w ? (w.Ask.Name, w.Why!, w.Bound) : null;
     }
 
     /// <summary>Reads the machine and admits every waiting ask that fits, in the fair order.</summary>
@@ -372,10 +364,9 @@ public sealed class Scheduler : IDisposable
     Action? Learn(Item item)
     {
         if (!item.Teach || item.Used?.Invoke() is not { } taken) return null;
-        var used = item.MemoryOnly ? taken with { Processors = SessionPrior.Processors } : taken;
         var all = Costs();
         if (!all.TryGetValue(KeyOf(item.Ask), out var seen)) all[KeyOf(item.Ask)] = seen = [];
-        seen.Add(used);
+        seen.Add(taken);
         if (seen.Count > Remembered) seen.RemoveAt(0);
         return store is null ? null : () =>
         {
