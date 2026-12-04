@@ -207,6 +207,23 @@ public class ParkingTests
     }
 
     [Fact]
+    public async Task After_a_restart_words_for_a_parked_session_return_while_its_copy_is_taken_again_and_the_part_opens_when_the_take_ends()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+
+        world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);   // the copy's take waits in the keeper's queue
+        world.Reopen();
+        var quick = TimeSpan.FromSeconds(10);
+        await Say(world, line, "go on").WaitAsync(quick);   // the line's gate is never held across the take
+        await Say(world, line, "and this").WaitAsync(quick);
+        Assert.Single(world.Facts(line).OfType<PartOpened>());
+
+        world.HeldTakes.SetResult();
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened on the copy taken again");
+    }
+
+    [Fact]
     public async Task A_restart_that_finds_a_turn_ended_and_not_settled_ends_its_part_lost_and_goes_on_with_a_restart_turn()
     {
         using var world = new World();

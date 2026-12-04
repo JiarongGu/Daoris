@@ -242,6 +242,22 @@ public class SlotTests
     }
 
     [Fact]
+    public async Task A_second_new_slot_is_judged_on_the_size_of_the_first_the_tree_estimate_no_longer_applies()
+    {
+        using var rig = new Rig();
+        Directory.CreateDirectory(Path.Combine(rig.Repo.Folder, "dep"));
+        File.WriteAllBytes(Path.Combine(rig.Repo.Folder, "dep", "big.bin"), new byte[200_000]);   // ignored: the tree estimate counts it, a made slot does not hold it
+        var copies = rig.Open();
+        await Take(copies, "work-a");
+        rig.Machine.Disk = 50_000;   // room for what the first slot took, none for the estimate
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        var second = await copies.TakeAsync(Req("work-b"), bound.Token);
+
+        Assert.True(Directory.Exists(second.Path));
+    }
+
+    [Fact]
     public async Task Nothing_caps_the_slots_a_fourth_is_made()
     {
         using var rig = new Rig();
