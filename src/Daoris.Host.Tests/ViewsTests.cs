@@ -469,11 +469,12 @@ public class ViewsTests
         await CardAsync(page, "yes");
         Assert.Contains("done: generated of r1", await DeskHeard(page, again));
 
-        var checks = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("checks"))}");   // the declaration's commands are a landing's: the seed asks root though configure is allowed
+        var checks = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("checks"))}");   // the declaration's commands are a landing's too: a no to the change's card ends it
         await CardAsync(page, "no");
         Assert.Contains("not done", await DeskHeard(page, checks));
 
         var applying = await DeskSay(page, $"stub:tool apply_setup {JsonSerializer.Serialize(new { repository = "r1" })}");   // the plan the card shows is the plan applied: one changed meanwhile is not
+        await CardAsync(page, "yes");   // the change's card (no rule allows her configure), then the landing of the declaration it writes
         await CardAsync(page, "yes", async () =>
         {
             await page.OpenShowingAsync("repository/r1", "setup/r1/generated");
