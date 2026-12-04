@@ -101,6 +101,27 @@ public class RootRowsTests
     }
 
     [Fact]
+    public async Task An_act_that_makes_a_row_answers_with_its_id_the_account_a_provider_press_added_and_the_repository_an_add_made()
+    {
+        using var scratch = new Scratch();
+        var home = new Daoris.Host.Home(scratch.Sub("home"));
+        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent-that-is-not-there")) });
+        rows.Refresh();
+        await foreach (var change in rows.Watch(Bounded.Token))
+            if (change is Upserted { Row: { Id: "provider/codex-acp" } row } && row.Acts.Any(a => a.Verb == "sign-in")) break;
+
+        var added = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/codex-acp", "sign-in", null, null, units.Actors.Root), Bounded.Token);
+        Assert.Null(added.Refusal);
+        Assert.Equal(units.Accounts.List().Single().Id.Value, added.Made);   // the window brings that account into view
+
+        var repo = scratch.Sub("orchard");
+        var made = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "orchard", path = repo }), null, units.Actors.Root), Bounded.Token);
+        Assert.Equal("repository/orchard", made.Made);
+    }
+
+    [Fact]
     public async Task An_installed_provider_shows_its_adapter_version_and_offers_update_and_sign_in_and_use_the_machines_own_where_it_keeps_one()
     {
         using var scratch = new Scratch();

@@ -55,7 +55,8 @@ public class ViewServiceTests
 
         var accounts = service.Compose("settings/accounts", service.Since, 50)["section/settings-accounts"];
         Assert.Equal("2", accounts.Title.Words!.Args!["count"]);   // two accounts, though the section's children are three with the composer
-        Assert.Equal(["composer/account", "acct-a", "acct-b"], accounts.Children);
+        Assert.Equal(["acct-a", "acct-b", "composer/account"], accounts.Children);   // the providers' lead stands after the members of a section that draws it beside them
+        Assert.Equal("beside", accounts.Class);
         Assert.Null(rows["section/repositories"].Title.Words!.Args);   // a section holding none states no count (what waits on root is the strip's one count)
         Assert.Equal("views.section.empty", rows["section/repositories"].Detail!.Words!.Key);
         Assert.Null(accounts.Detail);

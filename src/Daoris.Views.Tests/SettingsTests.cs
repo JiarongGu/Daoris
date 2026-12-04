@@ -102,6 +102,6 @@ public class SettingsTests
 
         var shown = Assert.Single(main, s => s.Members.Contains("risk/unreadable"));
         Assert.Equal(RowState.Failed, shown.State);
-        Assert.DoesNotContain(main, s => s.Fold is not null);   // no fold stands empty under it
+        Assert.DoesNotContain(main, s => s.Class is "fold" or "fold-open");   // no fold stands empty under it
     }
 }

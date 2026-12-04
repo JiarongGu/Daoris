@@ -95,6 +95,7 @@ public class PlacesTests
 
         var accounts = Region(Places.Of("settings/accounts", Studio, Noon, Places.Tail), "region/main").Sections.Single(s => s.Id == "section/settings-accounts");
         Assert.Equal(["composer/account"], accounts.Lead);
+        Assert.Equal("beside", accounts.Class);   // the providers stand beside the list where the pane has room
         Assert.Equal(["acct-a", "acct-b"], accounts.Members);
         Assert.Equal(["composer/repository"], Region(studio, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);
         var served = Places.Of("studio", [.. Studio, Of("plugin-row/stub/status/zeta", "plugin-row", RowState.Idle), Of("plugin-row/stub/status/alpha", "plugin-row", RowState.Working),

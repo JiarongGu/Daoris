@@ -682,6 +682,47 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(named, catalogue.Keys.Order());
     }
 
+    [Fact]
+    public async Task A_row_that_needs_the_owner_or_is_signing_in_arrives_open_and_a_settled_one_closed_by_its_own_class()
+    {
+        var ready = Ready("ready");
+        var off = Ready("off");
+        accounts.Switch(off, false);
+        var signedOut = accounts.Add(AgentId.ClaudeCode, dir.Sub("home-out"));
+        accounts.Record(signedOut, new SignedOut(clock.Now, "x"));
+        var release = new TaskCompletionSource<bool?>();
+        agents.SignInPhased = _ => release.Task;
+        await using var mirror = new Mirror(rows);
+        var shown = await mirror.Until(m => m.Values.Count(r => r.Kind == AccountRows.RowKind) == 3);
+        Assert.Equal(("fold", "fold", "fold-open"), (shown[ready.Value].Class, shown[off.Value].Class, shown[signedOut.Value].Class));   // ready and off are settled; signed out needs the owner
+
+        await rows.PressAsync(Press(shown[signedOut.Value], "sign-in"), Guard());
+        var working = await mirror.Until(m => m[signedOut.Value].State == RowState.Working);
+        Assert.Equal("fold-open", working[signedOut.Value].Class);   // a sign-in under way is watched
+        release.SetResult(false);
+    }
+
+    [Fact]
+    public async Task The_plan_and_at_most_two_windows_are_glance_facts_the_five_hour_and_the_weekly_first_and_the_identity_never_is()
+    {
+        var id = Ready("own");
+        File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-own")), ".claude.json"), Profile);
+        (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.2, clock.Now + Min(30)), new WindowUse("seven_day", 0.4, clock.Now + Min(600)), new WindowUse("family:opus", 0.9, clock.Now + Min(600))], "max");
+        await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
+        var shown = await Whole(rows, 1);
+        var glance = shown.Values.Where(r => r.Class == "glance").Select(r => r.Id.Replace(id.Value + "/", "")).Order().ToList();
+        Assert.Equal(["plan", "window/five_hour", "window/seven_day"], glance);   // the fullest is the opus family's, yet the two windows a reader knows stand on the line
+        Assert.Null(shown[id.Value + "/identity"].Class);
+        Assert.Null(shown[id.Value + "/name"].Class);
+
+        // Where the account has neither, the two fullest.
+        var other = Ready("other");
+        (agents.Reads, agents.Plan) = ([new WindowUse("family:a", 0.1, clock.Now + Min(30)), new WindowUse("family:b", 0.5, clock.Now + Min(30)), new WindowUse("extra", 0.8, clock.Now + Min(30))], null);
+        await rows.PressAsync(Press(await RowOf(other), "read-usage"), Guard());
+        var second = await Whole(rows, 2);
+        Assert.Equal(["window/extra", "window/family:b"], second.Values.Where(r => r.Class == "glance" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
+    }
+
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
     {
         public Ticket Admit(StartRequest request, Seating seat) => throw new NotSupportedException();

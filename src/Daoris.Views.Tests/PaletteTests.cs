@@ -74,6 +74,26 @@ public class PaletteTests
     }
 
     [Fact]
+    public void An_account_is_found_by_its_label_its_provider_or_its_plan_and_opens_the_accounts_page_at_it()
+    {
+        Row Part(string id, string kind, Text title, Text? detail) => Line("x", "", RowState.Idle, 0) with { Id = id, Kind = kind, Title = title, Detail = detail, Shape = Shape.Fact, Subject = null };
+        Row Account(string id, string provider, params Row[] parts) => Line("x", provider, RowState.Idle, 0) with { Id = id, Kind = "account", Shape = Shape.Account, Subject = null, Children = [.. parts.Select(p => p.Id)] };
+        var workName = Part("claude-code-1/name", "name", Text.Written("Name"), Text.Written("Work max"));
+        var workPlan = Part("claude-code-1/plan", "plan", Text.Written("Plan: max"), null);
+        var teamPlan = Part("codex-acp-1/plan", "plan", Text.Written("Plan: team"), null);
+        var rows = new[] { Account("claude-code-1", "claude-code account", workName, workPlan), Account("codex-acp-1", "codex-acp account", teamPlan), workName, workPlan, teamPlan };
+
+        string[] Found(string query) => [.. Palette.Find(rows, DateTimeOffset.MinValue, query, "en", false, Noon, Words).Rows.Where(r => r.Id.StartsWith("command/account/", StringComparison.Ordinal)).Select(r => r.Id)];
+
+        Assert.Equal(["command/account/claude-code-1"], Found("work"));   // by its label
+        Assert.Equal(["command/account/codex-acp-1"], Found("codex"));   // by its provider
+        Assert.Equal(["command/account/codex-acp-1"], Found("team"));   // by its plan
+        var hit = Palette.Find(rows, DateTimeOffset.MinValue, "work", "en", false, Noon, Words).Rows.Single(r => r.Id == "command/account/claude-code-1");
+        Assert.Equal(("settings/accounts", "claude-code-1", "Work max"), (hit.Opens, hit.Subject, hit.Title.Authored));   // the page opens at the account the row names
+        Assert.Empty(Palette.Find(rows, DateTimeOffset.MinValue, "work", "en", true, Noon, Words).Rows);   // the side's search is the conversations'
+    }
+
+    [Fact]
     public void The_sides_search_is_the_palette_filtered_to_the_sides_own_conversations()
     {
         var rows = new[] { Line("a", "Orchard build", RowState.Working, 1), Line("b", "Weather outage", RowState.Working, 2) };
