@@ -16,7 +16,7 @@ internal sealed record WaitView(long Id, string Branch, Words Reason, int Place,
 internal sealed class Keeper : IDisposable
 {
     const string Stranger = "stranger", Unusable = "unusable";   // a folder not ours, and one a removal could not finish: neither is ever handed out
-    const string Making = "making";   // a new slot reserved under the gate and made outside it: no take picks it, no lease names it, no row shows it
+    const string Making = "making";   // a new slot reserved under the gate and made outside it: no take picks it and no lease names it (it has a row, *Making a copy*)
 
     sealed class Slot(int n, DateTimeOffset since)
     {

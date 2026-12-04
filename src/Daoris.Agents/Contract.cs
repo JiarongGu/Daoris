@@ -55,8 +55,8 @@ public enum Asking { Asks, Full, ReadOnly, Own, Review }
 /// PreAllowed where the settings the agent loads from the account's home allow some acts without asking.</summary>
 public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 
-/// <summary>A start. Admitted is the place the scheduler granted it. A run rests between turns for no time that matters: its starter finishes it at once where it has nothing to tell (a line parks
-/// its part), and a say to an agent that exited reads the exit and ends the run.</summary>
+/// <summary>A start. Admitted is the place the scheduler granted it. A run that has nothing to tell is finished by its starter (a line parks
+/// its part); one that ended a turn quiet keeps its process until the next word, and a say to an agent that exited reads the exit and ends the run.</summary>
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, Place? Admitted = null);
