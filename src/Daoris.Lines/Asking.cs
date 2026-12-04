@@ -51,9 +51,9 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
                 lock (allowed) allowed[lowered.Tool] = (allowed.GetValueOrDefault(lowered.Tool).Count + 1, lines.Clock.Now);
                 lines.Changed();
             }
-            else append(new Called(lowered.Tool, lowered.Act.Places!, Outcome.Refused, Reason: LinesWords.RefusedDenied));   // nobody is asked
+            else append(new Called(lowered.Tool, lowered.Act.Places!, Outcome.Refused, Reason: LinesWords.RefusedDenied, Opener: ask.Opener));   // nobody is asked
         }
-        else append(new Called(lowered.Tool, lowered.Act.Places!, answered.Outcome, Own(answered), acted.Resolver is null ? "root" : $"role:{acted.Resolver}", answered.By, answered.Tier, answered.Requests));
+        else append(new Called(lowered.Tool, lowered.Act.Places!, answered.Outcome, Own(answered), acted.Resolver is null ? "root" : $"role:{acted.Resolver}", answered.By, answered.Tier, answered.Requests, Opener: ask.Opener));
         return RoleAsk.Mapped(acted);
     }
 

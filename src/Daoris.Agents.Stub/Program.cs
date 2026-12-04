@@ -252,11 +252,27 @@ static class Acp
             Update("agent_message_chunk", "answers: " + string.Join(" ", answers));
             return Stop("end_turn");
         }
-        if (text.Contains("stub:ask "))
+        if (text.Contains("stub:helper "))
         {
-            // `stub:ask <tool> <raw input>` on each line it stands on: one permission ask for each, in order, with that tool and raw input; it says what each came to.
-            var answers = text.Split('\n').Where(l => l.Contains("stub:ask ")).Select(l => l[(l.IndexOf("stub:ask ", StringComparison.Ordinal) + "stub:ask ".Length)..].TrimEnd('\r'))
-                .Select(cue => Ask(cue, "execute", cue[..Math.Max(0, cue.IndexOf(' '))], JsonNode.Parse(cue[(cue.IndexOf(' ') + 1)..]))).ToList();
+            // `stub:helper <words>|<more>`: a helper the session started, as Claude's adapter reports one in the session: a Task call, the helper's words and call stamped with its id, the session's own words
+            // around the helper's call, and the helper speaking again after them (a background helper does).
+            var both = text[(text.IndexOf("stub:helper ", StringComparison.Ordinal) + "stub:helper ".Length)..].Split('\n')[0].TrimEnd('\r').Split('|', 2);
+            Call("task1", "in_progress", null, "Task");
+            Update("agent_message_chunk", "helper before", "task1");
+            Update("agent_message_chunk", both[0]);
+            Call("h1", "in_progress", "task1", "Read");
+            Call("h1", "completed", "task1", "Read");
+            Update("agent_message_chunk", both[^1]);
+            Update("agent_message_chunk", "helper after", "task1");
+            return Stop("end_turn");
+        }
+        if (text.Contains("stub:ask ") || text.Contains("stub:helperask "))
+        {
+            // `stub:ask <tool> <raw input>` on each line it stands on: one permission ask for each, in order, with that tool and raw input; it says what each came to. `stub:helperask` asks the same
+            // from a helper (after a Task call, its id on the ask as Claude's adapter stamps it).
+            var answers = text.Split('\n').Select(l => (Line: l, Helper: l.Contains("stub:helperask "))).Where(l => l.Helper || l.Line.Contains("stub:ask "))
+                .Select(l => (Cue: l.Line[(l.Line.IndexOf(l.Helper ? "stub:helperask " : "stub:ask ", StringComparison.Ordinal) + (l.Helper ? 15 : 9))..].TrimEnd('\r'), l.Helper))
+                .Select(l => { if (l.Helper) Call("task1", "in_progress", null, "Task"); return Ask(l.Cue, "execute", l.Cue[..Math.Max(0, l.Cue.IndexOf(' '))], JsonNode.Parse(l.Cue[(l.Cue.IndexOf(' ') + 1)..]), parent: l.Helper ? "task1" : null); }).ToList();
             Update("agent_message_chunk", "asked: " + string.Join(" ", answers));
             return Stop("end_turn");
         }
@@ -385,7 +401,7 @@ static class Acp
         throw new Exit(0);
     }
 
-    static string Ask(string title, string kind, string name, JsonNode? detail, bool served = false)
+    static string Ask(string title, string kind, string name, JsonNode? detail, bool served = false, string? parent = null)
     {
         if (accessMode is "bypassPermissions") return "auto";   // the harness's no-ask mode: no ask arises, everything is pre-approved
         return Permission(new JsonObject
@@ -393,7 +409,7 @@ static class Acp
             ["toolCall"] = new JsonObject
             {
                 ["title"] = title, ["kind"] = kind, ["rawInput"] = detail,
-                ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name, ["mcpServer"] = served ? new JsonObject { ["name"] = "daoris", ["source"] = "dynamic" } : null } },
+                ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = name, ["mcpServer"] = served ? new JsonObject { ["name"] = "daoris", ["source"] = "dynamic" } : null, ["parentToolUseId"] = parent } },
             },
             ["options"] = new JsonArray(
                 File.Exists(Path.Combine(home, "always-only"))   // an agent that offers no once option to allow
@@ -441,15 +457,32 @@ static class Acp
             new JsonObject { ["model"] = model, ["token_count"] = new JsonObject { ["totalTokens"] = 10 } }) } },
     };
 
-    static void Update(string kind, string text) => Send(new JsonObject
+    // A helper's update carries the call that started it where Claude's adapter stamps it: `_meta.claudeCode.parentToolUseId`.
+    static void Update(string kind, string text, string? parent = null) => Send(new JsonObject
     {
         ["method"] = "session/update",
         ["params"] = new JsonObject
         {
             ["sessionId"] = conversation,
-            ["update"] = new JsonObject { ["sessionUpdate"] = kind, ["content"] = new JsonObject { ["type"] = "text", ["text"] = text } },
+            ["update"] = Stamped(new JsonObject { ["sessionUpdate"] = kind, ["content"] = new JsonObject { ["type"] = "text", ["text"] = text } }, parent),
         },
     });
+
+    static void Call(string id, string status, string? parent, string name) => Send(new JsonObject
+    {
+        ["method"] = "session/update",
+        ["params"] = new JsonObject
+        {
+            ["sessionId"] = conversation,
+            ["update"] = Stamped(new JsonObject { ["sessionUpdate"] = status == "in_progress" ? "tool_call" : "tool_call_update", ["toolCallId"] = id, ["status"] = status, ["title"] = name }, parent),
+        },
+    });
+
+    static JsonObject Stamped(JsonObject update, string? parent)
+    {
+        if (parent is not null) update["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["parentToolUseId"] = parent } };
+        return update;
+    }
 
     static void Send(JsonObject message)
     {

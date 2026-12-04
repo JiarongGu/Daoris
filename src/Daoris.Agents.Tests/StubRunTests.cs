@@ -55,7 +55,7 @@ public class StubRunTests : IDisposable
         Assert.Equal(["count=3;paths=[\"a.txt\"];staged=true", ""], given);   // the third never ran
     }
 
-    // A helper the session started (Claude's Task tool) is the session; its updates come in the session's own stream, stamped with the call that opened it (D405).
+    // A helper the session started (Claude's Task tool) is the session; its updates come in the session's own stream, stamped with the call that opened it (docs/rebuild/32-helpers.md).
     [Fact]
     public async Task A_helpers_words_are_not_the_sessions_and_its_calls_do_not_break_the_sessions_message_the_record_names_the_opener()
     {

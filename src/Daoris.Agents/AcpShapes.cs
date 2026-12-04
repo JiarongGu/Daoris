@@ -103,6 +103,10 @@ internal static class AcpShapes
         return (new Tokens(N(usage["inputTokens"]) + N(usage["cachedWriteTokens"]), N(usage["cachedReadTokens"]), N(usage["outputTokens"])), byModel ?? []);
     }
 
+    /// <summary>The tool call that started the helper an update or a permission's tool call belongs to: Claude's adapter stamps `_meta.claudeCode.parentToolUseId` on every update of a
+    /// sub-agent it reports in the session (a client that declares no `subagents` capability gets them so) and on its permission asks; null for the session's own.</summary>
+    public static string? Opener(JsonNode? node) => Str(node?["_meta"]?["claudeCode"]?["parentToolUseId"]);
+
     /// <summary>The one reading of a tool call as it moves: a `tool_call` (pending where it names no status, as the protocol says) or a `tool_call_update`
     /// with a status, as its id, state, and for a call through an MCP server its server and tool (Claude names it `mcp__&lt;server&gt;__&lt;tool&gt;`, Codex in
     /// `rawInput {server, tool}` with `_meta.is_mcp_tool_call`). An update with no status (Claude's `_meta`-only one) changes nothing and is null.</summary>

@@ -267,7 +267,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
   (`AcpShapes.Served`): on Claude `mcp__daoris__<tool>` with `_meta.claudeCode.mcpServer {name: "daoris", source: "dynamic"}`, so a server named
   `daoris` the agent configured itself is asked; on Codex `rawInput {server, tool}`. A name the run does not serve is asked.
 - What a turn reports as it runs (window slice 15): `ContextNow` from `usage_update`, `ToolCalled` as a call moves (one reading of its
-  status, `AcpShapes.Call`, which also keeps the door's open calls), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
+  status, `AcpShapes.Call`, which also keeps the door's open calls; `Opener` names the call that started the helper which made it, for tracing only: a helper is the session, `32-helpers.md`), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
   usage is `TurnTokens` whatever its stop (a refusal, a limit, the agent's own cancel), and so is one that comes after a quiet end settled its turn;
   a turn that gave none adds nothing. A window read, the probe's or a live one, is placed by one rule (`UsageReads`): no reset and nothing
   used resets a full length from now, no reset with use is left out, and a reset that is no time in unix seconds (milliseconds, say) leaves

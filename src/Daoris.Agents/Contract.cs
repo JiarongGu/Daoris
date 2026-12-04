@@ -23,8 +23,8 @@ public sealed record Field(string Name, FieldKind Kind = FieldKind.Text, bool Op
 /// each of its kind; the handler reads text as given and any other kind as its JSON (`true`, `12`, `["a"]`), and its text is the model's answer.</summary>
 public sealed record Tool(string Name, string Description, IReadOnlyList<Field> Fields, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<string>> Handler);
 
-/// <summary>A permission ask: the tool by its name and its arguments as the agent sent them; <paramref name="Title"/> is the label the agent gave the call, for display only (a label anyone may write): it never names a tool a rule matches.</summary>
-public sealed record PermissionAsk(string Tool, string Detail, string Title = "");
+/// <summary>A permission ask: the tool by its name and its arguments as the agent sent them; <paramref name="Opener"/> is the tool call a helper was started by, where a helper asks (recorded for tracing, never judged by); <paramref name="Title"/> is the label the agent gave the call, for display only (a label anyone may write): it never names a tool a rule matches.</summary>
+public sealed record PermissionAsk(string Tool, string Detail, string Title = "", string? Opener = null);
 
 public enum VerdictKind { AllowOnce, Deny }
 
@@ -142,8 +142,8 @@ public sealed record Tokens(long Input, long Cached, long Output)
     public Tokens Plus(Tokens other) => new(Input + other.Input, Cached + other.Cached, Output + other.Output);
 }
 public enum CallState { Open, Done, Failed }
-/// <summary>A tool call of the agent's as it moves (Codex's Guardian Review among them); Server and Tool name a call through an MCP server.</summary>
-public sealed record ToolCalled(DateTimeOffset At, string Id, string? Server, string? Tool, CallState State) : RunFact(At);
+/// <summary>A tool call of the agent's as it moves (Codex's Guardian Review among them); Server and Tool name a call through an MCP server; Opener is the call that started the helper which made it, null for the session's own (tracing only).</summary>
+public sealed record ToolCalled(DateTimeOffset At, string Id, string? Server, string? Tool, CallState State, string? Opener = null) : RunFact(At);
 /// <summary>An MCP server Daoris gave the session: said at the open, and again Connected once the agent reaches it (Daoris's own served server, which it sees).</summary>
 public sealed record ServerGiven(DateTimeOffset At, string Name, bool Connected) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);

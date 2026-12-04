@@ -481,6 +481,7 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         }
         string? text = null;
         var broke = false;
+        var opener = AcpShapes.Opener(update);   // set where a helper the session started made the update: the helper is the session, so it is traced and nothing more
         RunFact? reported = null;
         Used? live = null;
         lock (turn)
@@ -489,17 +490,16 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
             lastHeard = s.Core.Now;
             if (kind is "tool_call" or "tool_call_update")
             {
-                broke = lastMessage.Length > 0;
-                lastMessage.Clear();
+                if (opener is null) { broke = lastMessage.Length > 0; lastMessage.Clear(); }   // a helper's call ends none of the session's own message
                 if (AcpShapes.Call(update) is { } c)
                 {
                     if (c.State == CallState.Open) openCalls.Add(c.Id); else openCalls.Remove(c.Id);
                     if (c.Server is { } server) named[c.Id] = (server, c.Tool);
                     var (by, tool) = named.TryGetValue(c.Id, out var n) ? n : default;
-                    reported = new ToolCalled(s.Core.Now, c.Id, by, tool, c.State);
+                    reported = new ToolCalled(s.Core.Now, c.Id, by, tool, c.State, opener);
                 }
             }
-            else if (kind == "agent_message_chunk" && Str(update["content"]?["text"]) is { } chunk)
+            else if (kind == "agent_message_chunk" && opener is null && Str(update["content"]?["text"]) is { } chunk)   // a helper's words are not the session's, nor its last message
             {
                 lastMessage.Append(chunk);
                 text = chunk;
@@ -532,7 +532,7 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         if (verdict is null)
         {
             lock (turn) { asking++; lastHeard = s.Core.Now; heard = true; }
-            try { verdict = await s.Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? ""), CancellationToken.None); }
+            try { verdict = await s.Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)), CancellationToken.None); }
             catch (Exception) { verdict = PermissionVerdict.Deny("the ask failed"); }
             finally { lock (turn) { asking--; lastHeard = s.Core.Now; } }
         }
