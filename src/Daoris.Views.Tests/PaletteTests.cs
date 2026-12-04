@@ -105,6 +105,19 @@ public class PaletteTests
     }
 
     [Fact]
+    public void A_thread_is_found_by_its_words_and_opens_Home_at_it()
+    {
+        var said = new Row("ask/1", "ask", 1, Text.Written("Fix the login redirect"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), ["line/a"], Shape.Line, null, Figures: new Dictionary<string, long> { ["done"] = 0, ["total"] = 1 });
+        var rows = new[] { said, Line("a", "Orchard build", RowState.Working, 1) };
+
+        foreach (var side in new[] { false, true })
+        {
+            var hit = Palette.Find(rows, DateTimeOffset.MinValue, "login", "en", side, Noon, Words).Rows.Single(r => r.Id == "command/entry/thread/1");
+            Assert.Equal(("home", "thread/1"), (hit.Opens, hit.Subject));   // the page opens Home at the thread the row names
+        }
+    }
+
+    [Fact]
     public void The_sides_search_is_the_palette_filtered_to_the_sides_own_conversations()
     {
         var rows = new[] { Line("a", "Orchard build", RowState.Working, 1), Line("b", "Weather outage", RowState.Working, 2) };

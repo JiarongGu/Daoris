@@ -333,10 +333,11 @@ public class ViewsTests
         var reply = await page.PressAsync("composer/ask", "ask", new { repo = "repository/r", words = "Add b.txt\nstub:build b.txt feature" });
 
         Assert.True(reply["refusal"] is null, reply.ToJsonString());
-        var sessions = await page.OpenAsync("home");   // the line may be in the snapshot, or arrive as a change to the open place
-        var found = Row(sessions, r => Is(r, "line")) ?? (await page.ChangeAsync("the line on Home", c => c["upsert"]!.AsArray().Any(r => Is(r, "line")), from))["upsert"]!.AsArray().First(r => Is(r, "line"));
-        var line = (string)found!["id"]!;
-        var place = "session/" + line.Replace("line/", "");
+        var made = (string?)reply["made"];   // the act names what it made, the thread the words began, which the window brings into view
+        Assert.StartsWith("thread/", made);
+        var thread = Row(await page.OpenShowingAsync("home", "the thread that opens its session", r => (string?)r["id"] == made && r["opens"] is not null), made!)!;   // its line arrives a moment after it
+        var place = (string)thread["opens"]!;   // a thread of one session: its title opens that session, whose line is not drawn in it again
+        var line = "line/" + place["session/".Length..];
         from = page.Changes.Count;
         var panel = await page.OpenAsync(place);
         if (Row(panel, r => Is(r, "part")) is null)   // the part and its story come after the line's: the part opens when the scheduler admits its session and its agent answers
@@ -347,7 +348,7 @@ public class ViewsTests
         Assert.Contains(line, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
-        Assert.NotEmpty(Row(await page.OpenShowingAsync("home", "the thread", r => Is(r, "thread")), r => Is(r, "thread"))!["children"]!.AsArray());
+        Assert.DoesNotContain(line, thread["children"]!.AsArray().Select(c => (string?)c));
         // The Chinese window shows a row's words with their arguments in place: none is a role's, an end's, a place's, a tier's or a copy's id.
         string[] ids = ["builder", "reader", "supervisor", "permissions", "panel", "Done", "Cancelled", "Lost", "machine", "machine/r"];
         static IEnumerable<string> Said(JsonNode? n) => n is JsonArray a ? a.SelectMany(Said) : n is not JsonObject o ? [] : o.SelectMany(p => p.Key == "authored" ? [(string?)p.Value ?? ""] : p.Key == "args" ? p.Value!.AsObject().Select(v => (string?)v.Value ?? "") : Said(p.Value));

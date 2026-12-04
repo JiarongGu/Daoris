@@ -17,7 +17,7 @@ public class ThreadTests
     /// <summary>Thread 1: two sessions (a needs root, b works) and two cards; thread 2: one session working; thread 3: one session done after root left; thread 4: three sessions, one of whose lines is gone.</summary>
     static IReadOnlyList<Row> Board() =>
     [
-        R("ask/1", "ask", RowState.Working, 0, title: Text.Written("Fix the login redirect"), figures: Sessions(0, 2), children: ["line/a", "line/b"]),
+        R("ask/1", "ask", RowState.Working, 0, title: Text.Written("Fix the login redirect"), figures: new Dictionary<string, long>(Sessions(0, 2)) { ["questions-earlier"] = 2 }, children: ["line/a", "line/b"]),
         R("ask/2", "ask", RowState.Working, 1, title: Text.Written("Bump the parser"), figures: Sessions(0, 1), children: ["line/c"]),
         R("ask/3", "ask", RowState.Done, 2, title: Text.Written("Add dark mode"), figures: Sessions(1, 1), children: ["line/d"]),
         R("ask/4", "ask", RowState.Working, 3, title: Text.Written("Rename things"), figures: Sessions(1, 3), children: ["line/e", "line/f", "line/gone"]),
@@ -76,6 +76,19 @@ public class ThreadTests
         Assert.Equal(("views.thread.waits-on", "docs", "api"), (edge.Title.Words!.Key, edge.Title.Words.Args!["session"], edge.Title.Words.Args["on"]));
         Assert.Contains("edge/b", Made(home, "thread/1").Children);
         Assert.Equal(home.Extra.Count, home.Extra.Select(r => r.Id).Distinct().Count());
+    }
+
+    [Fact]
+    public void An_opened_thread_says_each_thing_once_one_session_is_its_title_that_opens_it_each_of_several_is_a_line_that_opens_its_session_and_earlier_questions_are_a_line()
+    {
+        var home = Places.Of("home", Board(), Noon, Places.Tail);
+
+        Assert.DoesNotContain(Made(home, "thread/2").Children, c => c.StartsWith("line/", StringComparison.Ordinal));   // its title opens its one session: a line of it would say the title, repository and wait again
+        Assert.Equal("session/c", home.Opens["thread/2"]);
+        Assert.Equal(("session/a", "session/b"), (home.Opens["line/a"], home.Opens["line/b"]));   // two sessions: each a line that opens its own
+        var earlier = Made(home, "thread/1/earlier");
+        Assert.Equal(("views.questions.earlier", "2"), (earlier.Title.Words!.Key, earlier.Title.Words.Args!["count"]));
+        Assert.Contains("thread/1/earlier", Made(home, "thread/1").Children);
     }
 
     [Fact]

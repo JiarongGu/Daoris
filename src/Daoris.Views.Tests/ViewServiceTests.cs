@@ -91,14 +91,16 @@ public class ViewServiceTests
     {
         Row Said() => new("ask/a1", "ask", 1, Text.Written("Fix it"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), ["line/a"], Shape.Line, null, Figures: new Dictionary<string, long> { ["done"] = 0, ["total"] = 1 });
         Row Card() => new("question/1", "question", 1, Text.Written("May I?"), null, RowState.NeedsYou, null, Noon.AddMinutes(2), null, [], new Evidence("said", Noon, null), [], Shape.Card, "a");
-        using var service = await Started(new Clock(Noon), Said(), Line("line/a", RowState.NeedsYou, 1), Card());
+        Row Two() => new("ask/a2", "ask", 1, Text.Written("Look at both"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), ["line/b", "line/c"], Shape.Line, null, Figures: new Dictionary<string, long> { ["done"] = 0, ["total"] = 2 });
+        using var service = await Started(new Clock(Noon), Said(), Line("line/a", RowState.NeedsYou, 1), Card(), Two(), Line("line/b", RowState.Working, 2), Line("line/c", RowState.Working, 3));
 
         var rows = service.Compose("home", service.Since, 50);
 
         Assert.Equal(["thread/a1"], rows["section/waiting"].Children);
         var thread = rows["thread/a1"];
         Assert.Equal((Shape.Entry, "fold-open", "session/a"), (thread.Shape, thread.Class, thread.Opens));
-        Assert.Equal(["question/1", "line/a"], thread.Children);
+        Assert.Equal(["question/1"], thread.Children);   // its one session is opened by its title
+        Assert.Equal(("session/b", "session/c"), (rows["line/b"].Opens, rows["line/c"].Opens));   // each session of a thread of two is a line that opens it
         Assert.Equal(Shape.Card, rows["question/1"].Shape);   // a card of the thread is drawn as the card it is
         Assert.Equal(1, service.Compose("home", service.Since, 50)["thread/a1"].Version);   // a row nothing changed keeps its version
     }
