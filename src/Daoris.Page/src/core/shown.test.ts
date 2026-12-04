@@ -44,13 +44,23 @@ function pane(moves: number[]) {
   return { settle, centred: () => centred, change: () => change?.(), owner: () => owner?.(), over: () => over?.(), watching: () => change !== undefined || owner !== undefined };
 }
 
-test("the shown row is held in the middle while the list moves it, and let go once it has stood still", () => {
-  const p = pane([40, 12]);
+test("the shown row is held in the middle while the list moves it, a still moment included, until its time", () => {
+  const p = pane([40, 0, 12]);
   hold(p.settle);
   p.change();
   p.change();
   assert.equal(p.centred(), 3);
+  assert.equal(p.watching(), true);
+  p.over();
   assert.equal(p.watching(), false);
+});
+
+test("a row shown later lets the earlier one go", () => {
+  const first = pane([40]), second = pane([40]);
+  hold(first.settle);
+  hold(second.settle);
+  assert.equal(first.watching(), false);
+  assert.equal(second.watching(), true);
 });
 
 test("an owner who scrolls, touches or presses a key is not pulled back by the next change", () => {

@@ -504,6 +504,9 @@ public class AccountRowsTests : IDisposable
         var code = await mirror.Until(m => m[id.Value + "/phase/browser"].Detail?.Words?.Key == AccountWords.StepCode);
         Assert.Equal(("https://login.test/a", "AB-12"), (code[id.Value + "/phase/browser"].Detail!.Words!.Args!["url"], code[id.Value + "/phase/browser"].Detail!.Words!.Args!["code"]));
         Assert.Contains(code[id.Value].Acts, a => a.Verb == "open-link");
+        ask(new SignInAsk("https://login.test/a", null, "Open the page and press continue"));   // a message with no code in it is shown whole
+        var said = (await mirror.Until(m => m[id.Value + "/phase/browser"].Detail?.Words?.Key == AccountWords.StepSaid))[id.Value + "/phase/browser"].Detail!.Words!;
+        Assert.Equal(("https://login.test/a", "Open the page and press continue"), (said.Args!["url"], said.Args["said"]));
 
         var pressed = await shown.PressAsync(Press(code[id.Value], "open-link"), Guard());
         Assert.Null(pressed.Refusal);
