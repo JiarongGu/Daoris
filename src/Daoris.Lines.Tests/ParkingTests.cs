@@ -221,10 +221,12 @@ public class ParkingTests
         await world.Until(line, Faulted, "the failed settle");
 
         world.Reopen();
-        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restart's part");
+        // The restart leaves no turn undecided: either it opens a restart turn that decides it, or (its submit now passing) it settles it at once.
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2 || f.OfType<Settled>().Any(), "the turn decided after the restart");
         var facts = world.Facts(line);
-        Assert.Equal("Lost", facts.OfType<PartEnded>().First().How);   // the restart's part may have parked since
-        Assert.Equal("restart", facts.OfType<PartOpened>().Last().Why);
+        if (facts.OfType<PartOpened>().Count() == 2) Assert.Equal("restart", facts.OfType<PartOpened>().Last().Why);
+        await world.Until(line, f => f.OfType<PartEnded>().Any(), "the old part ended");
+        Assert.Equal("Lost", world.Facts(line).OfType<PartEnded>().First().How);
     }
 
     [Fact]
