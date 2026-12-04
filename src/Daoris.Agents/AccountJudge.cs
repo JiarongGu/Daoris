@@ -62,14 +62,21 @@ internal static class AccountJudge
     public static IEnumerable<WindowFact> Live(AccountFact account, DateTimeOffset now) =>
         account.Windows.Where(w => w.ResetsAt is null || w.ResetsAt > now);
 
-    /// <summary>The windows an account's closed line shows (at most two): the five-hour and the weekly where it has them, then the fullest of the rest. The rule sits beside the judge, so the line and the judge
-    /// read the same windows.</summary>
+    /// <summary>The windows an account's closed line shows (at most two), in their slots' order: the five-hour and the weekly where it has them, then the fullest of the rest; a weekly one
+    /// last. The rule sits beside the judge, so the line and the judge read the same windows.</summary>
     public static IReadOnlyList<string> Glanced(IEnumerable<WindowFact> windows)
     {
         var all = windows.ToList();
-        var known = all.Where(w => w.Window == "five_hour" || w.Window.StartsWith(WeeklyPrefix, StringComparison.Ordinal)).OrderBy(w => w.Window.StartsWith(WeeklyPrefix, StringComparison.Ordinal)).ToList();
-        return [.. known.Concat(all.Except(known).OrderByDescending(w => w.UsedShare).ThenBy(w => w.Window, StringComparer.Ordinal)).Take(2).Select(w => w.Window)];
+        var known = all.Where(w => w.Window == "five_hour" || IsWeekly(w.Window)).OrderBy(w => IsWeekly(w.Window)).ToList();
+        return [.. known.Concat(all.Except(known).OrderByDescending(w => w.UsedShare).ThenBy(w => w.Window, StringComparer.Ordinal)).Take(2).Select(w => w.Window).OrderBy(IsWeekly)];
     }
+
+    /// <summary>The slot a glanced window stands in on the line, by its place in <see cref="Glanced"/>: the second in the late one, and a weekly one alone there too, so the weekly stands in the
+    /// same place whether or not the account has a five-hour window. No two share a slot.</summary>
+    public static string? GlanceClass(IReadOnlyList<string> glanced, string window) =>
+        glanced.ToList().IndexOf(window) switch { < 0 => null, 1 => "glance-late", _ => glanced.Count == 1 && IsWeekly(window) ? "glance-late" : "glance" };
+
+    static bool IsWeekly(string window) => window.StartsWith(WeeklyPrefix, StringComparison.Ordinal);
 
     static bool IsFamily(WindowFact window) => window.Window.StartsWith(FamilyPrefix, StringComparison.Ordinal);
 }

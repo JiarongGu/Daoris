@@ -17,3 +17,9 @@ export function filterOffered(count: number): boolean {
 
 /// The words typed in the accounts section's filter, which each account's line reads to know whether it stands.
 export const AccountFilter = createContext("");
+
+/// Which slot of the closed line a fact the unit chose for it stands in (its class is `glance` for the first, `glance-late` for the second, the weekly window's): 1, 2, or none for a fact that is no glance.
+/// The line keeps both slots whether or not a fact fills them, so one kind stands in the same place in every row.
+export function glanceSlot(cls: string | undefined): 1 | 2 | undefined {
+  return cls === "glance" ? 1 : cls === "glance-late" ? 2 : undefined;
+}

@@ -11,9 +11,9 @@ export function Paragraph({ children, tone = "", lines = false, lang }: { childr
   return <p className={`paragraph ${tone}${lines ? " lines" : ""}`} lang={lang}>{children}</p>;
 }
 
-export function Heading({ children, level = 2 }: { children: ReactNode; level?: 1 | 2 | 3 }) {
+export function Heading({ children, level = 2, title }: { children: ReactNode; level?: 1 | 2 | 3; title?: string }) {
   const H = `h${level}` as const;
-  return <H className={`heading level-${level}`}>{children}</H>;
+  return <H className={`heading level-${level}`} title={title}>{children}</H>;
 }
 
 /// Inline code and a block of it: mono ink on the sunken ground.

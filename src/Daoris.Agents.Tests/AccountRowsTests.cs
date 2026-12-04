@@ -710,17 +710,32 @@ public class AccountRowsTests : IDisposable
         (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.2, clock.Now + Min(30)), new WindowUse("seven_day", 0.4, clock.Now + Min(600)), new WindowUse("family:opus", 0.9, clock.Now + Min(600))], "max");
         await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
         var shown = await Whole(rows, 1);
-        var glance = shown.Values.Where(r => r.Class == "glance").Select(r => r.Id.Replace(id.Value + "/", "")).Order().ToList();
+        var glance = shown.Values.Where(r => r.Class is "glance" or "glance-late").Select(r => r.Id.Replace(id.Value + "/", "")).Order().ToList();
         Assert.Equal(["plan", "window/five_hour", "window/seven_day"], glance);   // the fullest is the opus family's, yet the two windows a reader knows stand on the line
+        Assert.Equal(("glance", "glance-late"), (shown[id.Value + "/window/five_hour"].Class, shown[id.Value + "/window/seven_day"].Class));   // each kind has its own slot on the line: the five-hour first, the weekly second
         Assert.Null(shown[id.Value + "/identity"].Class);
         Assert.Null(shown[id.Value + "/name"].Class);
+
+        // An account with only a weekly window still puts it in the weekly slot, so it stands where the others' weekly one does.
+        var weekly = Ready("weekly");
+        (agents.Reads, agents.Plan) = ([new WindowUse("seven_day", 0.3, clock.Now + Min(600))], null);
+        await rows.PressAsync(Press(await RowOf(weekly), "read-usage"), Guard());
+        Assert.Equal("glance-late", (await Whole(rows, 2))[weekly.Value + "/window/seven_day"].Class);
 
         // Where the account has neither, the two fullest.
         var other = Ready("other");
         (agents.Reads, agents.Plan) = ([new WindowUse("family:a", 0.1, clock.Now + Min(30)), new WindowUse("family:b", 0.5, clock.Now + Min(30)), new WindowUse("extra", 0.8, clock.Now + Min(30))], null);
         await rows.PressAsync(Press(await RowOf(other), "read-usage"), Guard());
-        var second = await Whole(rows, 2);
-        Assert.Equal(["window/extra", "window/family:b"], second.Values.Where(r => r.Class == "glance" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
+        var second = await Whole(rows, 3);
+        Assert.Equal(["window/extra", "window/family:b"], second.Values.Where(r => r.Class is "glance" or "glance-late" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
+        Assert.Equal(("glance", "glance-late"), (second[other.Value + "/window/extra"].Class, second[other.Value + "/window/family:b"].Class));   // two of no known kind take the two slots, the fuller first
+
+        // Two weekly windows and no five-hour one never share a slot.
+        var two = Ready("two");
+        (agents.Reads, agents.Plan) = ([new WindowUse("seven_day", 0.3, clock.Now + Min(600)), new WindowUse("seven_day_opus", 0.6, clock.Now + Min(600))], null);
+        await rows.PressAsync(Press(await RowOf(two), "read-usage"), Guard());
+        var third = await Whole(rows, 4);
+        Assert.Equal(["glance", "glance-late"], new[] { "seven_day", "seven_day_opus" }.Select(w => third[two.Value + "/window/" + w].Class).Order());
     }
 
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
