@@ -148,7 +148,10 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 sealed class World : IDisposable
 {
     public static readonly RepoId Id = new("r");
-    public static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(90)).Token;
+    public static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(180)).Token;
+    /// <summary>How long a wait in a test may take before it fails: a hang guard, not a speed check. Another project's suites on the same machine
+    /// can make a step several times slower without anything being wrong, so it is long; a wait that is met returns at once.</summary>
+    static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
 
     public readonly Scratch Scratch = new();
     readonly Scratch otherScratch = new();
@@ -336,7 +339,7 @@ sealed class World : IDisposable
     /// <summary>Waits for what the line's facts will show; a wait that never ends fails the test instead of hanging it.</summary>
     public async Task Until(SessionId line, Func<IReadOnlyList<LineFact>, bool> done, string what)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        using var stop = new CancellationTokenSource(Patience);
         while (!done(Facts(line)))
         {
             if (stop.IsCancellationRequested) throw new TimeoutException("never saw: " + what + "; the facts: " + string.Join(", ", Facts(line).Select(f => f is Waits w ? "Waits(" + w.Why + ")" : f is MoveFailed m ? "MoveFailed(" + m.Why + ")" : f is PartEnded e ? "PartEnded(" + e.How + ")" : f.GetType().Name)));
@@ -351,7 +354,7 @@ sealed class World : IDisposable
     /// <summary>The first row of a kind that satisfies the test, from the snapshot or a later change.</summary>
     public static async Task<Row> RowWhere(IRowSource source, Func<Row, bool> match)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        using var stop = new CancellationTokenSource(Patience);
         await foreach (var change in source.Watch(stop.Token))
             if (change is Upserted u && match(u.Row)) return u.Row;
         throw new InvalidOperationException("no row matched");
