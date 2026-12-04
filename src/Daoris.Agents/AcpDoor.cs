@@ -59,14 +59,15 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         return conversation;
     }
 
-    // An agent that exits between turns ends its run when the exit is seen, not at the next say or cancel, so its place goes back at once; an exit during a turn is
-    // that turn's request's to read, and one while the run is being ended is the end's own.
+    // An agent that exits between turns ends its run when the exit is seen, not at the next say or cancel, so its place goes back at once. An exit during a turn is
+    // that turn's request's to read first (an answer sent just before the exit ends the turn well), and one while the run is being ended is the end's own.
     async Task ExitsAsync()
     {
         string why;
         try { why = $"the process exited with code {await peer!.Ended}"; }
         catch (Exception) { why = "the process's output could not be read"; }
-        if (s.Core.TurnRunning || s.Core.Ended) return;
+        await s.Core.Settled;
+        if (s.Core.Ended) return;
         await Failed(await Reading(new PeerError(why, fromExit: true)));
     }
 
