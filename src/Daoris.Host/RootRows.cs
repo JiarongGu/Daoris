@@ -57,6 +57,8 @@ sealed class RootRows : IRowSource
         // A kind signed in by a key is not offered, and one named all the same is refused in words: the window takes no key.
         if (row.Id == "composer/account" && Field("agent") is { } named && units.Fleet.Known.Any(a => a.KeySigned && $"choice/agent/{a.Id.Value}" == named)) return Refuse("host.refused.key");
         if (missing is not null) return Refuse(missing);
+        // Words no agent can take would open a session that waits for ever: refused here, naming the place where an account is added and signed in.
+        if (row.Id == "composer/ask" && !units.Fleet.Known.Any(k => units.Accounts.Of(k.Id).Any(a => a.On && a.State is AccountState.Ready or AccountState.NearLimit))) return new Answer(null, new Words("host.refused.no-account", new Dictionary<string, string> { ["opens"] = "studio" }));
         string[] words = row.Id switch
         {
             "composer/ask" => ["open", Picked("repo", "repository/")!, Field("words")!],

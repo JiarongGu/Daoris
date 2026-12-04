@@ -32,6 +32,8 @@
   "decision.answered": "You answered: {act}",
   "decision.sent": "Answered: {act}",
   "toast.dismiss": "Dismiss",
+  "composer.go": "Go to the {place}",
+  "place.studio": "Studio",
   "composer.sent": "Sent: {act}",
   "composer.choose-folder": "Choose folder…",
   "composer.nothing-to-pick": "Nothing to pick yet; add one first",

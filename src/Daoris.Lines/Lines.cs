@@ -104,6 +104,12 @@ public sealed class Lines : IDisposable
         public Task GoOnAsync(string line, Actor by, CancellationToken ct) =>
             lines.HandOverAsync(new SessionId(line), new AgentId(lines.Find(new SessionId(line)).State.Parts.Last().Agent), by, ct);
 
+        public IReadOnlyList<string> HandOverTo(string line, LineState state)
+        {
+            var on = state.Parts.LastOrDefault()?.Agent;
+            return [.. lines.Options.Agents.Known.Select(k => k.Id.Value).Where(agent => agent != on && lines.Options.Accounts.Of(new AgentId(agent)).Any(a => a.Ready))];
+        }
+
         public LimitView? Limit(string line, LineState state)
         {
             if (!LineRows.AtLimit(state)) return null;

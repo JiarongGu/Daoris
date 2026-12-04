@@ -2,7 +2,7 @@ import { show as open } from "../core/overlay.ts";
 import { counted, show, ui } from "../core/translate.ts";
 import { comboOf } from "../core/keys.ts";
 import { useBindings } from "../core/use-keys.ts";
-import { addressOf } from "../core/router.ts";
+import { addressOf, go } from "../core/router.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button, Link } from "../atoms/button.tsx";
@@ -34,6 +34,18 @@ function Group({ id, place }: { id: string; place: string }) {
   );
 }
 
+/// A new ask is words at the box that takes them: the press goes Home (where that box is) and puts the cursor in it, whichever place it was pressed in.
+function startAsk(event: { preventDefault(): void }): void {
+  event.preventDefault();
+  go("home");
+  const focusBox = (tries: number) => {
+    const box = document.querySelector<HTMLElement>(".reading-dock .composer textarea, .reading-dock .composer input");
+    if (box) box.focus();
+    else if (tries > 0) requestAnimationFrame(() => focusBox(tries - 1));
+  };
+  requestAnimationFrame(() => focusBox(30));
+}
+
 /// The side panel: the press that starts a new ask, then what the place's side holds as the core sends it (Home's conversations by where each
 /// stands, the Studio's sections as links); the page decides nothing about what is empty.
 export function SideList({ region, place }: { region: string; place: string }) {
@@ -42,7 +54,7 @@ export function SideList({ region, place }: { region: string; place: string }) {
   return (
     <Box as="aside" className="side-list" label={ui("side.label")}>
       <Box className="side-head">
-        <Link href={addressOf("home")} className="side-new" label={ui("side.new")}><Icon name="plus" /></Link>
+        <Link href={addressOf("home")} className="side-new" label={ui("side.new")} onClick={startAsk}><Icon name="plus" /></Link>
       </Box>
       <Box className="side-search"><Button variant="search" onClick={() => open({ kind: "palette", side: true })}><Icon name="search" /><Text>{ui("side.search")}</Text><Kbd>{comboOf(table, "palette") ?? ""}</Kbd></Button></Box>
       <Box className="side-groups">

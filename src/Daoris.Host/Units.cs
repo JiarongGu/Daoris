@@ -43,10 +43,10 @@ sealed class Units : IDisposable
     public readonly PluginsUnit Plugins;
     public readonly IReadOnlyList<IRowSource> Sources;
 
-    /// <summary>What may hold a role cast at the machine: each agent this home knows, on any account or on one of its own.</summary>
-    IReadOnlyList<(string Agent, string Account, string? Name)> Offers() => [.. Fleet.Known.SelectMany(a => new[] { (a.Id.Value, "any", (string?)null) }.Concat(Accounts.Of(a.Id).Select(x => (a.Id.Value, x.Id.Value, (string?)x.Name))))];
+    /// <summary>What may hold a role cast at the machine: each agent this home knows that the window can add an account of (a kind signed in by a key is not offered until it can be), on any account or on one of its own.</summary>
+    IReadOnlyList<(string Agent, string Account, string? Name)> Offers() => [.. Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { (a.Id.Value, "any", (string?)null) }.Concat(Accounts.Of(a.Id).Select(x => (a.Id.Value, x.Id.Value, (string?)x.Name))))];
 
-    public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null)
+    public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null, Action<string>? openLink = null)
     {
         var clock = new SystemClock();
         var toolchain = new Toolchain(home.Folder);
@@ -96,7 +96,7 @@ sealed class Units : IDisposable
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
         foreach (var (session, repo) in Work.Open()) Lines.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
-        AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed };
+        AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed, OpenLink = openLink };
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus stalled
     }

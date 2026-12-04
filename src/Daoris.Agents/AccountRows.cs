@@ -25,6 +25,7 @@ internal static class AccountWords
     public const string ActSignIn = "agents.account.act.sign-in", ActInstallSignIn = "agents.account.act.install-sign-in", DetailSigningIn = "agents.account.detail.signing-in", DetailSignInFailed = "agents.account.detail.sign-in-failed";
     public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check",
         PhaseInstall = "agents.signin.phase.install", PhaseInstalled = "agents.signin.phase.installed";
+    public const string StepLink = "agents.signin.step.link", StepCode = "agents.signin.step.code", ActOpenLink = "agents.account.act.open-link";
     public const string RefusedNotInstalled = "agents.account.refused.not-installed", RefusedInstallFailed = "agents.account.refused.install-failed",
         RefusedInstallLate = "agents.account.refused.install-late", RefusedNotStarted = "agents.account.refused.not-started";
 }
@@ -45,6 +46,7 @@ public sealed class AccountRows : IRowSource
     readonly object gate;   // the feed's, so a build reads the sign-ins and a press is judged and done at one moment
     readonly HashSet<string> signingIn = [];
     readonly Dictionary<string, List<PhaseFact>> phases = [];
+    readonly Dictionary<string, SignInAsk> asks = [];   // under the gate: what the agent of a sign-in in flight asked of root
 
     public AccountRows(Accounts accounts, IAgents agents, IClock clock)
     {
@@ -60,6 +62,9 @@ public sealed class AccountRows : IRowSource
 
     /// <summary>Whether the program of an agent is installed here (its adapter ships as a package and the toolchain holds none, or not); unset, every agent reads as installed. A signed-out account of one that is not says so, and its sign-in says it installs first.</summary>
     public Func<AgentId, bool>? Installed { get; init; }
+
+    /// <summary>Opens an address of the agent's own sign-in in root's browser, where the desktop gives a way to; unset, the card offers none and shows the address in its step.</summary>
+    public Action<string>? OpenLink { get; init; }
 
     /// <summary>How often a lapsed limit is looked for while someone watches; the clock changes a row with no write.</summary>
     internal TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(30);
@@ -105,6 +110,14 @@ public sealed class AccountRows : IRowSource
             {
                 if (Check(press) is { } no) return no;
                 if (await agents.ReadUsageAsync(id, ct) is null) return Refuse(AccountWords.RefusedUnread);
+            }
+            else if (press.Verb == "open-link")
+            {
+                // The address is the agent's own, kept here from what it said; the press carries none, so no press can open an address of its own choosing.
+                if (Check(press) is { } no) return no;
+                string? url;
+                lock (gate) url = asks.TryGetValue(press.RowId, out var ask) ? ask.Url : null;
+                if (url is not null) OpenLink?.Invoke(url);
             }
             else if (press.Verb == "sign-in")
             {
@@ -161,7 +174,7 @@ public sealed class AccountRows : IRowSource
         var verdict = new SignInVerdict(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
         try
         {
-            verdict = await agents.SignInAsync(id, ct, phase => Reach(id, phase)) switch
+            verdict = await agents.SignInAsync(id, ct, phase => Reach(id, phase), ask => Asked(id, ask)) switch
             {
                 true => new(true, Say(AccountWords.DoneSignIn, who)),
                 false => new(false, Say(AccountWords.RefusedSignIn, who)),
@@ -202,7 +215,7 @@ public sealed class AccountRows : IRowSource
             var steps = PhaseRows(account).ToList();
             var under = Read(account).Concat(steps).ToList();
             var installing = steps.Any(s => s.Id.EndsWith("/phase/install", StringComparison.Ordinal) && s.State == RowState.Working);
-            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(account.Agent) != false, installing) with { Children = [.. under.Select(s => s.Id)] });
+            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(account.Agent) != false, installing, OpenLink is not null && asks.ContainsKey(account.Id.Value)) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
         }
         return current;
@@ -216,7 +229,7 @@ public sealed class AccountRows : IRowSource
 
     enum Standing { None, InFlight, Failed }
 
-    static Row Build(AccountView a, Standing standing, bool installed, bool installing)
+    static Row Build(AccountView a, Standing standing, bool installed, bool installing, bool linked)
     {
         var agent = ("agent", a.Agent.Value);
         var (state, detail, waits) = a.State switch
@@ -241,6 +254,7 @@ public sealed class AccountRows : IRowSource
         acts.Add(a.AllowExtra ? new("forbid-extra", Say(AccountWords.ActForbidExtra), true) : new("allow-extra", Say(AccountWords.ActAllowExtra), true));
         if (!a.On) acts.RemoveAll(x => x.Verb is "allow-extra" or "forbid-extra" or "read-usage");
         else if (a.State == AccountState.SignedOut && standing != Standing.InFlight) acts.Insert(0, new("sign-in", Say(installed ? AccountWords.ActSignIn : AccountWords.ActInstallSignIn), false));
+        if (linked && a.On && standing == Standing.InFlight) acts.Insert(0, new("open-link", Say(AccountWords.ActOpenLink), false));   // the address the agent gave root to open
         // A sign-in in flight reads as work, not as a wait on root (its browser step is the phase's own), whoever looks; while its install runs it says installing.
         if (standing == Standing.InFlight && a.On) (state, detail, waits) = (RowState.Working, Say(installing ? AccountWords.DetailInstalling : AccountWords.DetailSigningIn, agent), null);
         else if (standing == Standing.Failed && a.State == AccountState.SignedOut) detail = Say(AccountWords.DetailSignInFailed, agent);
@@ -297,11 +311,25 @@ public sealed class AccountRows : IRowSource
         lock (gate)
         {
             if (!phases.TryGetValue(id.Value, out var list)) return;
+            if (reached == SignInPhase.Checking) asks.Remove(id.Value);
             if (list.All(f => f.Phase != reached)) list = [.. list.Append(new PhaseFact(reached, RowState.Todo, clock.Now)).OrderBy(f => f.Phase)];
-            phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.Now, Detail = f.Phase != SignInPhase.Installing ? f.Detail
+            phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.Now, Detail = f.Phase == SignInPhase.Browser ? null : f.Phase != SignInPhase.Installing ? f.Detail   // what the agent asked of root is done with when its login is
                     : Say(AccountWords.PhaseInstalled, ("seconds", ((long)(clock.Now - f.At).TotalSeconds).ToString(CultureInfo.InvariantCulture))) }
                 : f.Phase == reached && f.State is RowState.Todo ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.Now }
                 : f.Phase > reached && f.State == RowState.Working ? f with { State = RowState.Todo } : f)];
+            Refresh();
+        }
+    }
+
+    // What the agent's own sign-in asks root to do, said on the browser step where root is waiting (its address and, where it gave one, its code); the card offers to open the address.
+    void Asked(AccountId id, SignInAsk ask)
+    {
+        lock (gate)
+        {
+            if (!signingIn.Contains(id.Value) || !phases.TryGetValue(id.Value, out var list)) return;
+            asks[id.Value] = ask;
+            var args = ask.Code is null ? new[] { ("url", ask.Url) } : [("url", ask.Url), ("code", ask.Code)];
+            phases[id.Value] = [.. list.Select(f => f.Phase == SignInPhase.Browser ? f with { Detail = Say(ask.Code is null ? AccountWords.StepLink : AccountWords.StepCode, args) } : f)];
             Refresh();
         }
     }
@@ -312,6 +340,7 @@ public sealed class AccountRows : IRowSource
         lock (gate)
         {
             signingIn.Remove(id.Value);
+            asks.Remove(id.Value);
             if (verdict.SignedIn || !phases.TryGetValue(id.Value, out var list)) phases.Remove(id.Value);
             else phases[id.Value] = [.. list.Select(f => f.State is RowState.Working or RowState.NeedsYou ? f with { State = RowState.Failed, At = clock.Now, Detail = verdict.Words } : f)];
             Refresh();

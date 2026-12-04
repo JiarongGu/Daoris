@@ -16,6 +16,9 @@ public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnl
 /// conversations it lists, the place each opens and the activity it belongs to (a line's transcript belongs to Home, whose side lists the conversations).</summary>
 public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string Belongs, string? Greeting = null, IReadOnlyDictionary<string, string>? TitleArgs = null)
 {
+    /// <summary>The place of the oldest of what waits on root, which the strip's count opens; none where nothing names one.</summary>
+    public string? Oldest { get; init; }
+
     /// <summary>Rows the place makes itself from the rows the units published (a session's digest and its lines), which the service adds beside them.</summary>
     public IReadOnlyList<Row> Extra { get; init; } = [];
 }
@@ -151,7 +154,7 @@ public static class Places
         var chosen = HomePlace.Select(rows, seen);
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
             new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }, AssistantOf(rows, chosen.Steps ?? [])],
-                chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [] };
+                chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [], Oldest = chosen.OldestOpens };
         var accounts = ByTitle(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
         if (DomainOf(place) is { } domain)

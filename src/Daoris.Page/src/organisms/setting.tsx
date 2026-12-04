@@ -17,7 +17,9 @@ export function Setting({ row, press }: { row: Row; press: Press }) {
   const [words, setWords] = useState<string | null>(null);
   const refusal = useState("");
   const form = row.form;
-  if (!form) return null;
+  // A setting with no form is a fact to read (its value and where it comes from), with the acts the row offers: never an empty group.
+  if (!form) return <SettingRow label={show(row.title)} hint={row.detail ? <>{show(row.detail)}{row.since ? <> <Time iso={row.since} /></> : null}</> : undefined} data={row.id}
+    control={<RowActs row={row} press={press} primary={false} refusal={refusal} />} note={<Note tone="fail">{refusal[0]}</Note>} />;
   const typed = words ?? form.initial ?? "";
   const picks = form.lines === 0 && form.pickLabel;
   const control = picks

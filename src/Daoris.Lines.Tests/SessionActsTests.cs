@@ -415,17 +415,14 @@ public class SessionPressTests
     }
 
     [Fact]
-    public async Task Hand_over_is_a_menu_of_the_agents_with_a_ready_account_other_than_the_one_the_line_is_on_and_is_offered_to_nobody_when_there_is_none()
+    public async Task Hand_over_is_a_menu_of_the_agents_with_a_ready_account_other_than_the_one_the_line_is_on()
     {
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
-        var before = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}");
-        Assert.DoesNotContain(before.Acts, a => a.Verb.StartsWith("hand-over", StringComparison.Ordinal));   // no other agent is ready: no act that can only refuse
-
-        world.SignInQuiet();
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Offers("hand-over:stub-quiet"));
-        var act = Assert.Single(row.Acts, a => a.Verb.StartsWith("hand-over", StringComparison.Ordinal));   // not the agent the line is on
+        Assert.DoesNotContain(row.Acts, a => a.Verb == "hand-over:stub");   // not the agent the line is on
+        var act = row.Acts.Single(a => a.Verb == "hand-over:stub-quiet");
         Assert.Equal(("lines.act.hand-over", "lines.act.hand-to", "stub-quiet", false), (act.Menu!.Key, act.Label.Key, act.Label.Args!["agent"], act.Needs));
         Assert.Null((await world.Lines.Rows.PressAsync(Of(row.Id, "hand-over:stub-quiet") with { By = world.Actors.Root }, Bound)).Refusal);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the named agent");

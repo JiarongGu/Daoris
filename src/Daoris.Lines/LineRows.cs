@@ -10,6 +10,7 @@ namespace Daoris.Lines;
 /// published (a queued word said or taken back) is removed.</summary>
 internal sealed class LineRows : IRowSource
 {
+    public const string HandOver = "hand-over:";   // the verb of handing a line to the agent after the colon
     public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier", QuestionsEarlier = "questions-earlier";
 
     readonly ILineDeeds deeds;
@@ -22,7 +23,7 @@ internal sealed class LineRows : IRowSource
         this.who = who;
         earlier = questionsEarlier;
         this.deeds = deeds;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked)
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, deeds.HandOverTo(s.Id, s.State))
             .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
     }
 
@@ -48,9 +49,8 @@ internal sealed class LineRows : IRowSource
                 case "stop-turn": await deeds.StopTurnAsync(line, by, ct); break;
                 case "finish": await deeds.FinishAsync(line, by, ct); break;
                 case "go-on": await deeds.GoOnAsync(line, by, ct); break;
-                case "hand-over":
-                    if (string.IsNullOrWhiteSpace(Payload("agent"))) return Refuse(LinesWords.RefusedHandOverAgent);
-                    await deeds.HandOverAsync(line, Payload("agent")!, by, ct);
+                case var handing when handing.StartsWith(HandOver, StringComparison.Ordinal):   // one act for each agent offered: the verb names it, so no payload does
+                    await deeds.HandOverAsync(line, handing[HandOver.Length..], by, ct);
                     break;
                 case "remove": await deeds.WithdrawAsync(line, WordOf(row.Id), by, ct); break;
                 case "send-now": await deeds.SendNowAsync(line, WordOf(row.Id), by, ct); break;
@@ -84,7 +84,7 @@ internal sealed class LineRows : IRowSource
 
     /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word root still has queued. `limit` is what
     /// the accounts say of a line that waits at a limit, read by the caller. `askedOf` is the repository of a session it asked that has not answered. `machine` is why its next part waits for the machine and until when, read live from its ask. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
-    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (string Name, Words Why, DateTimeOffset Until)? machine = null, string? askedOf = null)
+    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (string Name, Words Why, DateTimeOffset Until)? machine = null, string? askedOf = null, IReadOnlyList<string>? handTo = null)
     {
         var id = $"{LineKind}/{line}";
         limit = AtLimit(state) ? limit : null;
@@ -120,7 +120,7 @@ internal sealed class LineRows : IRowSource
         Act[] goOn = limit?.Ready is { } ready ? [LinesWords.Do("go-on", LinesWords.ActGoOn, false, false, ("account", ready))] : [];
         Act[] finish = state.Finishing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
         Act[] stopTurn = state.Running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
-        IReadOnlyList<Act> acts = state.Over ? [] : [LinesWords.Do("hand-over", LinesWords.ActHandOver, false, true), .. goOn, .. finish, .. stopTurn, LinesWords.Do("stop", LinesWords.ActStop, true)];
+        IReadOnlyList<Act> acts = state.Over ? [] : [.. (handTo ?? []).Select(agent => new Act(HandOver + agent, LinesWords.Say(LinesWords.ActHandTo, ("agent", agent)), false, false, LinesWords.Say(LinesWords.ActHandOverTip), LinesWords.Say(LinesWords.ActHandOver))), .. goOn, .. finish, .. stopTurn, LinesWords.Do("stop", LinesWords.ActStop, true)];
         // What root says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
@@ -278,4 +278,6 @@ internal interface ILineDeeds
     Task StopTurnAsync(string line, Actor by, CancellationToken ct);
     Task FinishAsync(string line, Actor by, CancellationToken ct);
     LimitView? Limit(string line, LineState state);
+    /// <summary>The agents the line may be handed to: each other agent with an account ready now, so no act is offered that can only refuse.</summary>
+    IReadOnlyList<string> HandOverTo(string line, LineState state);
 }

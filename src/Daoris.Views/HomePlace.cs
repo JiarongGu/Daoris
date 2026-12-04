@@ -16,6 +16,8 @@ public static class HomePlace
     {
         public IReadOnlyList<Row> Owing => [.. Waiting, .. (Steps ?? []).Where(s => s.State == RowState.NeedsYou)];
         public int Owed => Owing.Count;
+        /// <summary>The place of the oldest of what waits on root (a step names its own, a card or a line its entry in `Opens`): where the strip's count goes.</summary>
+        public string? OldestOpens => Owing.OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Opens ?? Opens.GetValueOrDefault(r.Id)).FirstOrDefault(p => p is not null);
     }
 
     /// <summary>A row's moment: when it began waiting or ended, else when it was last known.</summary>

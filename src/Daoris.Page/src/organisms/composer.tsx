@@ -1,13 +1,14 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Act } from "../gen/contract.ts";
 import { composing } from "../core/keys.ts";
-import { startingWords } from "../core/forms.ts";
+import { afterSend, defaultWords, sentWords, startingWords } from "../core/forms.ts";
+import { addressOf } from "../core/router.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useFolderPicker } from "../core/dialogs.ts";
 import { toast } from "../core/toasts.ts";
 import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
-import { Button } from "../atoms/button.tsx";
+import { Button, Link } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Text } from "../atoms/text.tsx";
 import { ActButton } from "../molecules/act-button.tsx";
@@ -34,19 +35,23 @@ export function Composer({ id, keep }: { id: string; keep?: string }) {
     if (keep) kept.set(keep, now);
     return now;
   });
-  const [refusal, setRefusal] = useState("");
+  const [refusal, setRefusalNow] = useState("");
+  const [opens, setOpens] = useState("");   // the place a refusal names, where it names one: offered beside it
+  const setRefusal = (text: string, place = "") => { setRefusalNow(text); setOpens(place); };
   const form = row?.form;
   const picked = useRow(form?.pick ? values[form.pick] ?? "" : "");   // the choice the owner picked, whose title may start the field
   if (!row || !form) return null;
-  const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
-  const words = form.confidential ? values[form.field] ?? "" : startingWords(form, values[form.field], picked ? show(picked.title) : undefined);
+  const set = (key: string, value: string) => { setValues((was) => ({ ...was, [key]: value })); if (refusal) setRefusal(""); };   // what was refused is mended or changed: the refusal is old
+  const pickedTitle = picked ? show(picked.title) : undefined;
+  const words = form.confidential ? values[form.field] ?? "" : startingWords(form, values[form.field]);
+  const preset = form.confidential ? "" : defaultWords(form, pickedTitle);   // an account's name until the owner gives one: the box's placeholder, used when it is left empty
   // The one press of every act of this form, the send and the others alike: a refusal is the one note. An act that takes the owner's words (the send, the urgent send, an account's second home) carries them and, accepted, clears them with the old refusal; any other act of the row (finish, stop) carries none and leaves them.
   const submit = async (act: Act) => {
     const takes = act.needs || act === form.send || act === form.urgent;
     try {
-      const reply = await press(row.id, act.verb, row.version, takes ? { ...values, [form.field]: words } : undefined);
-      setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
-      if (!reply.refusal && takes) { setValues({}); toast("ok", ui("composer.sent", { act: say(act.label) })); }
+      const reply = await press(row.id, act.verb, row.version, takes ? { ...values, [form.field]: form.confidential ? words : sentWords(form, values[form.field], pickedTitle) } : undefined);
+      setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "", reply.refusal?.args?.opens ?? "");
+      if (!reply.refusal && takes) { setValues(afterSend(form, values)); toast("ok", ui("composer.sent", { act: say(act.label) })); }
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
     finally { if (takes && form.confidential) set(form.field, ""); }
   };
@@ -59,7 +64,7 @@ export function Composer({ id, keep }: { id: string; keep?: string }) {
   // A form that gathers a few words (an account's name, a repository's) is steps in order, each with its visible label and a box to type in; the chat box (more than one line) keeps its words bare inside its one edge.
   const steps = form.lines === 1 && !form.titled && !form.confidential;
   const star = form.required ? " *" : "";
-  const field = form.lines > 0 ? <Field bare={!steps} confidential={form.confidential} label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} invalid={steps && !!form.required && refusal !== "" && words.trim() === ""} /> : null;
+  const field = form.lines > 0 ? <Field bare={!steps} confidential={form.confidential} label={say(form.fieldLabel)} placeholder={preset || undefined} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} invalid={steps && !!form.required && refusal !== "" && words.trim() === "" && preset === ""} /> : null;
   const pick = form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={values[form.pick]} onPick={(v) => set(form.pick!, v)} /> : null;
   const choose = folder && folders.can ? (
     <>
@@ -87,11 +92,11 @@ export function Composer({ id, keep }: { id: string; keep?: string }) {
       ) : (
         <>
           {field}
-          <Box className="composer-row">{pick}{choose}{send}</Box>
+          <Box className="composer-row">{pick ? <Text tone="faint">{say(form.pickLabel!)}</Text> : null}{pick}{choose}{send}</Box>
         </>
       )}
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
-      <Note tone="fail">{refusal}</Note>
+      <Note tone="fail">{refusal}{opens ? <> <Link href={addressOf(opens)}>{ui("composer.go", { place: opens === "studio" ? ui("place.studio") : opens })}</Link></> : null}</Note>
     </Box>
   );
 }

@@ -87,8 +87,13 @@ public interface IAgents
     /// offers, which may open root's browser; root completes it there.</summary>
     /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A kind with no installed adapter is installed first, once however many
     /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
-    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null);
+    /// <paramref name="asked"/> hears what the agent's own sign-in asks root to do (an address to open, a code to enter there), as the agent says it.
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);
 }
+
+/// <summary>What the agent's own sign-in asks root to do: open an address (the agent's own page, where root types whatever it asks; Daoris never sees it) and, where the agent
+/// gave one, enter its one-time code there. Never a secret: the address and the code are the agent's, shown to root.</summary>
+public sealed record SignInAsk(string Url, string? Code);
 
 /// <summary>The steps of a sign-in root can see: the agent's adapter installed where none is (only then), the agent starting, root completing the
 /// agent's own authentication (a browser it opens), and the check of who signed in.</summary>

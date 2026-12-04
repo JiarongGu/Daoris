@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ui } from "../core/translate.ts";
 import { useFollow } from "../core/follow.ts";
+import { usePlace } from "../core/router.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
@@ -11,10 +12,11 @@ import "./reading.css";
 /// whatever the dock holds.
 export function Reading({ bar, dock, follow = false, children }: { bar: ReactNode; dock?: ReactNode; follow?: boolean; children: ReactNode }) {
   const foot = useFollow();
+  const place = usePlace();   // one pane serves every place: a place opens at its top, never where the last one was scrolled
   return (
     <Box className="reading">
       {bar}
-      <Box className="reading-scroll" reference={follow ? foot.ref : undefined} onScroll={follow ? foot.onScroll : undefined}>
+      <Box className="reading-scroll" key={place} reference={follow ? foot.ref : undefined} onScroll={follow ? foot.onScroll : undefined}>
         <Box className="reading-column" reference={follow ? foot.content : undefined}>{children}</Box>
       </Box>
       <Box className="reading-foot">

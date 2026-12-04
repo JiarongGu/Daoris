@@ -9,7 +9,7 @@ namespace Daoris.Agents;
 /// conversation, sets model and effort before the first prompt, and reads a turn's stop reason and last message as the run's facts.
 /// A failure is read from an error reply or a process exit; the last message of a turn that ended normally is read only for a limit or
 /// a sign-out that begins it.</summary>
-internal sealed class AcpDoor(DoorStart s) : IDoor
+internal sealed partial class AcpDoor(DoorStart s) : IDoor
 {
     readonly object turn = new();
     readonly System.Text.StringBuilder lastMessage = new();
@@ -65,20 +65,31 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
     ModeRan? Ran(string? id) => id is null ? null : s.Ran?.Invoke(id) ?? new ModeRan(id, Asking.Own, false);
 
     /// <summary>Asks whether the agent is signed in: initialize, then the agent's own `auth/status` where it offers one (Claude's adapter takes a
-    /// session while signed out, so a session says nothing), else whether it takes a session. Signed out, the agent's own `authenticate` runs with
-    /// the first method it offered that is not an API key (the owner completes it where it opens), and the question is asked again. True when signed
+    /// session while signed out, so a session says nothing), else whether it takes a session. Signed out, the agent's own login runs by the method it
+    /// offered that bills no use (a terminal command run here, or its `authenticate`; the owner completes it where it says, and what it asks is handed to `asked`), and the question is asked again. True when signed
     /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
-    public async Task<bool?> SignInAsync(Action<SignInPhase>? phase, CancellationToken ct)
+    public async Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
         if (Launch() is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
         phase?.Invoke(SignInPhase.Starting);
+        this.asked = asked;
         try
         {
-            var init = await Request("initialize", Hello(), ct);
+            var init = await Request("initialize", SignInHello(), ct);
             if (await SignedIn(init, ct)) return true;
             if (AcpShapes.OwnerMethod(init) is not { } method) return false;
             phase?.Invoke(SignInPhase.Browser);
-            try { await Request("authenticate", new JsonObject { ["methodId"] = method }, ct); }
+            if (method.Command is { } login)
+            {
+                // The agent's own login, which a client runs in a terminal (Claude's): run here in the account's home, its address handed on as it says it. When it ends, whatever
+                // it came to, the agent is started again and asked, since what it wrote is read from the home by a start that began after it.
+                await RunLoginAsync(login, ct);
+                await ReapAsync();
+                if (Launch() is not null) return null;
+                phase?.Invoke(SignInPhase.Checking);
+                return await SignedIn(await Request("initialize", SignInHello(), ct), ct);
+            }
+            try { await Request("authenticate", new JsonObject { ["methodId"] = method.Id }, ct); }
             catch (PeerError e) when (e.Code == AuthRequired) { return false; }   // any other failure of the login leaves it unknown
             phase?.Invoke(SignInPhase.Checking);
             return await SignedIn(init, ct);
@@ -86,6 +97,45 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
         catch (Exception e) when (e is PeerError or IOException) { return null; }
         finally { await ReapAsync(); }
     }
+
+    Action<SignInAsk>? asked;
+
+    // The login program run as the agent is (its account's home and nothing else of the host's); the first https address it writes, on either stream, is the owner's to open.
+    async Task RunLoginAsync(Command login, CancellationToken ct)
+    {
+        HeldProcess held;
+        try { held = s.Held.Start(s.Spec() with { Program = login.Program, Arguments = login.Arguments }, s.Owner); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { throw new IOException("the login program could not start", e); }
+        await using var disposing = held;
+        var given = 0;
+        async Task Read(IAsyncEnumerable<string> lines)
+        {
+            try
+            {
+                await foreach (var line in lines)
+                    if (Address().Match(line) is { Success: true } found && Interlocked.Exchange(ref given, 1) == 0) asked?.Invoke(new SignInAsk(s.Clean(found.Value), null));
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException) { }
+        }
+        var reading = Task.WhenAll(Read(held.Lines), Read(held.ErrorLines));
+        using (ct.Register(() => _ = held.EndTreeAsync())) await held.Exited.WaitAsync(ct);
+        await reading.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None).ContinueWith(_ => { });
+    }
+
+    // An address as a terminal prints it, a hyperlink escape round it or not: it ends at a space or at either escape's end.
+    [System.Text.RegularExpressions.GeneratedRegex(@"https://[^\s\u0007\u001b]+")]
+    private static partial System.Text.RegularExpressions.Regex Address();
+
+    // The device-code login of an agent that can ask its client to show an address: it says the address and the code to enter there, and waits for the login to finish.
+    void Offered(JsonObject? p)
+    {
+        if (Str(p?["mode"]) != "url" || Str(p?["url"]) is not { } url || !url.StartsWith("https://", StringComparison.Ordinal)) return;
+        var code = Str(p?["message"]) is { } message && CodeAfter().Match(message) is { Success: true } found ? found.Groups[1].Value : null;
+        asked?.Invoke(new SignInAsk(s.Clean(url), code));
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"code:\s*(\S+)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex CodeAfter();
 
     // An agent that cannot say yet ("unknown") is asked again until it does, for at most the status wait; past it the agent could not be asked.
     async Task<bool> SignedIn(JsonNode? init, CancellationToken ct)
@@ -127,6 +177,18 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
 
     /// <summary>The `initialize` this client sends: the door's, and the toolchain's handshake's.</summary>
     internal static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
+
+    /// <summary>The `initialize` of a sign-in: the door's, and what the adapters need to offer their own login (recorded 2026-12-04): terminal login (Claude lists none without it; the
+    /// method comes with the command to run, `_meta["terminal-auth"]`) and showing an address (Codex's device-code login). A run declares neither, since it answers no login.</summary>
+    internal static JsonObject SignInHello()
+    {
+        var hello = Hello();
+        var capabilities = hello["clientCapabilities"]!.AsObject();
+        capabilities["auth"] = new JsonObject { ["terminal"] = true };
+        capabilities["elicitation"] = new JsonObject { ["url"] = new JsonObject() };
+        capabilities["_meta"] = new JsonObject { ["terminal-auth"] = true };
+        return hello;
+    }
 
     /// <summary>Cancelled when the run is reaped: a tool call still waiting ends with the run it came over.</summary>
     readonly CancellationTokenSource gone = new();
@@ -309,6 +371,10 @@ internal sealed class AcpDoor(DoorStart s) : IDoor
                 break;
             case "session/request_permission":
                 _ = Task.Run(() => Answer(message["id"]!.DeepClone(), p));
+                break;
+            case "elicitation/create" when message["id"] is { } shown && asked is not null:   // a sign-in's: shown to root, and taken, so the agent goes on to wait for the login
+                Send(new JsonObject { ["id"] = shown.DeepClone(), ["result"] = new JsonObject { ["action"] = "accept" } });
+                Offered(p);
                 break;
             case "mcp/message" when message["id"] is { } call:
                 _ = Task.Run(() => Serve(call.DeepClone(), p));

@@ -21,14 +21,14 @@ public sealed class HostRuntime : IAsyncDisposable
     readonly Task starting, listening, holding;
     int stopping;
 
-    HostRuntime(Home home, string? profile, Action<string>? openFolder)
+    HostRuntime(Home home, string? profile, Action<string>? openFolder, Action<string>? openLink)
     {
         Home = home;
         held = home.TakeLock();
         try
         {
             var log = new HostLog(home.Sub("host.log"));
-            units = new Units(home, log.Write, life.Token, profile, openFolder);   // opening the units is the recovery: each line is looked at once
+            units = new Units(home, log.Write, life.Token, profile, openFolder, openLink);   // opening the units is the recovery: each line is looked at once
             RootRows? root = null;
             Desk? front = null;
             var setup = new SetupRows(home, units, new SystemClock(), log.Write);
@@ -66,8 +66,8 @@ public sealed class HostRuntime : IAsyncDisposable
     /// <summary>The name of the command line's pipe.</summary>
     public string Pipe => Home.Pipe;
 
-    /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `profile` is where the agents' own sign-ins of this machine are kept (the user's profile folder when null); `openFolder` opens a folder for root where the desktop gives one.</summary>
-    public static HostRuntime Start(string? folder = null, string? profile = null, Action<string>? openFolder = null) => new(folder is null ? Home.Open() : new Home(folder), profile, openFolder);
+    /// <summary>Starts the host over `folder` (`DAORIS_HOME`, else the machine's default when null). `profile` is where the agents' own sign-ins of this machine are kept (the user's profile folder when null); `openFolder` opens a folder for root where the desktop gives one, and `openLink` an https address of an agent's own sign-in in root's browser.</summary>
+    public static HostRuntime Start(string? folder = null, string? profile = null, Action<string>? openFolder = null, Action<string>? openLink = null) => new(folder is null ? Home.Open() : new Home(folder), profile, openFolder, openLink);
 
     /// <summary>A press as `by` (a verb and its words); what it came to, or the refusal's words as an exception.</summary>
     public Task<string> PressAsync(string[] words, Actor by, CancellationToken ct) =>

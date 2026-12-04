@@ -19,6 +19,13 @@ static class Program
         if (Directory.Exists(folder)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = folder, UseShellExecute = true })?.Dispose();
     }
 
+    /// <summary>The address of an agent's own sign-in, which the agent gave and the host keeps (a press never names one): only https, in the machine's own browser.</summary>
+    static void OpenLink(string url)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = address.AbsoluteUri, UseShellExecute = true })?.Dispose();
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -30,7 +37,7 @@ static class Program
         HostRuntime? host = null;   // started after Shenora's single-instance gate: a second launch never takes the home
         var builder = ShenoraApplication.CreateBuilder(new ShenoraApplicationOptions { Args = args, ApplicationName = "Daoris" });
         // Off the window's thread both ways: the runtime's tasks must not run their continuations on a thread that waits for them.
-        builder.OnStarting(_ => host = Task.Run(() => HostRuntime.Start(openFolder: OpenFolder)).GetAwaiter().GetResult());
+        builder.OnStarting(_ => host = Task.Run(() => HostRuntime.Start(openFolder: OpenFolder, openLink: OpenLink)).GetAwaiter().GetResult());
         builder.OnStopping(_ =>
         {
             host?.Seat.Views.MarkLeft();   // root's seen mark: what ends from here on is "finished since you left"

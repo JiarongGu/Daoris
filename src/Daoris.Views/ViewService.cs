@@ -211,13 +211,13 @@ public sealed class ViewService : IDisposable
             }
 
             // The title strip: the one count in the window of what waits on root (a press goes
-            // Home), and a toggle for each of the two regions root may show or hide (every place has both). Whether a region is shown is the window's to keep.
+            // to the oldest of it, Home where it names none), and a toggle for each of the two regions root may show or hide (every place has both). Whether a region is shown is the window's to keep.
             Row Strip(Layout around)
             {
                 var items = new List<string>();
                 void Put(Row row) { rows[row.Id] = row; items.Add(row.Id); }
                 Put(around.Waiting > 0
-                    ? Make("strip/waiting", Text.Of("views.strip.waiting", Counted(around.Waiting)), [], "strip", Shape.Status, Text.Of("views.strip.count", Counted(around.Waiting)), RowState.NeedsYou, opens: "home")
+                    ? Make("strip/waiting", Text.Of("views.strip.waiting", Counted(around.Waiting)), [], "strip", Shape.Status, Text.Of("views.strip.count", Counted(around.Waiting)), RowState.NeedsYou, opens: around.Oldest ?? "home")
                     : Make("strip/waiting", Text.Of("views.strip.nothing"), [], "strip", Shape.Status, opens: "home"));
                 foreach (var name in new[] { "side", "rail" })   // every place has both regions: the side, and the rail with the assistant in it
                     Put(Make($"strip/{name}", Text.Of($"views.strip.{name}"), [], "strip", Shape.Item));

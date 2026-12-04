@@ -172,10 +172,10 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return ReadUsageAsync(account, ct);
     }
 
-    public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null)
+    public async Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null)
     {
         var fact = accounts.Fact(account);
-        try { return await SignInOnceAsync(account, fact, accounts.AdapterOf(fact), phase, ct); }
+        try { return await SignInOnceAsync(account, fact, accounts.AdapterOf(fact), phase, asked, ct); }
         catch (AgentUnstarted e)
         {
             o.Log($"the sign-in of account '{fact.Name}' could not start its agent: {e.Message}");
@@ -183,7 +183,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         }
     }
 
-    async Task<bool?> SignInOnceAsync(AccountId account, AccountFact fact, AgentAdapter adapter, Action<SignInPhase>? phase, CancellationToken ct)
+    async Task<bool?> SignInOnceAsync(AccountId account, AccountFact fact, AgentAdapter adapter, Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
         if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint)
         {
@@ -203,7 +203,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
-        try { signedIn = await door.SignInAsync(phase, limit.Token); }
+        try { signedIn = await door.SignInAsync(phase, asked, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { signedIn = null; }   // the door reaps its own process
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
         return signedIn;

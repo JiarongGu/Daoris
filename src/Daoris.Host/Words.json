@@ -23,6 +23,7 @@
   "host.refused.verb": { "en": "This composer does not offer that act", "zh": "该表单不提供此操作" },
   "host.refused.pick.agent": { "en": "Pick an agent first", "zh": "请先选择一个智能体" },
   "host.refused.pick.repo": { "en": "Pick a repository first", "zh": "请先选择一个仓库" },
+  "host.refused.no-account": { "en": "No agent is signed in yet, so no one can take these words: add an account and sign it in first.", "zh": "还没有已登录的智能体，没有谁能接这些话：请先添加账号并登录。" },
   "host.refused.field.name": { "en": "Give the account a name", "zh": "请给账号起个名字" },
   "host.refused.field.words": { "en": "Say what you want done", "zh": "请写下你想让它做的事" },
   "host.refused.folder": { "en": "Choose the repository's folder first", "zh": "请先选择仓库所在的文件夹" },

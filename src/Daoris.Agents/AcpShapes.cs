@@ -3,6 +3,9 @@ using static Daoris.Agents.Json;
 
 namespace Daoris.Agents;
 
+/// <summary>One way the agent offers to sign in: its id, and for a terminal method the command the client runs (null where the agent gave none).</summary>
+internal sealed record LoginMethod(string Id, Command? Command, bool Terminal);
+
 /// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1, 0.113.0 and, for
 /// its ask mode and a served tool's ask, 0.114.0; codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session
 /// runs in, the served tool an ask is about, the model that ran, and what a turn reports as it runs (its context, its tool calls, Claude's live windows and the
@@ -11,10 +14,26 @@ internal static class AcpShapes
 {
     public const string ModelCategory = "model", EffortCategory = "thought_level";
 
-    /// <summary>The id of the first auth method that is not an API key (its `_meta` holds an `api-key`: a pay-per-use sign-in, which no session
-    /// bills), or null where the agent offers none (Claude's adapter lists no method: its login is Claude's own).</summary>
-    public static string? OwnerMethod(JsonNode? initialized) =>
-        (initialized?["authMethods"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(m => m["_meta"]?["api-key"] is null) is { } method ? Str(method["id"]) : null;
+    /// <summary>The auth method to sign in by: one that is not an API key (its `_meta` holds an `api-key`: a pay-per-use sign-in, which no session bills) nor another login that bills
+    /// by use, preferring one Daoris can show the owner (a terminal command whose words are read, a device code). Null where the agent offers none (Claude's lists none to a client that
+    /// declares no terminal login).</summary>
+    public static LoginMethod? OwnerMethod(JsonNode? initialized)
+    {
+        var owners = (initialized?["authMethods"] as JsonArray)?.OfType<JsonObject>()
+            .Where(m => m["_meta"]?["api-key"] is null && Str(m["id"]) is { } id && !PayPerUse.Contains(id))
+            .Select(m => new LoginMethod(Str(m["id"])!, TerminalCommand(m), Str(m["type"]) == "terminal")).ToList() ?? [];
+        // A terminal method the agent gave no command for cannot be run by anyone; of the rest, the one that runs a login Daoris shows (a command whose words are read, a device
+        // code asked of the client) is preferred to one that opens a browser unseen.
+        return owners.Where(m => !m.Terminal || m.Command is not null).OrderBy(m => m.Command is not null ? 0 : m.Id == "chat-gpt-device-code" ? 1 : 2).FirstOrDefault();
+    }
+
+    // Kinds of login that bill by use (an API console, a model gateway): never the owner's own sign-in, whichever order the agent lists them in.
+    static readonly string[] PayPerUse = ["console-login", "gateway", "gateway-bedrock"];
+
+    // `_meta["terminal-auth"]`: the command the client runs in a terminal for this method (the adapter's own program and its login arguments).
+    static Command? TerminalCommand(JsonObject method) =>
+        method["_meta"]?["terminal-auth"] is JsonObject auth && Str(auth["command"]) is { Length: > 0 } command
+            ? new Command(command, (auth["args"] as JsonArray)?.Select(a => Str(a) ?? "").ToList() ?? []) : null;
 
     /// <summary>True when the agent says it can report its own sign-in (`agentCapabilities.auth.status`).</summary>
     public static bool OffersAuthStatus(JsonNode? initialized) => initialized?["agentCapabilities"]?["auth"]?["status"] is not null;

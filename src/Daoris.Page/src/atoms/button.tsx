@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import "./button.css";
 
 /// The only pressable thing, `type="button"`. `variant` is `primary` for what the owner answers with, `default`, `ghost` (no edge), `danger` or `search` (the side panel's field, which opens the palette); `size` is
@@ -10,6 +10,6 @@ export function Button({ variant = "default", size = "control", holding = false,
 }
 
 /// An address the window goes to (another place); never leaves it. `className` is the molecule's own name for how it is drawn.
-export function Link({ href, children, className = "link", current, label }: { href: string; children: ReactNode; className?: string; current?: boolean; label?: string }) {
-  return <a className={className} href={href} aria-current={current ? "page" : undefined} aria-label={label} title={label}>{children}</a>;
+export function Link({ href, children, className = "link", current, label, onClick }: { href: string; children: ReactNode; className?: string; current?: boolean; label?: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+  return <a className={className} href={href} aria-current={current ? "page" : undefined} aria-label={label} title={label} onClick={onClick}>{children}</a>;
 }

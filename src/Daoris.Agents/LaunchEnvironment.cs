@@ -12,14 +12,13 @@ internal static class LaunchEnvironment
 {
     public const string HostTokenPrefix = "DAORIS_";
 
+    // Whatever a session of these agents or their makers sets for its children (its flag, entry point, port, thread, a proxy it was pointed at) is no list's to name: the prefix is left behind, and the adapter sets its own below.
+    static readonly string[] MakersPrefixes = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK"];
+
     static readonly string[] Dropped =
     [
-        // every agent's home and sign-in credential
-        "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CODEX_HOME",
-        // pay-per-use keys, by name
-        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "DEEPSEEK_API_KEY",
-        // what a parent session chose for itself
-        "ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_EXECUTABLE", "DISABLE_UPDATES", "DISABLE_AUTOUPDATER", "ENABLE_TOOL_SEARCH",
+        // what a parent session of Claude chose for itself, with no prefix of its makers' to be found by (the adapter sets its own below)
+        "DISABLE_UPDATES", "DISABLE_AUTOUPDATER", "ENABLE_TOOL_SEARCH",
     ];
 
     /// <summary>Creates the account's home, then returns the spec to start. The environment is complete (ClearInherited), so what the
@@ -31,7 +30,7 @@ internal static class LaunchEnvironment
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in input.Inherited)
         {
-            if (name.StartsWith(HostTokenPrefix, StringComparison.OrdinalIgnoreCase)
+            if (name.StartsWith(HostTokenPrefix, StringComparison.OrdinalIgnoreCase) || MakersPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))
                 || Dropped.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
             environment[name] = value;
         }
