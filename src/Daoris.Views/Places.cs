@@ -124,12 +124,12 @@ public static class Places
     static List<Row> SettingsOf(IReadOnlyCollection<Row> rows, string domain) =>
         [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
 
-    /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
-    /// folds by the effect each holds (root's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
-    /// fold. Each fold line shows its values.</summary>
     /// <summary>How long a list is before it has a filter box, which the page draws where a row is marked `filter` and counts nothing: the accounts from this many, the providers above this many.</summary>
     public const int AccountsFilterFrom = 4, ProvidersFilterAbove = 6;
 
+    /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
+    /// folds by the effect each holds (root's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
+    /// fold. Each fold line shows its values.</summary>
     static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows)
     {
         var mine = SettingsOf(rows, domain);
