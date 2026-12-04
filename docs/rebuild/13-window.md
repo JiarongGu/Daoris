@@ -34,14 +34,17 @@ you left" and a session's *Since you left* read, and which a restart reads to co
 **The conversations** are one selection (`HomePlace.Select`) that the side list, Home's sections, the activity badge and the status counts all read, so they cannot
 disagree. Home is a board of **threads**: a thread is what root said at a repository (Work's row of kind `ask`, its children the lines of its sessions and its figures `done` and `total`) with the sessions opened for it.
 It stands once, where its leading session stands (the first by needs you, failed, working, waiting, stopped, done; Views copies that line's state, wait, deadline and moment and computes none), as a row Views makes
-(`thread/<id>`, shape `Entry`, class `fold-open` while it needs root, else `fold`): a line that opens in place, its words, the repositories under them, `thread/<id>/progress` ("1 of 3 sessions done", class `glance`, only where
-there is more than one session), then its state's word with what it waits on. Opened, it holds the decision cards that wait (oldest first), each session as a line, and `edge/<session>` where a landing queues behind another's.
-A session whose line is not published is counted and has no child; Lines holds a line for every session whose log it has, ended ones included, so this is a session that never started. Its title opens the leading session.
+(`thread/<id>`, shape `Entry`, class `fold-open` while it needs root, else `fold`): a line that opens in place, its words (one line, cut, whole in its tip), the repositories under them, `thread/<id>/progress` ("1 of 3 sessions
+done", class `glance`, only where there is more than one session), then its state's word with what it waits on. Opened, it holds its words whole, the decision cards that wait (oldest first), "Earlier questions: n"
+(`thread/<id>/earlier`) where some are no longer shown, and `edge/<session>` where a landing queues behind another's. Each thing is said once: a thread of one session is that session (its title opens it, its line says the wait),
+so the session is no line inside it; of several, each session is one line inside it (its state, title and repository) that opens `session/<id>`. A session's Finish and Stop are on its own page. A session whose line is not
+published is counted and has no child; Lines holds a line for every session whose log it has, ended ones included, so this is a session that never started. Its title opens the leading session. The palette finds a thread by
+its words and opens Home at it, and the words sent from Home's composer answer with the thread they made (Host names Work's `ask/<id>`, Views the thread), which the page brings into view, marks and focuses.
 A line and a card that belong to no thread stand on the board as themselves. A question names its line (`Subject`) and stands on it: when the line waits on root too it is the same wait, so the card is the entry and the line is
 not a second one. A line's run and parts stand under it; copies, accounts and a role's questions are not conversations. The sections that wait on root are in state NeedsYou while they hold anything, which is how the window
 colours them. What waits on root is counted by what waits (`HomePlace.Chosen.Owing`: the cards and the lines that wait with no card on them, so a thread with two cards counts two, and a *Get started* step that waits), so the
-strip counts what the board shows. A step is not a card: *Needs you* holds none, and *Get started* is the section that waits while a step does. From four threads on the first band carries a filter box (class `filter`) that
-narrows the threads by words and repository; the older threads stand in *Earlier*, a closed fold. A card that offers rules has four answers in this order: *Once*, *From now on* (a menu: for this session, 1 hour, 1 day, then
+strip counts what the board shows. A step is not a card: *Needs you* holds none, and *Get started* is the section that waits while a step does. From four threads on the first band carries a filter box (class `filter`, at the
+end of its heading's line, as on the accounts page) that narrows the threads by words and repository; the older threads stand in *Earlier*, a closed fold. A card that offers rules has four answers in this order: *Once*, *From now on* (a menu: for this session, 1 hour, 1 day, then
 *Allow* or *Reviewed by* a role at each scope), *No*, and *Never* (a menu: a deny rule for every role at the chosen scope, and the ask answered no); a card that changes the rules or the roles (`grant`, `configure`), and a
 judgement (a landing, a review, a publishing), offers one answer and No.
 
@@ -376,11 +379,11 @@ Behaviours proved (tests first, `ViewServiceTests`, `caption.test.ts`, `keys.tes
 
 ## Slice 10: Asks (built; their place went in slice 11B1, and an ask stands as a thread on Home)
 
-The Asks place and its page (`AskPage`, `AskPlaceTests`) are gone: what an ask held stands in Home's board. Its words are the thread's title; "n of m sessions done" is the thread's `progress` fact; its sessions are lines
-inside the opened thread, ordered by repository; *What waits on what* is the thread's `edge` items (a landing queued behind another's, worded from the two sessions' titles, each opening the session; the scheduler's waits for the
+The Asks place and its page (`AskPage`, `AskPlaceTests`) are gone: what an ask held stands in Home's board. Its words are the thread's title; "n of m sessions done" is the thread's `progress` fact; its sessions, where it has
+several, are lines inside the opened thread, ordered by repository (one session is the thread itself); *What waits on what* is the thread's `edge` items (a landing queued behind another's, worded from the two sessions' titles, each opening the session; the scheduler's waits for the
 machine stay on the requirement and copy rows); the composer is Home's. Work no longer publishes a row for a session: its ask row names the lines (`line/<id>`) and counts them, and a session with no line has no child. The
 activity bar is Home, Studio and Settings (Ctrl+1 to Ctrl+3). Behaviours proved (`ThreadTests`, `PlacesTests`): a thread stands once in its leading session's band and arrives open while it needs root; a card of a thread is inside it and
-counted; a step is not a card; a session with no line is counted and has no child.
+counted; a step is not a card; a session with no line is counted and has no child; an opened thread says each thing once.
 6. A requirement is met when every session landed (failed when all closed and one did not), and the proofs and sessions follow the order the sessions were published.
 
 Then, one slice each: the launcher and the swap (versioned builds, a current pointer, a drain and the recovery path). `Daoris.Web` stays in the

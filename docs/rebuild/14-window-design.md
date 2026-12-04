@@ -195,7 +195,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `row-view` (the one renderer: a row's shape picks its organism) | — | reused; the `card` flag goes |
 | `row-list`, `section` | empty, loading, with earlier entries | reused |
 | `decision-card` (mark and who asks, title, what each answer does and where to look, evidence, acts) | waiting, sending, refused, settled, withdrawn | reused, restyled; also draws a proposal |
-| `entry` (a thread: mark, title, repositories, glance facts, state and wait; opened, its cards, sessions and acts) over the `entry-line` molecule (the account line's closed half) | closed, open, filtered out | new; an account is an entry with its own body |
+| `entry` (a thread: mark, title on one line, repositories, glance facts, state and wait; opened, its words whole, its cards, each session of several as one line, and its acts) over the `entry-line` molecule (the account line's closed half) | closed, open, filtered out | new; an account is an entry with its own body |
 | `transcript` (said-to, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
 | `landing-card` (a landing: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
 | a session row (a session's row in an ask: a `row-line`, `nested`, with its landing's card drawn under it, no component of its own) | as the line's | new (slice 10) |

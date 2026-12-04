@@ -1,4 +1,5 @@
-/* An account is an entry (the closed line is the entry line's); what is its own is the body it opens to: the usage read, the steps of a sign-in and its acts. */
+/* An account is an entry (the closed line is the entry line's); what is its own is the body it opens to: the usage read, the steps of a sign-in and its acts. Opened, its name stands whole on the line. */
+.account-card > .disclosure[open] > summary .entry-name .heading { white-space: normal; overflow-wrap: anywhere; }
 .account-detail { display: none; }
 .account-card .disclosure:has(.glance) .account-detail { display: block; }
 .account-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--size-facts), 1fr)); gap: 0 var(--space-5); }

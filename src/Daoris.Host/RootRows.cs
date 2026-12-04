@@ -90,9 +90,15 @@ sealed class RootRows : IRowSource
             "composer/ask" => ["open", Picked("repo", "repository/")!, Field("words")!],
             _ => ["repo", "add", Field("name") ?? Verbs.NameOf(Field("path")!), Field("path")!],
         };
-        try { await verbs.RunAsync(words[0], words[1..], press.By ?? Daoris.Kernel.Actor.Anonymous, ct); }
+        var by = press.By ?? Daoris.Kernel.Actor.Anonymous;
+        string shown;   // what the press made, which the window brings into view
+        try
+        {
+            if (row.Id == "composer/ask") shown = $"ask/{(await verbs.OpenedAsync(words[1], words[2], by, ct)).Value}";   // the said root's words are (Work's row), which the window shows as the thread they made
+            else { await verbs.RunAsync(words[0], words[1..], by, ct); shown = $"repository/{words[2]}"; }
+        }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
-        return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null) { Made = row.Id == "composer/repository" ? $"repository/{words[2]}" : null };
+        return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null) { Made = shown };
     }
 
     static Answer Refuse(string key) => new(null, new Words(key));

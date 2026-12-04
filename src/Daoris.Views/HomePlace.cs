@@ -28,6 +28,9 @@ public static class HomePlace
         public string? OldestOpens => Owing.OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Opens ?? Opens.GetValueOrDefault(r.Id)).FirstOrDefault(p => p is not null);
     }
 
+    /// <summary>The thread a said row (`ask/<id>`) stands as, else null: where an act that made a said (root's words sent from Home) is shown.</summary>
+    public static string? ThreadOf(string id) => id.StartsWith("ask/", StringComparison.Ordinal) ? $"thread/{id["ask/".Length..]}" : null;
+
     /// <summary>A row's moment: when it began waiting or ended, else when it was last known.</summary>
     internal static DateTimeOffset At(Row row) => row.Since ?? row.Evidence.AsOf;
 
@@ -39,7 +42,7 @@ public static class HomePlace
     static int Urgency(RowState state) => state switch { RowState.NeedsYou => 0, RowState.Failed => 1, RowState.Working => 2, RowState.Waiting => 3, RowState.Stopped => 4, RowState.Done => 5, _ => 6 };
 
     /// <summary>The selection: Waiting is what needs root, the oldest first; Moving is what works or waits, the oldest first; Finished is what ended after `seen`,
-    /// the newest first; Earlier is what is idle or ended before it, the newest first. `Opens` maps each entry (and what waits inside a thread) to the session of its line. </summary>
+    /// the newest first; Earlier is what is idle or ended before it, the newest first. `Opens` maps each entry (and what waits inside a thread, and each session line of a thread of several) to the session of its line.</summary>
     public static Chosen Select(IEnumerable<Row> rows, DateTimeOffset seen)
     {
         var all = rows.ToList();
@@ -66,7 +69,7 @@ public static class HomePlace
             inside.UnionWith(keys);
             var waiting = cards.Where(c => c.State == RowState.NeedsYou && LineOf(c) is { } k && keys.Contains(k)).OrderBy(At).ThenBy(c => c.Id, StringComparer.Ordinal).ToList();
             var lead = waiting.FirstOrDefault() ?? mine.OrderBy(l => Urgency(l.State)).ThenBy(At).ThenBy(l => l.Id, StringComparer.Ordinal).FirstOrDefault() ?? said;   // a card that waits on root is the most urgent thing in a thread
-            var id = $"thread/{said.Id["ask/".Length..]}";
+            var id = ThreadOf(said.Id)!;
             var total = Figure(said, "total");
             var children = new List<string>(waiting.Select(c => c.Id));
             if (total > 1)
@@ -79,8 +82,13 @@ public static class HomePlace
                 children.Add($"{id}/earlier");
                 made.Add(new($"{id}/earlier", "earlier", said.Version, Text.Of("views.questions.earlier", new Dictionary<string, string> { ["count"] = N(earlier) }), null, RowState.Idle, null, null, null, [], said.Evidence, [], Shape.Fact, said.Subject));
             }
-            var ordered = mine.OrderBy(l => l.Detail?.Authored ?? "", StringComparer.Ordinal).ThenBy(l => l.Id, StringComparer.Ordinal).ToList();
-            children.AddRange(ordered.Select(l => l.Id));
+            // Each thing said once: a thread of one session is that session (its title opens it, its line says its wait), so the line is not drawn in it again; of several, each is a line that opens its session.
+            if (mine.Count > 1)
+                foreach (var line in mine.OrderBy(l => l.Detail?.Authored ?? "", StringComparer.Ordinal).ThenBy(l => l.Id, StringComparer.Ordinal))
+                {
+                    children.Add(line.Id);
+                    opens[line.Id] = $"session/{line.Subject}";
+                }
             // What waits on what: a landing queued behind the landing of another session of the thread.
             foreach (var wait in all.Where(r => r.Kind == "wait" && r.Subject is { } s && keys.Contains(s) && r.Class is { } on && keys.Contains(on) && s != on).OrderBy(r => r.Subject, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal))
             {

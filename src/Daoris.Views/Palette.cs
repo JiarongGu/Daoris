@@ -38,13 +38,15 @@ public static class Palette
         var all = new List<Candidate>();
         string Say(Text? text) => text is null ? "" : words.Say(text, lang);
         // `searched` is what the row is matched on: for a row the units made, what the lexicon kept for its version.
-        void Add(string id, Text title, Text? detail, RowState state, IReadOnlyList<Act> acts, string? opens, string searched) =>
-            all.Add(new(new Row(id, "command", 1, title, detail, state, null, null, null, acts, new Evidence("measured", now, null), [], Shape.Command, null, opens), searched));
+        void Add(string id, Text title, Text? detail, RowState state, IReadOnlyList<Act> acts, string? opens, string searched, string? subject = null) =>
+            all.Add(new(new Row(id, "command", 1, title, detail, state, null, null, null, acts, new Evidence("measured", now, null), [], Shape.Command, subject, opens), searched));
 
         if (!side)
             foreach (var name in Places.Rail) Add($"command/place/{name}", Text.Of($"views.place.{name}"), null, RowState.Idle, [], name, $"{Say(Text.Of($"views.place.{name}"))} {name}");
+        // A thread opens Home at itself (its `Subject`, which the window brings into view, opened); a line or a card that stands alone opens its session.
         foreach (var entry in chosen.Waiting.Concat(chosen.Moving).Concat(chosen.Finished).Concat(chosen.Earlier))
-            if (chosen.Opens.TryGetValue(entry.Id, out var opens)) Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], opens, words.Search(entry, lang));
+            if (entry.Kind == "thread") Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], "home", words.Search(entry, lang), entry.Id);
+            else if (chosen.Opens.TryGetValue(entry.Id, out var opens)) Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], opens, words.Search(entry, lang));
         if (!side)
         {
             var entries = chosen.Waiting.Concat(chosen.Moving).Concat(chosen.Finished).ToList();

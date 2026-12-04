@@ -137,7 +137,7 @@ public sealed class ViewService : IDisposable
             void Take(string id)
             {
                 if (rows.ContainsKey(id) || !known.TryGetValue(id, out var row)) return;
-                rows[id] = row;
+                rows[id] = layout.Opens.TryGetValue(id, out var opens) ? row with { Opens = opens } : row;   // what the place says a row opens (a session's line in a thread) holds where it is drawn
                 foreach (var child in row.Children) Take(child);
             }
             Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null, string? @class = null)
@@ -255,7 +255,8 @@ public sealed class ViewService : IDisposable
         IRowSource? source;
         lock (gate) publishers.TryGetValue(press.RowId, out source);
         if (source is null) return new Answer(null, new Words("views.refused.row"));
-        return await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
+        var answer = await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
+        return answer.Made is { } made && HomePlace.ThreadOf(made) is { } thread ? new Answer(answer.Row, answer.Refusal) { Made = thread } : answer;   // root's words made a said: the window shows the thread it stands as
     }
 
     /// <summary>The words of a send to the assistant with the place the window shows set as their `place` (one the sender put there is replaced): she is told where root is

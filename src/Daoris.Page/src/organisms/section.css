@@ -1,9 +1,10 @@
 .section { display: flex; flex-direction: column; gap: var(--space-3); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.section-head > .label-count { flex: none; white-space: nowrap; }   /* the heading keeps its line; a filter box takes what is left at the line's end */
+.section-head .field { flex: 0 1 var(--size-field); width: auto; min-width: 0; margin-inline-start: auto; }
 .section-head .row-acts .button { min-height: var(--size-control-sm); }
 .section.folded .disclosed { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
 .section-values { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.section.beside .section-head .field { width: var(--size-field); }
 /* A section whose lead stands beside its members (the accounts, with the providers): one column of cards in a narrow pane; the members as one framed list from a pane's reading width (the lead after
    them, its rows as tiles); and from the width of both, the lead in a column of its own at their right, kept in view while the list scrolls. */
 .beside-grid { display: flex; flex-direction: column; gap: var(--space-3); }

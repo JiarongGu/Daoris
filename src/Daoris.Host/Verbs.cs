@@ -30,13 +30,8 @@ sealed class Verbs(Home home, Units units, Action pressed)
 
     /// <summary>One verb for one actor, the one the channel it came through was opened to: root's seat, or the anonymous pipe. An anonymous
     /// caller reads rows; every other verb is the seat's.</summary>
-    public async Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct)
-    {
-        if (verb != "rows" && !units.Work.Access.Holds(by, Acts.Operate))
-            throw new Refusal($"refused: no permission for {Acts.Operate}, so not {verb}: type it at the console that runs the host; a caller of the command line is anonymous and may read rows");
-        try
-        {
-            var text = (verb, args) switch
+    public Task<string> RunAsync(string verb, string[] args, Actor by, CancellationToken ct) => Guarded(verb, by, async () =>
+            (verb, args) switch
             {
                 ("rows", _) => await RowsText.OfAsync(units.Sources, args.FirstOrDefault(), ct),
                 ("repo", ["add", var name, var path]) => AddRepository(name, path),
@@ -45,7 +40,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("account", ["sign-in", var account]) => await SignInAsync(account, ct),
                 ("agent", ["update", .. var rest]) => await UpdateAgentsAsync(rest, ct),
                 ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
-                ("open", [var repo, var words]) => await OpenAsync(repo, words, by, ct),
+                ("open", [var repo, var words]) => $"session {(await OpenAsync(repo, words, by, ct)).Session.Value}",
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, by, ct),
                 ("say", [var line, var words]) => await Done(units.Lines.SayAsync(new SessionId(line), words, Level.Ordinary, by, ct), "said"),
                 ("stop", [var line, var why]) => await Done(units.Lines.StopAsync(new SessionId(line), why, by, ct), "stopped"),
@@ -59,9 +54,21 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("plugin", ["update", var id]) => Offered(id, units.Plugins.Update(id, by)),
                 ("plugin", ["accept", var id, var digest]) => Said(units.Plugins.Accept(id, digest, by)),
                 _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are {List}"),
-            };
+            });
+
+    /// <summary>`open` as Home's composer sends it, under the same guard as the console's: the said root's words are, which the window shows as the thread they made.</summary>
+    internal async Task<SaidId> OpenedAsync(string repo, string words, Actor by, CancellationToken ct) => (await Guarded("open", by, () => OpenAsync(repo, words, by, ct))).Said;
+
+    /// <summary>A verb run for its actor: only the seat's but `rows`, a unit's refusal said as the host's, and what changed told once it ran.</summary>
+    async Task<T> Guarded<T>(string verb, Actor by, Func<Task<T>> run)
+    {
+        if (verb != "rows" && !units.Work.Access.Holds(by, Acts.Operate))
+            throw new Refusal($"refused: no permission for {Acts.Operate}, so not {verb}: type it at the console that runs the host; a caller of the command line is anonymous and may read rows");
+        try
+        {
+            var result = await run();
             if (verb != "rows") pressed();
-            return text;
+            return result;
         }
         catch (Exception e) when (e is WorkRefusedException or AccessRefusedException) { throw new Refusal(e.Message); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or KeyNotFoundException or Daoris.Copies.CopyRefusedException) { throw new Refusal(e.Message); }
@@ -137,13 +144,13 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct) =>
         await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
 
-    /// <summary>Root's words at a registered repository: said, then one session there by Work's one path, its line started at once. No question is asked and no agent runs before the builder's.</summary>
-    async Task<string> OpenAsync(string repo, string words, Actor by, CancellationToken ct)
+    /// <summary>`open`: root's words at a registered repository, said, then one session there by Work's one path, its line started at once (no question is asked and no agent runs before the builder's). The window's composer reads the said back (the thread its words made); the console the session.</summary>
+    internal async Task<(SaidId Said, SessionId Session)> OpenAsync(string repo, string words, Actor by, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");
         var said = await units.Work.SayAsync(words, by, ct);
         var opened = await units.Work.PartAsync(PartAsk.OfWords(new RepoId(repo), said, words), by, ct);
-        return opened.Session is { } session ? $"session {session.Value}" : throw new Refusal($"not opened: {(opened.Answered is { } no ? $"{no.Outcome}: {no.Words}" : "denied by a rule")}");   // a caller that is not root may be refused or asked
+        return opened.Session is { } session ? (said, session) : throw new Refusal($"not opened: {(opened.Answered is { } no ? $"{no.Outcome}: {no.Words}" : "denied by a rule")}");   // a caller that is not root may be refused or asked
     }
 
     async Task<string> AnswerAsync(string question, string yesNo, string words, Actor by, CancellationToken ct)
