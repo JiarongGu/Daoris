@@ -45,7 +45,7 @@ public class ThreadTests
         var (needs, moves, over) = (Made(home, "thread/1"), Made(home, "thread/2"), Made(home, "thread/3"));
         Assert.Equal(("Entry", RowState.NeedsYou, "fold-open"), (needs.Shape.ToString(), needs.State, needs.Class));
         Assert.Equal((RowState.Working, "fold", RowState.Done), (moves.State, moves.Class, over.State));
-        Assert.Equal(("Fix the login redirect", Noon.AddMinutes(5), "atlas, inkwell"), (needs.Title.Authored, needs.Since, needs.Detail!.Authored));   // the words; the leading session's moment; the repositories
+        Assert.Equal(("Fix the login redirect", Noon.AddMinutes(4), "atlas, inkwell"), (needs.Title.Authored, needs.Since, needs.Detail!.Authored));   // the words; the moment of its oldest card that waits; the repositories
         Assert.Equal(Side(home)["side/waiting"], home.Regions.Single(r => r.Id == "region/main").Sections.Single(s => s.Id == "section/waiting").Members);
         Assert.Equal(("session/c", null), (home.Opens["thread/2"], home.Opens.GetValueOrDefault("line/c")));   // a thread with one session opens it
     }

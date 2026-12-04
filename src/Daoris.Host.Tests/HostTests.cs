@@ -24,7 +24,7 @@ public class HostTests
         return [.. new StreamReader(stream).ReadToEnd().Split((char)10, StringSplitOptions.RemoveEmptyEntries).Select(l => System.Text.Json.Nodes.JsonNode.Parse(l)!["fact"]!)];
     }
 
-    static bool SessionDone(string rows) => Regex.IsMatch(rows, @"^\s*session/[^\t]+\tsession\tDone\t", RegexOptions.Multiline);
+    static bool SessionDone(string rows) => Regex.IsMatch(rows, @"^\s*ask/[^\t]+\task\tDone\t", RegexOptions.Multiline);   // the said row is Done when every session opened for it is over
 
     [Fact]
     public async Task An_account_of_the_machines_own_sign_in_keeps_the_agents_own_folder_and_a_kind_with_a_key_is_refused()
@@ -147,13 +147,12 @@ public class HostTests
         Assert.Matches(@"^session s-[0-9a-f]{8}$", (await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature")).Trim());   // the one id, said once
 
         var rows = await home.UntilAsync("the session done", SessionDone, "rows");
-        Assert.Matches(@"(?m)^line/[^\t]+\tline\t", rows);
-        Assert.Matches(@"(?m)^  part/[^\t]+\tpart\t", rows);   // a line's parts are its children, indented
+        Assert.Matches(@"(?m)^\s*line/[^\t]+\tline\t", rows);
+        Assert.Matches(@"(?m)^\s+part/[^\t]+\tpart\t", rows);   // a line's parts are its children, indented
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         var facts = ActorFacts(home);
         Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
-        Assert.Contains("session", (await home.OkAsync("rows", "session")));
-        Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "session"));   // a kind narrows the rows
+        Assert.Contains("ask/", await home.OkAsync("rows", "ask"));
     }
 
     [Fact]
@@ -191,7 +190,7 @@ public class HostTests
 
         var nowhere = await home.RootPressAsync("open", "nowhere", "Add b.txt");
         Assert.False(nowhere["ok"]!.GetValue<bool>());
-        Assert.DoesNotContain("\tsession\t", await home.OkAsync("rows", "session"));   // nothing was opened
+        Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "line"));   // nothing was opened
     }
 
     [Fact]

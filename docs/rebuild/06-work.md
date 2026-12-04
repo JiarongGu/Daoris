@@ -69,7 +69,7 @@ public interface IWork
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct);        // the reply of its request; TimedOut at its deadline
     Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct);  // the asker needs it no more: its requests end, refused
-    IRowSource Rows { get; }                                                     // kinds `ask`, `session`, `question`, `holder`
+    IRowSource Rows { get; }                                                     // kinds `ask`, `question`, `holder`
 }
 ```
 
@@ -130,9 +130,8 @@ its inquiry as its own session and must be the one bound to the question.
   matcher (Claude's `allowedTools`, Codex's `.rules`) to spare asks is a later step. The builder's starting rules are of the same list,
   editable as any: the file tools on `{repo}/**`, a search only where it names its place there, its served tools, and no shell. A starting allow is an
   allow nobody chose, so ask mode starts from the files of the copy and grows by root’s answers; the policy's first write
-  writes them out. Root’s card for an ask a rule may name offers yes once, *Always…* (one menu
-  whose items stand under each scope: allowed, or reviewed by each role cast at its place) for the asking role in its
-  repository, its group (only where its place has one) or everywhere, and no; the patterns are the card's field, a line a
+  writes them out. Root’s card for an ask a rule may name offers *Once*, *From now on…* (one menu: this session, 1 hour, 1 day, then *Always…* under each scope: allowed, or reviewed by each role cast at its place), *No* and *Never…* (a menu of the scopes: a deny rule for every role there, and the ask answered no; strictest wins in the gate), for the asking role in its
+  repository, its group (only where its place has one) or everywhere; a card for `grant` or `configure` offers once and no alone; the patterns are the card's field, a line a
   part (five at most; more are refused with the reason, never cut short), prefilled with the narrow suggestion Claude Code's
   "don't ask again" makes (a tool of subcommands' words to its subcommand, and the script a `run` names, then `*`; any other
   command exactly as asked), which root may widen; a part that runs another command or moves the shell's directory (`cd`,
@@ -154,7 +153,7 @@ its inquiry as its own session and must be the one bound to the question.
   when none (a holder that failed leaves it vacant, nobody above is asked in its place), then the final exit.
 - Root answers through `AnswerAsync` as root’s actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
-- Rows: `ask` (what was said, since when, its sessions as children, how many of them ended), `session` (a session: working until it exits, Done when it landed or had nothing to land, Off when given up; its repository as its `Class`; nothing waits for a taker), `question` (Waiting
+- Rows: `ask` (what was said, since when, its sessions as the lines they run as (`line/<id>`) and the figures `done` and `total` of them; the window draws it as a thread), `question` (Waiting
   on its role's holder; NeedsYou while vacant, its deadline the vacancy's end and no act, and when root’s, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
   the tier it runs at; it goes with the answer). Words in
   `src/Daoris.Work/Words.json`.

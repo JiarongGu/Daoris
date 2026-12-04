@@ -87,17 +87,20 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task An_asks_lane_names_its_run_by_id_and_the_run_the_unit_published_stands_in_the_place()
+    public async Task A_thread_is_a_row_Views_makes_with_its_cards_and_sessions_as_the_units_published_them_and_it_draws_as_an_entry_where_a_waiting_band_draws_cards()
     {
-        Row Of(string id, string kind, Shape shape, string? subject = null, params string[] children) =>
-            new(id, kind, 1, Text.Written(id), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), children, shape, subject);
-        using var service = await Started(new Clock(Noon), Of("ask/a1", "ask", Shape.Line, null, "session/q1") , Of("session/q1", "session", Shape.Line) with { Class = "api" }, Of("landing-1", "landing", Shape.Landing, "q1", "landing-1/checks"), Of("landing-1/checks", "requirement", Shape.Requirement, "q1"), Line("line/z", RowState.Working, 1));
+        Row Said() => new("ask/a1", "ask", 1, Text.Written("Fix it"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), ["line/a"], Shape.Line, null, Figures: new Dictionary<string, long> { ["done"] = 0, ["total"] = 1 });
+        Row Card() => new("question/1", "question", 1, Text.Written("May I?"), null, RowState.NeedsYou, null, Noon.AddMinutes(2), null, [], new Evidence("said", Noon, null), [], Shape.Card, "a");
+        using var service = await Started(new Clock(Noon), Said(), Line("line/a", RowState.NeedsYou, 1), Card());
 
-        var rows = service.Compose("ask/a1", service.Since, 50);
+        var rows = service.Compose("home", service.Since, 50);
 
-        Assert.Equal(["landing-1"], rows["session-card/q1"].Children);
-        Assert.Equal(Shape.Landing, rows["landing-1"].Shape);
-        Assert.Contains("landing-1/checks", rows.Keys);
+        Assert.Equal(["thread/a1"], rows["section/waiting"].Children);
+        var thread = rows["thread/a1"];
+        Assert.Equal((Shape.Entry, "fold-open", "session/a"), (thread.Shape, thread.Class, thread.Opens));
+        Assert.Equal(["question/1", "line/a"], thread.Children);
+        Assert.Equal(Shape.Card, rows["question/1"].Shape);   // a card of the thread is drawn as the card it is
+        Assert.Equal(1, service.Compose("home", service.Since, 50)["thread/a1"].Version);   // a row nothing changed keeps its version
     }
 
     [Fact]
@@ -117,7 +120,7 @@ public class ViewServiceTests
         Assert.Equal((Shape.Card, "session/a"), (rows["line/a"].Shape, rows["line/a"].Opens));   // Home draws what waits on root as a decision card
         Assert.Equal(Shape.Line, rows["line/b"].Shape);
         Assert.Equal(Shape.Line, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
-        Assert.Equal(("home", "home", "asks"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject, service.Compose("asks", service.Since, 50)["place/asks"].Subject));   // a place says which activity it belongs to
+        Assert.Equal(("home", "home"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject));   // a place says which activity it belongs to
     }
 
     [Fact]

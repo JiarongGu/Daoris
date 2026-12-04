@@ -3,7 +3,6 @@ import "./icon.css";
 /// The in-house glyphs, on a 16-unit grid: the places, a few acts, and the seven state shapes. A `fill` glyph is a solid shape, any other a line.
 const glyphs = {
   home: { d: "M2.5 7.5 8 3l5.5 4.5V13H10V9.5H6V13H2.5z" },
-  asks: { d: "M3 3.5h10v7H7.5L4.5 13v-2.5H3z" },
   studio: { d: "M2.5 13V5.5L8 3l5.5 2.5V13M2.5 13h11M6.5 13V9h3v4" },
   gear: { d: "M6.4 2.5h3.2l.4 1.6 1.3.7 1.5-.6 1.6 2.8-1.2 1.1v1.8l1.2 1.1-1.6 2.8-1.5-.6-1.3.7-.4 1.6H6.4L6 13.9l-1.3-.7-1.5.6-1.6-2.8 1.2-1.1V8.1L1.6 7l1.6-2.8 1.5.6L6 4.1zM8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" },
   search: { d: "M7 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM10 10l3.5 3.5" },

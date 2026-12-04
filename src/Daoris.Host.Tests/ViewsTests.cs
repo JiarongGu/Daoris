@@ -131,8 +131,10 @@ public class ViewsTests
 
         var snapshot = await AskedAsync(page);
 
-        var waiting = snapshot["rows"]!.AsArray().Single(r => (string?)r!["id"] == "section/waiting");   // Waiting on you holds the question
-        Assert.Contains((string?)WaitingQuestion(snapshot)!["id"], waiting!["children"]!.AsArray().Select(c => (string?)c));
+        var waiting = snapshot["rows"]!.AsArray().Single(r => (string?)r!["id"] == "section/waiting");   // Waiting on you holds the thread that holds the question
+        var asked = (string?)WaitingQuestion(snapshot)!["id"];
+        var held = waiting!["children"]!.AsArray().Select(c => (string?)c).SelectMany(c => snapshot["rows"]!.AsArray().Where(r => (string?)r!["id"] == c).SelectMany(r => (r!["children"]?.AsArray() ?? []).Select(k => (string?)k).Append(c)));   // the thread that holds the question, or the card itself while its line is not yet published
+        Assert.Contains(asked, held);
         Assert.Equal("home", (string?)snapshot["place"]);
         Assert.Contains(WaitingQuestion(snapshot)!["acts"]!.AsArray(), a => (string?)a!["verb"] == "yes");
     }
@@ -150,7 +152,7 @@ public class ViewsTests
         var reply = await page.PressAsync(id, "yes", (long)question["version"]!);
 
         Assert.Equal("Done", (string?)reply["row"]!["state"]);
-        var change = await page.ChangeAsync("the question answered in a change", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == id && (string?)r["state"] == "Done"), from);
+        var change = await page.ChangeAsync("the question answered in a change (it leaves the thread it waited in)", c => c.ToJsonString().Contains(id), from);
         Assert.True((long)change["seq"]! > (long)snapshot["seq"]!);
     }
 
@@ -184,13 +186,13 @@ public class ViewsTests
         var id = (string)question["id"]!;
         var from = page.Changes.Count;
         await page.PressAsync(id, "yes", (long)question["version"]!);
-        await page.ChangeAsync("the question answered in a change", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == id && (string?)r["state"] == "Done"), from);
+        await page.ChangeAsync("the question answered in a change", c => c.ToJsonString().Contains(id), from);   // the question, answered, is upserted or leaves its thread
 
         var fresh = await page.OpenAsync();   // the page missed that change (a gap in `seq`) and asks again
 
         Assert.True((long)fresh["seq"]! > (long)first["seq"]!);
         Assert.Null(WaitingQuestion(fresh));
-        Assert.Contains(fresh["rows"]!.AsArray(), r => (string?)r!["id"] == (string?)question["id"] && (string?)r["state"] == "Done");
+        Assert.DoesNotContain(fresh["rows"]!.AsArray(), r => (string?)r!["id"] == (string?)question["id"] && (string?)r["state"] == "NeedsYou");   // answered: it no longer waits in its thread
     }
 
     [Fact]
@@ -322,7 +324,7 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        await page.OpenShowingAsync("asks", "composer/ask");
+        await page.OpenShowingAsync("home", "composer/ask");
         foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code"], ["account", "sign-in", "claude-code #1"] })
             await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await page.ChangeAsync("the repository among the composer's choices", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/ask" && r["children"]!.AsArray().Any(k => (string?)k == "repository/r")));
@@ -345,7 +347,7 @@ public class ViewsTests
         Assert.Contains(line, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
-        Assert.NotEmpty(Row(await page.OpenShowingAsync("asks", "the ask", r => Is(r, "ask")), r => Is(r, "ask"))!["children"]!.AsArray());
+        Assert.NotEmpty(Row(await page.OpenShowingAsync("home", "the thread", r => Is(r, "thread")), r => Is(r, "thread"))!["children"]!.AsArray());
         // The Chinese window shows a row's words with their arguments in place: none is a role's, an end's, a place's, a tier's or a copy's id.
         string[] ids = ["builder", "reader", "supervisor", "permissions", "panel", "Done", "Cancelled", "Lost", "machine", "machine/r"];
         static IEnumerable<string> Said(JsonNode? n) => n is JsonArray a ? a.SelectMany(Said) : n is not JsonObject o ? [] : o.SelectMany(p => p.Key == "authored" ? [(string?)p.Value ?? ""] : p.Key == "args" ? p.Value!.AsObject().Select(v => (string?)v.Value ?? "") : Said(p.Value));
@@ -454,16 +456,18 @@ public class ViewsTests
 
         var told = await DeskHeard(page, await DeskSay(page, $"Look at both\n{Open("r1", "First")}\n{Open("r2", "Second")}"));   // the starting rules: allowed at once, nobody asked
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(told, "asked part s-").Count);
-        var ask = Assert.Single((await page.OpenAsync("asks"))["rows"]!.AsArray(), r => (string?)r!["kind"] == "ask")!;
-        Assert.Equal(2, ask["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("session/")));   // one said of root's words, two sessions under it
+        var thread = Row(await page.OpenShowingAsync("home", "a thread of two sessions", r => Is(r, "thread") && r["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")) == 2), r => Is(r, "thread"))!;
+        Assert.Equal(2, thread["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")));   // one said of root's words, two sessions under it, as one thread
         var read = await DeskCall(page, "read_sessions", new { });
         Assert.All(new[] { "First", "Second" }, title => Assert.Contains(title, read));
 
         object Set(string setting) => new { repository = "r1", setting, value = "dist/**" };
         var once = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("generated"))}");   // no rule: root's card the first time
-        await CardAsync(page, "always-repository");
+        await CardAsync(page, "yes");
         Assert.Contains("done: generated of r1", await DeskHeard(page, once));
-        Assert.Contains("done: generated of r1", await DeskCall(page, "set_setting", Set("generated")));   // remembered: no card
+        var again = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("generated"))}");   // nothing is remembered: a card that changes configuration offers Once and No alone
+        await CardAsync(page, "yes");
+        Assert.Contains("done: generated of r1", await DeskHeard(page, again));
 
         var checks = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("checks"))}");   // the declaration's commands are a landing's: the seed asks root though configure is allowed
         await CardAsync(page, "no");

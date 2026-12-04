@@ -72,5 +72,6 @@
   "account.rename-cancel": "取消",
   "account.confirm-cancel": "取消",
   "providers.filter": "筛选提供商",
-  "accounts.filter": "筛选账号"
+  "accounts.filter": "筛选账号",
+  "board.filter": "筛选会话"
 }

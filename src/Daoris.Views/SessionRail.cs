@@ -25,7 +25,7 @@ static class SessionRail
     static DateTimeOffset At(Row row) => row.Since ?? DateTimeOffset.MinValue;
 
     /// <summary>What one line stands at for the rail's Progress and Changes cards: its landing (the latest) standing for its requirements in the landing's own order (the landing card's rows,
-    /// joined by Subject, never copied), the commits and files it changed and the checks line that counts the checks of the tree alone. The session's rail and an ask's, by repository, read it alike.</summary>
+    /// joined by Subject, never copied), the commits and files it changed and the checks line that counts the checks of the tree alone. The session's rail reads it.</summary>
     internal sealed record Standing(Row? Landing, IReadOnlyList<Row> Requirements, int Done, bool Copy, IReadOnlyList<Row> Files, long Added, long Removed, Row? Checks, List<string> Changes, bool Landed);
 
     /// <summary>What the Changes card says over its rows: the figures where a copy reports (a held one, or a landed line's once its copy is returned); a line that
@@ -50,23 +50,6 @@ static class SessionRail
         changes.AddRange(Ids(Class("fact", "landed")));
         return new(landing, requirements, requirements.Count(r => r.State == RowState.Done), copy, files, files.Sum(f => Figure(f, "added")), files.Sum(f => Figure(f, "removed")), checks, changes,
             Class("fact", "landed").Any());
-    }
-
-    /// <summary>The rail of an ask's page: the Progress and Changes cards, one pair for each repository (in its order), each figured from the sessions in that repository alone, plus the checks lines.</summary>
-    public static (Region Region, IReadOnlyList<Row> Extra) OfAsk(IEnumerable<IGrouping<string, string>> sessions, IReadOnlyCollection<Row> rows)
-    {
-        var sections = new List<Section>();
-        var extra = new List<Row>();
-        foreach (var repo in sessions.OrderBy(g => g.Key, StringComparer.Ordinal))
-        {
-            var stands = repo.Select(line => Stand(line, rows)).ToList();
-            var args = new Dictionary<string, string> { ["repo"] = repo.Key };
-            var requirements = stands.SelectMany(s => s.Requirements).ToList();
-            sections.Add(new Section($"rail/progress/{repo.Key}", "views.ask.rail.progress", Ids(requirements).ToList(), stands.Any(s => s.Landing is not null) ? Count("views.rail.progress", ("done", stands.Sum(s => s.Done)), ("total", requirements.Count)) : null, Draw: Shape.Requirement, Args: args));
-            sections.Add(new Section($"rail/changes/{repo.Key}", "views.ask.rail.changes", [.. stands.SelectMany(s => s.Changes)], ChangesSaid(stands), Draw: Shape.Fact, Args: args));
-            extra.AddRange(stands.Select(s => s.Checks).OfType<Row>());
-        }
-        return (new Region(Places.Beside, sections, [], "views.place.ask"), extra);
     }
 
     /// <summary>The rail region and the rows it makes itself (the checks line and the chip with its pieces).</summary>

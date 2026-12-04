@@ -50,7 +50,7 @@ public class PaletteTests
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words);
 
-        Assert.Equal(["command/place/home", "command/place/asks", "command/place/studio", "command/place/settings", "command/entry/question/1", "command/entry/line/b", "command/act/question/1/yes", "command/act/question/1/no", "command/setting/theme", "command/setting/language", "command/setting/risk", "command/setting/machine"], Ids(found));
+        Assert.Equal(["command/place/home", "command/place/studio", "command/place/settings", "command/entry/question/1", "command/entry/line/b", "command/act/question/1/yes", "command/act/question/1/no", "command/setting/theme", "command/setting/language", "command/setting/risk", "command/setting/machine"], Ids(found));
         Assert.All(found.Rows, r => Assert.Equal((Shape.Command, "command"), (r.Shape, r.Kind)));
         Assert.Equal("session/a", found.Rows.Single(r => r.Id == "command/entry/question/1").Opens);
         Assert.Equal("yes", found.Rows.Single(r => r.Id == "command/act/question/1/yes").Acts.Single().Verb);

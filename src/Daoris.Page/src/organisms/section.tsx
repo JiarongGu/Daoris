@@ -1,5 +1,6 @@
-import { Fragment, useState } from "react";
+import { useContext, useState } from "react";
 import { AccountFilter } from "../core/accounts.ts";
+import { BoardFilter } from "../core/board.ts";
 import { marked } from "../core/filter.ts";
 import { counted, show, ui } from "../core/translate.ts";
 import { usePress, useRow } from "../core/views.tsx";
@@ -15,11 +16,11 @@ import { RowView } from "./row-view.tsx";
 import "./section.css";
 
 /// One setting on its section's fold line: its label and the value it holds (the title of the option it picked, or the words it holds), as its unit states them.
-function Value({ id }: { id: string }) {
+function Value({ id, first }: { id: string; first: boolean }) {
   const row = useRow(id);
   const picked = useRow(row?.form?.pickLabel ? row.form.initial ?? "" : "");
-  if (!row) return null;
-  return <Text tone="faint">{show(row.title)}: {picked ? show(picked.title) : row.form?.initial ?? ""}</Text>;
+  if (row?.shape !== "Setting") return null;   // a fold line shows the values of settings; the rows of another shape (the earlier threads) have none
+  return <Text tone="faint">{first ? "" : " · "}{show(row.title)}: {picked ? show(picked.title) : row.form?.initial ?? ""}</Text>;
 }
 
 /// A section the core says draws its lead beside its members (its class holds `beside`): the members stand as one list, with a filter box over it where Views marked it, and the lead,
@@ -47,12 +48,13 @@ function Beside({ id }: { id: string }) {
 export function Section({ id }: { id: string }) {
   const row = useRow(id);
   const press = usePress();
+  const board = useContext(BoardFilter);
   if (!row) return null;
   const head = <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />;
   if (row.class === "fold" || row.class === "fold-open")
     return (
       <Box as="section" className="section folded" data={id}>
-        <Disclosure open={row.class === "fold-open"} summary={<><Icon name="chevron" />{head}<Box className="section-values">{row.children.map((child, at) => <Fragment key={child}>{at > 0 ? " · " : ""}<Value id={child} /></Fragment>)}</Box></>}>
+        <Disclosure open={row.class === "fold-open"} summary={<><Icon name="chevron" />{head}<Box className="section-values">{row.children.map((child, at) => <Value key={child} id={child} first={at === 0} />)}</Box></>}>
           {row.children.length > 0 ? <RowList parentId={id} /> : null}
         </Disclosure>
         {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
@@ -64,6 +66,7 @@ export function Section({ id }: { id: string }) {
       <Box className="section-head">
         {head}
         <RowActs row={row} press={press} primary={false} />
+        {marked(row, "filter") ? <Field label={ui("board.filter")} value={board.query} onChange={board.set} /> : null}
       </Box>
       {row.children.length > 0 ? <RowList parentId={id} /> : null}
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}

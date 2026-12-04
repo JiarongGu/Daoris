@@ -172,7 +172,7 @@ public sealed class ViewService : IDisposable
                         Take(member);
                         // A conversation opens its session, and the section that says how it is drawn here draws it so (a line that waits on root as a decision card).
                         if (rows.TryGetValue(member, out var taken))
-                            rows[member] = taken with { Shape = section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
+                            rows[member] = taken with { Shape = taken.Shape == Shape.Entry ? taken.Shape : section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
                     }
                     // The section states how many it holds as an argument of its title, so no page counts; one that holds none states no count and says so.
                     var count = section.Members.Count == 0 ? null : Counted(section.Members.Count);

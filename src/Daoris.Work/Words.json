@@ -35,7 +35,7 @@
   "work.act.session": { "en": "This session", "zh": "本会话内" },
   "work.act.for.60": { "en": "1 hour", "zh": "1 小时" },
   "work.act.for.1440": { "en": "1 day", "zh": "1 天" },
-  "work.act.always.while": { "en": "For a while", "zh": "一段时间" },
+  "work.act.always.while": { "en": "For a while", "zh": "限时" },
   "work.act.never": { "en": "Never…", "zh": "永不…" },
   "work.act.never.deny": { "en": "Refuse for every role", "zh": "对所有角色拒绝" },
   "work.act.always": { "en": "From now on…", "zh": "从现在起…" },

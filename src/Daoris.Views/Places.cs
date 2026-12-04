@@ -39,7 +39,7 @@ public static class Places
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Assistant = "region/assistant", Earlier = "side/earlier";
 
     /// <summary>The activities, in the activity bar's order.</summary>
-    public static readonly IReadOnlyList<string> Rail = ["home", "asks", "studio", "settings"];
+    public static readonly IReadOnlyList<string> Rail = ["home", "studio", "settings"];
 
     /// <summary>The Settings place is a list and a page: its domains, in the list's order, each a page of its own (the first is the place itself).</summary>
     public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "accounts", "risk", "machine", "roles"];
@@ -51,15 +51,13 @@ public static class Places
 
     static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place);
 
-    public static bool Exists(string place) => Rail.Contains(place) || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix, AskPage.Prefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
+    public static bool Exists(string place) => Rail.Contains(place) || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
     static DateTimeOffset At(Row row) => HomePlace.At(row);
 
     internal static IReadOnlyList<string> Ids(IEnumerable<Row> rows) => [.. rows.Select(r => r.Id)];
 
     static IEnumerable<Row> OfKind(IEnumerable<Row> rows, string kind) => rows.Where(r => r.Kind == kind);
-
-    internal static IEnumerable<Row> Newest(IEnumerable<Row> rows) => rows.OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal);
 
     /// <summary>The account cards as the unit ranks them (`rank`: signed in, then not, then switched off), each newest first by its `at` (its last sign-in, else when it was added).</summary>
     static IEnumerable<Row> Cards(IEnumerable<Row> rows) =>
@@ -125,7 +123,7 @@ public static class Places
         [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
 
     /// <summary>How long a list is before it has a filter box, which the page draws where a row is marked `filter` and counts nothing: the accounts from this many, the providers above this many.</summary>
-    public const int AccountsFilterFrom = 4, ProvidersFilterAbove = 6;
+    public const int AccountsFilterFrom = 4, ThreadsFilterFrom = 4, ProvidersFilterAbove = 6;
 
     /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
     /// folds by the effect each holds (root's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
@@ -163,19 +161,13 @@ public static class Places
         var chosen = HomePlace.Select(rows, seen);
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
             new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }, AssistantOf(rows, chosen.Steps ?? [])],
-                chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [], Oldest = chosen.OldestOpens };
+                chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = [.. extra ?? [], .. side is null ? chosen.Made ?? [] : []], Oldest = chosen.OldestOpens };
         var accounts = Cards(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
         if (DomainOf(place) is { } domain)
         {
             var (settingsSide, settingsMain) = SettingsPlace(domain, rows);
             return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings");
-        }
-        if (place.StartsWith(AskPage.Prefix, StringComparison.Ordinal))   // one ask: its words, requirements, a session for each repository, what waits on what, and the rail by repository
-        {
-            var (askSide, askOpens) = AskPage.Side(rows);
-            var page = AskPage.Of(place, rows);
-            return Place(place, "views.place.ask", page.Main, [], side: askSide, rail: page.Rail, extra: page.Extra, opens: askOpens, belongs: "asks");
         }
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
         {
@@ -200,17 +192,16 @@ public static class Places
         switch (place)
         {
             case "home":
+                var boardLength = chosen.Waiting.Count + chosen.Moving.Count + chosen.Finished.Count + chosen.Earlier.Count;
                 return Place("home", "views.place.home",
                 [
-                    .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started))] : Array.Empty<Section>(),
-                    // What waits on root (a Get started step that does among it, as the strip counts) is drawn as decision cards, what moves and what finished as lines.
-                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Owing, Shape.Card, waits: true),
+                    .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started), State: started.Any(s => s.State == RowState.NeedsYou) ? RowState.NeedsYou : RowState.Idle)] : Array.Empty<Section>(),   // a step is not a card: the section waits on root, and Needs you holds the threads and cards alone
+                    // The threads (and what stands on the board as itself) by where each stands; a thread that needs root arrives open with its cards inside. The filter box stands over the first band from four threads on.
+                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, Shape.Card, waits: true) with { Class = boardLength >= ThreadsFilterFrom ? "filter" : null },
                     Of(HomePlace.Moving, "views.home.moving", chosen.Moving),
                     Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
+                    .. chosen.Earlier.Count > 0 ? [Of("section/earlier", "views.side.earlier", chosen.Earlier) with { Class = "fold" }] : Array.Empty<Section>(),
                 ], Own("composer/ask"), "greeting");
-            case "asks":
-                var (asksSide, asksOpens) = AskPage.Side(rows);
-                return Place("asks", "views.place.asks", [new Section("section/asks", "views.asks.list", Ids(Newest(OfKind(rows, "ask"))))], Own("composer/ask"), side: asksSide, opens: asksOpens);
             case "studio":
                 return Place("studio", "views.place.studio",
                 [

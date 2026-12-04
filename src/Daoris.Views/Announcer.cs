@@ -45,12 +45,12 @@ sealed class Announcer(Lexicon words)
     /// <summary>The waits not yet shown, the notices that are new, and the taskbar's count when it moved.</summary>
     public (Announced Said, IReadOnlyList<Notice> Notices, (int Waiting, string Words)? Count) Step(HomePlace.Chosen chosen, DateTimeOffset seen, string lang)
     {
-        var standing = chosen.Waiting.Select(r => r.Id).ToHashSet();
+        var standing = chosen.Waits.Select(r => r.Id).ToHashSet();
         told.IntersectWith(standing);   // one that ended is forgotten, so it is new when it waits again
         shown.IntersectWith(standing);
         var unshown = new List<Wait>();
         var notices = new List<Notice>();
-        foreach (var row in chosen.Waiting)
+        foreach (var row in chosen.Waits)
         {
             var opens = chosen.Opens.GetValueOrDefault(row.Id) ?? "home";
             var sentence = Sentence(row.Title, lang);

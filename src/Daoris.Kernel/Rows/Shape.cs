@@ -7,7 +7,7 @@ namespace Daoris.Kernel.Rows;
 /// a region of it or a section: structure that holds other rows and judges nothing. Digest is what happened since root left (its lines jump to their rows), Well a text
 /// drawn as written in mono that scrolls inside its own box (an agent's last lines, a file's text, under its detail where it has one), and Agent one actor at work (its
 /// state, account, tier and age) in the rail. Item is a line of a list that has no state of its own to mark (a plan's change, what stops it): its words, its detail and its acts, the first of them the one the line is for.
-/// Session is a session's row in an ask: its state, wait and the session it opens, with its landing under it.
+/// Entry is a one-line row that opens in place (a thread of Home, a rule, an audit line): closed it draws its state mark, title, detail, its children of class `glance` and its state's word with what it waits on and until when; opened (class `fold-open`, else `fold`), its other children and its acts.
 /// Fact is one thing a source states about what it describes, a label and its value on one line with no state mark (the repository a line runs in, a file and its counts).
 /// Providers is the list of what an account can be added of, its children one row each (a name, what it is, its state, its acts), which a window filters once it is long.</summary>
-public enum Shape { Line, Card, SaidTo, SaidAgent, Fold, Rule, Landing, Requirement, Form, Command, Status, Setting, Phase, Region, Activity, Account, Digest, Well, Agent, Item, Fact, Session, Providers }
+public enum Shape { Line, Card, SaidTo, SaidAgent, Fold, Rule, Landing, Requirement, Form, Command, Status, Setting, Phase, Region, Activity, Account, Digest, Well, Agent, Item, Fact, Entry, Providers }

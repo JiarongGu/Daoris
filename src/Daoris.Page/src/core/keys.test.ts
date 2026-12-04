@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { binding, bindingsFor, comboOf, composing } from "./keys.ts";
 
 const press = (key: string, extra: Record<string, unknown> = {}) => ({ key, code: "", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, isComposing: false, ...extra });
-const table = bindingsFor(["home", "asks", "studio"]);
+const table = bindingsFor(["home", "studio", "settings"]);
 
 test("Ctrl+K is the palette, Ctrl and a digit is that place of the shell's list, and an extra modifier is neither", () => {
   assert.equal(binding(press("k", { ctrlKey: true }), table)?.id, "palette");
@@ -13,7 +13,7 @@ test("Ctrl+K is the palette, Ctrl and a digit is that place of the shell's list,
   assert.equal(binding(press("b", { ctrlKey: true }), table)?.id, "side");   // the strip's sidebar toggle
   assert.equal(binding(press("b", { ctrlKey: true, altKey: true }), table)?.id, "rail");   // the strip's rail toggle: the one key that wears Alt, from the one table
   assert.equal(binding(press("k", { ctrlKey: true, altKey: true }), table), null);
-  assert.deepEqual(binding(press("2", { ctrlKey: true }), table), { id: "command/place/asks", combo: "Ctrl+2", go: "asks" });
+  assert.deepEqual(binding(press("2", { ctrlKey: true }), table), { id: "command/place/studio", combo: "Ctrl+2", go: "studio" });
   assert.equal(binding(press("k", { ctrlKey: true, shiftKey: true }), table), null);
   assert.equal(binding(press("k"), table), null);
   assert.equal(comboOf(bindingsFor(["studio", "home"]), "command/place/home"), "Ctrl+2");   // a place's key is its position in the list, not a name

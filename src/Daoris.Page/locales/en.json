@@ -72,5 +72,6 @@
   "account.rename-cancel": "Cancel",
   "account.confirm-cancel": "Cancel",
   "providers.filter": "Filter providers",
-  "accounts.filter": "Filter accounts"
+  "accounts.filter": "Filter accounts",
+  "board.filter": "Filter sessions"
 }
