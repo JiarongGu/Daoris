@@ -55,6 +55,6 @@ public class StoryRowsTests
         Assert.Equal([Shape.Rule, Shape.SaidTo, Shape.SaidAgent, Shape.SaidAgent, Shape.Rule], rows.Select(r => r.Shape));
         Assert.Equal(("abc1234", "abc1234def5678abc1234def5678abc1234def56"), (rows[^1].Title.Words!.Args!["commit"], rows[^1].Detail!.Authored));   // a rule says the short commit, its evidence the whole
         var turn = rows.Single(r => r.Shape == Shape.SaidAgent && r.Evidence.Tier is not null);   // what anyone but root said is an agent's entry, never a full row card
-        Assert.Equal(("claude-code", "sonnet-4"), (turn.Detail!.Authored, turn.Evidence.Tier));
+        Assert.Equal(("claude-code", "sonnet-4"), (turn.Detail!.Words!.Args!["agent"], turn.Evidence.Tier));
     }
 }

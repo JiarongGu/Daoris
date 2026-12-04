@@ -41,7 +41,7 @@ internal static class StoryRows
                 yield return new Row(told, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [], Shape.SaidAgent);
                 continue;
             }
-            if (turn is not null && agents.TryGetValue(turn.Part, out var agent)) detail = Text.Written(agent);
+            if (turn is not null && agents.TryGetValue(turn.Part, out var agent)) detail = Text.Of(LinesWords.PartName, new Dictionary<string, string> { ["agent"] = agent, ["part"] = turn.Part.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             var number = i.ToString("D6", CultureInfo.InvariantCulture);
             var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null);
             if (turn is not null && i != newest)

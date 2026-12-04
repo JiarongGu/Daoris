@@ -260,7 +260,7 @@ public class SessionActsTests
         Assert.Equal("first", entries[1].Title.Authored);
         var inside = rows.Single(r => r.Id == entries[1].Children.Single());
         Assert.Equal(("first\nand more", Shape.SaidAgent), (inside.Title.Authored, inside.Shape));
-        Assert.Equal((null, "lines.said.agent"), (inside.Detail!.Authored, inside.Detail.Words?.Key));   // who said it is the agent's name in words, never its id
+        Assert.Equal((null, "lines.part.name"), (inside.Detail!.Authored, inside.Detail.Words?.Key));   // who said it is the agent's name in words, never its id
         Assert.Equal(Shape.SaidAgent, entries[3].Shape);   // the newest turn is what root reads
         Assert.All(entries.Where(r => r.Class is "failure" or "effect" or "told" or "part"), r => Assert.NotEqual(Shape.Fold, r.Shape));
     }
