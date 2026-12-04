@@ -52,6 +52,9 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey))];
 
+    /// <summary>Whether the agent's program is here: a kind that ships as a package has its install in the toolchain, any other has nothing to install. A sign-in installs a missing one first.</summary>
+    public bool Installed(AgentId id) => accounts.Adapters.FirstOrDefault(a => a.Id == id) is not { Package: not null } || o.Toolchain?.Program(id) is not null;
+
     public void Dispose() => life.Cancel();
 
     /// <summary>The scheduler's ticket for a session (the machine's room only: an account's limit is its caller's, a line's placement or a reader's refusal), never awaited here. What the

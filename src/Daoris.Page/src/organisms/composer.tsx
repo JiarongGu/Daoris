@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Act } from "../gen/contract.ts";
 import { composing } from "../core/keys.ts";
+import { startingWords } from "../core/forms.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useFolderPicker } from "../core/dialogs.ts";
 import { toast } from "../core/toasts.ts";
@@ -35,9 +36,10 @@ export function Composer({ id, keep }: { id: string; keep?: string }) {
   });
   const [refusal, setRefusal] = useState("");
   const form = row?.form;
+  const picked = useRow(form?.pick ? values[form.pick] ?? "" : "");   // the choice the owner picked, whose title may start the field
   if (!row || !form) return null;
   const set = (key: string, value: string) => setValues((was) => ({ ...was, [key]: value }));
-  const words = values[form.field] ?? (form.confidential ? "" : form.initial ?? "");
+  const words = form.confidential ? values[form.field] ?? "" : startingWords(form, values[form.field], picked ? show(picked.title) : undefined);
   // The one press of every act of this form, the send and the others alike: a refusal is the one note. An act that takes the owner's words (the send, the urgent send, an account's second home) carries them and, accepted, clears them with the old refusal; any other act of the row (finish, stop) carries none and leaves them.
   const submit = async (act: Act) => {
     const takes = act.needs || act === form.send || act === form.urgent;
@@ -54,24 +56,40 @@ export function Composer({ id, keep }: { id: string; keep?: string }) {
     void submit(form.send);
   };
   const folder = form.folder;
+  // A form that gathers a few words (an account's name, a repository's) is steps in order, each with its visible label and a box to type in; the chat box (more than one line) keeps its words bare inside its one edge.
+  const steps = form.lines === 1 && !form.titled && !form.confidential;
+  const star = form.required ? " *" : "";
+  const field = form.lines > 0 ? <Field bare={!steps} confidential={form.confidential} label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} invalid={steps && !!form.required && refusal !== "" && words.trim() === ""} /> : null;
+  const pick = form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={values[form.pick]} onPick={(v) => set(form.pick!, v)} /> : null;
+  const choose = folder && folders.can ? (
+    <>
+      <Button size="sm" onClick={async () => { const chosen = await folders.pick(); if (chosen) set(folder, chosen); }}>{ui("composer.choose-folder")}</Button>
+      {values[folder] ? <Text tone="faint">{values[folder]}</Text> : null}
+    </>
+  ) : null;
+  const send = (
+    <Box className="composer-send">
+      {row.acts.map((act) => <ActButton key={act.verb} act={act} primary={false} press={() => submit(act)} />)}
+      {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => submit(form.urgent!)} /> : null}
+      <ActButton act={form.send} primary press={() => submit(form.send)} />
+    </Box>
+  );
   return (
-    <Box as="section" className="composer" label={show(row.title)}>
-      {form.titled ? <Text>{show(row.title)}</Text> : null}
-      {form.lines > 0 ? <Field bare confidential={form.confidential} label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} /> : null}
-      <Box className="composer-row">
-        {form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={values[form.pick]} onPick={(v) => set(form.pick!, v)} /> : null}
-        {folder && folders.can ? (
-          <>
-            <Button size="sm" onClick={async () => { const chosen = await folders.pick(); if (chosen) set(folder, chosen); }}>{ui("composer.choose-folder")}</Button>
-            {values[folder] ? <Text tone="faint">{values[folder]}</Text> : null}
-          </>
-        ) : null}
-        <Box className="composer-send">
-          {row.acts.map((act) => <ActButton key={act.verb} act={act} primary={false} press={() => submit(act)} />)}
-          {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => submit(form.urgent!)} /> : null}
-          <ActButton act={form.send} primary press={() => submit(form.send)} />
-        </Box>
-      </Box>
+    <Box as="section" className={`composer${steps ? " steps" : ""}`} label={show(row.title)}>
+      {form.titled || steps ? <Text>{show(row.title)}</Text> : null}
+      {steps ? (
+        <>
+          {pick ? <><Text tone="faint">{say(form.pickLabel!)}{star}</Text>{pick}</> : null}
+          {field ? <><Text tone="faint">{say(form.fieldLabel)}{star}</Text>{field}</> : null}
+          {choose ? <Box className="composer-row">{choose}</Box> : null}
+          <Box className="composer-row">{send}</Box>
+        </>
+      ) : (
+        <>
+          {field}
+          <Box className="composer-row">{pick}{choose}{send}</Box>
+        </>
+      )}
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
       <Note tone="fail">{refusal}</Note>
     </Box>

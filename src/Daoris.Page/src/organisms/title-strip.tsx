@@ -56,6 +56,7 @@ export function TitleStrip() {
         <Box className="title-strip-mark" data-strip=""><Mark /></Box>
         <Button size="sm-square" variant="ghost" onClick={goBack} disabled={!reach.back} title={ui("strip.back")} aria-label={ui("strip.back")}><Icon name="back" /></Button>
         <Button size="sm-square" variant="ghost" onClick={goForward} disabled={!reach.forward} title={ui("strip.forward")} aria-label={ui("strip.forward")}><Icon name="chevron" /></Button>
+        <Toggle id="strip/side" glyph="side" shown={useSideOpen()} combo={comboOf(table, "side")} onPress={toggleSide} />
       </Box>
       <Box className="title-strip-centre" data-strip="">
         <Button variant="search" onClick={() => open({ kind: "palette", side: false })} title={palette} aria-label={palette}>
@@ -64,7 +65,6 @@ export function TitleStrip() {
       </Box>
       <Box className="title-strip-end" data-strip="">
         <Waits />
-        <Toggle id="strip/side" glyph="side" shown={useSideOpen()} combo={comboOf(table, "side")} onPress={toggleSide} />
         <Toggle id="strip/rail" glyph="rail" shown={useRailOpen()} combo={comboOf(table, "rail")} onPress={toggleRail} />
         {caption.hosted ? <Box className="title-strip-room" reference={caption.room} aria-hidden="true"><Box /><Box /><Box /></Box> : null}
       </Box>

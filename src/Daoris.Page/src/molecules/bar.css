@@ -3,4 +3,4 @@
 .bar-title .heading { font-size: var(--text-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-title .text { font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar .parts { flex: none; max-width: 40%; }
-@media (max-width: 64rem) { .bar .parts { display: none; } }
+@media not all and (min-width: 64rem) { .bar .parts { display: none; } }
