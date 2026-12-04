@@ -80,7 +80,7 @@ public class AccountLifeTests : IDisposable
     [InlineData("login-hold", AccountWords.StoppedTimeout)]     // the owner never finished, or the adapter never said: once "could not be asked", ten minutes later
     public async Task Each_way_a_device_code_sign_in_can_stop_without_the_agent_saying_so_says_why_on_the_card(string how, string words)
     {
-        using var short_ = new Harness(with: o => o with { SignInTimeout = TimeSpan.FromMilliseconds(400) });
+        using var short_ = new Harness(with: o => o with { SignInTimeout = how == "login-hold" ? TimeSpan.FromMilliseconds(400) : TimeSpan.FromMinutes(5) });   // short only where the timeout is what is looked at: on a loaded machine a start can take longer
         var home = short_.Home("a");
         Directory.CreateDirectory(home);
         var methods = how == "none" ? [new JsonObject { ["id"] = "console-login", ["name"] = "Console" }] : new[] { DeviceCode };
