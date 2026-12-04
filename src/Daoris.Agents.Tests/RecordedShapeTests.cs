@@ -45,7 +45,8 @@ public class RecordedShapeTests : IDisposable
         var account = h.Accounts.Add(TestAgents.StubReplay, h.Home("a"));
 
         Replay(h.Home("a"), SignedState(r, "signedOut"));
-        Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        if (r.FirstOwnerMethod() is null) Assert.Equal(SignInWhy.NoMethod, (await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(account, CancellationToken.None))).Why);   // the agent offers no login: said, not a bare refusal
+        else Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
         var authenticated = Path.Combine(h.Home("a"), "authenticated");   // signed out, it authenticates with the first method that is not an API key (Claude offers none: its own login)
         Assert.Equal(r.FirstOwnerMethod(), File.Exists(authenticated) ? File.ReadAllText(authenticated) : null);

@@ -73,11 +73,13 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         if (Launch() is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
         phase?.Invoke(SignInPhase.Starting);
         this.asked = asked;
+        var authenticating = false;
         try
         {
             var init = await Request("initialize", SignInHello(), ct);
             if (await SignedIn(init, ct)) return true;
-            if (AcpShapes.OwnerMethod(init) is not { } method) return false;
+            if (AcpShapes.OwnerMethod(init) is not { } method) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoMethod);
+            authenticating = true;
             phase?.Invoke(SignInPhase.Browser);
             if (method.Command is { } login)
             {
@@ -86,26 +88,40 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
                 await RunLoginAsync(login, ct);
                 await ReapAsync();
                 if (Launch() is not null) return null;
+                authenticating = false;
                 phase?.Invoke(SignInPhase.Checking);
                 return await SignedIn(await Request("initialize", SignInHello(), ct), ct);
             }
-            try { await Request("authenticate", new JsonObject { ["methodId"] = method.Id }, ct); }
-            catch (PeerError e) when (e.Code == AuthRequired) { return false; }   // any other failure of the login leaves it unknown
+            var login2 = Request("authenticate", new JsonObject { ["methodId"] = method.Id }, ct);
+            _ = login2.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);   // read where the process is reaped under it
+            try
+            {
+                if (await Task.WhenAny(login2, unreadable.Task) == unreadable.Task) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoAddress);   // asked to show what cannot be shown: nobody could finish it
+                await login2;
+            }
+            catch (PeerError e) when (e.Code == AuthRequired) { return false; }
+            authenticating = false;
             phase?.Invoke(SignInPhase.Checking);
             return await SignedIn(init, ct);
         }
-        catch (Exception e) when (e is PeerError or IOException) { return null; }
+        catch (Exception e) when (e is PeerError or IOException)
+        {
+            // Before the login runs the agent could not be asked (unknown); once it runs, why it stopped is said: the login failed in its own words, or the agent ended.
+            if (!authenticating) return null;
+            throw new SignInStopped(s.Adapter.Id, e is PeerError { FromExit: false } ? SignInWhy.LoginFailed : SignInWhy.Ended, s.Clean(e.Message));
+        }
         finally { await ReapAsync(); }
     }
 
     Action<SignInAsk>? asked;
+    readonly TaskCompletionSource unreadable = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // The login program run as the agent is (its account's home and nothing else of the host's); the first https address it writes, on either stream, is the owner's to open.
     async Task RunLoginAsync(Command login, CancellationToken ct)
     {
         HeldProcess held;
         try { held = s.Held.Start(s.Spec() with { Program = login.Program, Arguments = login.Arguments }, s.Owner); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { throw new IOException("the login program could not start", e); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { throw new SignInStopped(s.Adapter.Id, SignInWhy.LoginFailed, "the login program could not start"); }
         await using var disposing = held;
         var given = 0;
         async Task Read(IAsyncEnumerable<string> lines)
@@ -129,9 +145,10 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
     // The device-code login of an agent that can ask its client to show an address: it says the address and the code to enter there, and waits for the login to finish.
     void Offered(JsonObject? p)
     {
-        if (Str(p?["mode"]) != "url" || Str(p?["url"]) is not { } url || !url.StartsWith("https://", StringComparison.Ordinal)) return;
-        var code = Str(p?["message"]) is { } message && CodeAfter().Match(message) is { Success: true } found ? found.Groups[1].Value : null;
-        asked?.Invoke(new SignInAsk(s.Clean(url), code));
+        if (Str(p?["mode"]) != "url" || Str(p?["url"]) is not { } url || !url.StartsWith("https://", StringComparison.Ordinal)) { unreadable.TrySetResult(); return; }
+        var message = Str(p?["message"]);
+        var code = message is not null && CodeAfter().Match(message) is { Success: true } found ? found.Groups[1].Value : null;
+        asked?.Invoke(new SignInAsk(s.Clean(url), code, code is null && !string.IsNullOrWhiteSpace(message) ? s.Clean(message) : null));   // a message that names no code is shown whole, so the owner is never left with an address alone
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"code:\s*(\S+)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]

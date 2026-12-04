@@ -69,5 +69,6 @@
   "account.rename-save": "保存",
   "account.rename-clear": "使用登录名",
   "account.rename-cancel": "取消",
+  "account.confirm-cancel": "取消",
   "providers.filter": "筛选提供商"
 }

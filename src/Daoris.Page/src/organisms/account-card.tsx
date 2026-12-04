@@ -50,14 +50,28 @@ function Rename({ row, act, press, name, done }: { row: Row; act: Act; press: Pr
   );
 }
 
+/// An act the unit marks as one to confirm and words (the *remove* act): its sentence says what is deleted, and only the act's own button, pressed again, does it.
+function Confirm({ row, act, press, done, tell }: { row: Row; act: Act; press: Press; done: () => void; tell: (words: string) => void }) {
+  return (
+    <Box className="account-confirm" role="alert">
+      <Note tone="fail">{say(act.tip!)}</Note>
+      <Box className="row-acts">
+        <Button size="sm" variant="primary" onClick={() => void sendAct(row, press, act.verb, undefined, tell).then((reply) => { if (!reply) done(); })}>{say(act.label)}</Button>
+        <Button size="sm" onClick={done}>{ui("account.confirm-cancel")}</Button>
+      </Box>
+    </Box>
+  );
+}
+
 /// An account as its unit states it: its name (the owner's, else who it is signed in as, else its provider's), where it stands (ready, limited until a time, signed out,
-/// switched off, not installed with what installing does) with what it waits on, the steps of a sign-in while one runs (an install among them, which *Cancel install*
-/// stops) or the one that failed, how it is known, and the acts it offers (sign in, switch off or on, rename). A signed-out account waits on the owner and is never
+/// switched off, not installed with where to install it) with what it waits on, the steps of a sign-in while one runs
+/// or the one that failed, how it is known, and the acts it offers (sign in or sign in again, switch off or on, remove after its own confirm, rename). A signed-out account waits on the owner and is never
 /// drawn as a fault. Drawn again in place as its steps change.
 export function AccountCard({ row, press }: { row: Row; press: Press }) {
   const { name, label } = useName(row);
   const [renaming, setRenaming] = useState<Act | null>(null);   // the act that takes the owner's words (the unit's rename), drawn as a box here
   const [said, tell] = useState("");
+  const [asking, setAsking] = useState<Act | null>(null);   // the act to confirm (the unit's remove), whose sentence stands under the acts until it is pressed again
   return (
     <Card as="section" className="account-card" label={name} state={row.state} data={row.id}>
       <Box as="header" className="account-head">
@@ -71,9 +85,12 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
       <Box className="row-acts">
         {row.acts.map((act) => act.needs
           ? <Button key={act.verb} size="sm" onClick={() => setRenaming(act)}>{say(act.label)}</Button>
+          : act.confirm && act.tip
+          ? <Button key={act.verb} size="sm" onClick={() => setAsking(act)}>{say(act.label)}</Button>
           : <ActButton key={act.verb} act={act} primary={false} press={async () => { await sendAct(row, press, act.verb, undefined, tell); }} />)}
       </Box>
       <Note tone="fail">{said}</Note>
+      {asking ? <Confirm row={row} act={asking} press={press} done={() => setAsking(null)} tell={tell} /> : null}
       {renaming ? <Rename row={row} act={renaming} press={press} name={label} done={() => setRenaming(null)} /> : null}
     </Card>
   );

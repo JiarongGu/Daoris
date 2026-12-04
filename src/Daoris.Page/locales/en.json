@@ -69,5 +69,6 @@
   "account.rename-save": "Save",
   "account.rename-clear": "Use the sign-in name",
   "account.rename-cancel": "Cancel",
+  "account.confirm-cancel": "Cancel",
   "providers.filter": "Filter providers"
 }

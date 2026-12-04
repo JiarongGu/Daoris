@@ -25,7 +25,9 @@ public class AdapterJobsTests : IDisposable
     public void Dispose() => dir.Dispose();
 
     AdapterJobs Jobs(IToolInstaller? installer = null, Action<string>? log = null) =>
-        new(new ToolchainUpdater(toolchain, installer ?? new FolderRegistry(dir.Sub("registry")), held, clock, TimeSpan.FromSeconds(30)), toolchain, clock, log);
+        new(new ToolchainUpdater(toolchain, installer ?? new FolderRegistry(dir.Sub("registry")), held, clock, TimeSpan.FromSeconds(30)), toolchain, clock, log ?? (line => said.Add(line)));
+
+    readonly List<string> said = [];
 
     [Fact]
     public async Task An_install_runs_the_toolchain_update_of_that_kind_alone_shows_itself_while_it_runs_and_leaves_its_version()
@@ -40,6 +42,7 @@ public class AdapterJobsTests : IDisposable
         var running = jobs.Start(Claude, update: false);
         Assert.Equal((false, clock.Now), (jobs.Of(Claude)!.Update, jobs.Of(Claude)!.Began));   // said at once, before the install ends
         await running.WaitAsync(Harness.Guard);
+        Assert.True(jobs.VersionOf(Claude) is not null, string.Join("; ", said));
 
         Assert.Equal(("1.0.0", null, null), (jobs.VersionOf(Claude), jobs.Of(Claude), jobs.VersionOf(Codex)));   // the other kind is untouched
         Assert.True(changes >= 2);   // at its start and at its end
@@ -101,6 +104,6 @@ public class AdapterJobsTests : IDisposable
         Assert.Same(first, second);
         await first.WaitAsync(Harness.Guard);
         Assert.Equal(("1.0.0", null), (jobs.VersionOf(Claude), jobs.Of(Claude)));
-        Assert.Throws<ArgumentException>(() => jobs.Start(AgentId.OpenAiCompatible, update: false));   // a kind that ships as no package has nothing to install
+        Assert.Throws<ArgumentException>(() => { _ = jobs.Start(AgentId.OpenAiCompatible, update: false); });   // a kind that ships as no package has nothing to install
     }
 }

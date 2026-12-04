@@ -132,9 +132,9 @@ public class UsageAndSignInTests : IDisposable
         Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
 
-        File.WriteAllText(Path.Combine(h.Home("a"), "login-crashed"), "");   // any other failure of the login is unknown, not a refusal
+        File.WriteAllText(Path.Combine(h.Home("a"), "login-crashed"), "");   // any other failure of the login is a stopped sign-in that says so, not a refusal
         File.Delete(Path.Combine(h.Home("a"), "login-refused"));
-        Assert.Null(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Equal(SignInWhy.LoginFailed, (await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(account, CancellationToken.None))).Why);
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
         File.Delete(Path.Combine(h.Home("a"), "login-crashed"));
         seen.Clear();

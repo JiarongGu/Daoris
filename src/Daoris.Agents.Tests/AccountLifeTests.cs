@@ -69,7 +69,7 @@ public class AccountLifeTests : IDisposable
         },
     };
 
-    static readonly JsonObject DeviceCode = new() { ["id"] = "chat-gpt-device-code", ["name"] = "ChatGPT (device code)" };
+    static JsonObject DeviceCode => new() { ["id"] = "chat-gpt-device-code", ["name"] = "ChatGPT (device code)" };
 
     // What Codex's device-code sign-in can come to without a word of its own, each now said on the card (read in AcpDoor: the method list, the elicitation, the login, the wait, the process).
     [Theory]

@@ -26,11 +26,7 @@ public sealed record AgentFleetOptions
     /// <summary>How far apart starts on one account go while its sign-in is near expiry and could not be renewed first.</summary>
     public TimeSpan RefreshStagger { get; init; } = TimeSpan.FromSeconds(10);
     public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
-    /// <summary>Installs a kind's adapter where none is installed (the host's toolchain update; a test's stand-in); null: nothing installs, and a sign-in of such a kind says so.</summary>
-    public Func<AgentId, CancellationToken, Task>? Install { get; init; }
-    /// <summary>How long that install may take.</summary>
-    public TimeSpan InstallTimeout { get; init; } = TimeSpan.FromMinutes(10);
-    /// <summary>Where the fleet says what an install did and why a sign-in could not start its agent: the host's log.</summary>
+    /// <summary>Where the fleet says why a sign-in could not start its agent: the host's log.</summary>
     public Action<string> Log { get; init; } = _ => { };
 }
 
@@ -48,11 +44,10 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, Task<Used?>> reading = [];
     readonly Dictionary<string, (int Fails, DateTimeOffset Until)> failures = [];
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
-    readonly Dictionary<string, (Task Task, CancellationTokenSource Cancel)> installing = [];
 
     public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey, a.Package, a.MachineHome is not null))];
 
-    /// <summary>Whether the agent's program is here: a kind that ships as a package has its install in the toolchain, any other has nothing to install. A sign-in installs a missing one first.</summary>
+    /// <summary>Whether the agent's program is here: a kind that ships as a package has its install in the toolchain, any other has nothing to install. A sign-in does not install a missing one: the provider list does.</summary>
     public bool Installed(AgentId id) => accounts.Adapters.FirstOrDefault(a => a.Id == id) is not { Package: not null } || o.Toolchain?.Program(id) is not null;
 
     public void Dispose() => life.Cancel();
@@ -98,6 +93,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (lives is not null && lives != account)
             throw new ArgumentException($"conversation '{request.ResumeConversation}' lives in the home of account '{NameOf(lives)}', not '{NameOf(account)}'; "
                 + "a conversation lives in its account's home and is resumed under that account only", nameof(request));
+        if (accounts.Find(account.Value) is null) throw new InvalidOperationException($"account {account.Value} was removed");   // gone as one switched off is: refused, and the line that cast it goes elsewhere
         var fact = accounts.Fact(account);
         if (fact.Agent != adapter.AccountKey) throw new ArgumentException($"account {TagOf(fact)} belongs to {fact.Agent}, not {request.Agent.Value}", nameof(request));
         if (!fact.On) throw new InvalidOperationException($"account {TagOf(fact)} is switched off");
@@ -176,9 +172,9 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     {
         var fact = accounts.Fact(account);
         try { return await SignInOnceAsync(account, fact, accounts.AdapterOf(fact), phase, asked, ct); }
-        catch (AgentUnstarted e)
+        catch (Exception e) when (e is AgentUnstarted or SignInStopped)
         {
-            o.Log($"the sign-in of account {TagOf(fact)} could not start its agent: {e.Message}");
+            o.Log($"the sign-in of account {TagOf(fact)} could not complete: {e.Message}");
             throw;
         }
     }
@@ -195,8 +191,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
                 return false;
             }
         }
-        // A kind that ships as a package with none installed is installed first: the owner's own press, seen as a step of its own.
-        if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) await InstallAsync(adapter, phase, ct);
+        if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
         var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
             (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), o.QuietEnd, o.QuietPoll, StatusWait: o.StatusWait));
@@ -204,54 +199,9 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
         try { signedIn = await door.SignInAsync(phase, asked, limit.Token); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { signedIn = null; }   // the door reaps its own process
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout); }   // nobody finished it in time; the door reaps its own process
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
         return signedIn;
-    }
-
-    // One install of a kind however many sign-ins wait on it, under the fleet's own token and the install's deadline; each waits with its own.
-    async Task InstallAsync(AgentAdapter adapter, Action<SignInPhase>? phase, CancellationToken ct)
-    {
-        if (o.Install is not { } install) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);
-        phase?.Invoke(SignInPhase.Installing);
-        Task shared;
-        lock (gate)
-        {
-            if (!installing.TryGetValue(adapter.Id.Value, out var running) || running.Task.IsCompleted)
-            {
-                var cancel = CancellationTokenSource.CreateLinkedTokenSource(life.Token);   // the owner's cancel of this install, let go when it ends
-                var task = Task.Run(() => Installed(adapter.Id, install, cancel.Token));
-                _ = task.ContinueWith(_ => cancel.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-                installing[adapter.Id.Value] = running = (task, cancel);
-            }
-            shared = running.Task;
-        }
-        await shared.WaitAsync(ct);
-    }
-
-    public async Task<bool> CancelInstallAsync(AgentId kind)
-    {
-        (Task Task, CancellationTokenSource Cancel) running;
-        lock (gate)
-            if (!installing.TryGetValue(kind.Value, out running) || running.Task.IsCompleted) return false;
-        try { running.Cancel.Cancel(); }
-        catch (ObjectDisposedException) { return false; }   // it ended as the cancel came
-        try { await running.Task.WaitAsync(life.Token); return false; }   // it was past the point it can be stopped, and finished
-        catch (AgentUnstarted e) when (e.Kind == UnstartedKind.InstallCancelled) { return true; }
-        catch (Exception e) when (e is not OperationCanceledException) { return false; }
-    }
-
-    async Task Installed(AgentId kind, Func<AgentId, CancellationToken, Task> install, CancellationToken cancelled)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancelled);
-        limit.CancelAfter(o.InstallTimeout);
-        var took = System.Diagnostics.Stopwatch.StartNew();
-        o.Log($"installing {kind.Value} for a sign-in: no adapter of it is installed");
-        try { await install(kind, limit.Token); }
-        catch (OperationCanceledException) when (cancelled.IsCancellationRequested && !life.IsCancellationRequested) { o.Log($"the install of {kind.Value} was cancelled"); throw new AgentUnstarted(kind, UnstartedKind.InstallCancelled); }
-        catch (OperationCanceledException) when (!life.IsCancellationRequested) { throw new AgentUnstarted(kind, UnstartedKind.InstallLate); }
-        catch (Exception e) when (e is not OperationCanceledException) { throw new AgentUnstarted(kind, UnstartedKind.InstallFailed, e.Message); }   // whatever it threw, its cause kept
-        o.Log($"installed {kind.Value} in {took.Elapsed.TotalSeconds:0.0} s");
     }
 
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>

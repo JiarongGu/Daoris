@@ -245,11 +245,12 @@ public class ViewsTests
     {
         using var home = new Home();
         await using var page = new Page(home);
+        new Daoris.Kernel.FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["claude-code"] = new("@example/adapter", "1.0.0", Path.Combine(home.Folder, "no-such-adapter")) });   // installed (its program starts nowhere: only the add and the press are looked at)
         var studio = await page.OpenShowingAsync("settings/accounts", "provider/claude-code");
         var list = Row(studio, "composer/account")!;
         Assert.Equal("Providers", (string?)list["shape"]);
         Assert.Equal(["provider/claude-code", "provider/codex-acp"], list["children"]!.AsArray().Select(c => (string?)c).Order());   // its key is not something the window takes
-        Assert.Equal(["sign-in", "use-machine"], Row(studio, "provider/claude-code")!["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
+        Assert.Equal(["sign-in", "use-machine", "update"], Row(studio, "provider/claude-code")!["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
         Assert.Null(Row(studio, "provider/openai-compatible"));
 
         var own = await page.PressAsync("provider/claude-code", "sign-in", new { });

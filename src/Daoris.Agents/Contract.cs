@@ -85,26 +85,33 @@ public interface IAgents
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
     /// offers, which may open root's browser; root completes it there.</summary>
-    /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A kind with no installed adapter is installed first, once however many
-    /// sign-ins wait on it; where it cannot be installed or started, <see cref="AgentUnstarted"/> says why.
+    /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A sign-in never installs: a kind whose adapter is not installed says so
+    /// (<see cref="AgentUnstarted"/>), as it does where the program does not start; a sign-in that stops for a reason of its own says it (<see cref="SignInStopped"/>).
     /// <paramref name="asked"/> hears what the agent's own sign-in asks root to do (an address to open, a code to enter there), as the agent says it.
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);
-    /// <summary>Stops the install of a kind's adapter that a sign-in waits on, and answers once it has ended: true when it was stopped (the sign-in then says <see cref="UnstartedKind.InstallCancelled"/>), false when none runs or it had already completed (past its handshake it is not stopped).</summary>
-    Task<bool> CancelInstallAsync(AgentId kind);
 }
 
 /// <summary>What the agent's own sign-in asks root to do: open an address (the agent's own page, where root types whatever it asks; Daoris never sees it) and, where the agent
-/// gave one, enter its one-time code there. Never a secret: the address and the code are the agent's, shown to root.</summary>
-public sealed record SignInAsk(string Url, string? Code);
+/// gave one, enter its one-time code there; `Said` is the agent's own message where it names no code, shown whole. Never a secret: the address, the code and the message are the agent's, shown to root.</summary>
+public sealed record SignInAsk(string Url, string? Code, string? Said = null);
 
-/// <summary>The steps of a sign-in root can see: the agent's adapter installed where none is (only then), the agent starting, root completing the
-/// agent's own authentication (a browser it opens), and the check of who signed in.</summary>
-public enum SignInPhase { Installing, Starting, Browser, Checking }
+/// <summary>The steps of a sign-in root can see: the agent starting, root completing the agent's own authentication (a browser it opens), and the check of who signed in.</summary>
+public enum SignInPhase { Starting, Browser, Checking }
 
-public enum UnstartedKind { NotInstalled, InstallFailed, InstallLate, InstallCancelled, NotStarted }
+public enum UnstartedKind { NotInstalled, NotStarted }
 
-/// <summary>Why a sign-in could not start its agent: no adapter is installed and nothing installs it, its install failed (Why: the installer's words) or passed
-/// its deadline, or its program did not start (Why: the system's words).</summary>
+/// <summary>Why a sign-in ended with no word from the agent: it offers no login that bills no use (a device code among them), asked to show something that is no address,
+/// its login failed for a reason other than authentication, its process ended, or nobody finished it in time.</summary>
+public enum SignInWhy { NoMethod, NoAddress, LoginFailed, Ended, Timeout }
+
+public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null)
+    : InvalidOperationException($"the sign-in of {agent.Value} stopped ({why}){(detail is null ? "" : ": " + detail)}")
+{
+    public AgentId Agent { get; } = agent;
+    public SignInWhy Why { get; } = why;
+}
+
+/// <summary>Why a sign-in could not start its agent: no adapter is installed, or its program did not start (Why: the system's words).</summary>
 public sealed class AgentUnstarted(AgentId agent, UnstartedKind kind, string? why = null)
     : InvalidOperationException($"{agent.Value} could not be started ({kind}){(why is null ? "" : ": " + why)}")
 {

@@ -4,13 +4,14 @@ namespace Daoris.Agents;
 
 /// <summary>An account as judged now. Windows are those that hold now (the judge's one rule): one past its reset is not among them.</summary>
 public sealed record AccountView(AccountId Id, AgentId Agent, string? Label, int Number, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
-    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null, string? Provider = null)
+    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null, string? Provider = null, bool SignedIn = false, bool Machine = false)
 {
     /// <summary>What names the account outside the window: its provider's id and number ("claude-code #1", "codex-acp #1"), never who it is signed in as and never the owner's label.</summary>
     public string Tag => $"{Provider ?? Agent.Value} #{Number}";
 }
 
-internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts);
+/// <summary>`Issued` is the highest number each kind has handed out, so a number a removed account held is never given again.</summary>
+internal sealed record AccountsFile(IReadOnlyList<AccountFact> Accounts, IReadOnlyDictionary<string, int>? Issued = null);
 
 /// <summary>The owner's accounts, as latest facts in one file. Nothing is kept as history and no state is stored: the state of an
 /// account is read from its facts at the time asked. Five things change facts: a switch, a limit message, a readout, a start's
@@ -64,14 +65,41 @@ public sealed class Accounts
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
         var full = Path.GetFullPath(folder);
         var id = $"acct-{Guid.NewGuid().ToString("N")[..8]}";
-        Change(list =>   // the folder is looked at under the lock the add is written under, so two adds at once on one folder make one account
+        Change((list, issued) =>   // the folder is looked at under the lock the add is written under, so two adds at once on one folder make one account
         {
             if (list.FirstOrDefault(a => string.Equals(Path.GetFullPath(a.Folder), full, StringComparison.OrdinalIgnoreCase)) is { } holder)
                 throw new ArgumentException($"account {holder.Id} ({AdapterOf(holder).Id.Value} #{holder.Number}) already keeps its sign-in in that folder");
-            list.Add(new AccountFact(id, adapter.AccountKey, null, list.Where(a => a.Agent == adapter.AccountKey).Select(a => a.Number).DefaultIfEmpty().Max() + 1, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
+            var number = Math.Max(list.Where(a => a.Agent == adapter.AccountKey).Select(a => a.Number).DefaultIfEmpty().Max(), issued.GetValueOrDefault(adapter.AccountKey)) + 1;
+            issued[adapter.AccountKey] = number;
+            list.Add(new AccountFact(id, adapter.AccountKey, null, number, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
             FailCount: 0, RetryAt: null, Note: null, Windows: []));
         });
         return new AccountId(id);
+    }
+
+    /// <summary>Removes an account: its record, and the folder that holds Daoris's copy of its sign-in. An account that uses the agent's own sign-in on this machine (its folder is the agent's) loses
+    /// its record only, never that folder. A folder that cannot be deleted (an agent still holds it) leaves the account as it was. Its number is never given again. An account not known throws <see cref="KeyNotFoundException"/>.</summary>
+    public void Remove(AccountId account) =>
+        Change((list, _) =>
+        {
+            var at = list.FindIndex(a => a.Id == account.Value);
+            if (at < 0) throw new KeyNotFoundException($"no account '{account.Value}'");
+            if (!IsMachine(list[at]) && Directory.Exists(list[at].Folder))
+            {
+                try { Directory.Delete(list[at].Folder, true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"the sign-in folder of {AdapterOf(list[at]).Id.Value} #{list[at].Number} could not be deleted, so the account stays: {e.Message}"); }
+            }
+            list.RemoveAt(at);
+        });
+
+    // The agent's own folder (the machine's sign-in), or one that holds it, or a drive's root: never Daoris's to delete.
+    bool IsMachine(AccountFact a)
+    {
+        static string Bare(string path) => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var full = Bare(a.Folder);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return Path.GetPathRoot(full)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) == full
+            || Adapters.Select(x => x.MachineHome).OfType<string>().Any(m => Bare(m) is var own && (own.Equals(full, comparison) || own.StartsWith(full + Path.DirectorySeparatorChar, comparison)));
     }
 
     /// <summary>The account by its id or by its tag ("claude-code #1"); null for none.</summary>
@@ -96,7 +124,7 @@ public sealed class Accounts
     }
 
     AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Label, a.Number, a.Added, a.On, a.AllowExtra,
-        AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt, Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Id.Value);
+        AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt, Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Id.Value, a.SignedIn, IsMachine(a));
 
     /// <summary>Each account as judged now with who its agent's profile says a signed-in one is signed in as (read from its home, never its credential); for the
     /// account rows alone, so no other reader of the accounts holds it.</summary>
@@ -160,11 +188,12 @@ public sealed class Accounts
     List<AccountFact> Load()
     {
         using var _ = store.Lock(FileName, LockWait);
-        return Read();
+        return Read().Accounts;
     }
 
     // A record with no number is of an earlier shape (a name, no number), which is not read: the file then holds no accounts, and the next write replaces it.
-    List<AccountFact> Read() => store.Read<AccountsFile>(FileName)?.Accounts is { } all && all.All(a => a.Number > 0) ? [.. all] : [];
+    (List<AccountFact> Accounts, Dictionary<string, int> Issued) Read() =>
+        store.Read<AccountsFile>(FileName) is { } file && file.Accounts.All(a => a.Number > 0) ? ([.. file.Accounts], new(file.Issued ?? new Dictionary<string, int>())) : ([], []);
 
     void Update(AccountId account, Func<AccountFact, AccountFact> change) =>
         Change(list =>
@@ -174,13 +203,15 @@ public sealed class Accounts
             list[at] = change(list[at]);
         });
 
-    void Change(Action<List<AccountFact>> change)
+    void Change(Action<List<AccountFact>> change) => Change((list, _) => change(list));
+
+    void Change(Action<List<AccountFact>, Dictionary<string, int>> change)
     {
         using (store.Lock(FileName, LockWait))
         {
-            var list = Read();
-            change(list);
-            store.Write(FileName, new AccountsFile(list));
+            var (list, issued) = Read();
+            change(list, issued);
+            store.Write(FileName, new AccountsFile(list, issued));
         }
         Changed?.Invoke();
     }

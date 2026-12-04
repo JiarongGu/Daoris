@@ -77,6 +77,9 @@
   "host.setup.step.casting": { "en": "Write the casting", "zh": "写入角色分配" },
   "host.setup.step.skipped": { "en": "Skipped", "zh": "已跳过" },
   "host.setup.step.left": { "en": "Left as they are, since neither the plan nor the doctrine wrote them: {files}", "zh": "以下文件保持原样，因为计划和守则都没有写入它们：{files}" },
+  "host.act.provider.install": { "en": "Install", "zh": "安装" },
+  "host.act.provider.update": { "en": "Update", "zh": "更新" },
+  "host.act.provider.cancel-install": { "en": "Cancel", "zh": "取消" },
   "host.act.provider.sign-in": { "en": "Sign in", "zh": "登录" },
   "host.act.provider.use-machine": { "en": "Use this machine's own sign-in", "zh": "使用本机自带的登录" },
   "host.tip.provider.use-machine": { "en": "Adds an account that keeps the sign-in already on this computer, instead of a home of Daoris's own", "zh": "添加一个沿用本机已有登录的账户，而不是 Daoris 自己的目录" }

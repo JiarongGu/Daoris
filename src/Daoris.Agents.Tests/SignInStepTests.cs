@@ -83,7 +83,7 @@ public class SignInStepTests : IDisposable
 
         File.Delete(Path.Combine(h.Home("a"), "login-args"));
         File.WriteAllText(Path.Combine(h.Home("a"), "replay.json"), new JsonObject { ["initialize"] = Initialized(Terminal("console-login", "--console")) }.ToJsonString());
-        Assert.False(await h.Fleet.SignInAsync(account, CancellationToken.None));
+        Assert.Equal(SignInWhy.NoMethod, (await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(account, CancellationToken.None))).Why);
         Assert.False(File.Exists(Path.Combine(h.Home("a"), "login-args")));
     }
 

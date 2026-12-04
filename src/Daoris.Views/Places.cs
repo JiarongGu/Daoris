@@ -61,6 +61,10 @@ public static class Places
 
     internal static IEnumerable<Row> Newest(IEnumerable<Row> rows) => rows.OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal);
 
+    /// <summary>The account cards as the unit ranks them (`rank`: signed in, then not, then switched off), each newest first by its `at` (its last sign-in, else when it was added).</summary>
+    static IEnumerable<Row> Cards(IEnumerable<Row> rows) =>
+        rows.OrderBy(r => r.Figures?.GetValueOrDefault("rank") ?? 0).ThenByDescending(r => r.Figures?.GetValueOrDefault("at") ?? 0).ThenBy(r => r.Id, StringComparer.Ordinal);
+
     static IEnumerable<Row> ByTitle(IEnumerable<Row> rows) => rows.OrderBy(r => r.Title.Authored ?? "", StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal);
 
     /// <summary>The greeting's words for the hour of the day at `offset`.</summary>
@@ -127,7 +131,7 @@ public static class Places
     {
         var mine = SettingsOf(rows, domain);
         // The accounts are a domain whose page is not settings rows: the provider list (the lead) and a card for each account.
-        IReadOnlyList<string> Held(string d) => d == "accounts" ? Ids(ByTitle(OfKind(rows, "account"))) : Ids(SettingsOf(rows, d));
+        IReadOnlyList<string> Held(string d) => d == "accounts" ? Ids(Cards(OfKind(rows, "account"))) : Ids(SettingsOf(rows, d));
         var side = new Region(Side, [.. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Held(d), Opens: DomainPlace(d)))], []);
         var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         var rules = OfKind(rows, "rule").Where(r => r.Subject == domain)   // the one ruler's rules, the seeds first
@@ -157,7 +161,7 @@ public static class Places
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
             new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }, AssistantOf(rows, chosen.Steps ?? [])],
                 chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = extra ?? [], Oldest = chosen.OldestOpens };
-        var accounts = ByTitle(OfKind(rows, "account")).ToList();
+        var accounts = Cards(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
         if (DomainOf(place) is { } domain)
         {

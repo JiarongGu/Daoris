@@ -23,6 +23,8 @@ sealed class Units : IDisposable
 
     public readonly Accounts Accounts;
     public readonly ToolchainUpdater Updater;
+    /// <summary>The installs and updates of the agents' adapters the provider list presses (the toolchain's own update, one kind at a time).</summary>
+    public readonly AdapterJobs Jobs;
     public readonly AgentFleet Fleet;
     /// <summary>The accounts as rows; it also judges and words an account's sign-in, the verb's and the press's alike.</summary>
     public readonly AccountRows AccountRows;
@@ -52,11 +54,12 @@ sealed class Units : IDisposable
         var toolchain = new Toolchain(home.Folder);
         var tools = new HeldProcesses(home.Sub("agents/held"), log);   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
+        Jobs = new AdapterJobs(Updater, toolchain, clock, log);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
         // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door.
         machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")));
-        // A sign-in of a kind with no adapter installs it first, through the toolchain's own update (root's press; no console needed).
-        Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Install = (kind, ct) => Updater.UpdateAsync(kind, null, ct), Log = log, Scheduler = machine });
+        // A sign-in never installs: the adapter is installed first, from the provider list (the toolchain's own update).
+        Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Log = log, Scheduler = machine });
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder, Scheduler = machine });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
@@ -97,6 +100,7 @@ sealed class Units : IDisposable
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
         foreach (var (session, repo) in Work.Open()) Lines.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
         AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed, OpenLink = openLink };
+        Jobs.Changed += () => _ = Task.Run(AccountRows.Refresh);   // an adapter installed or removed changes what a card offers
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock)];   // the last: each subject the bus stalled
     }

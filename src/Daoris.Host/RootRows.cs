@@ -7,7 +7,8 @@ namespace Daoris.Host;
 
 /// <summary>Root's three composers and what they pick from, as rows: `composer/ask` (children: the registered repositories, kind `repository`, which this
 /// source also publishes from `repositories.json`), `composer/repository` and `composer/account`, the provider list (shape Providers; children: a `provider/<agent>` row for each agent the window
-/// can add (not a kind signed in by a key), with its name, what it is, whether its adapter is installed and its acts *Sign in* and, where the agent keeps one, *Use this machine's own sign-in*; no name is asked).
+/// can add (not a kind signed in by a key), with its name, what it is, where its adapter stands (not installed, installing, installed with its version, updating) and its acts: *Install* until it is
+/// installed, then *Sign in* and, where the agent keeps one, *Use this machine's own sign-in*, and *Update*; while a job runs, *Cancel*; no name is asked).
 /// A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`open`, `repo add`, `account add --machine`) through
 /// <see cref="Verbs"/> as root, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
 /// is not root's.</summary>
@@ -26,6 +27,7 @@ sealed class RootRows : IRowSource
     {
         (this.home, this.units, this.verbs, this.openFolder, start) = (home, units, verbs, openFolder, clock.Now);
         feed = new(start.ToUnixTimeMilliseconds(), Build);
+        units.Jobs.Changed += Refresh;   // an install or update started, ended or failed
     }
 
     public string Kind => ComposerKind;
@@ -59,14 +61,24 @@ sealed class RootRows : IRowSource
         if (row.Id == "composer/ask" && !units.Fleet.Known.Any(k => units.Accounts.Of(k.Id).Any(a => a.On && a.State is AccountState.Ready or AccountState.NearLimit))) return new Answer(null, new Words("host.refused.no-account", new Dictionary<string, string> { ["opens"] = "settings/accounts" }));
         if (row.Id.StartsWith("provider/", StringComparison.Ordinal))
         {
-            // The account is added with no name (the verb's own writer) and signed in by the id the add returned, where the adapter is here (its card shows the steps, and the
-            // sign-in runs on); one whose adapter is not installed waits on its card, which says what installs and why, and installs only on *Install and sign in*.
             var kind = row.Id["provider/".Length..];
+            if (press.Verb is "install" or "update" or "cancel-install")
+            {
+                // The toolchain's own update of the kind, run here and shown on the row (progress, its version, its failure in words); a sign-in never installs.
+                try
+                {
+                    if (press.Verb == "cancel-install") await units.Jobs.CancelAsync(new AgentId(kind));
+                    else _ = units.Jobs.Start(new AgentId(kind), press.Verb == "update");
+                }
+                catch (ArgumentException e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
+                return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
+            }
+            // The account is added with no name (the verb's own writer) and signed in by the id the add returned (its card shows the steps, and the sign-in runs on).
             try
             {
                 var added = new AccountId(verbs.AddAccount(kind, press.Verb == "use-machine"));
                 verbs.Pressed();
-                if (units.Fleet.Installed(new AgentId(kind))) await units.AccountRows.StartSignInAsync(added);
+                if (units.Fleet.Installed(new AgentId(kind))) await units.AccountRows.StartSignInAsync(added);   // the row offered this only once installed; a stale press leaves a card that says it is not installed
             }
             catch (Exception e) when (e is Refusal or ArgumentException) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
             return new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null);
@@ -91,15 +103,25 @@ sealed class RootRows : IRowSource
     {
         var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
             new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), null, RowState.Idle, null, null, null, openFolder is null ? [] : [new Act(OpenFolder, new Words("host.act.open-folder"), false)], Seen("read"), [])).ToList();
-        var providers = units.Fleet.Known.Where(a => !a.KeySigned).Select(a =>
-            new Row($"provider/{a.Id.Value}", "provider", 0, new Text(Providers.Name(a.Id), null), new Text(Providers.About(a.Id), null), RowState.Idle, new Text(Providers.State(units.Fleet.Installed(a.Id)), null), null, null,
-                a.OwnSignIn ? [new Act("sign-in", new Words("host.act.provider.sign-in"), false), new Act("use-machine", new Words("host.act.provider.use-machine"), false, Tip: new Words("host.tip.provider.use-machine"))] : [new Act("sign-in", new Words("host.act.provider.sign-in"), false)],
-                Seen("read"), [])).ToList();
+        var providers = units.Fleet.Known.Where(a => !a.KeySigned).Select(a => ProviderRow(a)).ToList();
         // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
         Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, bool required = false) =>
             new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
                 Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null, Required: required));
         return [Composer("ask", "ask", repositories, "words", 3, "repo", required: true), Composer("repository", "add", [], "name", 1, folder: true), new Row("composer/account", ComposerKind, 0, Text.Of("host.composer.account"), Text.Of("host.composer.account.hint"), RowState.Idle, null, null, null, [], Seen("measured"), [.. providers.Select(c => c.Id)], Shape.Providers), .. repositories, .. providers];
+    }
+
+    // One provider as the list shows it: install first, then sign in. A job under way says what it does and offers its cancel; one that failed says so and the act that tries again stands.
+    Row ProviderRow(AgentInfo a)
+    {
+        var job = units.Jobs.Of(a.Id);
+        var installed = units.Fleet.Installed(a.Id);
+        var working = job is { Failed: null };
+        Act Offer(string verb, string? tip = null) => new(verb, new Words($"host.act.provider.{verb}"), false, Tip: tip is null ? null : new Words(tip));
+        List<Act> acts = working ? [Offer("cancel-install")] : !installed ? [Offer("install")]
+            : [Offer("sign-in"), .. a.OwnSignIn ? [Offer("use-machine", "host.tip.provider.use-machine")] : Array.Empty<Act>(), Offer("update")];
+        return new Row($"provider/{a.Id.Value}", "provider", 0, new Text(Providers.Name(a.Id), null), new Text(Providers.About(a.Id), null),
+            working ? RowState.Working : job?.Failed is not null ? RowState.Failed : RowState.Idle, new Text(Providers.State(units.Jobs.VersionOf(a.Id), job), null), working ? job!.Began : null, null, acts, Seen("read"), []);
     }
 
     Evidence Seen(string how) => new(how, start, null);
