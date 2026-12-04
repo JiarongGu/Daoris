@@ -55,10 +55,10 @@ public class SlotTests
         Copies? open;
 
         /// <summary>A new instance over the same folders: what a restart is. The one before lets go of its lock, as a dead process does.</summary>
-        public Copies Open(bool keepPrevious = false)
+        public Copies Open(bool keepPrevious = false, Action<int>? whileMaking = null)
         {
             if (!keepPrevious) open?.Dispose();
-            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State, Clock) { Scheduler = Scheduler });
+            return open = new(new CopiesOptions(_ => Repo.Folder, Root, State, Clock) { Scheduler = Scheduler, WhileMaking = whileMaking });
         }
 
         public List<string> Worktrees() => Repo.Git("worktree", "list", "--porcelain").Split('\n')
@@ -157,6 +157,56 @@ public class SlotTests
         await copies.ReturnAsync(a, Guard());
         var refused = await Assert.ThrowsAsync<CopyRefusedException>(() => copies.HeadOfAsync(a, Guard()));
         Assert.Equal(CopyRefusedException.NotHeld, refused.Reason.Key);
+    }
+
+    [Fact]
+    public async Task Another_call_on_the_repository_completes_while_a_new_slot_is_being_made()
+    {
+        using var rig = new Rig();
+        using var making = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var copies = rig.Open(whileMaking: n => { if (n == 2) { making.Set(); release.Wait(TimeSpan.FromSeconds(60)); } });
+        var a = await Take(copies, "work-a");
+
+        var b = Take(copies, "work-b");   // no slot is free: the second is made, and held open
+        Assert.True(await Task.Run(() => making.Wait(TimeSpan.FromSeconds(30))), "the second slot was never begun");
+        var head = await copies.HeadOfAsync(a, Guard()).WaitAsync(TimeSpan.FromSeconds(10));   // the gate is free meanwhile
+        Assert.Equal(Sha(a.Path), head);
+        Assert.False(b.IsCompleted);
+
+        release.Set();
+        Assert.NotEqual(a.Path, (await b).Path);
+    }
+
+    [Fact]
+    public async Task A_make_that_fails_leaves_no_slot_reserved_and_the_next_take_is_given_the_first_number()
+    {
+        using var rig = new Rig();
+        var copies = rig.Open();
+
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => copies.TakeAsync(new CopyRequest(Id, "work", "no-such-base", "test:work"), Guard()));
+
+        Assert.IsType<CopyRefusedException>(refused);
+        Assert.Empty(rig.Worktrees().Skip(1));
+        Assert.False(Directory.Exists(Path.Combine(rig.Root, "r", "k-1")));
+        Assert.Equal("k-1", Path.GetFileName((await Take(copies, "work")).Path));
+    }
+
+    [Fact]
+    public async Task Two_takes_at_once_make_two_slots_and_never_hand_out_the_same_one()
+    {
+        using var rig = new Rig();
+        using var both = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var begun = 0;
+        var copies = rig.Open(whileMaking: _ => { if (Interlocked.Increment(ref begun) == 2) both.Set(); release.Wait(TimeSpan.FromSeconds(60)); });
+
+        var a = Take(copies, "work-a");
+        var b = Take(copies, "work-b");
+        Assert.True(await Task.Run(() => both.Wait(TimeSpan.FromSeconds(30))), "the two slots were not made side by side");
+        release.Set();
+
+        Assert.NotEqual((await a).Path, (await b).Path);
     }
 
     [Fact]
