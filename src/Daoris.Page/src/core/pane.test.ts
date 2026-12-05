@@ -1,7 +1,14 @@
 // The panel's rules: five rows then a fold, the drag edge's two limits, and the tab kept for a kind of place.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampWidth, rowsShown, tabIn } from "./pane.ts";
+import { clampWidth, draggedWidth, rowsShown, tabIn } from "./pane.ts";
+
+test("a drag keeps the edge at the distance from the pointer it was grabbed at: an off-centre grab never jumps, and the width stays between the two limits", () => {
+  assert.equal(draggedWidth(400, 880, 880, 1600, 300), 400);   // no move, no change
+  assert.equal(draggedWidth(400, 880, 830, 1600, 300), 450);   // the pointer went 50 left, the panel is 50 wider
+  assert.equal(draggedWidth(400, 880, 1500, 1600, 300), 220);
+  assert.equal(draggedWidth(400, 880, 0, 1600, 300), 980);
+});
 
 test("a pane shows five rows and folds the rest behind Show more until the owner opens them", () => {
   assert.equal(rowsShown(3, false), 3);

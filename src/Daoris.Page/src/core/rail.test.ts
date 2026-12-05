@@ -1,28 +1,28 @@
-// The rail's width rule: the rail stands beside the pane only where the reading column fits, which depends on the side panel.
+// The panel's width rule: it stands beside the pane wherever its least (220) and the pane's floor (320) fit, whatever the side panel does; the sidebar never gives way to it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { railOn, railQuery } from "./rail.ts";
+import { LEAVE_PANE, MIN_PANEL } from "./pane.ts";
 
-const tokens = readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
-const rem = (name: string): number => Number(new RegExp(`--size-${name}: ([\\d.]+)rem`).exec(tokens)?.[1]);
-const wanted = (side: boolean): string => `(min-width: ${(side ? rem("side") : 0) + rem("column") + rem("inspector")}rem)`;
+const css = readFileSync(new URL("../templates/shell.css", import.meta.url), "utf8");
 
-test("the rail stands beside the pane where the side panel if shown, the reading column and the rail fit, and the stylesheet says the same widths", () => {
-  assert.equal(railQuery(true), wanted(true));
-  assert.equal(railQuery(false), wanted(false));
-  const css = readFileSync(new URL("../templates/shell.css", import.meta.url), "utf8");
-  for (const side of [true, false]) assert.ok(css.includes(wanted(side)), `shell.css has ${wanted(side)}`);
+test("the panel stands beside the pane from its least plus the pane's floor, with or without the side panel, and the stylesheet says the same width and clamps the column to the same two limits", () => {
+  const wanted = `(min-width: ${(MIN_PANEL + LEAVE_PANE) / 16}rem)`;
+  assert.equal(railQuery(), wanted);
+  assert.ok(css.includes(wanted), `shell.css has ${wanted}`);
+  assert.ok(css.includes(`clamp(${MIN_PANEL}px`) && css.includes(`${LEAVE_PANE}px`), "the column is clamped between 220px and what leaves the pane 320px");
+  assert.ok(!css.includes("89.75rem") && !css.includes("71rem"), "no breakpoint from the token's width");
 });
 
-test("hiding the side panel never shows the rail: with no choice of the owner's the rail is on only where it fits beside the pane and the side panel, and a choice stands whatever the width", () => {
+test("with no choice of the owner's the panel is on wherever it fits, and a choice stands whatever the width", () => {
   assert.equal(railOn(null, true), true);
-  assert.equal(railOn(null, false), false);   // 80rem: the side panel hidden would make room, but the owner asked for no rail
+  assert.equal(railOn(null, false), false);
   assert.equal(railOn("shown", false), true);
   assert.equal(railOn("hidden", true), false);
 });
 
 test("the stylesheet cuts where the toggles do: no query is closed at 64rem or 45rem, where the script says the wider layout", () => {
-  const css = readFileSync(new URL("../templates/shell.css", import.meta.url), "utf8") + readFileSync(new URL("../organisms/title-strip.css", import.meta.url), "utf8");
-  assert.ok(!/max-width: (64|45)rem/.test(css));
+  const all = css + readFileSync(new URL("../organisms/title-strip.css", import.meta.url), "utf8");
+  assert.ok(!/max-width: (64|45)rem/.test(all));
 });
