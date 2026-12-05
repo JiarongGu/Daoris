@@ -221,7 +221,11 @@ sealed class LineSource(StreamReader reader, int max)
                     line.Clear();
                     yield return done;
                 }
-                else if (line.Length == max) throw new InvalidDataException($"a line ran past {max} characters");
+                else if (line.Length == max)
+                {
+                    line.Clear();   // a later read starts a new line from the next character
+                    throw new InvalidDataException($"a line ran past {max} characters");
+                }
                 else line.Append(c);
             }
             var read = await stream.ReadAsync(bytes, ct);
