@@ -532,4 +532,24 @@ public class ViewsTests
         Assert.All(steps.Where(s => (string?)s!["detail"]?["words"]?["key"] == "host.setup.step.skipped"), s => Assert.Equal("Idle", (string?)s!["state"]));   // a skipped step says so once, with no mark beside it
         Assert.Equal(3, steps.Count(s => (string?)s!["detail"]?["words"]?["key"] == "host.setup.step.skipped"));
     }
+
+    [Fact]
+    public async Task A_host_started_while_the_accounts_file_is_held_comes_up_says_the_accounts_part_failed_and_shows_its_rows_once_the_hold_is_let_go()
+    {
+        using var home = new Home();
+        var held = new FileStore(Path.Combine(home.Folder, "agents", "accounts")).Lock("accounts", TimeSpan.FromSeconds(5));   // another process holds the file before the host starts
+        try
+        {
+            await using var page = new Page(home);   // the start does not throw out of the composition
+            var failing = await page.OpenShowingAsync("settings/accounts", "the accounts part failed", r => (string?)r["id"] == "failed/account");
+            Assert.Equal("views.failed", (string?)Row(failing, "failed/account")!["title"]!["words"]!["key"]);
+            Assert.Contains("failed/account", Row(failing, "shell/failed")!["children"]!.AsArray().Select(c => (string?)c));
+            Assert.Contains("failed", File.ReadAllText(Path.Combine(home.Folder, "host.log")));   // the log says why
+
+            held.Dispose();
+            var up = await page.OpenShowingAsync("settings/accounts", "the accounts rows", r => (string?)r["id"] == "provider/claude-code");
+            Assert.DoesNotContain("failed/account", Row(up, "shell/failed")!["children"]!.AsArray().Select(c => (string?)c));
+        }
+        finally { held.Dispose(); }
+    }
 }
