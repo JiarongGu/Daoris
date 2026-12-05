@@ -11,6 +11,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
     readonly Channel<RunFact> channel = Channel.CreateUnbounded<RunFact>(new UnboundedChannelOptions { SingleReader = true });
     readonly object gate = new();
     readonly CancellationTokenSource life = new();
+    Task tail = Task.CompletedTask;
     TaskCompletionSource settled = Completed();
     bool closing, ended, running;
 
@@ -52,14 +53,21 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
     /// path, and handed on as Used if the run is still open then.</summary>
     public void TurnEnded()
     {
-        TaskCompletionSource done;
         lock (gate)
         {
             running = false;
-            done = settled;
+            var done = settled;
+            if (closing || ended) done.TrySetResult();
+            else
+            {
+                var fact = new TurnEnded(Now);
+                Then(() =>
+                {
+                    Hand(fact, record: true);
+                    done.TrySetResult();
+                });
+            }
         }
-        Emit(new TurnEnded(Now));
-        done.TrySetResult();
         _ = ReadUsage();
     }
 
@@ -96,12 +104,14 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
             running = false;
             done = settled;
             var fact = new Ended(Now, kind, raw);
-            accounts.Record(account, fact);
-            channel.Writer.TryWrite(fact);
-            channel.Writer.Complete();
+            Then(() =>
+            {
+                Hand(fact, record: true);
+                channel.Writer.Complete();
+                done.TrySetResult();
+            });
         }
         life.Cancel();
-        done.TrySetResult();
         if (kind is EndKind.Done or EndKind.Cancelled) place?.Teach();   // a session's normal end is a cancel; a failure teaches nothing
         _ = place?.DisposeAsync();
     }
@@ -111,9 +121,21 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
         lock (gate)
         {
             if (closing || ended) return;
-            if (record) accounts.Record(account, fact);
-            channel.Writer.TryWrite(fact);
+            Then(() => Hand(fact, record));
         }
+    }
+
+    // What is to be done runs after what was queued before it, on a thread of its own: a door reports from a line peer's reading loop, which must not wait on the account's file (a lock held for up to ten seconds).
+    // Call under the gate.
+    void Then(Action work) => tail = tail.ContinueWith(_ => work(), TaskScheduler.Default);
+
+    // The fact recorded into the account, then handed on; an account that cannot be written (locked past the wait, or removed) does not keep the fact from the run's stream.
+    void Hand(RunFact fact, bool record)
+    {
+        if (record)
+            try { accounts.Record(account, fact); }
+            catch (Exception e) when (e is TimeoutException or IOException or KeyNotFoundException) { }
+        channel.Writer.TryWrite(fact);
     }
 
     static TaskCompletionSource Completed()
