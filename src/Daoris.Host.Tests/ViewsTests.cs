@@ -66,13 +66,17 @@ public class ViewsTests
         /// <summary>The place once it shows `row`: the units' first rows reach the views a moment after the host starts, as changes to the open place.</summary>
         public Task<JsonNode> OpenShowingAsync(string place, string row) => OpenShowingAsync(place, row, r => (string?)r["id"] == row);
 
+        /// <summary>A change that shows it may be one already past (a card answered a moment before, pushed late), so the place is opened again until it shows it, a few rounds, each wait bounded.</summary>
         public async Task<JsonNode> OpenShowingAsync(string place, string what, Func<JsonNode, bool> shows)
         {
-            var from = Changes.Count;
-            var snapshot = await OpenAsync(place);
-            if (snapshot["rows"]!.AsArray().Any(r => shows(r!))) return snapshot;
-            await ChangeAsync(what, c => c["upsert"]!.AsArray().Any(r => shows(r!)), from);
-            return await OpenAsync(place);
+            for (var round = 0; round < 5; round++)
+            {
+                var from = Changes.Count;
+                var snapshot = await OpenAsync(place);
+                if (snapshot["rows"]!.AsArray().Any(r => shows(r!))) return snapshot;
+                await ChangeAsync(what, c => c["upsert"]!.AsArray().Any(r => shows(r!)), from);
+            }
+            throw new InvalidOperationException($"{place} never showed {what}");
         }
 
         public Task<JsonNode> PressAsync(string row, string verb, object payload) => CallAsync("PRESS", new { row, verb, payload });
@@ -434,10 +438,7 @@ public class ViewsTests
     /// <summary>The card a turn of hers waits on, as root is shown it, answered by the verb.</summary>
     static async Task<JsonNode> CardAsync(Page page, string verb, Func<Task>? between = null)
     {
-        var from = page.Changes.Count;
-        if (WaitingQuestion(await page.OpenAsync()) is null)
-            await page.ChangeAsync("a card for root", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"), from);
-        var card = WaitingQuestion(await page.OpenAsync())!;
+        var card = WaitingQuestion(await page.OpenShowingAsync("home", "a card for root", r => (string?)r["kind"] == "question" && (string?)r["state"] == "NeedsYou"))!;
         if (between is not null) await between();   // root's card waits while something else happens
         Assert.True((await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!))["refusal"] is null);
         return card;
