@@ -30,13 +30,16 @@ internal static class UsageReads
         return windows;
     }
 
-    public static IReadOnlyList<WindowUse>? Codex(string line, DateTimeOffset now)
+    public static IReadOnlyList<WindowUse>? Codex(string line, DateTimeOffset now) =>
+        Parse(line) is { } message && Number(message["id"]) == 2 ? CodexWindows(message["result"]?["rateLimits"], now) : null;
+
+    /// <summary>The windows a Codex rate-limit snapshot holds (the read's `rateLimits`, and the same shape in `account/rateLimits/updated` during a turn): primary and secondary, named by their length.</summary>
+    public static IReadOnlyList<WindowUse> CodexWindows(JsonNode? rateLimits, DateTimeOffset now)
     {
-        if (Parse(line) is not { } message || Number(message["id"]) != 2) return null;
         var windows = new List<WindowUse>();
         foreach (var key in new[] { "primary", "secondary" })
         {
-            if (message["result"]?["rateLimits"]?[key] is not JsonObject window || Number(window["usedPercent"]) is not { } percent
+            if (rateLimits?[key] is not JsonObject window || Number(window["usedPercent"]) is not { } percent
                 || Number(window["windowDurationMins"]) is not { } minutes || Seconds(window["resetsAt"]) is not { } resets) continue;
             var name = minutes <= FiveHours.TotalMinutes ? "five_hour" : "seven_day";
             Add(windows, name, Math.Clamp(percent / 100, 0, 1), resets.At, TimeSpan.FromMinutes(minutes), now);

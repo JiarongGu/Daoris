@@ -14,8 +14,8 @@ internal interface IDoor
     Task<string> OpenAsync(string prompt, CancellationToken ct);
     /// <summary>Sends the next turn's words; the caller has begun the turn in the core.</summary>
     void Say(string words);
-    /// <summary>Asks the agent to stop its turn.</summary>
-    void Interrupt();
+    /// <summary>Asks the agent to stop its turn, and waits for it to say it has (a bounded wait, where the agent answers one).</summary>
+    Task InterruptAsync();
     Task ReapAsync();
     /// <summary>The mode the agent reported running in once the open succeeded (an open that failed reports none); null where it named none.</summary>
     ModeRan? Mode { get; }
@@ -24,7 +24,7 @@ internal interface IDoor
 internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
     string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> Ask,
     TimeSpan QuietEnd, TimeSpan QuietPoll, string? Secret = null, string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
-    Func<string, ModeRan>? Ran = null)
+    Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own)
 {
     /// <summary>Words an agent left, with the account's key as *** and a URL's userinfo cut, before they reach a fact or a row.</summary>
     public string Clean(string words) => Redaction.Clean(words, Secret);

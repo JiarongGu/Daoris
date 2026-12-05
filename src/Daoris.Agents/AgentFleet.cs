@@ -130,7 +130,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             async () =>
             {
                 core.Close();
-                door.Interrupt();
+                await door.InterruptAsync();
                 try { await door.ReapAsync(); }
                 finally { core.End(EndKind.Cancelled, null); }   // the place goes back whatever the reaping did
             },
@@ -203,11 +203,12 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return signedIn;
     }
 
+    // The door the agent is driven through (): its program is the one it names (Codex's own CLI) or the install the record names.
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
-        new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }),
+        adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
             o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
-            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory, request.Mode)));
+            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory, request.Mode), request.Mode));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };

@@ -49,6 +49,10 @@ internal abstract class AgentAdapter
         : mode == ReviewModeId ? Asking.Review : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
     /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
     public virtual bool QuietEndsTurn => false;
+    /// <summary>The door a run of this agent is driven through: the ACP door, unless the agent is driven natively.</summary>
+    internal virtual IDoor Door(DoorStart start) => new AcpDoor(start);
+    /// <summary>The agent's own command a native door starts instead of its program (Codex's `app-server`); null for an agent run by its ACP program.</summary>
+    public virtual Command? Native => null;
     /// <summary>The accounts this agent runs under.</summary>
     public abstract string AccountKey { get; }
     public abstract string? HomeVariable { get; }
@@ -191,10 +195,18 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     }
 }
 
+/// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D404): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
+/// snapshot), so only what a process that exited wrote to its error stream is read from words here. Its sign-in still goes through the codex-acp program until the sign-in moves over
+/// app-server too.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter
 {
-    static readonly Regex Hit = new(@"you(?:'|’)ve hit your usage limit(?: for (?<family>[^.]+?))?\.(?:\s*try again at (?<clause>.+?)\.?|\s*try again later\.?)?\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    /// <summary>The mode ids a run reports: Codex's own names for the sandbox and approvals a run's mode means (`CodexShapes.Policy`).</summary>
+    public const string ReadMode = "read-only", FullMode = "agent-full-access", ReviewMode = "agent";
+
+    static readonly Command AppServer = new("codex", ["app-server"]);
+
+    internal override IDoor Door(DoorStart start) => new CodexDoor(start);
+    public override Command? Native => AppServer;
 
     public override AgentId Id => AgentId.CodexAcp;
     public override string AccountKey => "codex";
@@ -208,15 +220,13 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     // The adapter depends on the Codex CLI package, which installs beside it.
     public override string? FindCli(string install) =>
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
-    public override string? ReadModeId => "read-only";
-    public override string? FullModeId => "agent-full-access";
-    public override string? AskModeId => "read-only";   // "Requires approval to edit files and access the internet" (its recorded mode list): every change or network act reaches the gate; `workspace-write` edits and runs in the copy unasked
-    public override string? ReviewModeId => "agent";   // its default, "Auto review: only ask for actions detected as potentially unsafe" (its recorded mode list)
-    public override bool QuietEndsTurn => true;
-    protected override IReadOnlyList<string> Openings =>
-        ["you(?:'|’)ve hit your usage limit", "you hit your spend cap set by root of your workspace", "not logged in"];
+    public override string? ReadModeId => ReadMode;
+    public override string? FullModeId => FullMode;
+    public override string? AskModeId => ReadMode;   // read-only with approvals on request (proved by the recorded turn): every change or network act reaches the gate
+    public override string? ReviewModeId => ReviewMode;   // its default, workspace-write with its own auto review: asks only about actions it detects as potentially unsafe
+    protected override IReadOnlyList<string> Openings => ["not logged in"];
 
-    public override UsageProbe Usage => new(new Command("codex", ["app-server"]),
+    public override UsageProbe Usage => new(AppServer,
     [
         "{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"daoris\",\"version\":\"0\"}}}",
         "{\"method\":\"initialized\"}",
@@ -228,10 +238,6 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
 
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
     {
-        if (Hit.Match(message) is { Success: true } hit)
-            return Limit(message, hit.Groups["family"].Success ? hit.Groups["family"].Value : null,
-                hit.Groups["clause"].Success ? hit.Groups["clause"].Value : null, now, zone);
-        if (Matches(@"you hit your spend cap set by root of your workspace", message)) return Limit(message, null, null, now, zone);
         if (Matches(@"not logged in", message)) return new(EndKind.Access, null, null, message);
         if (Matches(@"at capacity|overloaded|ECONNRESET|stream disconnected", message)) return new(EndKind.Transient, null, null, message);
         return new(EndKind.Fatal, null, null, message);

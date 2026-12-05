@@ -115,13 +115,16 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 
 ## Agents: inside
 
-- **One door.** Every run goes through one ACP client (initialize with `clientCapabilities`, `sessionFailure`
+- **Two doors (D406).** Codex is driven natively over its CLI's `app-server` (`CodexDoor`, below); every other agent through one ACP client (`AcpDoor`). The two share `ProcessDoor`: the process under the
+  run's place, the run's served tools, the turn settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. `AgentAdapter.Door` says which a kind opens, and
+  `AgentAdapter.Native` the command a native door starts in place of the adapter's program (Codex's `codex app-server`, from the CLI of the install the toolchain record names, `cli`). The ACP door is as follows.
+- **The ACP door.** Every run of the other agents goes through one ACP client (initialize with `clientCapabilities`, `sessionFailure`
   negotiated; session/new or resume or load with replay discarded; set_config_option for model and effort before the first
   prompt; prompt; cancel). `claude-code` runs as Claude's ACP adapter (`claude-code-acp`), whose permission asks the door
   answers through `StartRequest.AskPermission`. Claude's native pipe (`claude -p`, stream-json) is kept only for the usage
   read (`get_usage`); it has no run path. Each agent is a configuration of the door plus its adapter.
 - **Three kinds of agent, no more** (anything else is a plugin, later): Claude through `claude-code-acp`; Codex through
-  `codex-acp`; and an OpenAI-compatible API, an ACP harness program (`openai-acp`) configured by a base URL, a model and an
+  its own CLI (`codex app-server`; `codex-acp` is kept only for its sign-in until that moves over app-server too); and an OpenAI-compatible API, an ACP harness program (`openai-acp`) configured by a base URL, a model and an
   API key, each handed in its own variable (`DAORIS_API_BASE_URL`, `DAORIS_API_MODEL`, `DAORIS_API_KEY`; the key sealed and
   only there). `AgentFleetOptions.EndpointOf` says an account's endpoint. DeepSeek is the first configuration of the third
   kind; its words are all unrecorded and marked so.
@@ -163,9 +166,27 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   begins with the recorded form (anchored); any other prose, "temporarily unavailable" or "overloaded" mid-sentence
   included, is the agent's answer and the turn ends Done. the OpenAI-compatible kind's rows are not recorded and are marked
   so by a comment in its table.
-- **A quiet turn.** For Codex, whose turn can say no end, a turn that has been heard from and is quiet with no tool call
+- **A quiet turn.** For an agent whose turn can say no end (`QuietEndsTurn`; no shipped agent, since Codex's turn ends by `turn/completed`; the tests' `stub-quiet`), a turn that has been heard from and is quiet with no tool call
   and no permission ask open for the quiet bound (measured on the injected clock, looked for every poll interval) is
   ended as a normal end (CODEXWAKE1).
+- **The Codex door** (D406; the frames are the recorded turn `Recordings/codex-app-server-0.172.0.jsonl` and the schema `codex app-server generate-json-schema --experimental` prints; Orca's `src/main/codex/` was read first).
+  The process is `codex app-server` with the account's `CODEX_HOME`; the server's frames carry no `jsonrpc` field, and its schema takes the one `LinePeer` writes. `initialize {clientInfo, capabilities: {experimentalApi: true}}`,
+  `initialized`, then `thread/start {cwd, sandbox, approvalPolicy, approvalsReviewer, model?, dynamicTools?}` or `thread/resume {threadId, …}` (it has no `dynamicTools` field: a resumed thread keeps the tools it was started with),
+  `turn/start {threadId, input, effort?}` for each prompt, and `turn/interrupt {threadId, turnId}` for a stop (waited for five seconds, then the process is ended). The thread is persisted (not ephemeral) so a resume finds it.
+  - **Modes** (`CodexShapes.Policy`; the id is what `Run.Mode` reports): Ask `read-only`, sandbox read-only, approvals on request (every write or network act is an ask: proved by the recorded turn); Read `read-only`, read-only and
+    never asking; Full `agent-full-access`, `danger-full-access` and never asking; Own `agent`, `workspace-write` and on request with Codex's own `auto_review`, which asks only about what it finds unsafe.
+    The table is the door's: no `session/set_mode` is sent.
+  - **Asks** are server requests: `item/commandExecution/requestApproval` (`Bash`, detail the command), `item/fileChange/requestApproval` (`Edit`), `item/permissions/requestApproval` (`Permissions`) and the v1
+    `execCommandApproval` and `applyPatchApproval`, each to `AskPermission` as ACP's `session/request_permission` is. An allow is once (`accept`, `approved`, the requested permissions for the turn), never `acceptForSession`;
+    a deny is `decline`, `{denied: {rejection}}`, or no permissions. An ask of another thread (a helper's) names that thread as its opener. `item/tool/requestUserInput` and `mcpServer/elicitation/request` are refused as not supported.
+  - **Served tools** ride the connection (D380 point 3 kept): the run's tools are the new thread's `dynamicTools` (`ServedTools.Listed`), and a call is the server request `item/tool/call {tool, arguments}`, answered
+    `{contentItems: [{type: "inputText", text}], success}` from `ServedTools.HandleAsync`; no endpoint is opened. `ServerGiven` is said at the open and again connected at the first call.
+  - **Facts from typed frames.** `item/agentMessage/delta` is `Said` (the thread's own; a message is cut where a command, file change or tool call begins); `item/started` and `item/completed` of those calls are `ToolCalled`;
+    `account/rateLimits/updated` is the account's windows (`Used`, by `UsageReads.CodexWindows`, the probe's own rule), kept for a limit's reset; `thread/tokenUsage/updated` is `ContextNow` (the last call's tokens of the
+    window) and, when the turn ends, `TurnTokens` (the thread's running total less what it held before the turn's first call); `turn/completed` is the turn's end, with the model the thread answered with as the tier
+    that ran. A turn that ends `failed` is read from its `error.codexErrorInfo` (`CodexShapes.Failed`): a usage or spend limit, or any error while the last snapshot says a limit was reached, is a limit that lifts at the latest reset
+    of its used-up windows; `unauthorized`, or a 401 on a connection, is a sign-out; an overload, a lost stream or a server error is transient; anything else is fatal. `interrupted` outside a stop is fatal. Stderr is a log, never a
+    signal: it is read only for a process that exited. Codex's regex rows for a limit are gone with this; its `not logged in` and transient rows read only what an exit wrote.
 - **Resume.** The fleet keeps which account each conversation was started under (a `conversations` file beside the
   accounts) and refuses a resume under another account; a resume with no account goes to the conversation's own.
   Carrying a conversation across accounts is unit 5's, added later as a new member.

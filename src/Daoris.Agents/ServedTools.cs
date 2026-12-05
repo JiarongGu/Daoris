@@ -34,16 +34,7 @@ internal sealed class ServedTools(IReadOnlyList<Tool>? tools, Action reached)
                 ["supportedVersions"] = new JsonArray("2026-07-28"), ["resultType"] = "complete", ["ttlMs"] = 0, ["cacheScope"] = "private",
                 ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = Name, ["version"] = "1" },
             }),
-            "tools/list" => Ok(new JsonObject { ["tools"] = new JsonArray([.. list.Select(t => (JsonNode)new JsonObject
-            {
-                ["name"] = t.Name, ["description"] = t.Description,
-                ["inputSchema"] = new JsonObject
-                {
-                    ["type"] = "object", ["additionalProperties"] = false,
-                    ["properties"] = new JsonObject(t.Fields.Select(f => KeyValuePair.Create(f.Name, (JsonNode?)Schema(f.Kind)))),
-                    ["required"] = new JsonArray([.. t.Fields.Where(f => !f.Optional).Select(f => (JsonNode)JsonValue.Create(f.Name)!)]),
-                },
-            })]) }),
+            "tools/list" => Ok(new JsonObject { ["tools"] = Listed() }),
             "tools/call" when tool is null => Fail(-32602, "no such tool"),
             "tools/call" when arguments is null || arguments.Any(a => tool!.Fields.FirstOrDefault(f => f.Name == a.Key) is not { } field || !Fits(field.Kind, a.Value))
                 || tool!.Fields.Any(f => !f.Optional && !arguments.ContainsKey(f.Name))
@@ -52,6 +43,18 @@ internal sealed class ServedTools(IReadOnlyList<Tool>? tools, Action reached)
             _ => Fail(-32601, "method not found"),
         };
     }
+
+    /// <summary>The tools as MCP lists them (`name`, `description`, `inputSchema`): what a door that declares tools up front (Codex's `dynamicTools`) hands over; it is no request, so it marks nothing reached.</summary>
+    public JsonArray Listed() => new([.. (tools ?? []).Select(t => (JsonNode)new JsonObject
+    {
+        ["name"] = t.Name, ["description"] = t.Description,
+        ["inputSchema"] = new JsonObject
+        {
+            ["type"] = "object", ["additionalProperties"] = false,
+            ["properties"] = new JsonObject(t.Fields.Select(f => KeyValuePair.Create(f.Name, (JsonNode?)Schema(f.Kind)))),
+            ["required"] = new JsonArray([.. t.Fields.Where(f => !f.Optional).Select(f => (JsonNode)JsonValue.Create(f.Name)!)]),
+        },
+    })]);
 
     /// <summary>The name an ask for a tool goes by, and whether the tool is one this run serves. `shown` is the tool the agent's ask showed as served by Daoris's server (null where
     /// it showed none): only that is Daoris's own, named `mcp__daoris__&lt;tool&gt;` whichever agent asks; any other name that claims the server is a stranger's and keeps its own.</summary>

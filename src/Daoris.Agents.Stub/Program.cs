@@ -33,9 +33,10 @@ switch (args.FirstOrDefault() ?? "acp")
         Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
     case "app-server":
-        if (Script.Claim(home) is { } script) return Script.Play(home, script);
+        var first = Console.In.ReadLine();   // the door declares experimentalApi, the usage read does not: only the door takes the script
+        if (first?.Contains("experimentalApi") == true && Script.Claim(home) is { } script) return Script.Play(home, script, first);
         string? late = null;   // an account read held back until the rate-limit read is answered, while `account-read-late` exists
-        for (string? line; (line = Console.In.ReadLine()) is not null;)
+        for (var line = first; line is not null; line = Console.In.ReadLine())
             if (JsonNode.Parse(line) is JsonObject { } call && call["id"] is { } id && call["method"]?.GetValue<string>() is { } method)
             {
                 var said = Path.Combine(home, "account-read.json");
@@ -90,18 +91,20 @@ static class Script
         return File.ReadAllLines(file + ".played");
     }
 
-    public static int Play(string home, string[] frames)
+    public static int Play(string home, string[] frames, string? first)
     {
         var received = Path.Combine(home, "app-server-received.jsonl");
         foreach (var frame in frames.Select(f => JsonNode.Parse(f)!))
             if (frame["dir"]!.GetValue<string>() != "in")
             {
-                if (Console.In.ReadLine() is not { } line) return 0;
+                var line = first ?? Console.In.ReadLine();
+                first = null;
+                if (line is null) return 0;
                 Shared.Append(received, line + "\n");
             }
             else if (frame["msg"]!["stderr"] is { } words) Console.Error.Write(words.GetValue<string>());
             else Console.WriteLine(frame["msg"]!.ToJsonString());
-        for (string? line; (line = Console.In.ReadLine()) is not null;) Shared.Append(received, line + "\n");
+        for (string? rest; (rest = Console.In.ReadLine()) is not null;) Shared.Append(received, rest + "\n");
         return 0;
     }
 }

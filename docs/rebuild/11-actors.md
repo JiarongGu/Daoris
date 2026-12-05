@@ -26,6 +26,13 @@ work and host fell from 6,480 to about 6,450 with it.
   normally and the model repeats the error. No `session/request_permission` arrived for the tool in either run (Codex's own
   auto-review approved it); permission asks stay as they are.
 
+### Served tools over `dynamicTools` (D406, 2026-12-06: Codex is driven over `codex app-server`, not codex-acp)
+
+Codex's connection is its own, so the run's tools are declared on it: `thread/start.dynamicTools` takes `{type: "function", name, description, inputSchema}` for each (`ServedTools.Listed`), and a call is the server request
+`item/tool/call {threadId, turnId, callId, tool, namespace?, arguments}`, answered `{contentItems: [{type: "inputText", text}], success}` (`ServedTools.HandleAsync`, the same handler as for `mcp/message`; a call it refuses is
+`success: false` with the reason as text). The connection is still the identity, and no endpoint is opened. No `session/request_permission` or approval request is sent for a dynamic tool's call: the door allows it as it does ACP's
+own. `thread/resume` has no `dynamicTools` field, so a resumed thread has the tools it was started with (not measured on a real Codex: the frames are the schema's and a stub's).
+
 ## Kernel: Actors
 
 - `Actor`: an opaque id never reused, its kind (`Root`, `Agent`, `Job`, `Anonymous`, `Plugin`: one per start of a plugin, `15-bus.md`), the actor that started it (where one did),

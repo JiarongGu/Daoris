@@ -1,0 +1,81 @@
+using System.Text.Json.Nodes;
+using Daoris.Kernel;
+
+namespace Daoris.Agents;
+
+/// <summary>What the doors that speak JSON-RPC lines to the agent's process share (D380, D387): starting it under the run's place, the tools the run serves, the turn that is
+/// settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. The ACP door and the Codex door are the two; each adds its protocol's own
+/// open, turn and answers.</summary>
+internal abstract class ProcessDoor : IDoor
+{
+    protected ProcessDoor(DoorStart start)
+    {
+        Start = start;
+        served = new ServedTools(start.Tools, () => start.Core.Report(new ServerGiven(start.Core.Now, ServedTools.Name, true)));
+    }
+
+    protected DoorStart Start { get; }
+
+    /// <summary>Under `turn`: which turn runs and whether it has been settled; whichever of a turn's endings comes first settles it.</summary>
+    protected readonly object turn = new();
+    protected int turnId;
+    protected bool settled;
+
+    protected HeldProcess? process;
+    protected LinePeer? peer;
+    protected Stderr? stderr;
+    /// <summary>The run is reaped: a tool call still waiting ends with the run it came over.</summary>
+    protected readonly ServedTools served;
+
+    public abstract Task<string> OpenAsync(string prompt, CancellationToken ct);
+    public abstract void Say(string words);
+    public abstract Task InterruptAsync();
+    public ModeRan? Mode { get; protected set; }
+
+    /// <summary>Starts the process and reads its lines into <paramref name="incoming"/>; the exception where it could not start.</summary>
+    protected Exception? Launch(Action<string, JsonObject> incoming)
+    {
+        try { process = Start.Held.Start(Start.Spec(), Start.Owner); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
+        stderr = new Stderr(process);
+        peer = new LinePeer(process, incoming);
+        Start.Core.Watch(process);
+        return null;
+    }
+
+    public async Task ReapAsync()
+    {
+        served.End();
+        if (process is not null) await process.EndTreeAsync();
+    }
+
+    protected bool Settle(int id)
+    {
+        lock (turn)
+        {
+            if (id != turnId || settled) return false;
+            return settled = true;
+        }
+    }
+
+    protected async Task Failed(Failure failure)
+    {
+        await ReapAsync();
+        Start.Core.Fail(failure);
+    }
+
+    /// <summary>The words an agent that died or refused left: its error, else what it wrote to its error stream.</summary>
+    protected async Task<Failure> ReadAsync(Exception e)
+    {
+        var words = e.Message;
+        if (e is PeerError { FromExit: true } && stderr is not null && await stderr.TailAsync() is { Length: > 0 } tail) words = tail;
+        return Start.Read(words);
+    }
+
+    /// <summary>One ask to the gate; an ask that fails is denied.</summary>
+    protected async Task<PermissionVerdict> Ask(PermissionAsk ask)
+    {
+        try { return await Start.Ask(ask, CancellationToken.None); }
+        catch (Exception) { return PermissionVerdict.Deny("the ask failed"); }
+    }
+}

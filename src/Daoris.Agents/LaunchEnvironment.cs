@@ -57,11 +57,11 @@ internal static class LaunchEnvironment
 
     /// <summary>The same environment for one of the agent's other commands (its usage read). The agent's own CLI is the one its install
     /// holds where there is one.</summary>
-    public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input, Command command) =>
-        Prepare(adapter, input) with
+    public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input, Command? command) =>
+        command is null ? Prepare(adapter, input) : Prepare(adapter, input) with
         {
-            Program = command.Program == adapter.Program ? Started(input.Program ?? command.Program)
+            Program = command!.Program == adapter.Program ? Started(input.Program ?? command.Program)
                 : adapter.CliName is { } name && command.Program == name && input.Cli is { } cli ? Started(cli) : command.Program,
-            Arguments = command.Arguments,
+            Arguments = command!.Arguments,
         };
 }

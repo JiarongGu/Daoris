@@ -9,9 +9,9 @@ namespace Daoris.Agents;
 /// conversation, sets model and effort before the first prompt, and reads a turn's stop reason and last message as the run's facts.
 /// A failure is read from an error reply or a process exit; the last message of a turn that ended normally is read only for a limit or
 /// a sign-out that begins it.</summary>
-internal sealed partial class AcpDoor(DoorStart s) : IDoor
+internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
 {
-    readonly object turn = new();
+    DoorStart s => Start;
     readonly System.Text.StringBuilder lastMessage = new();
     readonly HashSet<string> openCalls = [];
     // Under `turn`: the server and tool each MCP call was first named with (Codex names them only when the call opens), the context and the live
@@ -19,24 +19,21 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
     readonly Dictionary<string, (string Server, string? Tool)> named = [];
     (long, long)? context;
     IReadOnlyList<WindowUse>? windows;
-    HeldProcess? process;
-    LinePeer? peer;
-    Stderr? stderr;
-    string conversation = s.Resume ?? "";
+    string conversation = start.Resume ?? "";
     string? acknowledged;
     // The mode the agent last said it runs in, how many updates have said one, and whether the open succeeded (only then is a mode said, and a change a fact).
     volatile string? mode;
     int modeHeard;
     volatile bool opened;
     volatile bool replaying;
-    // Under `turn`: which turn runs, whether it has been settled, what has been heard of it.
-    int turnId, asking;
-    bool settled, heard;
+    // Under `turn` (with the turn and whether it is settled, which the base holds): what has been heard of it.
+    int asking;
+    bool heard;
     DateTimeOffset lastHeard;
 
-    public async Task<string> OpenAsync(string prompt, CancellationToken ct)
+    public override async Task<string> OpenAsync(string prompt, CancellationToken ct)
     {
-        if (Launch() is { } unstarted)
+        if (Launch(Incoming) is { } unstarted)
         {
             s.Core.Fail(s.Fatal(unstarted.Message));
             return conversation;
@@ -57,9 +54,7 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         return conversation;
     }
 
-    public void Say(string words) => Turn(words);
-
-    public ModeRan? Mode { get; private set; }
+    public override void Say(string words) => Turn(words);
 
     ModeRan? Ran(string? id) => id is null ? null : s.Ran?.Invoke(id) ?? new ModeRan(id, Asking.Own, false);
 
@@ -69,7 +64,7 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
     /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
     public async Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
-        if (Launch() is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
+        if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
         phase?.Invoke(SignInPhase.Starting);
         this.asked = asked;
         var authenticating = false;
@@ -86,7 +81,7 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
                 // it came to, the agent is started again and asked, since what it wrote is read from the home by a start that began after it.
                 await RunLoginAsync(login, ct);
                 await ReapAsync();
-                if (Launch() is not null) return null;
+                if (Launch(Incoming) is not null) return null;
                 authenticating = false;
                 phase?.Invoke(SignInPhase.Checking);
                 return await SignedIn(await Request("initialize", SignInHello(), ct), ct);
@@ -172,16 +167,6 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         catch (PeerError e) when (e.Code == AuthRequired) { return false; }
     }
 
-    Exception? Launch()
-    {
-        try { process = s.Held.Start(s.Spec(), s.Owner); }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
-        stderr = new Stderr(process);
-        peer = new LinePeer(process, Incoming);
-        s.Core.Watch(process);
-        return null;
-    }
-
     /// <summary>The session's place and the one server the agent may call: the caller's tools, served here over this connection (`type: acp`).</summary>
     JsonObject Cwd() => new()
     {
@@ -202,15 +187,6 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         capabilities["elicitation"] = new JsonObject { ["url"] = new JsonObject() };
         capabilities["_meta"] = new JsonObject { ["terminal-auth"] = true };
         return hello;
-    }
-
-    /// <summary>The run is reaped: a tool call still waiting ends with the run it came over.</summary>
-    readonly ServedTools served = new(s.Tools, () => s.Core.Report(new ServerGiven(s.Core.Now, ServedTools.Name, true)));
-
-    public async Task ReapAsync()
-    {
-        served.End();
-        if (process is not null) await process.EndTreeAsync();
     }
 
     async Task Open(CancellationToken ct)
@@ -288,16 +264,6 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         if (s.Adapter.QuietEndsTurn) _ = Task.Run(() => Watch(id));
     }
 
-    // Whichever of a turn's endings comes first settles it; a later one (a prompt answered after the quiet bound) is not heard.
-    bool Settle(int id)
-    {
-        lock (turn)
-        {
-            if (id != turnId || settled) return false;
-            return settled = true;
-        }
-    }
-
     // A turn that says no end (CODEXWAKE1): quiet, with something heard and no call or ask open, past the bound, is a turn that ended.
     async Task Watch(int id)
     {
@@ -346,22 +312,9 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         }
     }
 
-    async Task Failed(Failure failure)
-    {
-        await ReapAsync();
-        s.Core.Fail(failure);
-    }
-
     // Refused for want of authentication is a sign-out whatever the words; anything else is read from them.
     async Task<Failure> Reading(Exception e) =>
-        e is PeerError { Code: AuthRequired } ? new Failure(EndKind.Access, null, null, s.Clean(e.Message)) : s.Read(await Words(e));
-
-    // The words an agent that died or refused left: its error, else what it wrote to its error stream.
-    async Task<string> Words(Exception e)
-    {
-        if (e is PeerError { FromExit: true } && stderr is not null && await stderr.TailAsync() is { Length: > 0 } tail) return tail;
-        return e.Message;
-    }
+        e is PeerError { Code: AuthRequired } ? new Failure(EndKind.Access, null, null, s.Clean(e.Message)) : await ReadAsync(e);
 
     async Task<JsonNode?> Request(string method, JsonObject parameters, CancellationToken ct)
     {
@@ -468,8 +421,7 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         if (verdict is null)
         {
             lock (turn) { asking++; lastHeard = s.Core.Now; heard = true; }
-            try { verdict = await s.Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)), CancellationToken.None); }
-            catch (Exception) { verdict = PermissionVerdict.Deny("the ask failed"); }
+            try { verdict = await Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call))); }
             finally { lock (turn) { asking--; lastHeard = s.Core.Now; } }
         }
         // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
@@ -485,11 +437,12 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         catch (IOException) { }
     }
 
-    public void Interrupt()
+    public override Task InterruptAsync()
     {
-        if (process is null) return;   // an agent that never started has nothing to cancel
+        if (process is null) return Task.CompletedTask;   // an agent that never started has nothing to cancel
         try { Send(new JsonObject { ["method"] = "session/cancel", ["params"] = new JsonObject { ["sessionId"] = conversation } }); }
         catch (IOException) { }
+        return Task.CompletedTask;
     }
 
     /// <summary>The protocol's own code for a session refused until the owner signs in.</summary>

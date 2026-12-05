@@ -27,11 +27,6 @@ public class FailureTableTests
         { "claude-code", "API Error: 529 overloaded_error", EndKind.Transient, null, "" },
         { "claude-code", "something nobody recorded", EndKind.Fatal, null, "" },
         // codex-acp
-        { "codex-acp", "You’ve hit your usage limit. Try again at 4:05 PM.", EndKind.Limit, null, "2026-12-01T16:07:00" },
-        { "codex-acp", "You've hit your usage limit for GPT-5-Codex. Try again at Oct 3rd, 2026 4:05 PM.", EndKind.Limit, "GPT-5-Codex", "2026-12-01T10:00:00" },
-        { "codex-acp", "You've hit your usage limit. Try again at Dec 3rd, 2026 4:05 PM.", EndKind.Limit, null, "2026-12-03T16:07:00" },
-        { "codex-acp", "You've hit your usage limit. Try again later.", EndKind.Limit, null, "2026-12-01T10:00:00" },
-        { "codex-acp", "You hit your spend cap set by root of your workspace", EndKind.Limit, null, "2026-12-01T10:00:00" },
         { "codex-acp", "Not logged in", EndKind.Access, null, "" },
         { "codex-acp", "Selected model is at capacity right now", EndKind.Transient, null, "" },
         // openai-compatible: no sentence of this kind is recorded yet, so only its guessed rows are held
@@ -57,8 +52,6 @@ public class FailureTableTests
     [InlineData("claude-code", "You've hit your session limit · resets 7am (UTC)", EndKind.Limit)]
     [InlineData("claude-code", "  You’ve hit your weekly limit · resets Dec 5, 4pm (UTC)\n", EndKind.Limit)]
     [InlineData("claude-code", "authentication required", EndKind.Access)]
-    [InlineData("codex-acp", "You've hit your usage limit. Try again later.", EndKind.Limit)]
-    [InlineData("codex-acp", "You hit your spend cap set by root of your workspace", EndKind.Limit)]
     [InlineData("codex-acp", "Not logged in", EndKind.Access)]
     [InlineData("openai-compatible", "no key", EndKind.Access)]
     public void A_turn_s_last_message_that_begins_with_a_recorded_limit_or_sign_out_is_that_failure(string agent, string message, EndKind kind) =>
