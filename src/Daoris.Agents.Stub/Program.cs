@@ -80,7 +80,7 @@ switch (args.FirstOrDefault() ?? "acp")
 }
 
 // Test-only: the server's side of one `codex app-server` conversation, played from `app-server-script.jsonl` in the home (the shape of Recordings/codex-app-server-*.jsonl: a `{dir, msg}` per line).
-// The first app-server process to start takes the file (so the usage read that follows a turn answers as before); an `in` frame is sent as it is (a `stderr` one to the error stream), and an `out` frame
+// The first app-server process to start takes the file (so the usage read that follows a turn answers as before); an `in` frame is sent as it is (a `stderr` one to the error stream, a `sleep` one waits that many milliseconds, an `exit` one ends the process), and an `out` frame
 // waits for the client's next line, which is kept in `app-server-received.jsonl`. When the script ends the process keeps reading, and keeping, until its input does.
 static class Script
 {
@@ -104,6 +104,8 @@ static class Script
                 Shared.Append(received, line + "\n");
             }
             else if (frame["msg"]!["stderr"] is { } words) Console.Error.Write(words.GetValue<string>());
+            else if (frame["msg"]!["sleep"] is { } ms) Thread.Sleep(ms.GetValue<int>());   // a pause between two frames, so the client takes the one before the other
+            else if (frame["msg"]!["exit"] is not null) return 0;   // the server ends here, its client having heard what came before
             else Console.WriteLine(frame["msg"]!.ToJsonString());
         for (string? rest; (rest = Console.In.ReadLine()) is not null;) Shared.Append(received, rest + "\n");
         return 0;
