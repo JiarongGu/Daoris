@@ -73,10 +73,9 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 
   It absorbs the earlier session panel (Passage, Running, Made) and the inspector: a press on a finding, a file, a
   requirement or a call opens its detail over the cards with a back press. The ring and the bar's chip open the cards. Shown or hidden is
-  the one kept state, by the strip's panel toggle or Ctrl+Alt+B (on by default only where it fits beside the pane and the side panel, from 92.75rem; the owner's own press stands at any width it fits, so hiding the side panel never brings the panel in by itself). **Width**: the right panel stands beside the pane only where the pane keeps its reading column (46rem, `--size-column`):
-  from 89.75rem with the side panel (side 18.75 + column 46 + rail 25) and from 71rem with it hidden. Narrower it is a sheet over the pane, from the strip's toggle or, in the bar,
+  the one kept state, by the strip's panel toggle or Ctrl+Alt+B (on by default wherever it fits beside the pane; the owner's own press stands wherever it fits). **Width**: the right panel stands beside the pane wherever its least (220px) and the pane's floor (320px) fit, from 33.75rem, with the side panel kept as a column from 64rem: its column is the width the owner kept, no less than 220px and no more than what leaves the pane 320px, so it shrinks toward its least before anything hides and never takes the side panel's place. Narrower than 33.75rem it is a sheet over the pane, from the strip's toggle or, in the bar,
   one chip from the same rows (*3 of 5 · +120 -30 · 2 agents running*); the sheet is modal (a scrim and a focus trap, Esc and the scrim put it away). A ring under the composer shows the
-  fullest window of the account the line's newest part runs on, with its reset, and opens Usage. Drag-to-resize is later.
+  fullest window of the account the line's newest part runs on, with its reset, and opens Usage. The edge drags and the width is kept (`13-window.md`).
   What the plan pulls in from the old window, and why, is in the steward's scratch (`window-design/pull-in.md`).
 - **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, moving, accounts in a sentence, the
   language, the version (what waits on root is the strip's). An item with an act is a press; the page computes none of the numbers.

@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { number, show, ui } from "../core/translate.ts";
 import { close } from "../core/overlay.ts";
-import { clampWidth, rowsShown } from "../core/pane.ts";
+import { clampWidth, draggedWidth, rowsShown } from "../core/pane.ts";
 import { useKeepTab, useKeepWidth, useTab, useWidth, type Kind } from "../core/panel.ts";
 import { showRail, toggleRail, useSheetOpen } from "../core/rail.ts";
 import { go } from "../core/router.ts";
@@ -26,6 +26,11 @@ function Nested({ id }: { id: string }) {
   return row?.shape === "Well" ? <RowView id={id} /> : <PaneRow id={id} />;
 }
 
+/// What a start's own reports are called before the start's name (the three rows of one start carry the same title): the page names the kinds the core stands under a part, nothing else.
+function kindWord(kind: string): string {
+  return kind === "context" ? `${ui("pane.kind.context")}: ` : kind === "mcp" ? `${ui("pane.kind.mcp")}: ` : kind === "usage" ? `${ui("pane.kind.usage")}: ` : "";
+}
+
 /// The one anatomy of every row in every pane: its mark, its words, a detail line, a trailing value (how long) and a chevron. A press opens the row in place, under it: what it waits on, its acts, how it is known, the
 /// rows it names, and where it goes (a session, the audit). Nothing is opened over the pane and nothing goes back.
 function PaneRow({ id }: { id: string }) {
@@ -38,7 +43,7 @@ function PaneRow({ id }: { id: string }) {
       <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
         <StateMark state={row.state} quiet />
         <Box className="pane-words">
-          <Text tone="strong">{show(row.title)}</Text>
+          <Text tone="strong">{kindWord(row.kind)}{show(row.title)}</Text>
           {row.detail || row.waitsOn ? <Text tone="faint">{[row.waitsOn, row.detail].filter((t) => t).map((t) => show(t!)).join(" · ")}</Text> : null}
         </Box>
         {row.since ? <Age iso={row.since} /> : null}
@@ -89,22 +94,36 @@ function Tab({ id, active, pick }: { id: string; active: boolean; pick: () => vo
   );
 }
 
-/// The panel's left edge, which drags the width (no narrower than 220, and the pane keeps 320 beside the side panel) and answers the arrow keys; the width is kept where the drag ends.
+/// The panel's left edge, which drags the width and answers the arrow keys; the width is kept where the drag ends. As in Orca's resize handle the edge keeps the distance from the pointer it was grabbed at (an off-centre
+/// grab never jumps), the pointer is captured, and a release the window never saw (a buttonless move, a lost capture, a blur, a hidden page) ends the drag. The limits are `core/pane.ts`'s: no narrower than 220, the pane keeps 320.
 function Edge() {
   const keep = useKeepWidth();
   const width = useWidth();
-  const apply = (w: number) => { const side = document.querySelector(".shell-side")?.getBoundingClientRect().width ?? 0; const next = clampWidth(w, innerWidth, side); document.documentElement.style.setProperty("--panel-width", `${next}px`); return next; };
+  const side = () => document.querySelector(".shell-side")?.getBoundingClientRect().width ?? 0;
+  const show = (w: number) => document.documentElement.style.setProperty("--panel-width", `${w}px`);
   const drag = (event: PointerEvent) => {
     event.preventDefault();
-    let last = width;
-    const move = (e: globalThis.PointerEvent) => { last = apply(innerWidth - e.clientX); };
-    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); keep(last); };
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
+    const edge = event.currentTarget as HTMLElement;
+    const start = document.querySelector(".shell-rail")?.getBoundingClientRect().width ?? width;
+    const [startX, id, reach] = [event.clientX, event.pointerId, side()];
+    let last = start;
+    edge.setPointerCapture(id);
+    const follow = (e: globalThis.PointerEvent) => { last = draggedWidth(start, startX, e.clientX, innerWidth, reach); show(last); };
+    const end = () => {
+      for (const [target, name, fn] of [[window, "pointermove", move], [window, "pointerup", up], [window, "pointercancel", end], [edge, "lostpointercapture", end], [window, "blur", end]] as const) target.removeEventListener(name, fn as EventListener);
+      document.removeEventListener("visibilitychange", hidden);
+      if (edge.hasPointerCapture(id)) edge.releasePointerCapture(id);
+      keep(last);
+    };
+    const move = (e: globalThis.PointerEvent) => { if (e.pointerId !== id) return; if (e.buttons === 0) end(); else follow(e); };
+    const up = (e: globalThis.PointerEvent) => { if (e.pointerId === id) { follow(e); end(); } };
+    const hidden = () => { if (document.visibilityState === "hidden") end(); };
+    for (const [target, name, fn] of [[window, "pointermove", move], [window, "pointerup", up], [window, "pointercancel", end], [edge, "lostpointercapture", end], [window, "blur", end]] as const) target.addEventListener(name, fn as EventListener);
+    document.addEventListener("visibilitychange", hidden);
   };
   const key = (event: KeyboardEvent) => {
     const step = event.key === "ArrowLeft" ? 16 : event.key === "ArrowRight" ? -16 : 0;
-    if (step !== 0) { event.preventDefault(); keep(apply(width + step)); }
+    if (step !== 0) { event.preventDefault(); const next = clampWidth(width + step, innerWidth, side()); show(next); keep(next); }
   };
   return <Box className="pane-edge" role="separator" aria-orientation="vertical" aria-label={ui("pane.resize")} aria-valuenow={width} tabIndex={0} onPointerDown={drag} onKeyDown={key} />;
 }

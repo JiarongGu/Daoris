@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { overlay, toggle, useOverlay } from "./overlay.ts";
+import { LEAVE_PANE, MIN_PANEL } from "./pane.ts";
 
 const key = "daoris.rail";
 const listeners = new Set<() => void>();
@@ -8,17 +9,15 @@ function emit(): void {
   for (const listener of [...listeners]) listener();
 }
 
-/// Whether the rail is on: the owner's own choice where they made one (kept for the window), else on where it fits beside the pane with the side panel shown, so hiding the side panel
-/// never brings the rail in on its own. Where the pane would lose its reading column the stylesheet keeps it closed whatever this says.
+/// Whether the rail is on: the owner's own choice where they made one (kept for the window), else on where it fits beside the pane. Where it does not the stylesheet keeps it closed whatever this says.
 export const railOn = (kept: string | null, roomWithSide: boolean): boolean => kept === "shown" ? true : kept === "hidden" ? false : roomWithSide;
 
-const shown = (): boolean => railOn(localStorage.getItem(key), matchMedia(railQuery(true)).matches);
+const shown = (): boolean => railOn(localStorage.getItem(key), matchMedia(railQuery()).matches);
 
-/// The width from which the rail stands beside the pane: the side panel where it is on show, the reading column and the rail, in the tokens' rem
-/// (18.75 + 46 + 25, and without the side panel 46 + 25). `shell.css` says the same two widths; a test holds them to the tokens.
-export const railQuery = (side: boolean): string => `(min-width: ${side ? 89.75 : 71}rem)`;
+/// The width from which the panel stands beside the pane, with the side panel a column or not: its least and the pane's floor (220 + 320, in rem). `shell.css` says the same width; a test holds them together.
+export const railQuery = (): string => `(min-width: ${(MIN_PANEL + LEAVE_PANE) / 16}rem)`;
 
-const beside = (): boolean => matchMedia(railQuery(sideShown())).matches;
+const beside = (): boolean => matchMedia(railQuery()).matches;
 
 /// The strip's rail toggle and Ctrl+Alt+B: where the rail stands beside the pane it is shown or hidden (and the choice kept); where it would not, the same press opens or closes it over the pane, as a sheet.
 export function toggleRail(): void {
@@ -45,7 +44,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useRailShown(): boolean {
-  useMedia(railQuery(true));   // the default follows the width
+  useMedia(railQuery());   // the default follows the width
   return useSyncExternalStore(subscribe, shown);
 }
 export const useSideShown = (): boolean => useSyncExternalStore(subscribe, sideShown);
@@ -69,7 +68,7 @@ export function showRail(): void {
 }
 
 /// Whether the rail has room to stand beside the pane at this width, with the side panel as the owner has it.
-export const useRailBeside = (): boolean => useMedia(railQuery(useSideShown()));
+export const useRailBeside = (): boolean => useMedia(railQuery());
 
 /// Whether the rail is on show at this width: the owner's choice where it stands beside the pane, else whether the sheet is open.
 export function useRailOpen(): boolean {

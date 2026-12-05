@@ -79,5 +79,8 @@
   "pane.open": "Open",
   "pane.resize": "Resize the right panel",
   "boundary.region": "This tab stopped. The rest of the window is fine.",
-  "boundary.retry": "Try again"
+  "boundary.retry": "Try again",
+  "pane.kind.context": "Context",
+  "pane.kind.mcp": "Tool servers",
+  "pane.kind.usage": "Usage"
 }

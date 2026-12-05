@@ -12,3 +12,6 @@ export const clampWidth = (width: number, whole: number, side: number): number =
 
 /// The pane a kind of place opens on: the one kept for it where that pane is still there, else the first.
 export const tabIn = (kept: string | undefined, panes: string[]): string => (kept !== undefined && panes.includes(kept) ? kept : panes[0] ?? "");
+
+/// A drag in progress: the width at the grab plus how far the pointer has gone left of where it grabbed, so the edge stays at the distance from the pointer it was grabbed at (an off-centre grab never jumps), kept between the two limits.
+export const draggedWidth = (start: number, startX: number, x: number, whole: number, side: number): number => clampWidth(start + startX - x, whole, side);

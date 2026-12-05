@@ -30,11 +30,12 @@ children (`Lines` names `output/`, `context/`, `mcp/`, `usage/`); a session hand
 
 ## Width and kept state
 
-The panel stands beside the pane only where the pane keeps its reading column. Otherwise it is the sheet over the pane. The breakpoint is computed from the tokens
-(side 18.75rem, column 46rem, panel 25rem): 89.75rem beside the side panel, 71rem with it hidden. The sheet is modal; below 64rem the drawer is unchanged; below
-45rem the sheet is the full window. The strip's toggle and Ctrl+Alt+B flip shown or hidden, which stays the window's one key `daoris.rail` (shown by default).
+The panel stands beside the pane wherever its least (220px, `--size-panel-min`) and the pane's floor (320px, `--size-pane-floor`) fit: from 33.75rem, with the side
+panel a column from 64rem and never given up for the panel. Its column is the kept width (400px until dragged) clamped between the least and what leaves the pane
+its floor, so at 1280 the side panel (300) stays and the panel shrinks toward 220 before anything hides. Narrower than 33.75rem it is the sheet over the pane. The
+sheet is modal; below 64rem the drawer is unchanged; below 45rem the sheet is the full window. The strip's toggle and Ctrl+Alt+B flip shown or hidden, which stays the window's one key `daoris.rail` (shown by default).
 
-The left edge drags: no narrower than 220 and the pane keeps 320 (Orca's two limits); the arrow keys move it by 16. The width (`panel.width`, `preference/panel`'s
+The left edge drags: no narrower than 220 and the pane keeps 320 (Orca's two limits), the edge keeping the distance from the pointer it was grabbed at and the pointer captured; the arrow keys move it by 16. The width (`panel.width`, `preference/panel`'s
 figure, 400 until dragged) and the tab each kind of place keeps (`panel.tab.main`, `.session`, `.home`, `preference/panel/tab/<kind>`'s class) are Views'
 preferences, kept in `preferences.json`; a width outside 220 to 1600 or a pane the kind does not have is refused. Each pane stands in a fault boundary: a pane that
 throws is replaced by a line and *Try again*, and the rest of the window goes on.
@@ -52,6 +53,6 @@ tells her that place in the turn's prompt. "Set this repository up" said from a 
 4. A pane carries its figure and its dot, and the strip's toggle the most urgent (`ViewServiceTests`).
 5. The width and the tab of each kind of place are kept by the next start, and out-of-range ones are refused (`SettingsTests`).
 6. A start opens on its output, context, servers and tokens (`RailFactsTests`).
-7. The panel is a sheet below the width where the reading column fits beside it (`rail.test.ts`); a pane shows five rows; the edge keeps 220 and leaves 320; the kept tab
-   falls back to the first pane (`pane.test.ts`).
+7. The panel stands beside the pane from 220 + 320 with or without the side panel and is a sheet below (`rail.test.ts`); a pane shows five rows; the edge keeps 220 and leaves 320 and a
+   drag keeps its grab point; the kept tab falls back to the first pane (`pane.test.ts`).
 8. Her send carries the place, and the turn's prompt names it (`ViewServiceTests`, `DeskTests`).

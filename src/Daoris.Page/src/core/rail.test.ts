@@ -11,7 +11,8 @@ test("the panel stands beside the pane from its least plus the pane's floor, wit
   const wanted = `(min-width: ${(MIN_PANEL + LEAVE_PANE) / 16}rem)`;
   assert.equal(railQuery(), wanted);
   assert.ok(css.includes(wanted), `shell.css has ${wanted}`);
-  assert.ok(css.includes(`clamp(${MIN_PANEL}px`) && css.includes(`${LEAVE_PANE}px`), "the column is clamped between 220px and what leaves the pane 320px");
+  const tokens = readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
+  assert.ok(tokens.includes(`--size-panel-min: ${MIN_PANEL}px`) && tokens.includes(`--size-pane-floor: ${LEAVE_PANE}px`) && css.includes("clamp(var(--size-panel-min)"), "the column is clamped between the least and what leaves the pane its floor");
   assert.ok(!css.includes("89.75rem") && !css.includes("71rem"), "no breakpoint from the token's width");
 });
 
