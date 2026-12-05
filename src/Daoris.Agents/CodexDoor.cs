@@ -86,9 +86,9 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
             var p = new JsonObject { ["threadId"] = conversation, ["input"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }) };
             if (s.Effort is { } effort) p["effort"] = effort;
             try { turnOf = Str((await Request("turn/start", p, CancellationToken.None))?["turn"]?["id"]); }
-            catch (Exception e) when (e is PeerError or IOException)
+            catch (Exception e)
             {
-                if (Settle(id)) await Failed(await ReadAsync(e));
+                if (Settle(id)) await Failed(e is PeerError or IOException ? await ReadAsync(e) : s.Fatal(e.GetType().Name + ": " + e.Message));   // whatever the send met ends the turn, so none hangs
             }
         });
     }
