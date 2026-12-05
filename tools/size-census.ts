@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 // enforced: false marks a unit whose old code still stands; its ceiling binds from its cut-over.
-export type Unit = { id: string; enforced?: boolean; paths: string[]; tests: string[]; ceiling: { production: number; tests: number } };
+// ceiling.ratio, where set, caps the unit's tests against its production: tests may grow with the code, never faster (owner 12-05).
+export type Unit = { id: string; enforced?: boolean; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
 export type CutOver = { unit: string; at: string; total: number };
 export type Config = { units: Unit[]; cutOvers: CutOver[]; sleeps?: number };
 export type Row = { id: string; production: number; tests: number; over: boolean; unit: Unit };
@@ -47,13 +48,15 @@ export function census(root: string, config: Config = loadConfig(root)) {
   const rows: Row[] = config.units.map((unit) => {
     const production = sum(list, unit.paths, root, isProduction);
     const tests = sum(list, unit.paths, root, (f) => testFile.test(f)) + sum(list, unit.tests, root);
-    return { id: unit.id, production, tests, unit, over: unit.enforced !== false && (production > unit.ceiling.production || tests > unit.ceiling.tests) };
+    const outgrown = unit.ceiling.ratio !== undefined && production > 0 && tests / production > unit.ceiling.ratio;
+    return { id: unit.id, production, tests, unit, over: unit.enforced !== false && (production > unit.ceiling.production || tests > unit.ceiling.tests || outgrown) };
   });
   return { rows, total: sum(list, ["src", "tools"], root) };
 }
 
 export function format(rows: Row[], total: number): string {
-  const out = rows.map((r) => `${r.id.padEnd(10)} production ${r.production}/${r.unit.ceiling.production}  tests ${r.tests}/${r.unit.ceiling.tests}${r.over ? "  OVER" : ""}`);
+  const ratio = (r: Row) => (r.unit.ceiling.ratio === undefined || r.production === 0 ? "" : `  ratio ${(r.tests / r.production).toFixed(2)}/${r.unit.ceiling.ratio.toFixed(2)}`);
+  const out = rows.map((r) => `${r.id.padEnd(10)} production ${r.production}/${r.unit.ceiling.production}  tests ${r.tests}/${r.unit.ceiling.tests}${ratio(r)}${r.over ? "  OVER" : ""}`);
   return [...out, `total      ${total}`].join("\n");
 }
 

@@ -84,7 +84,9 @@ Declared in `daoris.json`; look here before searching.
   then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
   `.claude/skills/` and `daoris.lock` are written by it, never by hand.
 - Land with `node tools/land.ts <branch> --push` from the main checkout, after the two reviews; nothing else lands on main.
-- Each unit has a production and test ceiling in `tools/units.json`; a slice that would pass it redraws its note.
+- Each unit has a production and test ceiling in `tools/units.json`, and a ratio its tests may not pass against its production
+  (tests grow with the code, never faster); a slice that would pass one redraws its note. A ceiling or ratio is raised only
+  in a commit of its own that says which job grew, never beside the code, and never by joining lines to fit.
 - `local/` (ignored) holds private context and session scratch, and the private-name list `daoris check` reads;
   `_fixtures/` is the tests' and tools' scratch.
 
