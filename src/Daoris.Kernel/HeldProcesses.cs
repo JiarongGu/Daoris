@@ -146,14 +146,14 @@ public sealed class HeldProcess : IAsyncDisposable
 {
     readonly Child child;
     readonly JobObject? job;
-    readonly int maxLine;
+    readonly LineSource output, error;
     volatile Usage? used;   // kept when the job closes, for the cost of what ran
 
     internal HeldProcess(Child child, JobObject? job, Action dropRecord, int maxLine)
     {
         this.child = child;
         this.job = job;
-        this.maxLine = maxLine;
+        (output, error) = (new LineSource(child.Output, maxLine), new LineSource(child.Error, maxLine));
         Id = child.Id;
         Exited = Task.Run(async () =>
         {
@@ -167,8 +167,8 @@ public sealed class HeldProcess : IAsyncDisposable
 
     public int Id { get; }
     public StreamWriter Input => child.Input;
-    public IAsyncEnumerable<string> Lines => ReadLines(child.Output, maxLine);
-    public IAsyncEnumerable<string> ErrorLines => ReadLines(child.Error, maxLine);
+    public IAsyncEnumerable<string> Lines => output.Lines();
+    public IAsyncEnumerable<string> ErrorLines => error.Lines();
     public Task<int> Exited { get; }
 
     /// <summary>What the process and everything it started have used: the peak memory and the processor time, read from its job while it runs and kept after; null where no job is (not Windows).</summary>
@@ -189,28 +189,50 @@ public sealed class HeldProcess : IAsyncDisposable
         await EndTreeAsync();
         child.Dispose();
     }
+}
 
-    /// <summary>Each line, ended as a reader's line is (`\n`, `\r` or `\r\n`); a line that runs past <paramref name="max"/> characters ends the read with
-    /// an InvalidDataException, so a writer that never ends its line cannot fill the reader's memory.</summary>
-    static async IAsyncEnumerable<string> ReadLines(StreamReader reader, int max, [EnumeratorCancellation] CancellationToken ct = default)
+/// <summary>One output stream read as lines, ended as a reader's line is (`\n`, `\r` or `\r\n`), decoded from the bytes as they come. It reads the
+/// stream itself, not through a StreamReader: that one, asked for more characters than one read gave, waits for the writer's next bytes before it
+/// hands over what it has whenever a read filled its byte buffer, so complete lines of a full read were held back until the writer wrote again. A line
+/// that runs past the bound ends the read with an InvalidDataException (so a writer that never ends its line cannot fill the reader's memory) and a
+/// later read goes on after it, from what had been read.</summary>
+sealed class LineSource(StreamReader reader, int max)
+{
+    readonly Stream stream = reader.BaseStream;
+    readonly Decoder decoder = reader.CurrentEncoding.GetDecoder();
+    readonly byte[] bytes = new byte[4096];
+    readonly char[] chars = new char[4096];
+    readonly StringBuilder line = new();
+    int at, length;
+    bool afterReturn;
+
+    public async IAsyncEnumerable<string> Lines([EnumeratorCancellation] CancellationToken ct = default)
     {
-        var line = new StringBuilder();
-        var buffer = new char[4096];
-        var afterReturn = false;
-        for (int read; (read = await reader.ReadAsync(buffer, ct)) > 0;)
-            for (var at = 0; at < read; at++)
+        while (true)
+        {
+            while (at < length)
             {
-                var c = buffer[at];
+                var c = chars[at++];
                 if (afterReturn && c == '\n') { afterReturn = false; continue; }
                 afterReturn = c == '\r';
                 if (c is '\r' or '\n')
                 {
-                    yield return line.ToString();
+                    var done = line.ToString();
                     line.Clear();
+                    yield return done;
                 }
                 else if (line.Length == max) throw new InvalidDataException($"a line ran past {max} characters");
                 else line.Append(c);
             }
-        if (line.Length > 0) yield return line.ToString();
+            var read = await stream.ReadAsync(bytes, ct);
+            if (read == 0) break;
+            (at, length) = (0, decoder.GetChars(bytes, 0, read, chars, 0));
+        }
+        if (line.Length > 0)
+        {
+            var rest = line.ToString();
+            line.Clear();
+            yield return rest;
+        }
     }
 }
