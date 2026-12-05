@@ -26,17 +26,17 @@ public class RowsBuildTests
     }
 
     [Fact]
-    public void A_rows_build_reads_which_agents_have_a_ready_account_once_for_all_its_lines_and_offers_each_line_the_others()
+    public async Task A_rows_build_reads_which_agents_have_a_ready_account_once_for_all_its_lines_and_offers_each_line_the_others()
     {
         var deeds = new Deeds();
-        LineState Of(string agent) => LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "base", "c", "p", agent, "main"))]);
+        LineState Of(string agent) => LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "base", "c", "p", agent, "main")), (DateTimeOffset.UnixEpoch, new PartOpened(1, agent, "a", "a-1", "conv", "start"))]);
         var states = Enumerable.Range(0, 4).Select(i => ($"s{i}", "T", Of("stub"), (IReadOnlyList<(DateTimeOffset, LineFact)>)[], (IReadOnlyList<(string, int, DateTimeOffset)>)[], (IReadOnlyDictionary<int, PartFigures>)new Dictionary<int, PartFigures>(), ((string, Words, DateTimeOffset)?)null, (string?)null)).ToList();
         var rows = new LineRows(() => states, deeds, new Clock(), _ => new Words("actor.job"), () => new HashSet<string>());
 
         using var stop = new CancellationTokenSource();
         var first = rows.Watch(stop.Token).GetAsyncEnumerator(stop.Token);
         var seen = new List<Row>();
-        while (seen.Count < 4 && first.MoveNextAsync().AsTask().Result) { if (first.Current is Upserted { Row.Kind: "line" } u) seen.Add(u.Row); }
+        while (seen.Count < 4 && await first.MoveNextAsync()) { if (first.Current is Upserted { Row.Kind: "line" } u) seen.Add(u.Row); }
         stop.Cancel();
 
         Assert.Equal(1, deeds.Reads);

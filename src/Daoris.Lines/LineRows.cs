@@ -23,7 +23,7 @@ internal sealed class LineRows : IRowSource
         this.who = who;
         earlier = questionsEarlier;
         this.deeds = deeds;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var standing = stands(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, deeds.HandOverTo(s.Id, s.State))
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var standing = stands(); var ready = deeds.ReadyAgents(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, [.. ready.Where(agent => agent != s.State.Parts.LastOrDefault()?.Agent)])
             .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed, standing)))]; });
     }
 
@@ -279,6 +279,6 @@ internal interface ILineDeeds
     Task StopTurnAsync(string line, Actor by, CancellationToken ct);
     Task FinishAsync(string line, Actor by, CancellationToken ct);
     LimitView? Limit(string line, LineState state);
-    /// <summary>The agents the line may be handed to: each other agent with an account ready now, so no act is offered that can only refuse.</summary>
-    IReadOnlyList<string> HandOverTo(string line, LineState state);
+    /// <summary>The agents with an account ready now, read once for a build: a line may be handed to each but the one it is on, so no act is offered that can only refuse.</summary>
+    IReadOnlyList<string> ReadyAgents();
 }

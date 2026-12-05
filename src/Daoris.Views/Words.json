@@ -18,6 +18,7 @@
   "views.strip.rail": { "en": "Show or hide the right panel", "zh": "显示或隐藏右侧栏" },
   "views.status.moving": { "en": "{count} running", "zh": "{count} 个运行中" },
   "views.status.accounts": { "en": "Accounts: {count}", "zh": "账号：{count}" },
+  "views.failed": { "en": "Part of this window did not load. Trying again.", "zh": "窗口的一部分没能载入，正在重试。" },
   "views.region": { "en": "Region", "zh": "区域" },
   "views.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有“{act}”的权限" },
   "views.refused.row": { "en": "No such row", "zh": "没有这一行" },

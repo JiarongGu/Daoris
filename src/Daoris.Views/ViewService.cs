@@ -19,6 +19,8 @@ public sealed class ViewService : IDisposable
     readonly CancellationTokenSource life = new();
     readonly object gate = new();
     readonly Dictionary<string, Row> known = [];
+    readonly HashSet<string> failing = [];   // the sources whose watch failed and is tried again: the shell says so while they are
+    readonly Func<int, CancellationToken, Task> pause;
     readonly Dictionary<string, IRowSource> publishers = [];   // the source each known row came from, which a press on it goes to
     readonly Dictionary<string, (string Signature, long Version)> made = [];
     string? shown;   // the place the window shows now, which her words carry
@@ -29,8 +31,9 @@ public sealed class ViewService : IDisposable
 
     readonly IPermits permits;
 
-    public ViewService(IPermits permits, IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words)
+    public ViewService(IPermits permits, IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words, Func<int, CancellationToken, Task>? pause = null)
     {
+        this.pause = pause ?? Retry;
         this.permits = permits;
         this.words = words;
         announcer = new Announcer(words);
@@ -43,24 +46,53 @@ public sealed class ViewService : IDisposable
         foreach (var source in this.sources) _ = Task.Run(() => WatchAsync(source));
     }
 
+    /// <summary>How long to wait before a failed source is watched again: two seconds, doubled each time, to a minute.</summary>
+    internal static Task Retry(int failures, CancellationToken ct) => Task.Delay(TimeSpan.FromSeconds(Math.Min(60, 2 << Math.Min(failures - 1, 5))), ct);
+
+    /// <summary>The window of a source's first build: one that has not failed by then is taken to be up, though it has no row to say so.</summary>
+    static readonly TimeSpan Grace = TimeSpan.FromSeconds(1);
+
     async Task WatchAsync(IRowSource source)
     {
-        try
+        var failures = 0;
+        while (!life.IsCancellationRequested)
         {
-            await foreach (var change in source.Watch(life.Token))
+            try
             {
-                lock (gate)
+                await using var changes = source.Watch(life.Token).GetAsyncEnumerator(life.Token);
+                var more = changes.MoveNextAsync().AsTask();
+                if (await Task.WhenAny(more, Task.Delay(Grace, life.Token)) == more) await more;   // its first build failing throws here
+                Recovered(source);
+                failures = 0;
+                while (await more)
                 {
-                    if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) { known[u.Row.Id] = u.Row; publishers[u.Row.Id] = source; }
-                    else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) { known.Remove(r.Id); publishers.Remove(r.Id); }
-                    else continue;
-                    Pulse();
+                    Take(source, changes.Current);
+                    more = changes.MoveNextAsync().AsTask();
                 }
+                return;
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception e)
+            {
+                log($"views: {source.Kind} failed, retried: {e.Message}");
+                lock (gate) { failing.Add(source.Kind); Pulse(); }
+                try { await pause(++failures, life.Token); } catch (OperationCanceledException) { return; }
             }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception e) { log($"views: {source.Kind} stopped watching: {e.Message}"); }
     }
+
+    void Take(IRowSource source, RowChange change)
+    {
+        lock (gate)
+        {
+            if (change is Upserted u && (!known.TryGetValue(u.Row.Id, out var last) || last.Version < u.Row.Version)) { known[u.Row.Id] = u.Row; publishers[u.Row.Id] = source; }
+            else if (change is Removed r && known.TryGetValue(r.Id, out var gone) && gone.Version <= r.Version) { known.Remove(r.Id); publishers.Remove(r.Id); }
+            else return;
+            Pulse();
+        }
+    }
+
+    void Recovered(IRowSource source) { lock (gate) if (failing.Remove(source.Kind)) Pulse(); }
 
     void Pulse()   // called with the gate held
     {
@@ -210,6 +242,10 @@ public sealed class ViewService : IDisposable
                 var toasts = unshown.Select(w => Make($"announce/{w.Row}", w.Text, [], "announce", Shape.Item, state: RowState.NeedsYou, opens: w.Opens)).ToList();
                 foreach (var toast in toasts) rows[toast.Id] = toast;
                 Put(Make("shell/announced", Text.Of("views.region"), [.. toasts.Select(t => t.Id)], "shell"));
+                // A source that failed to build its rows is retried, and says so here until it is up: a place that shows nothing is never left without a word.
+                var failed = failing.Order().Select(kind => Make($"failed/{kind}", Text.Of("views.failed"), [], "failed", Shape.Item, state: RowState.Waiting)).ToList();
+                foreach (var row in failed) rows[row.Id] = row;
+                Put(Make("shell/failed", Text.Of("views.region"), [.. failed.Select(t => t.Id)], "shell"));
                 // Root's preferences, which the page applies before it draws any place; they are not an item of the shell the page lists.
                 var preferences = new[] { Preferences.Theme, Preferences.Language }.Where(known.ContainsKey).ToList();
                 foreach (var id in preferences) Take(id);
