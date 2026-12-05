@@ -179,6 +179,19 @@ public class RecordsTests
         }
 
         Assert.Equal(3, rows.Values.Count(r => r.Opens == "session/s-desk0001" && r.WaitsOn?.Words?.Key == "work.audit.no"));   // each ask is joined to its own question
+
+        // A later decision sends its own line and the note, never again the earlier lines' parts: they are as of their decisions.
+        var wells = rows.Values.Where(r => r.Id.EndsWith("/what", StringComparison.Ordinal)).ToDictionary(r => r.Id, r => r.Version);
+        clock.Now = clock.Now.AddHours(1);
+        await work.Access.SetAsync(Closes("machine/y"), work.Actors.Root, Ct);
+        using var later = new CancellationTokenSource(Guard);
+        var after = new Dictionary<string, Row>();
+        await foreach (var change in work.Rows.Single(r => r.Kind == "decided").Watch(later.Token))
+        {
+            if (change is Upserted u) after[u.Row.Id] = u.Row;
+            if (after.TryGetValue("audit/note", out var note) && note.Evidence.AsOf == clock.Now && wells.Keys.All(after.ContainsKey)) break;
+        }
+        Assert.Equal(wells, wells.Keys.ToDictionary(id => id, id => after[id].Version));   // a row nothing changed keeps its version: it was not sent again
     }
 
     [Fact]
