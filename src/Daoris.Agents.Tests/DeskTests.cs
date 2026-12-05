@@ -267,6 +267,7 @@ public sealed class DeskTests : IDisposable
         Assert.Equal((Shape.Entry, "agents.desk.handout", "link/s-First,link/s-Second"), (handout.Shape, handout.Title.Words!.Key, string.Join(",", handout.Children)));
         Assert.Contains("quiet", handout.Class!.Split(' '));   // a handout bears no state of its own: each line inside has its own
         var link = latest["link/s-First"];
+        Assert.Equal([0L, 1L], new[] { "link/s-First", "link/s-Second" }.Select(id => latest[id].Figures!["order"]));   // the record's order, which the side nests them in
         Assert.Equal(("link", "s-First", "agents.desk.link", "orchard", "role.builder", "First"), (link.Kind, link.Subject, link.Title.Words!.Key, link.Title.Words.Args!["repository"], link.Title.Words.Parts!["role"].Key, link.Detail!.Authored));
 
         await Say("again\nstub:tool hand_out {\"repository\":\"orchard\",\"title\":\"Third\"}");

@@ -154,6 +154,16 @@ public class PlacesTests
     }
 
     [Fact]
+    public void The_sessions_nested_under_her_follow_the_order_the_desk_states_whatever_order_the_rows_arrive_in()
+    {
+        var main = Of("line/m", "line", RowState.Working, 0, subject: "m") with { Class = "main" };
+        Row Link(string id, long order) => Of("link/" + id, "link", RowState.Idle, 0, subject: id) with { Class = "linked", Figures = new Dictionary<string, long> { ["order"] = order } };
+
+        foreach (var arrived in new[] { new[] { Link("b", 1), Link("e", 0) }, [Link("e", 0), Link("b", 1)] })
+            Assert.Equal("link/e,link/b", string.Join(",", Places.Of("home", [.. Rows(), main, .. arrived], Noon, Places.Tail).Extra.Single(r => r.Id == "thread/m").Children));
+    }
+
+    [Fact]
     public void Her_session_stands_first_in_the_side_with_the_sessions_she_opened_nested_under_it_as_linked_rows_that_stand_nowhere_else_in_the_side()
     {
         var main = Of("line/m", "line", RowState.Working, 0, subject: "m") with { Class = "main" };
