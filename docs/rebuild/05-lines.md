@@ -142,7 +142,9 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   (`lines.stopped.root`, `lines.stopped.by`).
 - **Limits and moves.** A part that ends limited (Agents' `Ended(Limit)`) gets the next part on another ready account of
   the same agent, briefed (carrying the conversation file across accounts is a later member of Agents); none ready → the
-  role's next agent, briefed; none → wait for the earliest reset (its timer), or for an account to change (Agents tells the lines of each change).
+  role's next agent, briefed; none → wait for the earliest reset (its timer), or for an account to change (Agents tells the lines of each change). A change also looks again at a line whose ask waits
+  for the machine, however it came there (a limit's move, or a parked line's reopen): it was judged on the accounts as they were, and gives up its ask and
+  its wait when no account is ready now.
 - **Hand-over.** The next part on the named agent, briefed, the same copy; a turn that runs finishes first and its end is settled (head
   read, commit submitted) before the part opens. Refused for the same agent and account, a closed quest, a stopped line, an agent with no
   account. Where no account of the agent is ready the hand-over waits like a limit (woken by its timer at the computed earliest reset, or by any change of an account) and a held
