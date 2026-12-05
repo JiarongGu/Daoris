@@ -83,4 +83,14 @@ public class WordsTests
         var found = entries.SelectMany(e => new[] { (e.Key, Word: retiredEn.Match(Regex.Replace(e.En, @"\{\w+\}", " ")).Value), (e.Key, Word: retiredZh.Match(Regex.Replace(e.Zh, @"\{\w+\}", " ")).Value) }).Where(x => x.Word.Length > 0).Select(x => $"{x.Key}: {x.Word}").Distinct().ToList();
         Assert.True(found.Count == 0, string.Join("; ", found));
     }
+
+    [Fact]
+    public void A_cause_that_needs_you_says_what_happened_and_the_act_that_answers_it_and_none_in_the_engines_words()
+    {
+        string[] causes = ["lines.waits.nobody", "lines.waits.stalled", "lines.waits.ended", "lines.waits.stopped", "lines.waits.uncertain", "lines.waits.permission"];
+        var act = new Regex(@"(Tell it|Say|Stop|Allow|Start it again)");
+        var engine = new Regex("it needs you|nobody supervises|builder role|see the question|are not sent again", RegexOptions.IgnoreCase);
+        var found = Entries().Where(e => causes.Contains(e.Key)).Where(e => !act.IsMatch(e.En) || engine.IsMatch(e.En) || !Regex.IsMatch(e.Zh, "告诉|说|停止|允许|重新启动")).Select(e => $"{e.Key}: {e.En}").ToList();
+        Assert.True(found.Count == 0, string.Join("; ", found));
+    }
 }
