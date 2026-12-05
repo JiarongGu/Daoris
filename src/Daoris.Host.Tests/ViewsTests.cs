@@ -547,8 +547,8 @@ public class ViewsTests
             Assert.Contains("failed", File.ReadAllText(Path.Combine(home.Folder, "host.log")));   // the log says why
 
             held.Dispose();
-            var up = await page.OpenShowingAsync("settings/accounts", "the accounts rows", r => (string?)r["id"] == "provider/claude-code");
-            Assert.DoesNotContain("failed/account", Row(up, "shell/failed")!["children"]!.AsArray().Select(c => (string?)c));
+            var up = await page.OpenShowingAsync("settings/accounts", "no part failing", r => (string?)r["id"] == "shell/failed" && r["children"]!.AsArray().Count == 0);   // each part that read the accounts is retried by the one mechanism
+            Assert.NotNull(Row(up, "provider/claude-code"));
         }
         finally { held.Dispose(); }
     }

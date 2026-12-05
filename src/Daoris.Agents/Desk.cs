@@ -77,7 +77,7 @@ public sealed class Desk : IRowSource, IDisposable
     readonly FileStore store;
     string? conversation, tier;   // the tier the turn running now ran, once the agent reports it
     bool turning;
-    IReadOnlyList<Row> started;   // the steps as last read: read again on a refresh, never on each word the agent says
+    IReadOnlyList<Row>? started;   // the steps as last read: null until the feed's first build reads them (a read that fails there is the source's first build failing, retried), then again on a refresh, never on each word the agent says
     int turnStart;
 
     public Desk(Accounts accounts, IAgents agents, IClock clock, DeskOptions options)
@@ -85,7 +85,6 @@ public sealed class Desk : IRowSource, IDisposable
         (this.accounts, this.agents, this.clock, o) = (accounts, agents, clock, options);
         store = new FileStore(o.State ?? o.Folder);
         begun = clock.Now;
-        started = [.. Started()];
         feed = new(begun.ToUnixTimeMilliseconds(), Rows);
         gate = feed.Gate;
         accounts.Changed += () => _ = Task.Run(Refresh);   // never inside the writer's call
@@ -290,7 +289,7 @@ public sealed class Desk : IRowSource, IDisposable
     {
         var composer = new Row(Composer, "composer", 0, Text.Of(DeskWords.Composer), turning ? Text.Of(DeskWords.Answering) : null, turning ? RowState.Working : RowState.Idle,
             null, null, null, [], new Evidence("measured", begun, null), [], Shape.Form, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3));
-        return [composer, .. story, .. started];
+        return [composer, .. story, .. (started ??= [.. Started()])];
     }
 
     Answer Now(string id) => new(feed.Find(id) ?? throw new KeyNotFoundException(id), null);

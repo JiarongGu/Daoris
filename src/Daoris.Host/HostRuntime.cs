@@ -25,9 +25,9 @@ public sealed class HostRuntime : IAsyncDisposable
     {
         Home = home;
         held = home.TakeLock();
+        var log = new HostLog(home.Sub("host.log"));   // opened first: a start that fails says why
         try
         {
-            var log = new HostLog(home.Sub("host.log"));
             units = new Units(home, log.Write, life.Token, profile, openFolder, openLink);   // opening the units is the recovery: each line is looked at once
             RootRows? root = null;
             Desk? front = null;
@@ -45,8 +45,9 @@ public sealed class HostRuntime : IAsyncDisposable
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Views.Seat(views, units.Actors.Root);
         }
-        catch
+        catch (Exception e)
         {
+            log.Write($"start failed: {e}");
             life.Cancel();
             units?.Dispose();
             held.Dispose();

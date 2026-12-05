@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A file held by another process when Daoris starts (the accounts file, say) no longer keeps the window from opening: the window comes up, says the part failed and is retried, `host.log` says why, and the part stands once the hold is let go.
+
 - A part of the window that fails to load is said, not left blank (`docs/rebuild/13-window.md`): a toast says it failed and is retried, the retry waits longer each time, and the toast goes once that part stands again. Each *Get started* step still to do has an *Open* button to its place.
 
 - The records (route slice 11B2, `docs/rebuild/13-window.md`): Settings, Permissions opens with *Rules you made* (an entry a rule, newest first, a Never's among them; its uses, last use and end), then the acts, then Daoris's rules from the start in a closed fold; an answer that made a rule holds *See the rule* on its audit line and on its session's *Acts* line, each only while the rule stands. A new page, Audit, lists each decision (an ask answered, a refusal, a rule made or removed) with its rule and session, and the session's rail links to it. Home shows the machine (how much runs and waits, what is free, each thing that waits with why and when it starts anyway, and the checks and copies that run; a running session is on the board, so only counted) beside the board or as a fold, and the status bar says it. An audit line says its outcome and draws no state word. A list in a Chinese sentence is joined with 、, a label and value with ：, and a started session's line no longer repeats its agent. Settings' machine page is Answer times (`settings/times`).
