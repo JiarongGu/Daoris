@@ -25,8 +25,8 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Reg
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
 /// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
-/// line's transcript), `asks`, `studio` and `repository/&lt;name&gt;` (a repository's set-up, a place of the Studio's). Home, a line's transcript and the asks list the conversations in their side (the lines by where each stands); the Studio's
-/// side links to its own sections.</summary>
+/// line's transcript), `asks`, the six sections of `settings` and `repository/&lt;name&gt;` (a repository's set-up, a place of Settings'). Home, a line's transcript and the asks list the conversations in their side (the lines by where each stands); Settings'
+/// side links to its sections, with no count.</summary>
 public static class Places
 {
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
@@ -39,20 +39,24 @@ public static class Places
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Assistant = "region/assistant", Earlier = "side/earlier";
 
     /// <summary>The places the sidebar's head and foot open, in their order.</summary>
-    public static readonly IReadOnlyList<string> Doors = ["home", "studio", "settings"];
+    public static readonly IReadOnlyList<string> Doors = ["home", "settings"];
 
-    /// <summary>The Settings place is a list and a page: its domains, in the list's order, each a page of its own (the first is the place itself).</summary>
-    public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "accounts", "risk", "audit", "times", "roles"];
+    /// <summary>The Settings place is a list and a page: its six sections, in the list's order, each a page of its own (the first is the place itself). General holds the theme, the language and the answer times;
+    /// Permissions (`risk`) holds the rules, the policy and History, the audit; Repositories and Plugins hold what the old Studio held.</summary>
+    public static readonly IReadOnlyList<string> Domains = ["general", "accounts", "roles", "risk", "repositories", "plugins"];
+
+    /// <summary>The subjects the settings rows of General name, in the order they stand.</summary>
+    static readonly string[] General = ["appearance", "language", "times"];
 
     /// <summary>The place that shows a domain, which the list and the palette open.</summary>
     public static string DomainPlace(string domain) => domain == Domains[0] ? "settings" : $"settings/{domain}";
 
-    static string DomainTitle(string domain) => domain == Domains[0] ? "views.settings.appearance" : $"views.setting.{domain}";
+    static string DomainTitle(string domain) => $"views.setting.{domain}";
 
-    /// <summary>The audit of one session: the audit page with its lines kept to that session's (the rail's link).</summary>
-    const string AuditOf = "settings/audit/";
+    /// <summary>The audit of one session: Permissions with its History kept to that session's lines (the rail's link).</summary>
+    const string AuditOf = "settings/risk/";
 
-    static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place) ?? (place.StartsWith(AuditOf, StringComparison.Ordinal) && place.Length > AuditOf.Length ? "audit" : null);
+    static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place) ?? (place.StartsWith(AuditOf, StringComparison.Ordinal) && place.Length > AuditOf.Length ? "risk" : null);
 
     public static bool Exists(string place) => Doors.Contains(place) || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
@@ -106,12 +110,6 @@ public static class Places
         ], [.. Ids(rows.Where(r => r.Id == DeskComposer))]);
     }
 
-    /// <summary>The Studio's side: a link to each of its sections, with how many each holds.</summary>
-    static Region StudioSideOf(IReadOnlyList<Row> repositories) => new(Side,
-    [
-        new Section("side/repositories", "views.studio.repositories", Ids(repositories), Opens: "studio"),
-    ], []);
-
     /// <summary>What the plugins say, plugin by plugin and entry by entry, each entry's rows in the order its plugin gave them (the entry row's children).</summary>
     static IReadOnlyList<string> PluginRows(IReadOnlyCollection<Row> rows)
     {
@@ -122,21 +120,22 @@ public static class Places
     /// <summary>The settings a domain holds: the rows of the kinds that are settings (a unit's `setting`, Views' own `preference`) drawn as one, by the domain each names as
     /// its subject, in their order. A repository's set-up choices are of a kind of their own and never count, whatever the repository is called; what a unit proposes to change
     /// in them (a card) stands apart.</summary>
-    static List<Row> SettingsOf(IReadOnlyCollection<Row> rows, string domain) =>
-        [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal)];
+    static List<Row> SettingsOf(IReadOnlyCollection<Row> rows, params string[] subjects) =>
+        [.. rows.Where(r => r.Shape == Shape.Setting && r.Kind is "setting" or "preference" && r.Subject is { } s && subjects.Contains(s)).OrderBy(r => Array.IndexOf(subjects, r.Subject)).ThenBy(r => r.Id, StringComparer.Ordinal)];
 
     /// <summary>How long a list is before it has a filter box, which the page draws where a row is marked `filter` and counts nothing: the accounts from this many, the providers above this many.</summary>
     public const int AccountsFilterFrom = 4, ThreadsFilterFrom = 4, ProvidersFilterAbove = 6;
 
-    /// <summary>Settings, a list and a page: the side lists the domains as links with how many settings each holds, and the page is one domain. The policy's acts stand in
+    /// <summary>The side of every Settings page: Back to sessions, then the six sections, each a link that states no count.</summary>
+    static Region SettingsSide() => new(Side, [new Section("side/back", "views.settings.back", [], Opens: "home"), .. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), [], Opens: DomainPlace(d)))], []);
+
+    /// <summary>Settings, a list and a page: the side is Back to sessions and the six sections as links (no count), and the page is one section. The policy's acts stand in
     /// folds by the effect each holds (root's open, the others closed), then the one list of the statements, where there are any; the machine's settings in one open
     /// fold. Each fold line shows its values.</summary>
     static (Region Side, IReadOnlyList<Section> Main) SettingsPlace(string domain, IReadOnlyCollection<Row> rows, string? session = null)
     {
-        var mine = SettingsOf(rows, domain);
-        // The accounts are a domain whose page is not settings rows: the provider list (the lead) and a card for each account.
-        IReadOnlyList<string> Held(string d) => d == "accounts" ? Ids(Cards(OfKind(rows, "account"))) : Ids(SettingsOf(rows, d));
-        var side = new Region(Side, [.. Domains.Select(d => new Section($"side/settings/{d}", DomainTitle(d), Held(d), Opens: DomainPlace(d)))], []);
+        var mine = SettingsOf(rows, domain == "general" ? General : [domain]);
+        var side = SettingsSide();
         var unreadable = rows.Where(r => r.Kind == "setting" && r.Shape == Shape.Item && r.State == RowState.Failed && r.Subject == domain).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         long Made(Row r) => r.Figures?.GetValueOrDefault("made") ?? 0;
         var rules = OfKind(rows, "rule").Where(r => r.Subject == domain).OrderByDescending(Made).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();   // the one ruler's rules, newest first
@@ -152,10 +151,12 @@ public static class Places
                 new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Class: "fold"),
                 new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Class: "fold"),
                 .. seeds.Count > 0 ? [new Section("section/settings-seeds", "views.settings.risk.seeds", Ids(seeds), Class: "fold")] : Array.Empty<Section>(),
+                new Section("section/settings-audit", "views.settings.history", Ids(decided), Detail: OfKind(rows, "audit-earlier").FirstOrDefault()?.Title, Lead: Ids(rows.Where(r => r.Id == "audit/note")), Class: "filter audit"),   // History: one entry a decision, newest first; what is not shown is counted
             ],
-            "accounts" when Held(domain) is var held => [new Section("section/settings-accounts", DomainTitle(domain), held, Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: held.Count >= AccountsFilterFrom ? "beside filter" : "beside")],
-            "audit" => [new Section("section/settings-audit", DomainTitle(domain), Ids(decided), Detail: OfKind(rows, "audit-earlier").FirstOrDefault()?.Title, Lead: Ids(rows.Where(r => r.Id == "audit/note")), Class: "filter audit")],   // one entry a decision, newest first; what is not shown is counted
-            "times" => [new Section("section/settings-times", DomainTitle(domain), Ids(mine), Class: "fold-open")],
+            "accounts" when Ids(Cards(OfKind(rows, "account"))) is var held => [new Section("section/settings-accounts", DomainTitle(domain), held, Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: held.Count >= AccountsFilterFrom ? "beside filter" : "beside")],
+            "general" => [new Section("section/settings-general", "views.settings.appearance", Ids(SettingsOf(rows, General[..2]))), new Section("section/settings-times", "views.setting.times", Ids(SettingsOf(rows, General[2])), Class: "fold-open")],
+            "repositories" => [new Section("section/repositories", DomainTitle(domain), Ids(ByTitle(OfKind(rows, "repository"))), Lead: Ids(rows.Where(r => r.Id == "composer/repository")))],
+            "plugins" => [new Section("section/plugins", DomainTitle(domain), Ids(ByTitle(OfKind(rows, "plugin")))), new Section("section/plugin-rows", "views.settings.plugin-rows", PluginRows(rows))],   // added at the seat (`plugin add`), each with its switch
             _ => [new Section($"section/settings-{domain}", DomainTitle(domain), Ids(mine))],
         };
         return (side, sections);
@@ -174,7 +175,7 @@ public static class Places
         if (DomainOf(place) is { } domain)
         {
             var (settingsSide, settingsMain) = SettingsPlace(domain, rows, place.StartsWith(AuditOf, StringComparison.Ordinal) ? place[AuditOf.Length..] : null);
-            return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings");
+            return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings", opens: domain == "repositories" ? repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}") : null);   // a repository's line opens its set-up
         }
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
         {
@@ -192,7 +193,7 @@ public static class Places
                 .. stops.Count > 0 ? [new Section("section/setup-stops", "views.repository.stops", stops, State: RowState.Failed)] : Array.Empty<Section>(),
                 .. accepts.Count > 0 ? [new Section("section/setup-accepts", "views.repository.accepts", accepts)] : Array.Empty<Section>(),
                 .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
-            ], [], side: StudioSideOf(repositories), belongs: "studio") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
+            ], [], side: SettingsSide(), belongs: "settings") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
         }
         // Get started: the steps the desk judged, in their order, while one is still to do; the empty desk offers those left as its starters.
         var started = chosen.Steps ?? [];
@@ -205,14 +206,6 @@ public static class Places
                     Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, waits: true),   // the whole of what the strip counts; Running, Finished and Earlier are the side list's
                 ], Own("composer/ask"), "greeting");
                 return home with { Regions = [.. home.Regions.Select(r => r.Id == Main ? r with { Own = Own("machine") } : r)] };   // the machine stands beside the list where the pane has room, after it where it has not
-            case "studio":
-                return Place("studio", "views.place.studio",
-                [
-                    .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started))] : Array.Empty<Section>(),   // the same steps as Home's, where they are done
-                    new Section("section/repositories", "views.studio.repositories", Ids(repositories), Lead: Own("composer/repository")),
-                    new Section("section/plugins", "views.studio.plugins", Ids(ByTitle(OfKind(rows, "plugin")))),   // added at the seat (`plugin add`), each with its switch
-                    new Section("section/plugin-rows", "views.studio.plugin-rows", PluginRows(rows)),
-                ], [], side: StudioSideOf(repositories), opens: repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}"));   // a repository's line opens its set-up
             default:
                 var line = place[SessionPrefix.Length..];
                 var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();

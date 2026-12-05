@@ -77,7 +77,7 @@ public static class Palette
                         $"{words.Search(account, lang)} {string.Join(' ', parts.Select(p => words.Search(p, lang)))}"));
                 }
             if (exists(Settings))
-                foreach (var name in Named) Add($"command/setting/{name}", Text.Of($"views.setting.{name}"), Text.Of("views.palette.settings"), RowState.Idle, [], Places.DomainPlace(name == "theme" ? "appearance" : name), $"{Say(Text.Of($"views.setting.{name}"))} {Say(Text.Of("views.palette.settings"))} {name}");
+                foreach (var name in Named) Add($"command/setting/{name}", Text.Of($"views.setting.{name}"), Text.Of("views.palette.settings"), RowState.Idle, [], Places.DomainPlace(name == "risk" ? "risk" : "general"), $"{Say(Text.Of($"views.setting.{name}"))} {Say(Text.Of("views.palette.settings"))} {name}");
         }
 
         var needle = query.Trim().ToLowerInvariant();

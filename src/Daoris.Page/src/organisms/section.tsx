@@ -48,7 +48,9 @@ function Beside({ id }: { id: string }) {
 export function Section({ id }: { id: string }) {
   const row = useRow(id);
   const press = usePress();
-  const board = useContext(BoardFilter);
+  const outer = useContext(BoardFilter);
+  const [own, setOwn] = useState("");   // a section's filter box filters its own entries only: Permissions holds two (the rules, History)
+  const board = row && marked(row, "filter") ? { query: own, set: setOwn } : outer;
   if (!row) return null;
   const head = <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />;
   if (row.class === "fold" || row.class === "fold-open")
@@ -68,7 +70,7 @@ export function Section({ id }: { id: string }) {
         <RowActs row={row} press={press} primary={false} />
         {marked(row, "filter") ? <Field label={ui(marked(row, "audit") ? "audit.filter" : marked(row, "rules") ? "rules.filter" : "board.filter")} value={board.query} onChange={board.set} /> : null}
       </Box>
-      {row.children.length > 0 ? <RowList parentId={id} /> : null}
+      {row.children.length > 0 ? <BoardFilter.Provider value={board}><RowList parentId={id} /></BoardFilter.Provider> : null}
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
     </Box>
   );

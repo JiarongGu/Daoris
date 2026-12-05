@@ -95,7 +95,7 @@ export function Composer({ id, keep }: { id: string; keep?: string }) {
         </>
       )}
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
-      <Note tone="fail">{refusal ? <>{refusal}{opens ? <> <Link href={addressOf(opens)}>{ui("composer.go", { place: opens === "studio" ? ui("place.studio") : opens === "settings/accounts" ? ui("place.accounts") : opens })}</Link></> : null}</> : null}</Note>
+      <Note tone="fail">{refusal ? <>{refusal}{opens ? <> <Link href={addressOf(opens)}>{ui("composer.go", { place: opens === "settings/accounts" ? ui("place.accounts") : opens === "settings/repositories" ? ui("place.repositories") : opens })}</Link></> : null}</> : null}</Note>
     </Box>
   );
 }

@@ -22,7 +22,7 @@ public class RecordsTests
 
         var risk = Places.Of("settings/risk", rows, DateTimeOffset.MinValue, 50).Regions.Single(r => r.Id == Places.Main).Sections;
 
-        Assert.Equal(["section/settings-grown", "section/settings-root", "section/settings-role", "section/settings-none", "section/settings-seeds"], risk.Select(s => s.Id));
+        Assert.Equal(["section/settings-grown", "section/settings-root", "section/settings-role", "section/settings-none", "section/settings-seeds", "section/settings-audit"], risk.Select(s => s.Id));
         Assert.Equal(["rule/never", "rule/mid", "rule/old"], risk[0].Members);   // a rule a Never wrote is the newest: first
         Assert.Equal(["rule/seed1"], risk[4].Members);
         Assert.Equal(("fold", null), (risk[4].Class, risk[0].Class));

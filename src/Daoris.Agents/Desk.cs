@@ -278,7 +278,7 @@ public sealed class Desk : IRowSource, IDisposable
         var now = clock.Now;
         var signedIn = accounts.List().Any(a => a.On && a.State is not (AccountState.SignedOut or AccountState.Off));
         bool[] done = [signedIn, m.Repositories.Count > 0, m.Repositories.Count > 0 && m.NotSetUp.Count == 0, m.Repositories.Count > 0 && m.Uncast.Count == 0, m.Asked];
-        string[] opens = ["settings/accounts", "studio", m.NotSetUp.FirstOrDefault() is { } s ? $"repository/{s}" : "studio", m.Uncast.FirstOrDefault() is { } u ? $"repository/{u}" : "studio", "home"];
+        string[] opens = ["settings/accounts", "settings/repositories", m.NotSetUp.FirstOrDefault() is { } s ? $"repository/{s}" : "settings/repositories", m.Uncast.FirstOrDefault() is { } u ? $"repository/{u}" : "settings/repositories", "home"];
         var next = Array.IndexOf(done, false);
         return Steps.Select((step, i) => new Row($"start/{i + 1}", StartKind, 0, Text.Of(step), Text.Of(Whens[i]),
             done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Todo, null, null, null, [], new Evidence("read", now, null), [], Shape.Line, Opens: opens[i], Class: done[i] ? null : "door"));

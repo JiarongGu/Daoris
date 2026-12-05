@@ -19,7 +19,6 @@ import { Toasts } from "./organisms/toasts.tsx";
 function Shown({ place }: { place: string }) {
   if (place.startsWith("repository/") || place === "settings" || place.startsWith("settings/")) return <Board place={place} />;
   switch (place) {
-    case "studio": return <Board place={place} />;
     case "home": return <Home place={place} />;
     default: return <Session key={place} place={place} />;   // a new place starts its rail afresh: no detail of the last line stays open
   }

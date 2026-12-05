@@ -247,7 +247,7 @@ public sealed class ViewService : IDisposable
                 return items;
             }
 
-            // The sidebar's head and foot: New session and Home (which wears the one count, the strip's figure) and, until Settings holds its sections, the Studio, then the you row
+            // The sidebar's head and foot: New session and Home (which wears the one count, the strip's figure) then the you row
             // at the foot, which opens Settings. The page draws them in the side panel of every place.
             Row Nav(Layout around)
             {
@@ -255,7 +255,7 @@ public sealed class ViewService : IDisposable
                 Row Door(string id, string words, string opens, string at, Text? detail = null, RowState state = RowState.Idle) =>
                     rows[id] = Make(id, Text.Of(words), [], "nav", Shape.Item, detail, state, opens: opens, @class: at);
                 return Make("shell/nav", Text.Of("views.region"), [Door("nav/new", "views.nav.new", "home", "head").Id, Door("nav/home", "views.place.home", "home", "head", count, count is null ? RowState.Idle : RowState.NeedsYou).Id,
-                    Door("nav/studio", "views.place.studio", "studio", "head").Id, Door("nav/you", "views.nav.you", "settings", "foot").Id], "nav");
+                    Door("nav/you", "views.nav.you", "settings", "foot").Id], "nav");
             }
 
             // The title strip: the one count in the window of what waits on root (a press goes

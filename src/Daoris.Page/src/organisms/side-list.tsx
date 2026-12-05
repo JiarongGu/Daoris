@@ -21,7 +21,7 @@ function Conversation({ id, place }: { id: string; place: string }) {
   return <SideItem href={row.opens ? addressOf(row.opens) : undefined} state={row.state} title={show(row.title)} sub={[row.detail ? show(row.detail) : "", row.waitsOn ? show(row.waitsOn) : ""].filter(Boolean).join(" · ")} iso={row.since ?? row.evidence.asOf} current={row.opens === place} />;
 }
 
-/// One section of the side as the core sent it: a link to a place (the Studio's side) with its count, or a titled list of conversations, or the sentence the core
+/// One section of the side as the core sent it: a link to a place (Settings, with no count), or a titled list of conversations, or the sentence the core
 /// gave an empty side.
 function Group({ id, place }: { id: string; place: string }) {
   const row = useRow(id);
@@ -51,7 +51,7 @@ function startAsk(event: { preventDefault(): void }): void {
 }
 
 /// Which glyph draws each door the core names (a drawing, not a judgement).
-const glyphs: Record<string, Glyph> = { "nav/new": "plus", "nav/home": "home", "nav/studio": "studio", "nav/you": "you" };
+const glyphs: Record<string, Glyph> = { "nav/new": "plus", "nav/home": "home", "nav/you": "you" };
 
 /// One door of the sidebar as the core says it: its glyph and words, and on Home the one count of what waits on the owner. New session goes Home and puts the cursor in the composer; the
 /// door of the place the window is in (by the place's own row) is marked current.
@@ -74,7 +74,7 @@ function Doors({ at, place }: { at: string; place: string }) {
 }
 
 /// The side panel: the head (the doors the core lists, then the search), what the place's side holds as the core sends it (Home's conversations by where each
-/// stands, the Studio's sections as links; the page decides nothing about what is empty), and the foot, the you row that opens Settings.
+/// stands, Settings, Back to sessions and its sections as links; the page decides nothing about what is empty), and the foot, the you row that opens Settings.
 export function SideList({ region, place }: { region: string; place: string }) {
   const side = useRow(region);
   const table = useBindings();

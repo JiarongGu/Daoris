@@ -78,7 +78,7 @@ static class SessionRail
         var before = calls.Count - shown.Count + Kind("line").Sum(r => Figure(r, "calls-earlier"));
         Row? Earlier(string what, string key, long count) => count == 0 ? null : new Row($"rail/{what}/earlier/{line}", "earlier", 1, Count(key, ("count", count)), null, RowState.Idle, null, null, null, [],
             new Evidence("measured", mine.Count == 0 ? DateTimeOffset.UnixEpoch : mine.Max(At), null), [], Shape.Fact, line);
-        var audit = new Row($"rail/calls/audit/{line}", "audit-link", 1, Count("views.rail.calls.audit"), null, RowState.Idle, null, null, null, [], new Evidence("measured", DateTimeOffset.UnixEpoch, null), [], Shape.Item, line, $"settings/audit/{line}");   // all the gate decided for this session
+        var audit = new Row($"rail/calls/audit/{line}", "audit-link", 1, Count("views.rail.calls.audit"), null, RowState.Idle, null, null, null, [], new Evidence("measured", DateTimeOffset.UnixEpoch, null), [], Shape.Item, line, $"settings/risk/{line}");   // all the gate decided for this session
         var earlier = Earlier("calls", "views.rail.calls.earlier", before);
         var asked = Earlier("questions", "views.questions.earlier", Kind("line").Sum(r => Figure(r, "questions-earlier")));
 

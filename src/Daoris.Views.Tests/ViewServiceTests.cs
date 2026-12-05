@@ -138,7 +138,7 @@ public class ViewServiceTests
         Row Of(string id, string kind) => new(id, kind, 1, Text.Written(id), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), [], kind == "composer" ? Shape.Form : Shape.Account);
         using var service = await Started(clock, Of("acct-a", "account"), Of("acct-b", "account"), Of("composer/account", "composer"), Line("line/z", RowState.Working, 1));   // the last, which Home shows, tells that every row has arrived
 
-        var rows = service.Compose("settings", service.Since, 50);
+        var rows = service.Compose("settings/repositories", service.Since, 50);
 
         var accounts = service.Compose("settings/accounts", service.Since, 50)["section/settings-accounts"];
         Assert.Equal("2", accounts.Title.Words!.Args!["count"]);   // two accounts, though the section's children are three with the composer
@@ -147,8 +147,8 @@ public class ViewServiceTests
         Assert.Null(rows["section/repositories"].Title.Words!.Args);   // a section holding none states no count (what waits on root is the strip's one count)
         Assert.Equal("views.section.empty", rows["section/repositories"].Detail!.Words!.Key);
         Assert.Null(accounts.Detail);
-        var link = service.Compose("settings/accounts", service.Since, 50)["side/settings/accounts"];   // the Settings side links to its pages: it states the count and holds no rows
-        Assert.Equal(("settings/accounts", "2", 0), (link.Opens, link.Title.Words!.Args!["count"], link.Children.Count));
+        var link = service.Compose("settings/accounts", service.Since, 50)["side/settings/accounts"];   // the Settings side links to its pages: it states no count and holds no rows
+        Assert.Equal(("settings/accounts", null, 0), (link.Opens, link.Title.Words!.Args?.GetValueOrDefault("count"), link.Children.Count));
     }
 
     [Fact]

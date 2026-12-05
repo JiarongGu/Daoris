@@ -23,3 +23,8 @@
   .section.beside:has(.beside-grid > .account-card) > .section-head { margin-inline-end: calc(var(--size-inspector) + var(--space-5)); }
   .beside-grid > .provider-list { grid-column: 2; grid-row: 1 / span 200; margin-top: 0; position: sticky; top: var(--space-5); max-block-size: calc(100dvh - var(--size-bar) - var(--size-strip) - var(--space-7)); overflow-y: auto; }
 }
+/* A wide pane is not left empty: the settings of a section stand in two columns from the pane's width, in a column as wide as the board's. */
+.reading-column:has(.section > .row-list > .setting-row) { max-width: var(--size-board); }
+@container pane (min-width: 64rem) {
+  .section > .row-list:has(> .setting-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); align-items: start; }
+}
