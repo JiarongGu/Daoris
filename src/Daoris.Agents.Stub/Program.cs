@@ -16,7 +16,8 @@ using System.Text.Json.Nodes;
 // Claude's program it answers Claude's usage read with `claude-usage.json`.
 // A crash says what it was on one line, so a run that ended Fatal names its cause where a test reads it.
 AppDomain.CurrentDomain.UnhandledException += (_, e) => { Console.Error.WriteLine($"stub crashed: {(e.ExceptionObject as Exception)?.Message} ({e.ExceptionObject.GetType().Name})"); Environment.Exit(70); };
-Console.OutputEncoding = new UTF8Encoding(false);
+// One line is one write: the console's own writer cuts a long line into 256-character writes, and a reader taking a line the stub wrote in pieces has stalled on the later pieces until the stub ended.
+Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false), 1 << 16) { AutoFlush = true });
 Console.InputEncoding = new UTF8Encoding(false);
 var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetEnvironmentVariable("CODEX_HOME") ?? Directory.GetCurrentDirectory();
 Directory.CreateDirectory(Path.Combine(home, "conversations"));
