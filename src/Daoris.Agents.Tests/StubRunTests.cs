@@ -20,6 +20,35 @@ public class StubRunTests : IDisposable
         return Task.FromResult("YES " + arguments["words"]);
     });
 
+    // Agents of one account share its folder, so two running at once write the same files: neither may be taken down by the other's hold on one.
+    [Fact]
+    public async Task Two_stubs_on_one_account_folder_both_record_every_request_and_neither_crashes()
+    {
+        var home = Path.Combine(h.Dir.Path, "shared");
+        Directory.CreateDirectory(home);
+        async Task<(int Exit, string Error)> Run()
+        {
+            var info = new System.Diagnostics.ProcessStartInfo(Harness.Stub) { RedirectStandardInput = true, RedirectStandardError = true, RedirectStandardOutput = true, CreateNoWindow = true };
+            info.Environment["DAORIS_STUB_HOME"] = home;
+            using var process = System.Diagnostics.Process.Start(info)!;
+            var error = process.StandardError.ReadToEndAsync();
+            _ = process.StandardOutput.ReadToEndAsync();
+            try
+            {
+                for (var i = 0; i < 300; i++) await process.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"noop"}""");
+                process.StandardInput.Close();
+            }
+            catch (IOException) { }   // it ended before it was told everything: its end is what is asserted
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(2));
+            return (process.ExitCode, await error);
+        }
+
+        var ended = await Task.WhenAll(Run(), Run(), Run());
+
+        Assert.All(ended, e => Assert.Equal((0, ""), (e.Exit, e.Error.Trim())));
+        Assert.Equal(900, File.ReadAllLines(Path.Combine(home, "requests.jsonl")).Length);
+    }
+
     // A mode the agent reports after the open (here as the turn begins) is a fact of the run, beside the one it opened in.
     [Fact]
     public async Task A_tool_is_served_over_the_runs_own_connection_a_call_that_names_a_field_it_has_not_is_refused_and_a_later_mode_is_a_fact()

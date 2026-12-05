@@ -14,6 +14,8 @@ using System.Text.Json.Nodes;
 // on a line: writes the file in its working directory and commits it on the current branch), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), wait for a cancel, or end its turn and exit once it has answered (`gone`). Named as
 // Claude's program it answers Claude's usage read with `claude-usage.json`.
+// A crash says what it was on one line, so a run that ended Fatal names its cause where a test reads it.
+AppDomain.CurrentDomain.UnhandledException += (_, e) => { Console.Error.WriteLine($"stub crashed: {(e.ExceptionObject as Exception)?.Message} ({e.ExceptionObject.GetType().Name})"); Environment.Exit(70); };
 Console.OutputEncoding = new UTF8Encoding(false);
 Console.InputEncoding = new UTF8Encoding(false);
 var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Directory.GetCurrentDirectory();
@@ -24,16 +26,16 @@ switch (args.FirstOrDefault() ?? "acp")
 {
     case "acp": return Acp.Run(home);
     case "usage":
-        File.AppendAllText(Path.Combine(home, "usage-reads"), "read\n");
+        Shared.Append(Path.Combine(home, "usage-reads"), "read\n");
         while (File.Exists(Path.Combine(home, "usage-hold"))) Thread.Sleep(20);
         if (File.Exists(Path.Combine(home, "usage-empties"))) Credentials.Write(home, "", "", 0);
         var file = Path.Combine(home, "usage.json");
-        Console.WriteLine(File.Exists(file) ? File.ReadAllText(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
+        Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
     case "login":
         // Test-only: the program an adapter's `terminal-auth` method names (Claude's `--cli auth login`): it says where to sign in as Claude's does (a hyperlink escape round the address),
         // records its arguments, waits while `login-hold` exists (the owner at the browser; a minute at most), and ends signed in.
-        File.WriteAllText(Path.Combine(home, "login-args"), string.Join(' ', args.Skip(1)));
+        Shared.Write(Path.Combine(home, "login-args"), string.Join(' ', args.Skip(1)));
         Console.WriteLine("Opening browser to sign in...");
         Console.WriteLine("If the browser didn't open, visit:\n\u001b]8;;https://login.test/authorize?abc\u0007https://login.test/authorize?abc\u001b]8;;\u0007");
         Console.Write("Paste code here if prompted > ");
@@ -48,11 +50,35 @@ switch (args.FirstOrDefault() ?? "acp")
         var answer = Path.Combine(home, "claude-usage.json");
         if (!File.Exists(answer)) return 2;
         Console.In.ReadLine();
-        Console.WriteLine(File.ReadAllText(answer).ReplaceLineEndings(""));
+        Console.WriteLine(Shared.Read(answer).ReplaceLineEndings(""));
         return 0;
     default:
         Console.Error.WriteLine("usage: stub acp|usage|idle");
         return 2;
+}
+
+// The agents of one account share its folder, so two running at once (a builder and the holder asked beside it) meet in its files, as a real agent's own files are
+// held in turn. A write here holds its file alone (so an append lands at the file's true end) and one that meets another's hold waits for it, bounded by time; a read shares every access.
+static class Shared
+{
+    static readonly UTF8Encoding Utf8 = new(false);
+
+    public static void Append(string path, string text) => Held(() => { using var s = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read); s.Write(Utf8.GetBytes(text)); });
+
+    public static void Write(string path, string text) => Held(() => { using var s = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read); s.Write(Utf8.GetBytes(text)); });
+
+    public static string Read(string path) => Held(() => { using var r = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Utf8); return r.ReadToEnd(); });
+
+    public static void Move(string from, string to) => Held(() => File.Move(from, to, overwrite: true));
+
+    static void Held(Action act) => Held(() => { act(); return 0; });
+
+    static T Held<T>(Func<T> act)
+    {
+        for (var since = Stopwatch.StartNew(); ; Thread.Sleep(5))
+            try { return act(); }
+            catch (Exception e) when ((e is IOException and not FileNotFoundException and not DirectoryNotFoundException || e is UnauthorizedAccessException) && since.Elapsed < TimeSpan.FromSeconds(20)) { }
+    }
 }
 
 // The stored sign-in is Claude's (.credentials.json, claudeAiOauth: accessToken, refreshToken, expiresAt in ms). A start or a read that finds it
@@ -63,13 +89,13 @@ static class Credentials
     public static void Refresh(string home)
     {
         var path = Path.Combine(home, ".credentials.json");
-        if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path))?["claudeAiOauth"] is not JsonObject oauth) return;
+        if (!File.Exists(path) || JsonNode.Parse(Shared.Read(path))?["claudeAiOauth"] is not JsonObject oauth) return;
         var token = oauth["refreshToken"]?.GetValue<string>() ?? "";
         if (token == "" || (oauth["expiresAt"]?.GetValue<long>() ?? 0) > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) return;
         Thread.Sleep(600);
         try { using (new FileStream(Path.Combine(home, "spent-" + Convert.ToHexString(Encoding.UTF8.GetBytes(token))), FileMode.CreateNew)) { } }
         catch (IOException) { Write(home, "", "", 0); return; }
-        File.AppendAllText(Path.Combine(home, "refreshes"), "refresh\n");
+        Shared.Append(Path.Combine(home, "refreshes"), "refresh\n");
         Write(home, "access-" + Guid.NewGuid().ToString("N"), "refresh-" + Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow.AddHours(8).ToUnixTimeMilliseconds());
     }
 
@@ -77,8 +103,8 @@ static class Credentials
     {
         var path = Path.Combine(home, ".credentials.json");
         var temp = path + ".tmp." + Guid.NewGuid().ToString("N")[..8];
-        File.WriteAllText(temp, new JsonObject { ["claudeAiOauth"] = new JsonObject { ["accessToken"] = access, ["refreshToken"] = refresh, ["expiresAt"] = expires } }.ToJsonString());
-        File.Move(temp, path, overwrite: true);
+        Shared.Write(temp, new JsonObject { ["claudeAiOauth"] = new JsonObject { ["accessToken"] = access, ["refreshToken"] = refresh, ["expiresAt"] = expires } }.ToJsonString());
+        Shared.Move(temp, path);
     }
 }
 
@@ -103,7 +129,7 @@ static class Acp
             if (JsonNode.Parse(line) is not JsonObject message || message["method"]?.GetValue<string>() is not { } method) continue;
             var id = message["id"];
             var p = message["params"] as JsonObject ?? new JsonObject();
-            File.AppendAllText(Path.Combine(home, "requests.jsonl"), message.ToJsonString() + "\n");
+            Shared.Append(Path.Combine(home, "requests.jsonl"), message.ToJsonString() + "\n");
             try
             {
                 if (Replayed(method, p) is { } replayed)
@@ -141,7 +167,7 @@ static class Acp
     static JsonObject? Replayed(string method, JsonObject p)
     {
         var file = Path.Combine(home, "replay.json");
-        if (!File.Exists(file) || JsonNode.Parse(File.ReadAllText(file)) is not JsonObject replay) return null;
+        if (!File.Exists(file) || JsonNode.Parse(Shared.Read(file)) is not JsonObject replay) return null;
         var key = method == "session/set_config_option" ? method + ":" + p["configId"]?.GetValue<string>() : method;
         if (replay[key] is not JsonObject answer) return null;
         // {"sequence": [answer, ...]} answers successive asks of the method in turn, the last again and again.
@@ -169,7 +195,7 @@ static class Acp
         switch (method)
         {
             case "initialize":
-                File.WriteAllText(Path.Combine(home, "initialize.json"), p.ToJsonString());
+                Shared.Write(Path.Combine(home, "initialize.json"), p.ToJsonString());
                 var resume = !File.Exists(Path.Combine(home, "load-only"));
                 return new JsonObject
                 {
@@ -188,12 +214,12 @@ static class Acp
                 for (var held = System.Diagnostics.Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && held.Elapsed < TimeSpan.FromMinutes(1);) Thread.Sleep(20);
                 if (File.Exists(Path.Combine(home, "login-refused"))) throw new Refusal(-32000, "login not completed");
                 if (File.Exists(Path.Combine(home, "login-crashed"))) throw new Refusal(-32603, "browser flow cancelled");
-                File.WriteAllText(Path.Combine(home, "authenticated"), p["methodId"]!.GetValue<string>());
+                Shared.Write(Path.Combine(home, "authenticated"), p["methodId"]!.GetValue<string>());
                 File.Delete(Path.Combine(home, "signed-out"));
                 return new JsonObject();
             case "session/new":
                 if (File.Exists(Path.Combine(home, "signed-out"))) throw new Refusal(-32000, "Authentication required");
-                File.WriteAllText(Path.Combine(home, "mcp-servers"), p["mcpServers"]?.ToJsonString() ?? "null");   // what the client handed the agent to call
+                Shared.Write(Path.Combine(home, "mcp-servers"), p["mcpServers"]?.ToJsonString() ?? "null");   // what the client handed the agent to call
                 conversation = "stub-" + Guid.NewGuid().ToString("N")[..8];
                 CountTurns(conversation, 0);
                 toolServer = (p["mcpServers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(s => s["type"]?.GetValue<string>() == "acp")?["serverId"]?.GetValue<string>();
@@ -206,7 +232,7 @@ static class Acp
                 if (method == "session/load") Update("agent_message_chunk", "replayed from before");
                 return new JsonObject { ["configOptions"] = ConfigOptions(), ["modes"] = Modes() };
             case "session/set_mode":
-                File.WriteAllText(Path.Combine(home, "mode"), accessMode = p["modeId"]!.GetValue<string>());
+                Shared.Write(Path.Combine(home, "mode"), accessMode = p["modeId"]!.GetValue<string>());
                 Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject   // the mode it runs in now, as the protocol says it
                     { ["sessionId"] = conversation, ["update"] = new JsonObject { ["sessionUpdate"] = "current_mode_update", ["currentModeId"] = accessMode } } });
                 return new JsonObject();
@@ -227,8 +253,8 @@ static class Acp
 
     static JsonNode Prompt(string text)
     {
-        if (Environment.GetEnvironmentVariable("STUB_RECORD") is { Length: > 0 } record) File.AppendAllText(Path.Combine(record, $"prompts-{Environment.ProcessId}.txt"), text + "\n");
-        var turns = int.Parse(File.ReadAllText(Turns(conversation))) + 1;
+        if (Environment.GetEnvironmentVariable("STUB_RECORD") is { Length: > 0 } record) Shared.Append(Path.Combine(record, $"prompts-{Environment.ProcessId}.txt"), text + "\n");
+        var turns = int.Parse(Shared.Read(Turns(conversation))) + 1;
         CountTurns(conversation, turns);
         if (text.Contains("stub:mode ")) Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = conversation, ["update"] = new JsonObject
             { ["sessionUpdate"] = "current_mode_update", ["currentModeId"] = text[(text.IndexOf("stub:mode ", StringComparison.Ordinal) + "stub:mode ".Length)..].Split('\n')[0].TrimEnd('\r') } } });
@@ -292,7 +318,7 @@ static class Acp
             var cue = text[(text.IndexOf("stub:build ", StringComparison.Ordinal) + "stub:build ".Length)..].Split('\n')[0].TrimEnd('\r');
             var cut = cue.IndexOf(' ');
             var name = cut < 0 ? cue : cue[..cut];
-            File.WriteAllText(Path.GetFullPath(name), cut < 0 ? "" : cue[(cut + 1)..]);
+            Shared.Write(Path.GetFullPath(name), cut < 0 ? "" : cue[(cut + 1)..]);
             Git("add", "-A");
             Git("-c", "user.name=stub", "-c", "user.email=stub@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "stub builds " + name);
             Update("agent_message_chunk", "built ");   // one message in two chunks, as an agent streams it
@@ -432,7 +458,7 @@ static class Acp
         while (Console.In.ReadLine() is { } line)
             if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == 9100)
             {
-                File.WriteAllText(Path.Combine(home, "elicit-answer"), m["result"]?["action"]?.GetValue<string>() ?? "none");
+                Shared.Write(Path.Combine(home, "elicit-answer"), m["result"]?["action"]?.GetValue<string>() ?? "none");
                 return;
             }
         throw new Exit(0);
@@ -446,7 +472,7 @@ static class Acp
             if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == 9000)
             {
                 var chosen = m["result"]?["outcome"]?["optionId"]?.GetValue<string>() ?? "cancelled";
-                File.AppendAllText(Path.Combine(home, "answers"), chosen + "\n");   // what each ask came to, in order
+                Shared.Append(Path.Combine(home, "answers"), chosen + "\n");   // what each ask came to, in order
                 return chosen;
             }
         throw new Exit(0);
@@ -499,8 +525,8 @@ static class Acp
     static void CountTurns(string id, int turns)
     {
         var temp = Path.Combine(home, "conversations", id + ".tmp");
-        File.WriteAllText(temp, turns.ToString());
-        File.Move(temp, Turns(id), true);
+        Shared.Write(temp, turns.ToString());
+        Shared.Move(temp, Turns(id));
     }
 
     sealed class Refusal(int code, string message) : Exception(message) { public int Code { get; } = code; }
