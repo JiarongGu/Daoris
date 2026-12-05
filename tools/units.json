@@ -20,12 +20,13 @@
         "src/Daoris.Agents/"
       ],
       "tests": [
-        "src/Daoris.Agents.Tests/"
+        "src/Daoris.Agents.Tests/",
+        "src/Daoris.Agents.Stub/"
       ],
       "ceiling": {
         "production": 3825,
-        "tests": 3904,
-        "ratio": 1.03
+        "tests": 4430,
+        "ratio": 1.16
       }
     },
     {
