@@ -135,8 +135,8 @@ written around the question as today. Her tool.
 - **Her reply**: the tool answers at once, `asked part s-… of {repository}; it starts now`, or the refusal. The
   outcome arrives on the part's request, as any asker's does. She reads it at her next turn with `read_sessions`
   (new, read-only): the sessions whose `From` is her session (`PartsOf`), each with its request's reply, or its state
-  where the request is still open. Nothing wakes her: only root’s words start her
-  turns.
+  where the request is still open. A session's end wakes her (D405,
+  `17-assistant.md`): a note in her story starts her turn.
 
 ## 4. `configure`: asked for the first time, and never widening its holder
 

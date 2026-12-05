@@ -90,6 +90,8 @@ public interface IWork
     IReadOnlyList<(SessionId Session, RepoId Repo)> Open();
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
+    /// <summary>How a session exited, as the ledger holds it: whether it did, the landed `line@tip`, or the reason it was given up; neither where it had nothing to land.</summary>
+    (bool Exited, string? Landed, string? Reason) ExitOf(SessionId session);
     /// <summary>The title, brief and said words of every session by its id, from one read of the ledger.</summary>
     IReadOnlyDictionary<string, SessionWords> WordsOfSessions();
     /// <summary>The one path that opens a session at a repository: the cycle refusal; then, for a caller that is not root, the gate's decision of `ask.part` at the repository's place

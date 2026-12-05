@@ -14,7 +14,7 @@ public class EndingTests
         using var world = new World();
         var ended = 0;
         world.Lines.Ended += () => Interlocked.Increment(ref ended);
-        var line = await world.Start("Add b", "stub:build b.txt feature\nstub:say all done");
+        var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         Assert.Null(world.Lines.EndOf(line));   // nothing landed yet: no end
         await world.Delivery.LookAsync(Bound);
@@ -23,7 +23,7 @@ public class EndingTests
         var landed = world.Facts(line).OfType<LandedOn>().Single();
         var end = world.Lines.EndOf(line)!;
         Assert.Equal(("landed", landed.Line, landed.Tip), (end.Kind, end.Line, end.Tip));
-        Assert.Contains("all done", end.Closing);
+        Assert.Equal("built b.txt", end.Closing);   // what the stub builder last said
         Assert.Equal(1, ended);
     }
 

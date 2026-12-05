@@ -154,6 +154,9 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     (IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, LineState State)? kept;
     long appended;
 
+    /// <summary>What the builder last said: its latest turn's last message, as the turn kept it.</summary>
+    internal string? Closing() => State.Turns.LastOrDefault()?.Last;
+
     public IReadOnlyList<LineFact> Facts() => [.. log.Read().Select(e => e.Fact)];
 
     public void Append(LineFact fact)
@@ -968,6 +971,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             Append(new Closed(landing.Tip));
         }
         finally { gate.Release(); }
+        lines.Over();   // the exit and the close are both written: its end reads whole
         await FinishedAsync();
     }
 
@@ -1029,6 +1033,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, Options.Actors.Get(state.StoppedBy ?? "") ?? lines.Self, ct);
             await WithdrawUnwantedAsync();
             Append(new Released());
+            lines.Over();
         }
         await FinishedAsync();
     }

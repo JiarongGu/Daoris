@@ -117,7 +117,7 @@ static class DeskTools
             };
             var parted = await units.Work.PartAsync(ask, by, ct);
             if (parted.Session is { } session) turn.Handed(new Handout(session.Value, repo, CastRoles.Builder, title));   // her stream lists it, and the sidebar nests it under her
-            return parted.Session is { } opened ? $"asked part {opened.Value} of {repo}; it starts now, and you read how it ended with read_sessions"
+            return parted.Session is { } opened ? $"asked part {opened.Value} of {repo}; it starts now, and when it ends a note wakes you"
                 : parted.Answered is { } no ? $"not asked: {no.Outcome}: {no.Words}" : "not asked: denied by a rule";
         }
 
@@ -149,7 +149,7 @@ static class DeskTools
                 Act("cast", $"Cast who holds a role ({roles}) at a repository: an agent, with any of its accounts. It changes the draft only, until apply_setup.", ["repository", "role", "agent"],
                     (f, ct) => CastRoles.All.Contains(f["role"]) ? Setting(Registered(f), $"cast/{f["role"]}", $"{f["agent"]}/any", by, ct) : throw new ArgumentException($"there is no role {f["role"]}; the roles are {roles}")),
                 Act("apply_setup", "Apply a repository's set-up draft: its plan as it reads now is written, committed and cast.", ["repository"], (f, ct) => Apply(Registered(f), by, ct)),
-                Act("open_session", "Ask a registered repository for work: open a session there by its name, a title and a brief (what is wanted and the context it needs). It answers at once; read how it ended later with read_sessions.", ["repository", "title", "brief"], (f, ct) => OpenSession(f, said, turn, by, ct)),
+                Act("open_session", "Ask a registered repository for work: open a session there by its name, a title and a brief (what is wanted and the context it needs). It answers at once; when it ends a note wakes you, and read_sessions tells how it ended.", ["repository", "title", "brief"], (f, ct) => OpenSession(f, said, turn, by, ct)),
                 Act("set_rule", $"Write a rule of the gate as the console's `policy set` does, never leaving a role looser than you are yourself: a role (or *), an act (land, ask.part, configure, run:<pattern>, ...), a place (machine, or machine/<repository>), an effect (allow, deny, root, ask:<role>) and, for a landing, its paths separated by spaces (else empty).", ["role", "act", "place", "effect", "paths"],
                     (f, ct) => Granted("set_rule", f, turn, by, () => Tidy(() => verbs.SetPolicyAsync(["--role", f["role"], f["act"], f["place"], f["effect"], .. Split(f["paths"])], by, ct, granted: true)), ct)),
                 Act("remove_rule", "Remove a rule of the gate as the console's `policy remove` does, never leaving a role looser than you are yourself: its role, act (as in set_rule), place and its paths separated by spaces (else empty).", ["role", "act", "place", "paths"],
@@ -177,10 +177,10 @@ static class DeskTools
         }
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
+        string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
         string Standing(SessionId part, bool open)
         {
             var (exited, landed, reason) = units.Work.ExitOf(part);
-            string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
             if (exited) return landed is not null ? $"landed as {landed}" : reason is null ? "finished with nothing to land" : "given up: " + Scrubbed(reason);
             return open && units.Work.ReplyOf(part) is { } reply ? $"{reply.Outcome}: {Scrubbed(reply.Words)}" : "running";
         }
@@ -199,8 +199,16 @@ static class DeskTools
         var folder = home.Sub("desk");
         var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, (by, turn) => [.. Served(by, turn), .. Reads(by)], Read, Cast,
             (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct))
-            { State = home.Sub("desk-state"), Opened = id => [.. units.Work.PartsOf(new SessionId(id)).Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title))] });
+            {
+                State = home.Sub("desk-state"),
+                Opened = id => [.. units.Work.PartsOf(new SessionId(id)).Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title))],
+                // A session of hers that has ended, as Lines reads it from Work's exit: what her note and her next turn are made of (its words scrubbed of machine paths, as read_sessions' are).
+                Ended = id => [.. units.Work.PartsOf(new SessionId(id)).Select(p => (p, End: units.Lines.EndOf(p.Part))).Where(e => e.End is not null).Select(e => new Ending(new Handout(e.p.Part.Value, e.p.Repo, CastRoles.Builder, e.p.Title),
+                    e.End!.Kind, e.End.Line, e.End.Tip, e.End.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : e.End.Cause, e.End.Closing is { } closing ? Scrubbed(closing) : null))],
+            });
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
+        units.Lines.Ended += () => _ = Task.Run(front.Refresh);   // a session of hers ended: it is noted in her story and her turn starts
+        _ = Task.Run(front.Refresh);   // an ending or a note that waited before this start is read now
         return front;
     }
 }

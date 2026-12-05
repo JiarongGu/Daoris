@@ -327,6 +327,7 @@ public sealed class DeskTests : IDisposable
         await h.SignedIn(TestAgents.Stub, "a");
         Assert.Null((await Tell("hold on\nstub:hold")).Refusal);   // her turn is held until `release` exists
         await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        Assert.True(SpinWait.SpinUntil(() => turns.Count == 1, Harness.Guard));   // her turn has begun
         ended.Add(Landed("uno stub:echo"));
         ended.Add(Landed("dos"));
         desk.Refresh();
@@ -339,7 +340,7 @@ public sealed class DeskTests : IDisposable
         await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
 
         Assert.Equal(2, turns.Count);   // one turn for both
-        Assert.NotNull(reply.Evidence.Tier);
+        Assert.NotNull(latest[reply.Id].Evidence.Tier);   // stamped as the turn ended
     }
 
     [Fact]

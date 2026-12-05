@@ -113,6 +113,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Daoris.Access.Gate Access => inner.Access;
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
     public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => inner.PartsOf(from);
+    public (bool Exited, string? Landed, string? Reason) ExitOf(SessionId session) => inner.ExitOf(session);
     /// <summary>When set, the next part asked fails before it opens, as a write that throws does.</summary>
     public bool FailNextPart;
     /// <summary>When set, the next part asked is opened and then fails, as a start that throws after the answer does.</summary>

@@ -7,6 +7,9 @@ using Daoris.Work;
 
 namespace Daoris.Lines;
 
+/// <summary>How a session ended (<see cref="Lines.EndOf"/>): its kind (landed, finished, stopped, refused, given-up, failed), where it landed (the line and the full tip), what stopped it or failed it, and what the builder last said.</summary>
+public sealed record LineEnd(string Kind, string? Line = null, string? Tip = null, Text? Cause = null, string? Closing = null);
+
 /// <summary>Lines: one session's work carried across agent sessions. A fact log each; the builder opens on the session's copy, each turn's commit
 /// is submitted to Delivery, a red's findings and every word reach the part at a turn's end, and the session closes on code's proof.</summary>
 public sealed class Lines : IDisposable
@@ -164,7 +167,7 @@ public sealed class Lines : IDisposable
         for (var tries = 1; last is not null && tries <= 4; tries++)   // the decline is written on the same schedule, each failure logged
         {
             var at = Clock.Now;
-            try { await Options.Work.ExitAsync(part, null, $"its line did not start: {last.Message}", Self, CancellationToken.None); return; }
+            try { await Options.Work.ExitAsync(part, null, $"its line did not start: {last.Message}", Self, CancellationToken.None); Over(); return; }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 Options.Log($"session {part.Value} could not be given up (try {tries}): {e.Message}");
@@ -214,6 +217,28 @@ public sealed class Lines : IDisposable
         if (reason is not null) return found.StopAsync(reason, ct, by);
         return found.StopAsync($"{by.Called} stopped this line.", ct, by,
             new Words(LinesWords.StoppedBy, null, new Dictionary<string, Words> { ["by"] = Options.Actors.Describe(by.Id) }));
+    }
+
+    /// <summary>Raised once a session's end is settled (landed and closed, stopped and released, or given up where its line never started): whoever asked for it reads <see cref="EndOf"/>.</summary>
+    public event Action? Ended;
+
+    internal void Over() => Ended?.Invoke();
+
+    /// <summary>How a session ended, once the ledger holds its exit, and null before: landed (its line and tip), finished with nothing to land, stopped by root, refused at its landing (Delivery stopped it),
+    /// given up (another actor stopped it, with a reason) or failed (its line never started), with the cause and the builder's last words.</summary>
+    public LineEnd? EndOf(SessionId session)
+    {
+        var (exited, landed, reason) = Options.Work.ExitOf(session);
+        if (!exited) return null;
+        Line? line;
+        lock (sync) lines.TryGetValue(session.Value, out line);
+        var closing = line?.Closing();
+        if (landed is not null) return new LineEnd("landed", landed[..landed.IndexOf('@')], landed[(landed.IndexOf('@') + 1)..], null, closing);
+        if (reason is null) return new LineEnd("finished", null, null, null, closing);
+        if (line?.Facts().OfType<Stopped>().LastOrDefault() is not { } stop) return new LineEnd("failed", null, null, Text.Written(reason), closing);
+        var cause = stop.Said is { } said ? new Text(said, null) : Text.Written(stop.Reason);
+        var kind = Options.Actors.Get(stop.Actor ?? "")?.Kind == ActorKind.Root ? "stopped" : stop.Actor == Self.Id ? "refused" : "given-up";
+        return new LineEnd(kind, null, null, cause, closing);
     }
 
     /// <summary>Ends the parts still open, as the end of the process would.</summary>
