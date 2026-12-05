@@ -123,7 +123,7 @@ public sealed class ViewService : IDisposable
     public Announced Announce()
     {
         (Announced Said, IReadOnlyList<Notice> Notices, (int Waiting, string Words)? Count) step;
-        lock (gate) { step = announcer.Step(HomePlace.Select(known.Values, left), left, Language()); unshown = step.Said.Waits; }
+        lock (gate) { step = announcer.Step(HomePlace.Select(known.Values, left), left, Language(), Notifies); unshown = step.Said.Waits; }
         if (Outside is { } outside)
             try
             {
@@ -135,6 +135,9 @@ public sealed class ViewService : IDisposable
     }
 
     /// <summary>The language of what the window says outside itself: root's choice, else the system's. Called with the gate held.</summary>
+    /// <summary>Whether root wants a notice of this kind (permission, question, finished) or the sound with it: on until a switch of Settings says off. Called with the gate held.</summary>
+    bool Notifies(string kind) => !(known.TryGetValue($"preference/notify.{kind}", out var row) && row.Class == "off");
+
     string Language() => known.TryGetValue(Preferences.Language, out var row) && row.Class is "en" or "zh-Hans" ? row.Class : System.Globalization.CultureInfo.CurrentUICulture.Name;
 
     /// <summary>The palette `place` closed: a press on one of its rows goes nowhere any more.</summary>
@@ -167,12 +170,12 @@ public sealed class ViewService : IDisposable
                 rows[id] = layout.Opens.TryGetValue(id, out var opens) ? row with { Opens = opens } : row;   // what the place says a row opens (a session's line in a thread) holds where it is drawn
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null, string? @class = null)
+            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null, string? @class = null, DateTimeOffset? deadline = null, IReadOnlyDictionary<string, long>? figures = null)
             {
-                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject, @class });   // everything the row holds: a changed count raises its version
+                var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject, @class, deadline, figures });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, title, detail, state, null, null, null, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens, Class: @class);
+                return new Row(id, kind, version, title, detail, state, null, null, deadline, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens, Class: @class, Figures: figures);
             }
             // What the place makes itself (a session's digest) takes a version that rises when what it holds changes, as the rows Views makes do.
             foreach (var extra in layout.Extra)
@@ -226,16 +229,23 @@ public sealed class ViewService : IDisposable
                 Put(Nav(around));
                 Row Count(string id, string words, int n, RowState state, string? opens = null) =>
                     Make(id, Text.Of(words, Counted(n)), [], "status", Shape.Status, null, state, opens: opens);
-                Put(Count("status/moving", "views.status.moving", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
-                Put(Count("status/accounts", "views.status.accounts", around.Accounts, RowState.Idle, "settings/accounts"));
-                if (known.TryGetValue("machine", out var machine) && machine.Figures is { } held)   // what runs and what waits on the machine, the scheduler's own figures: the waiting mark only while something waits
-                    Put(Make("status/machine", Text.Of("views.status.machine", new Dictionary<string, string> { ["running"] = held.GetValueOrDefault("running").ToString(System.Globalization.CultureInfo.InvariantCulture), ["waiting"] = held.GetValueOrDefault("waiting").ToString(System.Globalization.CultureInfo.InvariantCulture) }),
-                        [], "status", Shape.Status, null, held.GetValueOrDefault("waiting") > 0 ? RowState.Waiting : RowState.Idle, opens: "home"));
+                // The machine and the company, each fact once: what works (the sessions' own count), what waits for the machine (the scheduler's figure, only while something waits), the accounts ready.
+                Put(Count("status/working", "views.status.working", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
+                if (known.TryGetValue("machine", out var machine) && machine.Figures?.GetValueOrDefault("waiting") is > 0 and var queued) Put(Count("status/queued", "views.status.queued", (int)queued, RowState.Waiting, "home"));
+                var ready = known.Values.Count(r => r.Kind == "account" && r.State == RowState.Idle);
+                Put(Make("status/accounts", Text.Of("views.status.accounts", new Dictionary<string, string> { ["ready"] = ready.ToString(System.Globalization.CultureInfo.InvariantCulture), ["total"] = around.Accounts.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, ready == 0 && around.Accounts > 0 ? RowState.Waiting : RowState.Idle, opens: "settings/accounts"));
+                // The open session, on the right: who works at what (role, repository, account) and the tier that ran last, which its newest part states.
+                if (place.StartsWith(Places.SessionPrefix, StringComparison.Ordinal) && known.Values.FirstOrDefault(r => r.Kind == "line" && r.Subject == place[Places.SessionPrefix.Length..]) is { } open
+                    && open.Children.Count > 0 && known.TryGetValue(open.Children[^1], out var part) && part.Detail?.Words is { Args: { } args } held)
+                {
+                    var cast = new Dictionary<string, string>(args) { ["repository"] = open.Detail?.Authored ?? "" };
+                    Put(Make("status/cast", new Text(new Words(held.Parts?.ContainsKey("actor") == true ? "views.status.cast" : "views.status.cast.bare", cast, held.Parts?.Where(p => p.Key == "actor").ToDictionary(p => p.Key, p => p.Value)), null), [], "status", Shape.Status, null, RowState.Idle, @class: "right"));
+                    Put(Make("status/tier", args.ContainsKey("tier") ? Text.Of("views.status.tier", new Dictionary<string, string> { ["tier"] = args["tier"] }) : Text.Of("views.status.tier.untold"), [], "status", Shape.Status, null, RowState.Idle, @class: "right"));
+                }
                 Put(Strip(around));
-                // A wait not yet shown is a row the page draws a toast for, saying where it opens; it goes from the list when the wait is shown or over.
-                var toasts = unshown.Select(w => Make($"announce/{w.Row}", w.Text, [], "announce", Shape.Item, state: RowState.NeedsYou, opens: w.Opens)).ToList();
-                foreach (var toast in toasts) rows[toast.Id] = toast;
-                Put(Make("shell/announced", Text.Of("views.region"), [.. toasts.Select(t => t.Id)], "shell"));
+                // The soonest wait not yet shown is the one row the page draws a toast for, saying where it opens and how many more wait; it goes when every wait is shown, over or dismissed.
+                if (unshown.Count > 0)
+                    Put(Make("shell/announce", unshown[0].Text, [], "announce", Shape.Card, state: RowState.NeedsYou, acts: [new Act("dismiss", new Words("views.act.dismiss"), false)], opens: unshown[0].Opens, deadline: unshown[0].Deadline, figures: new Dictionary<string, long> { ["more"] = unshown.Count - 1 }));
                 // A source that failed to build its rows is retried, and says so here until it is up: a place that shows nothing is never left without a word.
                 var failed = failing.Order().Select(kind => Make($"failed/{kind}", Text.Of("views.failed"), [], "failed", Shape.Item, state: RowState.Waiting)).ToList();
                 foreach (var row in failed) rows[row.Id] = row;
@@ -280,6 +290,11 @@ public sealed class ViewService : IDisposable
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
         if (!permits.Holds(by, Acts.Operate)) return new Answer(null, new Words("views.refused.permission", new Dictionary<string, string> { ["act"] = Acts.Operate }));
+        if (press is { RowId: "shell/announce", Verb: "dismiss" })   // the toast's close: every wait it stood for counts as shown
+        {
+            lock (gate) { announcer.Dismiss(unshown); unshown = []; Pulse(); }
+            return new Answer(Compose(shown ?? "home", Since, Places.Tail)["place/shell"], null);   // the shell, which no longer lists the toast
+        }
         lock (gate)   // a press on a palette row is the press of the row's act that it names
             if (routes.Values.Select(r => r.GetValueOrDefault(press.RowId)).FirstOrDefault(t => t is not null) is { } target)
             {

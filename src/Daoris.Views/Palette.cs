@@ -16,7 +16,13 @@ public static class Palette
     const int Shown = 40;
 
     /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed nor waiting on root's words.</summary>
-    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs;
+    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs && !Held.Contains(act.Verb);
+
+    /// <summary>The acts that install, remove or sign out: never a palette row, since one press must not do what the owner meant to look at (its place is where it is taken).</summary>
+    static readonly HashSet<string> Held = ["install", "update", "cancel-install", "remove", "uninstall", "delete", "erase", "sign-out"];
+
+    /// <summary>A place or an opening stands before an act, whatever the match.</summary>
+    static int Rank(Row row) => row.Id.StartsWith("command/act/", StringComparison.Ordinal) ? 1 : 0;
 
     public static bool Is(string place) => place is Place or Side;
 
@@ -81,8 +87,8 @@ public static class Palette
         }
 
         var needle = query.Trim().ToLowerInvariant();
-        var hits = needle.Length == 0 ? all.Select(c => c.Row)
-            : all.Select((c, order) => (c.Row, order, score: Score(c.Haystack.ToLowerInvariant(), needle))).Where(h => h.score is not null).OrderBy(h => h.score).ThenBy(h => h.order).Select(h => h.Row);
+        var hits = needle.Length == 0 ? all.Select(c => c.Row).OrderBy(Rank)
+            : all.Select((c, order) => (c.Row, order, score: Score(c.Haystack.ToLowerInvariant(), needle))).Where(h => h.score is not null).OrderBy(h => Rank(h.Row)).ThenBy(h => h.score).ThenBy(h => h.order).Select(h => h.Row);
         var listed = hits.Take(Shown).ToList();
         if (!side && needle.Length > 0 && known.Any(r => r.Id == Places.DeskComposer))   // the words put to the Daoris assistant, once she has a composer to put them to
         {

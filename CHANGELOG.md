@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- One toast, a status bar that says each fact once, and a palette that never offers an install (`docs/rebuild/13-window.md`): the window has one toast at the top right under the strip, which names the soonest wait, says how many more wait and can be dismissed (a short outcome takes its place for four seconds), instead of a stack that covered the Say and Stop buttons; Settings, General has switches for permission asks, questions, finished or failed sessions and sound; the status bar says *Working: n*, *Waiting for the machine: n* (only while something waits) and *Accounts: a of b ready* on the left and the open session's role, repository, account and the tier that ran on the right; and an act that installs, updates, removes or signs out is no palette row, with places and openings before acts.
+
 - Settings is six sections and the Studio is no place (`docs/rebuild/13-window.md`): General holds the theme, the language and the answer times; Accounts; Roles; Permissions ends with History, the audit; Repositories and Plugins are the Studio's lists. The side is *Back to sessions* and the six, with no count; Ctrl+2 opens Settings; a wide pane draws settings in two columns.
 
 - The window has no activity bar (`docs/rebuild/13-window.md`): the side panel's head holds *New session*, *Home* (with the one count), then the session search; its foot is the *you* row, which opens Settings. At 720px the title strip's search is its glyph alone and the count keeps its own slot, so it never stands over Ctrl+K; the rail's two widths lose the 3rem the bar took.

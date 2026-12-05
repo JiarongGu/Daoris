@@ -9,10 +9,10 @@ namespace Daoris.Views;
 /// value held) that every place carries, so the page applies it before it draws. A press sets it at once; nothing else writes it, and no other store holds it.</summary>
 sealed class Preferences : IRowSource
 {
-    public const string PreferenceKind = "preference", Theme = "preference/theme", Language = "preference/language";
-    sealed record Saved(string? Theme = null, string? Language = null);
+    public const string PreferenceKind = "preference", Theme = "preference/theme", Language = "preference/language", Notify = "preference/notify.";
+    sealed record Saved(string? Theme = null, string? Language = null, Dictionary<string, string>? Notify = null);
 
-    static readonly string[] Themes = ["system", "light", "dark"], Languages = ["system", "en", "zh-Hans"];
+    static readonly string[] Themes = ["system", "light", "dark"], Languages = ["system", "en", "zh-Hans"], Switches = ["on", "off"], Kinds = ["permission", "question", "finished", "sound"];
 
     readonly FileStore store;
     readonly Evidence read;
@@ -33,13 +33,13 @@ sealed class Preferences : IRowSource
     {
         lock (feed.Gate)   // read, judged and written at one moment
         {
-            if (feed.Find(press.RowId) is not { } row || press.RowId is not (Theme or Language)) return Task.FromResult(Refuse("views.refused.row"));
+            if (feed.Find(press.RowId) is not { } row || !(press.RowId is Theme or Language || press.RowId.StartsWith(Notify, StringComparison.Ordinal))) return Task.FromResult(Refuse("views.refused.row"));
             if (press.Verb != "set") return Task.FromResult(Refuse("views.refused.act"));
             if (press.Payload is not { ValueKind: JsonValueKind.Object } p || !p.TryGetProperty("value", out var v) || v.ValueKind != JsonValueKind.String || v.GetString() is not { } picked || !row.Children.Contains(picked))
                 return Task.FromResult(Refuse("views.refused.payload"));
             var value = picked[(row.Id.Length + 1)..];
             var held = store.Read<Saved>("preferences") ?? new Saved();
-            store.Write("preferences", row.Id == Theme ? held with { Theme = value } : held with { Language = value });
+            store.Write("preferences", row.Id == Theme ? held with { Theme = value } : row.Id == Language ? held with { Language = value } : held with { Notify = new(held.Notify ?? []) { [row.Id[Notify.Length..]] = value } });
             return Task.FromResult(new Answer(feed.Find(row.Id) ?? throw new KeyNotFoundException(row.Id), null));
         }
     }
@@ -50,7 +50,7 @@ sealed class Preferences : IRowSource
     List<Row> Held()
     {
         var held = store.Read<Saved>("preferences") ?? new Saved();
-        return [.. Rows(Pick(held.Theme, Themes), Pick(held.Language, Languages))];
+        return [.. Rows(Pick(held.Theme, Themes), Pick(held.Language, Languages)), .. Kinds.SelectMany(k => Setting($"notify.{k}", $"{Notify}{k}", "notifications", Switches, held.Notify?.GetValueOrDefault(k) is "off" ? "off" : "on", o => Text.Of($"views.setting.{o}")))];
     }
 
     static string Pick(string? kept, string[] among) => kept is not null && among.Contains(kept) ? kept : "system";
@@ -65,7 +65,7 @@ sealed class Preferences : IRowSource
     {
         foreach (var option in options)
             yield return new Row($"{id}/{option}", "choice", 0, title(option), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, domain);
-        var form = new FormSpec(new Act("set", new Words("views.act.set"), false), "value", new Words($"views.setting.{name}"), 0, "value", new Words($"views.setting.{name}.pick"), Initial: $"{id}/{value}");
-        yield return new Row(id, PreferenceKind, 0, Text.Of($"views.setting.{name}"), Text.Of($"views.setting.{name}.hint"), RowState.Idle, null, null, null, [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, domain, null, form, value);
+        var form = new FormSpec(new Act("set", new Words("views.act.set"), false), "value", new Words($"views.setting.{name}"), 0, "value", new Words(name.StartsWith("notify.", StringComparison.Ordinal) ? "views.setting.notify.pick" : $"views.setting.{name}.pick"), Initial: $"{id}/{value}");
+        yield return new Row(id, PreferenceKind, 0, Text.Of($"views.setting.{name}"), name.StartsWith("notify.", StringComparison.Ordinal) ? null : Text.Of($"views.setting.{name}.hint"), RowState.Idle, null, null, null, [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, domain, null, form, value);
     }
 }

@@ -15,7 +15,7 @@ export function dismiss(id: number): void {
 /// Says a short outcome in a toast that leaves by itself. A press that was refused is said where it was pressed, not here.
 export function toast(tone: Toast["tone"], text: string): void {
   const id = ++last;
-  shown = [...shown, { id, tone, text }];
+  shown = [{ id, tone, text }];   // one at a time: a later outcome replaces the one standing
   tell();
   setTimeout(() => dismiss(id), tone === "error" ? 8000 : 4000);
 }
