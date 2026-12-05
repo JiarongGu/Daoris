@@ -34,9 +34,13 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
   const title = show(row.title);
   const payload = form ? () => ({ [form.field]: typed ?? form.initial ?? "" }) : undefined;
   const done = (_: PressReply, act: Act) => { const said = say(act.label); setAnswered(said); here.current?.focus(); toast("ok", ui("decision.sent", { act: said })); };
+  const sending = useRef(false);   // one answer per card: a key or a click while one is on its way is not sent
   const answer = async (act: Act | undefined) => {
-    const reply = act ? await sendAct(row, press, act.verb, payload?.(), refusal[1]) : null;
-    if (act && reply) done(reply, act);
+    if (!act || sending.current) return;
+    sending.current = true;
+    const reply = await sendAct(row, press, act.verb, payload?.(), refusal[1]);
+    if (reply) done(reply, act);
+    else sending.current = false;   // refused: the card stands and may be answered again
   };
   const keys = (e: KeyboardEvent) => {
     const at = e.target as Element;
@@ -49,14 +53,14 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
       <Box as="header" className="decision-head">
         <StateMark state={row.state} />
         <Heading level={3}>{row.opens ? <Link href={`#${row.opens}`}>{title}</Link> : title}</Heading>
-        {answered ? null : row.deadline ? <DeadlineChip iso={row.deadline} /> : row.since ? <Time iso={row.since} brief /> : null}
+        {answered ? null : row.class === "denied" && row.deadline ? <DeadlineChip iso={row.deadline} /> : row.since ? <Time iso={row.since} brief /> : null}
       </Box>
       {row.waitsOn ? <Text tone="soft">{show(row.waitsOn)}</Text> : null}
       {row.detail ? <Paragraph lines>{show(row.detail)}</Paragraph> : null}
       {row.children.map((id) => <Held key={id} id={id} />)}
       <EvidenceLine evidence={row.evidence} />
       {answered ? <Note>{ui("decision.answered", { act: answered })}</Note>
-        : <RowActs row={row} press={press} payload={payload} done={done} refusal={refusal}
+        : <RowActs row={row} press={press} answer={answer} refusal={refusal}
           menuHead={form ? <><Text tone="faint">{say(form.fieldLabel)}</Text><Field label={say(form.fieldLabel)} value={typed ?? form.initial ?? ""} lines={form.lines} onChange={setTyped} /></> : undefined} />}
       {answered ? null : <Note tone="fail">{refusal[0]}</Note>}
     </Card>

@@ -29,16 +29,16 @@ export async function sendAct(row: Row, press: Press, verb: string, payload: Rec
 /// them, or through `refusal` where the caller says it once for presses of its own too. Acts that name one menu are one menu button where the first of them stands,
 /// their items under their group's heading (`09-rows.md`). `payload`, where an act takes the owner's words, is read when the press is made; `done` hears the reply of
 /// a press that was accepted, with the act pressed.
-export function RowActs({ row, press, primary = true, payload, done, acts = row.acts, refusal, menuHead }: {
+export function RowActs({ row, press, primary = true, payload, done, acts = row.acts, refusal, menuHead, answer }: {
   row: Row; press: Press; primary?: boolean; payload?: () => Record<string, string>; done?: (reply: PressReply, act: Act) => void; acts?: Act[];
-  refusal?: [string, (words: string) => void]; menuHead?: ReactNode;
+  refusal?: [string, (words: string) => void]; menuHead?: ReactNode; answer?: (act: Act) => Promise<void>;
 }) {
   const own = useState("");
   const [said, tell] = refusal ?? own;
-  const pressed = async (act: Act) => {
+  const pressed = answer ?? (async (act: Act) => {
     const reply = await sendAct(row, press, act.verb, payload?.(), tell);
     if (reply) done?.(reply, act);
-  };
+  });
   return (
     <>
       <Box className="row-acts">

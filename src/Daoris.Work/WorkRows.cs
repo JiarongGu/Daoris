@@ -203,7 +203,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var answers = open && q.Held is "root" or "exit" ? Answers(a, granted) : [];
             var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, machined?.Until ?? (open && q.Held == "vacant" ? q.VacantUntil : a.Deadline), answers,
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject,
-                Form: a.Suggestion is { Act: null, Beneath: null } s && answers.FirstOrDefault(x => x.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)) is { } send ? PatternForm(send, s.Patterns, card: true) : null);   // every grant reads the field, a rule a line; the first always is its send
+                Form: a.Suggestion is { Act: null, Beneath: null } s && answers.FirstOrDefault(x => x.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)) is { } send ? PatternForm(send, s.Patterns, card: true) : null,
+                Class: open && q.Held is "root" or "exit" && machined is null && !talking ? "denied" : null);   // only the plain wait on root ends in a denial at its deadline: the page draws the countdown chip there   // every grant reads the field, a rule a line; the first always is its send
             return rows.Prepend(card);
         }).ToList();
 
