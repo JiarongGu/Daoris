@@ -13,7 +13,7 @@ public class EndingTests
     {
         using var world = new World();
         var ended = 0;
-        world.Lines.Ended += () => Interlocked.Increment(ref ended);
+        world.Work.Exited += () => Interlocked.Increment(ref ended);
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         Assert.Null(world.Lines.EndOf(line));   // nothing landed yet: no end

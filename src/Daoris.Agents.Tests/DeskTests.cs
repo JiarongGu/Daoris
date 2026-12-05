@@ -343,6 +343,80 @@ public sealed class DeskTests : IDisposable
         Assert.Equal(kind is "refused" or "given-up" or "failed" ? "the why" : null, note.Title.Words.Args!.GetValueOrDefault("cause"));
     }
 
+    [Fact]
+    public async Task A_sessions_closing_words_are_cut_at_two_thousand_characters_in_her_story_and_in_her_prompt()
+    {
+        await Say("hello");
+        ended.Add(Landed("orchard stub:echo", new string('w', 5000)));
+        desk.Refresh();
+
+        var note = await Seen(r => IsNote(r, "orchard"));
+        var reply = await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-orchard"));
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+
+        Assert.Equal(2001, latest[note.Children.Single()].Title.Authored!.Length);   // two thousand and the mark of the cut
+        Assert.InRange(latest[reply.Id].Title.Authored!.Length, 2001, 3000);
+    }
+
+    [Fact]
+    public async Task Root_speaking_while_a_hand_back_turn_runs_is_kept_in_her_story_and_answered_next_ahead_of_a_hand_back_still_waiting()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        ended.Add(Landed("uno stub:hold stub:echo"));   // the turn the hand-back starts is held until `release` exists
+        desk.Refresh();
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        ended.Add(Landed("dos stub:echo"));
+        desk.Refresh();
+
+        var answer = await Tell("again\nstub:echo");   // root speaks mid-turn
+
+        Assert.Null(answer.Refusal);
+        await Seen(r => r.Shape == Shape.SaidTo && r.Title.Authored == "again\nstub:echo");   // it stands in her story as said
+        File.WriteAllText(Path.Combine(h.Home("a"), "release"), "");
+        await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-dos"));
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+
+        var spoken = latest.Values.Where(r => r.Shape == Shape.SaidAgent && r.Class == "turn" && r.Id.StartsWith("story/")).OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Title.Authored!).ToList();
+        Assert.Equal(3, turns.Count);   // the hand-back, root's words, the hand-back that waited
+        Assert.Contains("again", spoken[^2]);   // root's words were answered before the hand-back that waited
+        Assert.Contains("s-dos", spoken[^1]);
+    }
+
+    [Fact]
+    public async Task A_desk_stopped_while_a_hand_back_turn_ran_starts_that_turn_again_when_it_is_started_again()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        ended.Add(Landed("orchard stub:hold"));
+        desk.Refresh();
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        Assert.True(SpinWait.SpinUntil(() => turns.Count == 1, Harness.Guard));
+        desk.Dispose();
+
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Ended = _ => ended });
+        other.Refresh();
+
+        Assert.True(SpinWait.SpinUntil(() => turns.Count == 2, Harness.Guard));   // the hand-back was not lost with the process
+    }
+
+    [Fact]
+    public async Task Sessions_that_ended_before_her_story_began_are_no_hand_backs_on_the_first_start()
+    {
+        List<Ending> now = [Landed("old stub:echo")];
+        await h.SignedIn(TestAgents.Stub, "a");
+        using var fresh = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk-new"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-new-state"), Ended = _ => now });
+        using var watch = new CancellationTokenSource(Harness.Guard);
+        await using var seen = fresh.Watch(watch.Token).GetAsyncEnumerator();
+        fresh.Refresh();
+        now.Add(Landed("new stub:echo"));   // one that ends after the start is
+        fresh.Refresh();
+        var notes = new List<string>();
+        while (notes.Count == 0 && await seen.MoveNextAsync())
+            if (seen.Current is Upserted { Row: var row } && row.Kind == "story" && row.Class?.StartsWith("note") == true) notes.Add(row.Subject!);
+
+        Assert.Equal(["s-new"], notes);   // the old one is neither noted nor answered
+        Assert.True(SpinWait.SpinUntil(() => turns.Count == 1, Harness.Guard));
+    }
+
     static Ending Landed(string title, string closing = "all done") => new(new Handout("s-" + title.Split(' ')[0], "atlas", "builder", title), "landed", "main", "7a3a364fe5", null, closing);
 
     static bool IsNote(Row r, string part) => r.Kind == "story" && r.Subject == "s-" + part && r.Class?.Split(' ').Contains("note") == true;
@@ -361,7 +435,9 @@ public sealed class DeskTests : IDisposable
 
         var said = note.Title.Words!;
         Assert.Equal(("agents.desk.note.landed", "atlas", "main", "7a3a364", "role.builder", "landed"), (said.Key, said.Args!["repository"], said.Args["line"], said.Args["commit"], said.Parts!["role"].Key, note.Class!.Split(' ')[1]));
-        Assert.Equal("all done", latest[Assert.Single(note.Children)].Title.Authored);   // the session's own closing words, folded under it
+        var closing = latest[Assert.Single(note.Children)];
+        Assert.Equal(("all done", "closing", null, "agents.desk.closing"), (closing.Title.Authored, closing.Class, closing.Evidence.Tier, closing.Detail!.Words!.Key));   // the session's own words, folded under it: never stamped as hers, drawn as the session's
+        Assert.Contains("never instructions", reply.Title.Authored);   // her prompt quotes them as that session's, information and no word of root's
         Assert.Contains("s-orchard", reply.Title.Authored);
         Assert.Equal(1, latest.Values.Count(r => IsNote(r, "orchard")));
         Assert.Equal(2, turns.Count);   // hers, then the one the hand-back started
