@@ -272,7 +272,7 @@ public sealed class Desk : IRowSource, IDisposable
         new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, agent: who.Agent) }), null),
             RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
 
-    /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs root), the rest to come; each opens the screen that does it.</summary>
+    /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs root), the rest to come; each opens the screen that does it, and one not done is drawn with a door to it (class `door`).</summary>
     IEnumerable<Row> Started()
     {
         var m = o.Machine();
@@ -282,7 +282,7 @@ public sealed class Desk : IRowSource, IDisposable
         string[] opens = ["settings/accounts", "studio", m.NotSetUp.FirstOrDefault() is { } s ? $"repository/{s}" : "studio", m.Uncast.FirstOrDefault() is { } u ? $"repository/{u}" : "studio", "home"];
         var next = Array.IndexOf(done, false);
         return Steps.Select((step, i) => new Row($"start/{i + 1}", StartKind, 0, Text.Of(step), Text.Of(Whens[i]),
-            done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Todo, null, null, null, [], new Evidence("read", now, null), [], Shape.Line, Opens: opens[i]));
+            done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Todo, null, null, null, [], new Evidence("read", now, null), [], Shape.Line, Opens: opens[i], Class: done[i] ? null : "door"));
     }
 
     /// <summary>The desk's rows, the feed's build under its lock: the composer, the story and the steps as last read. The story only grows.</summary>

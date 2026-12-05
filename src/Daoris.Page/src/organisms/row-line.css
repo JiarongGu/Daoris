@@ -5,3 +5,4 @@
 .row-line.item .row-line-main .text.title { white-space: normal; overflow-wrap: anywhere; }
 .row-line .row-acts { margin-top: var(--space-2); }
 .row-line > .row-list { padding-left: var(--space-5); }
+.row-line .door { align-self: flex-start; margin-top: var(--space-2); text-decoration: none; }

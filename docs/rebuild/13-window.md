@@ -171,7 +171,7 @@ assistant's.
 
 *Get started* is the desk's judgement too, the floor that needs no model: `start/1` to `start/5` (an account signed in; a repository; each repository set up, holding
 its `daoris.json` or `daoris.lock`; each repository's builder cast, not by a fresh home's default; something asked), each done, next (it needs root) or to do (`Todo`, worded “To do”),
-as of the reading that found it, with when it is done and the screen that does it (Settings, Accounts, the Studio, a repository's set-up, Home); a press, a set-up's press and an account
+as of the reading that found it, with when it is done and the screen that does it (Settings, Accounts, the Studio, a repository's set-up, Home), which a step not done draws as a door button (`Class` `door`, *Open*) beside its title link; a press, a set-up's press and an account
 that changes read them again. Home stands it first while a step is to do; the empty assistant offers the steps
 left as its starters. Every send carries the place the window shows, which the desk puts in the turn's prompt. The conversation lives in the process.
 
