@@ -210,6 +210,15 @@ public class HeldProcessesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_byte_order_mark_at_the_start_of_a_stream_is_not_part_of_its_first_line()
+    {
+        var p = Start(Node("process.stdout.write(Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from('first\\nsecond\\n')]))"));
+        var lines = await All(p.Lines);
+        Assert.Equal(new[] { 5, 6 }, lines.Select(l => l.Length));   // a mark left in would make the first six, and no JSON line starting with it parses
+        Assert.Equal(new[] { "first", "second" }, lines);
+    }
+
+    [Fact]
     public async Task A_line_is_read_the_moment_it_is_complete_when_it_fills_a_read_and_a_long_line_written_in_pauses_is_read_whole()
     {
         // The first line is exactly the reader's byte buffer (1024 bytes) and the writer then waits on us, so a reader that waits for more before it hands a full buffer's lines over would never return it.
