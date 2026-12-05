@@ -123,7 +123,7 @@ public sealed class ViewService : IDisposable
     public Announced Announce()
     {
         (Announced Said, IReadOnlyList<Notice> Notices, (int Waiting, string Words)? Count) step;
-        lock (gate) { step = announcer.Step(HomePlace.Select(known.Values, left), left, Language(), Notifies); unshown = step.Said.Waits; }
+        lock (gate) { step = announcer.Step(HomePlace.Select(known.Values, left), left, Language()); unshown = step.Said.Waits; }
         if (Outside is { } outside)
             try
             {
@@ -135,9 +135,6 @@ public sealed class ViewService : IDisposable
     }
 
     /// <summary>The language of what the window says outside itself: root's choice, else the system's. Called with the gate held.</summary>
-    /// <summary>Whether root wants a notice of this kind (permission, question, finished) or the sound with it: on until a switch of Settings says off. Called with the gate held.</summary>
-    bool Notifies(string kind) => !(known.TryGetValue($"preference/notify.{kind}", out var row) && row.Class == "off");
-
     string Language() => known.TryGetValue(Preferences.Language, out var row) && row.Class is "en" or "zh-Hans" ? row.Class : System.Globalization.CultureInfo.CurrentUICulture.Name;
 
     /// <summary>The palette `place` closed: a press on one of its rows goes nowhere any more.</summary>
@@ -235,6 +232,8 @@ public sealed class ViewService : IDisposable
                 var ready = known.Values.Count(r => r.Kind == "account" && r.State == RowState.Idle);
                 Put(Make("status/accounts", Text.Of("views.status.accounts", new Dictionary<string, string> { ["ready"] = ready.ToString(System.Globalization.CultureInfo.InvariantCulture), ["total"] = around.Accounts.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, ready == 0 && around.Accounts > 0 ? RowState.Waiting : RowState.Idle, opens: "settings/accounts"));
                 // The open session, on the right: who works at what (role, repository, account) and the tier that ran last, which its newest part states.
+                // This reads Lines' part row (the line's last child): its detail's args `account` and `tier` and its `actor` part (LineRows.PartRow). No structured field carries them, so a
+                // rewording of that detail in Lines must keep these keys.
                 if (place.StartsWith(Places.SessionPrefix, StringComparison.Ordinal) && known.Values.FirstOrDefault(r => r.Kind == "line" && r.Subject == place[Places.SessionPrefix.Length..]) is { } open
                     && open.Children.Count > 0 && known.TryGetValue(open.Children[^1], out var part) && part.Detail?.Words is { Args: { } args } held)
                 {

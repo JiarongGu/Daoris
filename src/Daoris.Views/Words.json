@@ -115,21 +115,10 @@
   "views.palette.act": { "en": "{act} · {on}", "zh": "{act} · {on}" },
   "views.status.working": { "en": "Working: {count}", "zh": "{count} 个运行中" },
   "views.status.queued": { "en": "Waiting for the machine: {count}", "zh": "{count} 个在等机器" },
-  "views.status.accounts": { "en": "Accounts: {ready} of {total} ready", "zh": "账号：{total} 个中 {ready} 个就绪" },
+  "views.status.accounts": { "en": "Accounts: {ready} of {total} ready", "zh": "账号：{ready} 个就绪，共 {total} 个" },
   "views.status.cast": { "en": "{actor} · {repository} · {account}", "zh": "{actor} · {repository} · {account}" },
   "views.status.cast.bare": { "en": "{repository} · {account}", "zh": "{repository} · {account}" },
   "views.status.tier": { "en": "ran on {tier}", "zh": "实际运行：{tier}" },
   "views.status.tier.untold": { "en": "tier not reported", "zh": "未报告实际档位" },
-  "views.act.dismiss": { "en": "Dismiss", "zh": "关闭" },
-  "views.announce.news": { "en": "Daoris", "zh": "Daoris" },
-  "views.announce.done": { "en": "Finished: {title}", "zh": "已完成：{title}" },
-  "views.announce.failed": { "en": "Failed: {title}", "zh": "失败：{title}" },
-  "views.settings.notifications": { "en": "Notifications", "zh": "通知" },
-  "views.setting.notify.permission": { "en": "Permission asks", "zh": "权限请求" },
-  "views.setting.notify.question": { "en": "Questions", "zh": "提问" },
-  "views.setting.notify.finished": { "en": "Finished or failed sessions", "zh": "会话完成或失败" },
-  "views.setting.notify.sound": { "en": "Sound", "zh": "提示音" },
-  "views.setting.notify.pick": { "en": "Tell you outside the window", "zh": "在窗口外通知你" },
-  "views.setting.on": { "en": "On", "zh": "开" },
-  "views.setting.off": { "en": "Off", "zh": "关" }
+  "views.act.dismiss": { "en": "Dismiss", "zh": "关闭" }
 }

@@ -46,7 +46,7 @@ public static class Places
     public static readonly IReadOnlyList<string> Domains = ["general", "accounts", "roles", "risk", "repositories", "plugins"];
 
     /// <summary>The subjects the settings rows of General name, in the order they stand.</summary>
-    static readonly string[] General = ["appearance", "language", "times", "notifications"];
+    static readonly string[] General = ["appearance", "language", "times"];
 
     /// <summary>The place that shows a domain, which the list and the palette open.</summary>
     public static string DomainPlace(string domain) => domain == Domains[0] ? "settings" : $"settings/{domain}";
@@ -156,7 +156,7 @@ public static class Places
                 history,
             ],
             "accounts" when Ids(Cards(OfKind(rows, "account"))) is var held => [new Section("section/settings-accounts", DomainTitle(domain), held, Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: held.Count >= AccountsFilterFrom ? "beside filter" : "beside")],
-            "general" => [new Section("section/settings-general", "views.settings.appearance", Ids(SettingsOf(rows, General[..2]))), new Section("section/settings-notify", "views.settings.notifications", Ids(SettingsOf(rows, "notifications"))), new Section("section/settings-times", "views.setting.times", Ids(SettingsOf(rows, General[2])), Class: "fold-open")],
+            "general" => [new Section("section/settings-general", "views.settings.appearance", Ids(SettingsOf(rows, General[..2]))), new Section("section/settings-times", "views.setting.times", Ids(SettingsOf(rows, General[2])), Class: "fold-open")],
             "repositories" => [new Section("section/repositories", DomainTitle(domain), Ids(ByTitle(OfKind(rows, "repository"))), Lead: Ids(rows.Where(r => r.Id == "composer/repository")))],
             "plugins" => [new Section("section/plugins", DomainTitle(domain), Ids(ByTitle(OfKind(rows, "plugin")))), .. PluginRows(rows) is { Count: > 0 } served ? [new Section("section/plugin-rows", "views.settings.plugin-rows", served)] : Array.Empty<Section>()],   // added at the seat (`plugin add`), each with its switch
             _ => [new Section($"section/settings-{domain}", DomainTitle(domain), Ids(mine))],
