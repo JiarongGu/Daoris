@@ -103,7 +103,13 @@ internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, 
 {
     /// <summary>The plan the answer line names, or null: the label the account card shows, never read from a sign-in notice (it carries the email).</summary>
     public Func<string, string?> Plan { get; init; } = _ => null;
+
+    /// <summary>Who the answer line says the account is signed in as (a <see cref="Told"/> with none for a sign-out), or null where the line says nothing of it.</summary>
+    public Func<string, Told?> Who { get; init; } = _ => null;
 }
+
+/// <summary>A probe's word on who an account is signed in as: none where it is signed out or the read failed.</summary>
+internal sealed record Told(AccountIdentity? Who);
 
 /// <summary>Claude, run as its ACP adapter. Its usage read is Claude's own CLI (the `claude` program, or the configured
 /// executable), the only use of Claude's native pipe.</summary>
@@ -213,8 +219,9 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     [
         "{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"daoris\",\"version\":\"0\"}}}",
         "{\"method\":\"initialized\"}",
+        "{\"id\":3,\"method\":\"account/read\",\"params\":{\"refreshToken\":false}}",
         "{\"id\":2,\"method\":\"account/rateLimits/read\"}",
-    ], UsageReads.Codex) { Plan = UsageReads.CodexPlan };
+    ], UsageReads.Codex) { Plan = UsageReads.CodexPlan, Who = UsageReads.CodexWho };
     public override IReadOnlyList<string> Arguments => [];
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
 

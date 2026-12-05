@@ -141,12 +141,17 @@ public sealed class Accounts
     AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Label, a.Number, a.Added, a.On, a.AllowExtra,
         AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt, Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Id.Value, a.SignedIn, IsMachine(a));
 
-    /// <summary>Each account as judged now with who its agent's profile says a signed-in one is signed in as (read from its home, never its credential); for the
+    // Who a probe said an account is signed in as (Codex keeps no profile, only its credential): in memory alone, for the card, gone with the process.
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, AccountIdentity> told = new();
+
+    internal void Told(AccountId account, AccountIdentity? who) { if (who is null) told.TryRemove(account.Value, out _); else told[account.Value] = who; }
+
+    /// <summary>Each account as judged now with who its agent's profile says, or its probe said (Codex), a signed-in one is signed in as (read from its home, never its credential); for the
     /// account rows alone, so no other reader of the accounts holds it.</summary>
     internal IReadOnlyList<(AccountView View, AccountIdentity? Who)> Shown()
     {
         var now = clock.Now;
-        return [.. Load().Select(a => (View(a, now), a.SignedIn ? Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Identity(a.Folder) : null))];
+        return [.. Load().Select(a => (View(a, now), a.SignedIn ? Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Identity(a.Folder) ?? told.GetValueOrDefault(a.Id) : null))];
     }
 
     /// <summary>The accounts an agent runs under, in the order they were added, each as judged now.</summary>

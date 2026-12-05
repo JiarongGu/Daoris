@@ -236,7 +236,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (!renewal && guard.Expiring(adapter, fact)) return null;
         lock (gate) if (failures.TryGetValue(account.Value, out var failed) && now < failed.Until) return null;
 
-        (IReadOnlyList<WindowUse> Windows, string? Plan)? read = null;
+        (IReadOnlyList<WindowUse> Windows, string? Plan, Told? Who)? read = null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.ReadTimeout);
         var before = renewal || adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
@@ -251,6 +251,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             accounts.Record(account, new SignedOut(clock.Now, restored == PutResult.Refused
                 ? "the stored sign-in is empty, and its file is a link, so it was not put back" : "the stored sign-in is empty"));
 
+        if (read?.Who is { } told) accounts.Told(account, told.Who);
         lock (gate)
         {
             if (read is not { Windows.Count: > 0 })
@@ -266,14 +267,18 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return used;
     }
 
-    async Task<(IReadOnlyList<WindowUse> Windows, string? Plan)?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct)
+    async Task<(IReadOnlyList<WindowUse> Windows, string? Plan, Told? Who)?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct)
     {
         await using var process = held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), probe.Command),
             Owner(adapter, new AccountId(fact.Id)));
         _ = new Stderr(process);
         foreach (var line in probe.Input) process.Input.WriteLine(line);
+        Told? who = null;
         await foreach (var line in process.Lines.WithCancellation(ct))
-            if (probe.Read(line, clock.Now) is { } windows) return (windows, probe.Plan(line));
+        {
+            who ??= probe.Who(line);
+            if (probe.Read(line, clock.Now) is { } windows) return (windows, probe.Plan(line), who);
+        }
         return null;
     }
 

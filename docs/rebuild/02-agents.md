@@ -182,14 +182,14 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   points broken by the weekly window that lapses first; one try per account per backoff step, then a stored wait.
 - **Usage reads** pull one per account at a time, with a timeout, only for accounts in use or asked about, with backoff
   on failure; a failed read keeps the old value with its age; unknown is not full. Claude by `get_usage` over
-  stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read. A read never runs on a look,
+  stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read (and, in the same session, its account read). A read never runs on a look,
   and never on an account at its limit or whose sign-in is near expiry. The read many callers wait on runs under the fleet's own token and each caller
   waits with its own, so one caller's cancel never fails another's.
 - **Who an account is signed in as** is read, for a signed-in account, from the profile the agent's own sign-in keeps beside its credential (`AgentAdapter.Identity`):
   Claude's `.claude.json` in the account's home (and, for the machine's own sign-in, the one beside its folder in the user's profile, the newer wins), its
   `oauthAccount`'s name, address and organisation, nothing else of the file; never the credential (`.credentials.json`, Codex's `auth.json`), so Codex, whose
-  only record of who signed in is its credential, says none. It is read when the account rows are built, again only once the file changed, and goes only to
-  the account card (`AccountRows`); no fact, log or prompt holds it, and a missing or unreadable file says nothing.
+  only file is its credential, is asked instead: its usage read sends the app-server `account/read` (`refreshToken: false`) and takes `result.account.email` (`UsageReads.CodexWho`; no display name, so the address names the card); a null account or an error is a word of none, and the plan stays the rate-limit read's. It is read when the account rows are built (Claude, again only once the file changed) or by the last usage read (Codex, kept in memory by `Accounts.Told`, gone with the process), and goes only to
+  the account card (`AccountRows`); no fact, log or prompt holds it, and a missing or unreadable file or a failed read says nothing.
 - **Limits** push: a recorded limit message makes the window full until its reset (reset plus two minutes; fifteen
   minutes of grace for a date-only reset; nothing past eight days; else sixty minutes). A model family's limit holds
   that family only.
