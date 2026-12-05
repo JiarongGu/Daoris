@@ -46,7 +46,7 @@
   "agents.desk.title": { "en": "Daoris assistant", "zh": "Daoris 助手" },
   "agents.desk.handout": { "en": "Handed out", "zh": "已分派" },
   "agents.desk.link": { "en": "{role} · {repository}", "zh": "{role} · {repository}" },
-  "agents.desk.closing": { "en": "Last words of {role} · {repository}", "zh": "{role} · {repository} 的最后一段话" },
+  "agents.desk.closing": { "en": "Last words of {role} · {repository}", "zh": "{role} · {repository} 最后说的话" },
   "agents.desk.note.landed": { "en": "From {role} · {repository}: landed on {line} at {commit}", "zh": "来自 {role} · {repository}：已并入 {line}，提交 {commit}" },
   "agents.desk.note.finished": { "en": "From {role} · {repository}: finished with nothing to land", "zh": "来自 {role} · {repository}：已完成，没有需要并入的改动" },
   "agents.desk.note.stopped": { "en": "From {role} · {repository}: stopped by you", "zh": "来自 {role} · {repository}：已被你停止" },
