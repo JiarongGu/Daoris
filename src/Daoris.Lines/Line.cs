@@ -213,9 +213,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>Whether the scheduler granted the ask: its change is a look then.</summary>
     internal bool Granted => Volatile.Read(ref ticket)?.Place is not null;
 
-    /// <summary>Whether an ask of the line's waits at the scheduler: the accounts it was judged on may have changed since.</summary>
-    internal bool Asking => Volatile.Read(ref ticket) is not null;
-
     /// <summary>Why the line's next part waits for the machine and until when, read live from its ask; none without one.</summary>
     internal (string Name, Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Options.Scheduler.Wait(Daoris.Kernel.Ask.Session, id);
 
