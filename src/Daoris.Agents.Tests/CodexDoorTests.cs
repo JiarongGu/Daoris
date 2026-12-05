@@ -187,8 +187,6 @@ public class CodexDoorTests : IDisposable
         Assert.Equal(Thread, run.Conversation);
     }
 
-    static JsonObject Pause(int ms) => In("{\"sleep\":" + ms + "}");
-
     [Fact]
     public async Task A_resumed_thread_keeps_the_tools_it_was_started_with_so_none_is_given_again_and_a_call_it_makes_is_answered_by_this_runs_handler()
     {
@@ -204,10 +202,12 @@ public class CodexDoorTests : IDisposable
     [Fact]
     public async Task A_turns_id_that_arrives_after_its_end_is_not_kept_for_a_stop_to_interrupt()
     {
-        var (run, facts) = await Play([Recorded[0], Recorded[1], Recorded[2], Recorded[3], Recorded[5], Recorded[6], In(Ended("completed")), Pause(300), Recorded[11],
+        // The reply to the first turn/start is held until the client's next line (a second say's turn/start), so the turn has ended, and another begun, before its reply is read.
+        var (run, facts) = await Play([Recorded[0], Recorded[1], Recorded[2], Recorded[3], Recorded[5], Recorded[6], In(Ended("completed")), Out(), Recorded[11],
             In($$"""{"method":"item/agentMessage/delta","params":{{Ids("\"delta\":\"tail\"")}}}""")]);
-        await facts.Until(f => f is TurnEnded);
-        await facts.Until(f => f is Said { Text: "tail" });   // the reply to turn/start was read before this
+        await facts.ThroughTurn();
+        await run.SayAsync("more", CancellationToken.None);
+        await facts.Until(f => f is Said { Text: "tail" });   // the reply to the first turn/start was read before this
         await run.CancelAsync();
         Assert.DoesNotContain(Received(), m => m["method"]?.GetValue<string>() == "turn/interrupt");
     }
