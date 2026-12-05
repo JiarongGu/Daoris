@@ -153,7 +153,7 @@ its inquiry as its own session and must be the one bound to the question.
   when none (a holder that failed leaves it vacant, nobody above is asked in its place), then the final exit.
 - Root answers through `AnswerAsync` as root’s actor; for M1 that is a press typed at the seat, the console that runs the Host
   (the shell's window comes in wave 4).
-- Rows: `ask` (what was said, since when, its sessions as the lines they run as (`line/<id>`) and the figures `done` and `total` of them; the window draws it as a thread), `question` (Waiting
+- Rows: `ask` (what was said, since when, its sessions as the lines they run as (`line/<id>`) and the figures `done` and `total` of them; the console reads it, and no list draws it), `question` (Waiting
   on its role's holder; NeedsYou while vacant, its deadline the vacancy's end and no act, and when root’s, with its deadline and the acts `yes` / `no`), its title the question's own words and its answer's detail the outcome, who answered (an actor worded by `Describe`, never its id) and the holder's words, with the prompt Daoris put to a holder (bound with it, cut at 2,000 characters and written to the question log once for a holder; the holder's reply that merely repeats it is not quoted) as a child row of kind `prompt` and shape `Well` (its title the words "what the holder was told", its detail the prompt) that the card folds under a press, only a child of that shape, and `holder` (an `Agent` row about the line a role question stands at, Working while the question stands: the role, the agent and account it is cast to,
   the tier it runs at; it goes with the answer). Words in
   `src/Daoris.Work/Words.json`.

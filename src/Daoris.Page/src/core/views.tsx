@@ -72,7 +72,7 @@ export function useKind(ids: string[], kind: string): Row | undefined {
 export type Press = (row: string, verb: string, version: number, payload?: Record<string, string>) => Promise<PressReply>;
 
 /// The places the sidebar's doors open, in the core's order, each once: the keys that go to a place follow it.
-export function useActivities(): string[] {
+export function useDoors(): string[] {
   const store = useStore();
   const nav = useRow("shell/nav");
   return useMemo(() => [...new Set((nav?.children ?? []).flatMap((id) => store.row(id)?.opens ?? []))], [nav, store]);

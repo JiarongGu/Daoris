@@ -3,11 +3,11 @@ import { binding, bindingsFor, typingNow, type Binding } from "./keys.ts";
 import { close, overlay, show } from "./overlay.ts";
 import { showAssistant, toggleRail, toggleSide } from "./rail.ts";
 import { go } from "./router.ts";
-import { useActivities } from "./views.tsx";
+import { useDoors } from "./views.tsx";
 
 /// The window's bindings as the shell now lists its places.
 export function useBindings(): readonly Binding[] {
-  const places = useActivities();
+  const places = useDoors();
   return useMemo(() => bindingsFor(places), [places]);
 }
 

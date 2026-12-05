@@ -171,7 +171,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `meta-line` (items joined by a middle dot) and `evidence-line` (a meta-line of how, when, tier) | — | `evidence-line` reused over the new `meta-line` |
 | `act-button` (one press, or a held press for `Confirm`) | rest, holding, sending | reused; the fill replaces the 3px bar |
 | `row-acts` (a row's acts, the refusal said where pressed, focus returned) | rest, sending, refused | reused; the refusal becomes a `note` |
-| `menu` (the acts that name one `Menu`: a button whose items open over the window under their `Group` headings) | closed, open | new |
+| `menu` (the acts that name one `Menu`: a button whose items open over the window as one list) | closed, open | new |
 | `note` (tones plain, you, caution, fail) | — | new; replaces the `refusal` paragraph |
 | `label-count` | — | reused |
 | `prose` (authored text: paragraphs, lists, inline code, code blocks, links, bold) | — | new |
@@ -191,7 +191,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `row-view` (the one renderer: a row's shape picks its organism) | — | reused; the `card` flag goes |
 | `row-list`, `section` | empty, loading, with earlier entries | reused |
 | `decision-card` (mark and who asks, title, what each answer does and where to look, evidence, acts) | waiting, sending, refused, settled, withdrawn | reused, restyled; also draws a proposal |
-| `entry` (a thread: mark, title on one line, repositories, glance facts, state and wait; opened, its words whole, its cards, each session of several as one line, and its acts) over the `entry-line` molecule (the account line's closed half) | closed, open, filtered out | new; an account is an entry with its own body |
+| `entry` (a wait, a rule or an audit line: mark, title on one line, repositories, glance facts, state and wait; opened, its title whole, its card and its acts) over the `entry-line` molecule (the account line's closed half) | closed, open, filtered out | new; an account is an entry with its own body |
 | `transcript` (said-to, said-agent, tool fold, step rule, read mark) | empty, live, ended | new; replaces the story's `row-line`s |
 | `landing-card` (a landing: head, one line per requirement, findings under it) | running, passed, failed, waits on you, older attempt folded | new |
 | a session row (a session's row in an ask: a `row-line`, `nested`, with its landing's card drawn under it, no component of its own) | as the line's | new (slice 10) |
@@ -263,7 +263,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   tool's own sign-in; *Signed in as …, its name, Done*), `SignInSteps` (the phases *Starting*, *Waiting on your browser*,
   *Checking who signed in* (the step reads *Checking the sign-in*: who signed in is the card's own fact, read from the agent's profile once it is signed in), *Joining the lists*; copy link, the device code and its expiry, the code box, *Try again*, *Use a
   device code*, the tool's own output one disclosure away), `AccountRow`'s card and its allowance bar (thin, square, never
-  wider than the share). Built in slice 5: the three steps of adding (the agent, the name, which home), the line *Signing back in? Use Sign in on its card.*, the phases with their times, the card with its state and acts, and the switch off and on. Where each cut piece lands: the plan and the allowance windows came in slice 15, after the adapters were measured; rename and the grouping by agent come later, with the Studio's board. The sign-in's link and device code came with the first-use pass (§4 item 3), and with it the name box's default became its placeholder (the agent's name, sent when the box is left empty) and the card's *Signed in as* line (the name, the address and the organisation from Claude's own profile; none for Codex, which keeps them only in its credential).
+  wider than the share). Built in slice 5: the three steps of adding (the agent, the name, which home), the line *Signing back in? Use Sign in on its card.*, the phases with their times, the card with its state and acts, and the switch off and on. Where each cut piece lands: the plan and the allowance windows came in slice 15, after the adapters were measured; rename and the grouping by agent come later, with the accounts list. The sign-in's link and device code came with the first-use pass (§4 item 3), and with it the name box's default became its placeholder (the agent's name, sent when the box is left empty) and the card's *Signed in as* line (the name, the address and the organisation from Claude's own profile; none for Codex, which keeps them only in its credential).
 - Replaced, and this is where the old flow's complexity was: `agents.ts`, `harnessRuns.tsx`, `SignIn.tsx`'s console hook and
   the reading of link, code and prompt "from the tool's lines by their shape" (about 1,100 lines of page judgement): Agents
   does it in C# and sends phase rows. Likewise `groups.ts`, `useSessionGroups`, `attention.ts`, `AttentionRow`,
@@ -321,7 +321,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 7 | **The session rail and narrow.** The `rail` region with Environment, Progress and Changes, the chip; the drawer, the bottom tabs, the sheet; the inspector absorbed. The **Agents** card (slice 11) completed: it also lists Delivery's readers, Work's holders and the Kernel's held processes, with each agent's maker (built but for the maker, which waits for the units to state it; the held processes are a check's). | What a session is and has made, beside it; the window works beside an editor | +650 |
 | 8 | **The Daoris assistant** (built). The agent and its tools in C#; *Get started*; the palette's *Ask* line; starters. Built at +27 in the page; the desk itself is C# (Agents' `Desk`, the Host's `DeskTools`). | Set up by saying so, one press per act | +27 |
 | 9 | **Settings.** Built: the `pick` chips beside `setting-row` serve every control (`segmented`, `check` and `select` stay unbuilt: no setting needs them), and a section may be a fold showing its values (its row's class `fold` or `fold-open`). Appearance and Language are Views' own preferences (`Preferences`, `preferences.json`; every place carries both rows); the risk policy and the machine's casting numbers are Work's (`SettingRows`: a press on an act proposes through `Propose`, and *Accept* goes to the policy's accept with the policy's own copy of the digest, on the press's own channel and bound to the card by its version). A class the seed holds stricter is not offered, and at equal strictness the record's row beats the seed's. Acts show by their kind as chrome (`work.kind.<kind>`) with the identifier as a faint first part of the line. | Theme, language and policy chosen in the window | +35 |
-| 10 | **Asks** (built; the page went in 11B1: an ask is a thread of Home's board, `13-window.md`). Not built: the composer's pick of several repositories. | One ask across repositories | +450 |
+| 10 | **Asks** (built; the page went in 11B1: the words sent from Home are brought into view as their session, `13-window.md`). Not built: the composer's pick of several repositories. | One ask across repositories | +450 |
 | 11 | **The session, pinned and caught up.** The state line (state, cause, age); open waits pinned above the composer; *Since you left*; never-folded rules; stop, finish and *Send now* apart; the limit wait line; the rail's **Agents** card (every actor on the line and its state). | What is true now stays in view; coming back reads in ten seconds | +490 |
 | 12 | **Set a repository up** (built; `16-setup.md`). Choices, the plan, Apply, outcome per step; a setting on its thing (`board`). | A repository ready for work without a file edited by hand | +400 |
 | 13 | **Announce and survive.** An OS notice, a taskbar count, one toast (the soonest unshown wait, *and n more*, dismissible: window slice 5); *page stopped*, *host not answering*. Built but for the OS notice and the taskbar count, which wait for Shenora's release. | A wait reaches root as a toast that stays, and a stopped page or host is said | +370 |
@@ -338,7 +338,7 @@ would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 bes
 ## 8. Left out
 
 - Window zoom, a second window, a tray; a menu bar in the strip (the palette is the way to every act).
-- The canvas, the workflow and map views, roles, connectors, knowledge, plugins beyond their rows in the Studio, sync, logs, terminals, a diff viewer (a changed
+- The canvas, the workflow and map views, roles, connectors, knowledge, plugins beyond their rows in Settings, sync, logs, terminals, a diff viewer (a changed
   file shows its counts and opens in root’s editor until a slice needs more).
 - Attachments and `@` files in the composer.
 - Tables and images in `prose`; syntax colouring in code blocks.

@@ -132,9 +132,9 @@ harvest sheet cites the reference.
 
 ## The window
 
-The window shows, translates and sends presses; it judges nothing. Its places: Home (waiting on you, moving now, finished
-since you left), Asks, Sessions, Studio (accounts, roles, a repository's delivery rows, connectors, the install),
-Knowledge, Settings. Notifications, the map, quests, overview and projects stop being places, and the ten-node drawing
+The window shows, translates and sends presses; it judges nothing. Its places: Home (what waits on you, the machine and the composer)
+and Settings (General, Accounts, Roles, Permissions with its History, Repositories, Plugins); the sessions stand in the
+side list and each opens its own page. Notifications, the map, quests, overview and projects stop being places, and the ten-node drawing
 becomes four steps.
 
 A views service folds the units' facts into rows; each carries its id, kind and version, its words as catalogue keys

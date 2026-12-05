@@ -14,7 +14,7 @@ public sealed record Text(Words? Words, string? Authored);   // exactly one, enf
 
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo }   // Todo: a step not yet done and not yet its turn (reads "To do"); Idle: an actor or place with nothing to do
 
-public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, Words? Group = null);   // a press the row offers; the page shows only these: a short label, the sentence that says what it does as its tip; Menu and Group draw it as an item of a menu
+public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, string? Opens = null);   // a press the row offers; the page shows only these: a short label, the sentence that says what it does as its tip; Menu draws it as an item of a menu, Opens makes that item a link to a place
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);   // How: read, said, measured, guessed
 
 public sealed record Row(
@@ -73,8 +73,8 @@ public interface IRowSource
 - **A form says how it is drawn.** `FormSpec` carries what the page needs, never the page reading a row's kind: `Confidential` masks the field, and
   `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
 - **An act says how it is drawn.** An act with a `Menu` is an item of one menu button so labelled, which the row's acts of the same menu (by its key)
-  share in their order, under its `Group` heading where it has one (a settings rule's effect menu; a permission card's menus have none, `06-work.md`); a `Form` of the row is
-  drawn, labelled, at the head of each menu of a card; an act with an `Opens` is a link to that place, never a press; the page never reads a row's kind or a verb's name to decide it. Choosing an item from the opened menu is its press, a held act's
+  share in their order; a `Form` of the row is
+  drawn, labelled, at the head of each menu of a card; an act with an `Opens` is a link to that place (its menu item goes there; the palette never offers one as a press); the page never reads a row's kind or a verb's name to decide it. Choosing an item from the opened menu is its press, a held act's
   included: opening the menu and choosing is the deliberate gesture a hold stands for. Enter or Space opens the menu (a held key once) and the focus goes to its
   list, the arrows move among its items, Enter chooses one, Esc closes it and gives the focus back to its button, Tab closes it; each heading is a labelled group,
   and an item keeps its label, its tip its description. It opens over the window, so no card or scroller cuts it.

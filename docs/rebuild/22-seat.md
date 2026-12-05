@@ -17,8 +17,8 @@ converted to the next. This slice leaves one record and one port, and the word *
   `MachineCasting` and `CastOffer`.
 - **Agents**: the assistant's `Cast` option returns a `Seat`; the turn converts its account (`any` is none) once, where it starts the agent.
 - **Delivery, Host, Lines**: the wiring says `ISeats`; Setup plans `Seat`s and writes them with the roles it removes.
-- **Group**: a workspace, the level between the machine and a repository, is a *group* in code (`group` scope, `always-group` verb, the words
-  `work.act.always.in.group`, `work.rule.scope.group`), in the window (*In the group …* / *在分组 …*) and in the documents.
+- **Group**: a workspace, the level between the machine and a repository, is a *group* in code (the `group` scope, the word
+  `work.rule.scope.group`), in Settings' rules (*in the group …* / *在分组 …*) and in the documents; the card's answers have no group verb.
 
 ## What stays
 
