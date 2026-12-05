@@ -52,9 +52,9 @@
         "src/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 1996,
-        "tests": 2516,
-        "ratio": 1.27
+        "production": 1986,
+        "tests": 2481,
+        "ratio": 1.25
       }
     },
     {
@@ -67,8 +67,8 @@
       ],
       "ceiling": {
         "production": 3125,
-        "tests": 3687,
-        "ratio": 1.18
+        "tests": 3643,
+        "ratio": 1.17
       }
     },
     {
@@ -95,7 +95,7 @@
       ],
       "ceiling": {
         "production": 2369,
-        "tests": 2805,
+        "tests": 2800,
         "ratio": 1.19
       }
     },
@@ -163,8 +163,8 @@
         "src/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 1385,
-        "tests": 1842,
+        "production": 1363,
+        "tests": 1829,
         "ratio": 1.33
       }
     },
