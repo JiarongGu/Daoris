@@ -141,6 +141,24 @@ public class SessionActsTests
     }
 
     [Fact]
+    public async Task A_parked_lines_reopen_that_waits_for_the_machine_gives_up_its_ask_when_every_account_turns_limited_and_waits_for_the_reset()
+    {
+        using var world = new World(second: true);
+        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new Daoris.Agents.WindowUse("five_hour", 0.5, null)]));   // a has the room
+        var line = await world.Start("Parked", "stub:say done");
+        await world.Until(line, f => f.OfType<PartEnded>().Any(e => e.How == "Parked"), "the idle part parked");   // a word now wakes a parked line: its reopen asks for a place
+        var busy = await world.Busy();
+        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
+        await world.Waiting(line);
+
+        world.Accounts.Record(world.A, new Daoris.Agents.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // every account of the agent at its limit while the ask queued
+        world.Accounts.Record(world.B!, new Daoris.Agents.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
+        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Waiting && r.WaitsOn?.Words?.Key != MachineWords.WaitsMemory);
+        await busy.DisposeAsync();
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
+    }
+
+    [Fact]
     public void A_live_line_offers_stop_finish_and_stop_the_turn_as_separate_presses_and_its_form_sends_at_the_end_of_the_turn_or_now()
     {
         var live = LineRows.Describe("q", "T", Of(Open)).First();
