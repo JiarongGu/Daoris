@@ -127,12 +127,12 @@ public class AnnounceTests
         Assert.Single(outside.Notices);   // the same wait, seen again and the window coming forward: nothing more
 
         unit.Put(Question("q1", version: 3, RowState.Done));
-        await Until(service, rows => rows["question/q1"].State == RowState.Done);
+        await Until(service, rows => !rows.TryGetValue("question/q1", out var q) || q.State == RowState.Done);   // a settled card leaves the list
         service.Front(false);
         service.Announce();
         Assert.Equal(0, outside.Counts[^1].Count);   // ended: the taskbar's count falls
         unit.Put(Question("q1", version: 4));
-        await Until(service, rows => rows["question/q1"].State == RowState.NeedsYou);
+        await Until(service, rows => rows.TryGetValue("question/q1", out var q) && q.State == RowState.NeedsYou);
         service.Announce();
         Assert.Equal(2, outside.Notices.Count);   // it waits again: that is a new wait
     }

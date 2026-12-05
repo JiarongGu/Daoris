@@ -461,7 +461,8 @@ public class ViewsTests
 
         var told = await DeskHeard(page, await DeskSay(page, $"Look at both\n{Open("r1", "First")}\n{Open("r2", "Second")}"));   // the starting rules: allowed at once, nobody asked
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(told, "asked part s-").Count);
-        await page.OpenShowingAsync("home", "the thread of her words", r => Is(r, "thread"));   // one said of root's words, with its two sessions: the side list holds it once
+        var thread = Row(await page.OpenShowingAsync("home", "a thread of two sessions", r => Is(r, "thread") && r["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")) == 2), r => Is(r, "thread"))!;
+        Assert.Equal(2, thread["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")));   // one said of root's words, two sessions under it, as one thread
         var read = await DeskCall(page, "read_sessions", new { });
         Assert.All(new[] { "First", "Second" }, title => Assert.Contains(title, read));
 
