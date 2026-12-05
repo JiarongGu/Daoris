@@ -32,6 +32,7 @@
   "transcript.newest": "最新",
   "decision.answered": "你已回答：{act}",
   "decision.sent": "已回答：{act}",
+  "decision.denied": "{t} 后自动拒绝",
   "toast.dismiss": "忽略",
   "composer.go": "打开 {place}",
   "place.studio": "工作室",

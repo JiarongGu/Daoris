@@ -125,7 +125,7 @@ public class HolderRowsTests
     [Fact]
     public void The_roots_card_for_a_permission_ask_says_what_it_is_its_places_and_what_yes_and_no_do_in_the_catalogues_words_what_it_asked_to_run_in_a_well_and_offers_a_rule_where_one_may_name_it()
     {
-        static IReadOnlyList<Row> Card(Question q, string held = "root") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null, held == "vacant" ? T.AddHours(1) : null)], id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"]);
+        static IReadOnlyList<Row> Card(Question q, string held = "root") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null, held == "vacant" ? T.AddHours(1) : null)], id => new Words("actor." + id), _ => true, _ => true);
         var asked = new Question("line:l:ask-1", "m", null, true, "Line l's builder asks to use Bash. Answer YES to allow it or NO to refuse it.\nrm -rf build", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
@@ -161,7 +161,7 @@ public class HolderRowsTests
     [Fact]
     public void A_card_offers_this_session_only_where_the_asker_session_is_open_and_only_once_and_no_where_a_stricter_rule_still_decides_naming_that_rule()
     {
-        static IReadOnlyList<Row> Card(Question q, Func<string?, bool>? open = null, Func<Question, IReadOnlySet<string>>? effective = null) => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], open, effective);
+        static IReadOnlyList<Row> Card(Question q, Func<string?, bool>? open = null, Func<Question, IReadOnlySet<string>>? effective = null) => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, open, effective);
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) };
         Assert.DoesNotContain("session", Card(asked)[0].Acts.Select(a => a.Verb));
@@ -179,7 +179,7 @@ public class HolderRowsTests
     {
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = Call.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) };
-        var card = WorkRows.QuestionRows([new QuestionState("q1", "q1", asked, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], _ => true, _ => new HashSet<string> { "session", "always-repository", "always-machine" })[0];
+        var card = WorkRows.QuestionRows([new QuestionState("q1", "q1", asked, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => true, _ => new HashSet<string> { "session", "always-repository", "always-machine" })[0];
         Assert.Equal(["yes", "session", "always-repository", "always-machine", "to-role", "no"], card.Acts.Select(a => a.Verb));
     }
 
@@ -187,7 +187,7 @@ public class HolderRowsTests
     public void An_evidence_well_past_its_bound_is_captioned_by_what_is_decided_on_and_says_how_long_it_was_a_commit_to_land_a_piece_or_what_was_asked_to_run()
     {
         var asked = new Question("asker", "m", null, true, "w", "y", "n", "there", "read", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
-        string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "root", null, [], null, 1, T, null)], id => new Words("actor." + id), _ => true, _ => true, _ => ["supervisor"])
+        string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "root", null, [], null, 1, T, null)], id => new Words("actor." + id), _ => true, _ => true)
             .Single(r => r.Kind == "evidence").Detail!.Words!.Key;
         Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { Call.Run, IReviews.Land, Call.Part }.Select(Caption));
     }

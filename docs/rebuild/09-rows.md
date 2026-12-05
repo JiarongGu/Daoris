@@ -73,8 +73,8 @@ public interface IRowSource
 - **A form says how it is drawn.** `FormSpec` carries what the page needs, never the page reading a row's kind: `Confidential` masks the field, and
   `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
 - **An act says how it is drawn.** An act with a `Menu` is an item of one menu button so labelled, which the row's acts of the same menu (by its key)
-  share in their order, under its `Group` heading where it has one (a permission card's *Always…*: allowed or reviewed by a role, for each scope,
-  `06-work.md`); the page never reads a row's kind or a verb's name to decide it. Choosing an item from the opened menu is its press, a held act's
+  share in their order, under its `Group` heading where it has one (a settings rule's effect menu; a permission card's menus have none, `06-work.md`); a `Form` of the row is
+  drawn, labelled, at the head of each menu of a card; an act with an `Opens` is a link to that place, never a press; the page never reads a row's kind or a verb's name to decide it. Choosing an item from the opened menu is its press, a held act's
   included: opening the menu and choosing is the deliberate gesture a hold stands for. Enter or Space opens the menu (a held key once) and the focus goes to its
   list, the arrows move among its items, Enter chooses one, Esc closes it and gives the focus back to its button, Tab closes it; each heading is a labelled group,
   and an item keeps its label, its tip its description. It opens over the window, so no card or scroller cuts it.

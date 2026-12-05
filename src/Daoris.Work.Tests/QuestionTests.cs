@@ -166,7 +166,7 @@ public class QuestionTests
         var row = await TheRow(work, id);
         Assert.Equal((RowState.NeedsYou, Deadline), (row.State, row.Deadline));
         Assert.Equal(["yes", "no"], row.Acts.Select(a => a.Verb));
-        Assert.Equal(("work.kind.run", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never root's card
+        Assert.Equal(("work.headline.run", false), (row.Title.Words!.Key, System.Text.Json.JsonSerializer.Serialize(row).Contains("it ships")));   // the asker's English is its holder's prompt's, never root's card
         Assert.Equal("work.refused.permission", await Refusal(() => work.AnswerAsync(id, Outcome.Pass, "no", work.Holder(), Ct)));   // it takes root's channel alone
 
         var pressed = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(row.Id, "yes", null, null, work.Actors.Root), Ct);   // through root's channel, which alone answers a card

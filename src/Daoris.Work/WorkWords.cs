@@ -18,8 +18,8 @@ static class WorkWords
         WaitsRoot = "work.waits.root", ActYes = "work.act.yes", ActNo = "work.act.no", ActOnce = "work.act.once", Unreadable = "work.setting.policy.unreadable", PolicySource = "work.setting.policy.source", PolicySourceNone = "work.setting.policy.source.none", RuleOf = "work.rule.of", RuleOfPaths = "work.rule.of.paths", RuleAnyRole = "work.rule.anyrole",
         Rule = "work.rule", RuleReview = "work.rule.review", RulePattern = "work.rule.pattern", RuleSeed = "work.rule.seed", RuleDetail = "work.rule.detail", RuleUnused = "work.rule.unused",
         RuleRemove = "work.rule.act.remove", RuleSet = "work.rule.act.set", RuleAnswerAct = "work.rule.act.answer", RuleAnswerMenu = "work.rule.act.answers",
-        RuleWith = "work.rule.with", Always = "work.act.always", AlwaysWhile = "work.act.always.while", Never = "work.act.never", NeverDeny = "work.act.never.deny", AlwaysAllow = "work.act.always.allow",
-        AlwaysReview = "work.act.always.review", RuleMany = "work.rule.refused.many", ActSession = "work.act.session", ActFor = "work.act.for.", PermissionBeneath = "work.permission.beneath", RuleUntil = "work.rule.detail.until", RuleSession = "work.rule.detail.session",
+        RuleWith = "work.rule.with", Always = "work.act.always", Never = "work.act.never", ToRole = "work.act.to-role", OnceTip = "work.act.once.tip", NoTip = "work.act.no.tip", Matches = "work.rule.matches",
+        HeadlineRun = "work.headline.run", HeadlineEdit = "work.headline.edit", HeadlineUse = "work.headline.use", HeadlineIn = "work.headline.who.in", HeadlineHere = "work.headline.who.here", PermissionEnded = "work.permission.ended", RuleMany = "work.rule.refused.many", ActSession = "work.act.session", ActFor = "work.act.for.", PermissionBeneath = "work.permission.beneath", RuleUntil = "work.rule.detail.until", RuleSession = "work.rule.detail.session",
         WaitsVacant = "work.waits.vacant", VacantDetail = "work.vacant.detail", QuestionDetail = "work.question.detail", ExitDetail = "work.exit.detail", AnswerDetail = "work.answer.detail", AnswerUntold = "work.answer.detail.untold", AnswerUntoldBare = "work.answer.detail.bare.untold", AnswerDetailBare = "work.answer.detail.bare",
         WithdrawnDetail = "work.withdrawn.detail", PromptTitle = "work.prompt", Evidence = "work.evidence", EvidenceCut = "work.evidence.cut", PermissionDetail = "work.permission.detail",
         PermissionDetailBare = "work.permission.detail.bare", LandDetail = "work.land.detail", LandDetailNamed = "work.land.detail.paths", RefusedPaths = "work.refused.paths", PublishDetail = "work.publish.detail", ConfigureDetail = "work.configure.detail", RefusedWider = "work.refused.wider", LandDecideDetail = "work.land.decide.detail",
@@ -28,8 +28,8 @@ static class WorkWords
     /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.line.land`), why a holder was passed (`work.tried.turn`), why Daoris read
     /// or ended an answer as it did (`work.answer.unreadable`, `work.answer.deadline`, a panel holder's `work.answer.turn`, a root's allow broader than any suggestion,
     /// `work.answer.broad`), a rule's answer (`work.rule.allow`, `work.rule.root`), its scope (`work.rule.scope.group`) and the heading of its scope in the card's menu
-    /// (`work.act.always.in.group`); each value is the closed list its type documents.</summary>
-    public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.", RuleAnswer = "work.rule.", RuleScope = "work.rule.scope.", AlwaysIn = "work.act.always.in.";
+    /// (`work.act.never.in.place`); each value is the closed list its type documents.</summary>
+    public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.", RuleAnswer = "work.rule.", RuleScope = "work.rule.scope.", AlwaysAt = "work.act.always.at.", NeverIn = "work.act.never.in.";
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

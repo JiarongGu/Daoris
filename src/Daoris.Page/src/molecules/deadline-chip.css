@@ -1,0 +1,2 @@
+.chip.deadline { font-variant-numeric: tabular-nums; }
+.chip.deadline.urgent { border-color: var(--fail); color: var(--fail-ink); background: var(--fail-soft); }

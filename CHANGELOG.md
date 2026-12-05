@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- The permission card says who wants what and where in one headline (*The builder in lantern wants to run a command*; `docs/rebuild/13-window.md`), drops its sentence about the buttons for a tip on *Once* and *No*, and shows a chip that counts down to when the ask is denied unanswered, red in the last two minutes. *From now on* is one list of six items (this session, 1 hour, 1 day, always in the repository, always everywhere, and *A role decides these…*, which opens Settings' rules) and *Never* two (the repository, everywhere); the pattern field is labelled *Matches* and stands at the head of each menu. The card no longer offers a rule for a workspace or one reviewed by a role: type those in Settings. With the focus in the card, Enter gives *Once* and Esc gives *No*; never a standing answer by a key.
+
 - A file held by another process when Daoris starts (the accounts file, say) no longer keeps the window from opening: the window comes up, says the part failed and is retried, `host.log` says why, and the part stands once the hold is let go.
 
 - A part of the window that fails to load is said, not left blank (`docs/rebuild/13-window.md`): a toast says it failed and is retried, the retry waits longer each time, and the toast goes once that part stands again. Each *Get started* step still to do has an *Open* button to its place.

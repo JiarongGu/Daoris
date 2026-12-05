@@ -32,6 +32,7 @@
   "transcript.newest": "Newest",
   "decision.answered": "You answered: {act}",
   "decision.sent": "Answered: {act}",
+  "decision.denied": "Denied in {t}",
   "toast.dismiss": "Dismiss",
   "composer.go": "Open {place}",
   "place.studio": "Studio",

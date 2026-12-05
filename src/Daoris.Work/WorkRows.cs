@@ -78,28 +78,29 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The payload key of the pattern a root's "always" keeps, and of a rule's edit in Settings.</summary>
     internal const string PatternField = "pattern";
 
-    /// <summary>Root's answers: yes and no, worded Yes and No where the card is a judgement; to a permission ask Once, *From now on* (the <paramref name="granted"/> allows), No, then *Never* (its denies), in that order. A card that changes
+    /// <summary>Root's answers: yes and no, worded Yes and No where the card is a judgement; to a permission ask Once, *From now on* (the <paramref name="granted"/> allows and the link to the rules in Settings), No, then *Never* (its denies), in that order. A card that changes
     /// the rules or the roles (`grant`, `configure`) or has none left to offer is Once and No alone: a standing power is given in Settings.</summary>
     static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, IReadOnlyList<Kernel.Rows.Act> granted) => a.ActKind is Acts.Configure or Acts.Grant ? [new("yes", WorkWords.Say(WorkWords.ActOnce), true), YesNo[1]]
         : a.ActKind != Call.Run && a.Suggestion is null ? YesNo
-        : [new("yes", WorkWords.Say(WorkWords.ActOnce), true), .. granted.Where(g => !g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal)), YesNo[1], .. granted.Where(g => g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal))];
+        : [new("yes", WorkWords.Say(WorkWords.ActOnce), true, Tip: WorkWords.Say(WorkWords.OnceTip)), .. granted.Where(g => !g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal)), YesNo[1] with { Tip = WorkWords.Say(WorkWords.NoTip) }, .. granted.Where(g => g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal))];
 
     /// <summary>The answers that write a rule, each a rule for the asking role: <see cref="Policy.Offers"/>, in its order (for the asking session only where the ledger holds it open: <paramref name="session"/>; then the items of one menu, *Always…*), only the verbs
     /// <paramref name="effective"/> says take effect (none given: every one).</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Grants(Question a, Func<string?, IReadOnlyList<string>> reviewers, bool session, IReadOnlySet<string>? effective)
+    static IReadOnlyList<Kernel.Rows.Act> Grants(Question a, bool session, IReadOnlySet<string>? effective)
     {
         if (a.Suggestion is not { } s) return [];
-        return [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, reviewers(a.Place), default).Where(o => effective?.Contains(o.Verb) != false).Select(o =>
+        var from = WorkWords.Say(WorkWords.Always);
+        List<Kernel.Rows.Act> items = [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, default).Where(o => effective?.Contains(o.Verb) != false).Select(o =>
         {
-            var tip = RuleWords(o.Effect == Effect.Deny ? Policy.Deny : o.Effect == Effect.Allow ? Policy.Allow : Policy.Reviewed + o.Resolver, o.Effect == Effect.Deny ? Policy.AnyRole : s.Role, o.Place, o.Scope);
+            var tip = RuleWords(o.Effect == Effect.Deny ? Policy.Deny : Policy.Allow, o.Effect == Effect.Deny ? Policy.AnyRole : s.Role, o.Place, o.Scope);
             if (o.Effect == Effect.Deny)   // *Never*: one item of its menu a scope, refusing every role
-                return new Kernel.Rows.Act(o.Verb, WorkWords.Say(WorkWords.NeverDeny), true, Tip: tip, Menu: WorkWords.Say(WorkWords.Never), Group: ScopeWords(WorkWords.AlwaysIn, o.Place, o.Scope));
-            return o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)
-                ? new Kernel.Rows.Act(o.Verb, o.Resolver is null ? WorkWords.Say(WorkWords.AlwaysAllow) : new Words(WorkWords.AlwaysReview, null, Said(("reviewer", Wording.Role(o.Resolver)))), true, Tip: tip,
-                    Menu: WorkWords.Say(WorkWords.Always), Group: ScopeWords(WorkWords.AlwaysIn, o.Place, o.Scope))
-                : new Kernel.Rows.Act(o.Verb, WorkWords.Say(o.Verb == Policy.Session ? WorkWords.ActSession : WorkWords.ActFor + o.Verb[Policy.For.Length..]), true, Tip: tip,
-                    Menu: WorkWords.Say(WorkWords.Always), Group: WorkWords.Say(WorkWords.AlwaysWhile));   // the lifetimes are items of *From now on*, under their own heading
+                return new Kernel.Rows.Act(o.Verb, ScopeWords(WorkWords.NeverIn, o.Place, o.Scope), true, Tip: tip, Menu: WorkWords.Say(WorkWords.Never));
+            return new Kernel.Rows.Act(o.Verb, o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal) ? ScopeWords(WorkWords.AlwaysAt, o.Place, o.Scope)
+                : WorkWords.Say(o.Verb == Policy.Session ? WorkWords.ActSession : WorkWords.ActFor + o.Verb[Policy.For.Length..]), true, Tip: tip, Menu: from);   // one list, no headings
         })];
+        var last = items.FindLastIndex(x => x.Menu == from);
+        if (last >= 0) items.Insert(last + 1, new("to-role", WorkWords.Say(WorkWords.ToRole), false, Menu: from, Opens: "settings/risk"));   // a class of asks handed to a role is a rule drafted in Settings
+        return items;
     }
 
     /// <summary>A card whose grants a stricter rule would leave without effect: its asker and the rule that still decides, in Settings' own words.</summary>
@@ -125,8 +126,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         ? new(WorkWords.RuleReview, null, Said(("reviewer", Wording.Role(answer[Policy.Reviewed.Length..])))) : new(WorkWords.RuleAnswer + answer);
 
     /// <summary>The field rules' patterns are typed in, a line each: the words that say what a pattern may hold.</summary>
-    internal static FormSpec PatternForm(Kernel.Rows.Act send, IReadOnlyList<string> patterns) => new(send, PatternField,
-        new Words(WorkWords.RulePattern, new Dictionary<string, string> { ["repo"] = "{repo}/**" }), patterns.Count, Initial: string.Join('\n', patterns));
+    internal static FormSpec PatternForm(Kernel.Rows.Act send, IReadOnlyList<string> patterns, bool card = false) => new(send, PatternField,
+        card ? WorkWords.Say(WorkWords.Matches) : new Words(WorkWords.RulePattern, new Dictionary<string, string> { ["repo"] = "{repo}/**" }), patterns.Count, Initial: string.Join('\n', patterns));
 
     /// <summary>One wait is one row: the holder's (Waiting), a vacant one's (NeedsYou, its deadline the vacancy's end, no act), root's or the final exit's (NeedsYou, with yes and no), then Done or
     /// Failed by how it ended. Under it stand, while nobody can answer it, each holder tried and why (its detail ends naming them), what was put to the holder (a well under its
@@ -138,7 +139,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// outcome, opening to what was put to the holder, its requests and the answer, whose words stand there once, and only where they are an agent's or a plugin's own;
     /// one nobody could answer is root's card.</summary>
     public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk,
-        Func<string?, IReadOnlyList<string>>? reviewers = null, Func<string?, bool>? sessionOpen = null, Func<Question, IReadOnlySet<string>>? effective = null,
+        Func<string?, bool>? sessionOpen = null, Func<Question, IReadOnlySet<string>>? effective = null,
         Func<string, (string Name, Words Why, DateTimeOffset Until)?>? machine = null) =>
         questions.SelectMany(q =>
         {
@@ -155,17 +156,18 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var held = q.Held switch { "exit" => new Dictionary<string, DateTimeOffset> { ["since"] = q.Since }, "vacant" when q.VacantUntil is { } until => new Dictionary<string, DateTimeOffset> { ["until"] = until }, _ => null };   // typed times, drawn in the reader's local time
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
                 : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Call.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
-            var granted = Grants(a, reviewers ?? (_ => []), sessionOpen?.Invoke(a.AskerActor) == true, effective?.Invoke(a));   // what a card may offer to write a rule, each answer only where it changes the decision
+            var granted = Grants(a, sessionOpen?.Invoke(a.AskerActor) == true, effective?.Invoke(a));   // what a card may offer to write a rule, each answer only where it changes the decision
             var lapsed = kinded && a.Ended is not null && does is WorkWords.PermissionDetail or WorkWords.PermissionDetailBare or WorkWords.ConfigureDetail;   // an earlier grant ended: the detail begins by saying so
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is root's card.
             var talking = a is { Role: not null, ToRoot: false } && q.Held is not ("exit" or "vacant") && (a.ActKind is null && talk(a.AskerActor) || a.ActKind == Question.Say);
             // At an exit or a vacancy the detail ends naming what was tried: `{tried}` is that heading where a role was tried and nothing where none could run, so a card never ends on a colon.
             Words WithTried(Words w) => q.Held is not ("exit" or "vacant") ? w : q.Tried.Count > 0 ? w with { Parts = new Dictionary<string, Words>(w.Parts ?? new Dictionary<string, Words>()) { ["tried"] = new Words(WorkWords.Tried + "head") } }
                 : w with { Args = new Dictionary<string, string>(w.Args ?? new Dictionary<string, string>()) { ["tried"] = "" } };
-            Text detail = q.Answer is { } done ? Answered(done, who, own(done.By))
+            Text? detail = q.Answer is { } done ? Answered(done, who, own(done.By))
                 : q.Withdrawn ? Text.Of(WorkWords.WithdrawnDetail)
                 : decided is null && q.Held is "exit" or "vacant" ? new Text(WithTried(new Words(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, null, null, held)), null)
                 : a.Suggestion?.Beneath is { } stricter && granted.Count == 0 ? new Text(Beneath(stricter, asker), null)
+                : a.ActKind == Call.Run && decided is null ? a.Ended is { } ended0 ? new Text(new Words(WorkWords.PermissionEnded, null, null, new Dictionary<string, DateTimeOffset> { ["until"] = ended0 }), null) : null   // the headline and the answers' tips say it all
                 : new Text(WithTried(new Words(kinded ? does + (lapsed ? ".ended" : "") : WorkWords.QuestionDetail, decided is null && does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker,
                     decided is not null ? held : lapsed ? new Dictionary<string, DateTimeOffset> { ["until"] = a.Ended!.Value } : null)), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
@@ -196,14 +198,28 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var parts = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, agent: h.Agent) : Kernel.Actors.Worded(ActorKind.Agent, a.Role) };
             if (q.Answer is { } o) parts["outcome"] = o.Outcome.Worded();
             var title = talking && !kinded ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null)   // a say's talk keeps its kind's title
-                : a is { ActKind: IReviews.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
+                : a is { ActKind: IReviews.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : a.ActKind == Call.Run ? new Text(Headline(a), null) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
             var answers = open && q.Held is "root" or "exit" ? Answers(a, granted) : [];
             var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, machined?.Until ?? (open && q.Held == "vacant" ? q.VacantUntil : a.Deadline), answers,
                 new Evidence("said", q.Since, q.Answer?.Tier), [.. children], talking ? Shape.Fold : Shape.Card, a.Subject,
-                Form: a.Suggestion is { Act: null, Beneath: null } s && answers.FirstOrDefault(x => x.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)) is { } send ? PatternForm(send, s.Patterns) : null);   // every grant reads the field, a rule a line; the first always is its send
+                Form: a.Suggestion is { Act: null, Beneath: null } s && answers.FirstOrDefault(x => x.Verb.StartsWith(Policy.Always, StringComparison.Ordinal)) is { } send ? PatternForm(send, s.Patterns, card: true) : null);   // every grant reads the field, a rule a line; the first always is its send
             return rows.Prepend(card);
         }).ToList();
+
+    static readonly HashSet<string> Editing = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
+
+    /// <summary>A permission ask's headline: who wants what, and where (the repository it asks at, the machine saying none): a command, files edited, or the tool by name.</summary>
+    static Words Headline(Question a)
+    {
+        var place = Casting.Normalize(a.Place);
+        var role = Wording.Role(a.Principal ?? "caller");
+        var who = place == "machine" ? new Words(WorkWords.HeadlineHere, null, Said(("role", role))) : new Words(WorkWords.HeadlineIn, null, Said(("role", role), ("place", Wording.Place(place))));
+        var parts = Said(("who", who));
+        if (a.Tool is { } tool && Editing.Contains(tool))
+            return new(WorkWords.HeadlineEdit, new Dictionary<string, string> { ["n"] = (a.Places is { Length: > 0 } p ? p.Split(", ").Length : 1).ToString(System.Globalization.CultureInfo.InvariantCulture) }, parts);
+        return a.Tool is { } named && named != "Bash" ? new(WorkWords.HeadlineUse, new Dictionary<string, string> { ["tool"] = named }, parts) : new(WorkWords.HeadlineRun, null, parts);
+    }
 
     static Dictionary<string, Words> Said(params (string Name, Words Part)[] parts) => parts.ToDictionary(p => p.Name, p => p.Part);
 

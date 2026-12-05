@@ -113,11 +113,11 @@ The fixed list, in this order (`Policy.Lifetimes`, one array; no free entry). Th
 | `session` | Yes, for this session | 本会话内同意 | the asking session is open in the ledger |
 | `for-60` | Yes, for 1 hour | 同意 1 小时 | the card has a suggestion not beneath a stricter rule |
 | `for-1440` | Yes, for 1 day | 同意 1 天 | the same |
-| `always-<scope>[:role]` | Always… (today's menu) | 始终… | the same |
+| `always-<scope>` | Always, in {repository} / Always, everywhere | 始终，在 {repository} / 始终，所有仓库 | the same |
 | `no` | No | 不同意 | always |
 
 Session and time answers write an allow at the ask's own place (`Policy.Scopes(place)[0]`), for the patterns in the
-card's field, as an always does. The scope menu and "reviewed by" stay the always's alone: a narrow grant has no
+card's field, as an always does. The scope stays the always's alone: a narrow grant has no
 reason to be wide, and a lifetime sits on allows only.
 
 - **Beneath a stricter rule**: "Only once can be offered: a stricter rule also covers this and still decides. {rule}"

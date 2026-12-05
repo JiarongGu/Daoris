@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Act, PressReply, Row } from "../gen/contract.ts";
 import { say, ui } from "../core/translate.ts";
+import { go } from "../core/router.ts";
 import { revealMade } from "../core/shown.ts";
 import type { Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -28,9 +29,9 @@ export async function sendAct(row: Row, press: Press, verb: string, payload: Rec
 /// them, or through `refusal` where the caller says it once for presses of its own too. Acts that name one menu are one menu button where the first of them stands,
 /// their items under their group's heading (`09-rows.md`). `payload`, where an act takes the owner's words, is read when the press is made; `done` hears the reply of
 /// a press that was accepted, with the act pressed.
-export function RowActs({ row, press, primary = true, payload, done, acts = row.acts, refusal }: {
+export function RowActs({ row, press, primary = true, payload, done, acts = row.acts, refusal, menuHead }: {
   row: Row; press: Press; primary?: boolean; payload?: () => Record<string, string>; done?: (reply: PressReply, act: Act) => void; acts?: Act[];
-  refusal?: [string, (words: string) => void];
+  refusal?: [string, (words: string) => void]; menuHead?: ReactNode;
 }) {
   const own = useState("");
   const [said, tell] = refusal ?? own;
@@ -46,7 +47,7 @@ export function RowActs({ row, press, primary = true, payload, done, acts = row.
           const menu = act.menu.key;
           if (acts.findIndex((a) => a.menu?.key === menu) !== i) return null;
           return <Menu key={menu} label={say(act.menu)} items={acts.flatMap((a) => a.menu?.key === menu
-            ? [{ label: say(a.label), tip: a.tip ? say(a.tip) : undefined, group: a.group ? say(a.group) : undefined, choose: () => void pressed(a) }] : [])} />;
+            ? [{ label: say(a.label), tip: a.tip ? say(a.tip) : undefined, group: a.group ? say(a.group) : undefined, choose: () => (a.opens ? go(a.opens) : void pressed(a)) }] : [])} head={menuHead} />;
         })}
       </Box>
       {refusal ? null : <Note tone="fail">{said}</Note>}

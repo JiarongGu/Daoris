@@ -296,7 +296,8 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 - **Following a line.** A press on a sidebar item opens `#session/<id>` at its newest entry; while root is at the foot the
   transcript follows new rows, and once they scroll up it holds its place and a *Newest* press appears. Tool bursts stay
   folded. The delivery run updates in place, one requirement line at a time. Back returns to the place and scroll before.
-- **Answering.** A decision card says what it is, what each answer does and where to look; each act is a button named for its
+- **Answering.** A decision card says what it is (a permission card, in one headline: who wants what, where) and, for a judgement, what each answer does and where to look; a permission
+  card carries the chip of when it is denied unanswered, and Enter (the first, limited answer) and Esc (No) answer it with the focus in the card; each act is a button named for its
   verb, the first primary. One press answers. An act the row marks `Confirm` (irreversible) reads *Hold to …*: pointer or
   Space or Enter held for one second while the button fills; letting go early does nothing; no dialog follows. The card then
   settles to *You answered: …* and leaves *Needs you* when the core removes it. A row that moved under the press is

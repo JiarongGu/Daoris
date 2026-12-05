@@ -64,6 +64,8 @@ public sealed record Question
     public const int EvidenceCap = 64 * 1024;
     /// <summary>The places the act names, relative to the asker's copy, as root's card says them.</summary>
     public string? Places { get; init; }
+    /// <summary>The tool a permission ask names, which its headline says (a command, files edited, or the tool by name); none says a command.</summary>
+    public string? Tool { get; init; }
     /// <summary>A permission ask a rule may name: with it root's card offers a rule for it, its pattern prefilled with the suggestion.</summary>
     public Suggestion? Suggestion { get; init; }
     /// <summary>When a permission this act had ended (read from the gate's dead rule): the card's detail begins by saying so.</summary>

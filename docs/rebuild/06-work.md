@@ -130,8 +130,8 @@ its inquiry as its own session and must be the one bound to the question.
   matcher (Claude's `allowedTools`, Codex's `.rules`) to spare asks is a later step. The builder's starting rules are of the same list,
   editable as any: the file tools on `{repo}/**`, a search only where it names its place there, its served tools, and no shell. A starting allow is an
   allow nobody chose, so ask mode starts from the files of the copy and grows by root’s answers; the policy's first write
-  writes them out. Root’s card for an ask a rule may name offers *Once*, *From now on…* (one menu: this session, 1 hour, 1 day, then *Always…* under each scope: allowed, or reviewed by each role cast at its place), *No* and *Never…* (a menu of the scopes: a deny rule for every role there, and the ask answered no; strictest wins in the gate), for the asking role in its
-  repository, its group (only where its place has one) or everywhere; a card for `grant` or `configure` offers once and no alone; the patterns are the card's field, a line a
+  writes them out. Root’s card for an ask a rule may name offers *Once*, *From now on…* (one list: this session, 1 hour, 1 day, *Always* in its repository, *Always* everywhere, and *A role decides these…*, a link to Settings' rules), *No* and *Never…* (a menu: a deny rule for every role in its repository or everywhere, and the ask answered no; strictest wins in the gate), for the asking role in its
+  repository or everywhere; a card for `grant` or `configure` offers once and no alone; the patterns are the card's field, a line a
   part (five at most; more are refused with the reason, never cut short), prefilled with the narrow suggestion Claude Code's
   "don't ask again" makes (a tool of subcommands' words to its subcommand, and the script a `run` names, then `*`; any other
   command exactly as asked), which root may widen; a part that runs another command or moves the shell's directory (`cd`,

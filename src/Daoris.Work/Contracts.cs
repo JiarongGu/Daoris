@@ -47,6 +47,7 @@ public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent
 {
     /// <summary>The places and paths the act names; for a `run`, each simple command's test of a rule's pattern (<see cref="Call.Parts"/>) and the narrow patterns its card suggests (<see cref="Suggestion"/>).</summary>
     public string? Places { get; init; }
+    public string? Tool { get; init; }
     public IReadOnlyList<string>? Paths { get; init; }
     public IReadOnlyList<Func<string, bool>>? Parts { get; init; }
     public IReadOnlyList<string>? Patterns { get; init; }
