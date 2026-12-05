@@ -14,6 +14,7 @@ public sealed class DeskTests : IDisposable
     readonly List<Actor> performers = [];
     readonly List<Handout> opened = [];   // the sessions Work records as opened by her: what her linked rows are read from
     readonly List<DeskTurn> turns = [];
+    readonly List<Ending> ended = [];   // the sessions of hers that have ended, as the host reads them from Work and Lines
     readonly List<(PermissionAsk Ask, Actor By)> asked = [];
     readonly Dictionary<string, Row> latest = [];   // each row as last sent, of those read so far
     readonly Actors actors;
@@ -32,7 +33,7 @@ public sealed class DeskTests : IDisposable
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
         desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool, new Tool("hand_out", "Hand out a session.", ["repository", "title"], (f, _) => { var one = new Handout("s-" + f["title"], f["repository"], "builder", f["title"]); opened.Add(one); turn.Handed(one); return Task.FromResult("handed"); })]; }, () => machine, () => cast,
-            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state"), Opened = _ => opened });
+            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state"), Opened = _ => opened, Ended = _ => ended });
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
 
@@ -294,5 +295,91 @@ public sealed class DeskTests : IDisposable
 
         Assert.False(machine.Asked);
         Assert.Equal(RowState.Done, latest["start/5"].State);
+    }
+
+    static Ending Landed(string title, string closing = "all done") => new(new Handout("s-" + title.Split(' ')[0], "atlas", "builder", title), "landed", "main", "7a3a364fe5", null, closing);
+
+    static bool IsNote(Row r, string part) => r.Kind == "story" && r.Subject == "s-" + part && r.Class?.Split(' ').Contains("note") == true;
+
+    [Fact]
+    public async Task A_landed_session_notes_once_with_its_closing_words_under_it_and_starts_her_turn_which_says_the_tier_that_ran()
+    {
+        await Say("hello");
+        ended.Add(Landed("orchard stub:echo"));
+        desk.Refresh();
+        desk.Refresh();   // the same end read again is no second note
+
+        var note = await Seen(r => IsNote(r, "orchard") && r.Evidence.Tier is not null);   // the turn it started reports its tier, which the note carries
+        var reply = await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("7a3a364"));   // her prompt names what ended and how
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+
+        var said = note.Title.Words!;
+        Assert.Equal(("agents.desk.note.landed", "atlas", "main", "7a3a364", "role.builder", "landed"), (said.Key, said.Args!["repository"], said.Args["line"], said.Args["commit"], said.Parts!["role"].Key, note.Class!.Split(' ')[1]));
+        Assert.Equal("all done", latest[Assert.Single(note.Children)].Title.Authored);   // the session's own closing words, folded under it
+        Assert.Contains("s-orchard", reply.Title.Authored);
+        Assert.Equal(1, latest.Values.Count(r => IsNote(r, "orchard")));
+        Assert.Equal(2, turns.Count);   // hers, then the one the hand-back started
+    }
+
+    [Fact]
+    public async Task Endings_while_she_works_wait_and_start_one_turn_after_hers_that_names_them_all()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        Assert.Null((await Tell("hold on\nstub:hold")).Refusal);   // her turn is held until `release` exists
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        ended.Add(Landed("uno stub:echo"));
+        ended.Add(Landed("dos"));
+        desk.Refresh();
+        await Seen(r => IsNote(r, "uno"));
+        await Seen(r => IsNote(r, "dos"));
+        Assert.Single(turns);   // the notes stand; no second turn starts while hers runs
+
+        File.WriteAllText(Path.Combine(h.Home("a"), "release"), "");
+        var reply = await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-uno") && r.Title.Authored.Contains("s-dos"));
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+
+        Assert.Equal(2, turns.Count);   // one turn for both
+        Assert.NotNull(reply.Evidence.Tier);
+    }
+
+    [Fact]
+    public async Task With_no_account_ready_the_note_stands_and_the_turn_starts_when_one_is()
+    {
+        ended.Add(Landed("orchard stub:echo"));
+        desk.Refresh();
+        await Seen(r => IsNote(r, "orchard"));
+        Assert.Empty(turns);   // nobody can answer: nothing is lost, nothing loops
+
+        await h.SignedIn(TestAgents.Stub, "a");   // the account's change reads the ending again
+
+        await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-orchard"));
+        Assert.Single(turns);
+        Assert.Equal(1, latest.Values.Count(r => IsNote(r, "orchard")));
+    }
+
+    [Fact]
+    public async Task A_desk_started_again_shows_her_conversation_with_each_note_once_and_a_turn_a_hand_back_already_started_does_not_start_again()
+    {
+        await Say("hello\nstub:echo");
+        ended.Add(Landed("orchard stub:echo"));
+        desk.Refresh();
+        await Seen(r => IsNote(r, "orchard") && r.Evidence.Tier is not null);
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+        desk.Dispose();
+
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Ended = _ => ended });
+        using var watch = new CancellationTokenSource(Harness.Guard);
+        await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
+        other.Refresh();
+        Dictionary<string, Row> again = [];
+        while (!(again.Values.Any(r => r.Shape == Shape.SaidTo) && again.Values.Any(r => r.Shape == Shape.SaidAgent) && again.Values.Any(r => IsNote(r, "orchard")) && again.ContainsKey(other.Line)) && await seen.MoveNextAsync())
+            if (seen.Current is Upserted { Row: var row }) again[row.Id] = row;
+
+        var story = again.Values.Where(r => r.Kind == "story" && r.Id.StartsWith("story/")).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        Assert.Equal(["hello\nstub:echo"], story.Where(r => r.Shape == Shape.SaidTo).Select(r => r.Title.Authored));   // root's words are there again
+        Assert.Contains(story, r => r.Shape == Shape.SaidAgent);   // and her replies
+        Assert.Single(story, r => IsNote(r, "orchard"));   // the note once, carrying the tier its turn ran on
+        Assert.NotNull(story.Single(r => IsNote(r, "orchard")).Evidence.Tier);
+        Assert.Equal(2, turns.Count);   // nothing started again
     }
 }
