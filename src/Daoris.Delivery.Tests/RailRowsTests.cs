@@ -85,7 +85,7 @@ public class RailRowsTests
         await rig.Delivery.LandAsync(session, Rig.Id, commit, Rig.Bound);
         await rig.Delivery.LookAsync(Rig.Bound);
 
-        var rows = await rig.Rows(3);
+        var rows = await rig.RowsUntil(all => all.Any(r => r.Kind == "output") && all.Any(r => r.Kind == "requirement" && r.Children.Count > 0));   // the output stands once the gate's process has ended, which the load decides
 
         var requirement = Assert.Single(rows, r => r.Kind == "requirement");
         var output = Assert.Single(rows, r => r.Kind == "output");

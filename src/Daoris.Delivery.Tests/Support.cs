@@ -318,6 +318,20 @@ sealed class Rig : IDisposable
         return rows;
     }
 
+    /// <summary>The rows of the stream, each as last sent, until they satisfy <paramref name="done"/>: what a gate's process leaves (its output) stands only once it ended, however long the load makes that.</summary>
+    public async Task<List<Row>> RowsUntil(Func<IReadOnlyList<Row>, bool> done)
+    {
+        var rows = new Dictionary<string, Row>();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        await foreach (var change in Delivery.Rows.Watch(stop.Token))
+        {
+            if (change is Upserted u) rows[u.Row.Id] = u.Row;
+            else if (change is Removed gone) rows.Remove(gone.Id);
+            if (done([.. rows.Values])) break;
+        }
+        return [.. rows.Values];
+    }
+
     public void Dispose()
     {
         running.Cancel();
