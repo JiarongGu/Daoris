@@ -286,6 +286,7 @@ public sealed class ViewService : IDisposable
             lock (gate) Pulse();
             return new Answer(Compose("home", Since, Places.Tail)["place/home"], null);   // the side list's Finished band stands only while it holds something, so the answer is the place
         }
+        if (press.RowId.StartsWith("need/", StringComparison.Ordinal)) press = press with { RowId = press.RowId["need/".Length..], Version = null };   // a wait's acts are those of the row it stands for
         IRowSource? source;
         lock (gate) publishers.TryGetValue(press.RowId, out source);
         if (source is null) return new Answer(null, new Words("views.refused.row"));

@@ -3,13 +3,14 @@ import { counted, show, ui } from "../core/translate.ts";
 import { comboOf } from "../core/keys.ts";
 import { useBindings } from "../core/use-keys.ts";
 import { addressOf, go } from "../core/router.ts";
-import { useRow } from "../core/views.tsx";
+import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button, Link } from "../atoms/button.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { Kbd } from "../atoms/kbd.tsx";
 import { Text } from "../atoms/text.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
+import { RowActs } from "../molecules/row-acts.tsx";
 import { SideItem } from "../molecules/side-item.tsx";
 import "./side-list.css";
 
@@ -23,12 +24,14 @@ function Conversation({ id, place }: { id: string; place: string }) {
 /// gave an empty side.
 function Group({ id, place }: { id: string; place: string }) {
   const row = useRow(id);
+  const press = usePress();
   if (!row) return null;
   const head = <LabelCount label={show(row.title)} count={counted(row.title)} state={row.state} />;
   if (row.opens) return <Link href={addressOf(row.opens)} className="side-link" current={row.opens === place}>{head}</Link>;
   return (
     <Box as="section" className="side-group" data={id}>
       {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : head}
+      <RowActs row={row} press={press} primary={false} />
       {row.children.map((child) => <Conversation key={child} id={child} place={place} />)}
     </Box>
   );

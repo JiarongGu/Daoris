@@ -76,6 +76,8 @@ public static class Places
         _ => "views.home.greeting.evening",
     };
 
+    static readonly IReadOnlyList<Act> CaughtUp = [new Act(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)];
+
     static Section Of(string id, string title, IReadOnlyList<Row> rows, bool waits = false) =>
         new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle);
 
@@ -87,7 +89,7 @@ public static class Places
         {
             Of("side/waiting", "views.home.waiting", chosen.Waiting, waits: true),
             Of("side/moving", "views.home.moving", chosen.Moving),
-            Of("side/finished", "views.home.finished", chosen.Finished),
+            Of("side/finished", "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
             Of(Earlier, "views.side.earlier", chosen.Earlier),
         }.OfType<Section>().Where(s => s.Members.Count > 0 || s.Opens is not null).ToList();
         return new(Side, held.Any(s => s.Opens is null) ? held : [.. held, new Section("side/none", "views.side.conversations", [], Detail: Text.Of("views.side.empty"))], []);
