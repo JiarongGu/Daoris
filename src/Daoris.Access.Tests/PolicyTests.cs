@@ -235,6 +235,25 @@ public sealed class PolicyTests : IDisposable
     }
 
     [Fact]
+    public async Task A_decision_made_while_the_policy_is_being_written_sees_the_policy_whole_never_unreadable()
+    {
+        var work = s.Policy();
+        await Set(work, Rule("ask.part", "machine", Effect.Allow));
+        using var stop = new CancellationTokenSource();
+        var deciding = Task.Run(() =>
+        {
+            var asked = 0;
+            while (!stop.IsCancellationRequested && asked < 200_000) { if (Act(work, "ask.part").Effect != Effect.Allow) return (Exception?)new InvalidOperationException("an ask met the policy mid write"); asked++; }
+            return null;
+        });
+        for (var i = 0; i < 300 && !deciding.IsCompleted; i++) await Set(work, Rule("land", $"machine/w{i}", Effect.Allow));   // each write replaces the file under the readers
+        stop.Cancel();
+
+        Assert.Null(await deciding);
+        Assert.Equal(0, Said(s, "policy.unreadable"));
+    }
+
+    [Fact]
     public async Task Root_writes_a_rule_at_once_the_same_key_replaces_it_afresh_each_write_is_a_fact_naming_its_maker_and_a_channel_that_is_not_root_changes_nothing()
     {
         var work = s.Policy();

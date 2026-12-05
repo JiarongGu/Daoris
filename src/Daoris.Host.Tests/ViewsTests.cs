@@ -440,7 +440,8 @@ public class ViewsTests
     {
         var card = WaitingQuestion(await page.OpenShowingAsync("home", "a card for root", r => (string?)r["kind"] == "question" && (string?)r["state"] == "NeedsYou"))!;
         if (between is not null) await between();   // root's card waits while something else happens
-        Assert.True((await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!))["refusal"] is null);
+        var pressed = await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!);
+        Assert.True(pressed["refusal"] is null, $"{verb} on {card.ToJsonString()} was refused: {pressed["refusal"]?.ToJsonString()}");
         return card;
     }
 
