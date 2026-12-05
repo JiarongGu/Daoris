@@ -8,8 +8,8 @@ Written by the designer (Fable) on 2026-12-01; the steward's choices on its open
 A plan to build from, with `assets/14-window-mockup.html` beside it (the main screen: a line's transcript, its delivery run, a decision card;
 light and dark, wide and phone). It refines what `docs/rebuild/13-window.md` built and **ports the good parts of the earlier
 window** (`local/reference/src/Daoris.Web`, read-only) toward two references: the reading experience of Claude's desktop app
-(a calm sidebar of conversations, one reading column, a docked composer) inside the frame of VS Code (activity bar, side
-panel, status bar, palette). The rules that do not move: C# judges, the page draws rows and sends presses; atomic layers, one
+(a calm sidebar of conversations, one reading column, a docked composer) inside the frame of VS Code (side
+panel, status bar, palette; the activity bar went with the shell slice of the window redesign). The rules that do not move: C# judges, the page draws rows and sends presses; atomic layers, one
 way per job; React and `@shenora/react` are the only runtime dependencies; every word of chrome is in both catalogues.
 
 ## 1. Layout
@@ -47,15 +47,12 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
     caption buttons and the frame's edge follow the theme, light or dark.
   - **Narrow**: under 64rem the waits' words leave for their count; under 45rem the command centre is its glyph alone.
   - **What it takes over** (one way per job): the bar's rail toggle and its menu press (the drawer) move up into it, the side panel's
-    wordmark leaves for the strip's mark, and what waits on root leaves the status bar and Home's activity: the strip's is the one
+    wordmark leaves for the strip's mark, and what waits on root leaves the status bar: the strip's is the one
     count in the window (a section states its own count only when it holds some, so *Needs you* on Home and in the side states none when nothing waits). The strip is mounted once above every place. Its toggles are pressed when their region is on show at the width the window has. Its words are rows of
     `place/shell` (`shell/strip`: the count, the toggles the place offers); the page draws them, and keeps per window only
     whether a region is shown, as it keeps the rail's.
-- **Activity bar** (48px, the `sunken` ground): Home, Studio at the top; Settings at the foot. An icon with a tip and an
-  accessible name; the current place has an accent rule. The places are rows the core sends (`place/shell`), so the page lists only
-  the places there are.
-- **Sidebar** (300px, the `page` ground): each place's list. Home's is the conversations: the palette's field, then the sections the core sends (Needs you, Running, Finished since you left, Earlier), each item a
-  mark, a title, one line of where and what, a time. **Sessions is not an activity**: its list is Home's sidebar, the way the
+- **Sidebar** (300px, the `page` ground; there is no activity bar): its head holds the doors the core sends in `shell/nav` (New session, Home with the one count, the Studio until Settings holds its sections), then the search; its foot is the *you* row, which opens Settings. Under it, each place's list. Home's is the conversations: the palette's field, then the sections the core sends (Needs you, Running, Finished since you left, Earlier), each item a
+  mark, a title, one line of where and what, a time. **Sessions is not a place of its own**: its list is Home's sidebar, the way the
   Claude app keeps conversations beside the conversation; a line's address stays `#session/<id>`.
 - **Main pane** (the `raised` ground): a bar (title, state mark with its word, the parts as chips), a scroll area with one
   reading column, and the composer docked under it where the place has a composer row.
@@ -79,7 +76,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   requirement or a call opens its detail over the cards with a back press. The tab is one kept choice per window (a navigation never resets it, so a conversation in progress is not hidden;
   a place without cards shows the assistant whatever it is); the ring and the bar's chip switch to the cards, Ctrl+Alt+I and the palette's *Ask* line to the assistant. Shown or hidden is
   the one kept state, by the strip's rail toggle or Ctrl+Alt+B (on by default only where it fits beside the pane and the side panel, from 92.75rem; the owner's own press stands at any width it fits, so hiding the side panel never brings the rail in by itself). **Width**: the rail stands beside the pane only where the pane keeps its reading column (46rem, `--size-column`):
-  from 92.75rem with the side panel (activity 3 + side 18.75 + column 46 + rail 25) and from 74rem with it hidden. Narrower it is a sheet over the pane, from the strip's toggle or, in the bar,
+  from 89.75rem with the side panel (side 18.75 + column 46 + rail 25) and from 71rem with it hidden. Narrower it is a sheet over the pane, from the strip's toggle or, in the bar,
   one chip from the same rows (*3 of 5 · +120 -30 · 2 agents running*); the sheet is modal (a scrim and a focus trap, Esc and the scrim put it away). A ring under the composer shows the
   fullest window of the account the line's newest part runs on, with its reset, and opens Usage. Drag-to-resize is later.
   What the plan pulls in from the old window, and why, is in the steward's scratch (`window-design/pull-in.md`).
@@ -90,13 +87,13 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   move, Enter opens the row's place or presses its first act (the *Ask* line sends the words with the place in view and opens the rail on the assistant). Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
   and matches nothing. The sidebar's field opens it filtered to the side's own conversations.
 - **Narrow**: under 64rem the sidebar is a drawer over the pane (the strip's sidebar toggle, Esc closes) and the parts leave the
-  bar; under 45rem the activity bar becomes the bottom tabs, the status bar goes, the rail's
+  bar; under 45rem the status bar goes, the rail's
   sheet is the full window, the decision card's answers stack, and the side gutter is 16px. No horizontal scroll at any width.
 
 ## 2. The places
 
 Every place is a root row whose children are **region rows** (`…/side`, `…/main`, `…/composer`), and every snapshot also carries
-`place/shell` (the activity places, the status items). The templates map a region to a slot; that is layout, not judgement.
+`place/shell` (the sidebar's doors, the status items). The templates map a region to a slot; that is layout, not judgement.
 
 | Place | Sidebar | Main pane |
 |---|---|---|
@@ -145,7 +142,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
   are full width; authored text carries its own `lang`. `font-synthesis-style: none` (an ideograph has no italic). Emphasis by
   weight (400, 600). Measure 72ch.
 - **Space**: a 4px grid, `space-1…8` = 4, 8, 12, 16, 24, 32, 48, 64. Named sizes: control 32, control-sm 28, row 32, row-2 44,
-  statusbar 24, activity 48, side 300, rail 400, palette 640, strip 40, caption 46 (one caption button's width, as Windows draws it).
+  statusbar 24, side 300, rail 400, palette 640, strip 40, caption 46 (one caption button's width, as Windows draws it).
 - **Radius**: control 6, card 8, overlay and composer 12, pill 999 (the earlier 4 / 6 / 8, each one step rounder; rows have none).
 - **Elevation**: borders, not shadows; a shadow only on what floats (palette, menu, toast).
 - **Motion**: quick 120ms (hover, press), move 180ms (expand, a drawer, a card settling), sheet 240ms, hold 1000ms (the held
@@ -203,19 +200,19 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `account-card` (state, limits, acts) and `sign-in` (the three steps, the phases, link and code, the tool's own output) | signed out, signing in (each phase), ready, at a limit, off, failed | built (slice 5) as `account-card` (one line that opens in place, from `accounts-desktop`), whose phase list is the sign-in's steps (the browser step says the agent's link, and its code where it gave one, with *Open the sign-in page*), and whose facts under the name start with who it is signed in as; the three steps of adding are the account composer (agent, name, which home) |
 | `side-list` (sections of side-items) | empty, loading | new |
 | `palette` and `shortcuts`, each in a `dialog` (the floating box over a scrim) | closed, open, no match | built (slice 6) |
-| `status-bar`, `activity-bar` | — | new; replace the rail in `frame` |
+| `status-bar` | — | new; replaces the rail in `frame` |
 | `title-strip` (mark, back and forward, the command centre, the waits, the toggles, the caption room) | rest, maximized, narrow; a toggle pressed or not | new; the earlier `AppStrip` and `CommandCenter` |
 | `rail` (cards as sections, a detail over them with a back press, the chip) | closed, open, sheet, chip; a card empty, loading, not reported | new; absorbs the inspector |
 | `toasts` | — | new |
 
-**Templates**: `shell` (title strip, activity bar, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
+**Templates**: `shell` (title strip, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`
 (bar, scrolling column, docked composer). `places/board.tsx` is a place, not a template: the bar and sections of the Studio, a repository's set-up and Settings on `reading` with no composer docked.
 **Places**: `home`, `session`, `studio`, `settings`; each composes one template and organisms.
 **Core**: `store`, `views`, `translate`, `dialogs` reused; `router` reads the places from `place/shell` and adds `#ask/`,
 `#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); `appearance` (applies the theme row and takes the language row before anything draws).
 
 **What the core must send that it does not yet** (requests to Views and the units, same repository):
-1. `Row.Shape` (line, card, said-to, said-agent, fold, rule, run, requirement, form, command, status, setting, phase, activity): how a
+1. `Row.Shape` (line, card, said-to, said-agent, fold, rule, run, requirement, form, command, status, setting, phase): how a
    row is drawn is said by its source, so the page never reads a kind or a state to choose. The fallback with no contract
    change is one kind-to-shape table in `row-view`; the field is better because a new unit then needs no page change.
 2. Region rows and `place/shell`; the `palette` place with `query`; `status`, `command`, `setting` and `phase` rows; story rows
@@ -316,7 +313,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 
 | # | Slice | What root sees | Net lines |
 |---|---|---|---|
-| 1 | **Tokens and shell.** Port the tokens and base rules; atoms restyled; `shell` with the activity bar, the sidebar and the status bar from `place/shell` and region rows; theme by `data-theme`. The CSS check: no value outside `tokens.css`. | The new frame, light and dark, the same places inside it | +700 |
+| 1 | **Tokens and shell.** Port the tokens and base rules; atoms restyled; `shell` with the sidebar and the status bar from `place/shell` and region rows; theme by `data-theme`. The CSS check: no value outside `tokens.css`. | The new frame, light and dark, the same places inside it | +700 |
 | 2 | **Transcript.** Shapes for story rows; `prose`, `fold`, `said-head`, `transcript`, `landing-card`; follow-the-foot scrolling; `reading` template. | A session reads as a conversation with its landing inline | +800 |
 | 3 | **Decision card and acts.** Restyle; the held press's fill; `note`, `toasts`; settled and withdrawn states. | Answering feels finished, on Home and in a session | +300 |
 | 4 | **Home and the composer.** One `composer` with `pick`; Home's sections, greeting, *Caught up*; `side-list` with the sections. | Open the window, type, follow | +450 |

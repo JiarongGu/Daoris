@@ -38,8 +38,8 @@ public static class Places
     public const string AssistantRail = "rail/assistant", PlaceField = "place";
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Assistant = "region/assistant", Earlier = "side/earlier";
 
-    /// <summary>The activities, in the activity bar's order.</summary>
-    public static readonly IReadOnlyList<string> Rail = ["home", "studio", "settings"];
+    /// <summary>The places the sidebar's head and foot open, in their order.</summary>
+    public static readonly IReadOnlyList<string> Doors = ["home", "studio", "settings"];
 
     /// <summary>The Settings place is a list and a page: its domains, in the list's order, each a page of its own (the first is the place itself).</summary>
     public static readonly IReadOnlyList<string> Domains = ["appearance", "language", "accounts", "risk", "audit", "times", "roles"];
@@ -54,7 +54,7 @@ public static class Places
 
     static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place) ?? (place.StartsWith(AuditOf, StringComparison.Ordinal) && place.Length > AuditOf.Length ? "audit" : null);
 
-    public static bool Exists(string place) => Rail.Contains(place) || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
+    public static bool Exists(string place) => Doors.Contains(place) || DomainOf(place) is not null || new[] { SessionPrefix, RepositoryPrefix }.Any(p => place.StartsWith(p, StringComparison.Ordinal) && place.Length > p.Length);
 
     static DateTimeOffset At(Row row) => HomePlace.At(row);
 

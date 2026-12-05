@@ -6,9 +6,9 @@ import { railOn, railQuery, railTab, setRailTab, tabShown } from "./rail.ts";
 
 const tokens = readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
 const rem = (name: string): number => Number(new RegExp(`--size-${name}: ([\\d.]+)rem`).exec(tokens)?.[1]);
-const wanted = (side: boolean): string => `(min-width: ${rem("activity") + (side ? rem("side") : 0) + rem("column") + rem("inspector")}rem)`;
+const wanted = (side: boolean): string => `(min-width: ${(side ? rem("side") : 0) + rem("column") + rem("inspector")}rem)`;
 
-test("the rail stands beside the pane where the activity bar, the side panel if shown, the reading column and the rail fit, and the stylesheet says the same widths", () => {
+test("the rail stands beside the pane where the side panel if shown, the reading column and the rail fit, and the stylesheet says the same widths", () => {
   assert.equal(railQuery(true), wanted(true));
   assert.equal(railQuery(false), wanted(false));
   const css = readFileSync(new URL("../templates/shell.css", import.meta.url), "utf8");

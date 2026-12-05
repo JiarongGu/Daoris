@@ -2,10 +2,10 @@
    the strip while both fit beside it and gives way when they do not. No padding on the strip itself: it would put the middle off centre. One line, always: a
    Chinese label may break between any two characters. */
 .title-strip { position: relative; display: flex; align-items: center; height: var(--size-strip); border-bottom: 1px solid var(--line-subtle); background: var(--page); color: var(--ink-soft); white-space: nowrap; user-select: none; }
-.title-strip-start, .title-strip-end { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--space-1); }
+.title-strip-start, .title-strip-end { flex: 1 1 0; min-width: min-content; height: 100%; display: flex; align-items: center; gap: var(--space-1); }
 .title-strip-start { padding-left: var(--space-3); }
 .title-strip-end { justify-content: flex-end; }
-.title-strip-centre { flex: 0 1 var(--size-command); min-width: var(--size-control); height: 100%; display: flex; align-items: center; padding: 0 var(--space-2); }
+.title-strip-centre { flex: 0 1 var(--size-command); min-width: var(--size-control); container-type: inline-size; height: 100%; display: flex; align-items: center; padding: 0 var(--space-2); }
 .title-strip-centre .button.search { min-height: var(--size-control-sm); border-color: var(--line); }
 .title-strip-centre .button.search .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); }
 .title-strip-mark { display: flex; align-items: center; padding-right: var(--space-2); color: var(--ink); }
@@ -16,6 +16,7 @@
 .title-strip-room { display: flex; height: 100%; flex: none; margin-left: var(--space-2); }
 .title-strip-room > * { width: var(--size-caption); height: 100%; }
 .title-strip-waits .count { display: none; }
-/* Narrow: the waits' words leave for their count, and under 45rem the command centre is its glyph alone. */
+/* Narrow: the waits' words leave for their count, which keeps a slot of its own (the two outer groups never shrink below their contents), and the command centre is its glyph alone
+   wherever the room left to it is under 24rem, so the count never stands over the key it prints. */
 @media not all and (min-width: 64rem) { .title-strip-waits .title-strip-words { display: none; } .title-strip-waits .count { display: inline-flex; } .title-strip-waits[data-quiet] { display: none; } }
-@media not all and (min-width: 45rem) { .title-strip-centre { flex: none; } .title-strip-centre .button.search { width: var(--size-control-sm); padding: 0; justify-content: center; } .title-strip-centre .button.search .text, .title-strip-centre .kbd { display: none; } }
+@container (max-width: 24rem) { .button.search { width: var(--size-control-sm); padding: 0; justify-content: center; } .button.search .text, .kbd { display: none; } }

@@ -1,5 +1,7 @@
 {
   "views.place.home": { "en": "Home", "zh": "首页" },
+  "views.nav.new": { "en": "New session", "zh": "新会话" },
+  "views.nav.you": { "en": "You", "zh": "你" },
   "views.home.waiting": { "en": "Needs you", "zh": "等你处理" },
   "views.home.moving": { "en": "Running", "zh": "运行中" },
   "views.home.finished": { "en": "Finished since you left", "zh": "你离开后已完成" },

@@ -22,7 +22,6 @@
   "nav.side": "侧边栏",
   "status.label": "状态",
   "side.label": "会话",
-  "side.new": "新会话",
   "home.connecting": "正在连接 Daoris",
   "page.refused": "已拒绝：{words}",
   "page.unreachable": "窗口无法连接到 Daoris",

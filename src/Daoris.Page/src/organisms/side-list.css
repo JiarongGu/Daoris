@@ -1,7 +1,12 @@
 .side-list { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--page); border-right: 1px solid var(--line); }
-.side-head { display: flex; align-items: center; justify-content: flex-end; padding: var(--space-2) var(--space-3) 0 var(--space-4); }
-.side-new { display: grid; place-items: center; width: var(--size-control); height: var(--size-control); border-radius: var(--radius-control); color: var(--ink-soft); }
-.side-new:hover { background: var(--hover); color: var(--ink); }
+.side-head { display: flex; flex-direction: column; gap: var(--space-0); padding: var(--space-2) var(--space-2) var(--space-2); }
+.side-door { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-control); padding: 0 var(--space-2); border-radius: var(--radius-control); color: var(--ink-soft); text-decoration: none; }
+.side-door:hover { background: var(--hover); color: var(--ink); }
+.side-door[aria-current="page"] { background: var(--raised); color: var(--ink); }
+.side-door .icon { width: var(--size-glyph); height: var(--size-glyph); flex: none; }
+.side-door .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The foot: the you row opens Settings; its words take the width, so a trailing slot (the usage ring, with the accounts) fits after them. */
+.side-foot { padding: var(--space-2); border-top: 1px solid var(--line-subtle); }
 .side-search { padding: 0 var(--space-3) var(--space-2); }
 .side-groups { flex: 1; overflow-y: auto; padding: var(--space-1) var(--space-2) var(--space-4); }
 .side-group { display: flex; flex-direction: column; gap: var(--space-0); margin-top: var(--space-4); }

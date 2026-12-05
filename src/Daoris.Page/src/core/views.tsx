@@ -71,11 +71,11 @@ export function useKind(ids: string[], kind: string): Row | undefined {
 
 export type Press = (row: string, verb: string, version: number, payload?: Record<string, string>) => Promise<PressReply>;
 
-/// The places the core's shell lists, in its order (what each activity row opens): the keys that go to a place follow it.
+/// The places the sidebar's doors open, in the core's order, each once: the keys that go to a place follow it.
 export function useActivities(): string[] {
   const store = useStore();
-  const shell = useRow("place/shell");
-  return useMemo(() => (shell?.children ?? []).flatMap((id) => store.row(id)?.opens ?? []), [shell, store]);
+  const nav = useRow("shell/nav");
+  return useMemo(() => [...new Set((nav?.children ?? []).flatMap((id) => store.row(id)?.opens ?? []))], [nav, store]);
 }
 
 /// What the palette shows for the words typed: the command rows in the order the core ranked them, and where it found none the words the core says so in.

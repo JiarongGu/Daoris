@@ -14,9 +14,9 @@ export const railOn = (kept: string | null, roomWithSide: boolean): boolean => k
 
 const shown = (): boolean => railOn(localStorage.getItem(key), matchMedia(railQuery(true)).matches);
 
-/// The width from which the rail stands beside the pane: the activity bar, the side panel where it is on show, the reading column and the rail, in the tokens' rem
-/// (3 + 18.75 + 46 + 25, and without the side panel 3 + 46 + 25). `shell.css` says the same two widths; a test holds them to the tokens.
-export const railQuery = (side: boolean): string => `(min-width: ${side ? 92.75 : 74}rem)`;
+/// The width from which the rail stands beside the pane: the side panel where it is on show, the reading column and the rail, in the tokens' rem
+/// (18.75 + 46 + 25, and without the side panel 46 + 25). `shell.css` says the same two widths; a test holds them to the tokens.
+export const railQuery = (side: boolean): string => `(min-width: ${side ? 89.75 : 71}rem)`;
 
 const beside = (): boolean => matchMedia(railQuery(sideShown())).matches;
 

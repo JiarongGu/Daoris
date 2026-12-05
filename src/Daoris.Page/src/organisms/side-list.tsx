@@ -6,7 +6,8 @@ import { addressOf, go } from "../core/router.ts";
 import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button, Link } from "../atoms/button.tsx";
-import { Icon } from "../atoms/icon.tsx";
+import { Count } from "../atoms/chip.tsx";
+import { Icon, type Glyph } from "../atoms/icon.tsx";
 import { Kbd } from "../atoms/kbd.tsx";
 import { Text } from "../atoms/text.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
@@ -49,20 +50,42 @@ function startAsk(event: { preventDefault(): void }): void {
   requestAnimationFrame(() => focusBox(30));
 }
 
-/// The side panel: the press that starts a new ask, then what the place's side holds as the core sends it (Home's conversations by where each
-/// stands, the Studio's sections as links); the page decides nothing about what is empty.
+/// Which glyph draws each door the core names (a drawing, not a judgement).
+const glyphs: Record<string, Glyph> = { "nav/new": "plus", "nav/home": "home", "nav/studio": "studio", "nav/you": "you" };
+
+/// One door of the sidebar as the core says it: its glyph and words, and on Home the one count of what waits on the owner. New session goes Home and puts the cursor in the composer; the
+/// door of the place the window is in (by the place's own row) is marked current.
+function Door({ id, place, at }: { id: string; place: string; at: string }) {
+  const row = useRow(id);
+  const here = useRow(`place/${place}`);
+  if (row?.class !== at || !row.opens) return null;
+  const count = row.detail ? show(row.detail) : undefined;
+  return (
+    <Link href={addressOf(row.opens)} className="side-door" current={id !== "nav/new" && here?.subject === row.opens} onClick={id === "nav/new" ? startAsk : undefined}>
+      <Icon name={glyphs[id] ?? "home"} /><Text>{show(row.title)}</Text>{count ? <Count tone="you">{count}</Count> : null}
+    </Link>
+  );
+}
+
+/// The doors the core lists in its shell that stand at the head or at the foot (each row's class says which).
+function Doors({ at, place }: { at: string; place: string }) {
+  const nav = useRow("shell/nav");
+  return <>{(nav?.children ?? []).map((id) => <Door key={id} id={id} place={place} at={at} />)}</>;
+}
+
+/// The side panel: the head (the doors the core lists, then the search), what the place's side holds as the core sends it (Home's conversations by where each
+/// stands, the Studio's sections as links; the page decides nothing about what is empty), and the foot, the you row that opens Settings.
 export function SideList({ region, place }: { region: string; place: string }) {
   const side = useRow(region);
   const table = useBindings();
   return (
     <Box as="aside" className="side-list" label={ui("side.label")}>
-      <Box className="side-head">
-        <Link href={addressOf("home")} className="side-new" label={ui("side.new")} onClick={startAsk}><Icon name="plus" /></Link>
-      </Box>
+      <Box as="nav" className="side-head" label={ui("nav.label")}><Doors at="head" place={place} /></Box>
       <Box className="side-search"><Button variant="search" onClick={() => open({ kind: "palette", side: true })}><Icon name="search" /><Text>{ui("side.search")}</Text><Kbd>{comboOf(table, "palette") ?? ""}</Kbd></Button></Box>
       <Box className="side-groups">
         {(side?.children ?? []).map((id) => <Group key={id} id={id} place={place} />)}
       </Box>
+      <Box className="side-foot"><Doors at="foot" place={place} /></Box>
     </Box>
   );
 }

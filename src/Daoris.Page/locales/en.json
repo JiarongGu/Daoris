@@ -22,7 +22,6 @@
   "nav.side": "Sidebar",
   "status.label": "Status",
   "side.label": "Sessions",
-  "side.new": "New session",
   "home.connecting": "Connecting to Daoris",
   "page.refused": "Refused: {words}",
   "page.unreachable": "the window could not reach Daoris",

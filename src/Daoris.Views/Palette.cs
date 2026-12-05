@@ -42,7 +42,7 @@ public static class Palette
             all.Add(new(new Row(id, "command", 1, title, detail, state, null, null, null, acts, new Evidence("measured", now, null), [], Shape.Command, subject, opens), searched));
 
         if (!side)
-            foreach (var name in Places.Rail) Add($"command/place/{name}", Text.Of($"views.place.{name}"), null, RowState.Idle, [], name, $"{Say(Text.Of($"views.place.{name}"))} {name}");
+            foreach (var name in Places.Doors) Add($"command/place/{name}", Text.Of($"views.place.{name}"), null, RowState.Idle, [], name, $"{Say(Text.Of($"views.place.{name}"))} {name}");
         // A thread opens Home at itself (its `Subject`, which the window brings into view, opened); a line or a card that stands alone opens its session.
         foreach (var entry in chosen.Waiting.Concat(chosen.Moving).Concat(chosen.Finished).Concat(chosen.Earlier))
             if (entry.Kind == "thread") Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], "home", words.Search(entry, lang), entry.Id);
