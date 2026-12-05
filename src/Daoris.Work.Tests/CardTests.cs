@@ -38,6 +38,15 @@ public class CardTests
     }
 
     [Fact]
+    public void Only_the_plain_wait_on_root_is_marked_denied_at_its_deadline_not_a_machine_wait_nor_a_vacancy_nor_a_holders_turn()
+    {
+        Row Of(string held, DateTimeOffset? vacant = null, Func<string, (string, Words, DateTimeOffset)?>? machine = null) =>
+            WorkRows.QuestionRows([new QuestionState("q1", "q1", Asked(), held, null, [], null, 1, T, null, vacant)], id => new Words("actor." + id), _ => true, _ => true, machine: machine).Single(r => r.Kind == "question");
+        Assert.Equal("denied,denied,,,", string.Join(",", new[] { Of("root").Class, Of("exit").Class, Of("vacant", T.AddHours(1)).Class, Of("role").Class,
+            Of("role", machine: _ => ("m", new Words("w"), T.AddMinutes(3))).Class }));
+    }
+
+    [Fact]
     public void A_judgement_keeps_yes_and_no_and_a_grant_or_a_configure_keeps_once_and_no_each_with_no_menu_and_no_rule_field()
     {
         var land = Card(Asked(IReviews.Land));
