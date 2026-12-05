@@ -33,6 +33,7 @@ switch (args.FirstOrDefault() ?? "acp")
         Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
     case "app-server":
+        string? late = null;   // an account read held back until the rate-limit read is answered, while `account-read-late` exists
         for (string? line; (line = Console.In.ReadLine()) is not null;)
             if (JsonNode.Parse(line) is JsonObject { } call && call["id"] is { } id && call["method"]?.GetValue<string>() is { } method)
             {
@@ -40,11 +41,14 @@ switch (args.FirstOrDefault() ?? "acp")
                 var body = method switch
                 {
                     "account/read" => File.Exists(said) ? JsonNode.Parse(Shared.Read(said))!.AsObject() : new JsonObject { ["result"] = new JsonObject { ["account"] = new JsonObject { ["type"] = "chatgpt", ["email"] = "someone@example.invalid", ["planType"] = "plus" }, ["requiresOpenaiAuth"] = false } },
+                    "account/rateLimits/read" when File.Exists(Path.Combine(home, "rate-limits-fails")) => new JsonObject { ["error"] = new JsonObject { ["code"] = -32603, ["message"] = "rate limits failed" } },
                     "account/rateLimits/read" => new JsonObject { ["result"] = new JsonObject { ["rateLimits"] = new JsonObject { ["planType"] = "plus", ["primary"] = new JsonObject { ["usedPercent"] = 20, ["windowDurationMins"] = 300, ["resetsAt"] = 1796130000 } } } },
                     _ => new JsonObject { ["result"] = new JsonObject() },
                 };
                 body["id"] = id.DeepClone();
+                if (method == "account/read" && File.Exists(Path.Combine(home, "account-read-late"))) { late = body.ToJsonString(); continue; }
                 Console.WriteLine(body.ToJsonString());
+                if (late is not null && method == "account/rateLimits/read") { Console.WriteLine(late); late = null; }
             }
         return 0;
     case "login":
