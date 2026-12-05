@@ -30,6 +30,7 @@ public class LedgerTests
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var asks = work.Rows.Single(r => r.Kind == "ask").Watch(bound.Token).GetAsyncEnumerator(bound.Token);
         Assert.True(await asks.MoveNextAsync());
+        Assert.True(await asks.MoveNextAsync() && asks.Current is Settled);   // the snapshot is whole
         clock.Now += TimeSpan.FromHours(1);
         await work.AskAsync(new Question("t", "m", "reader", false, "else?", "", "", "", "", clock.Now.AddHours(1), "elsewhere"), Ct);
         var next = await work.SayAsync("a second thing", work.Actors.Root, Ct);

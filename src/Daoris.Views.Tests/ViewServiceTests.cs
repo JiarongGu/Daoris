@@ -53,9 +53,41 @@ public class ViewServiceTests
         {
             if (Interlocked.Increment(ref tries) == 1) throw new IOException("accounts.json is locked");
             yield return new Upserted(row);
+            yield return new Settled();
             await Task.Delay(Timeout.Infinite, ct);
         }
         public Task<Answer> PressAsync(Press press, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    /// <summary>A source that fails its first build a given number of times, then stands with no rows.</summary>
+    sealed class Failing(int times) : IRowSource
+    {
+        int tries;
+        public string Kind => "accounts";
+        public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            if (Interlocked.Increment(ref tries) <= times) throw new IOException("accounts.json is locked");
+            yield return new Settled();
+            await Task.Delay(Timeout.Infinite, ct);
+        }
+        public Task<Answer> PressAsync(Press press, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_source_that_keeps_failing_waits_longer_each_time_and_one_that_stands_with_no_rows_clears_its_failed_row()
+    {
+        var pauses = new List<int>();
+        using var service = new ViewService(new FakePermits(), [new Failing(3)], Scratch(), new Clock(Noon), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]),
+            (failures, _) => { lock (pauses) pauses.Add(failures); return Task.CompletedTask; });
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var next = service.Changed();
+            var rows = service.Compose("home", DateTimeOffset.MinValue, 50);
+            if (rows["shell/failed"].Children.Count == 0 && pauses.Count == 3) break;   // up: its snapshot is whole, with no rows to say so
+            await next.WaitAsync(deadline.Token);
+        }
+        Assert.Equal([1, 2, 3], pauses);   // the count is reset only by a snapshot that stands, never by a timer
     }
 
     [Fact]

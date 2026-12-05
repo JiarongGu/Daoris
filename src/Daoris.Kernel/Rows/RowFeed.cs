@@ -31,6 +31,7 @@ public sealed class RowFeed(long start, Func<IReadOnlyList<Row>>? build = null)
         try
         {
             foreach (var row in snapshot) yield return new Upserted(row);
+            yield return new Settled();
             await foreach (var change in channel.Reader.ReadAllAsync(ct)) yield return change;
         }
         finally { lock (Gate) watchers.Remove(channel); }

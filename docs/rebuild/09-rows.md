@@ -27,6 +27,7 @@ public sealed record Row(
 public abstract record RowChange;
 public sealed record Upserted(Row Row) : RowChange;
 public sealed record Removed(string Id, long Version) : RowChange;   // above every version the row had
+public sealed record Settled : RowChange;   // once, after the snapshot: the source stands, with rows or none
 
 public sealed record Press(string RowId, string Verb, JsonElement? Payload, long? Version = null, Actor? By = null);   // Version: the one the presser saw; By: the actor of the channel it came through, which Views sets from the seat (the page never names it)
 public sealed record Answer(Row? Row, Words? Refusal);   // exactly one, enforced at construction
@@ -34,7 +35,7 @@ public sealed record Answer(Row? Row, Words? Refusal);   // exactly one, enforce
 public interface IRowSource
 {
     string Kind { get; }
-    IAsyncEnumerable<RowChange> Watch(CancellationToken ct);   // a snapshot as Upserted rows, then changes
+    IAsyncEnumerable<RowChange> Watch(CancellationToken ct);   // a snapshot as Upserted rows, then Settled, then changes
     Task<Answer> PressAsync(Press press, CancellationToken ct);
 }
 ```

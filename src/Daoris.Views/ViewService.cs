@@ -49,9 +49,8 @@ public sealed class ViewService : IDisposable
     /// <summary>How long to wait before a failed source is watched again: two seconds, doubled each time, to a minute.</summary>
     internal static Task Retry(int failures, CancellationToken ct) => Task.Delay(TimeSpan.FromSeconds(Math.Min(60, 2 << Math.Min(failures - 1, 5))), ct);
 
-    /// <summary>The window of a source's first build: one that has not failed by then is taken to be up, though it has no row to say so.</summary>
-    static readonly TimeSpan Grace = TimeSpan.FromSeconds(1);
-
+    /// <summary>Watches one source: its rows as they change, and while its first build keeps failing, a `failed/&lt;kind&gt;` row and a retry after a
+    /// growing pause. A source is up once its snapshot is whole (`Settled`), with rows or none.</summary>
     async Task WatchAsync(IRowSource source)
     {
         var failures = 0;
@@ -60,14 +59,10 @@ public sealed class ViewService : IDisposable
             try
             {
                 await using var changes = source.Watch(life.Token).GetAsyncEnumerator(life.Token);
-                var more = changes.MoveNextAsync().AsTask();
-                if (await Task.WhenAny(more, Task.Delay(Grace, life.Token)) == more) await more;   // its first build failing throws here
-                Recovered(source);
-                failures = 0;
-                while (await more)
+                while (await changes.MoveNextAsync())   // its first build failing throws at the first move
                 {
-                    Take(source, changes.Current);
-                    more = changes.MoveNextAsync().AsTask();
+                    if (changes.Current is Settled) { Recovered(source); failures = 0; }   // the source stands: no guess at how long a first build may take
+                    else Take(source, changes.Current);
                 }
                 return;
             }

@@ -285,7 +285,7 @@ public class PluginsTests
 
         Assert.Equal(Outcome.Pass, (await landing.WaitAsync(Rig.Bound)).Outcome);
         await reading.WaitAsync(Rig.Bound);
-        Assert.True(await rows.MoveNextAsync());
+        do Assert.True(await rows.MoveNextAsync()); while (rows.Current is Settled);
         var working = ((Upserted)rows.Current).Row;
         Assert.Equal((RowState.Working, (DateTimeOffset?)rig.Clock.Now), (working.State, working.Since));   // its first change since the start, saying since when it runs
     }
@@ -359,6 +359,7 @@ public class PluginsTests
         Assert.Null(served.Take("stub", "status", Said("done"), rig.Root, rig.Clock.Now.AddMinutes(2)));
 
         Assert.True(await watching);
+        while (watched.Current is Settled) Assert.True(await watched.MoveNextAsync());   // past the empty snapshot's end
         var first = ((Upserted)watched.Current).Row;
         Assert.Equal("plugin-entry/stub/status", (await Next()).Id);
         var changed = await Next();   // the next change is the third answer's: the second sent nothing
@@ -453,7 +454,7 @@ public class PluginsTests
         await rig.Clock.UntilWaiting(rig.Clock.Now + TimeSpan.FromMinutes(5), Rig.Bound);   // resting, nothing open
         rig.Clock.Now += TimeSpan.FromMinutes(5);
 
-        Assert.True(await rows.MoveNextAsync());
+        do Assert.True(await rows.MoveNextAsync()); while (rows.Current is Settled);
         Assert.Equal(RowState.Idle, ((Upserted)rows.Current).Row.State);
         Assert.Equal(Outcome.TimedOut, rig.Bus.Request(request)!.End!.Outcome);
         Assert.Empty(rig.Held.LivePrograms());
@@ -468,7 +469,7 @@ public class PluginsTests
         Assert.True(await rows.MoveNextAsync());
         var first = await rig.Land();   // it rests, its idle end set five minutes on, and exits
         do Assert.True(await rows.MoveNextAsync());
-        while (((Upserted)rows.Current).Row.State != RowState.Idle);
+        while (rows.Current is not Upserted { Row.State: RowState.Idle });
 
         rig.Clock.Now += TimeSpan.FromMinutes(4);
         var second = await rig.Land();
@@ -604,13 +605,13 @@ sealed class Rig : IAsyncDisposable
         throw new InvalidOperationException($"no row for {id}");
     }
 
-    /// <summary>The rows a source holds now: its watch's snapshot, read until the watch would wait for a change.</summary>
+    /// <summary>The rows a source holds now: its watch's snapshot, read to its end (`Settled`).</summary>
     public List<Row> Snapshot(IRowSource source)
     {
         using var stop = new CancellationTokenSource();
         var rows = new List<Row>();
         var watched = source.Watch(stop.Token).GetAsyncEnumerator();
-        for (var next = watched.MoveNextAsync(); next.IsCompleted && next.Result; next = watched.MoveNextAsync()) rows.Add(((Upserted)watched.Current).Row);
+        for (var next = watched.MoveNextAsync(); next.IsCompleted && next.Result && watched.Current is Upserted u; next = watched.MoveNextAsync()) rows.Add(u.Row);
         stop.Cancel();
         return rows;
     }

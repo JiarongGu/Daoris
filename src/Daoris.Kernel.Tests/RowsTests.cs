@@ -51,6 +51,7 @@ public class RowsTests
 
         var snapshot = new[] { await Next(), await Next() }.Cast<Upserted>().ToDictionary(u => u.Row.Id, u => u.Row.Version);   // a first sight starts at the start given
         Assert.Equal(new Dictionary<string, long> { ["a"] = 100, ["b"] = 100 }, snapshot);
+        Assert.IsType<Settled>(await Next());   // the snapshot is whole
 
         built = [Titled("a", "second"), Titled("b", "kept")];
         feed.Refresh();

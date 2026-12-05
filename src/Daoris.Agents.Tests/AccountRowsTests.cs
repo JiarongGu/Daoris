@@ -604,7 +604,7 @@ public class AccountRowsTests : IDisposable
     {
         var id = Ready("a");
         await using var watch = rows.Watch(Guard()).GetAsyncEnumerator();
-        async Task<RowChange> Next() { Assert.True(await watch.MoveNextAsync()); return watch.Current; }
+        async Task<RowChange> Next() { do Assert.True(await watch.MoveNextAsync()); while (watch.Current is Settled); return watch.Current; }   // past the snapshot's end
         var first = ((Upserted)await Next()).Row;
 
         rows.Refresh();   // nothing changed: nothing is sent
@@ -632,6 +632,7 @@ public class AccountRowsTests : IDisposable
         var timed = new AccountRows(accounts, agents, clock) { Ticks = ct => ticks.Reader.ReadAllAsync(ct), Log = e => faults.Writer.TryWrite(e) };
         await using var watch = timed.Watch(Guard()).GetAsyncEnumerator();
         await watch.MoveNextAsync();
+        Assert.True(await watch.MoveNextAsync() && watch.Current is Settled);   // the snapshot is whole
 
         var broken = store.Read<JsonObject>("accounts")!;
         broken["accounts"]!.AsArray().Add(new JsonObject { ["id"] = "bad", ["agent"] = "claude-code", ["number"] = 9, ["on"] = true, ["signedIn"] = true });
