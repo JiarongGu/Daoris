@@ -29,8 +29,8 @@ public sealed class PolicyTests : IDisposable
     public void The_starting_rules_reproduce_the_outcomes_an_act_passes_a_session_goes_to_the_supervisor_a_landing_of_the_declaration_to_root_and_an_act_nobody_names_to_root()
     {
         var work = s.Policy();
-        Assert.Equal([Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Allow, Effect.Allow, Effect.Allow],
-            [Act(work, "land", Place, null, ".claude/settings.json").Effect, Act(work, "land", Place, null, "x.cs", ".codex/config.toml").Effect, Act(work, "land", Place, null, ".mcp.json").Effect,
+        Assert.Equal([Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Allow, Effect.Allow, Effect.Allow],
+            [Act(work, "land", Place, null, "sub/.claude/settings.json").Effect, Act(work, "land", Place, null, ".claude/settings.json").Effect, Act(work, "land", Place, null, "x.cs", ".codex/config.toml").Effect, Act(work, "land", Place, null, ".mcp.json").Effect,
              Act(work, "land", Place, null, "daoris.json").Effect, Act(work, "land", Place, null, "a.cs", "daoris.lock").Effect, Act(work, "land", Place, null, "a.cs").Effect, Act(work, "land", Place, null, "x/daoris.json").Effect, Act(work, "land").Effect]);
         var session = Act(work, "ask.part", Place, "builder");   // the seed names the role it was written for; any other role falls to the `*` allow
         Assert.Equal((Effect.Ask, "supervisor"), (session.Effect, session.Resolver));
