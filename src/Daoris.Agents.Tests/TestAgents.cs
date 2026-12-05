@@ -18,7 +18,7 @@ static class TestAgents
     /// <summary>A toolchain whose record names the program as each of the kinds: how the tests point a kind at a program.</summary>
     public static Toolchain Pointing(string home, string program, params string[] kinds)
     {
-        new Daoris.Kernel.FileStore(home).Write("toolchain", kinds.ToDictionary(kind => kind, kind => new ToolEntry("stub", "stub", program)));
+        new Daoris.Kernel.FileStore(home).Write("toolchain", kinds.ToDictionary(kind => kind, kind => new ToolEntry("stub", "stub", program, program)));
         return new Toolchain(home);
     }
 

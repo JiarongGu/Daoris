@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 
 // A stand-in agent for tests. `acp` (the default, as an account of Claude launched in its place has no argument) speaks the agent side of the Agent Client Protocol; `usage` answers the way an
-// agent's usage read does; `app-server` answers Codex's (initialize, `account/read` with the body `account-read.json` holds, else someone signed in, and the rate-limit read on a plus plan); `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
+// agent's usage read does; `app-server` answers Codex's (initialize, `account/read` with the body `account-read.json` holds, else someone signed in, and the rate-limit read on a plus plan), or plays a script of the server's side where `app-server-script.jsonl` is in the home (`Script`); `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
 // conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
 // records the method it was given in `authenticated`, and waits first while `login-hold` exists; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
@@ -18,7 +18,7 @@ using System.Text.Json.Nodes;
 AppDomain.CurrentDomain.UnhandledException += (_, e) => { Console.Error.WriteLine($"stub crashed: {(e.ExceptionObject as Exception)?.Message} ({e.ExceptionObject.GetType().Name})"); Environment.Exit(70); };
 Console.OutputEncoding = new UTF8Encoding(false);
 Console.InputEncoding = new UTF8Encoding(false);
-var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Directory.GetCurrentDirectory();
+var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetEnvironmentVariable("CODEX_HOME") ?? Directory.GetCurrentDirectory();
 Directory.CreateDirectory(Path.Combine(home, "conversations"));
 
 if (args.FirstOrDefault() is null or "acp" or "usage") Credentials.Refresh(home);
@@ -33,6 +33,7 @@ switch (args.FirstOrDefault() ?? "acp")
         Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
     case "app-server":
+        if (Script.Claim(home) is { } script) return Script.Play(home, script);
         string? late = null;   // an account read held back until the rate-limit read is answered, while `account-read-late` exists
         for (string? line; (line = Console.In.ReadLine()) is not null;)
             if (JsonNode.Parse(line) is JsonObject { } call && call["id"] is { } id && call["method"]?.GetValue<string>() is { } method)
@@ -74,6 +75,35 @@ switch (args.FirstOrDefault() ?? "acp")
     default:
         Console.Error.WriteLine("usage: stub acp|usage|idle");
         return 2;
+}
+
+// Test-only: the server's side of one `codex app-server` conversation, played from `app-server-script.jsonl` in the home (the shape of Recordings/codex-app-server-*.jsonl: a `{dir, msg}` per line).
+// The first app-server process to start takes the file (so the usage read that follows a turn answers as before); an `in` frame is sent as it is (a `stderr` one to the error stream), and an `out` frame
+// waits for the client's next line, which is kept in `app-server-received.jsonl`. When the script ends the process keeps reading, and keeping, until its input does.
+static class Script
+{
+    public static string[]? Claim(string home)
+    {
+        var file = Path.Combine(home, "app-server-script.jsonl");
+        try { File.Move(file, file + ".played"); }
+        catch (IOException) { return null; }   // none, or another process took it
+        return File.ReadAllLines(file + ".played");
+    }
+
+    public static int Play(string home, string[] frames)
+    {
+        var received = Path.Combine(home, "app-server-received.jsonl");
+        foreach (var frame in frames.Select(f => JsonNode.Parse(f)!))
+            if (frame["dir"]!.GetValue<string>() != "in")
+            {
+                if (Console.In.ReadLine() is not { } line) return 0;
+                Shared.Append(received, line + "\n");
+            }
+            else if (frame["msg"]!["stderr"] is { } words) Console.Error.Write(words.GetValue<string>());
+            else Console.WriteLine(frame["msg"]!.ToJsonString());
+        for (string? line; (line = Console.In.ReadLine()) is not null;) Shared.Append(received, line + "\n");
+        return 0;
+    }
 }
 
 // The agents of one account share its folder, so two running at once (a builder and the holder asked beside it) meet in its files, as a real agent's own files are

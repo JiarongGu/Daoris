@@ -1,0 +1,189 @@
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace Daoris.Agents.Tests;
+
+/// <summary>The Codex kind driven over `codex app-server` (docs/rebuild/02-agents.md, the Codex door). The stub plays a script of the server's side (`app-server-script.jsonl`
+/// in the account's home, one `{dir, msg}` per line as `Recordings/codex-app-server-0.172.0.jsonl` is written): an `in` frame is sent, an `out` frame waits for the client's
+/// next line, which the stub keeps in `app-server-received.jsonl`. Each test builds its script from the recorded frames or from the schema's shapes.</summary>
+[Trait("Category", "Process")]
+public class CodexDoorTests : IDisposable
+{
+    const string Thread = "01a24768-1360-7411-9b60-0b41304d1b4d", Turn = "01a24768-1aed-7fa0-8c97-836805ca77fa";
+
+    static readonly JsonObject[] Recorded = [.. File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Recordings", "codex-app-server-0.172.0.jsonl")).Select(l => JsonNode.Parse(l)!.AsObject())];
+
+    // The recording up to the first turn's answer: initialize, initialized, thread/start, turn/start, then the turn begun; and the turn's end.
+    static readonly JsonObject[] Opening = [.. Recorded[..7], Recorded[11], Recorded[13]];
+    static readonly JsonObject Completed = Recorded[64];
+
+    readonly Harness h = new();
+
+    public void Dispose() => h.Dispose();
+
+    static JsonObject In(string json) => new() { ["dir"] = "in", ["msg"] = JsonNode.Parse(json) };
+
+    static JsonObject Out() => new() { ["dir"] = "out", ["msg"] = new JsonObject() };
+
+    static string Failed(string error) =>
+        Ended("failed", $$$""","error":{"message":"it failed","codexErrorInfo":{{{error}}}}""");
+
+    static string Ended(string status, string more = "") =>
+        $$"""{"method":"turn/completed","params":{"threadId":"{{Thread}}","turn":{"id":"{{Turn}}","items":[],"status":"{{status}}"{{more}}""" + "}}}";
+
+    static string Ids(string extra) => $$"""{"threadId":"{{Thread}}","turnId":"{{Turn}}",{{extra}}}""";
+
+    async Task<(Run Run, FactReader Facts)> Play(IEnumerable<JsonObject> script, Func<StartRequest, StartRequest>? with = null, string? resume = null)
+    {
+        var account = await h.SignedIn(AgentId.CodexAcp, "a");
+        File.WriteAllLines(Path.Combine(h.Home("a"), "app-server-script.jsonl"), Script([.. script]));
+        var request = h.Request("go", AgentId.CodexAcp, account, resume: resume) with { Mode = RunMode.Ask };
+        return await h.Start(with?.Invoke(request) ?? request);
+    }
+
+    static IEnumerable<string> Script(JsonObject[] frames) => frames.Select(f => f.ToJsonString());
+
+    List<JsonObject> Received() => [.. File.ReadAllLines(Path.Combine(h.Home("a"), "app-server-received.jsonl")).Select(l => JsonNode.Parse(l)!.AsObject())];
+
+    JsonNode? Answer(long id) => Received().Single(m => m["id"]?.GetValue<long>() == id && m["method"] is null)["result"];
+
+    async Task<List<RunFact>> Recorded_turn()
+    {
+        var (_, facts) = await Play(Recorded);
+        return await facts.ThroughTurn();
+    }
+
+    [Fact]
+    public async Task The_recorded_turn_says_its_text_ends_with_the_tier_that_ran_and_declines_what_the_gate_denied()
+    {
+        var (run, facts) = await Play(Recorded);
+        var turn = await facts.ThroughTurn();
+        Assert.Equal("I’ll create `hello.txt`.\nThe file wasn’t created because write permission was denied.", string.Concat(turn.OfType<Said>().Select(s => s.Text)));
+        Assert.Single(turn.OfType<MessageEnded>());   // cut by the command between the two messages
+        Assert.Equal("gpt-6.1-sol", turn.OfType<TierRan>().Single().Ran);
+        Assert.Equal(Thread, run.Conversation);
+        Assert.Equal("decline", Answer(0)!["decision"]!.GetValue<string>());   // the harness's judge denies
+    }
+
+    [Fact]
+    public async Task The_accounts_windows_are_read_from_the_typed_rate_limit_frames()
+    {
+        var used = (await Recorded_turn()).OfType<Used>().Last();
+        Assert.Equal([("five_hour", 0.0, DateTimeOffset.FromUnixTimeSeconds(1796512346)), ("seven_day", 0.16, DateTimeOffset.FromUnixTimeSeconds(1797010254))], used.Windows.Select(w => (w.Window, w.UsedShare, w.ResetsAt!.Value)));
+    }
+
+    [Fact]
+    public async Task The_context_and_the_turns_tokens_are_read_from_the_typed_token_usage_frames()
+    {
+        var turn = await Recorded_turn();
+        Assert.Equal(new ContextNow(turn.OfType<ContextNow>().Last().At, 18067, 475000), turn.OfType<ContextNow>().Last());   // the last model call's, of the window
+        Assert.Equal(new Tokens(35831 - 27648, 27648, 224), turn.OfType<TurnTokens>().Single().Turn);   // new input, read from the cache, output
+    }
+
+    public static TheoryData<RunMode, string, string, string, string, Asking> Modes => new()
+    {
+        { RunMode.Ask, "read-only", "on-request", "user", "read-only", Asking.Asks },
+        { RunMode.Read, "read-only", "never", "user", "read-only", Asking.ReadOnly },
+        { RunMode.Full, "danger-full-access", "never", "user", "agent-full-access", Asking.Full },
+        { RunMode.Own, "workspace-write", "on-request", "auto_review", "agent", Asking.Review },
+    };
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public async Task A_run_opens_its_thread_in_the_sandbox_and_with_the_approvals_its_mode_means(RunMode mode, string sandbox, string approvals, string reviewer, string id, Asking asking)
+    {
+        var (run, facts) = await Play([.. Opening, Completed], r => r with { Mode = mode });
+        await facts.ThroughTurn();
+        var start = Received().Single(m => m["method"]?.GetValue<string>() == "thread/start")["params"]!;
+        Assert.Equal((sandbox, approvals, reviewer, h.Dir.Path), (start["sandbox"]!.GetValue<string>(), start["approvalPolicy"]!.GetValue<string>(), start["approvalsReviewer"]!.GetValue<string>(), start["cwd"]!.GetValue<string>()));
+        Assert.Equal(new ModeRan(id, asking, false), run.Mode);
+    }
+
+    public static TheoryData<string, string, string, string, string, string> Asks => new()
+    {
+        { "item/commandExecution/requestApproval", Ids("\"itemId\":\"c1\",\"kind\":\"command\",\"reason\":\"why\",\"command\":\"ls\""), "Bash", """{"decision":"accept"}""", """{"decision":"decline"}""", "no" },
+        { "item/fileChange/requestApproval", Ids("\"itemId\":\"f1\",\"startedAtMs\":1,\"reason\":\"why\""), "Edit", """{"decision":"accept"}""", """{"decision":"decline"}""", "no" },
+        { "item/permissions/requestApproval", Ids("\"itemId\":\"p1\",\"cwd\":\"x\",\"startedAtMs\":1,\"permissions\":{\"network\":{\"enabled\":true}}"), "Permissions", """{"permissions":{"network":{"enabled":true}},"scope":"turn"}""", """{"permissions":{},"scope":"turn"}""", "no" },
+        { "execCommandApproval", """{"callId":"c2","conversationId":"t","command":["ls","-l"],"cwd":"x","parsedCmd":[]}""", "Bash", """{"decision":"approved"}""", """{"decision":{"denied":{"rejection":"no"}}}""", "no" },
+        { "applyPatchApproval", """{"callId":"c3","conversationId":"t","fileChanges":{"a.txt":{"type":"add","content":"x"}}}""", "Edit", """{"decision":"approved"}""", """{"decision":{"denied":{"rejection":"no"}}}""", "no" },
+    };
+
+    // Same judge, same names of acts as ACP's `session/request_permission`; the verdict maps to the schema's decision, and an allow is once, never for the session.
+    [Theory]
+    [MemberData(nameof(Asks))]
+    public async Task An_ask_reaches_the_gate_by_the_name_of_its_act_and_is_answered_as_the_gate_said(string method, string parameters, string tool, string allowed, string denied, string reason)
+    {
+        foreach (var allow in new[] { true, false })
+        {
+            using var each = new Harness();
+            var heard = new List<PermissionAsk>();
+            var account = await each.SignedIn(AgentId.CodexAcp, "a");
+            File.WriteAllLines(Path.Combine(each.Home("a"), "app-server-script.jsonl"), Script([.. Opening, In($$"""{"method":"{{method}}","id":7,"params":{{parameters}}}"""), Out(), Completed]));
+            var request = each.Request("go", AgentId.CodexAcp, account, ask: (a, _) => { heard.Add(a); return Task.FromResult(allow ? PermissionVerdict.AllowOnce : PermissionVerdict.Deny(reason)); }) with { Mode = RunMode.Ask };
+            await (await each.Start(request)).Facts.ThroughTurn();
+            var answer = File.ReadAllLines(Path.Combine(each.Home("a"), "app-server-received.jsonl")).Select(l => JsonNode.Parse(l)!.AsObject()).Single(m => m["id"]?.GetValue<long>() == 7)["result"];
+            Assert.Equal((tool, JsonNode.Parse(allow ? allowed : denied)!.ToJsonString()), (heard.Single().Tool, answer!.ToJsonString()));
+        }
+    }
+
+    [Fact]
+    public async Task A_served_tool_rides_the_connection_as_a_dynamic_tool_a_call_is_answered_by_its_handler_and_a_call_it_does_not_take_is_refused()
+    {
+        var calls = new List<string>();
+        var ask = new Tool("ask", "Ask a role a question.", ["role", "words"], (a, _) => { calls.Add(a["role"] + "/" + a["words"]); return Task.FromResult("YES " + a["words"]); });
+        var (_, facts) = await Play([.. Opening,
+            In($$"""{"method":"item/tool/call","id":9,"params":{{Ids("\"callId\":\"t1\",\"tool\":\"ask\",\"arguments\":{\"role\":\"reviewer\",\"words\":\"may I\"}")}}}"""), Out(),
+            In($$"""{"method":"item/tool/call","id":10,"params":{{Ids("\"callId\":\"t2\",\"tool\":\"ask\",\"arguments\":{\"role\":\"r\",\"words\":\"w\",\"line\":\"other\"}")}}}"""), Out(), Completed], r => r with { Tools = [ask] });
+        var turn = await facts.ThroughTurn();
+        Assert.Equal("""{"contentItems":[{"type":"inputText","text":"YES may I"}],"success":true}""", Answer(9)!.ToJsonString());
+        Assert.False(Answer(10)!["success"]!.GetValue<bool>());
+        Assert.Equal(["reviewer/may I"], calls);
+        var spec = Received().Single(m => m["method"]?.GetValue<string>() == "thread/start")["params"]!["dynamicTools"]!.AsArray().Single()!;
+        Assert.Equal(("function", "ask"), (spec["type"]!.GetValue<string>(), spec["name"]!.GetValue<string>()));
+        Assert.Equal([false, true], turn.OfType<ServerGiven>().Select(s => s.Connected));
+    }
+
+    [Fact]
+    public async Task A_limit_reached_ends_the_run_as_a_limit_with_the_reset_the_last_snapshot_gave()
+    {
+        var (_, facts) = await Play([.. Opening,
+            In("""{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1796512338},"secondary":{"usedPercent":16,"windowDurationMins":10080,"resetsAt":1797010254},"rateLimitReachedType":"rate_limit_reached"}}}"""),
+            In($$"""{"method":"error","params":{{Ids("\"willRetry\":false,\"error\":{\"message\":\"You've hit your usage limit.\",\"codexErrorInfo\":\"usageLimitExceeded\"}")}}}"""), In(Failed("\"usageLimitExceeded\""))]);
+        var end = await facts.ThroughEnd();
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1796512338), end.OfType<Limited>().Single().ResetsAt);
+        Assert.Equal(EndKind.Limit, end.OfType<Ended>().Single().Kind);
+    }
+
+    [Theory]
+    [InlineData("\"unauthorized\"", EndKind.Access)]
+    [InlineData("{\"httpConnectionFailed\":{\"httpStatusCode\":401}}", EndKind.Access)]
+    [InlineData("\"serverOverloaded\"", EndKind.Transient)]
+    [InlineData("\"modelNotFound\"", EndKind.Fatal)]
+    public async Task A_turn_that_fails_ends_the_run_as_the_kind_of_error_it_names(string error, EndKind kind)
+    {
+        var (_, facts) = await Play([.. Opening, In(Failed(error))]);
+        Assert.Equal(kind, (await facts.ThroughEnd()).OfType<Ended>().Single().Kind);
+    }
+
+    [Fact]
+    public async Task A_stop_interrupts_the_running_turn_and_ends_the_run_cancelled()
+    {
+        var (run, facts) = await Play([.. Opening, Recorded[26], Out(), In("""{"id":4,"result":{}}"""), In(Ended("interrupted"))]);
+        await facts.Until(f => f is Said);
+        await run.CancelAsync();
+        var interrupt = Received().Single(m => m["method"]?.GetValue<string>() == "turn/interrupt")["params"]!;
+        Assert.Equal((Thread, Turn), (interrupt["threadId"]!.GetValue<string>(), interrupt["turnId"]!.GetValue<string>()));
+        Assert.Equal(EndKind.Cancelled, (await facts.ThroughEnd()).OfType<Ended>().Single().Kind);
+    }
+
+    [Fact]
+    public async Task A_resumed_run_continues_its_thread_and_opens_none()
+    {
+        var (run, facts) = await Play([Recorded[0], Recorded[1], Recorded[2], Recorded[3], Recorded[5], Recorded[6], Recorded[11], Recorded[13], Completed], resume: Thread);
+        await facts.ThroughTurn();
+        var sent = Received().Select(m => m["method"]?.GetValue<string>()).ToList();
+        Assert.Equal(Thread, Received().Single(m => m["method"]?.GetValue<string>() == "thread/resume")["params"]!["threadId"]!.GetValue<string>());
+        Assert.DoesNotContain("thread/start", sent);
+        Assert.Equal(Thread, run.Conversation);
+    }
+}

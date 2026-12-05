@@ -10,7 +10,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Recordings\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Recordings\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />

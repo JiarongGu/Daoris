@@ -35,7 +35,7 @@ sealed class Harness : IDisposable
         var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
-            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-quiet", "stub-replay", "stub-codex"),
+            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-quiet", "stub-replay", "stub-codex", AgentId.CodexAcp.Value),
             Zone = TimeZoneInfo.Utc,
             EndpointOf = endpointOf ?? (_ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1")),
             ReadTimeout = readTimeout ?? Guard,
