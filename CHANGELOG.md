@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- The canon's rule 5 asks, before code is added, what already does a similar job: use it, or say why not in the change and let the reason place the new code (that piece grows, or the structure gains one level). Code is split by reasons to change, not by size, and working code is never cut to meet a size limit (`canon/rules.md`; every repository gets it with `daoris apply`).
+
 - Three window defects closed (`docs/rebuild/13-window.md`): the words sent from Home are brought into view as the session they opened (its row in the side list is marked and focused; before, the thread row they named was drawn nowhere); the palette never lists a link such as *A role decides these...* as a press, and lists a waiting session's acts once, on its line.
 
 - One toast, a status bar that says each fact once, and a palette that never offers an install (`docs/rebuild/13-window.md`): the window has one toast at the top right under the strip, which names the soonest wait, says how many more new waits stand and can be dismissed (a short outcome takes its place for four seconds), instead of a stack that covered the Say and Stop buttons; the status bar says *Working: n*, *Waiting for the machine: n* (only while something waits) and *Accounts: a of b ready* on the left and the open session's role, repository, account and the tier that ran on the right; and an act that installs, updates, removes or signs out is no palette row, with places and openings before acts.
