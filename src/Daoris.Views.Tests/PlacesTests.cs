@@ -154,14 +154,15 @@ public class PlacesTests
     }
 
     [Fact]
-    public void No_place_keeps_an_assistant_region_and_only_a_session_with_cards_has_a_rail()
+    public void No_place_keeps_an_assistant_region_and_every_place_but_Settings_and_a_set_up_has_a_panel()
     {
         var main = Of("line/m", "line", RowState.Idle, 0, subject: "m") with { Class = "main" };
         foreach (var place in new[] { "home", "settings", "settings/risk", "settings/repositories", "settings/plugins", "repository/orchard", "session/a", "session/m" })
             Assert.DoesNotContain(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
-        Assert.Equal("views.place.session", Places.Of("session/a", Rows(), Noon, Places.Tail).Regions.Single(r => r.Id == Places.Beside).Title);   // the cards tab is named by the place
-        foreach (var place in new[] { "home", "settings", "session/m" })
-            Assert.DoesNotContain(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == Places.Beside);   // her session has no cards: nothing beside it
+        foreach (var place in new[] { "home", "session/a", "session/m" })
+            Assert.Contains(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == Places.Beside);
+        foreach (var place in new[] { "settings", "settings/risk", "repository/orchard" })
+            Assert.DoesNotContain(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == Places.Beside);
     }
 
     [Fact]

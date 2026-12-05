@@ -210,17 +210,22 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task The_title_strip_says_where_root_is_and_offers_the_sidebars_toggle_on_every_place_and_the_rails_where_the_place_has_cards()
+    public async Task The_title_strip_says_where_root_is_and_offers_both_toggles_on_every_place_but_Settings_and_the_rails_dot_says_what_the_panes_hold()
     {
         var clock = new Clock(Noon);
-        using var service = await Started(clock, Line("line/a", RowState.Working, 1));
+        var part = new Row("part/a/1", "part", 1, Text.Written("p"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), [], Shape.Agent, "a");
+        using var service = await Started(clock, part, Line("line/a", RowState.Working, 1));
 
         var home = service.Compose("home", service.Since, 50);
         var session = service.Compose("session/a", service.Since, 50);
 
         Assert.Contains("shell/strip", home["place/shell"].Children);
-        Assert.Equal(["strip/waiting", "strip/side"], home["shell/strip"].Children);   // a place with no cards has no rail to toggle
+        Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], home["shell/strip"].Children);
+        Assert.Equal(["strip/waiting", "strip/side"], service.Compose("settings", service.Since, 50)["shell/strip"].Children);   // Settings has no panel to toggle
         Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], session["shell/strip"].Children);
+        Assert.Equal((RowState.Working, RowState.Idle), (session["strip/rail"].State, home["strip/rail"].State));   // the dot: the agents pane has a start at work
+        Assert.Equal(("pane", RowState.Working), (session["pane/agents"].Class, session["pane/agents"].State));
+        Assert.Equal(1L, session["pane/agents"].Figures!["count"]);   // the figure beside the tab is the core's
         Assert.DoesNotContain("strip/title", home.Keys);   // the title is the bar's alone: the command centre says what its key does
         Assert.Equal((RowState.Idle, "views.strip.nothing", null), (home["strip/waiting"].State, home["strip/waiting"].Title.Words!.Key, home["strip/waiting"].Detail));
     }

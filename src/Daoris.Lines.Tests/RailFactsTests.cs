@@ -45,6 +45,7 @@ public class RailFactsTests
         Assert.Equal(("lines.part.tool", "actor.agent", "lines.tier.untold", "r"), (during["part/q/1"].WaitsOn!.Words!.Key, during["part/q/1"].Detail!.Words!.Parts!["actor"].Key, during["part/q/1"].Detail!.Words!.Parts!["tier"].Key, during["line/q"].Detail!.Authored));   // a tier not reported is said so; a line is named by its repository, never its id
         Assert.Equal((25L, "lines.context.share", "1"), (during["context/q/1"].Figures!["share"], during["context/q/1"].Detail!.Words!.Key, during["context/q/1"].Title.Words!.Args!["part"]));   // named by its part
         Assert.Equal(["context/q/1/brief", "context/q/1/tools", "context/q/1/own"], during["context/q/1"].Children);   // Daoris's own estimates, then the agent's own
+        Assert.Equal(["output/q/1", "context/q/1", "mcp/q/1", "usage/q/1"], during["part/q/1"].Children);   // a start opens on what it said and what its agent reports
         Assert.Equal(["server/q/1/daoris", "server/q/1/files"], during["mcp/q/1"].Children);   // a server Daoris did not give is the agent's own
         Assert.Equal(("lines.server.connected", 0L), (during["server/q/1/daoris"].Detail!.Words!.Key, during["server/q/1/daoris"].Figures!["calls"]));
         Assert.False(calling.Take(new Daoris.Agents.TurnEnded(at)).InTool);   // a turn's end closes the calls it left open

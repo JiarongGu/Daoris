@@ -53,16 +53,14 @@ public class PinnedPlaceTests
     }
 
     [Fact]
-    public void The_rail_beside_the_session_holds_the_agents_card_with_the_parts_of_the_line_and_home_has_no_rail()
+    public void The_panel_beside_the_session_holds_the_agents_pane_with_the_parts_of_the_line()
     {
         var rows = new[] { Line("part/q1/1", "part/q1/2"), Of("part/q1/1", "part", 1, RowState.Done), Of("part/q1/2", "part", 2, RowState.Working) };
 
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
 
         var rail = Region(layout, "region/rail");
-        Assert.Equal(["rail/environment", "rail/agents", "rail/progress", "rail/changes", "rail/calls", "rail/context", "rail/mcp", "rail/usage"], rail.Sections.Select(s => s.Id));
-        Assert.Equal(["part/q1/1", "part/q1/2"], rail.Sections[1].Members);
-        Assert.Equal(Shape.Agent, rail.Sections[1].Draw);
-        Assert.DoesNotContain(Places.Of("home", rows, Noon, Places.Tail).Regions, r => r.Id == "region/rail");
+        Assert.Equal(["part/q1/1", "part/q1/2"], rail.Sections.Single(s => s.Id == "pane/agents").Members);
+        Assert.Equal(Shape.Agent, rail.Sections.Single(s => s.Id == "pane/agents").Draw);
     }
 }

@@ -51,25 +51,25 @@ public class RecordsTests
     }
 
     [Fact]
-    public void The_rails_acts_card_ends_with_a_link_to_the_audit_filtered_to_its_session()
+    public void The_decisions_pane_ends_with_a_link_to_the_audit_filtered_to_its_session()
     {
         var rows = new[] { Of("line/q1", "line", Shape.Line, "q1", 0), Of("call/q1/1", "call", Shape.Line, "q1", 1) };
 
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
 
-        var calls = layout.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == "rail/calls").Members;
+        var calls = layout.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == "pane/decisions").Members;
         var link = layout.Extra.Single(r => r.Id == calls[^1]);
         Assert.Equal(("settings/risk/q1", "views.rail.calls.audit"), (link.Opens, link.Title.Words!.Key));
     }
 
     [Fact]
-    public void Homes_board_has_the_machine_beside_it_and_a_status_item_says_what_runs_and_what_waits()
+    public void Homes_machine_stands_in_the_panel_not_the_board()
     {
         var machine = Of("machine", "machine", Shape.Region, null, figures: [("running", 2), ("waiting", 1)]) with { State = RowState.Waiting };
 
         var home = Places.Of("home", [machine], Noon, Places.Tail);
 
-        Assert.Equal(["machine"], home.Regions.Single(r => r.Id == Places.Main).Own);
+        Assert.Empty(home.Regions.Single(r => r.Id == Places.Main).Own);
     }
 
     [Fact]

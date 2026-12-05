@@ -45,6 +45,24 @@ public class SettingsTests
     }
 
     [Fact]
+    public async Task The_panels_width_and_the_tab_of_each_kind_of_place_are_kept_by_the_next_start_and_a_width_or_a_pane_out_of_range_is_refused()
+    {
+        var folder = Scratch();
+        var first = new Preferences(folder, new Clock());
+        var panel = await Shown(first, "preference/panel");
+        Assert.Equal((400L, "sessions", "changes", "machine"), (panel.Figures!["width"], (await Shown(first, "preference/panel/tab/main")).Class, (await Shown(first, "preference/panel/tab/session")).Class, (await Shown(first, "preference/panel/tab/home")).Class));   // the first pane of each, until one is picked
+        JsonElement Both(string a, string b, string c = "value") => JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["kind"] = a, [c] = b });
+
+        await first.PressAsync(new Press(panel.Id, "width", Said("520"), panel.Version), CancellationToken.None);
+        await first.PressAsync(new Press(panel.Id, "tab", Both("session", "checks"), null), CancellationToken.None);
+
+        var again = new Preferences(folder, new Clock());
+        Assert.Equal((520L, "checks", "sessions"), ((await Shown(again, "preference/panel")).Figures!["width"], (await Shown(again, "preference/panel/tab/session")).Class, (await Shown(again, "preference/panel/tab/main")).Class));
+        Assert.Equal("views.refused.payload", (await first.PressAsync(new Press(panel.Id, "width", Said("100"), null), CancellationToken.None)).Refusal!.Key);
+        Assert.Equal("views.refused.payload", (await first.PressAsync(new Press(panel.Id, "tab", Both("main", "checks"), null), CancellationToken.None)).Refusal!.Key);   // a pane another kind of place has
+    }
+
+    [Fact]
     public async Task The_language_switched_is_in_every_snapshot_and_the_settings_list_and_page_show_it()
     {
         using var service = new ViewService(new FakePermits(), [], Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
@@ -72,6 +90,7 @@ public class SettingsTests
             await next.WaitAsync(deadline.Token);
         }
         Assert.Contains("preference/language", again["shell/preferences"].Children);   // every place carries them, so the page switches before it draws
+        Assert.Contains("preference/panel", again["shell/preferences"].Children);
         Assert.Contains("preference/language", again["region/main"].Children.SelectMany(c => again[c].Children));
         Assert.Equal("settings", again["nav/you"].Opens);   // the you row at the foot opens Settings
         Assert.True(Places.Exists("settings/risk") && !Places.Exists("settings/nothing"));
