@@ -21,6 +21,7 @@
   "views.failed": { "en": "Part of this window did not load. Trying again.", "zh": "窗口的一部分没能载入，正在重试。" },
   "views.region": { "en": "Region", "zh": "区域" },
   "views.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有“{act}”的权限" },
+  "views.refused.stale": { "en": "That changed while you looked; look again", "zh": "这一项刚刚有变化，请再看一眼" },
   "views.refused.row": { "en": "No such row", "zh": "没有这一行" },
   "views.refused.act": { "en": "That row does not offer that act", "zh": "该行不提供这个操作" },
   "views.refused.place": { "en": "That row is not on the place the window shows", "zh": "该行不在窗口当前显示的页面上" },
@@ -116,8 +117,6 @@
   "views.status.working": { "en": "Working: {count}", "zh": "{count} 个运行中" },
   "views.status.queued": { "en": "Waiting for the machine: {count}", "zh": "{count} 个在等机器" },
   "views.status.accounts": { "en": "Accounts: {ready} of {total} ready", "zh": "账号：{ready} 个就绪，共 {total} 个" },
-  "views.status.cast": { "en": "{actor} · {repository} · {account}", "zh": "{actor} · {repository} · {account}" },
-  "views.status.cast.bare": { "en": "{repository} · {account}", "zh": "{repository} · {account}" },
   "views.status.tier": { "en": "ran on {tier}", "zh": "实际运行：{tier}" },
   "views.status.tier.untold": { "en": "tier not reported", "zh": "未报告实际档位" },
   "views.act.dismiss": { "en": "Dismiss", "zh": "关闭" }

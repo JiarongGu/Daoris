@@ -229,17 +229,21 @@ public sealed class ViewService : IDisposable
                 // The machine and the company, each fact once: what works (the sessions' own count), what waits for the machine (the scheduler's figure, only while something waits), the accounts ready.
                 Put(Count("status/working", "views.status.working", around.Moving, around.Moving > 0 ? RowState.Working : RowState.Idle));
                 if (known.TryGetValue("machine", out var machine) && machine.Figures?.GetValueOrDefault("waiting") is > 0 and var queued) Put(Count("status/queued", "views.status.queued", (int)queued, RowState.Waiting, "home"));
+                // Ready is an Idle account row (signed in, or near its limit; a busy account stays Idle, no row says "in use"); NeedsYou, Waiting, a sign-in in flight (Working) and Off are not.
                 var ready = known.Values.Count(r => r.Kind == "account" && r.State == RowState.Idle);
                 Put(Make("status/accounts", Text.Of("views.status.accounts", new Dictionary<string, string> { ["ready"] = ready.ToString(System.Globalization.CultureInfo.InvariantCulture), ["total"] = around.Accounts.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, ready == 0 && around.Accounts > 0 ? RowState.Waiting : RowState.Idle, opens: "settings/accounts"));
-                // The open session, on the right: who works at what (role, repository, account) and the tier that ran last, which its newest part states.
-                // This reads Lines' part row (the line's last child): its detail's args `account` and `tier` and its `actor` part (LineRows.PartRow). No structured field carries them, so a
-                // rewording of that detail in Lines must keep these keys.
+                // The open session, on the right, each field its own item so a missing one leaves no gap; the tier is always said while the session has a part. This reads Lines' part row (the line's
+                // last child): its detail's args `account` and `tier` and its `actor` part (LineRows.PartRow); no structured field carries them, so Lines must keep these keys.
                 if (place.StartsWith(Places.SessionPrefix, StringComparison.Ordinal) && known.Values.FirstOrDefault(r => r.Kind == "line" && r.Subject == place[Places.SessionPrefix.Length..]) is { } open
-                    && open.Children.Count > 0 && known.TryGetValue(open.Children[^1], out var part) && part.Detail?.Words is { Args: { } args } held)
+                    && open.Children.Count > 0 && known.TryGetValue(open.Children[^1], out var part) )
                 {
-                    var cast = new Dictionary<string, string>(args) { ["repository"] = open.Detail?.Authored ?? "" };
-                    Put(Make("status/cast", new Text(new Words(held.Parts?.ContainsKey("actor") == true ? "views.status.cast" : "views.status.cast.bare", cast, held.Parts?.Where(p => p.Key == "actor").ToDictionary(p => p.Key, p => p.Value)), null), [], "status", Shape.Status, null, RowState.Idle, @class: "right"));
-                    Put(Make("status/tier", args.ContainsKey("tier") ? Text.Of("views.status.tier", new Dictionary<string, string> { ["tier"] = args["tier"] }) : Text.Of("views.status.tier.untold"), [], "status", Shape.Status, null, RowState.Idle, @class: "right"));
+                    var said = part.Detail?.Words;
+                    string? Arg(string key) => said?.Args?.GetValueOrDefault(key) is { Length: > 0 } value ? value : null;
+                    void Right(string id, Text text) => Put(Make(id, text, [], "status", Shape.Status, null, RowState.Idle, @class: "right"));
+                    if (said?.Parts?.GetValueOrDefault("actor") is { } actor) Right("status/role", new Text(actor, null));
+                    if (open.Detail?.Authored is { Length: > 0 } repository) Right("status/repository", Text.Written(repository));
+                    if (Arg("account") is { } account) Right("status/account", Text.Written(account));
+                    Right("status/tier", Arg("tier") is { } tier ? Text.Of("views.status.tier", new Dictionary<string, string> { ["tier"] = tier }) : Text.Of("views.status.tier.untold"));
                 }
                 Put(Strip(around));
                 // The soonest wait not yet shown is the one row the page draws a toast for, saying where it opens and how many more wait; it goes when every wait is shown, over or dismissed.
@@ -291,7 +295,12 @@ public sealed class ViewService : IDisposable
         if (!permits.Holds(by, Acts.Operate)) return new Answer(null, new Words("views.refused.permission", new Dictionary<string, string> { ["act"] = Acts.Operate }));
         if (press is { RowId: "shell/announce", Verb: "dismiss" })   // the toast's close: every wait it stood for counts as shown
         {
-            lock (gate) { announcer.Dismiss(unshown); unshown = []; Pulse(); }
+            lock (gate)
+            {
+                // A close pressed on a toast that has changed since it was drawn (a wait arrived) is refused, so a wait is never dismissed unseen; the page draws the toast as it stands.
+                if (!Compose(shown ?? "home", Since, Places.Tail).TryGetValue("shell/announce", out var toast) || press.Version != toast.Version) return new Answer(null, new Words("views.refused.stale"));
+                announcer.Dismiss(unshown); unshown = []; Pulse();
+            }
             return new Answer(Compose(shown ?? "home", Since, Places.Tail)["place/shell"], null);   // the shell, which no longer lists the toast
         }
         lock (gate)   // a press on a palette row is the press of the row's act that it names

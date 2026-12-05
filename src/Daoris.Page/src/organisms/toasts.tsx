@@ -13,7 +13,8 @@ import "./toasts.css";
 export function Toasts() {
   const outcome = useToasts().at(-1);
   const wait = useRow("shell/announce");
-  const failed = useRow(useRow("shell/failed")?.children[0] ?? "");
+  const failing = useRow("shell/failed")?.children ?? [];   // the page counts the children and no other number
+  const failed = useRow(failing[0] ?? "");
   const press = usePress();
   useGoto();
   const more = wait?.figures?.more ?? 0;
@@ -21,7 +22,7 @@ export function Toasts() {
     <Box className="toasts">
       {outcome ? <ToastItem tone={outcome.tone} text={outcome.text} dismiss={() => dismiss(outcome.id)} />
         : wait?.opens ? <ToastItem tone="you" text={more > 0 ? `${show(wait.title)} · ${ui("announce.more", { n: String(more) })}` : show(wait.title)} door={{ label: ui("announce.open"), href: addressOf(wait.opens) }} dismiss={() => void press(wait.id, "dismiss", wait.version)} />
-        : failed ? <ToastItem tone="error" text={show(failed.title)} /> : null}
+        : failed ? <ToastItem tone="error" text={failing.length > 1 ? `${show(failed.title)} · ${ui("failed.more", { n: String(failing.length - 1) })}` : show(failed.title)} /> : null}
     </Box>
   );
 }

@@ -61,6 +61,7 @@
   "rail.back": "Back to the cards",
   "announce.open": "Open",
   "announce.more": "and {n} more new",
+  "failed.more": "and {n} more",
   "silent.words": "Daoris is not answering; this is the last it said, at {time}. Words you have not sent stay in the composer.",
   "silent.never": "Daoris is not answering, and nothing has been heard from it yet. Words you have not sent stay in the composer.",
   "boundary.headline": "The page stopped",

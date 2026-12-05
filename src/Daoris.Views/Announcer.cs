@@ -24,7 +24,7 @@ public sealed record Announced(IReadOnlyList<Wait> Waits);
 /// <summary>When to announce, judged here and drawn elsewhere. A wait is new the first time it is seen waiting and again only after it ended; a new wait raises one notice,
 /// and only while the window is known to be behind (until the desktop has said, nothing is noticed), and none for a wait that began before the seen mark (root saw it before
 /// the window last closed). A wait is shown when the window is in front on a place that shows it (Home shows every wait; a session shows its own), and once shown it is never a toast
-/// again: until then it stands as a row of the shell and the page draws the one toast for it, whether it arrived in front or behind; a dismissal counts every wait standing as shown.
+/// again: until then it stands as a row of the shell and the page draws the one toast for it, whether it arrived in front or behind; a dismissal counts every wait standing as shown. The taskbar says the strip's one count.</summary>
 sealed class Announcer(Lexicon words)
 {
     readonly HashSet<string> told = [], shown = [];
