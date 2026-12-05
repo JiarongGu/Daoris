@@ -65,7 +65,7 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own);
 
 // Own (the default) sets no mode: the agent runs its own default (Claude's `auto`, Codex's `agent`). Each other is put as the agent's own mode before
-// the prompt (`session/set_mode`): Ask its ask mode (Claude's `default`, Codex's `workspace-write`), whose asks reach AskPermission; Full its full access
+// the prompt (`session/set_mode`): Ask its ask mode (Claude's `default`, Codex's `read-only`, which its adapter says needs approval to edit files and reach the network, so each change reaches AskPermission; Codex's `workspace-write` edits and runs in the copy unasked), whose asks reach AskPermission; Full its full access
 // (Claude's `bypassPermissions`, Codex's `agent-full-access`); Read its read-only mode (Claude's `plan`, Codex's `read-only`). An agent with no such mode
 // (the API kind has none) refuses the start, naming itself. A mode that cannot be set fails the start; the permission callback is a second guard for Read.
 // `Run.Mode` is the mode the agent reported once open (`ModeRan`: its id, what its asks come to, and whether its own settings allow some acts unasked),

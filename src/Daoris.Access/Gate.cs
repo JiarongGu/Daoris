@@ -33,14 +33,14 @@ public sealed class Gate : IPermits
     static Rule Seed(string role, string act, string place, Effect effect, string? resolver = null, string[]? paths = null, string? pattern = null) => new(role, act, pattern, place, paths, effect, resolver, default, Seeded);
 
     /// <summary>The rules a home starts with, written out with the policy's first write and root's to change or delete like any: an act passes; a builder publishing a session for another repository
-    /// is the `supervisor`'s to review (agents review agents; any other role falls to the allow); landing a change to the declaration's own files is root's, so a branch cannot loosen the declaration the next landing runs
+    /// is the `supervisor`'s to review (agents review agents; any other role falls to the allow); landing a change to the declaration's own files or to an agent's project settings (`.claude`, `.codex`, `.mcp.json`) is root's, so a branch cannot loosen what the next landing or session runs
     /// on; and the builder's file tools on places inside its copy (a search only where it names its place there) and its own served tools (Daoris's own, which their handlers govern), and no
     /// shell. A starting allow is one nobody chose, so ask mode starts from the files of the copy and grows by root's answers.</summary>
     static readonly IReadOnlyList<Rule> Starting =
     [
         Seed(Star, Star, "machine", Effect.Allow),
         Seed(CastRoles.Builder, Call.Part, "machine", Effect.Ask, "supervisor"),
-        Seed(Star, Call.Land, "machine", Effect.Ask, Root, paths: ["daoris.json", "daoris.lock"]),
+        Seed(Star, Call.Land, "machine", Effect.Ask, Root, paths: ["daoris.json", "daoris.lock", ".claude/**", ".codex/**", ".mcp.json"]),
         .. new[]
         {
             "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__ask_part *", "mcp__daoris__say *", "mcp__daoris__git_status *", "mcp__daoris__git_diff *", "mcp__daoris__git_log *", "mcp__daoris__run_check *", "mcp__daoris__commit *", "mcp__daoris__run_script *",

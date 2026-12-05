@@ -209,7 +209,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
     public override string? ReadModeId => "read-only";
     public override string? FullModeId => "agent-full-access";
-    public override string? AskModeId => "workspace-write";
+    public override string? AskModeId => "read-only";   // "Requires approval to edit files and access the internet" (its recorded mode list): every change or network act reaches the gate; `workspace-write` edits and runs in the copy unasked
     public override string? ReviewModeId => "agent";   // its default, "Auto review: only ask for actions detected as potentially unsafe" (its recorded mode list)
     public override bool QuietEndsTurn => true;
     protected override IReadOnlyList<string> Openings =>
