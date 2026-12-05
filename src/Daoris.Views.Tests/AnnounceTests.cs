@@ -71,7 +71,7 @@ public class AnnounceTests
         var outside = new Outside();
         var service = new ViewService(new FakePermits(), [unit], folder ?? Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly])) { Outside = outside };
         if (front is { } said) service.Front(said);
-        service.Viewing("studio");   // not Home, where every wait is shown
+        service.Viewing("settings");   // not Home, where every wait is shown
         unit.Put(Line());
         return (service, unit, outside);
     }
@@ -79,7 +79,7 @@ public class AnnounceTests
     /// <summary>What the page draws as toasts: the rows `shell/announced` lists in the shell, and the place each opens.</summary>
     static string[] Toasts(ViewService service)
     {
-        var rows = service.Compose("studio", service.Since, 50);
+        var rows = service.Compose("settings", service.Since, 50);
         return [.. rows["shell/announced"].Children.Select(id => $"{id} -> {rows[id].Opens}")];
     }
 
@@ -102,9 +102,9 @@ public class AnnounceTests
         await Until(service, rows => rows.ContainsKey("preference/language"));
         var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
         var pick = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["value"] = "preference/language/zh-Hans" });
-        await service.PressAsync(root, new Press("preference/language", "set", pick, service.Compose("settings/language", service.Since, 50)["preference/language"].Version), CancellationToken.None);
+        await service.PressAsync(root, new Press("preference/language", "set", pick, service.Compose("settings", service.Since, 50)["preference/language"].Version), CancellationToken.None);
         unit.Put(Question("q2"));
-        await Until(service, rows => rows.ContainsKey("question/q2") && service.Compose("settings/language", service.Since, 50)["preference/language"].Class == "zh-Hans");
+        await Until(service, rows => rows.ContainsKey("question/q2") && service.Compose("settings", service.Since, 50)["preference/language"].Class == "zh-Hans");
         service.Announce();
         Assert.Equal(("Daoris 需要你", "等你处理：May I merge the feed fix?"), (outside.Notices[^1].Headline, outside.Notices[^1].Body));
     }
@@ -122,7 +122,7 @@ public class AnnounceTests
         unit.Put(Question("q1", version: 2));
         await Until(service, rows => rows["question/q1"].Version == 2);
         service.Announce();
-        service.Front(true);   // the window comes forward on Studio, which does not show the wait
+        service.Front(true);   // the window comes forward on Settings, which does not show the wait
         service.Announce();
         Assert.Single(outside.Notices);   // the same wait, seen again and the window coming forward: nothing more
 
@@ -154,7 +154,7 @@ public class AnnounceTests
         service.Viewing("session/x");   // the wait's own place shows it
         Assert.Empty(service.Announce().Waits);
         Assert.Empty(Toasts(service));
-        service.Viewing("studio");
+        service.Viewing("settings");
         Assert.Empty(service.Announce().Waits);   // shown once: never a toast again
         Assert.Equal((1, "Needs you: 1"), outside.Counts[^1]);   // the taskbar says the strip's one count: a shown wait is still waiting
     }
@@ -169,7 +169,7 @@ public class AnnounceTests
         await Until(service, rows => rows.ContainsKey("question/q1"));
         Assert.Empty(service.Announce().Waits);
 
-        service.Viewing("studio");
+        service.Viewing("settings");
         Assert.Empty(service.Announce().Waits);   // left Home: nothing comes back as a toast
         service.Front(false);
         service.Announce();
@@ -209,7 +209,7 @@ public class AnnounceTests
         bool Upserts(JsonElement change, string id) => change.GetProperty("upsert").EnumerateArray().Any(r => r.GetProperty("id").GetString() == id);
         async Task<string[]> Remounted()   // what a page that draws again asks for: the place whole
         {
-            var open = await module.HandleMessageAsync(new IpcRequest { Id = "o", Module = ViewsModule.Name, Type = "OPEN", Payload = JsonSerializer.SerializeToElement(new { place = "studio" }) });
+            var open = await module.HandleMessageAsync(new IpcRequest { Id = "o", Module = ViewsModule.Name, Type = "OPEN", Payload = JsonSerializer.SerializeToElement(new { place = "settings" }) });
             Assert.True(open.Success);
             var rows = ((JsonElement)open.Data!).GetProperty("rows").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!);
             return [.. rows["shell/announced"].GetProperty("children").EnumerateArray().Select(c => c.GetString()!)];

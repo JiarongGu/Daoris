@@ -171,7 +171,7 @@ public class ViewsTests
 
         var stale = await page.PressAsync(id, "yes", version - 1);
         var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press(id, "yes", null, version), Bounded.Token);
-        await page.OpenAsync("studio");
+        await page.OpenAsync("settings/repositories");
         var elsewhere = await page.PressAsync(id, "yes", version);
 
         Assert.Equal("work.refused.version", (string?)stale["refusal"]!["key"]);
@@ -227,16 +227,16 @@ public class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        await page.OpenShowingAsync("studio", "composer/repository");
+        await page.OpenShowingAsync("settings/repositories", "composer/repository");
         var reply = await page.PressAsync("composer/repository", "add", new { name = "r", path = repo.Folder });
         await page.OpenShowingAsync("settings/accounts", "provider/claude-code");
         var added = await page.PressAsync("provider/claude-code", "sign-in", new { });
 
         Assert.True(reply["refusal"] is null && added["refusal"] is null, reply.ToJsonString() + added.ToJsonString());
-        await page.OpenShowingAsync("studio", "the repository", r => (string?)r["id"] == "repository/r");
+        await page.OpenShowingAsync("settings/repositories", "the repository", r => (string?)r["id"] == "repository/r");
         await page.OpenShowingAsync("settings/accounts", "the account", r => Is(r, "account"));
         var accountsPage = await page.OpenAsync("settings/accounts");
-        var listed = await page.OpenAsync("studio");
+        var listed = await page.OpenAsync("settings/repositories");
         Assert.Equal("r", (string?)Row(listed, "repository/r")!["title"]!["authored"]);
         Assert.Null(Row(listed, "repository/r")!["detail"]);   // a row carries no machine path: the folder is root's to open
         Assert.Contains(Row(listed, "repository/r")!["acts"]!.AsArray(), a => (string?)a!["verb"] == "open-folder");
@@ -373,7 +373,7 @@ public class ViewsTests
         var ask = Row(opened, "composer/ask")!;
         Assert.Equal(("Form", "ask", "words", "repo"), ((string?)ask["shape"], (string?)ask["form"]!["send"]!["verb"], (string?)ask["form"]!["field"], (string?)ask["form"]!["pick"]));
         Assert.Empty(ask["acts"]!.AsArray());
-        var studio = await page.OpenShowingAsync("studio", "composer/repository");
+        var studio = await page.OpenShowingAsync("settings/repositories", "composer/repository");
         Assert.Equal(("name", "path"), ((string?)Row(studio, "composer/repository")!["form"]!["field"], (string?)Row(studio, "composer/repository")!["form"]!["folder"]));
     }
 

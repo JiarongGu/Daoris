@@ -138,7 +138,7 @@ public class ViewServiceTests
         Row Of(string id, string kind) => new(id, kind, 1, Text.Written(id), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), [], kind == "composer" ? Shape.Form : Shape.Account);
         using var service = await Started(clock, Of("acct-a", "account"), Of("acct-b", "account"), Of("composer/account", "composer"), Line("line/z", RowState.Working, 1));   // the last, which Home shows, tells that every row has arrived
 
-        var rows = service.Compose("studio", service.Since, 50);
+        var rows = service.Compose("settings", service.Since, 50);
 
         var accounts = service.Compose("settings/accounts", service.Since, 50)["section/settings-accounts"];
         Assert.Equal("2", accounts.Title.Words!.Args!["count"]);   // two accounts, though the section's children are three with the composer
@@ -199,9 +199,10 @@ public class ViewServiceTests
         var rows = service.Compose("home", service.Since, 50);
 
         Assert.Contains("shell/nav", rows["place/shell"].Children);
-        Assert.Equal(["nav/new", "nav/home", "nav/studio", "nav/you"], rows["shell/nav"].Children);   // the head: New session, Home, the Studio until Settings holds it; the foot: you
-        Assert.Equal(["home", "home", "studio", "settings"], rows["shell/nav"].Children.Select(c => rows[c].Opens));
-        Assert.Equal(["head", "head", "head", "foot"], rows["shell/nav"].Children.Select(c => rows[c].Class));
+        Assert.Equal(["nav/new", "nav/home", "nav/you"], rows["shell/nav"].Children);   // the head: New session, Home; the foot: you. The Studio is no door.
+        Assert.DoesNotContain("nav/studio", rows.Keys);
+        Assert.Equal(["home", "home", "settings"], rows["shell/nav"].Children.Select(c => rows[c].Opens));
+        Assert.Equal(["head", "head", "foot"],rows["shell/nav"].Children.Select(c => rows[c].Class));
         Assert.Equal(rows["strip/waiting"].Detail!.Words!.Args!["count"], rows["nav/home"].Detail!.Words!.Args!["count"]);   // one figure in both slots
         Assert.Null(quiet.Compose("home", quiet.Since, 50)["nav/home"].Detail);   // nothing waits: no count, not a zero
         Assert.DoesNotContain(rows.Keys, id => id.StartsWith("activity/", StringComparison.Ordinal));

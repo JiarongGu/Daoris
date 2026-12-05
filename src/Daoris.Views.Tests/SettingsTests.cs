@@ -53,7 +53,7 @@ public class SettingsTests
         while (true)
         {
             var next = service.Changed();
-            rows = service.Compose("settings/language", service.Since, 50);
+            rows = service.Compose("settings", service.Since, 50);
             if (rows.ContainsKey("preference/language")) break;
             await next.WaitAsync(deadline.Token);
         }
@@ -67,14 +67,15 @@ public class SettingsTests
         while (true)   // the change reaches the service through its watch
         {
             var next = service.Changed();
-            again = service.Compose("settings/language", service.Since, 50);
+            again = service.Compose("settings", service.Since, 50);
             if (again["preference/language"].Class == "zh-Hans") break;
             await next.WaitAsync(deadline.Token);
         }
         Assert.Contains("preference/language", again["shell/preferences"].Children);   // every place carries them, so the page switches before it draws
         Assert.Contains("preference/language", again["region/main"].Children.SelectMany(c => again[c].Children));
         Assert.Equal("settings", again["nav/you"].Opens);   // the you row at the foot opens Settings
-        Assert.Equal(["settings", "settings/language", "settings/accounts", "settings/risk", "settings/audit", "settings/times", "settings/roles"], again["region/side"].Children.Select(c => again[c].Opens));   // the list; the page is the one open
+        Assert.Equal(["home", "settings", "settings/accounts", "settings/roles", "settings/risk", "settings/repositories", "settings/plugins"], again["region/side"].Children.Select(c => again[c].Opens));   // Back to sessions, then the six sections; the page is the one open
+        Assert.DoesNotContain(again["region/side"].Children, c => again[c].Title.Words!.Args?.ContainsKey("count") == true);   // no nav count
         Assert.True(Places.Exists("settings/risk") && !Places.Exists("settings/nothing"));
     }
 
@@ -85,13 +86,23 @@ public class SettingsTests
     public void Settings_are_picked_by_kind_so_a_repository_named_like_a_domain_never_shows_in_them()
     {
         var rows = new[] { Setting("risk/spend.money", "setting", "risk"), Setting("setup/times/line", "setup", "times"), Setting("setup/risk/line", "setup", "risk"), Setting("times/vacancyHours", "setting", "times"), Setting("rule/1a2b", "rule", "risk") };
-        var machine = Places.Of("settings/times", rows, DateTimeOffset.MinValue, 50);
+        var machine = Places.Of("settings", rows, DateTimeOffset.MinValue, 50);
         var risk = Places.Of("settings/risk", rows, DateTimeOffset.MinValue, 50);
 
         Assert.Equal(["times/vacancyHours"], machine.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
         Assert.DoesNotContain("setup/risk/line", risk.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
         Assert.Equal(["rule/1a2b"], risk.Regions.Single(r => r.Id == Places.Main).Sections.Single(s => s.Id == "section/settings-grown").Members);   // the one ruler's rules, one list before the acts, counted nowhere
-        Assert.Equal(["risk/spend.money"], risk.Regions.Single(r => r.Id == Places.Side).Sections.Single(s => s.Id == "side/settings/risk").Members);   // nor in the list's count
+        Assert.Empty(risk.Regions.Single(r => r.Id == Places.Side).Sections.Single(s => s.Id == "side/settings/risk").Members);   // nor in the list: it states no count
+    }
+
+    [Fact]
+    public void General_is_one_page_of_the_theme_the_language_and_the_answer_times_which_were_three_pages()
+    {
+        var rows = new[] { Setting("preference/theme", "preference", "appearance"), Setting("preference/language", "preference", "language"), Setting("times/vacancyHours", "setting", "times"), Setting("risk/spend.money", "setting", "risk") };
+
+        var general = Places.Of("settings", rows, DateTimeOffset.MinValue, 50).Regions.Single(r => r.Id == Places.Main).Sections;
+
+        Assert.Equal(["preference/theme", "preference/language", "times/vacancyHours"], general.SelectMany(s => s.Members));
     }
 
     [Fact]

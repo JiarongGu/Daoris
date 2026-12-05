@@ -86,28 +86,32 @@ public class PlacesTests
     [Fact]
     public void A_sections_composer_stands_in_a_lead_slot_of_its_own_and_not_among_its_members()
     {
-        var studio = Places.Of("studio", Studio, Noon, Places.Tail);
+        var repositories = Places.Of("settings/repositories", Studio, Noon, Places.Tail);
 
         var accounts = Region(Places.Of("settings/accounts", Studio, Noon, Places.Tail), "region/main").Sections.Single(s => s.Id == "section/settings-accounts");
         Assert.Equal(["composer/account"], accounts.Lead);
         Assert.Equal("beside", accounts.Class);   // the providers stand beside the list where the pane has room
         Assert.Equal(["acct-a", "acct-b"], accounts.Members);
-        Assert.Equal(["composer/repository"], Region(studio, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);
-        var served = Places.Of("studio", [.. Studio, Of("plugin-row/stub/status/zeta", "plugin-row", RowState.Idle), Of("plugin-row/stub/status/alpha", "plugin-row", RowState.Working),
+        Assert.Equal("repository/r", repositories.Opens["repository/r"]);   // a repository's line opens its set-up
+        Assert.Equal(["composer/repository"], Region(repositories, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);   // the Studio's list and add form, now Settings' Repositories
+        var served = Places.Of("settings/plugins",[.. Studio, Of("plugin-row/stub/status/zeta", "plugin-row", RowState.Idle), Of("plugin-row/stub/status/alpha", "plugin-row", RowState.Working),
             Of("plugin-entry/stub/status", "plugin-entry", RowState.Idle, 0, Shape.Line, "stub", "plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha")], Noon, Places.Tail);
         Assert.Equal(["plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha"], Region(served, "region/main").Sections.Single(s => s.Id == "section/plugin-rows").Members);   // a plugin's rows, in the order its entry gave
     }
 
     [Fact]
-    public void Each_place_has_its_own_side_Homes_and_a_lines_the_conversations_and_the_Studios_its_sections_as_links_to_them()
+    public void Each_place_has_its_own_side_Homes_and_a_lines_the_conversations_and_Settings_its_six_sections_as_links_with_no_count()
     {
-        var studio = Region(Places.Of("studio", Studio, Noon, Places.Tail), "region/side").Sections;
+        var settings = Region(Places.Of("settings/accounts", Studio, Noon, Places.Tail), "region/side").Sections;
         var home = Region(Places.Of("home", Studio, Noon, Places.Tail), "region/side").Sections;
         var session = Region(Places.Of("session/b", Studio, Noon, Places.Tail), "region/side").Sections;
 
-        Assert.Equal(["side/repositories"], studio.Select(s => s.Id));
-        Assert.All(studio, s => Assert.Equal("studio", s.Opens));
-        Assert.Equal(["acct-a", "acct-b"], Region(Places.Of("settings/accounts", Studio, Noon, Places.Tail), "region/side").Sections.Single(s => s.Id == "side/settings/accounts").Members);   // the count a link states is its section's members
+        Assert.Equal(["settings", "settings/accounts", "settings/roles", "settings/risk", "settings/repositories", "settings/plugins"], settings.Where(s => s.Id != "side/back").Select(s => s.Opens));   // the six, in the design's order
+        Assert.Equal(("side/back", "home"), (settings[0].Id, settings[0].Opens));   // Back to sessions on top
+        Assert.All(settings, s => Assert.Empty(s.Members));   // a link states no count: a number on a nav says nothing the page does not
+        Assert.Equal(["general", "accounts", "roles", "risk", "repositories", "plugins"], Places.Domains);
+        Assert.False(Places.Exists("studio") || Places.Exists("settings/audit") || Places.Exists("settings/times") || Places.Exists("settings/appearance"));
+        Assert.Equal(["home", "settings"], Places.Doors);   // Ctrl+number follows the doors that remain
         Assert.Equal(["side/moving"], home.Select(s => s.Id));
         Assert.Equal(home.Select(s => s.Id), session.Select(s => s.Id));
     }
@@ -140,16 +144,6 @@ public class PlacesTests
     }
 
     [Fact]
-    public void The_Studio_stands_get_started_after_the_accounts_while_a_step_is_to_do_so_a_fresh_home_sees_the_steps_where_it_sets_up()
-    {
-        IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.NeedsYou), Of("start/2", "start", RowState.Idle)];
-
-        var first = Region(Places.Of("studio", [.. Studio, .. steps], Noon, Places.Tail), "region/main").Sections[0];
-        Assert.Equal(("section/get-started", "start/1,start/2"), (first.Id, string.Join(",", first.Members)));
-        Assert.DoesNotContain(Region(Places.Of("studio", [.. Studio, .. steps.Select(r => r with { State = RowState.Done })], Noon, Places.Tail), "region/main").Sections, s => s.Id == "section/get-started");
-    }
-
-    [Fact]
     public void Home_stands_get_started_first_while_a_step_is_to_do_and_the_empty_desk_offers_the_steps_left_as_its_starters()
     {
         IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.Done), Of("start/2", "start", RowState.NeedsYou), Of("start/3", "start", RowState.Idle)];
@@ -165,7 +159,7 @@ public class PlacesTests
         var assistant = Region(Places.Of("home", rows, Noon, Places.Tail), "region/assistant");
         Assert.Equal(["composer/desk"], assistant.Own);
         Assert.Equal(["start/2", "start/3"], assistant.Sections.Single(s => s.Id == "section/starters").Members);
-        var spoken = Region(Places.Of("studio", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidTo)], Noon, Places.Tail), "region/assistant");
+        var spoken = Region(Places.Of("settings", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidTo)], Noon, Places.Tail), "region/assistant");
         Assert.Equal(["desk/said/1"], spoken.Sections.Single(s => s.Id == "section/desk").Members);
         Assert.DoesNotContain(spoken.Sections, s => s.Id == "section/starters");
     }
@@ -173,7 +167,7 @@ public class PlacesTests
     [Fact]
     public void Every_place_has_the_assistants_region_for_the_rail()
     {
-        foreach (var place in new[] { "home", "studio", "settings", "settings/risk", "repository/orchard", "session/a" })
+        foreach (var place in new[] { "home", "settings", "settings/risk", "settings/repositories", "settings/plugins","repository/orchard", "session/a" })
             Assert.Contains(Places.Of(place, Rows(), Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
         Assert.Equal("views.place.session", Places.Of("session/a", Rows(), Noon, Places.Tail).Regions.Single(r => r.Id == Places.Beside).Title);   // the cards tab is named by the place
     }

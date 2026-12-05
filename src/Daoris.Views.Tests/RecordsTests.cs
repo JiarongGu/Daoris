@@ -39,15 +39,15 @@ public class RecordsTests
             Of("audit/earlier", "audit-earlier", Shape.Fact, "audit"),
         };
 
-        var all = Places.Of("settings/audit", rows, DateTimeOffset.MinValue, 50);
-        var one = Places.Of("settings/audit/s1", rows, DateTimeOffset.MinValue, 50);
+        var all = Places.Of("settings/risk", rows, DateTimeOffset.MinValue, 50);
+        var one = Places.Of("settings/risk/s1", rows, DateTimeOffset.MinValue, 50);
 
-        Assert.Equal(["settings", "settings/language", "settings/accounts", "settings/risk", "settings/audit", "settings/times", "settings/roles"], all.Regions.Single(r => r.Id == Places.Side).Sections.Select(s => s.Opens));
-        var page = all.Regions.Single(r => r.Id == Places.Main).Sections.Single();
+        var page = all.Regions.Single(r => r.Id == Places.Main).Sections.Single(s => s.Id == "section/settings-audit");   // History, the last section of Permissions
+        Assert.Equal("section/settings-audit", all.Regions.Single(r => r.Id == Places.Main).Sections[^1].Id);
         Assert.Equal(["audit/d2", "audit/r1", "audit/d1"], page.Members);
         Assert.Equal(("filter audit", "audit/earlier"), (page.Class, page.Detail is null ? null : "audit/earlier"));
-        Assert.Equal(["audit/r1", "audit/d1"], one.Regions.Single(r => r.Id == Places.Main).Sections.Single().Members);
-        Assert.True(Places.Exists("settings/audit/s1") && Places.Exists("settings/times") && !Places.Exists("settings/machine"));
+        Assert.Equal(["audit/r1", "audit/d1"], one.Regions.Single(r => r.Id == Places.Main).Sections.Single(s => s.Id == "section/settings-audit").Members);
+        Assert.True(Places.Exists("settings/risk/s1") && Places.Exists("settings/plugins") && !Places.Exists("settings/machine") && !Places.Exists("settings/audit"));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class RecordsTests
 
         var calls = layout.Regions.Single(r => r.Id == "region/rail").Sections.Single(s => s.Id == "rail/calls").Members;
         var link = layout.Extra.Single(r => r.Id == calls[^1]);
-        Assert.Equal(("settings/audit/q1", "views.rail.calls.audit"), (link.Opens, link.Title.Words!.Key));
+        Assert.Equal(("settings/risk/q1", "views.rail.calls.audit"), (link.Opens, link.Title.Words!.Key));
     }
 
     [Fact]
