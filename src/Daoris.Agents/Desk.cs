@@ -56,10 +56,16 @@ sealed record StoryKept(List<Row> Rows, List<string> Waking);
 public sealed record DeskTurn(string Words, Actor By, string Agent)
 {
     public Action<Handout> Handed { get; init; } = _ => { };
+
+    /// <summary>The said root's words were written as, where a turn begun by a hand-back is handed the one an earlier turn wrote: the work comes of root's earlier say, and a session it opens hangs under that, never under words root did not say.</summary>
+    public string? Said { get; init; }
+
+    /// <summary>A tool that wrote root's words as a said tells the desk its id, which a later hand-back's turn is handed.</summary>
+    public Action<string> Told { get; init; } = _ => { };
 }
 
 /// <summary>Her session and her agent's conversation, kept in the desk's state folder (`session.json`), never the agent's working directory: the id is hers across restarts, the conversation resumed while the same agent is cast.</summary>
-sealed record DeskSession(string Id, string? Agent, string? Account, string? Conversation);
+sealed record DeskSession(string Id, string? Agent, string? Account, string? Conversation, string? Said = null);
 
 /// <summary>`Folder` is where the desk's agent runs (a folder of its own: its brief names no other); `Actors` mints its actor; `Tools` are the tools it is served for a turn, each
 /// doing what it says when called and answering in text; `Cast` is the `assistant` role's row, null where nobody is cast, and then the first ready account answers;
@@ -173,13 +179,13 @@ public sealed class Desk : IRowSource, IDisposable
     }
 
     /// <summary>Begins a turn, under the lock: what opens it is added to her story first (the words said to her, or the notes a hand-back is for), and a new turn's rows carry no tier until this turn's is reported.</summary>
-    void Begin(Seat who, Actor actor, Actor by, string words, Func<bool, string> prompt, Action open)
+    void Begin(Seat who, Actor actor, Actor by, string words, Func<bool, string> prompt, Action open, string? said = null)
     {
         (turning, tier, turnStart, handoutAt) = (true, null, story.Count, null);
         woke.Clear();
         open();
         Save();
-        _ = Task.Run(() => TurnAsync(who, actor, prompt, new DeskTurn(words, by, who.Agent) { Handed = Handed }));
+        _ = Task.Run(() => TurnAsync(who, actor, prompt, new DeskTurn(words, by, who.Agent) { Handed = Handed, Said = said, Told = Told }));
     }
 
     /// <summary>The place Views stamped on the words, as their payload carries it: one short line of printable characters (no control, line or paragraph separator, format or
@@ -304,6 +310,7 @@ public sealed class Desk : IRowSource, IDisposable
     /// The note waits to start her turn.</summary>
     void Noted()
     {
+        var added = false;
         foreach (var end in o.Ended?.Invoke(kept.Id) ?? [])
         {
             if (story.Any(r => r.Subject == end.Part.Session && r.Class?.Split(' ').Contains("note") == true)) continue;
@@ -321,8 +328,9 @@ public sealed class Desk : IRowSource, IDisposable
                 inside is null ? Shape.Rule : Shape.Fold, end.Part.Session, Class: "note " + end.Kind));
             if (inside is not null) story.Add(new Row(inside, StoryKind, 0, Text.Written(end.Closing!), null, RowState.Idle, null, now, null, [], new Evidence("said", now, null), [], Shape.SaidAgent));
             waking.Add(end.Part.Session);
+            added = true;
         }
-        Save();
+        if (added) Save();
     }
 
     static string Short(string commit) => commit[..Math.Min(7, commit.Length)];
@@ -338,7 +346,7 @@ public sealed class Desk : IRowSource, IDisposable
         var by = o.Actors.Root;   // her conversation is root's, as it was begun
         var words = story.LastOrDefault(r => r.Shape == Shape.SaidTo)?.Title.Authored ?? "";   // what her sessions are opened under: the last words root said to her
         var actor = Seated(who, by);
-        Begin(who, actor, by, words, fresh => (fresh ? Brief() + "\n\n" : "") + HandBack(ends), () => woke.UnionWith(ids));
+        Begin(who, actor, by, words, fresh => (fresh ? Brief() + "\n\n" : "") + HandBack(ends), () => woke.UnionWith(ids), kept.Said);
     }
 
     /// <summary>What the turn is told: which of the sessions she opened ended, and how; she reads each with read_sessions and carries on.</summary>
@@ -392,6 +400,9 @@ public sealed class Desk : IRowSource, IDisposable
             feed.Refresh();
         }
     }
+
+    /// <summary>The said her tools wrote of root's words is kept with her session, so a hand-back's turn, after a restart too, opens its sessions under it.</summary>
+    void Told(string said) { lock (gate) Keep(kept with { Said = said }); }
 
     string StoryId() => $"{StoryKind}/{kept.Id}/{story.Count + 1:D4}";
 

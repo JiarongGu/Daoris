@@ -133,7 +133,14 @@ static class DeskTools
         // The tools as one run is served them: what they do is done as the actor of that run, and each waits on the door's token.
         Tool[] Served(Actor by, DeskTurn turn)
         {
-            var said = new Lazy<Task<SaidId>>(() => units.Work.SayAsync(turn.Words, turn.By, CancellationToken.None));
+            // A turn root's words began writes them as a said at its first open; a turn a hand-back began is of root's earlier say and writes no said of its own.
+            var said = new Lazy<Task<SaidId>>(async () =>
+            {
+                if (turn.Said is { } earlier) return new SaidId(earlier);
+                var written = await units.Work.SayAsync(turn.Words, turn.By, CancellationToken.None);
+                turn.Told(written.Value);
+                return written;
+            });
             return
             [
                 Act("add_repository", "Register a git repository of this machine: a name (lower-case letters, digits, '.', '_', '-') and the full path of its root.", ["name", "path"], (f, ct) => Configured("add_repository", f, turn, by, () => Repository(f["name"], f["path"]), ct)),
