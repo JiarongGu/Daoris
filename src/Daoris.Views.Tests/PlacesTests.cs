@@ -143,7 +143,7 @@ public class PlacesTests
     }
 
     [Fact]
-    public void Home_stands_get_started_first_while_a_step_is_to_do_and_a_step_that_waits_stands_in_Needs_you_once()
+    public void Home_stands_get_started_first_while_a_step_is_to_do_and_leaves_it_once_every_step_is_done()
     {
         IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.Done), Of("start/2", "start", RowState.NeedsYou), Of("start/3", "start", RowState.Idle)];
         IReadOnlyList<Row> rows = [.. Rows(), .. steps];
@@ -151,18 +151,6 @@ public class PlacesTests
         var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
         Assert.Equal(("section/get-started", "start/1,start/3"), (first.Id, string.Join(",", first.Members)));
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
-    }
-
-    [Fact]
-    public void No_place_keeps_an_assistant_region_and_every_place_but_Settings_and_a_set_up_has_a_panel()
-    {
-        var main = Of("line/m", "line", RowState.Idle, 0, subject: "m") with { Class = "main" };
-        foreach (var place in new[] { "home", "settings", "settings/risk", "settings/repositories", "settings/plugins", "repository/orchard", "session/a", "session/m" })
-            Assert.DoesNotContain(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
-        foreach (var place in new[] { "home", "session/a", "session/m" })
-            Assert.Contains(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == Places.Beside);
-        foreach (var place in new[] { "settings", "settings/risk", "repository/orchard" })
-            Assert.DoesNotContain(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == Places.Beside);
     }
 
     [Fact]

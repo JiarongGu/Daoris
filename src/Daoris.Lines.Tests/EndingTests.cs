@@ -45,4 +45,20 @@ public class EndingTests
         var end = world.Lines.EndOf(given)!;
         Assert.Equal(("given-up", "not needed any more"), (end.Kind, end.Cause!.Authored));
     }
+
+    [Fact]
+    public async Task A_landing_Delivery_stopped_ends_as_refused_and_still_does_after_Daoris_starts_again()
+    {
+        using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a reader nobody is seated for: the landing waits
+        var line = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
+        await world.Delivery.LookAsync(Bound);
+
+        await world.Delivery.StopAsync(line, "the checks were refused", Bound);
+        await world.Until(line, f => f.OfType<Released>().Any(), "the stop released the line");
+
+        Assert.Equal("refused", world.Lines.EndOf(line)!.Kind);
+        world.Reopen();   // Lines' own actor is minted again: the stop it wrote before is still its own
+        Assert.Equal("refused", world.Lines.EndOf(line)!.Kind);
+    }
 }

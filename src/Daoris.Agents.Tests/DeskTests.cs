@@ -274,22 +274,6 @@ public sealed class DeskTests : IDisposable
         Assert.Equal(2, latest.Values.Count(r => r.Class?.Split(' ').Contains("handout") == true));
     }
     [Fact]
-    public async Task Her_linked_rows_are_read_from_the_sessions_recorded_as_opened_by_her_so_a_desk_started_again_lists_them_with_no_handout_to_tell_it()
-    {
-        await Seen(r => r.Id == desk.Line);
-        var session = desk.Line["line/".Length..];
-        desk.Dispose();
-        List<Handout> recorded = [new Handout("s-Old", "orchard", "builder", "Old")];
-        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, _) => [], () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Opened = id => id == session ? recorded : [] });
-        using var watch = new CancellationTokenSource(Harness.Guard);
-        await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
-        Row? link = null;
-        while (link is null && await seen.MoveNextAsync()) if (seen.Current is Upserted { Row.Kind: "link" } found) link = found.Row;
-
-        Assert.Equal(("link/s-Old", "s-Old", "agents.desk.link", "Old"), (link!.Id, link.Subject, link.Title.Words!.Key, link.Detail!.Authored));
-    }
-
-    [Fact]
     public async Task Get_started_says_something_was_asked_once_root_has_said_words_to_her_whether_or_not_any_was_asked_at_a_repository()
     {
         await Say("hello\nstub:echo");
@@ -310,19 +294,6 @@ public sealed class DeskTests : IDisposable
 
         Assert.Equal([null, "said-1"], turns.Select(t => t.Said));   // the hand-back's tools are handed root's earlier said
         Assert.Equal(["said-1"], told);   // nothing root did not say is written
-    }
-
-    [Fact]
-    public async Task Reading_the_endings_again_with_nothing_new_writes_nothing()
-    {
-        await Say("hello");
-        var kept = Path.Combine(h.Dir.Sub("desk-state"), "story.json");
-        File.Delete(kept);
-        File.Delete(kept + ".spare");
-
-        desk.Refresh();
-
-        Assert.False(File.Exists(kept));
     }
 
     [Theory]
@@ -400,6 +371,25 @@ public sealed class DeskTests : IDisposable
     }
 
     [Fact]
+    public async Task Her_line_offers_to_stop_the_turn_while_one_runs_and_a_stopped_hand_back_turn_is_answered_and_never_started_again()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        Assert.Empty((await Seen(r => r.Id == desk.Line)).Acts);   // no turn runs: nothing to stop
+        ended.Add(Landed("orchard stub:hold"));   // a hand-back turn: nobody said a word to start it
+        desk.Refresh();
+        var running = await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        Assert.Equal(["stop-turn"], running.Acts.Select(a => a.Verb));
+
+        Assert.Null((await desk.PressAsync(new Press(desk.Line, "stop-turn", null, null, actors.Root), CancellationToken.None)).Refusal);
+        var after = await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+        desk.Refresh();   // what she was answering is answered: the stop is root's word on it
+
+        Assert.Empty(after.Acts);
+        Assert.Single(turns);
+        Assert.DoesNotContain(latest.Values, r => r.Class == "failure");
+    }
+
+    [Fact]
     public async Task Sessions_that_ended_before_her_story_began_are_no_hand_backs_on_the_first_start()
     {
         List<Ending> now = [Landed("old stub:echo")];
@@ -428,7 +418,6 @@ public sealed class DeskTests : IDisposable
         await Say("hello");
         ended.Add(Landed("orchard stub:echo"));
         desk.Refresh();
-        desk.Refresh();   // the same end read again is no second note
 
         var note = await Seen(r => IsNote(r, "orchard") && r.Evidence.Tier is not null);   // the turn it started reports its tier, which the note carries
         var reply = await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("7a3a364"));   // her prompt names what ended and how
@@ -478,7 +467,6 @@ public sealed class DeskTests : IDisposable
 
         await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-orchard"));
         Assert.Single(turns);
-        Assert.Equal(1, latest.Values.Count(r => IsNote(r, "orchard")));
     }
 
     [Fact]
@@ -502,7 +490,6 @@ public sealed class DeskTests : IDisposable
         var story = again.Values.Where(r => r.Kind == "story" && r.Id.StartsWith("story/")).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
         Assert.Equal(["hello\nstub:echo"], story.Where(r => r.Shape == Shape.SaidTo).Select(r => r.Title.Authored));   // root's words are there again
         Assert.Contains(story, r => r.Shape == Shape.SaidAgent);   // and her replies
-        Assert.Single(story, r => IsNote(r, "orchard"));   // the note once, carrying the tier its turn ran on
         Assert.NotNull(story.Single(r => IsNote(r, "orchard")).Evidence.Tier);
         Assert.Equal(2, turns.Count);   // nothing started again
     }

@@ -53,6 +53,17 @@ public class PinnedPlaceTests
     }
 
     [Fact]
+    public void A_note_after_the_read_mark_is_counted_in_words_the_catalogues_hold()
+    {
+        var rows = new[] { Line(), Of("story/q1/000000", "story", 1, @class: "turn"), Of("story/q1/000001", "story", 11, @class: "note landed") };
+
+        var digest = Places.Of("session/q1", rows, Noon.AddMinutes(10), Places.Tail).Extra.Single(r => r.Id == "digest/q1/note");
+
+        var words = Lexicon.Of([typeof(ViewService).Assembly]);
+        Assert.All(new[] { "en", "zh-Hans" }, language => Assert.DoesNotContain("views.digest", words.Say(digest.Title, language)));   // a key the catalogue lacks is shown as itself
+    }
+
+    [Fact]
     public void The_panel_beside_the_session_holds_the_agents_pane_with_the_parts_of_the_line()
     {
         var rows = new[] { Line("part/q1/1", "part/q1/2"), Of("part/q1/1", "part", 1, RowState.Done), Of("part/q1/2", "part", 2, RowState.Working) };

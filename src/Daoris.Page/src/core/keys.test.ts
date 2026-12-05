@@ -30,8 +30,3 @@ test("while the owner types in a field a place key is nothing, and the palette's
   assert.equal(binding(press("k", { ctrlKey: true }), table, true)?.id, "palette");
   assert.equal(binding(press("Escape"), table, true)?.id, "close");
 });
-
-test("Ctrl+Alt+I is no key: the assistant is the session the owner opens, not a rail to open", () => {
-  assert.equal(binding(press("i", { ctrlKey: true, altKey: true }), table), null);
-  assert.equal(binding(press("i", { ctrlKey: true }), table), null);
-});

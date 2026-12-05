@@ -544,6 +544,28 @@ public class ViewsTests
     }
 
     [Fact]
+    public async Task What_read_sessions_says_of_a_session_root_stopped_is_what_her_hand_back_says_stopped_by_root()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var one = home.NewRepo("r1");
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r1", one.Folder] }) await Root(page, step);
+        var sid = await Her(page);
+        await DeskHeard(page, await DeskSay(page, $"Look\nstub:tool open_session {JsonSerializer.Serialize(new { repository = "r1", title = "First", brief = "look around" })}"));
+        var listed = await DeskCall(page, "read_sessions", new { });
+        var session = System.Text.RegularExpressions.Regex.Match(listed, @"([^ ]+) of r1, First", System.Text.RegularExpressions.RegexOptions.None).Groups[1].Value;
+        Assert.NotEmpty(session);
+
+        await page.OpenShowingAsync($"session/{session}", $"line/{session}");
+        var stopped = await page.PressAsync($"line/{session}", "stop", new { });
+        Assert.True(stopped["refusal"] is null, stopped.ToJsonString());
+        await page.OpenShowingAsync($"session/{sid}", "her note of the stop", r => ((string?)r["class"])?.StartsWith("note stopped") == true);
+        await page.OpenShowingAsync($"session/{sid}", "her hand-back answered", r => (string?)r["id"] == $"line/{sid}" && (string?)r["state"] == "Idle");
+
+        Assert.Contains("First: stopped by root", await DeskCall(page, "read_sessions", new { }));
+    }
+
+    [Fact]
     public async Task The_sessions_she_opened_stay_nested_under_her_when_the_host_starts_again()
     {
         using var home = new Home();

@@ -33,7 +33,7 @@ public class RailCardsTests
         Assert.Equal(["pane/sessions", "pane/decisions"], Panes(Of("session/m", [main])).Select(s => s.Id));
         Assert.Equal(["pane/machine", "pane/usage"], Panes(Of("home", [machine])).Select(s => s.Id));
         Assert.All(new[] { "session/q1", "session/m", "home" }, p => Assert.All(Panes(Of(p, [Line(), main, machine])), s => Assert.Equal("pane", s.Class)));
-        Assert.DoesNotContain(Of("settings", [Line()]).Regions, r => r.Id == "region/rail");   // Settings has no panel
+        Assert.All(new[] { "settings", "repository/orchard" }, p => Assert.DoesNotContain(Of(p, [Line()]).Regions, r => r.Id == "region/rail"));   // Settings and a set-up have no panel
         Assert.Empty(Of("home", [machine]).Regions.Single(r => r.Id == Places.Main).Own);   // the machine stands in its pane, not beside the list
     }
 
@@ -58,7 +58,7 @@ public class RailCardsTests
     }
 
     [Fact]
-    public void The_checks_pane_is_the_requirements_of_the_lines_run_in_the_run_order_and_says_when_none_is_declared()
+    public void The_checks_pane_is_the_requirements_of_the_lines_run_in_the_run_order_and_says_it_waits_for_a_landing_apart_from_a_landing_that_has_none()
     {
         var rows = new[]
         {
@@ -71,7 +71,8 @@ public class RailCardsTests
 
         Assert.Equal(["landing-1/reader", "landing-1/checks"], pane.Members);
         Assert.Equal(("views.rail.progress", "1", "2", RowState.Working), (pane.Detail!.Words!.Key, Arg(pane.Detail, "done"), Arg(pane.Detail, "total"), pane.State));
-        Assert.Equal("views.pane.checks.none", Pane([Line()], "checks").Detail!.Words!.Key);
+        Assert.Equal("views.pane.checks.waiting", Pane([Line()], "checks").Detail!.Words!.Key);   // no landing yet: what it will check is not known
+        Assert.Equal("views.pane.checks.none", Pane([Line(), R("landing-2", "landing", 1, RowState.Working, Shape.Landing)], "checks").Detail!.Words!.Key);
     }
 
     [Fact]
@@ -142,6 +143,15 @@ public class RailCardsTests
     }
 
     [Fact]
+    public void A_session_she_handed_out_whose_line_is_not_there_stands_in_the_sessions_pane_as_its_link_and_the_pane_is_not_reported()
+    {
+        var sessions = Pane([R("line/m", "line", subject: "m", @class: "main"), R("link/x", "link", subject: "x", @class: "linked"), R("link/b", "link", subject: "b", @class: "linked"), R("line/b", "line", subject: "b")], "sessions", "session/m");
+
+        Assert.Equal(["link/x", "line/b"], sessions.Members);
+        Assert.Equal("views.rail.not-reported", sessions.Detail!.Words!.Key);   // a source that did not say is not "nothing here"
+    }
+
+    [Fact]
     public void Homes_machine_pane_holds_what_the_machine_runs_and_holds_back_and_its_usage_pane_the_accounts_with_their_windows_under_each()
     {
         var machine = R("machine", "machine", 0, RowState.Waiting, Shape.Region, null, detail: Text.Written("1 runs"), children: ["m/1", "m/2"]);
@@ -152,7 +162,9 @@ public class RailCardsTests
         Assert.Equal(["m/1", "m/2"], panes["pane/machine"].Members);
         Assert.Equal((RowState.Waiting, "1 runs"), (panes["pane/machine"].State, panes["pane/machine"].Detail!.Authored));
         Assert.Equal(["a"], panes["pane/usage"].Members);
-        Assert.All(Panes(Of("home", [])), s => Assert.Equal("views.rail.not-reported", s.Detail!.Words!.Key));   // a source that is not there is not reported, never "nothing here"
+        var bare = Panes(Of("home", [])).ToDictionary(s => s.Id);
+        Assert.Equal("views.rail.not-reported", bare["pane/machine"].Detail!.Words!.Key);   // a machine that is not there is not reported, never "nothing here"
+        Assert.Null(bare["pane/usage"].Detail);   // no account is an empty list: the shell's toast tells of a source that failed
         Assert.Equal(Shape.Fact, panes["pane/usage"].Draw);   // an account is a line here; its windows are its opened body
     }
 

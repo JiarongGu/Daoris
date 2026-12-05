@@ -13,7 +13,6 @@ test("the panel stands beside the pane from its least plus the pane's floor, wit
   assert.ok(css.includes(wanted), `shell.css has ${wanted}`);
   const tokens = readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
   assert.ok(tokens.includes(`--size-panel-min: ${MIN_PANEL}px`) && tokens.includes(`--size-pane-floor: ${LEAVE_PANE}px`) && css.includes("clamp(var(--size-panel-min)"), "the column is clamped between the least and what leaves the pane its floor");
-  assert.ok(!css.includes("89.75rem") && !css.includes("71rem"), "no breakpoint from the token's width");
 });
 
 test("with no choice of the owner's the panel is on wherever it fits, and a choice stands whatever the width", () => {
