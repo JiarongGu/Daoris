@@ -24,8 +24,8 @@ public sealed class HostRuntime : IAsyncDisposable
     HostRuntime(Home home, string? profile, Action<string>? openFolder, Action<string>? openLink)
     {
         Home = home;
+        var log = new HostLog(home.Sub("host.log"));   // opened first: a start that fails says why, and nothing is held yet if it cannot
         held = home.TakeLock();
-        var log = new HostLog(home.Sub("host.log"));   // opened first: a start that fails says why
         try
         {
             units = new Units(home, log.Write, life.Token, profile, openFolder, openLink);   // opening the units is the recovery: each line is looked at once
