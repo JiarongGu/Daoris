@@ -163,8 +163,8 @@
         "src/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 1405,
-        "tests": 1865,
+        "production": 1407,
+        "tests": 1868,
         "ratio": 1.35
       }
     },
