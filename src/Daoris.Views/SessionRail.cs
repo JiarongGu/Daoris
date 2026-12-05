@@ -36,7 +36,7 @@ static class SessionRail
     static Section Pane(string name, IEnumerable<string> members, Text? detail, RowState state, Shape? draw = null) => new($"pane/{name}", $"views.pane.{name}", [.. members], detail, State: state, Draw: draw, Class: PaneClass);
 
     /// <summary>A pane's dot: amber where something waits on root, accent where something works, none else.</summary>
-    static RowState Dot(IEnumerable<RowState> states) { var all = states.ToList(); return all.Contains(RowState.NeedsYou) ? RowState.NeedsYou : all.Contains(RowState.Working) ? RowState.Working : RowState.Idle; }
+    internal static RowState Dot(IEnumerable<RowState> states) { var all = states.ToList(); return all.Contains(RowState.NeedsYou) ? RowState.NeedsYou : all.Contains(RowState.Working) ? RowState.Working : RowState.Idle; }
 
     /// <summary>What one line stands at for the Checks and Changes panes and the chip: its landing (the latest) standing for its requirements in the landing's own order (the landing's rows, joined by Subject, never copied),
     /// and the commits and files it changed, with the panes' member lists.</summary>
@@ -78,7 +78,7 @@ static class SessionRail
         var panes = new[]
         {
             Pane("changes", stand.Changes, ChangesSaid(stand), RowState.Idle, Shape.Fact),
-            Pane("checks", Ids(stand.Requirements), stand.Requirements.Count == 0 ? Text.Of("views.pane.checks.none") : Count("views.rail.progress", ("done", stand.Requirements.Count(r => r.State == RowState.Done)), ("total", stand.Requirements.Count)), Dot(stand.Requirements.Select(r => r.State)), Shape.Requirement),
+            Pane("checks", Ids(stand.Requirements), stand.Requirements.Count == 0 ? Text.Of(stand.Landing is null ? "views.pane.checks.waiting" : "views.pane.checks.none") : Count("views.rail.progress", ("done", stand.Requirements.Count(r => r.State == RowState.Done)), ("total", stand.Requirements.Count)), Dot(stand.Requirements.Select(r => r.State)), Shape.Requirement),
             Pane("agents", [.. Ids(partRows), .. Ids(actors), .. Ids(Kind("fact").Where(r => r.Class == "access")), .. Ids(accounts.Select(a => a.Fact))], working > 0 ? Count("views.rail.working", ("count", working)) : null, Dot(partRows.Concat(actors).Select(r => r.State)), Shape.Agent),
             asked.Pane,
         };
@@ -116,24 +116,26 @@ static class SessionRail
     }
 
     /// <summary>A main session's panes: the sessions she handed out, each its session's own line (so its state, its time and its acts are the line's) worn with the role and repository its link names, the cast of its newest start as its words
-    /// and, opened, that start and its stages (the landing's requirements); only its Stop stays. A footer counts those that landed and those that failed today. Then her own decisions.</summary>
+    /// and, opened, that start and its stages (the landing's requirements); only its Stop stays. A session whose line is not among the rows stands as its link, and the pane is *not reported* while any does. A footer counts those that landed and those that failed today. Then her own decisions.</summary>
     public static (Region Region, IReadOnlyList<Row> Extra) Main(string line, IReadOnlyCollection<Row> rows, DateTimeOffset now)
     {
-        var handed = new List<Row>();
-        foreach (var link in rows.Where(r => r.Kind == "link"))
+        var (handed, members, unread) = (new List<Row>(), new List<string>(), false);
+        foreach (var link in rows.Where(r => r.Kind == "link" && r.Subject is not null))
         {
-            if (rows.FirstOrDefault(r => r.Kind == "line" && r.Subject == link.Subject) is not { } own || link.Subject is not { } session) continue;
+            var session = link.Subject!;
+            if (rows.FirstOrDefault(r => r.Kind == "line" && r.Subject == session) is not { } own) { unread = true; members.Add(link.Id); continue; }   // its line is not there (it never started, or Lines' source is down): the link stands as itself
             var start = own.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).LastOrDefault(r => r?.Kind == "part");
             handed.Add(own with { Title = link.Title, Detail = start?.Detail ?? own.Detail, Acts = [.. own.Acts.Where(a => a.Verb == "stop")], Children = [.. Ids(new[] { start }.OfType<Row>()), .. Ids(Stand(session, rows).Requirements)] });
+            members.Add(own.Id);
         }
         bool Today(Row r) => At(r).ToLocalTime().Date == now.ToLocalTime().Date;
         var (landed, failed) = (handed.Count(r => r.State == RowState.Done && Today(r)), handed.Count(r => r.State == RowState.Failed && Today(r)));
         var asked = Decisions(line, rows, [.. rows.Where(r => r.Subject == line)]);
-        var sessions = Pane("sessions", Ids(handed), landed + failed > 0 ? Count("views.pane.sessions.today", ("landed", landed), ("failed", failed)) : null, Dot(handed.Select(r => r.State)));
+        var sessions = Pane("sessions", members, unread ? NotReported : landed + failed > 0 ? Count("views.pane.sessions.today", ("landed", landed), ("failed", failed)) : null, Dot(handed.Select(r => r.State)));
         return (new Region(Places.Beside, [sessions, asked.Pane], []), [.. handed, .. asked.Extra]);
     }
 
-    /// <summary>Home's panes: what the machine runs and holds back (the machine row's own rows, its state and its counts) and the accounts, each a line that opens on its windows. A source that is not there (or failed, so its rows never came) is *not reported*, never *nothing here*.</summary>
+    /// <summary>Home's panes: what the machine runs and holds back (the machine row's own rows, its state and its counts) and the accounts, each a line that opens on its windows. A machine that is not there is *not reported*, never *nothing here*; no account is an empty list (the shell tells of a source that failed).</summary>
     public static Region Home(Row? machine, IReadOnlyList<Row> accounts) =>
-        new(Places.Beside, [Pane("machine", machine?.Children ?? [], machine is null ? NotReported : machine.Detail, machine?.State ?? RowState.Idle), Pane("usage", Ids(accounts), accounts.Count == 0 ? NotReported : null, RowState.Idle, Shape.Fact)], []);
+        new(Places.Beside, [Pane("machine", machine?.Children ?? [], machine is null ? NotReported : machine.Detail, machine?.State ?? RowState.Idle), Pane("usage", Ids(accounts), null, RowState.Idle, Shape.Fact)], []);
 }

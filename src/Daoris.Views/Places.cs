@@ -25,7 +25,7 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Reg
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
 /// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
-/// line's transcript), `asks`, the six sections of `settings` and `repository/&lt;name&gt;` (a repository's set-up, a place of Settings'). Home, a line's transcript and the asks list the conversations in their side (the lines by where each stands); Settings'
+/// line's transcript), the six sections of `settings` and `repository/&lt;name&gt;` (a repository's set-up, a place of Settings'). Home and a line's transcript list the conversations in their side (the lines by where each stands); Settings'
 /// side links to its sections, with no count.</summary>
 public static class Places
 {

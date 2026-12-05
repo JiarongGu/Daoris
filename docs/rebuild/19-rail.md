@@ -13,13 +13,13 @@ draws and computes no number.
 
 | Place | Panes |
 |---|---|
-| A main session | **Sessions** (every session she handed out: its own line worn with its role and repository, the cast of its newest start, its state, its stages and *Stop*; the footer *Landed today {n} · Failed {m}* while any landed or failed), **Decisions** |
+| A main session | **Sessions** (every session she handed out: its own line, or its link as it stands where the line is not there (the pane then says *Not reported*), worn with its role and repository, the cast of its newest start, its state, its stages and *Stop*; the footer *Landed today {n} · Failed {m}* while any landed or failed), **Decisions** |
 | A session | **Changes** (the copy's folder with *Open folder*, commits, files with `+ −`, where it landed), **Checks** (the run's requirements, *n of m done*), **Agents** (each start with account and tier that ran, opened on its context, servers and tokens; the readers, holders and gate processes; the access; each account on its windows), **Decisions** (Daoris's calls and asks of this session, *All decisions of this session*) |
 | Home | **Machine** (what the scheduler runs and holds back), **Usage** (the accounts, each on its windows) |
 | Settings, a repository's set-up | no panel and no toggle (the strip offers `strip/rail` only where the layout has the region) |
 
 A dot is amber while something waits on the owner and accent while something works; the strip's ◨ toggle shows the most urgent of them while the panel is shut.
-A pane with nothing says *Nothing here yet* (or the words of its unit: *Nothing changed yet*, *No checks declared for this repository*); a pane nothing reports on
+A pane with nothing says *Nothing here yet* (or the words of its unit: *Nothing changed yet*, *No checks declared for this repository* for a landing that has none, *Checked once a commit is submitted* before a session has a landing); a pane nothing reports on
 says *Not reported*. No figure of nothing stands ("0 at work", "0 open" are not said).
 
 ## The row

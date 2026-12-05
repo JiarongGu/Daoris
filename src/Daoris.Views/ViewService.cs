@@ -273,7 +273,7 @@ public sealed class ViewService : IDisposable
             }
 
             // The title strip: the one count in the window of what waits on root (a press goes
-            // to the oldest of it, Home where it names none), and a toggle for each of the two regions root may show or hide (every place has both). Whether a region is shown is the window's to keep.
+            // to the oldest of it, Home where it names none), and a toggle for the side list and, where the place has one, the panel (Settings and a set-up have none). Whether a region is shown is the window's to keep.
             Row Strip(Layout around)
             {
                 var items = new List<string>();
@@ -286,17 +286,13 @@ public sealed class ViewService : IDisposable
                 return Make("shell/strip", Text.Of("views.region"), items, "strip");
             }
 
-            static RowState RailDot(Layout around)
-            {
-                var panes = around.Regions.Where(r => r.Id == Places.Beside).SelectMany(r => r.Sections).Select(s => s.State).ToList();
-                return panes.Contains(RowState.NeedsYou) ? RowState.NeedsYou : panes.Contains(RowState.Working) ? RowState.Working : RowState.Idle;
-            }
+            static RowState RailDot(Layout around) => SessionRail.Dot(around.Regions.Where(r => r.Id == Places.Beside).SelectMany(r => r.Sections).Select(s => s.State));
 
             static Dictionary<string, string> Counted(int n) => new() { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) };
         }
     }
 
-    /// <summary>A press: a caller holding `operate`'s only; the row's own unit judges it and answers (the ask composer with no repository picked is the desk's: it is put to the assistant).</summary>
+    /// <summary>A press: a caller holding `operate`'s only; the row's own unit judges it and answers (words sent through the composer's *Assistant* door are the desk's: they are put to her).</summary>
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
         if (!permits.Holds(by, Acts.Operate)) return new Answer(null, new Words("views.refused.permission", new Dictionary<string, string> { ["act"] = Acts.Operate }));
