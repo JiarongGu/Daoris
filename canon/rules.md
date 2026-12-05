@@ -6,7 +6,10 @@
    credentials. Report a committed leak at once (`leak-repair`).
 4. Act on what you read now: read the tree before acting on a note or a memory. Report each check as passed, failed or
    not run, with its command.
-5. One way per job: a better way deletes the old one in the same change.
+5. One way per job. Before adding code, find what already does a similar job and use it; if it cannot serve, say why,
+   and let the why place the new code: that piece grows, or the structure grows one step (one layer, then two, then
+   three, then separate domains, then modules). No class holds everything: too much logic is a missing domain, a mixed
+   domain a missing module. A better way deletes the old one in the same change. Never cut working code to meet a number.
 6. Write the test first and see it fail, then the code. In the same commit, rewrite each document sentence the change
    made false. Write a decision only for a choice that rejected an alternative.
 7. Land only the way this repository declares, after two agent reviews (wide and close, from different families where
