@@ -323,8 +323,7 @@ public sealed class ViewService : IDisposable
         IRowSource? source;
         lock (gate) publishers.TryGetValue(press.RowId, out source);
         if (source is null) return new Answer(null, new Words("views.refused.row"));
-        var answer = await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
-        return answer.Made is { } made && HomePlace.ThreadOf(made) is { } thread ? new Answer(answer.Row, answer.Refusal) { Made = thread } : answer;   // root's words made a said: the window shows the thread it stands as
+        return await source.PressAsync(press with { By = by }, ct);   // the unit hears who pressed from the seat, never from the press
     }
 
     /// <summary>The words of a send to the assistant with the place the window shows set as their `place` (one the sender put there is replaced): she is told where root is

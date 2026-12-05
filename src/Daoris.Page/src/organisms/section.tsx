@@ -19,7 +19,7 @@ import "./section.css";
 function Value({ id, first }: { id: string; first: boolean }) {
   const row = useRow(id);
   const picked = useRow(row?.form?.pickLabel ? row.form.initial ?? "" : "");
-  if (row?.shape !== "Setting") return null;   // a fold line shows the values of settings; the rows of another shape (the earlier threads) have none
+  if (row?.shape !== "Setting") return null;   // a fold line shows the values of settings; the rows of another shape (a session's line) have none
   return <Text tone="faint">{first ? "" : " · "}{ui("section.value", { label: show(row.title), value: picked ? show(picked.title) : row.form?.initial ?? "" })}</Text>;
 }
 

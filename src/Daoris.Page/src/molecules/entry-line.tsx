@@ -25,7 +25,7 @@ export function Glance({ id, shares }: { id: string; shares: boolean }) {
     : <Text tone="faint">{show(row.title)}</Text>;
 }
 
-/// The closed half of an entry, the cells of a line that opens in place (a summary's content): the state mark and the name over what it is and its glance facts, the glance cell (the facts that hold a share, else a sentence: an account's own, a thread's wait),
+/// The closed half of an entry, the cells of a line that opens in place (a summary's content): the state mark and the name over what it is and its glance facts, the glance cell (the facts that hold a share, else a sentence: an account's own, a wait's cause),
 /// where it stands (the state's word and until when) and the chevron. The same four cells in every row of a list, so they align down it; the body an entry opens to is its own.
 export function EntryLine({ row, name, sub, sentence }: { row: Row; name: ReactNode; sub?: string; sentence?: string }) {
   return (

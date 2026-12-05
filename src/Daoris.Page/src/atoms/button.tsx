@@ -10,6 +10,6 @@ export function Button({ variant = "default", size = "control", holding = false,
 }
 
 /// An address the window goes to (another place); never leaves it. `className` is the molecule's own name for how it is drawn.
-export function Link({ href, children, className = "link", current, label, onClick }: { href: string; children: ReactNode; className?: string; current?: boolean; label?: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
-  return <a className={className} href={href} aria-current={current ? "page" : undefined} aria-label={label} title={label} onClick={onClick}>{children}</a>;
+export function Link({ href, children, className = "link", current, label, data, onClick }: { href: string; children: ReactNode; className?: string; current?: boolean; label?: string; data?: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+  return <a className={className} href={href} aria-current={current ? "page" : undefined} aria-label={label} title={label} data-row={data} onClick={onClick}>{children}</a>;
 }

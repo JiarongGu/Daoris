@@ -18,7 +18,7 @@ import "./side-list.css";
 function Conversation({ id, place }: { id: string; place: string }) {
   const row = useRow(id);
   if (!row) return null;
-  return <SideItem href={row.opens ? addressOf(row.opens) : undefined} state={row.state} title={show(row.title)} sub={[row.detail ? show(row.detail) : "", row.waitsOn ? show(row.waitsOn) : ""].filter(Boolean).join(" · ")} iso={row.since ?? row.evidence.asOf} current={row.opens === place} />;
+  return <SideItem href={row.opens ? addressOf(row.opens) : undefined} state={row.state} title={show(row.title)} sub={[row.detail ? show(row.detail) : "", row.waitsOn ? show(row.waitsOn) : ""].filter(Boolean).join(" · ")} iso={row.since ?? row.evidence.asOf} current={row.opens === place} data={id} />;
 }
 
 /// One section of the side as the core sent it: a link to a place (Settings, with no count), or a titled list of conversations, or the sentence the core

@@ -18,7 +18,7 @@
   "views.strip.nothing": { "en": "Nothing needs you", "zh": "没有等你处理的事" },
   "views.strip.side": { "en": "Show or hide the left panel", "zh": "显示或隐藏左侧栏" },
   "views.strip.rail": { "en": "Show or hide the right panel", "zh": "显示或隐藏右侧栏" },
-  "views.failed": { "en": "Part of this window did not load. Trying again.", "zh": "窗口的一部分没能载入，正在重试。" },
+  "views.failed": { "en": "Some of this window did not load. Trying again.", "zh": "窗口的一部分没能载入，正在重试。" },
   "views.region": { "en": "Region", "zh": "区域" },
   "views.refused.permission": { "en": "You have no permission for {act}", "zh": "你没有“{act}”的权限" },
   "views.refused.stale": { "en": "That changed while you looked; look again", "zh": "这一项刚刚有变化，请再看一眼" },

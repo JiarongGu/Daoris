@@ -15,8 +15,8 @@ public static class Palette
 
     const int Shown = 40;
 
-    /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed nor waiting on root's words.</summary>
-    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs && !Held.Contains(act.Verb);
+    /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed, nor waiting on root's words, nor a link (its menu goes to the place).</summary>
+    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs && act.Opens is null && !Held.Contains(act.Verb);
 
     /// <summary>The acts that install, remove or sign out: never a palette row, since one press must not do what the owner meant to look at (its place is where it is taken).</summary>
     static readonly HashSet<string> Held = ["install", "update", "cancel-install", "remove", "uninstall", "delete", "erase", "sign-out"];
@@ -49,13 +49,12 @@ public static class Palette
 
         if (!side)
             foreach (var name in Places.Doors) Add($"command/place/{name}", Text.Of($"views.place.{name}"), null, RowState.Idle, [], name, $"{Say(Text.Of($"views.place.{name}"))} {name}");
-        // A thread opens Home at itself (its `Subject`, which the window brings into view, opened); a line or a card that stands alone opens its session.
+        // A line, or a wait that stands on one, opens its session.
         foreach (var entry in chosen.Waiting.Concat(chosen.Moving).Concat(chosen.Finished).Concat(chosen.Earlier))
-            if (entry.Kind == "thread") Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], "home", words.Search(entry, lang), entry.Id);
-            else if (chosen.Opens.TryGetValue(entry.Id, out var opens)) Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], opens, words.Search(entry, lang));
+            if (chosen.Opens.TryGetValue(entry.Id, out var opens)) Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], opens, words.Search(entry, lang));
         if (!side)
         {
-            var entries = chosen.Waiting.Concat(chosen.Moving).Concat(chosen.Finished).ToList();
+            var entries = chosen.Moving.Concat(chosen.Finished).ToList();   // a wait's own acts are on its row, which `offering` holds
             foreach (var entry in entries.Concat(offering.Where(r => entries.All(e => e.Id != r.Id)).OrderBy(r => r.Kind, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal)))
                 foreach (var act in entry.Acts.Where(a => Takes(entry, a)))
                 {

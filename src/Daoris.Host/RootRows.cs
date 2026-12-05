@@ -94,7 +94,7 @@ sealed class RootRows : IRowSource
         string shown;   // what the press made, which the window brings into view
         try
         {
-            if (row.Id == "composer/ask") shown = $"ask/{(await verbs.OpenedAsync(words[1], words[2], by, ct)).Value}";   // the said root's words are (Work's row), which the window shows as the thread they made
+            if (row.Id == "composer/ask") shown = $"line/{(await verbs.OpenedAsync(words[1], words[2], by, ct)).Value}";   // the session the words opened: its line stands in the side list
             else { await verbs.RunAsync(words[0], words[1..], by, ct); shown = $"repository/{words[2]}"; }
         }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }

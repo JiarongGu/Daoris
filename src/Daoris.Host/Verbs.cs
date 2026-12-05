@@ -56,8 +56,8 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are {List}"),
             });
 
-    /// <summary>`open` as Home's composer sends it, under the same guard as the console's: the said root's words are, which the window shows as the thread they made.</summary>
-    internal async Task<SaidId> OpenedAsync(string repo, string words, Actor by, CancellationToken ct) => (await Guarded("open", by, () => OpenAsync(repo, words, by, ct))).Said;
+    /// <summary>`open` as Home's composer sends it, under the same guard as the console's: the session they opened, which the window brings into view as its line.</summary>
+    internal async Task<SessionId> OpenedAsync(string repo, string words, Actor by, CancellationToken ct) => (await Guarded("open", by, () => OpenAsync(repo, words, by, ct))).Session;
 
     /// <summary>A verb run for its actor: only the seat's but `rows`, a unit's refusal said as the host's, and what changed told once it ran.</summary>
     async Task<T> Guarded<T>(string verb, Actor by, Func<Task<T>> run)
@@ -144,7 +144,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct) =>
         await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
 
-    /// <summary>`open`: root's words at a registered repository, said, then one session there by Work's one path, its line started at once (no question is asked and no agent runs before the builder's). The window's composer reads the said back (the thread its words made); the console the session.</summary>
+    /// <summary>`open`: root's words at a registered repository, said, then one session there by Work's one path, its line started at once (no question is asked and no agent runs before the builder's). The window's composer and the console read the session back.</summary>
     internal async Task<(SaidId Said, SessionId Session)> OpenAsync(string repo, string words, Actor by, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");

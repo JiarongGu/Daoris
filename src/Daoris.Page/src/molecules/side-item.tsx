@@ -8,7 +8,7 @@ import "./side-item.css";
 
 /// One conversation in the side panel: its state mark, its title, one line of where and what, and when. A press opens it where the row says what it opens; the one
 /// shown is marked current.
-export function SideItem({ href, state, title, sub, iso, current }: { href?: string; state: RowState; title: string; sub?: string; iso?: string; current: boolean }) {
+export function SideItem({ href, state, title, sub, iso, current, data }: { href?: string; data: string; state: RowState; title: string; sub?: string; iso?: string; current: boolean }) {
   const inside = (
     <>
       <StateMark state={state} quiet />
@@ -17,5 +17,5 @@ export function SideItem({ href, state, title, sub, iso, current }: { href?: str
       {sub ? <Box className="side-sub"><Text tone="faint">{sub}</Text></Box> : null}
     </>
   );
-  return href ? <Link href={href} className="side-item" current={current}>{inside}</Link> : <Box className="side-item">{inside}</Box>;
+  return href ? <Link href={href} className="side-item" current={current} data={data}>{inside}</Link> : <Box className="side-item" data={data}>{inside}</Box>;
 }
