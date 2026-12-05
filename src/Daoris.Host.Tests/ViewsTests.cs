@@ -441,7 +441,8 @@ public class ViewsTests
         var card = WaitingQuestion(await page.OpenShowingAsync("home", "a card for root", r => (string?)r["kind"] == "question" && (string?)r["state"] == "NeedsYou"))!;
         if (between is not null) await between();   // root's card waits while something else happens
         var pressed = await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!);
-        Assert.True(pressed["refusal"] is null, $"{verb} on {card.ToJsonString()} was refused: {pressed["refusal"]?.ToJsonString()}; the card now: {Row(await page.OpenAsync("home"), r => (string?)r["id"] == (string)card["id"]!)?.ToJsonString()}");
+        if (pressed["refusal"] is not null)   // the card's present state is read only for a refusal's message: a press that passes opens nothing more
+            Assert.Fail($"{verb} on {card.ToJsonString()} was refused: {pressed["refusal"]!.ToJsonString()}; the card now: {Row(await page.OpenAsync("home"), r => (string?)r["id"] == (string)card["id"]!)?.ToJsonString()}");
         await page.OpenShowingAsync("home", "the card answered", r => (string?)r["id"] == (string)card["id"]! && (string?)r["state"] != "NeedsYou");   // the next card is not this one, which the view still shows waiting until its answer is pushed
         return card;
     }
