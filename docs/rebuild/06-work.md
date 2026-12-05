@@ -106,7 +106,7 @@ its inquiry as its own session and must be the one bound to the question.
   return, anything beyond ASCII (Unicode spaces, typographic quotes and dashes), a bash word opening with `=`, and in
   PowerShell a bare `$ @ , %`, a `-Param:value`, an empty word, or a word still holding `"` or `""` within double quotes
   (Windows PowerShell 5.1 drops the one and splits the others for a native program). A shell tool's own argv (`command` as an
-  array) is read only as exactly a shell named bare and its script (`bash|sh -c`, `powershell|pwsh [-NoProfile] -Command|-c`);
+  array) is read only as exactly a shell named bare and its script (`bash|sh|zsh -c` or `-lc`, `powershell|pwsh [-NoProfile] -Command|-c`);
   any other array is opaque. A known file tool (`Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob`) is the
   tool and the places it names (`Glob`'s pattern among them where it is whole or holds `..`); any other tool, its name and all
   its arguments; a tool with no name is opaque (the door never names one by its title, a label anyone may write; the ask shows the title as its own `title:` line, for display only). An ask is

@@ -207,7 +207,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         new AcpDoor(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
             o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
-            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory)));
+            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory, request.Mode)));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };

@@ -122,6 +122,15 @@ public class RecordedShapeTests : IDisposable
         await run.CancelAsync();
     }
 
+    [Fact]
+    public void Codexs_ask_mode_is_the_one_its_adapter_describes_as_needing_approval_to_edit_files_and_reach_the_network()
+    {
+        var offered = Recording.Load("codex-acp").At("signedIn.sessionNew.result.modes.availableModes").AsArray().Single(m => m!["id"]!.GetValue<string>() == AgentAdapter.For(AgentId.CodexAcp)!.AskModeId)!;
+        Assert.Equal(("read-only", "Requires approval to edit files and access the internet."), (offered["id"]!.GetValue<string>(), offered["description"]!.GetValue<string>()));
+        var codex = AgentAdapter.For(AgentId.CodexAcp)!;   // its Ask and Read are one mode id: the run's own mode tells them apart
+        Assert.Equal((Asking.Asks, Asking.ReadOnly), (codex.Ran("read-only", ".", ".", RunMode.Ask).Asking, codex.Ran("read-only", ".", ".", RunMode.Read).Asking));
+    }
+
     // The mode a session runs in is the one set where the agent answers it and no update says otherwise (Codex opens in `agent` and was not seen to send one), and
     // an open that fails says none.
     [Fact]

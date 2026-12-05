@@ -7,7 +7,7 @@ Paths: A = docs/areas/agents-and-harnesses.md (rule no.), P = src/Daoris.Desktop
 - Every ACP agent is a configuration of one protocol door (initialize, session/new or resume or load, set_config_option, prompt, cancel). Acp.cs:415, AcpOpening.cs:36-99
 - Plugin harnesses: protocol door only, own identity, home and program, no rules, never replace a built name. A:2
 - Superseded by the OpenAI-compatible kind (02-agents.md): dsh is held by an API key alone: none reads signed out ("no key"); a key never read is checked once by a cheap read. A:26
-- Codex states no rule language: it holds none of the owner's denies; asking mode is workspace-write, full is agent-full-access. P/Codex/CodexProvider.cs:40, A:19
+- Codex states no rule language: it holds none of the owner's denies; asking mode is read-only (workspace-write edits and runs unasked), full is agent-full-access. P/Codex/CodexProvider.cs:40, A:19
 - Claude driven mode: auto (else acceptEdits) on ACP, acceptEdits on pipe; Codex "agent"; Codex read-only asks for every read and nothing answers on Windows. A:21
 - A harness with no mapped mode refuses the start, never runs a narrower mode under the label. A:22
 

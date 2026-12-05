@@ -118,6 +118,17 @@ public class PermissionTests
         Assert.Equal("task1", world.Facts(line).OfType<Called>().Single(c => c.Verdict == "root").Opener);
     }
 
+    [Fact]
+    public async Task A_compound_script_in_a_login_shell_is_judged_part_by_part_so_an_allow_of_its_first_part_does_not_pass_the_second()
+    {
+        using var world = new World();
+        await world.Work.Access.SetAsync(new Rule("builder", Call.Run, "npm test *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, World.Bound);
+        var (_, _, ask) = await Open(world);
+        var asking = ask(new PermissionAsk("exec_command", """{"command":["bash","-lc","npm test a && rm -rf /"]}"""));
+        await world.Work.AnswerAsync(new QuestionId((await QuestionAbout(world, "rm -rf /")).Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
+        Assert.Equal(VerdictKind.Deny, (await asking).Kind);
+    }
+
     [Theory]
     [InlineData("Bash", """{"command":"git push --force origin main"}""")]
     [InlineData("Bash", """{"command":"git reset --hard origin/main"}""")]

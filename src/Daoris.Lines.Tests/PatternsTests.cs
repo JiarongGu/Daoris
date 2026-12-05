@@ -42,6 +42,8 @@ public class PatternsTests
     [InlineData("PowerShell", "Get-ChildItem -Path src", "Get-ChildItem|-Path|src")]
     [InlineData("PowerShell", "Write-Output 'it''s' && dir C:\\src", "Write-Output|it's ; dir|C:\\src")]
     [InlineData("exec_command", "[\"bash\",\"-c\",\"npm test && npm run lint\"]", "npm|test ; npm|run|lint")]   // a shell tool's own argv: exactly a shell and its script
+    [InlineData("exec_command", "[\"bash\",\"-lc\",\"npm test && rm -rf /\"]", "npm|test ; rm|-rf|/")]   // a login shell reads its script as -c does
+    [InlineData("exec_command", "[\"zsh\",\"-c\",\"npm test && rm -rf /\"]", "npm|test ; rm|-rf|/")]
     [InlineData("exec_command", "[\"powershell.exe\",\"-NoProfile\",\"-Command\",\"Get-ChildItem src\"]", "Get-ChildItem|src")]
     [InlineData("Grep", "src", "Grep|src")]   // a file tool and its place
     [InlineData("WebFetch", "https://example.invalid/x", "WebFetch|https://example.invalid/x")]   // any other tool and its arguments
@@ -59,7 +61,7 @@ public class PatternsTests
     [InlineData("PowerShell", "git commit -m ''", null)]   // an empty word, which Windows PowerShell drops
     [InlineData("exec_command", "[\"git\",\"status\"]", null)]   // any other argv is opaque, cmd's among them
     [InlineData("exec_command", "[\"cmd\",\"/c\",\"dir\"]", null)]
-    [InlineData("Bash", "[\"bash\",\"-lc\",\"ls\"]", null)]
+    [InlineData("exec_command", "[\"bash\",\"-x\",\"ls\"]", null)]   // a shell with any other flag is opaque
     [InlineData("", "{\"command\":\"ls\"}", null)]   // a tool with no name
     public void A_shells_text_lowers_to_argv_only_in_the_literal_subset_its_recogniser_reads_its_own_argv_only_as_exactly_a_shell_and_its_script(string tool, string said, string? argv) =>
         Assert.Equal(argv, Lowered(Read(tool, said, null)));
@@ -232,6 +234,6 @@ public class PatternsTests
         Assert.Equal(204, shown.Split('\n').Length);   // nothing folded away
         // Codex's own argv: a shell named bare reads as its script, any other as its words
         Assert.Equal("exec_command\ngit status && ls", Patterns.Readable("exec_command", """{"command":["bash","-c","git status && ls"]}"""));
-        Assert.Equal("exec_command\nbash -lc ls\ncwd: x", Patterns.Readable("exec_command", """{"command":["bash","-lc","ls"],"cwd":"x"}"""));
+        Assert.Equal("exec_command\nbash -x ls\ncwd: x", Patterns.Readable("exec_command", """{"command":["bash","-x","ls"],"cwd":"x"}"""));
     }
 }

@@ -36,7 +36,7 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
 
 /// <summary>The harness mode a run starts in. Own sets none: the agent runs its own default (Claude's `auto`, Codex's `agent`). Each other is set as the agent's own
 /// mode before the prompt (`session/set_mode`), and an agent with no such mode refuses the start, naming itself: Ask is its ask mode (Claude's `default`, Codex's
-/// `workspace-write`), each act it asks about reaching AskPermission and acts its own settings allow passing unasked (root's configuration); Full its full
+/// `read-only`, which asks before every edit and every reach of the network), each act it asks about reaching AskPermission and acts its own settings allow passing unasked (root's configuration); Full its full
 /// access (Claude's `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; Read its read-only mode (Claude's `plan`, Codex's `read-only`).</summary>
 public enum RunMode { Own, Ask, Full, Read }
 

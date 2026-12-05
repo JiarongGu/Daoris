@@ -28,7 +28,7 @@ internal sealed record CommandText(IReadOnlyList<IReadOnlyList<string>>? Parts, 
 /// Anything else cannot be lowered: braces, globs, `\` in bash, `~`, `^`, `#`, `$`, a backquote, a substitution, a redirect, a background `&`, a control character
 /// or a carriage return, anything beyond ASCII, a bash word opening with `=`, and in PowerShell a bare `$ @ , %`, a `-Param:value`, an empty word, a word still
 /// holding `"` or `""` within double quotes (Windows PowerShell splits such a word for a native program). A shell tool's own argv is read only as exactly a shell
-/// named bare and its script (`bash|sh -c`, `powershell|pwsh [-NoProfile] -Command|-c`); any other is opaque. A known file tool is the tool and the places it
+/// named bare and its script (`bash|sh|zsh -c` or `-lc`, `powershell|pwsh [-NoProfile] -Command|-c`); any other is opaque. A known file tool is the tool and the places it
 /// names; any other tool, its name and its arguments; a tool with no name is opaque. Places are read from the directory the ask says (Codex's `cwd`), one outside
 /// the copy leaving the ask unmatchable; where it says none (Claude's, whose shell keeps a `cd` Daoris may never see), only a whole path is placed.</summary>
 internal static class Patterns
@@ -65,12 +65,12 @@ internal static class Patterns
     /// <summary>A shell tool's own argv, read only as exactly a shell named bare and its script, which that shell's recogniser lowers; any other is opaque.</summary>
     static IReadOnlyList<IReadOnlyList<string>>? Unwrap(IReadOnlyList<string> argv) => Script(argv) is { } s ? Lower(s.Text, s.PowerShell) : null;
 
-    /// <summary>The script of a shell named bare in a shell tool's own argv (`bash|sh -c`, `powershell|pwsh [-NoProfile] -Command|-c`), and whether PowerShell reads it; none for any other argv.</summary>
+    /// <summary>The script of a shell named bare in a shell tool's own argv (`bash|sh|zsh -c` or `-lc`, `powershell|pwsh [-NoProfile] -Command|-c`), and whether PowerShell reads it; none for any other argv.</summary>
     static (string Text, bool PowerShell)? Script(IReadOnlyList<string> argv)
     {
         if (argv.Count is < 3 or > 4 || !Pathless(argv[0]) || argv.Any(w => w.Any(c => c is < ' ' or > '~'))) return null;
         var program = Verb(argv[0]);
-        if (program is "bash" or "sh") return argv is [_, "-c", var script] ? (script, false) : null;
+        if (program is "bash" or "sh" or "zsh") return argv is [_, "-c" or "-lc", var script] ? (script, false) : null;
         static bool Command(string flag) => flag.Equals("-Command", StringComparison.OrdinalIgnoreCase) || flag.Equals("-c", StringComparison.OrdinalIgnoreCase);
         var flags = argv.Skip(1).SkipLast(1).ToList();
         return program is "powershell" or "pwsh" && (flags is [var c] && Command(c) || flags is [var n, var d] && n.Equals("-NoProfile", StringComparison.OrdinalIgnoreCase) && Command(d))

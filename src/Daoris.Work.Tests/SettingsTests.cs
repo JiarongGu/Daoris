@@ -175,9 +175,9 @@ public class SettingsTests
         Effect Publish() => work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Effect;   // what a builder's part actually gets
         string Landing(string path) => work.Access.Decide(Call.Of("land", "machine/ws/repo", "a", null, [path])) is var d && d.Effect == Effect.Allow ? "allow" : d.Resolver!;
 
-        Assert.Equal(("none", "daoris.json\ndaoris.lock"), ((await Shown(settings, "policy/land")).Class, (await Shown(settings, "policy/land/paths/files")).Form!.Initial));
+        Assert.Equal(("none", "daoris.json\ndaoris.lock\n**/.claude/**\n**/.codex/**\n.mcp.json"), ((await Shown(settings, "policy/land")).Class, (await Shown(settings, "policy/land/paths/files")).Form!.Initial));
         var named = await Shown(settings, "policy/land/paths");   // the landing's statement for files is shown beside the act's own row
-        Assert.Equal(("root", Words.List(["daoris.json", "daoris.lock"])), (named.Class, named.Title.Words!.Args!["paths"]));
+        Assert.Equal(("root", Words.List(["daoris.json", "daoris.lock", "**/.claude/**", "**/.codex/**", ".mcp.json"])), (named.Class, named.Title.Words!.Args!["paths"]));
         await Press("policy/land/paths/files", "set", Said("canon/**\nsrc/**", "pattern"));   // the files of the landing statement: replaced at once
         Assert.Equal(["root", "allow"], [Landing("src/a.cs"), Landing("daoris.json")]);
         var written = JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "policy.json")))!["rules"]!.AsArray().Select(r => (string)r!["act"]!).Where(a => a != "run").Order().ToList();
