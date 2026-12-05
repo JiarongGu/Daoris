@@ -87,8 +87,8 @@ sealed class Preferences : IRowSource
     IEnumerable<Row> PanelRows(Saved held)
     {
         foreach (var (kind, panes) in SessionRail.Panes)
-            yield return new Row($"{Panel}/tab/{kind}", "choice", 0, Text.Written(kind), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, "panel", null, null, held.Tabs?.GetValueOrDefault(kind) is { } kept && panes.Contains(kept) ? kept : panes[0]);
-        yield return new Row(Panel, PreferenceKind, 0, Text.Written("panel"), null, RowState.Idle, null, null, null, [], read, [.. SessionRail.Panes.Keys.Select(k => $"{Panel}/tab/{k}")], Shape.Item, "panel", Figures: new Dictionary<string, long> { ["width"] = held.Width ?? DefaultWidth });
+            yield return new Row($"{Panel}/tab/{kind}", "choice", 0, Text.Of("views.region"), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, "panel", null, null, held.Tabs?.GetValueOrDefault(kind) is { } kept && panes.Contains(kept) ? kept : panes[0]);
+        yield return new Row(Panel, PreferenceKind, 0, Text.Of("views.region"), null, RowState.Idle, null, null, null, [], read, [.. SessionRail.Panes.Keys.Select(k => $"{Panel}/tab/{k}")], Shape.Item, "panel", Figures: new Dictionary<string, long> { ["width"] = held.Width ?? DefaultWidth });
     }
 
     IEnumerable<Row> Setting(string name, string id, string domain, string[] options, string value, Func<string, Text> title)
