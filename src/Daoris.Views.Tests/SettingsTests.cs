@@ -114,5 +114,6 @@ public class SettingsTests
         var shown = Assert.Single(main, s => s.Members.Contains("risk/unreadable"));
         Assert.Equal(RowState.Failed, shown.State);
         Assert.DoesNotContain(main, s => s.Class is "fold" or "fold-open");   // no fold stands empty under it
+        Assert.Contains(main, s => s.Id == "section/settings-audit");   // History is still listed: the decisions are read from another record
     }
 }

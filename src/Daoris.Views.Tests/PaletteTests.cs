@@ -50,8 +50,10 @@ public class PaletteTests
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words);
 
-        Assert.Equal(["command/place/home", "command/place/settings", "command/entry/need/question/1", "command/entry/line/b", "command/act/question/1/yes", "command/act/question/1/no", "command/setting/theme", "command/setting/language", "command/setting/risk", "command/setting/times"], Ids(found));
+        Assert.Equal(["command/place/home", "command/place/settings", "command/entry/need/question/1", "command/entry/line/b", "command/act/question/1/yes", "command/act/question/1/no", "command/setting/theme", "command/setting/language", "command/setting/risk", "command/setting/times", "command/setting/accounts", "command/setting/roles", "command/setting/repositories", "command/setting/plugins", "command/setting/history"], Ids(found));
         Assert.All(found.Rows, r => Assert.Equal((Shape.Command, "command"), (r.Shape, r.Kind)));
+        Assert.Equal(["settings", "settings", "settings/risk", "settings", "settings/accounts", "settings/roles", "settings/repositories", "settings/plugins", "settings/risk"],
+            found.Rows.Where(r => r.Id.StartsWith("command/setting/", StringComparison.Ordinal)).Select(r => r.Opens));   // every section of Settings is found by its name, History in Permissions
         Assert.Equal("session/a", found.Rows.Single(r => r.Id == "command/entry/need/question/1").Opens);
         Assert.Equal("yes", found.Rows.Single(r => r.Id == "command/act/question/1/yes").Acts.Single().Verb);
     }
