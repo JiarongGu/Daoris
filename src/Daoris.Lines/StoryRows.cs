@@ -59,7 +59,7 @@ internal static class StoryRows
     /// <summary>How many of a line's calls stand as rows, the newest; its row counts those before them.</summary>
     public const int CallsShown = 50;
 
-    /// <summary>The calls Daoris served the line's builder (kind `call`, the rail's Calls card, id `call/&lt;line&gt;/&lt;n&gt;`, its newest <see cref="CallsShown"/>): a
+    /// <summary>The calls Daoris served the line's builder (kind `call`, the Decisions pane, id `call/&lt;line&gt;/&lt;n&gt;`, its newest <see cref="CallsShown"/>): a
     /// tool (class `tool`) with the words it was given, or a permission ask (class `permission`) as its tool, the places it names and the ruler's verdict; and how it
     /// was answered and by whom. The requests its question opened stand under it, and where its answer made a rule that still stands, *See the rule* (`call/&lt;line&gt;/&lt;n&gt;/rule`), which opens
     /// Permissions at that rule. The asks a rule allowed are one counted row a tool (class `allowed`).</summary>

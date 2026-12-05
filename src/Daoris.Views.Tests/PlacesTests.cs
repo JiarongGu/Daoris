@@ -30,7 +30,7 @@ public class PlacesTests
     {
         var home = Places.Of("home", Rows(), Noon, Places.Tail);
 
-        Assert.Equal(["region/side", "region/main", "region/composer"], home.Regions.Select(r => r.Id));
+        Assert.Equal(["region/side", "region/main", "region/composer", "region/rail"], home.Regions.Select(r => r.Id));
         var side = Sections(home, "region/side");
         var main = Sections(home, "region/main");
         // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not root's.

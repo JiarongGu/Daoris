@@ -17,12 +17,12 @@ import { StateMark } from "../molecules/state-mark.tsx";
 import "./title-strip.css";
 
 /// A region's toggle as the core words it, where the place has the region: pressed is what is on show at this width (the window keeps whether it is, or the drawer or
-/// sheet is open), and its key, from the one table, is printed in its tip.
+/// sheet is open), its key, from the one table, is printed in its tip, and its state (the panel's most urgent pane) is a dot while the region is shut.
 function Toggle({ id, glyph, shown, combo, onPress }: { id: string; glyph: Glyph; shown: boolean; combo: string | undefined; onPress: () => void }) {
   const row = useRow(id);
   if (!row) return null;
   const label = combo ? `${show(row.title)} (${combo})` : show(row.title);
-  return <Button size="sm-square" variant="ghost" onClick={onPress} aria-pressed={shown} title={label} aria-label={label}><Icon name={glyph} /></Button>;
+  return <Button size="sm-square" variant="ghost" onClick={onPress} aria-pressed={shown} title={label} aria-label={label}><Icon name={glyph} /><Box className="strip-dot" data-state={row.state} data-shown={shown ? "" : undefined} /></Button>;
 }
 
 /// What waits on the owner, the one count in the window, as the core words it: its mark, its words (its count alone where the strip is narrow, and nothing there

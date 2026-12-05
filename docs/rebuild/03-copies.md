@@ -118,7 +118,7 @@ a repository name is a plain name, so a path never comes from a caller.
   saved; ignored files stay with the slot between holders.
 - **Rows.** Kind `copy`, one per slot: Idle (free), Working (leased, Detail the branch), Waiting (a take queued: its
   reason and place), NeedsYou (a save refused, or a removal that could not finish, with why); acts `remove` on a free or unusable slot (confirm). A leased slot is about its branch (`Subject`, the key a line
-  is published under) and states, for the session rail, `Fact` rows (a label and its value on one line, no state mark): class `folder` (which slot the copy is, `k-1`; a row carries no
+  is published under) and states, for the session's panes, `Fact` rows (a label and its value on one line, no state mark): class `folder` (which slot the copy is, `k-1`; a row carries no
   machine path, and where the desktop gave the unit an opener (`CopiesOptions.OpenFolder`) the row offers *Open folder*, `open-folder`, which the desktop answers by opening the slot's folder)
   and, read in-process from the copy against its base (what it was cut from where known, else the main checkout's head, from their merge base), one of class `commit` for each commit
   beyond it, oldest first, and one of class `file` for each file that differs, committed or not, untracked ones too, with the lines added and removed (`copies.file`, `+2 −1`; `copies.file.binary`

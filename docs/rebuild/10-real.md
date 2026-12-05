@@ -39,7 +39,7 @@ headless. Tests first by shape in each (the land tool enforces it).
   decides alone; Codex's `agent`, its own review), as long-running work needs; `full` its full access (Claude's
   `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; `ask` its ask mode (Claude's `default`, Codex's
   `read-only`), whose asks go through the one ruler as above, and acts the agent's own settings allow pass unasked, the
- root’s configuration. A harness with no such mode refuses the start with its reason. The rail states the mode the agent
+ root’s configuration. A harness with no such mode refuses the start with its reason. The Agents pane states the mode the agent
   reported, never the one asked for, and follows a later one. A row with a key the table does not know (an earlier
   build's `access` among them) leaves the table unread, as any unknown key does. Readers and holders stay read-only.
 - Daoris's own provision limit, a second and separate setting per role (only Daoris's tools), is the next slice, with

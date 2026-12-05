@@ -54,9 +54,7 @@
   "strip.forward": "Forward (Alt+Right)",
   "rail.empty": "Nothing here yet",
   "rail.loading": "Reading this session…",
-  "rail.detail": "Open the detail",
   "rail.close": "Close",
-  "rail.back": "Back to the cards",
   "announce.open": "Open",
   "announce.more": "and {n} more new",
   "failed.more": "and {n} more",
@@ -77,5 +75,9 @@
   "audit.filter": "Filter decisions",
   "rules.filter": "Filter rules",
   "section.value": "{label}: {value}",
-  "machine.fold": "Machine"
+  "pane.more": "Show {n} more",
+  "pane.open": "Open",
+  "pane.resize": "Resize the right panel",
+  "boundary.region": "This tab stopped. The rest of the window is fine.",
+  "boundary.retry": "Try again"
 }

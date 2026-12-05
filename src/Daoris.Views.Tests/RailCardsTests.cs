@@ -147,7 +147,8 @@ public class RailCardsTests
 
         var panes = Panes(Of("home", rows)).ToDictionary(s => s.Id);
 
-        Assert.Equal((new[] { "m/1", "m/2" }, RowState.Waiting, "1 runs"), (panes["pane/machine"].Members, panes["pane/machine"].State, panes["pane/machine"].Detail!.Authored));
+        Assert.Equal(["m/1", "m/2"], panes["pane/machine"].Members);
+        Assert.Equal((RowState.Waiting, "1 runs"), (panes["pane/machine"].State, panes["pane/machine"].Detail!.Authored));
         Assert.Equal(["a"], panes["pane/usage"].Members);
         Assert.Equal(Shape.Fact, panes["pane/usage"].Draw);   // an account is a line here; its windows are its opened body
     }

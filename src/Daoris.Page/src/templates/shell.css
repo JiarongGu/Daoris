@@ -10,13 +10,14 @@
 /* The rail is a column beside the pane only where the pane keeps its reading column: from 89.75rem with the side panel (side 18.75 + column 46 + rail 25), from 71rem
    with it hidden (46 + 25). Narrower it is closed, and opens as the sheet below. `core/rail.ts` says the same two widths. */
 @media (min-width: 89.75rem) {
-  .shell[data-rail="shown"][data-side="shown"] { grid-template-columns: var(--size-side) minmax(0, 1fr) var(--size-inspector); grid-template-areas: "side pane rail" "status status status"; }
+  .shell[data-rail="shown"][data-side="shown"] { grid-template-columns: var(--size-side) minmax(0, 1fr) var(--panel-width, var(--size-inspector)); grid-template-areas: "side pane rail" "status status status"; }
 }
 @media (min-width: 71rem) {
-  .shell[data-rail="shown"][data-side="hidden"] { grid-template-columns: minmax(0, 1fr) var(--size-inspector); grid-template-areas: "pane rail" "status status"; }
+  .shell[data-rail="shown"][data-side="hidden"] { grid-template-columns: minmax(0, 1fr) var(--panel-width, var(--size-inspector)); grid-template-areas: "pane rail" "status status"; }
 }
 @media (min-width: 89.75rem) { .shell[data-rail="shown"][data-side="shown"] .shell-rail { display: block; } }
 @media (min-width: 71rem) { .shell[data-rail="shown"][data-side="hidden"] .shell-rail { display: block; } }
+.shell-rail { position: relative; }
 .shell[data-rail="shown"] .shell-rail { grid-area: rail; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--page); }
 /* Under a phone's width the side panel goes: the transcript is the page. */
 @media not all and (min-width: 64rem) { .shell, .shell[data-side="hidden"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pane" "status"; } .shell-side { display: none; } }
@@ -28,5 +29,6 @@
 @media not all and (min-width: 45rem) { .shell[data-drawer="open"] .shell-side { bottom: 0; width: 100%; max-width: var(--size-side); } .shell[data-sheet="open"] .shell-rail { bottom: 0; width: 100%; } .shell, .shell[data-side="hidden"] { grid-template-rows: minmax(0, 1fr); grid-template-areas: "pane"; } .shell > .status-bar { display: none; } }
 /* A sheet has its close press; the bar's chip, which opens it, shows wherever the rail has no room beside the pane (the same two widths). */
 .shell[data-sheet="open"] .rail-close { display: block; }
+.shell[data-sheet="open"] .pane-edge { display: none; }
 @media not all and (min-width: 89.75rem) { .shell[data-side="shown"] .rail-chip { display: block; } }
 @media not all and (min-width: 71rem) { .shell[data-side="hidden"] .rail-chip { display: block; } }

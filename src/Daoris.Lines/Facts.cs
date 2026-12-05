@@ -124,7 +124,7 @@ public sealed record Released : LineFact;
 /// <summary>The landing put the candidate on the line at this tip; the session is not closed until Closed. Before is the line's tip before it landed, where the
 /// landing knows it.</summary>
 public sealed record LandedOn(string Tip, string Line, string Candidate, string? Before = null) : LineFact;
-/// <summary>What the landing brought to the line, read from the commits once it landed (the line before it to after): the rail's Changes once the copy is returned.</summary>
+/// <summary>What the landing brought to the line, read from the commits once it landed (the line before it to after): the Changes pane once the copy is returned.</summary>
 public sealed record LandedFiles(string Commit, string Message, IReadOnlyList<LandedChange> Files) : LineFact;
 /// <summary>A file a landing changed, as the line keeps it: its path (a rename `old → new`), the lines added and removed, or that it is binary.</summary>
 public sealed record LandedChange(string Path, int Added, int Removed, bool Binary);

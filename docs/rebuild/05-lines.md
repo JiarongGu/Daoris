@@ -75,7 +75,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   name and its arguments; a tool with no name, nothing), placed from the directory the ask says (one outside the copy matching
   nothing, none placing only whole paths), and put to Work's one ruler for commands for the `builder` role at the line's place
   (`06-work.md`, D391): there is no second ruler, no kind a command is classed into. Rules that allow every part pass it at
-  once, with nobody asked, counted by its tool on the rail's Calls card; a part a rule gives a role puts it to that role's
+  once, with nobody asked, counted by its tool on the session's Decisions pane; a part a rule gives a role puts it to that role's
   holder; a part no rule matches, or an ask that could not be lowered, is root’s, on a card that offers a rule a part, its
   pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run. What it asks to run is shown decoded (`Patterns.Readable`, `09-rows.md`), and in a holder's prompt it stands between two fence lines made fresh for the ask, named as the agent's words, so none of it can pose as Daoris's own line.
 - **Daoris's own tools** (`OwnTools`, root 2026-12-02: "when a class of shell commands turns out to be common, make it an MCP tool"). Every builder
@@ -121,7 +121,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   - Bounds, as Claude Code's: `timeout` in milliseconds, 120,000 if left out, at most 600,000 (the tree ended at it); output whole up to 30,000 characters,
     past that a 2,000-character preview with the rest said cut, and a failure its first and last 5,000 characters (`ToolOutput`); a line past 30,000
     characters is said cut and its stream read on, so it never stalls the script (the kernel's one bounded run, which the gates run through too).
-  - Rows: each call is a `Called` fact and a row on the rail's Calls card, as `ask`, `say` and `ask_part` are: the tool, its arguments worded (paths as
+  - Rows: each call is a `Called` fact and a row on the session's Decisions pane, as `ask`, `say` and `ask_part` are: the tool, its arguments worded (paths as
     `Patterns.Shown` gives them, relative to the copy or `…/<name>` beyond it), the outcome and the output through the shared path rewrite
     (`CopyPaths.Scrubbed`) folded to the story's bound; a refusal is the row's reason in the catalogue's words (Lines' or the copy's own), and any other
     failure is a row too, its outcome broken and its reason as the agent reads it.
@@ -194,7 +194,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   `part` row each (agent, tier ran, account by its name, started, ended with its kind; what it does now as WaitsOn: thinking, a permission, at
   its limit; a part ended `Parked` is Done; `stop-turn` while it runs; its last message as an `output` row), and beside them a `word` row for each word root has queued (their own,
   ordinary, held: `send-now`, `remove`, `edit`), labelled with what it waits for; Delivery's findings and Daoris's own words are never offered. In the story a
-  word taken back says so, a changed word shows what was told, and root’s presses are window words. Beside them stand `Fact` rows (kind `fact`, about the line by `Subject`, no state mark) for the session rail: the repository, the access the builder
+  word taken back says so, a changed word shows what was told, and root’s presses are window words. Beside them stand `Fact` rows (kind `fact`, about the line by `Subject`, no state mark) for the session's panes: the repository, the access the builder
   runs with (the mode its agent last reported for the part that last opened, named in words by what its asks come to: full, ask, its own, read-only; Codex's own review worded as its
   own, and whether its own settings allow some acts unasked; the agent's own id for the mode only in a row under it) and, once it has landed, where. Each act is a short word with its sentence as the tip (`lines.act.<verb>` and `.tip`), and a
   word Daoris said itself (a nudge, a red gate it passed on, and that a moved gate runs as the line declares it, which the builder is told in English) is worded in the story, not named by its raw author. Words in `src/Daoris.Lines/Words.json`. Once the line

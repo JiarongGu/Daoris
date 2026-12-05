@@ -1,19 +1,29 @@
-.rail { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); height: 100%; box-sizing: border-box; }
+.rail { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4); height: 100%; box-sizing: border-box; }
 .rail-head { display: flex; align-items: center; gap: var(--space-1); }
 .rail-head .rail-close { margin-left: auto; }
-.rail-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
-.rail-card-head { display: flex; align-items: center; gap: var(--space-2); }
-.rail-card-head .label-count { flex: none; }
-.rail-card-head .heading { font-size: var(--text-small); }
-.rail-card-head .text { font-size: var(--text-caption); margin-left: auto; }
-.rail-items { display: flex; flex-direction: column; gap: var(--space-1); }
-.rail-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-1); }
-.rail-card { --requirement-pad-block: var(--space-1); --requirement-pad-inline: 0; }
-.rail-detail { display: flex; flex-direction: column; gap: var(--space-2); }
-.rail-detail-head { display: flex; align-items: center; gap: var(--space-2); }
-.rail-detail > .button .icon { transform: rotate(180deg); }
+.rail-tabs { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow-x: auto; }
+.rail-tabs .button { flex: none; gap: var(--space-1); }
+.rail-tabs .button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.rail-dot { width: var(--space-2); height: var(--space-2); border-radius: 50%; }
+.rail-dot[data-state="NeedsYou"] { background: var(--you); }
+.rail-dot[data-state="Working"] { background: var(--accent); }
+.rail-dot:not([data-state="NeedsYou"], [data-state="Working"]) { display: none; }
+/* The edge drags the width: a hairline that thickens under the pointer, over the panel's own border. */
+.pane-edge { position: absolute; top: 0; bottom: 0; left: 0; width: var(--space-1); cursor: col-resize; z-index: var(--z-sticky); touch-action: none; }
+.pane-edge:hover, .pane-edge:focus-visible { background: var(--accent-soft); outline: none; }
+.pane { display: flex; flex-direction: column; gap: var(--space-2); }
+.pane-rows { display: flex; flex-direction: column; }
+/* One anatomy: mark, words, detail line, trailing value, chevron; the press fills the row and opens it in place. */
+.pane-row > .button { display: flex; width: 100%; justify-content: flex-start; align-items: center; gap: var(--space-2); min-height: var(--size-control-sm); text-align: left; }
+.pane-words { display: flex; flex: 1; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.pane-words .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-words .text:first-child { flex: none; max-width: 60%; }
+.pane-row > .button > .icon:last-child { flex: none; color: var(--ink-faint); transition: transform var(--duration-fast, 0.12s); }
+.pane-row[data-open] > .button > .icon:last-child { transform: rotate(90deg); }
+.pane-body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-2) var(--space-5); }
+.pane-body .pane-row { --requirement-pad-block: var(--space-1); }
 .rail-close, .rail-chip { display: none; }
 .rail-chip .button { gap: var(--space-2); }
 .rail-chip .text + .text::before { content: "·"; margin-right: var(--space-2); }
-/* The close press and the bar's chip show where the rail is a sheet (`templates/shell.css` says when). */
+/* The close press and the bar's chip show where the panel is a sheet (`templates/shell.css` says when). */
 .usage-ring { display: flex; align-items: center; gap: var(--space-2); }

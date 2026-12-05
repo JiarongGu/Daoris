@@ -6,11 +6,11 @@ namespace Daoris.Views;
 /// <summary>`State` is the section's own (the sections that wait on root are NeedsYou while they hold anything, so the window colours them without reading an id), and `Draw`, where set, is the shape its members are drawn in here.
 /// `Lead` is the rows that stand first in the section and are none of its members (the composer that adds one), so the count the section states is its members'.
 /// A section with an `Opens` is a link to that place: it states its count and draws no rows. A section with a `Class` of `fold` (closed) or `fold-open` (open) is drawn as a fold whose
-/// line shows its members' values; of `beside`, its lead stands beside its members where the pane has room (and after them where it has not); the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count (the repository a rail card is about).</summary>
+/// line shows its members' values; of `beside`, its lead stands beside its members where the pane has room (and after them where it has not); the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count.</summary>
 public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Class = null, IReadOnlyDictionary<string, string>? Args = null);
 
-/// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot. `Title` is its words where the window reads them (the rail's cards tab).</summary>
-public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own, string? Title = null);
+/// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot.</summary>
+public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
 
 /// <summary>A place: its root row, its regions, what the shell around every place says (what waits on root, what moves, how many accounts there are) and, for the
 /// conversations it lists, the place each opens and the activity it belongs to (a line's transcript belongs to Home, whose side lists the conversations).</summary>
@@ -52,7 +52,7 @@ public static class Places
 
     static string DomainTitle(string domain) => $"views.setting.{domain}";
 
-    /// <summary>The audit of one session: Permissions with its History kept to that session's lines (the rail's link).</summary>
+    /// <summary>The audit of one session: Permissions with its History kept to that session's lines (the Decisions pane's link).</summary>
     const string AuditOf = "settings/risk/";
 
     static string? DomainOf(string place) => Domains.FirstOrDefault(d => DomainPlace(d) == place) ?? (place.StartsWith(AuditOf, StringComparison.Ordinal) && place.Length > AuditOf.Length ? "risk" : null);
@@ -155,8 +155,8 @@ public static class Places
         return (side, sections);
     }
 
-    /// <summary>The place's layout; `seen` is root's seen mark (Home's "finished since you left") and `tail` how many story entries a line's panel shows.</summary>
-    public static Layout Of(string place, IReadOnlyCollection<Row> rows, DateTimeOffset seen, int tail)
+    /// <summary>The place's layout; `seen` is root's seen mark (Home's "finished since you left"), `tail` how many story entries a line's panel shows and `now` the moment that says which day is today (Sessions' footer).</summary>
+    public static Layout Of(string place, IReadOnlyCollection<Row> rows, DateTimeOffset seen, int tail, DateTimeOffset now = default)
     {
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
         var chosen = HomePlace.Select(rows, seen);
@@ -193,12 +193,11 @@ public static class Places
         switch (place)
         {
             case "home":
-                var home = Place("home", "views.place.home",
+                return Place("home", "views.place.home",
                 [
                     .. started.Any(s => s.State is not (RowState.Done or RowState.NeedsYou)) ? [new Section("section/get-started", "views.home.get-started", Ids(started.Where(s => s.State != RowState.NeedsYou)))] : Array.Empty<Section>(),   // a step that waits on root stands in Needs you, once
                     Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, waits: true),   // the whole of what the strip counts; Running, Finished and Earlier are the side list's
-                ], Own("composer/ask"), "greeting");
-                return home with { Regions = [.. home.Regions.Select(r => r.Id == Main ? r with { Own = Own("machine") } : r)] };   // the machine stands beside the list where the pane has room, after it where it has not
+                ], Own("composer/ask"), "greeting", rail: SessionRail.Home(rows.FirstOrDefault(r => r.Id == "machine"), accounts));   // the machine and the accounts stand in the panel's panes
             default:
                 var line = place[SessionPrefix.Length..];
                 var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
@@ -218,17 +217,17 @@ public static class Places
                 var queued = rows.Where(r => r.Kind == "word" && r.Subject == line).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var parts = Own($"line/{line}").SelectMany(id => rows.First(r => r.Id == id).Children).Where(c => rows.Any(r => r.Id == c && r.Kind == "part")).ToList();
                 var (members, digest) = Digested(line, told, seen);
-                (Region Region, IReadOnlyList<Row> Extra)? rail = rows.Any(r => r.Id == $"line/{line}" && r.Class == MainClass) ? null : SessionRail.Of(line, rows, parts);   // her session has no cards: she is not a session with an agent's start, a copy and a landing
+                var (rail, railRows) = rows.Any(r => r.Id == $"line/{line}" && r.Class == MainClass) ? SessionRail.Main(line, rows, now) : SessionRail.Of(line, rows, parts);   // her session has the sessions she handed out; no copy, no landing
                 return Place(place, "views.place.session",
                 [
                     new Section("section/session", "views.session.header", Own($"line/{line}")),
                     new Section("section/story", "views.session.story", members,
                         earlier == 0 ? null : Text.Of("views.session.earlier", new Dictionary<string, string> { ["count"] = earlier.ToString(System.Globalization.CultureInfo.InvariantCulture) })),
-                ], [.. (rail?.Extra ?? []).Where(r => r.Kind == "ring").Select(r => r.Id)], pinned:   // the ring under the composer: the fullest window of the account the line runs on
+                ], [.. railRows.Where(r => r.Kind == "ring").Select(r => r.Id)], pinned:   // the ring under the composer: the fullest window of the account the line runs on
                 [
                     new Section("section/waits", "views.session.waits", Ids(waits), State: waits.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: Shape.Card),
                     new Section("section/queued", "views.session.queued", Ids(queued)),
-                ], rail: rail?.Region, extra: [.. digest, .. rail?.Extra ?? []]);
+                ], rail: rail, extra: [.. digest, .. railRows]);
         }
     }
 

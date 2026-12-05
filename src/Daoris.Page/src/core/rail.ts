@@ -62,16 +62,10 @@ export function useSideOpen(): boolean {
   return wide ? kept : drawer;
 }
 
-/// The rail on show, whichever way the width shows it: kept shown where it stands beside the pane, else the sheet opened.
-function showRail(): void {
+/// The panel on show, whichever way the width shows it: kept shown where it stands beside the pane, else the sheet opened.
+export function showRail(): void {
   if (beside()) { if (!shown()) { localStorage.setItem(key, "shown"); emit(); } }
   else if (overlay()?.kind !== "sheet") toggle({ kind: "sheet" });
-}
-
-/// The ring's press: the rail on show, with the card it names brought into view.
-export function openRailCard(id: string): void {
-  showRail();
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`.rail [data-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start" }));
 }
 
 /// Whether the rail has room to stand beside the pane at this width, with the side panel as the owner has it.

@@ -20,3 +20,9 @@
    wherever the room left to it is under 24rem, so the count never stands over the key it prints. */
 @media not all and (min-width: 64rem) { .title-strip-waits .title-strip-words { display: none; } .title-strip-waits .count { display: inline-flex; } .title-strip-waits[data-quiet] { display: none; } }
 @container (max-width: 24rem) { .button.search { width: var(--size-control-sm); padding: 0; justify-content: center; } .button.search .text, .kbd { display: none; } }
+/* The toggle's dot: the state the core gave it, shown only while its region is shut (amber waits on the owner, the accent works). */
+.title-strip .button { position: relative; }
+.strip-dot { position: absolute; top: var(--space-1); right: var(--space-1); width: var(--space-2); height: var(--space-2); border-radius: 50%; }
+.strip-dot[data-state="NeedsYou"] { background: var(--you); }
+.strip-dot[data-state="Working"] { background: var(--accent); }
+.strip-dot:not([data-state="NeedsYou"], [data-state="Working"]), .strip-dot[data-shown] { display: none; }

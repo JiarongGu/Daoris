@@ -54,9 +54,7 @@
   "strip.forward": "前进（Alt+Right）",
   "rail.empty": "这里还没有内容",
   "rail.loading": "正在读取这个会话…",
-  "rail.detail": "打开详情",
   "rail.close": "关闭",
-  "rail.back": "返回卡片",
   "announce.open": "打开",
   "announce.more": "另有 {n} 项新的",
   "failed.more": "另有 {n} 项",
@@ -77,5 +75,9 @@
   "audit.filter": "筛选决定",
   "rules.filter": "筛选规则",
   "section.value": "{label}：{value}",
-  "machine.fold": "机器"
+  "pane.more": "再显示 {n} 项",
+  "pane.open": "打开",
+  "pane.resize": "调整右侧栏宽度",
+  "boundary.region": "这个标签页停住了，窗口的其余部分正常。",
+  "boundary.retry": "重试"
 }

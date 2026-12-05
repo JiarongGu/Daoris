@@ -214,7 +214,7 @@ public class ViewServiceTests
     {
         var clock = new Clock(Noon);
         var part = new Row("part/a/1", "part", 1, Text.Written("p"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), [], Shape.Agent, "a");
-        using var service = await Started(clock, part, Line("line/a", RowState.Working, 1));
+        using var service = await Started(clock, part, Line("line/a", RowState.Working, 1) with { Children = ["part/a/1"] });
 
         var home = service.Compose("home", service.Since, 50);
         var session = service.Compose("session/a", service.Since, 50);

@@ -1,3 +1,4 @@
 .boundary { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); min-height: 100vh; justify-content: center; max-width: var(--size-toast); margin: 0 auto; padding: var(--space-6); color: var(--ink); }
 .boundary .icon { color: var(--fail-ink); }
 .boundary .text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.boundary-region { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); }

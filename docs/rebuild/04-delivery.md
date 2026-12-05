@@ -161,7 +161,7 @@ ask); only the line's stop ends a landing (`StopAsync`). The last look before th
 nothing. A landing stopped with nothing delivered is Off, not Failed. Children: one
 row per requirement (kind `requirement`), each with its outcome and evidence (which agent and tier read it, which check
 ran, and when), and each names its session by `Subject`; the requirement a check runs for offers `stop` (the landing's). Beside them stand what works for the landing, as actors the
-session rail lists: a row of kind `process` for the check that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
+session's Agents pane lists: a row of kind `process` for the check that runs now and one of kind `reader` for the agent that reads (the tier that ran once it has answered); and, for
 each requirement a command check answered, a row of kind `output` (a `well` of the last forty lines of the output the landing keeps, as its child). Words in `src/Daoris.Delivery/Words.json`.
 
 ## Behaviours to prove (tests first, through the contract, with the stub agent and scratch repositories)

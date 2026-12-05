@@ -145,7 +145,7 @@ internal sealed class LineRows : IRowSource
             yield return new Row($"fact/{line}/account/{account.Key}", "fact", 0, Text.Of(LinesWords.FactAccount), Text.Written(account.Last().Account), RowState.Idle, null, account.Last().At, null, [],
                 new Evidence("read", state.Since, null), [account.Key], Shape.Fact, line, Class: "account");
         foreach (var word in state.Queued) yield return WordRow(line, word, state);
-        // Where the line runs, for the rail: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
+        // Where the line runs, for the panes: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
         Row Fact(string name, string key, Text detail) => new($"fact/{line}/{name}", "fact", 0, Text.Of(key), detail, RowState.Idle, null, null, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: name);
         yield return Fact("repo", LinesWords.FactRepo, Text.Written(state.Started.Repo));
         if (state.Parts.LastOrDefault(p => p.Access is not null) is { Access: { } access } opened)   // the mode the agent last reported, in words; its own id for it under it
@@ -163,7 +163,7 @@ internal sealed class LineRows : IRowSource
         }
         if (state.Landing is { } landed) yield return Fact("landed", LinesWords.FactLanded, Text.Written(landed.Line));
         foreach (var kept in state.Kept ?? []) yield return Fact("kept/" + kept, LinesWords.FactKept, Text.Written(kept)) with { Title = Text.Of(LinesWords.FactKept, new Dictionary<string, string> { ["branch"] = kept }), Detail = null };   // never lost: why it stays
-        if (state is not { Work: { } work, Tidied: true }) yield break;   // what landed, as a held copy's are (the rail's Changes), once the copy that stated them is returned
+        if (state is not { Work: { } work, Tidied: true }) yield break;   // what landed, as a held copy's are (the Changes pane), once the copy that stated them is returned
         Row Change(string id, string @class, Text title, Text detail, Dictionary<string, long>? figures = null) =>
             new($"landed/{line}/{id}", "change", 0, title, detail, RowState.Idle, null, state.Since, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: @class, Figures: figures);
         yield return Change("commit", "commit", Text.Written(work.Message), Text.Written(work.Commit[..Math.Min(7, work.Commit.Length)]));
@@ -190,7 +190,7 @@ internal sealed class LineRows : IRowSource
             new Evidence("read", part.Evidence.AsOf, null), [], Shape.Well, line);
     }
 
-    /// <summary>What a part's agent reports, for the rail's Context, MCP and Usage cards, a row of each named by its part: its context now (opened: what Daoris
+    /// <summary>What a part's agent reports, for the Agents pane (a start's opened body), a row of each named by its part: its context now (opened: what Daoris
     /// sent it, by Daoris's own estimate, and the rest the agent's own), the servers Daoris gave its session (opened: each with the calls through it), and its
     /// tokens summed over its turns (opened: by model). Where the agent has reported nothing yet a figure is *not reported*, never a zero; what is kept in memory
     /// alone (the context, the servers) is *not kept across a restart* for a part opened before this host began (no figures), while its tokens are the facts'.</summary>
@@ -258,7 +258,7 @@ internal sealed class LineRows : IRowSource
         Act[] stop = running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
         var number = part.Id.ToString(CultureInfo.InvariantCulture);
         return new Row($"{PartKind}/{line}/{number}", PartKind, 0, Text.Of(LinesWords.PartName, Args(("agent", part.Agent), ("part", number))), detail, rowState, now, part.At, atLimit ? limit!.At : null, stop,
-            new Evidence("read", part.At, part.Tier), [$"{OutputKind}/{line}/{number}"], Shape.Agent, line);
+            new Evidence("read", part.At, part.Tier), [$"{OutputKind}/{line}/{number}", $"context/{line}/{number}", $"mcp/{line}/{number}", $"usage/{line}/{number}"], Shape.Agent, line);
     }
 }
 

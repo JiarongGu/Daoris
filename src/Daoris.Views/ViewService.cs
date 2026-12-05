@@ -159,7 +159,7 @@ public sealed class ViewService : IDisposable
                 commands[place] = new Row(place, "place", 1, Text.Of("views.region"), nothing, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
                 return commands;
             }
-            var layout = Places.Of(place, known.Values, since, tail);
+            var layout = Places.Of(place, known.Values, since, tail, clock.Now);
             var rows = new Dictionary<string, Row>();
             void Take(string id)
             {
@@ -205,12 +205,13 @@ public sealed class ViewService : IDisposable
                     var count = section.Members.Count == 0 ? null : Counted(section.Members.Count);
                     var drawn = section.Opens is null ? (section.Class ?? "").Split(' ').Contains("beside") ? [.. section.Members, .. section.Lead ?? []] : [.. section.Lead ?? [], .. section.Members] : (IReadOnlyList<string>)[];   // a link to a place draws no rows
                     var empty = section.Detail ?? (section.Members.Count == 0 && section.Opens is null ? Text.Of("views.section.empty") : null);
-                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, section.Args is null ? count : count is null ? section.Args : count.Concat(section.Args).ToDictionary(p => p.Key, p => p.Value)), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens, @class: section.Class);
+                    rows[section.Id] = Make(section.Id, Text.Of(section.Title, section.Args is null ? count : count is null ? section.Args : count.Concat(section.Args).ToDictionary(p => p.Key, p => p.Value)), drawn, "section", Shape.Region, empty, section.State, section.Acts, section.Opens, @class: section.Class,
+                        figures: section.Class == SessionRail.PaneClass ? new Dictionary<string, long> { ["count"] = section.Members.Count(m => rows.TryGetValue(m, out var held) && held.Kind is not ("audit-link" or "earlier")) } : null);   // the figure beside a pane's tab: its rows, not its links
                     children.Add(section.Id);
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }
-                // Home's main region is titled with its greeting for the hour of the day; the rail's with what its cards are (a session's, an ask's); no other region's title is read.
-                var title = region.Title ?? (region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now)) : "views.region");
+                // Home's main region is titled with its greeting for the hour of the day; no other region's title is read.
+                var title = region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now)) : "views.region";
                 rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
                 regions.Add(region.Id);
             }
@@ -254,7 +255,7 @@ public sealed class ViewService : IDisposable
                 foreach (var row in failed) rows[row.Id] = row;
                 Put(Make("shell/failed", Text.Of("views.region"), [.. failed.Select(t => t.Id)], "shell"));
                 // Root's preferences, which the page applies before it draws any place; they are not an item of the shell the page lists.
-                var preferences = new[] { Preferences.Theme, Preferences.Language }.Where(known.ContainsKey).ToList();
+                var preferences = new[] { Preferences.Theme, Preferences.Language, Preferences.Panel }.Where(known.ContainsKey).ToList();
                 foreach (var id in preferences) Take(id);
                 rows["shell/preferences"] = Make("shell/preferences", Text.Of("views.region"), preferences, "shell");
                 return items;
@@ -280,9 +281,15 @@ public sealed class ViewService : IDisposable
                 Put(around.Waiting > 0
                     ? Make("strip/waiting", Text.Of("views.strip.waiting", Counted(around.Waiting)), [], "strip", Shape.Status, Text.Of("views.strip.count", Counted(around.Waiting)), RowState.NeedsYou, opens: around.Oldest ?? "home")
                     : Make("strip/waiting", Text.Of("views.strip.nothing"), [], "strip", Shape.Status, opens: "home"));
-                foreach (var name in new[] { "side", "rail" }.Where(n => n == "side" || around.Regions.Any(r => r.Id == Places.Beside)))   // the side stands on every place; the rail where the place has cards
-                    Put(Make($"strip/{name}", Text.Of($"views.strip.{name}"), [], "strip", Shape.Item));
+                foreach (var name in new[] { "side", "rail" }.Where(n => n == "side" || around.Regions.Any(r => r.Id == Places.Beside)))   // the side stands on every place; the panel where the place has one
+                    Put(Make($"strip/{name}", Text.Of($"views.strip.{name}"), [], "strip", Shape.Item, state: name == "rail" ? RailDot(around) : RowState.Idle));   // the toggle's dot is the panes' most urgent
                 return Make("shell/strip", Text.Of("views.region"), items, "strip");
+            }
+
+            static RowState RailDot(Layout around)
+            {
+                var panes = around.Regions.Where(r => r.Id == Places.Beside).SelectMany(r => r.Sections).Select(s => s.State).ToList();
+                return panes.Contains(RowState.NeedsYou) ? RowState.NeedsYou : panes.Contains(RowState.Working) ? RowState.Working : RowState.Idle;
             }
 
             static Dictionary<string, string> Counted(int n) => new() { ["count"] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) };
