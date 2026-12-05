@@ -183,14 +183,29 @@ public class ViewServiceTests
 
         var waits = rows["strip/waiting"];   // the title strip's count opens the oldest thing that waits (the line a); the title strip's count is the one count in the window: Home's activity and the status bar no longer wear it
         Assert.Equal((Shape.Status, RowState.NeedsYou, "session/a", "1", "1"), (waits.Shape, waits.State, waits.Opens, waits.Title.Words!.Args!["count"], waits.Detail!.Words!.Args!["count"]));
-        Assert.Equal((Shape.Activity, "home"), (rows["activity/home"].Shape, rows["activity/home"].Opens));
-        Assert.Null(rows["activity/home"].Detail);
         Assert.DoesNotContain("status/waiting", rows["place/shell"].Children);
         Assert.Equal(RowState.NeedsYou, rows["section/waiting"].State);
         Assert.Equal((Shape.Entry, "session/a"), (rows["need/line/a"].Shape, rows["need/line/a"].Opens));   // Home draws what waits on root as a line that opens its session
         Assert.Equal(Shape.Line, rows["line/b"].Shape);
         Assert.Equal(Shape.Line, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
         Assert.Equal(("home", "home"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject));   // a place says which activity it belongs to
+    }
+
+    [Fact]
+    public async Task The_sidebar_head_and_foot_are_rows_of_the_shell_and_no_activity_bar_is_left()
+    {
+        using var service = await Started(new Clock(Noon), Line("line/a", RowState.NeedsYou, 1), Line("line/b", RowState.Working, 2));
+        using var quiet = await Started(new Clock(Noon), Line("line/b", RowState.Working, 1));
+        var rows = service.Compose("home", service.Since, 50);
+
+        Assert.Contains("shell/nav", rows["place/shell"].Children);
+        Assert.Equal(["nav/new", "nav/home", "nav/studio", "nav/you"], rows["shell/nav"].Children);   // the head: New session, Home, the Studio until Settings holds it; the foot: you
+        Assert.Equal(["home", "home", "studio", "settings"], rows["shell/nav"].Children.Select(c => rows[c].Opens));
+        Assert.Equal(["head", "head", "head", "foot"], rows["shell/nav"].Children.Select(c => rows[c].Class));
+        Assert.Equal(rows["strip/waiting"].Detail!.Words!.Args!["count"], rows["nav/home"].Detail!.Words!.Args!["count"]);   // one figure in both slots
+        Assert.Null(quiet.Compose("home", quiet.Since, 50)["nav/home"].Detail);   // nothing waits: no count, not a zero
+        Assert.DoesNotContain(rows.Keys, id => id.StartsWith("activity/", StringComparison.Ordinal));
+        Assert.DoesNotContain("Activity", Enum.GetNames<Shape>());
     }
 
     [Fact]

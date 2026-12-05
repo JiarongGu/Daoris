@@ -73,7 +73,7 @@ public class SettingsTests
         }
         Assert.Contains("preference/language", again["shell/preferences"].Children);   // every place carries them, so the page switches before it draws
         Assert.Contains("preference/language", again["region/main"].Children.SelectMany(c => again[c].Children));
-        Assert.Contains("activity/settings", again["place/shell"].Children);
+        Assert.Equal("settings", again["nav/you"].Opens);   // the you row at the foot opens Settings
         Assert.Equal(["settings", "settings/language", "settings/accounts", "settings/risk", "settings/audit", "settings/times", "settings/roles"], again["region/side"].Children.Select(c => again[c].Opens));   // the list; the page is the one open
         Assert.True(Places.Exists("settings/risk") && !Places.Exists("settings/nothing"));
     }
