@@ -54,6 +54,7 @@ public class RailCardsTests
         Assert.Equal("views.pane.changes.none", Pane([Line(), R("r/k-1/folder", "fact", @class: "folder")], "changes").Detail!.Words!.Key);   // a copy is held and nothing differs
         Assert.Equal("views.rail.not-reported", Pane([Line()], "changes").Detail!.Words!.Key);
         Assert.Equal("views.rail.changes.landing", Pane([Line(), R("fact/q1/landed", "fact", @class: "landed")], "changes").Detail!.Words!.Key);   // landed, its copy not yet returned
+        Assert.Equal("views.rail.changes.landing", Pane([Line(), R("r/k-1/folder", "fact", @class: "folder"), R("fact/q1/landed", "fact", @class: "landed")], "changes").Detail!.Words!.Key);   // landed with its copy still held: its diff is empty, and "nothing changed" would be false
     }
 
     [Fact]
@@ -90,6 +91,7 @@ public class RailCardsTests
         Assert.Equal(["a/window/five_hour"], Of("session/q1", rows).Extra.Single(r => r.Id == "fact/q1/account/a").Children);   // the account's windows open under it, not the account's own card
         Assert.Equal((RowState.Working, "views.rail.working", "4"), (pane.State, pane.Detail!.Words!.Key, Arg(pane.Detail, "count")));
         Assert.Null(Pane([Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Done, Shape.Agent)], "agents").Detail);   // nothing at work: no "0 at work"
+        Assert.Equal(RowState.NeedsYou, Pane([.. rows, R("holder/y", "holder", 6, RowState.NeedsYou, Shape.Agent)], "agents").State);   // an actor that needs root outranks the ones at work
     }
 
     [Fact]
@@ -150,6 +152,7 @@ public class RailCardsTests
         Assert.Equal(["m/1", "m/2"], panes["pane/machine"].Members);
         Assert.Equal((RowState.Waiting, "1 runs"), (panes["pane/machine"].State, panes["pane/machine"].Detail!.Authored));
         Assert.Equal(["a"], panes["pane/usage"].Members);
+        Assert.All(Panes(Of("home", [])), s => Assert.Equal("views.rail.not-reported", s.Detail!.Words!.Key));   // a source that is not there is not reported, never "nothing here"
         Assert.Equal(Shape.Fact, panes["pane/usage"].Draw);   // an account is a line here; its windows are its opened body
     }
 
