@@ -544,6 +544,26 @@ public class ViewsTests
     }
 
     [Fact]
+    public async Task The_sessions_she_opened_stay_nested_under_her_when_the_host_starts_again()
+    {
+        using var home = new Home();
+        var (one, two) = (home.NewRepo("r1"), home.NewRepo("r2"));
+        string sid;
+        await using (var page = new Page(home))
+        {
+            foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Root(page, step);
+            sid = await Her(page);
+            string Open(string repo, string title) => $"stub:tool open_session {JsonSerializer.Serialize(new { repository = repo, title, brief = "look around" })}";
+            await DeskHeard(page, await DeskSay(page, $"Look at both\n{Open("r1", "First")}\n{Open("r2", "Second")}"));
+            await page.OpenShowingAsync("home", "the two nested", r => (string?)r["id"] == $"thread/{sid}" && r["children"]!.AsArray().Count == 2);
+        }
+
+        await using var again = new Page(home);
+        var side = await again.OpenShowingAsync("home", "the two nested again", r => (string?)r["id"] == $"thread/{sid}" && r["children"]!.AsArray().Count == 2);
+        Assert.All(Row(side, $"thread/{sid}")!["children"]!.AsArray(), c => Assert.StartsWith("link/", (string?)c));
+    }
+
+    [Fact]
     public async Task The_desk_reads_who_builds_and_who_reviews_with_their_modes_the_declaration_and_the_accounts_and_the_set_up_offers_the_reader_families_by_name()
     {
         using var home = new Home();

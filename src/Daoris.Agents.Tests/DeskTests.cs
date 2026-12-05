@@ -12,6 +12,7 @@ public sealed class DeskTests : IDisposable
     readonly CancellationTokenSource life = new();
     readonly List<string> registered = [];
     readonly List<Actor> performers = [];
+    readonly List<Handout> opened = [];   // the sessions Work records as opened by her: what her linked rows are read from
     readonly List<DeskTurn> turns = [];
     readonly List<(PermissionAsk Ask, Actor By)> asked = [];
     readonly Dictionary<string, Row> latest = [];   // each row as last sent, of those read so far
@@ -30,8 +31,8 @@ public sealed class DeskTests : IDisposable
             registered.Add(fields["name"]);
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
-        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool, new Tool("hand_out", "Hand out a session.", ["repository", "title"], (f, _) => { turn.Handed(new Handout("s-" + f["title"], f["repository"], "builder", f["title"])); return Task.FromResult("handed"); })]; }, () => machine, () => cast,
-            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state") });
+        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool, new Tool("hand_out", "Hand out a session.", ["repository", "title"], (f, _) => { var one = new Handout("s-" + f["title"], f["repository"], "builder", f["title"]); opened.Add(one); turn.Handed(one); return Task.FromResult("handed"); })]; }, () => machine, () => cast,
+            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state"), Opened = _ => opened });
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
 
@@ -262,11 +263,36 @@ public sealed class DeskTests : IDisposable
 
         var handout = Assert.Single(latest.Values, r => r.Class?.Split(' ').Contains("handout") == true);
         Assert.Equal((Shape.Entry, "agents.desk.handout", "link/s-First,link/s-Second"), (handout.Shape, handout.Title.Words!.Key, string.Join(",", handout.Children)));
+        Assert.Contains("quiet", handout.Class!.Split(' '));   // a handout bears no state of its own: each line inside has its own
         var link = latest["link/s-First"];
         Assert.Equal(("link", "s-First", "agents.desk.link", "orchard", "role.builder", "First"), (link.Kind, link.Subject, link.Title.Words!.Key, link.Title.Words.Args!["repository"], link.Title.Words.Parts!["role"].Key, link.Detail!.Authored));
 
         await Say("again\nstub:tool hand_out {\"repository\":\"orchard\",\"title\":\"Third\"}");
 
         Assert.Equal(2, latest.Values.Count(r => r.Class?.Split(' ').Contains("handout") == true));
+    }
+    [Fact]
+    public async Task Her_linked_rows_are_read_from_the_sessions_recorded_as_opened_by_her_so_a_desk_started_again_lists_them_with_no_handout_to_tell_it()
+    {
+        await Seen(r => r.Id == desk.Line);
+        var session = desk.Line["line/".Length..];
+        desk.Dispose();
+        List<Handout> recorded = [new Handout("s-Old", "orchard", "builder", "Old")];
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, _) => [], () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Opened = id => id == session ? recorded : [] });
+        using var watch = new CancellationTokenSource(Harness.Guard);
+        await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
+        Row? link = null;
+        while (link is null && await seen.MoveNextAsync()) if (seen.Current is Upserted { Row.Kind: "link" } found) link = found.Row;
+
+        Assert.Equal(("link/s-Old", "s-Old", "agents.desk.link", "Old"), (link!.Id, link.Subject, link.Title.Words!.Key, link.Detail!.Authored));
+    }
+
+    [Fact]
+    public async Task Get_started_says_something_was_asked_once_root_has_said_words_to_her_whether_or_not_any_was_asked_at_a_repository()
+    {
+        await Say("hello\nstub:echo");
+
+        Assert.False(machine.Asked);
+        Assert.Equal(RowState.Done, latest["start/5"].State);
     }
 }

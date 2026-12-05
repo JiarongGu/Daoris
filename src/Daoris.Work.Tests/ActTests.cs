@@ -253,4 +253,24 @@ public class ActTests
         Assert.Equal((true, "main@abc123"), (restarted.ExitOf(part).Exited, restarted.ExitOf(part).Landed));
         Assert.Equal("main@abc123", (await restarted.ReplyAsync(part, Ct)).Evidence);
     }
+
+    [Fact]
+    public async Task An_ask_that_names_no_subject_is_about_its_askers_session_where_it_has_one_and_else_about_its_role()
+    {
+        using var s = new Scratch();
+        var work = s.Work();
+        ActAsk Run(string command) => new(Call.Run, null, $"asks to run {command}", "stub", TimeSpan.FromMinutes(5), command) { Parts = [p => p == command], Patterns = [command] };
+
+        var scoped = work.ActAsync(Run("make docs"), Assistant(work), Ct);   // an actor of the session s-desk0001
+        var card = await Card(work);
+        Assert.Equal("s-desk0001", card.Subject);
+        await Press(work, card, "no");
+        await scoped.WaitAsync(Guard);
+
+        var alone = work.ActAsync(Run("make more"), work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant")), Ct);   // an actor in no session: its own id is its session
+        card = await Card(work);
+        Assert.Equal("assistant", card.Subject);
+        await Press(work, card, "no");
+        await alone.WaitAsync(Guard);
+    }
 }
