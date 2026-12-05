@@ -14,6 +14,7 @@ public sealed class DeskTests : IDisposable
     readonly List<Actor> performers = [];
     readonly List<Handout> opened = [];   // the sessions Work records as opened by her: what her linked rows are read from
     readonly List<DeskTurn> turns = [];
+    readonly List<string> told = [];   // the saids her tools wrote of root's words
     readonly List<Ending> ended = [];   // the sessions of hers that have ended, as the host reads them from Work and Lines
     readonly List<(PermissionAsk Ask, Actor By)> asked = [];
     readonly Dictionary<string, Row> latest = [];   // each row as last sent, of those read so far
@@ -32,7 +33,7 @@ public sealed class DeskTests : IDisposable
             registered.Add(fields["name"]);
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
-        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool, new Tool("hand_out", "Hand out a session.", ["repository", "title"], (f, _) => { var one = new Handout("s-" + f["title"], f["repository"], "builder", f["title"]); opened.Add(one); turn.Handed(one); return Task.FromResult("handed"); })]; }, () => machine, () => cast,
+        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool, new Tool("tell_said", "Write a said.", [], (_, _) => { told.Add("said-1"); turn.Told("said-1"); return Task.FromResult("said"); }), new Tool("hand_out", "Hand out a session.", ["repository", "title"], (f, _) => { var one = new Handout("s-" + f["title"], f["repository"], "builder", f["title"]); opened.Add(one); turn.Handed(one); return Task.FromResult("handed"); })]; }, () => machine, () => cast,
             (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state"), Opened = _ => opened, Ended = _ => ended });
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
@@ -295,6 +296,51 @@ public sealed class DeskTests : IDisposable
 
         Assert.False(machine.Asked);
         Assert.Equal(RowState.Done, latest["start/5"].State);
+    }
+
+
+    [Fact]
+    public async Task A_session_opened_in_a_hand_back_turn_comes_of_the_said_root_already_made_and_no_new_said_is_written()
+    {
+        await Say("plan it\nstub:tool tell_said {}");
+        ended.Add(Landed("orchard stub:echo"));
+        desk.Refresh();
+        await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-orchard"));
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+
+        Assert.Equal([null, "said-1"], turns.Select(t => t.Said));   // the hand-back's tools are handed root's earlier said
+        Assert.Equal(["said-1"], told);   // nothing root did not say is written
+    }
+
+    [Fact]
+    public async Task Reading_the_endings_again_with_nothing_new_writes_nothing()
+    {
+        await Say("hello");
+        var kept = Path.Combine(h.Dir.Sub("desk-state"), "story.json");
+        File.Delete(kept);
+        File.Delete(kept + ".spare");
+
+        desk.Refresh();
+
+        Assert.False(File.Exists(kept));
+    }
+
+    [Theory]
+    [InlineData("landed", "agents.desk.note.landed")]
+    [InlineData("finished", "agents.desk.note.finished")]
+    [InlineData("stopped", "agents.desk.note.stopped")]
+    [InlineData("refused", "agents.desk.note.refused")]
+    [InlineData("given-up", "agents.desk.note.given-up")]
+    [InlineData("failed", "agents.desk.note.failed")]
+    public async Task Each_kind_of_end_is_noted_in_its_own_words_with_its_cause_where_it_has_one(string kind, string key)
+    {
+        ended.Add(new Ending(new Handout("s-orchard", "atlas", "builder", "orchard"), kind, kind == "landed" ? "main" : null, kind == "landed" ? "7a3a364fe5" : null, kind is "refused" or "given-up" or "failed" ? Text.Written("the why") : null));
+        desk.Refresh();
+
+        var note = await Seen(r => IsNote(r, "orchard"));
+
+        Assert.Equal((key, "note " + kind), (note.Title.Words!.Key, note.Class));
+        Assert.Equal(kind is "refused" or "given-up" or "failed" ? "the why" : null, note.Title.Words.Args!.GetValueOrDefault("cause"));
     }
 
     static Ending Landed(string title, string closing = "all done") => new(new Handout("s-" + title.Split(' ')[0], "atlas", "builder", title), "landed", "main", "7a3a364fe5", null, closing);
