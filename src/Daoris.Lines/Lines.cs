@@ -28,7 +28,7 @@ public sealed class Lines : IDisposable
         Options = options;
         Clock = options.Clock ?? new SystemClock();
         Folder = Path.Combine(options.State, "sessions");
-        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures, l.Machine, l.AskedOf); })], new Deeds(this), Clock, options.Actors.Describe, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
+        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures, l.Machine, l.AskedOf); })], new Deeds(this), Clock, options.Actors.Describe, StandingRules, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
         Self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));
         Restore();
         // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold stalls its subject.
@@ -39,11 +39,18 @@ public sealed class Lines : IDisposable
         }));
         options.Accounts.Changed += AccountsChanged;
         options.Work.EarlierChanged += EarlierChanged;
+        options.Work.Access.Changed += RulesChanged;
         options.Scheduler.Changed += MachineChanged;
     }
 
+    /// <summary>The ids of the rules that stand now, which a call's *See the rule* needs; built each time the rows are.</summary>
+    IReadOnlySet<string> StandingRules() => Options.Work.Access.Standing().Rules.Select(Daoris.Access.Gate.IdOf).ToHashSet();
+
     /// <summary>Work's questions moved a line's count of earlier questions: the lines' rows are built again then (outside Work's call), not at the lines' next change.</summary>
     void EarlierChanged() => _ = Task.Run(Changed);
+
+    /// <summary>A rule was made, changed or removed: the calls that link to it are built again, so a link stands only while its rule does.</summary>
+    void RulesChanged() => _ = Task.Run(Changed);
 
     /// <summary>The scheduler moved (outside its call): each line whose ask it granted is looked at again, and where a line asks, the rows are built again for its live reason.</summary>
     void MachineChanged() => _ = Task.Run(() =>
@@ -217,6 +224,7 @@ public sealed class Lines : IDisposable
     {
         Options.Accounts.Changed -= AccountsChanged;
         Options.Work.EarlierChanged -= EarlierChanged;
+        Options.Work.Access.Changed -= RulesChanged;
         Options.Scheduler.Changed -= MachineChanged;
         woken?.Dispose();
         Life.Cancel();

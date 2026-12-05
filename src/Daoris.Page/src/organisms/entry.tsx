@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import type { Row } from "../gen/contract.ts";
 import { BoardFilter } from "../core/board.ts";
-import { matches } from "../core/filter.ts";
+import { marked, matches } from "../core/filter.ts";
 import { show } from "../core/translate.ts";
 import { useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -45,7 +45,7 @@ export function EntryRow({ row, press }: { row: Row; press: Press }) {
   return (
     <Card as="section" className="entry-card entry" label={title} state={row.state} data={row.id}>
       <Disclosure open={row.class?.split(" ").includes("fold-open") ?? false} summary={<EntryLine row={row} name={row.opens ? <Link href={`#${row.opens}`}>{heading}</Link> : heading} sub={row.detail ? show(row.detail) : undefined} sentence={row.waitsOn ? show(row.waitsOn) : undefined} />}>
-        <Paragraph lines>{title}</Paragraph>
+        {marked(row, "whole") ? <Paragraph lines>{title}</Paragraph> : null}
         {row.children.map((id) => <Held key={id} id={id} />)}
         {row.form ? <Setting row={row} press={press} /> : <RowActs row={row} press={press} primary={false} />}   {/* a rule's pattern is edited in its entry, with its own acts */}
       </Disclosure>

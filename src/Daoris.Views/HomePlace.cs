@@ -38,6 +38,9 @@ public static class HomePlace
 
     static long Figure(Row row, string name) => row.Figures is { } f && f.TryGetValue(name, out var n) ? n : 0;
 
+    /// <summary>Whether a thread's words run past what its line shows (a second line, or more than a session title's width): the open thread then says them whole (class `whole`); the page only reads the word.</summary>
+    static bool Runs(string? words) => words is { } w && (w.Contains('\n') || w.Length > 80);
+
     /// <summary>How urgent a state is for the thread that holds it: the leading session is the lowest.</summary>
     static int Urgency(RowState state) => state switch { RowState.NeedsYou => 0, RowState.Failed => 1, RowState.Working => 2, RowState.Waiting => 3, RowState.Stopped => 4, RowState.Done => 5, _ => 6 };
 
@@ -99,7 +102,7 @@ public static class HomePlace
             }
             var repositories = string.Join(", ", mine.Select(l => l.Detail?.Authored).Where(d => !string.IsNullOrEmpty(d)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
             var thread = new Row(id, "thread", said.Version + mine.Sum(l => l.Version), said.Title, repositories.Length == 0 ? null : Text.Written(repositories), lead.State, lead.WaitsOn,
-                lead == said ? said.Since : At(lead), lead.Deadline, [], lead.Evidence, children, Shape.Entry, said.Subject ?? said.Id["ask/".Length..], Class: lead.State == RowState.NeedsYou ? "fold-open" : "fold");
+                lead == said ? said.Since : At(lead), lead.Deadline, [], lead.Evidence, children, Shape.Entry, said.Subject ?? said.Id["ask/".Length..], Class: (lead.State == RowState.NeedsYou ? "fold-open" : "fold") + (Runs(said.Title.Authored) ? " whole" : ""));
             threads.Add(thread);
             if ((lead.Kind == "line" ? lead.Subject : LineOf(lead)) is { } leading) opens[id] = $"session/{leading}";
             foreach (var card in waiting) opens[card.Id] = $"session/{LineOf(card)}";

@@ -175,7 +175,7 @@ public class RecordsTests
         await foreach (var change in work.Rows.Single(r => r.Kind == "decided").Watch(deadline.Token))
         {
             if (change is Upserted u) rows[u.Row.Id] = u.Row;
-            if (rows.TryGetValue("audit/note", out var note) && note.Evidence.AsOf == clock.Now) break;
+            if (rows.Count >= 9 && rows["audit/note"].Evidence.AsOf == clock.Now) break;   // the note, the three asks and their wells, the rule made and its link
         }
 
         Assert.Equal(3, rows.Values.Count(r => r.Opens == "session/s-desk0001" && r.WaitsOn?.Words?.Key == "work.audit.no"));   // each ask is joined to its own question

@@ -93,5 +93,7 @@ public static class Wording
 {
     static readonly HashSet<string> Named = [.. CastRoles.All, "assistant"];
     public static Rows.Words Role(string role) => Named.Contains(role) ? new("role." + role) : new("role.named", new Dictionary<string, string> { ["role"] = role });
+    /// <summary>*See the rule*: the one word of a link to a rule that stands, on the audit line and the session's Acts line alike; a row that carries it is built only while the rule stands.</summary>
+    public const string SeeRule = "rule.see";
     public static Rows.Words Place(string place) => place == "machine" ? new("place.machine") : new("place.named", new Dictionary<string, string> { ["name"] = place.StartsWith("machine/", StringComparison.Ordinal) ? place[8..] : place });
 }

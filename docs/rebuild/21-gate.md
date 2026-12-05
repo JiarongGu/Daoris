@@ -67,6 +67,7 @@ resolver, reason, the deciding rule's key, the caller's session and the deciding
 it is by far the most frequent decision. `Explain` writes none. `IReviews.Resolver` is read on every look at a run's
 requirements, so it explains; Delivery asks it once at the act's start with a subject, the run and its candidate, decided `again`, and the gate writes one fact for each
 subject and rule, so a recheck, a conflict answered or a retry writes none again (the set of those subjects is kept in memory: a restart may write one more). A denied landing stops there.
+No seed rule names the home folder: a builder stays out of it only because nothing allows a builder there (its allows are its repository's files and its own served tools, a shell asks root), and a shell a person grants would reach it, accounts included.
 An agent's act is decided under its question's asker, a subject of its own that is never decided again, so nothing of it is kept: the set does not grow with every ask.
 
 ## Storage

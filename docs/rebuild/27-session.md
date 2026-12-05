@@ -63,7 +63,7 @@ writes `said`; `OpenAsync(said, repo, title, brief)` (since slice 7, `Work.PartA
 | two logs, two locks, the version sum (`Ledger.cs:23-24`, `:38-45`) | one log, `ledger.jsonl` | merge (b) |
 | `Started.Title`, `.Brief`, `.AskWords` | read from `Opened`, handed to the line once | delete (b) |
 | `QuestOf`, `PartOf` (gone in slice 7), `PartsOf`, `AskPartAsync` (since slice 7, `PartAsync`), `ReplyAsync` (`Contracts.cs:46-58`) | the same over `SessionId` | keep |
-| lane (`Views/AskPage.cs:53-69`, `Shape.Lane`) | a session row under its repository | rename (b) |
+| lane (the old product's `AskPage.cs:53-69`, `Shape.Lane`, long gone) | a session row under its repository | rename (b) |
 | `IDelivery.StartAsync`, `SubmitAsync` (`Delivery/Contract.cs:22-24`) | `LandAsync(session, repo, branch, commit)` | merge (c) |
 | `Taken` (`Delivery/Facts.cs:21`) | `Land(Repo, Branch, Line)`, written at the first candidate | shrink (c) |
 | `Step.Build`, `Step.Return`, `Returned`, `Freed`, `ReturnAsync` (`Contract.cs:12`, `Judgement.cs:11-15`, `Facts.cs:35`, `Delivery.cs:271`) | steps `Prove`, `Land`; ends `Landed`, `Red`, `Stopped` | delete (c) |

@@ -9,14 +9,12 @@ namespace Daoris.Work;
 /// command is none (its rule counts it). An ask's outcome is joined from its question by the verdict's subject (the question's asker); a decision names its rule (the one its answer made, else the one that decided), which stands in Settings, and its session, which stands on its page.
 /// A line draws no state word (class `quiet`): its outcome says what happened. It offers no act. Its title is the first line of what was asked, cut (a session title's bound), and its well holds that whole up to a card's bound.
 /// The rows are built again off the thread that asks (<see cref="Poke"/>): a decision never waits for the ledger to be read. The whole of both logs is read each time: they grow by decisions and rule writes, not by allowed commands, and asks that arrive meanwhile are one read.</summary>
-sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func<string, string?> titleOf, Func<string, QuestionState?> asked, Func<string?, bool> isRoot)
+sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func<string, string?> titleOf, Func<IReadOnlyList<QuestionState>> questions, Func<string?, bool> isRoot)
 {
     /// <summary>How many lines the page holds; the rest are counted.</summary>
     public const int Shown = 100;
 
     public const string Earlier = "audit/earlier";
-
-    readonly Evidence read = new("read", clock.Now, null);
 
     WorkRows? rows;
     int poked;
@@ -36,10 +34,13 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
     IReadOnlyList<Row> Build()
     {
         Building?.Invoke();
+        var read = new Evidence("read", clock.Now, null);   // read when it is built, not when the process began
+        var asked = new Dictionary<string, QuestionState>();
+        foreach (var q in questions()) asked.TryAdd(q.Asked.Asker, q);   // the first question of an asker, as a scan would find it
         var (lines, total) = policy.Audit(Shown);
         var rules = policy.Standing().Rules.ToDictionary(r => Gate.Key(r).Replace('\n', ' '), Gate.IdOf);
         var built = new List<Row> { new("audit/note", "audit-note", 1, Text.Of("work.audit.note"), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit") };
-        foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules) : Written(line, rules));
+        foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules, asked, read) : Written(line, rules, read));
         if (total > lines.Count)
             built.Add(new Row(Earlier, "audit-earlier", 1, Text.Of("work.audit.earlier", new Dictionary<string, string> { ["count"] = (total - lines.Count).ToString(CultureInfo.InvariantCulture) }), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit"));
         return built;
@@ -50,14 +51,14 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
 
     static Words Say(string key, params (string, Words)[] parts) => new(key, null, parts.ToDictionary(p => p.Item1, p => p.Item2));
 
-    IEnumerable<Row> Decided(Gate.Audited line, Verdict v, Dictionary<string, string> rules)
+    IEnumerable<Row> Decided(Gate.Audited line, Verdict v, Dictionary<string, string> rules, Dictionary<string, QuestionState> asked, Evidence read)
     {
-        var question = v.Subject is { } subject ? asked(subject) : null;
+        var question = v.Subject is { } subject ? asked.GetValueOrDefault(subject) : null;
         var what = question?.Asked.Evidence ?? (v.Paths is { Count: > 0 } paths ? string.Join('\n', paths) : null);
         var children = new List<Row>();
         if (what is not null) children.Add(new Row($"audit/{line.Id}/what", "well", 1, Text.Written(Question.Cut(what)), Text.Of("work.audit.what"), RowState.Idle, null, line.At, null, [], read, [], Shape.Well, "audit"));
         var made = question?.Answer?.Rule;   // the rule the answer made (From now on, Never) is the one the person meets afterwards; else the rule that decided
-        if (made is not null ? rules.ContainsValue(made) : v.Rule is { } key && rules.TryGetValue(key, out made)) children.Add(Link(line, made!));
+        if (made is not null ? rules.ContainsValue(made) : v.Rule is { } key && rules.TryGetValue(key, out made)) children.Add(Link(line, made!, read));
         var (state, says) = v.Effect switch
         {
             Effect.Allow => (RowState.Done, new Words("work.audit.allowed")),
@@ -75,14 +76,14 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
         return children.Prepend(Line(line, title, detail, state, says, v.Session is null ? null : $"session/{v.Session}", children));
     }
 
-    IEnumerable<Row> Written(Gate.Audited line, Dictionary<string, string> rules)
+    IEnumerable<Row> Written(Gate.Audited line, Dictionary<string, string> rules, Evidence read)
     {
         var rule = line.Rule!;
         var title = new Text(WorkRows.RuleWords(Policy.Wire(rule), rule.Role, rule.Place, null, rule.Pattern), null);
-        var children = rules.ContainsValue(Gate.IdOf(rule)) ? new List<Row> { Link(line, Gate.IdOf(rule)) } : [];   // a rule removed since is linked to nowhere
+        var children = rules.ContainsValue(Gate.IdOf(rule)) ? new List<Row> { Link(line, Gate.IdOf(rule), read) } : [];   // a rule removed since is linked to nowhere
         return children.Prepend(Line(line, title, line.By is null ? null : new Text(who(line.By), null), RowState.Done, new Words("work.audit." + line.Type["rule.".Length..]), null, children));
     }
 
     /// <summary>*See the rule*: the rule an answer made, decided or was written, a line that opens Permissions at it where it still stands.</summary>
-    Row Link(Gate.Audited line, string rule) => new($"audit/{line.Id}/rule", "fact", 1, Text.Of("work.audit.rule"), null, RowState.Idle, null, line.At, null, [], read, [], Shape.Fact, rule, "settings/risk");
+    Row Link(Gate.Audited line, string rule, Evidence read) => new($"audit/{line.Id}/rule", "fact", 1, Text.Of(Wording.SeeRule), null, RowState.Idle, null, line.At, null, [], read, [], Shape.Fact, rule, "settings/risk");
 }

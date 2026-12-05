@@ -53,7 +53,7 @@ public sealed class Work : IWork, IDisposable
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, options.Machine);
-        audit = new AuditRows(policy, clock, actors.Describe, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, asker => questions.States().FirstOrDefault(s => s.Asked.Asker == asker), id => id == actors.Root.Id);
+        audit = new AuditRows(policy, clock, actors.Describe, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, questions.States, id => id == actors.Root.Id);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
         policy.Changed += audit.Poke;
         policy.Judged += audit.Poke;   // read off the deciding thread: the call never waits for the audit

@@ -270,7 +270,7 @@ public class SessionActsTests
     {
         var facts = Enumerable.Range(0, 60).Select(i => (LineFact)new Called("say", $"word {i}", Outcome.Pass)).ToArray();
 
-        var calls = StoryRows.Calls("q", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))], _ => new Words("actor.root"), []).ToList();
+        var calls = StoryRows.Calls("q", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))], _ => new Words("actor.root"), [], new HashSet<string>()).ToList();
 
         Assert.Equal(50, calls.Count);   // the newest fifty, so a long line re-sends no more
         Assert.Equal(("word 10", "word 59"), (calls[0].Title.Words?.Args?["words"], calls[^1].Title.Words?.Args?["words"]));

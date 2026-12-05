@@ -122,7 +122,6 @@
   "work.audit.never": { "en": "You refused it and made a rule", "zh": "你拒绝了，并定下一条规则" },
   "work.audit.role": { "en": "The {role} reviewed it: {outcome}", "zh": "{role} 审查：{outcome}" },
   "work.audit.open": { "en": "Waiting for an answer", "zh": "等待答复" },
-  "work.audit.rule": { "en": "See the rule", "zh": "查看这条规则" },
   "work.audit.what": { "en": "What was asked", "zh": "所问的内容" },
   "work.audit.earlier": { "en": "Earlier decisions not shown: {count}", "zh": "另有 {count} 条更早的决定未显示" },
   "work.audit.made": { "en": "A rule was made", "zh": "定下了一条规则" },

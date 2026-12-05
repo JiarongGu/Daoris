@@ -8,7 +8,6 @@
   "machine.kind.check": { "en": "Check", "zh": "检查" },
   "machine.kind.copy": { "en": "Copy", "zh": "副本" },
   "machine.detail": { "en": "{kind} · {repo}", "zh": "{kind} · {repo}" },
-  "machine.waits": { "en": "{why}; starts anyway at {until}", "zh": "{why}；最迟 {until} 开始" },
   "host.composer.ask": { "en": "Say what you want: pick a repository to start a session there, or none to tell the Daoris assistant", "zh": "说出你要的：选一个仓库就在那里开启会话，不选则交给 Daoris 助手" },
   "host.composer.repository": { "en": "Add a repository", "zh": "添加仓库" },
   "host.composer.account": { "en": "Add an account", "zh": "添加账号" },

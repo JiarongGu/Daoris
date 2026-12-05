@@ -19,6 +19,7 @@
   "outcome.refused": { "en": "refused", "zh": "已拒绝" },
   "outcome.timedout": { "en": "no answer in time", "zh": "未按时答复" },
   "outcome.broken": { "en": "could not be answered", "zh": "无法答复" },
+  "rule.see": { "en": "See the rule", "zh": "查看这条规则" },
   "role.builder": { "en": "builder", "zh": "构建者" },
   "mode.own": { "en": "Own", "zh": "按自身设置" },
   "mode.full": { "en": "Full access", "zh": "完全放开" },

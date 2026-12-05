@@ -30,7 +30,7 @@ public class MachineRowsTests
         Assert.False(rows.ContainsKey("machine/session/s1"));   // a running session is on the board: the panel counts it and lists it not
         var waiting = rows["machine/session/s2"];
         Assert.Equal((Shape.Entry, RowState.Waiting, "Bump the parser", "session/s2", bound), (waiting.Shape, waiting.State, waiting.Title.Authored, waiting.Opens, waiting.Deadline));
-        Assert.Equal((MachineWords.WaitsMemory, null), (waiting.WaitsOn!.Words!.Parts!["why"].Key, waiting.WaitsOn.Words.Times));   // why it waits; when it starts anyway is the row's Deadline, which the page draws once
+        Assert.Equal(MachineWords.WaitsMemory, waiting.WaitsOn!.Words!.Key);   // why it waits; when it starts anyway is the row's Deadline, which the page draws once
         Assert.Equal((RowState.Working, null), (rows["machine/check/s1"].State, rows["machine/check/s1"].WaitsOn));
         Assert.Equal(("11.0", "5.0", "16"), (rows["machine/reading"].Title.Words!.Args!["memory"], rows["machine/reading"].Title.Words!.Args!["idle"], rows["machine/reading"].Title.Words!.Args!["all"]));
     }

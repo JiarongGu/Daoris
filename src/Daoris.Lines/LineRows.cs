@@ -18,13 +18,13 @@ internal sealed class LineRows : IRowSource
     readonly RowFeed feed;
 
     public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures, (string Name, Words Why, DateTimeOffset Until)? Machine, string? Asked)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
-        Func<string, long>? questionsEarlier = null)
+        Func<IReadOnlySet<string>> stands, Func<string, long>? questionsEarlier = null)
     {
         this.who = who;
         earlier = questionsEarlier;
         this.deeds = deeds;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, deeds.HandOverTo(s.Id, s.State))
-            .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed)))]);
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var standing = stands(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, deeds.HandOverTo(s.Id, s.State))
+            .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed, standing)))]; });
     }
 
     /// <summary>How many of a line's ended questions Work no longer shows as rows, which the line's row counts.</summary>

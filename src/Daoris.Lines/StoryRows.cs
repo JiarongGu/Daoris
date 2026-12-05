@@ -61,9 +61,9 @@ internal static class StoryRows
 
     /// <summary>The calls Daoris served the line's builder (kind `call`, the rail's Calls card, id `call/&lt;line&gt;/&lt;n&gt;`, its newest <see cref="CallsShown"/>): a
     /// tool (class `tool`) with the words it was given, or a permission ask (class `permission`) as its tool, the places it names and the ruler's verdict; and how it
-    /// was answered and by whom. The requests its question opened stand under it, and where its answer made a rule, *See the rule* (`call/&lt;line&gt;/&lt;n&gt;/rule`), which opens
+    /// was answered and by whom. The requests its question opened stand under it, and where its answer made a rule that still stands, *See the rule* (`call/&lt;line&gt;/&lt;n&gt;/rule`), which opens
     /// Permissions at that rule. The asks a rule allowed are one counted row a tool (class `allowed`).</summary>
-    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> allowed) =>
+    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> allowed, IReadOnlySet<string> standing) =>
         facts.Select((f, n) => (f.At, Call: f.Fact as Called, n)).Where(c => c.Call is not null).TakeLast(CallsShown).SelectMany(c =>
         {
             var call = c.Call!;
@@ -81,7 +81,7 @@ internal static class StoryRows
             var state = call.Reason is not null || call.Why is not null ? RowState.Failed   // a NO to an ask is its answer; to a permission, a denial; an own tool's red, a failure
                 : call.Outcome switch { Outcome.Pass => RowState.Done, null => RowState.Off, Outcome.Red or Outcome.Refused when call.Verdict is null && !own => RowState.Done, _ => RowState.Failed };
             var id = $"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}";
-            var rule = call.Rule is { } made ? new Row($"{id}/rule", "fact", 0, Say(LinesWords.CallRule), null, RowState.Idle, null, c.At, null, [], new Evidence("said", c.At, null), [], Shape.Fact, made, "settings/risk", Class: "rule") : null;
+            var rule = call.Rule is { } made && standing.Contains(made) ? new Row($"{id}/rule", "fact", 0, Text.Of(Wording.SeeRule), null, RowState.Idle, null, c.At, null, [], new Evidence("said", c.At, null), [], Shape.Fact, made, "settings/risk", Class: "rule") : null;
             return new[] { new Row(id, "call", 0, title, detail, state, null, c.At, null, [], new Evidence("said", c.At, call.Tier),
                 [.. (call.Requests ?? []).Select(r => $"request/{r}"), .. rule is null ? [] : new[] { rule.Id }], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission"), rule }.OfType<Row>();
         }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),

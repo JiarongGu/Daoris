@@ -166,11 +166,13 @@ public sealed class Gate : IPermits
         if (call.Act == Call.Run && decision.Effect == Effect.Allow) { foreach (var rule in used) Used(rule); return decision; }
         var key = decision.Rule is null ? null : Key(decision.Rule).Replace('\n', ' ');
         var subjectKey = $"{subject}|{key}|{decision.Effect}|{decision.Resolver}";
-        lock (told)
+        var fact = new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject, call.Session, decision.Rule?.Until));
+        if (!again) ledger.Append(fact);   // the log locks itself: only a recheck's once-only needs the gate's lock
+        else lock (told)
         {
-            if (again && told.Contains(subjectKey)) return decision;   // the same subject under the same rule is the one decision, acted on again
-            ledger.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject, call.Session, decision.Rule?.Until)));
-            if (again) told.Add(subjectKey);
+            if (told.Contains(subjectKey)) return decision;   // the same subject under the same rule is the one decision, acted on again
+            ledger.Append(fact);
+            told.Add(subjectKey);
         }
         Judged?.Invoke();
         return decision;
