@@ -14,6 +14,7 @@ import { Note } from "../molecules/note.tsx";
 import { RowActs, sendAct } from "../molecules/row-acts.tsx";
 import { DeadlineChip } from "../molecules/deadline-chip.tsx";
 import { composing } from "../core/keys.ts";
+import { declineAnswer, firstAnswer } from "../core/answers.ts";
 import { StateMark } from "../molecules/state-mark.tsx";
 import { Passage } from "../molecules/passage.tsx";
 import "./decision-card.css";
@@ -40,8 +41,8 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
   const keys = (e: KeyboardEvent) => {
     const at = e.target as Element;
     if (answered || e.repeat || e.defaultPrevented || composing(e.nativeEvent) || at.closest("[role=menu], input, textarea")) return;
-    if (e.key === "Escape") void answer(row.acts.find((a) => a.verb === "no"));
-    else if (e.key === "Enter" && !at.closest("button, a")) void answer(row.acts.find((a) => !a.menu));
+    if (e.key === "Escape") void answer(declineAnswer(row.acts));
+    else if (e.key === "Enter" && !at.closest("button, a")) void answer(firstAnswer(row.acts));
   };
   return (
     <Card as="section" className={answered ? "decision-card settled" : "decision-card"} label={title} state={row.state} reference={here} focusable onKeyDown={keys}>
