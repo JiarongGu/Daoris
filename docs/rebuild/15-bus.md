@@ -52,7 +52,7 @@ names the surface's digest.
   alone. `plugin update <id>` reads the source again: the same
   surface is installed at once; a changed one changes nothing and shows its change (`+`, `-`, `~` per entry) with its digest, which
   `plugin accept <id> <digest>` installs (refused where the source changed since). A plugin runs only while the surface installed is
-  the one granted. `plugins/<id>/data` is its own and survives every update. A plugin is a row of kind `plugin`, in the Studio's
+  the one granted. `plugins/<id>/data` is its own and survives every update. A plugin is a row of kind `plugin`, in Settings, Plugins'
   Plugins section.
 - **The process and the wire.** A plugin that speaks runs beside the Host on the Kernel's one line peer (`LinePeer`: JSON-RPC lines
   over stdio, moved out of the ACP door, which speaks it too), wire 1: `deliver` to it (a request with its id, the key it
@@ -88,7 +88,7 @@ names the surface's digest.
 - **Subscriptions.** A switched-on plugin's `subscribes` are kind names, read through a subscriber of its own (`plugin.<id>`) from
   its durable cursor; a delivery is a wake, never evidence.
 - **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
-  carries are served through Views (the Studio's, `13-window.md`, bounded and refused whole past the bounds); a row may be a form root fills
+  carries are served through Views (Settings, Plugins, `13-window.md`, bounded and refused whole past the bounds); a row may be a form root fills
   (`form { verb, label, field, prompt, confidential }`); a press on one is a `rows.press@1` request asked as the presser, with the row's own
   id and the verb, its payload in the frame to the plugin alone, never in a fact, the journal, a log or a row (D390).
 - **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes (`plugins/daoris-<host>/`
@@ -197,7 +197,7 @@ correlation, drawn as story rows.
      `hooks` on `work/perform` and `work/state`, `steps`), its token file and `DAORIS_HOST_TOKEN` end.
    - **P3, `plugins/daoris-azure-devops`**: its pull-request core alone (find or open by key, state, a refused token) against a
      fake server; release stages, auto-complete and the browser stand-in are not in it.
-4. **The panel and the part** (a plugin's rows in the Studio are built: window slice 14). The builder's `ask` with role `panel`
+4. **The panel and the part** (a plugin's rows in Settings, Plugins are built: window slice 14). The builder's `ask` with role `panel`
    puts its words to every `panel` row cast at the line's place, one holder an agent kind (of one kind's rows the narrowest), as one
    question each standing at that row alone: a holder that cannot start, is refused or times out answers its question with why and never
    leaves it vacant. One round has one deadline (the casting's turn, never past two thirds of the time left to the asker's deadline),

@@ -6,7 +6,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Plugins;
 
-/// <summary>Kind `plugin`, a row of the Studio's: one per installed plugin, its id as written, its version, whether it is off, on and resting, or running,
+/// <summary>Kind `plugin`, a row of Settings, Plugins: one per installed plugin, its id as written, its version, whether it is off, on and resting, or running,
 /// and its one switch as its act (root's press; any other is refused). Words in `Words.json`.</summary>
 sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
 {

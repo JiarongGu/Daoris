@@ -1,13 +1,13 @@
 # Wave 4b: setting a repository up (window slice 12)
 
-Root adds a repository in the Studio and makes it ready for work without editing a file by hand: the choices, the
+Root adds a repository in Settings, Repositories and makes it ready for work without editing a file by hand: the choices, the
 plan, then Apply, each step with its outcome, each setting on the thing it is about. The behaviour and the words come from
 the earlier window's set-up (choices, a review, Apply with each step's outcome, a value's source with its *Clear*); its
 weight stays behind (workspaces, driving, adoption quests, presets, receipts, acceptances by blob).
 
 ## The choices
 
-A repository's line in the Studio opens its set-up (`repository/<name>`, a place of the Studio's), one setting row per value:
+A repository's line in Settings, Repositories opens its set-up (`repository/<name>`, a place of Settings'), one setting row per value:
 - **How work lands**: the line (`delivery.line`, default `main`) and whether to push it (`delivery.push`, default no).
 - **The checks**: the commands of `checks`, one `name: command` a line; none by default. The checks that are a role's reading stay as they are.
 - **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to root (nothing passes unread). No is the default.
@@ -80,7 +80,7 @@ root’s, left as it is and named under the step.
   into rows and words, and `DoctrineCommand`, the held run of the shipped command.
 - **Views**: the place's sections, *Choices*, *The plan*, *What stops it*, *What you accept* and *What Apply did*, a plan's
   row placed by its `Class` (`change` and `warn` in the plan, `stop`, `accept`). A casting row says its role and place by their one wording.
-- **Page**: the Studio's board draws the place; the `setting` organism over the `setting-row` molecule; the `passage`
+- **Page**: the settings board draws the place; the `setting` organism over the `setting-row` molecule; the `passage`
   molecule (a `well` under its caption) for `Shape.Well`; `Shape.Item` as a line with no state mark whose title wraps whole
   (a warning or a stop is read in full) and whose first act is primary. `FormSpec.Initial` carries what a setting holds now, and a form of no lines is its pick alone.
 

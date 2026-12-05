@@ -56,10 +56,10 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         foreach (var plugin in List()) Attach(plugin.Id);
     }
 
-    /// <summary>Kind `plugin`: one row each, switched on and off by its act (the Studio's).</summary>
+    /// <summary>Kind `plugin`: one row each, switched on and off by its act (Settings, Plugins).</summary>
     public IRowSource Rows => rows;
 
-    /// <summary>Kind `plugin-row`: the rows the switched-on plugins serve for the entries of their `rows` section (the Studio's), each a press away from its plugin.</summary>
+    /// <summary>Kind `plugin-row`: the rows the switched-on plugins serve for the entries of their `rows` section (Settings, Plugins), each a press away from its plugin.</summary>
     public IRowSource Served => served;
 
     public IReadOnlyList<PluginState> List() => [.. Fold().Values.OrderBy(p => p.Id, StringComparer.Ordinal)];

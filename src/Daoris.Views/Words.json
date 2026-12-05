@@ -46,7 +46,7 @@
   "views.settings.risk.grown": { "en": "Rules you made", "zh": "你定下的规则" },
   "views.settings.risk.seeds": { "en": "Daoris’s rules from the start", "zh": "Daoris 开始时的规则" },
   "views.setting.times": { "en": "Answer times", "zh": "回答时限" },
-  "views.settings.history": { "en": "History", "zh": "记录" },
+  "views.setting.history": { "en": "History", "zh": "记录" },
   "list.separator": { "en": ", ", "zh": "、" },
   "views.setting.roles": { "en": "Roles", "zh": "角色" },
   "views.place.repository": { "en": "Set up {name}", "zh": "配置 {name}" },

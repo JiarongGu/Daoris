@@ -141,9 +141,11 @@ public static class Places
         var rules = OfKind(rows, "rule").Where(r => r.Subject == domain).OrderByDescending(Made).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();   // the one ruler's rules, newest first
         var (seeds, grown) = (rules.Where(r => r.Figures?.GetValueOrDefault("seed") == 1).ToList(), rules.Where(r => r.Figures?.GetValueOrDefault("seed") != 1).ToList());
         var decided = OfKind(rows, "decided").Where(r => session is null || r.Opens == $"session/{session}").OrderByDescending(At).ThenByDescending(r => r.Id.Length).ThenByDescending(r => r.Id, StringComparer.Ordinal).ToList();
+        // History: one entry a decision, newest first, in Permissions whether or not the policy can be read (the decisions are another record); what is not shown is counted
+        var history = new Section("section/settings-audit", "views.setting.history", Ids(decided), Detail: OfKind(rows, "audit-earlier").FirstOrDefault()?.Title, Lead: Ids(rows.Where(r => r.Id == "audit/note")), Class: "filter audit");
         IReadOnlyList<Section> sections = domain switch
         {
-            "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed)],   // the record cannot be read: its reason, not folds that hold nothing
+            "risk" when unreadable.Count > 0 => [new Section("section/settings-unreadable", DomainTitle(domain), Ids(unreadable), State: RowState.Failed), history],   // the record cannot be read: its reason, not folds that hold nothing
             "risk" =>
             [
                 .. grown.Count > 0 ? [new Section("section/settings-grown", "views.settings.risk.grown", Ids(grown), Class: grown.Count >= ThreadsFilterFrom ? "filter rules" : null)] : Array.Empty<Section>(),
@@ -151,7 +153,7 @@ public static class Places
                 new Section("section/settings-role", "views.settings.risk.role", Ids(mine.Where(r => r.Class?.StartsWith("role:", StringComparison.Ordinal) == true)), Class: "fold"),
                 new Section("section/settings-none", "views.settings.risk.none", Ids(mine.Where(r => r.Class == "none")), Class: "fold"),
                 .. seeds.Count > 0 ? [new Section("section/settings-seeds", "views.settings.risk.seeds", Ids(seeds), Class: "fold")] : Array.Empty<Section>(),
-                new Section("section/settings-audit", "views.settings.history", Ids(decided), Detail: OfKind(rows, "audit-earlier").FirstOrDefault()?.Title, Lead: Ids(rows.Where(r => r.Id == "audit/note")), Class: "filter audit"),   // History: one entry a decision, newest first; what is not shown is counted
+                history,
             ],
             "accounts" when Ids(Cards(OfKind(rows, "account"))) is var held => [new Section("section/settings-accounts", DomainTitle(domain), held, Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: held.Count >= AccountsFilterFrom ? "beside filter" : "beside")],
             "general" => [new Section("section/settings-general", "views.settings.appearance", Ids(SettingsOf(rows, General[..2]))), new Section("section/settings-times", "views.setting.times", Ids(SettingsOf(rows, General[2])), Class: "fold-open")],

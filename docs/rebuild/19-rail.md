@@ -12,7 +12,7 @@ The rail stands on every place, and the strip shows its toggle on every place.
 
 **The rail's content by place:**
 - **A session or an ask** has two tabs at the rail's head: its own cards (today's rail, unchanged) and the assistant.
-- **Every other place** (Home, Asks, Studio, Settings, Knowledge, a repository's set-up) has the assistant alone.
+- **Every other place** (Home, Asks, Settings, Knowledge, a repository's set-up) has the assistant alone.
 
 **The assistant** in the rail is today's `#desk` conversation:
 - the story, the composer, *Get started*'s starters as its empty state, and her who-and-tier line;
@@ -52,7 +52,7 @@ the palette move the focus there, so words meant for her never land in a builder
 - the `#desk` place and its page `places/desk.tsx`;
 - the side's `DeskPin` in every side, and Home's link to the desk;
 - the `strip/rail` condition at `ViewService.cs:219`: the row is always emitted;
-- the note's "front desk on Studio and Settings" sentence.
+- the note's "front desk on Settings" sentence.
 
 ## Choosing who she is
 

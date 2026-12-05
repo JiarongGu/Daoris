@@ -116,7 +116,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 
 **The Daoris assistant** (built in slice 8, `13-window.md`; `17-assistant.md`) is an agent with tools, in C#, cast as the `assistant` role at the machine: its tools do the same things the window does (`repo add`, `account add`,
 `account sign-in`, a set-up setting's set, a role's cast, Apply) through the same writers, and tell the agent what was done or why not. Whether it must ask first is its
-harness's own ask, set by its row's mode and answered by the rules a builder's asks have; the page draws the conversation as a session and adds no component. The Studio's own forms stay: they are the path
+harness's own ask, set by its row's mode and answered by the rules a builder's asks have; the page draws the conversation as a session and adds no component. Settings' own forms (Repositories, Plugins) stay: they are the path
 that needs no model (the first account cannot be added by an assistant that needs an account), and the assistant's head
 always says which tier ran. *Get started* is the earlier window's guide: the ordered steps (an account signed in, a
 repository, set up, its builder cast, an ask) as rows with their states, each opening its screen; the empty assistant offers the steps
