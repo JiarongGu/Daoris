@@ -203,15 +203,18 @@ static class DeskTools
                 (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Tag}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),
         ];
         var folder = home.Sub("desk");
-        var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, (by, turn) => [.. Served(by, turn), .. Reads(by)], Read, Cast,
+        Desk? front = null;
+        Action refresh = () => _ = Task.Run(() => front!.Refresh());   // never inside the caller's press or write
+        front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, (by, turn) => [.. Served(by, turn), .. Reads(by)], Read, Cast,
             (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct))
             {
                 State = home.Sub("desk-state"),
+                Disposed = () => { setup.Pressed -= refresh; units.Work.Exited -= refresh; },
                 Opened = id => [.. units.Work.PartsOf(new SessionId(id)).Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title))],
                 Ended = (id, wanted) => [.. units.Work.PartsOf(new SessionId(id)).Where(p => wanted(p.Part.Value)).Select(EndingOf).OfType<Ending>()],   // only those the desk asks about are read to the end
             });
-        setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
-        units.Work.Exited += () => _ = Task.Run(front.Refresh);   // the ledger wrote a session's exit: it is noted in her story and her turn starts
+        setup.Pressed += refresh;   // an Apply moves what Get started reads
+        units.Work.Exited += refresh;   // the ledger wrote a session's exit: it is noted in her story and her turn starts
         _ = Task.Run(front.Refresh);   // an ending or a note that waited before this start is read now
         return front;
     }

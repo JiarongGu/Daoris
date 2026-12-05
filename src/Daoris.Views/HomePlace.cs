@@ -48,7 +48,7 @@ public static class HomePlace
         var made = new List<Row>();
         // Her session and what she opened: each link reads its session's line (state, wait, time), so the stream's handout and the side's nested rows are the same rows; the thread
         // is her line wearing the most urgent state of its members, in the order the units judge (needs you, failed, working, waiting, stopped, then done or idle).
-        var linked = all.Where(r => r.Kind == "link").Select(link => lines.FirstOrDefault(l => l.Subject == link.Subject) is { } own ? link with { State = own.State, WaitsOn = own.WaitsOn, Since = own.Since ?? link.Since, Deadline = own.Deadline } : link)
+        var linked = all.Where(r => r.Kind == "link").Select(link => lines.FirstOrDefault(l => l.Subject == link.Subject) is { } own ? link with { State = own.State, WaitsOn = own.WaitsOn, Since = own.Since ?? link.Since, Deadline = own.Deadline } : SessionRail.Ended(link, all).Link)
             .Select(link => link with { Opens = $"session/{link.Subject}" }).OrderBy(link => link.Figures?.GetValueOrDefault("order") ?? long.MaxValue).ThenBy(link => link.Id, StringComparer.Ordinal).ToList();   // the desk's stated order (the record's), the id where none is stated: never the order the rows arrived in
         foreach (var link in linked) opens[link.Id] = link.Opens!;
         made.AddRange(linked);

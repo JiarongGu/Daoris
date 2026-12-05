@@ -425,6 +425,7 @@ public sealed class DeskTests : IDisposable
         await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
         Assert.Null((await StopTurn()).Refusal);
         await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+        File.WriteAllText(Path.Combine(h.Home("a"), "release"), "");   // the hand-back's prompt quotes the title, which holds
 
         Assert.Null((await Tell("go on\nstub:echo")).Refusal);
 

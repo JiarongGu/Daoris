@@ -28,7 +28,7 @@ main session is at the assistant's level (the role `assistant` at the machine); 
 that role's rules, nothing passed down from her. The desk publishes it as rows the window already draws, so no shape is added:
 
 - `line/<id>`, kind `line`, class `main`, `Subject` her stable session id (`session.json`, read as the desk begins, so the row stands before a word is said): the title *Daoris assistant*, the cast
-  (agent and account) as its detail, Working while she answers, the form that takes root's words (`say`) and, while a turn runs, *Stop turn* (`stop-turn`, the press and the words a builder's session offers): it interrupts the turn, which ends as one cut off (what it said stands, the hand-backs it was answering count as answered, root's words said meanwhile stay queued and are answered next). Those queued words stand in her story as said and have no row of their own, so none can be withdrawn or reworded as a builder's can; that waits for the design of her engine. Her story is `story/<id>/n` rows (root's words, her prose with the tier that ran, a failure, the notes of hand-backs)
+  (agent and account) as its detail, Working while she answers, the form that takes root's words (`say`) and, while a turn runs, *Stop turn* (`stop-turn`, the press and the words a builder's session offers): it interrupts the turn, which ends as one cut off (what it said stands) and nothing starts on its own after it: root's words said meanwhile stay in her story as said, the hand-backs stay waiting, and her next turn starts when root next sends and answers all of them together. Those queued words stand in her story as said and have no row of their own, so none can be withdrawn or reworded as a builder's can; that waits for the design of her engine. Her story is `story/<id>/n` rows (root's words, her prose with the tier that ran, a failure, the notes of hand-backs)
   and her page is `session/<id>`, which Views composes as it does a line's (the bar, the story, her open asks and her composer in the dock), with the Sessions and Decisions panes beside it (`19-rail.md`).
 - When she calls `open_session`, the tool tells the desk (`DeskTurn.Handed`): one `handout` entry stands in her stream for the turn, listing a `link/<session>` row for each session opened. Views makes each link live
   (state, wait and time read from the session's own line, `Opens` its session) and the same rows stand nested under her thread in the side (`thread/<id>`, her line wearing the most urgent state of its members);
@@ -96,7 +96,7 @@ She is a role like any other; no rule or code names her. `configure` is a held a
 8. Her session id is the same after a restart and her conversation is resumed; a harness ask is decided at the repository of its paths.
 9. A landed session notes once, with its closing words, and starts her turn; the same end read again notes nothing.
 10. Endings while she works start one turn after hers, naming them all; with no account ready the note stands and the turn starts when one is.
-11. A restart shows her story again, each note once, and starts no turn a hand-back already started. (`Lines.EndOf` says landed, stopped by root, given up: `EndingTests`.)
+11. A restart shows her story again, each note once, and starts no turn a hand-back already started. (`Lines.EndOf` says landed, stopped by root, refused at its landing, given up: `EndingTests`; a refused landing reads refused after a restart too, since Lines is told apart by its actor's kind and role, not its id.)
 
 ## Rejected
 

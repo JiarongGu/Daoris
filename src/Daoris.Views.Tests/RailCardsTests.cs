@@ -160,7 +160,7 @@ public class RailCardsTests
 
         var pane = Panes(layout).Single(s => s.Id == "pane/sessions");
         Assert.Equal(["link/x"], pane.Members);
-        Assert.Equal(("views.pane.sessions.today", RowState.Failed), (pane.Detail!.Words!.Key, layout.Extra.Single(r => r.Id == "link/x").State));   // its end is said, so nothing is unreported
+        Assert.Equal(("views.pane.sessions.today", RowState.Failed), (pane.Detail!.Words!.Key, layout.Extra.Last(r => r.Id == "link/x").State));   // its end is said, so nothing is unreported
     }
 
     [Fact]

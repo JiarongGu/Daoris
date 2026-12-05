@@ -81,6 +81,9 @@ public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, Desk
     /// <summary>The sessions recorded as opened by hers (her id given) that have ended, each once the host can read how: each is noted in her story, once, and starts her turn. The second argument says which sessions the desk wants read
     /// (by id), so the host reads the end of no other.</summary>
     public Func<string, Func<string, bool>, IReadOnlyList<Ending>>? Ended { get; init; }
+
+    /// <summary>Called as the desk is disposed, so what the host wired to its refresh can be let go.</summary>
+    public Action? Disposed { get; init; }
 }
 
 /// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): root's conversation with one agent cast as the `assistant` role at
@@ -100,7 +103,6 @@ public sealed class Desk : IRowSource, IDisposable
     readonly RowFeed feed;
     readonly object gate;   // the feed's, so a build reads the story as a press leaves it
     readonly List<Row> story = [];
-    int? handoutAt;   // where this turn's handout stands in the story, once a session was opened in it
     readonly CancellationTokenSource life = new();
     readonly DateTimeOffset begun;
     Seat? seat;
@@ -108,7 +110,7 @@ public sealed class Desk : IRowSource, IDisposable
     DeskSession kept = null!;   // her session as `session.json` holds it: read as the desk begins, a new one kept at once, so her row has its id before a word is said
     readonly FileStore store;
     string? conversation, tier;   // the tier the turn running now ran, once the agent reports it
-    bool turning;
+    bool turning, held, stopped;   // root stopped her turn: `held` while nothing starts on its own, until root next speaks; `stopped` for the turn that was cut off, whose hand-backs stay waiting
     IReadOnlyList<Row>? started;   // the steps as last read: null until the feed's first build reads them (a read that fails there is the source's first build failing, retried), then again on a refresh, never on each word the agent says
     IReadOnlyList<Handout>? links;   // the sessions recorded as opened by her, as last read from the ledger: read again on a refresh and a handout, never on each word she says
     CancellationTokenSource? running;   // the turn running now: root's *Stop the turn* cancels it
@@ -142,6 +144,7 @@ public sealed class Desk : IRowSource, IDisposable
     public void Dispose()
     {
         accounts.Changed -= AccountsChanged;
+        o.Disposed?.Invoke();
         life.Cancel();
     }
 
@@ -150,6 +153,7 @@ public sealed class Desk : IRowSource, IDisposable
     /// <summary>Reads the steps and the sessions she opened again, notes each that has ended since, and sends what changed; a hand-back not yet answered starts her turn where one can run.</summary>
     public void Refresh()
     {
+        if (life.IsCancellationRequested) return;   // a desk that was disposed reads and saves nothing, whatever it was wired to
         lock (gate)
         {
             links = [.. o.Opened?.Invoke(kept.Id) ?? []];
@@ -168,7 +172,8 @@ public sealed class Desk : IRowSource, IDisposable
         {
             if (feed.Find(press.RowId) is not { } shown || !shown.Offers(press.Verb)) return Task.FromResult(Refuse(DeskWords.RefusedVerb));
             if (press.Verb != StopTurn) return Task.FromResult(Say(press, by));
-            running?.Cancel();   // the turn ends as an interrupted one: what it said stands, and the hand-backs it was answering are answered
+            (held, stopped) = (true, true);   // what waits (root's words said meanwhile, the hand-backs, the one she was answering) stays waiting for root's next words
+            running?.Cancel();   // the turn ends as an interrupted one: what it said stands
             return Task.FromResult(Now(Line));
         }
     }
@@ -177,13 +182,14 @@ public sealed class Desk : IRowSource, IDisposable
     {
         var words = press.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty("words", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString()?.Trim() : null;
         if (string.IsNullOrEmpty(words)) return Refuse(DeskWords.RefusedPayload);
-        if (turning)
+        if (turning || held)
         {
             // Root's words never wait outside her story: they stand there as said now and are answered when her turn ends, ahead of any hand-back still waiting (a turn can begin without root).
             story.Add(Said(Shape.SaidTo, Text.Written(words), null, "told"));
             queued.Add(new Queued(words, PlaceOf(press.Payload)));
             started = [.. Started()];
             Save();
+            if (held) { held = false; Wake(true); }   // root has spoken: after a stop her next turn answers all that waited
             feed.Refresh();
             return Now(Line) with { Made = $"session/{kept.Id}" };
         }
@@ -208,11 +214,12 @@ public sealed class Desk : IRowSource, IDisposable
     /// <summary>Begins a turn, under the lock: what opens it is added to her story first (the words said to her, or the notes a hand-back is for), and a new turn's rows carry no tier until this turn's is reported.</summary>
     void Begin(Seat who, Actor actor, Actor by, string words, Func<bool, string> prompt, Action open, string? said = null)
     {
-        (turning, tier, turnStart, handoutAt, running) = (true, null, story.Count, null, CancellationTokenSource.CreateLinkedTokenSource(life.Token));
+        (turning, stopped, tier, turnStart, running) = (true, false, null, story.Count, CancellationTokenSource.CreateLinkedTokenSource(life.Token));
+        var handout = new int?[1];   // where this turn's handout stands in the story, once a session was opened in it: a tool still running when the turn is stopped lands there, not in the next turn's
         woke.Clear();
         open();
         Save();
-        _ = Task.Run(() => TurnAsync(who, actor, prompt, running, new DeskTurn(words, by, who.Agent) { Handed = Handed, Said = said, Told = Told }));
+        _ = Task.Run(() => TurnAsync(who, actor, prompt, running, new DeskTurn(words, by, who.Agent) { Handed = h => Handed(h, handout), Said = said, Told = Told }));
     }
 
     /// <summary>The place Views stamped on the words, as their payload carries it: one short line of printable characters (no control, line or paragraph separator, format or
@@ -299,7 +306,7 @@ public sealed class Desk : IRowSource, IDisposable
             lock (gate)
             {
                 (turning, running) = (false, null);
-                if (!life.IsCancellationRequested) waking.RemoveAll(answering.Contains);   // answered: a stop of the host before this leaves them waiting, and the next start answers them
+                if (!life.IsCancellationRequested && !stopped) waking.RemoveAll(answering.Contains);   // answered: a stop of the host or of the turn leaves them waiting, and the next turn answers them
                 answering.Clear();
                 Noted();   // what ended while she worked waits behind her turn, and starts the next one
                 Save();
@@ -371,26 +378,23 @@ public sealed class Desk : IRowSource, IDisposable
 
     static string? Capped(string? closing) => string.IsNullOrWhiteSpace(closing) ? null : closing.Length <= ClosingCap ? closing : closing[..ClosingCap] + "…";
 
-    /// <summary>Starts her turn for the endings noted and not yet answered, all in one, where she is not already answering and someone can answer; else they wait (an account's change reads them again).</summary>
-    void Wake()
+    /// <summary>Starts her turn for what waits and has not been answered, where she is not already answering, root has not stopped her and someone can answer; else it waits (an account's change reads it again). Root's words first, each its own turn (all
+    /// together, with the hand-backs that waited, when `together`: the turn after a stop); then the endings noted and not yet answered, all in one.</summary>
+    void Wake(bool together = false)
     {
-        if (turning || life.IsCancellationRequested || Choose() is not { } who) return;   // a desk that was disposed starts nothing
+        if (turning || held || life.IsCancellationRequested || Choose() is not { } who) return;   // a desk that was disposed starts nothing, and a stop holds until root speaks
         var by = o.Actors.Root;   // her conversation is root's, as it was begun
-        if (queued.Count > 0)   // root's words first: they were said while a turn ran, and stand in her story already
-        {
-            var next = queued[0];
-            var actor = Seated(who, by);
-            queued.RemoveAt(0);
-            Begin(who, actor, by, next.Words, fresh => (fresh ? Brief() + "\n\n" : "") + Prompt(next.Place, next.Words), () => { });
-            return;
-        }
-        if (waking.Count == 0) return;
-        var ends = (o.Ended?.Invoke(kept.Id, waking.Contains) ?? []).Where(e => waking.Contains(e.Part.Session)).ToList();
-        if (ends.Count == 0) { waking.Clear(); Save(); return; }
+        var asked = together ? queued.ToList() : queued.Take(1).ToList();   // root's words said while a turn ran stand in her story already
+        queued.RemoveRange(0, asked.Count);
+        var ends = asked.Count > 0 && !together || waking.Count == 0 ? [] : (o.Ended?.Invoke(kept.Id, waking.Contains) ?? []).Where(e => waking.Contains(e.Part.Session)).ToList();
+        if (asked.Count == 0 && ends.Count == 0) { if (waking.Count > 0) { waking.Clear(); Save(); } return; }
         var ids = story.Where(r => r.Subject is { } s && waking.Contains(s) && r.Class?.Split(' ').Contains("note") == true).Select(r => r.Id).ToList();
-        var words = story.LastOrDefault(r => r.Shape == Shape.SaidTo)?.Title.Authored ?? "";
+        var said = string.Join("\n\n", asked.Select(a => a.Words));
+        var told = asked.Count > 0 ? Prompt(asked[^1].Place, said) : null;
         var seated = Seated(who, by);
-        Begin(who, seated, by, words, fresh => (fresh ? Brief() + "\n\n" : "") + HandBack(ends), () => { woke.UnionWith(ids); answering.AddRange(ends.Select(e => e.Part.Session)); }, kept.Said);   // they stay waiting until this turn ends
+        Begin(who, seated, by, asked.Count > 0 ? said : story.LastOrDefault(r => r.Shape == Shape.SaidTo)?.Title.Authored ?? "",
+            fresh => (fresh ? Brief() + "\n\n" : "") + string.Join("\n\n", new[] { told, ends.Count > 0 ? HandBack(ends) : null }.OfType<string>()),
+            () => { if (ends.Count > 0) woke.UnionWith(ids); answering.AddRange(ends.Select(e => e.Part.Session)); }, asked.Count > 0 ? null : kept.Said);   // the hand-backs stay waiting until this turn ends
     }
 
     /// <summary>What the turn is told: which of the sessions she opened ended, and how; she reads each with read_sessions and carries on.</summary>
@@ -425,16 +429,16 @@ public sealed class Desk : IRowSource, IDisposable
             RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Line, opened.Session, Class: "linked", Figures: new Dictionary<string, long> { ["order"] = order });
 
     /// <summary>A session her turn opened: the turn's one handout entry in her stream lists it (the entry is made at the first, and takes each next). The link rows are not made here: the record of what she opened is.</summary>
-    void Handed(Handout opened)
+    void Handed(Handout opened, int?[] handout)
     {
         lock (gate)
         {
             var now = clock.Now;
             var link = $"{LinkKind}/{opened.Session}";
-            if (handoutAt is { } at) { if (!story[at].Children.Contains(link)) story[at] = story[at] with { Children = [.. story[at].Children, link] }; }
+            if (handout[0] is { } at) { if (!story[at].Children.Contains(link)) story[at] = story[at] with { Children = [.. story[at].Children, link] }; }
             else
             {
-                handoutAt = story.Count;
+                handout[0] = story.Count;
                 story.Add(new Row(StoryId(), StoryKind, 0, Text.Of(DeskWords.Handout), null, RowState.Idle, null, now, null, [], new Evidence("said", now, null), [link], Shape.Entry, kept.Id, Class: "handout fold-open quiet"));   // no state word: each line inside has its own
             }
             Save();
