@@ -261,8 +261,9 @@ public class SettingsTests
             Assert.Equal(Outcome.Pass, (await work.Answer(id)).Outcome);   // the ask that made it is allowed as a yes is
             return await Shown(questions, card.Id);
         }
-        Assert.Equal("work.answer.broad", (await Always("always-group", "npm *")).Detail!.Words!.Key);   // an allow broader than any suggestion is said on the card
-        Assert.NotEqual("work.answer.broad", (await Always("always-machine:supervisor", "npm test *")).Detail!.Words!.Key);
+        Assert.Equal("work.answer.broad", (await Always("always-repository", "npm *")).Detail!.Words!.Key);   // an allow broader than any suggestion is said on the card
+        Assert.NotEqual("work.answer.broad", (await Always("always-repository", "npm test *")).Detail!.Words!.Key);
+        await work.Access.SetAsync(new Rule("builder", Call.Run, "npm test *", "machine/ws/repo", null, Effect.Ask, "supervisor", default, ""), work.Actors.Root, Ct);   // a role's review, set in Settings
         await Always("always-repository", "", "make docs *", "make lint *");   // a compound's always: a statement a part, the suggestions kept where the field says none
         Assert.Equal((Effect.Allow, Effect.Allow), (Asked("make docs html").Effect, Asked("make lint").Effect));
         var many = await Shown(questions, "question/" + (await work.AskRun(new Question("line:l:many", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
@@ -287,7 +288,7 @@ public class SettingsTests
             Assert.Equal(Effect.Allow, Asked("npm run lint").Effect);   // from memory: an ask reads no file while the policy is as it was
         Assert.All(new[] { Asked("npm run build", "machine/else"), Asked("curl x") }, d => Assert.Equal(Effect.Ask, d.Effect));   // nothing matches here: root
         JsonNode Stored(string pattern = "npm *") => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(s.Path, "policy.json")))!["rules"]!.AsArray().Single(r => (string)r!["pattern"]! == pattern)!;
-        Assert.Equal(("builder", "machine/ws", "allow", work.Actors.Root.Id, clock.Now, 0), ((string)Stored()["role"]!, (string)Stored()["place"]!, ((string)Stored()["effect"]!).ToLowerInvariant(), (string)Stored()["by"]!, (DateTimeOffset)Stored()["made"]!, (int)Stored()["uses"]!));
+        Assert.Equal(("builder", "machine/ws/repo", "allow", work.Actors.Root.Id, clock.Now, 0), ((string)Stored()["role"]!, (string)Stored()["place"]!, ((string)Stored()["effect"]!).ToLowerInvariant(), (string)Stored()["by"]!, (DateTimeOffset)Stored()["made"]!, (int)Stored()["uses"]!));
         clock.Now += TimeSpan.FromMinutes(1);
         using (new FileStore(s.Path).Lock("policy-write", TimeSpan.Zero))   // held elsewhere: the use is counted and its write waits for the next, never for the lock
             Assert.Equal(Effect.Allow, await Task.Run(() => Asked("npm run docs").Effect).WaitAsync(TimeSpan.FromSeconds(10)));
@@ -298,7 +299,7 @@ public class SettingsTests
         var rule = await RuleOf(feed, "npm *");   // a use never refreshes Settings: the written count does
         var title = rule.Title.Words!;   // as the card's always said it
         Assert.Equal(("work.rule.with", "npm *", clock.Now, false), (title.Key, title.Args!["pattern"], rule.Detail!.Words!.Times!["last"], rule.Detail.Words.Args!.ContainsKey("used")));   // its label leads with its pattern; its last use is in its detail, which the window draws in local time
-        Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws", "5", "actor.root", "answer:root,answer:deny,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
+        Assert.Equal(("work.rule.allow", "work.rule.scope.place", "ws/repo", "5", "actor.root", "answer:root,answer:deny,answer:role:supervisor,remove", true, "set"), (title.Parts!["answer"].Key, title.Parts["scope"].Key, title.Parts["scope"].Parts!["place"].Args!["name"],
             rule.Detail!.Words!.Args!["uses"], rule.Detail.Words.Parts!["by"].Key, string.Join(",", rule.Acts.Select(a => a.Verb)), rule.Acts.All(a => a.Confirm), rule.Form!.Send.Verb));   // its effect set to any other, held
         Assert.Equal(["work.rule.act.answers", "work.rule.act.answers", "work.rule.act.answers", null], rule.Acts.Select(a => a.Menu?.Key));   // the other effects are one menu's items, Remove a button of its own
         Assert.Equal("work.rule.seed", (await Listed("Read {repo}/**")).Detail!.Words!.Parts!["by"].Key);   // the starting statements are of the same list, Daoris's default

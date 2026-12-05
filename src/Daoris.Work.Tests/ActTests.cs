@@ -103,7 +103,7 @@ public class ActTests
 
         var first = work.ActAsync(Closing("r"), a, Ct);
         var card = await Card(work);
-        Assert.Equal(["yes", "session", "for-60", "for-1440", "always-repository", "always-machine", "no", "never-repository", "never-machine"], card.Acts.Select(x => x.Verb));
+        Assert.Equal(["yes", "session", "for-60", "for-1440", "always-repository", "always-machine", "to-role", "no", "never-repository", "never-machine"], card.Acts.Select(x => x.Verb));
         await Press(work, card, "session");
         Assert.Equal(Outcome.Pass, (await first.WaitAsync(Guard)).Outcome);
         Assert.Contains(work.Access.Standing().Rules, r => (r.Role, r.Act, r.Place, r.Session) == ("builder", Acts.Close, "machine/r", one.Value));
@@ -143,37 +143,17 @@ public class ActTests
 
         var unruled = work.ActAsync(Run("make docs"), by, Ct);   // no rule: root, and every answer would change the decision
         var card = await Card(work);
-        Assert.Equal(["yes", "for-60", "for-1440", "always-machine", "no", "never-machine"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));   // not the reviews of each role cast
+        Assert.Equal(["yes", "for-60", "for-1440", "always-machine", "to-role", "no", "never-machine"], card.Acts.Select(x => x.Verb));
         await Press(work, card, "no");
         Assert.Equal(Outcome.Refused, (await unruled.WaitAsync(Guard)).Outcome);
 
         await Rule("make docs", Effect.Ask, "root");   // an ask of root stands at the machine: only the always that replaces it changes anything
         var asked = work.ActAsync(Run("make docs"), by, Ct);
         card = await Card(work);
-        Assert.Equal(["yes", "always-machine", "no", "never-machine"], card.Acts.Select(x => x.Verb).Where(v => !v.Contains(':')));
+        Assert.Equal(["yes", "always-machine", "to-role", "no", "never-machine"], card.Acts.Select(x => x.Verb));
         await Press(work, card, "always-machine");
         Assert.Equal(Outcome.Pass, (await asked.WaitAsync(Guard)).Outcome);
         Assert.Equal((Outcome.Pass, false), await Acted(work.ActAsync(Run("make docs"), by, Ct)));   // the always took the ask's place
-    }
-
-    [Fact]
-    public async Task A_reviewer_cast_after_the_ask_whose_answer_would_not_take_effect_is_neither_shown_nor_written()
-    {
-        using var s = new Scratch();
-        var work = s.Work();
-        await work.Access.SetAsync(new Rule("assistant", Call.Run, "make docs", "machine", null, Effect.Ask, "root", default, ""), work.Actors.Root, Ct);   // the machine's ask of root outranks any review below it
-        var asking = work.ActAsync(new ActAsk(Call.Run, new RepoId("r"), "asks to run make docs", "stub", TimeSpan.FromMinutes(5), "make docs") { Parts = [p => p == "make docs"], Patterns = ["make docs"] }, Assistant(work), Ct);
-        var card = await Card(work);
-        File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"supervisor","place":"machine","agent":"claude","account":"any"}]}""");   // cast after the card was drawn
-        await work.RevisitAsync(Ct);
-        card = await Card(work);
-        Assert.DoesNotContain(card.Acts.Select(x => x.Verb), v => v.StartsWith("always-repository:", StringComparison.Ordinal));   // beneath the machine's ask: no change
-        Assert.Contains("always-machine:supervisor", card.Acts.Select(x => x.Verb));   // replacing it does change who decides
-        var refused = await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, "always-repository:supervisor", null, card.Version, work.Actors.Root), Ct);
-        Assert.Equal("work.refused.verb", refused.Refusal!.Key);
-        Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Place == "machine/r");
-        await Press(work, card, "no");
-        await asking.WaitAsync(Guard);
     }
 
     static async Task<(Outcome, bool)> Acted(Task<Acted> acting) => await acting.WaitAsync(Guard) is var acted ? (acted.Outcome, acted.Answered is not null) : default;

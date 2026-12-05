@@ -130,19 +130,27 @@ public class HolderRowsTests
             { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
         var (card, well) = (rows.Single(r => r.Kind == "question"), rows.Single(r => r.Kind == "evidence"));
-        Assert.Equal(("work.kind.run", "work.permission.detail", "build", "actor.builder", RowState.NeedsYou), (card.Title.Words!.Key, card.Detail!.Words!.Key, card.Detail.Words.Args!["places"], card.Detail.Words.Parts!["asker"].Key, card.State));
+        Assert.Equal(("work.headline.run", null, RowState.NeedsYou), (card.Title.Words!.Key, card.Detail, card.State));   // a permission card says its headline and no sentence about its buttons
         Assert.Equal((Shape.Well, "rm -rf build", "work.evidence", "evidence/q1"), (well.Shape, well.Title.Authored, well.Detail!.Words!.Key, card.Children.Single()));
         Assert.DoesNotContain("YES", System.Text.Json.JsonSerializer.Serialize(card));   // the holder's instruction is the holder's alone
         Assert.Equal(("yes,no", null), (string.Join(",", card.Acts.Select(a => a.Verb)), card.Form));   // a compound command: once or no, no rule
         var named = Card(asked with { Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) })[0];
-        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-group", "always-group:supervisor", "always-machine", "always-machine:supervisor", "no", "never-repository", "never-group", "never-machine"], named.Acts.Select(a => a.Verb));
-        var (item, group) = (named.Acts[6], named.Acts[6].Tip!.Parts!);   // always, reviewed by a role cast there, for the asking role in its group: said before the press, an item of one menu under its scope
-        Assert.Equal(("work.act.always", "work.act.always.in.group", "ws", "work.act.always.review"), (item.Menu!.Key, item.Group!.Key, item.Group.Parts!["place"].Args!["name"], item.Label.Key));
-        Assert.All(new[] { named.Acts[0], named.Acts.Single(a => a.Verb == "no") }, act => Assert.True(act.Menu is null && act.Group is null));   // once and no stand as buttons of their own
-        Assert.Equal(("work.rule.review", "role.supervisor", "role.builder", "work.rule.scope.group", "ws", true), (group["answer"].Key, group["answer"].Parts!["reviewer"].Key, group["role"].Key, group["scope"].Key, group["scope"].Parts!["place"].Args!["name"], named.Acts.All(a => a.Confirm)));
-        Assert.Equal(("pattern", "rm -rf build", "always-repository"), (named.Form!.Field, named.Form.Initial, named.Form.Send.Verb));   // every always keeps the field's pattern, prefilled with the suggestion
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-machine", "to-role", "no", "never-repository", "never-machine"], named.Acts.Select(a => a.Verb));   // From now on's items in one list, then Never's two
+        Assert.All(named.Acts, act => Assert.Null(act.Group));
+        Assert.All(new[] { named.Acts[0], named.Acts.Single(a => a.Verb == "no") }, act => Assert.Null(act.Menu));   // once and no stand as buttons of their own
+        var always = named.Acts.Single(a => a.Verb == "always-repository");
+        Assert.Equal(("work.act.always", "work.act.always.at.place", "ws/repo"), (always.Menu!.Key, always.Label.Key, always.Label.Parts!["place"].Args!["name"]));
+        Assert.Equal("work.act.always.at.machine", named.Acts.Single(a => a.Verb == "always-machine").Label.Key);
+        var role = named.Acts.Single(a => a.Verb == "to-role");
+        Assert.Equal(("work.act.to-role", "settings/risk", "work.act.always"), (role.Label.Key, role.Opens, role.Menu!.Key));   // a link to the rules in Settings
+        var tip = always.Tip!.Parts!;   // the rule it makes, said before the press
+        Assert.Equal(("role.builder", "work.rule.scope.place", "ws/repo"), (tip["role"].Key, tip["scope"].Key, tip["scope"].Parts!["place"].Args!["name"]));
+        var never = named.Acts.Single(a => a.Verb == "never-repository");
+        Assert.Equal(("work.act.never", "work.act.never.in.place", "work.act.never.in.machine"), (never.Menu!.Key, never.Label.Key, named.Acts.Single(a => a.Verb == "never-machine").Label.Key));
+        Assert.Equal(("work.act.once.tip", "work.act.no.tip"), (named.Acts[0].Tip!.Key, named.Acts.Single(a => a.Verb == "no").Tip!.Key));
+        Assert.Equal(("pattern", "rm -rf build", "always-repository", "work.rule.matches"), (named.Form!.Field, named.Form.Initial, named.Form.Send.Verb, named.Form.FieldLabel.Key));   // the field is labelled Matches, and every rule keeps its pattern
         var exit = Card(asked with { Place = "machine/repo", Suggestion = new("builder", ["rm -rf build"]), Role = "permissions", ToRoot = false }, "exit")[0].Acts;
-        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-repository:supervisor", "always-machine", "always-machine:supervisor", "no", "never-repository", "never-machine"], exit.Select(a => a.Verb));   // no group where the place has none; the exit is root's
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-machine", "to-role", "no", "never-repository", "never-machine"], exit.Select(a => a.Verb));   // the exit is root's
         var scope = exit[3].Tip!.Parts!["scope"];   // a repository under the machine is no group
         Assert.Equal(("work.rule.scope.place", "repo"), (scope.Key, scope.Parts!["place"].Args!["name"]));
         Assert.Equal([("work.kind.land", "work.land.detail", "", "work.evidence.land"), ("work.kind.ask.part", "work.publish.detail", "", "work.evidence.piece"), ("work.land.decide", "work.land.decide.detail", "", "work.evidence.land"), ("work.land.decide", "work.land.decide.exit", "since", "work.evidence.land"), ("work.land.decide", "work.land.decide.vacant", "until", "work.evidence.land"), ("work.kind.change.check", "work.check.exit", "since", "work.evidence.land")], new[] { ("land", (string?)null, "root"), ("ask.part", null, "root"), ("land", "supervisor", "role"), ("land", "supervisor", "exit"), ("land", "supervisor", "vacant"), ("change.check", "reader", "exit") }
@@ -172,7 +180,7 @@ public class HolderRowsTests
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
             { ActKind = Call.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) };
         var card = WorkRows.QuestionRows([new QuestionState("q1", "q1", asked, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => [], _ => true, _ => new HashSet<string> { "session", "always-repository", "always-machine" })[0];
-        Assert.Equal(["yes", "session", "always-repository", "always-machine", "no"], card.Acts.Select(a => a.Verb));
+        Assert.Equal(["yes", "session", "always-repository", "always-machine", "to-role", "no"], card.Acts.Select(a => a.Verb));
     }
 
     [Fact]

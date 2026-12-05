@@ -29,19 +29,19 @@ public class NeverTests
             { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["npm publish *"]) }, Ct);
         var card = await Shown(questions, $"question/{id.Value}");
 
-        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-group", "always-machine", "no", "never-repository", "never-group", "never-machine"], card.Acts.Select(a => a.Verb).Where(v => !v.Contains(':')));   // Once, From now on, No, Never
-        var never = card.Acts.Single(a => a.Verb == "never-group");
-        Assert.Equal(("work.act.never", "work.act.always.in.group", true), (never.Menu!.Key, never.Group!.Key, never.Confirm));   // an item of the Never menu under its scope
-        Assert.Equal("work.act.always.while", card.Acts.Single(a => a.Verb == "for-60").Group!.Key);   // the lifetimes stand in From now on, under their own heading
+        Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-machine", "to-role", "no", "never-repository", "never-machine"], card.Acts.Select(a => a.Verb));   // Once, From now on, No, Never
+        var never = card.Acts.Single(a => a.Verb == "never-repository");
+        Assert.Equal(("work.act.never", "work.act.never.in.place", null, true), (never.Menu!.Key, never.Label.Key, never.Group, never.Confirm));   // an item of the Never menu, its scope its words
+        Assert.Null(card.Acts.Single(a => a.Verb == "for-60").Group);   // one list, no headings
         Assert.Equal("work.act.always", card.Acts.Single(a => a.Verb == "for-60").Menu!.Key);
 
-        Assert.Null((await questions.PressAsync(new Press(card.Id, "never-group", null, card.Version, work.Actors.Root), Ct)).Refusal);
+        Assert.Null((await questions.PressAsync(new Press(card.Id, "never-repository", null, card.Version, work.Actors.Root), Ct)).Refusal);
 
         Assert.Equal(Outcome.Refused, (await work.Answer(id)).Outcome);   // the ask is answered no
         var rule = Assert.Single(work.Access.Standing().Rules, r => r.Effect == Effect.Deny);
-        Assert.Equal(("*", Call.Run, "npm publish *", "machine/ws"), (rule.Role, rule.Act, rule.Pattern, rule.Place));   // every role, at the group the press named
-        Assert.Equal(Effect.Deny, work.Access.Decide(Call.Running("reviewer", "machine/ws/other", "line:x", [p => p == "npm publish *"])).Effect);   // another role, another repository of the group
-        Assert.Equal(Effect.Ask, work.Access.Decide(Call.Running("builder", "machine/else", "line:x", [p => p == "npm publish *"])).Effect);   // outside the scope nothing was said
+        Assert.Equal(("*", Call.Run, "npm publish *", "machine/ws/repo"), (rule.Role, rule.Act, rule.Pattern, rule.Place));   // every role, at the repository the press named
+        Assert.Equal(Effect.Deny, work.Access.Decide(Call.Running("reviewer", "machine/ws/repo", "line:x", [p => p == "npm publish *"])).Effect);   // another role, the same repository
+        Assert.Equal(Effect.Ask, work.Access.Decide(Call.Running("builder", "machine/ws/other", "line:x", [p => p == "npm publish *"])).Effect);   // outside the scope nothing was said
     }
 
     [Fact]
