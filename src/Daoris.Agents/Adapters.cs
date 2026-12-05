@@ -105,7 +105,7 @@ internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, 
     public Func<string, string?> Plan { get; init; } = _ => null;
 
     /// <summary>Who the answer line says the account is signed in as (a <see cref="Told"/> with none for a sign-out), or null where the line says nothing of it.</summary>
-    public Func<string, Told?> Who { get; init; } = _ => null;
+    public Func<string, Told?>? Who { get; init; }
 }
 
 /// <summary>A probe's word on who an account is signed in as: none where it is signed out or the read failed.</summary>

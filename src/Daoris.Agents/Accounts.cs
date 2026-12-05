@@ -175,7 +175,11 @@ public sealed class Accounts
 
     public void AllowExtra(AccountId account, bool allowed) => Update(account, a => a with { AllowExtra = allowed });
 
-    public void Record(AccountId account, RunFact fact) => Update(account, a => Apply(a, fact));
+    public void Record(AccountId account, RunFact fact)
+    {
+        if (fact is SignedOut or SignedIn or Ended { Kind: EndKind.Access }) told.TryRemove(account.Value, out _);   // a changed sign-in is not who it was
+        Update(account, a => Apply(a, fact));
+    }
 
     static AccountFact Apply(AccountFact a, RunFact fact) => fact switch
     {

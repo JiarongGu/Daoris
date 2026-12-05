@@ -273,13 +273,21 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             Owner(adapter, new AccountId(fact.Id)));
         _ = new Stderr(process);
         foreach (var line in probe.Input) process.Input.WriteLine(line);
+        // Both answers are waited for, in whatever order they come, within the read's bound; windows alone stand if that bound ends first.
+        IReadOnlyList<WindowUse>? windows = null;
+        string? plan = null;
         Told? who = null;
-        await foreach (var line in process.Lines.WithCancellation(ct))
+        try
         {
-            who ??= probe.Who(line);
-            if (probe.Read(line, clock.Now) is { } windows) return (windows, probe.Plan(line), who);
+            await foreach (var line in process.Lines.WithCancellation(ct))
+            {
+                who ??= probe.Who?.Invoke(line);
+                if (windows is null && probe.Read(line, clock.Now) is { } read) (windows, plan) = (read, probe.Plan(line));
+                if (windows is not null && (who is not null || probe.Who is null)) break;
+            }
         }
-        return null;
+        catch (OperationCanceledException) when (windows is not null) { }
+        return windows is null && who is null ? null : (windows ?? [], plan, who);
     }
 
     static string Owner(AgentAdapter adapter, AccountId account) => $"agent:{adapter.Id.Value}:{account.Value}";
