@@ -43,8 +43,8 @@ public class AnnounceTests
 
     static Row Line() => new("line/x", "line", 1, Text.Written("Fix the export feed"), null, RowState.Working, null, Noon, null, [], Known, [], Shape.Line, "x");
 
-    static Row Question(string id, long version = 1, RowState state = RowState.NeedsYou, DateTimeOffset? since = null) =>
-        new($"question/{id}", "question", version, Text.Written("May I merge the feed fix?"), null, state, null, since ?? Noon, null, [], Known, [], Shape.Card, "x");
+    static Row Question(string id, long version = 1, RowState state = RowState.NeedsYou, DateTimeOffset? since = null, DateTimeOffset? due = null, string title = "May I merge the feed fix?") =>
+        new($"question/{id}", "question", version, Text.Written(title), null, state, null, since ?? Noon, due, [], Known, [], Shape.Card, "x");
 
     static string Scratch()
     {
@@ -53,13 +53,13 @@ public class AnnounceTests
         return Path.Combine(root, "_fixtures", "views-announce", Guid.NewGuid().ToString("N")[..8]);
     }
 
-    static async Task Until(ViewService service, Func<Dictionary<string, Row>, bool> shown)
+    static async Task Until(ViewService service, Func<Dictionary<string, Row>, bool> shown, string place = "home")
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {
             var next = service.Changed();   // taken before the rows are read, so a row that arrives during the read is not missed
-            if (shown(service.Compose("home", DateTimeOffset.MinValue, 50))) return;
+            if (shown(service.Compose(place, DateTimeOffset.MinValue, 50))) return;
             await next.WaitAsync(deadline.Token);
         }
     }
@@ -76,12 +76,9 @@ public class AnnounceTests
         return (service, unit, outside);
     }
 
-    /// <summary>What the page draws as toasts: the rows `shell/announced` lists in the shell, and the place each opens.</summary>
-    static string[] Toasts(ViewService service)
-    {
-        var rows = service.Compose("settings", service.Since, 50);
-        return [.. rows["shell/announced"].Children.Select(id => $"{id} -> {rows[id].Opens}")];
-    }
+    /// <summary>What the page draws as the one toast: the row `shell/announce` while a wait is not shown, the place it opens and how many more wait behind it.</summary>
+    static string[] Toasts(ViewService service) =>
+        service.Compose("settings", service.Since, 50).TryGetValue("shell/announce", out var toast) ? [$"{toast.Opens} and {toast.Figures!["more"]} more"] : [];
 
     [Fact]
     public async Task A_wait_that_arrives_while_the_window_is_behind_raises_one_notice_in_roots_language_naming_no_id_and_the_taskbar_counts_it()
@@ -150,7 +147,7 @@ public class AnnounceTests
         Assert.Empty(outside.Notices);
         Assert.Equal(["question/q1"], said.Waits.Select(w => w.Row));   // the toast: on a place that does not show the wait
         Assert.Equal("views.announce.waits", said.Waits[0].Text.Words!.Key);
-        Assert.Equal(["announce/question/q1 -> session/x"], Toasts(service));   // the page's toast is this row
+        Assert.Equal(["session/x and 0 more"], Toasts(service));   // the page's toast is this row
         service.Viewing("session/x");   // the wait's own place shows it
         Assert.Empty(service.Announce().Waits);
         Assert.Empty(Toasts(service));
@@ -212,21 +209,16 @@ public class AnnounceTests
             var open = await module.HandleMessageAsync(new IpcRequest { Id = "o", Module = ViewsModule.Name, Type = "OPEN", Payload = JsonSerializer.SerializeToElement(new { place = "settings" }) });
             Assert.True(open.Success);
             var rows = ((JsonElement)open.Data!).GetProperty("rows").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetString()!);
-            return [.. rows["shell/announced"].GetProperty("children").EnumerateArray().Select(c => c.GetString()!)];
+            return rows.TryGetValue("shell/announce", out var toast) ? [toast.GetProperty("opens").GetString()!] : [];
         }
         Assert.Empty(await Remounted());
 
         unit.Put(Question("q1"));
         await outside.Raised.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var notice = Assert.Single(outside.Notices);
-        var change = await Told("CHANGE", p => Upserts(p, "announce/question/q1"));
-        Assert.Contains(change.GetProperty("upsert").EnumerateArray(), r => r.GetProperty("id").GetString() == "announce/question/q1" && r.GetProperty("opens").GetString() == notice.Opens);
-        Assert.Equal(["announce/question/q1"], await Remounted());   // a remount on a theme or language change keeps the wait
-
-        unit.Put(Question("q1", version: 2, RowState.Done));   // the wait is swapped for another
-        unit.Put(Question("q2"));
-        await Told("CHANGE", p => Upserts(p, "announce/question/q2"));
-        Assert.Equal(["announce/question/q2"], await Remounted());
+        var change = await Told("CHANGE", p => Upserts(p, "shell/announce"));
+        Assert.Contains(change.GetProperty("upsert").EnumerateArray(), r => r.GetProperty("id").GetString() == "shell/announce" && r.GetProperty("opens").GetString() == notice.Opens);
+        Assert.Equal([notice.Opens], await Remounted());   // a remount on a theme or language change keeps the wait
 
         service.Go(notice.Opens);   // the desktop's answer to a click on the notice
         Assert.Equal(notice.Opens, (await Told("GOTO", _ => true)).GetProperty("place").GetString());
@@ -283,5 +275,62 @@ public class AnnounceTests
 
         service.Front(true);
         Assert.True(next.IsCompleted);
+    }
+
+    [Fact]
+    public async Task One_toast_names_the_soonest_wait_and_counts_the_rest_and_a_dismiss_counts_every_wait_as_shown_and_only_a_later_wait_is_a_toast_again()
+    {
+        var (service, unit, outside) = Started(front: true);
+        using var _ = service;
+        unit.Put(Question("q1", due: Noon.AddMinutes(9), title: "Later one"));
+        unit.Put(Question("q2", due: Noon.AddMinutes(2), title: "Sooner one"));
+        unit.Put(Question("q3", due: Noon.AddMinutes(5), title: "Middle one"));
+        await Until(service, rows => rows.ContainsKey("question/q1") && rows.ContainsKey("question/q2") && rows.ContainsKey("question/q3"));
+        service.Announce();
+
+        var toast = service.Compose("settings", service.Since, 50)["shell/announce"];
+        Assert.Equal(("Sooner one", 2L, "session/x"), (toast.Title.Words!.Args!["title"], toast.Figures!["more"], toast.Opens));
+        Assert.Equal(["dismiss"], toast.Acts.Select(a => a.Verb));
+        Assert.DoesNotContain(service.Compose("settings", service.Since, 50).Keys, id => id.StartsWith("announce/", StringComparison.Ordinal));   // no stack of standing toasts
+
+        var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
+        await service.PressAsync(root, new Press("shell/announce", "dismiss", null, toast.Version), CancellationToken.None);
+        Assert.Empty(Toasts(service));
+        Assert.Empty(service.Announce().Waits);   // all three counted as shown: none comes back
+        Assert.Equal((3, "Needs you: 3"), outside.Counts[^1]);   // and the taskbar still counts what waits
+
+        unit.Put(Question("q4", title: "Fresh one"));
+        await Until(service, rows => rows.ContainsKey("question/q4"));
+        service.Announce();
+        Assert.Equal(["session/x and 0 more"], Toasts(service));
+    }
+
+    [Fact]
+    public async Task A_switch_by_kind_silences_the_notice_of_that_kind_alone_and_a_session_that_finished_is_noticed_once()
+    {
+        var (service, unit, outside) = Started(front: false);
+        using var _ = service;
+        await Until(service, rows => rows.ContainsKey("preference/notify.question"), "settings");
+        var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
+        async Task Set(string name, string value)
+        {
+            var pick = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["value"] = $"preference/notify.{name}/{value}" });
+            await service.PressAsync(root, new Press($"preference/notify.{name}", "set", pick, 0), CancellationToken.None);
+            await Until(service, rows => rows[$"preference/notify.{name}"].Class == value, "settings");
+        }
+        await Set("question", "off");
+        unit.Put(Question("q1"));
+        await Until(service, rows => rows.ContainsKey("question/q1"));
+        service.Announce();
+        Assert.Empty(outside.Notices);   // a question while questions are off
+        Assert.Equal(["session/x and 0 more"], Toasts(service));   // the wait itself is still shown, and counted
+        Assert.Equal((1, "Needs you: 1"), outside.Counts[^1]);
+
+        unit.Put(Line() with { Version = 2, State = RowState.Done, Since = Noon.AddMinutes(1) });
+        await Until(service, rows => rows["line/x"].State == RowState.Done);
+        service.Announce();
+        service.Announce();
+        var done = Assert.Single(outside.Notices);
+        Assert.Equal(("Daoris", "Finished: Fix the export feed", "session/x"), (done.Headline, done.Body, done.Opens));
     }
 }

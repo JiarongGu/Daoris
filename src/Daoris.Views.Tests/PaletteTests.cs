@@ -50,7 +50,7 @@ public class PaletteTests
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words);
 
-        Assert.Equal(["command/place/home", "command/place/settings", "command/entry/need/question/1", "command/entry/line/b", "command/act/question/1/yes", "command/act/question/1/no", "command/setting/theme", "command/setting/language", "command/setting/risk", "command/setting/times", "command/setting/accounts", "command/setting/roles", "command/setting/repositories", "command/setting/plugins", "command/setting/history"], Ids(found));
+        Assert.Equal(["command/place/home", "command/place/settings", "command/entry/need/question/1", "command/entry/line/b", "command/setting/theme", "command/setting/language", "command/setting/risk", "command/setting/times", "command/setting/accounts", "command/setting/roles", "command/setting/repositories", "command/setting/plugins", "command/setting/history", "command/act/question/1/yes", "command/act/question/1/no"], Ids(found));   // the places first, the acts last
         Assert.All(found.Rows, r => Assert.Equal((Shape.Command, "command"), (r.Shape, r.Kind)));
         Assert.Equal(["settings", "settings", "settings/risk", "settings", "settings/accounts", "settings/roles", "settings/repositories", "settings/plugins", "settings/risk"],
             found.Rows.Where(r => r.Id.StartsWith("command/setting/", StringComparison.Ordinal)).Select(r => r.Opens));   // every section of Settings is found by its name, History in Permissions
@@ -104,6 +104,22 @@ public class PaletteTests
         var hit = Palette.Find(rows, DateTimeOffset.MinValue, "work", "en", false, Noon, Words).Rows.Single(r => r.Id == "command/account/claude-code-1");
         Assert.Equal(("settings/accounts", "claude-code-1", "Work max"), (hit.Opens, hit.Subject, hit.Title.Authored));   // the page opens at the account the row names
         Assert.Empty(Palette.Find(rows, DateTimeOffset.MinValue, "work", "en", true, Noon, Words).Rows);   // the side's search is the conversations'
+    }
+
+    [Fact]
+    public void A_loose_query_never_puts_an_act_first_while_a_place_matches_and_an_act_that_installs_or_removes_is_never_a_row()
+    {
+        Row Part(string id, string kind, Text title, Text? detail) => Line("x", "", RowState.Idle, 0) with { Id = id, Kind = kind, Title = title, Detail = detail, Shape = Shape.Fact, Subject = null };
+        var name = Part("claude-code-1/name", "name", Text.Written("Name"), Text.Written("Work max"));
+        var account = Line("x", "claude-code account", RowState.Idle, 0) with { Id = "claude-code-1", Kind = "account", Shape = Shape.Account, Subject = null, Children = [name.Id] };
+        var adapter = Line("x", "Codex account", RowState.Idle, 0) with { Id = "host/codex", Kind = "adapter", Subject = null, Acts = [new Act("install", new Words("host.act.install"), false), new Act("remove", new Words("host.act.remove"), false), new Act("stop", new Words("host.act.stop"), false)] };
+
+        var ids = Ids(Palette.Find([adapter, account, name], DateTimeOffset.MinValue, "account", "en", false, Noon, Words)).ToList();
+
+        Assert.DoesNotContain("/act/", ids[0]);   // a place or an opening is first
+        Assert.True(ids.IndexOf("command/account/claude-code-1") < ids.IndexOf("command/act/host/codex/stop"));
+        Assert.DoesNotContain(ids, id => id.EndsWith("/install", StringComparison.Ordinal) || id.EndsWith("/remove", StringComparison.Ordinal));
+        Assert.Contains("command/act/host/codex/stop", ids);   // an act that stops is offered, after the places
     }
 
     [Fact]

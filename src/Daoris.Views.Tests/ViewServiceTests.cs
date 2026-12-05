@@ -119,16 +119,20 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task The_status_bar_says_what_runs_and_what_waits_on_the_machine_from_the_units_own_figures_and_is_the_waiting_mark_only_while_something_waits()
+    public async Task The_status_bar_says_each_fact_once_what_works_what_waits_on_the_machine_and_how_many_accounts_are_ready_and_the_waiting_item_is_there_only_while_something_waits()
     {
         Row Machine(long running, long waiting) => new Row("machine", "machine", 1, Text.Written("m"), null, waiting > 0 ? RowState.Waiting : RowState.Working, null, Noon, null, [], new Evidence("measured", Noon, null), [], Shape.Region)
             { Figures = new Dictionary<string, long> { ["running"] = running, ["waiting"] = waiting } };
-        using var service = await Started(new Clock(Noon), Machine(2, 1));
+        Row Account(string id, RowState state) => Line("line/x", state, 0) with { Id = id, Kind = "account", Shape = Shape.Account, Subject = null };
+        using var service = await Started(new Clock(Noon), Machine(2, 1), Account("acct-a", RowState.Idle), Account("acct-b", RowState.NeedsYou), Line("line/z", RowState.Working, 1));
 
-        var item = service.Compose("home", service.Since, 50)["status/machine"];
+        var rows = service.Compose("home", service.Since, 50);
 
-        Assert.Equal(("views.status.machine", "2", "1", RowState.Waiting), (item.Title.Words!.Key, item.Title.Words.Args!["running"], item.Title.Words.Args["waiting"], item.State));
-        Assert.Equal("home", item.Opens);
+        Assert.Equal(["status/working", "status/queued", "status/accounts"], rows["place/shell"].Children.Where(id => id.StartsWith("status/", StringComparison.Ordinal)));   // the machine's running count is not said beside the sessions' own
+        Assert.Equal(("views.status.working", "1"), (rows["status/working"].Title.Words!.Key, rows["status/working"].Title.Words!.Args!["count"]));
+        Assert.Equal(("views.status.queued", "1", RowState.Waiting, "home"), (rows["status/queued"].Title.Words!.Key, rows["status/queued"].Title.Words!.Args!["count"], rows["status/queued"].State, rows["status/queued"].Opens));
+        var accounts = rows["status/accounts"];
+        Assert.Equal(("views.status.accounts", "1", "2", "settings/accounts"), (accounts.Title.Words!.Key, accounts.Title.Words!.Args!["ready"], accounts.Title.Words.Args["total"], accounts.Opens));
     }
 
     [Fact]
