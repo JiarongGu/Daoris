@@ -75,6 +75,10 @@ internal static class UsageReads
     /// <summary>The plan Codex's `account/rateLimits/read` answer names (`result.rateLimits.planType`), or null for any other line.</summary>
     public static string? CodexPlan(string line) => Parse(line) is { } message && Number(message["id"]) == 2 ? Str(message["result"]?["rateLimits"]?["planType"]) : null;
 
+    /// <summary>Who Codex's `account/read` answer (id 3) says is signed in (`result.account.email`; never its credential), none for a null account or an error, or null for any other line.</summary>
+    public static Told? CodexWho(string line) =>
+        Parse(line) is { } message && Number(message["id"]) == 3 ? new Told(AccountIdentity.Of(null, Str(message["result"]?["account"]?["email"]), null)) : null;
+
     /// <summary>The one rule for a window read: with no reset and nothing used it is unopened, so it resets a full length from now; with no reset
     /// and some use it cannot be placed and is left out, because unknown is not full (kept, it would count forever).</summary>
     static void Add(List<WindowUse> windows, string name, double share, DateTimeOffset? resets, TimeSpan length, DateTimeOffset now)

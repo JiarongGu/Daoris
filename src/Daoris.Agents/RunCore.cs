@@ -17,7 +17,6 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
     public ChannelReader<RunFact> Reader => channel.Reader;
     public DateTimeOffset Now => clock.Now;
     public bool Ended { get { lock (gate) return ended; } }
-    public bool TurnRunning { get { lock (gate) return running; } }
 
     /// <summary>Completes once the turn running now has ended (its TurnEnded handed on), or the run has. It is complete when no turn runs.</summary>
     public Task Settled { get { lock (gate) return settled.Task; } }

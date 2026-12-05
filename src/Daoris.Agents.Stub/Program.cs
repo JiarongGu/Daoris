@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 
 // A stand-in agent for tests. `acp` (the default, as an account of Claude launched in its place has no argument) speaks the agent side of the Agent Client Protocol; `usage` answers the way an
-// agent's usage read does; `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
+// agent's usage read does; `app-server` answers Codex's (initialize, `account/read` with the body `account-read.json` holds, else someone signed in, and the rate-limit read on a plus plan); `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
 // conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
 // records the method it was given in `authenticated`, and waits first while `login-hold` exists; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
@@ -31,6 +31,25 @@ switch (args.FirstOrDefault() ?? "acp")
         if (File.Exists(Path.Combine(home, "usage-empties"))) Credentials.Write(home, "", "", 0);
         var file = Path.Combine(home, "usage.json");
         Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
+        return 0;
+    case "app-server":
+        string? late = null;   // an account read held back until the rate-limit read is answered, while `account-read-late` exists
+        for (string? line; (line = Console.In.ReadLine()) is not null;)
+            if (JsonNode.Parse(line) is JsonObject { } call && call["id"] is { } id && call["method"]?.GetValue<string>() is { } method)
+            {
+                var said = Path.Combine(home, "account-read.json");
+                var body = method switch
+                {
+                    "account/read" => File.Exists(said) ? JsonNode.Parse(Shared.Read(said))!.AsObject() : new JsonObject { ["result"] = new JsonObject { ["account"] = new JsonObject { ["type"] = "chatgpt", ["email"] = "someone@example.invalid", ["planType"] = "plus" }, ["requiresOpenaiAuth"] = false } },
+                    "account/rateLimits/read" when File.Exists(Path.Combine(home, "rate-limits-fails")) => new JsonObject { ["error"] = new JsonObject { ["code"] = -32603, ["message"] = "rate limits failed" } },
+                    "account/rateLimits/read" => new JsonObject { ["result"] = new JsonObject { ["rateLimits"] = new JsonObject { ["planType"] = "plus", ["primary"] = new JsonObject { ["usedPercent"] = 20, ["windowDurationMins"] = 300, ["resetsAt"] = 1796130000 } } } },
+                    _ => new JsonObject { ["result"] = new JsonObject() },
+                };
+                body["id"] = id.DeepClone();
+                if (method == "account/read" && File.Exists(Path.Combine(home, "account-read-late"))) { late = body.ToJsonString(); continue; }
+                Console.WriteLine(body.ToJsonString());
+                if (late is not null && method == "account/rateLimits/read") { Console.WriteLine(late); late = null; }
+            }
         return 0;
     case "login":
         // Test-only: the program an adapter's `terminal-auth` method names (Claude's `--cli auth login`): it says where to sign in as Claude's does (a hyperlink escape round the address),

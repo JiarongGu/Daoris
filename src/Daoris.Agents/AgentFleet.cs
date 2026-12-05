@@ -236,7 +236,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (!renewal && guard.Expiring(adapter, fact)) return null;
         lock (gate) if (failures.TryGetValue(account.Value, out var failed) && now < failed.Until) return null;
 
-        (IReadOnlyList<WindowUse> Windows, string? Plan)? read = null;
+        (IReadOnlyList<WindowUse> Windows, string? Plan, Told? Who)? read = null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.ReadTimeout);
         var before = renewal || adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
@@ -251,6 +251,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             accounts.Record(account, new SignedOut(clock.Now, restored == PutResult.Refused
                 ? "the stored sign-in is empty, and its file is a link, so it was not put back" : "the stored sign-in is empty"));
 
+        if (read?.Who is { } told) accounts.Told(account, told.Who);
         lock (gate)
         {
             if (read is not { Windows.Count: > 0 })
@@ -266,15 +267,27 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return used;
     }
 
-    async Task<(IReadOnlyList<WindowUse> Windows, string? Plan)?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct)
+    async Task<(IReadOnlyList<WindowUse> Windows, string? Plan, Told? Who)?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct)
     {
         await using var process = held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), probe.Command),
             Owner(adapter, new AccountId(fact.Id)));
         _ = new Stderr(process);
         foreach (var line in probe.Input) process.Input.WriteLine(line);
-        await foreach (var line in process.Lines.WithCancellation(ct))
-            if (probe.Read(line, clock.Now) is { } windows) return (windows, probe.Plan(line));
-        return null;
+        // Both answers are waited for, in whatever order they come, within the read's bound; windows alone stand if that bound ends first.
+        IReadOnlyList<WindowUse>? windows = null;
+        string? plan = null;
+        Told? who = null;
+        try
+        {
+            await foreach (var line in process.Lines.WithCancellation(ct))
+            {
+                who ??= probe.Who?.Invoke(line);
+                if (windows is null && probe.Read(line, clock.Now) is { } read) (windows, plan) = (read, probe.Plan(line));
+                if (windows is not null && (who is not null || probe.Who is null)) break;
+            }
+        }
+        catch (OperationCanceledException) when (windows is not null) { }
+        return windows is null && who is null ? null : (windows ?? [], plan, who);
     }
 
     static string Owner(AgentAdapter adapter, AccountId account) => $"agent:{adapter.Id.Value}:{account.Value}";
