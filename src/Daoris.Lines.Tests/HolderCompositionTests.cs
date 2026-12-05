@@ -17,7 +17,7 @@ public class HolderCompositionTests
         var question = new Question("builder-1", "sonnet", "reader", false, "stub:say YES composed", "", "", "", "", world.Clock.Now + TimeSpan.FromHours(1), "run-1") { Place = "machine/ws/repo" };
 
         var id = await world.Work.AskAsync(question, world.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder")), World.Bound);
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var cts = new CancellationTokenSource(World.Patience);
 
         var answered = await world.Work.HeardAsync(id, cts.Token);
 

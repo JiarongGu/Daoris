@@ -151,7 +151,7 @@ sealed class World : IDisposable
     public static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(180)).Token;
     /// <summary>How long a wait in a test may take before it fails: a hang guard, not a speed check. Another project's suites on the same machine
     /// can make a step several times slower without anything being wrong, so it is long; a wait that is met returns at once.</summary>
-    static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
 
     public readonly Scratch Scratch = new();
     readonly Scratch otherScratch = new();

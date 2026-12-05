@@ -74,7 +74,7 @@ public class MovesTests
             await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
 
             var looking = world.Delivery.LookAsync(Bound);
-            using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            using var wait = new CancellationTokenSource(World.Patience);
             while (!File.Exists(scratchMarker)) await Task.Delay(25, wait.Token);   // the gate is running in Prove's copy
             world.Delivery.Dispose();   // the host ends: the act it carried ends with it
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looking);

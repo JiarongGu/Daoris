@@ -306,10 +306,10 @@ public class ParkingTests
         world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);   // the take is inside the keeper's make: nothing stops it now
         world.Reopen();
 
-        await world.Lines.StopAsync(line, "stopped", world.Actors.Root, Bound).WaitAsync(TimeSpan.FromSeconds(10));
+        await world.Lines.StopAsync(line, "stopped", world.Actors.Root, Bound).WaitAsync(World.Patience);
         world.HeldTakes.SetResult();
         world.Machine.Disk = 1;   // no new slot: the one the line's take made or found must be free again
-        await world.Copies.TakeAsync(new Daoris.Copies.CopyRequest(new RepoId("r"), "other-branch", "main", "other"), Bound).WaitAsync(TimeSpan.FromSeconds(30));
+        await world.Copies.TakeAsync(new Daoris.Copies.CopyRequest(new RepoId("r"), "other-branch", "main", "other"), Bound).WaitAsync(World.Patience);
     }
 
     [Fact]
@@ -323,7 +323,7 @@ public class ParkingTests
         var finishing = world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound);
         await Assert.ThrowsAsync<TimeoutException>(() => finishing.WaitAsync(TimeSpan.FromMilliseconds(500)));   // the take is not done
         world.HeldTakes.SetResult();
-        Assert.Null((await finishing.WaitAsync(TimeSpan.FromSeconds(30))).Refusal);
+        Assert.Null((await finishing.WaitAsync(World.Patience)).Refusal);
         await world.Until(line, f => f.OfType<Stopped>().Any(), "the line finished");
         Assert.Single(world.Facts(line).OfType<PartOpened>());
     }

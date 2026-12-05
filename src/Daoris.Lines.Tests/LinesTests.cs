@@ -83,7 +83,7 @@ public class LinesTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
         Assert.Empty(Directory.Exists(world.Scratch.Sub("root")) ? Directory.GetFileSystemEntries(world.Scratch.Sub("root"), "*", SearchOption.AllDirectories) : []);   // no line, and no copy was made for it
-        await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));   // no wait is set by the clock, which never moves here
+        await world.Lines.StartPart(session, World.Id).WaitAsync(World.Patience);   // no wait is set by the clock, which never moves here
         Assert.Empty(world.Logged);   // a second exit would be refused and logged
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", world.Actors.Root, Bound));   // the first exit stands
     }
@@ -95,8 +95,8 @@ public class LinesTests
         world.Accounts.Switch(world.A, false);   // no account is ready at their start
         var session = await world.Session("Add b", "stub:wait");
         var gone = await world.Session("Add c", "stub:wait");
-        await world.Lines.StartPart(session, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
-        await world.Lines.StartPart(gone, World.Id).WaitAsync(TimeSpan.FromSeconds(30));
+        await world.Lines.StartPart(session, World.Id).WaitAsync(World.Patience);
+        await world.Lines.StartPart(gone, World.Id).WaitAsync(World.Patience);
         await world.Work.ExitAsync(gone, null, "not wanted", world.Actors.Root, Bound);
 
         Assert.Contains((session, World.Id), world.Work.Open());   // given up by nobody: the line's own timer is the one retry
@@ -307,7 +307,7 @@ public class LinesTests
         var session = await world.Session("Add w", "stub:wait");
         world.Taking.FailNextHead = true;   // the fault between the take and the first fact
         await Assert.ThrowsAsync<IOException>(() => world.Lines.StartAsync(session, World.Id, Bound));
-        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));   // a second slot would never come
+        using var bound = new CancellationTokenSource(World.Patience);   // a second slot would never come
 
         var line = await world.Lines.StartAsync(session, World.Id, bound.Token);
 
@@ -327,7 +327,7 @@ public class LinesTests
         await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
 
         await world.Until(line, f => f.OfType<Tidied>().Any(), "the tidy, from the line the session recorded");
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        using var stop = new CancellationTokenSource(World.Patience);
         await world.Delivery.WatchEnded.WaitAsync(stop.Token);   // a hang is the watch that never ended
     }
 

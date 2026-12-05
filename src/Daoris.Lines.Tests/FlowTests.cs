@@ -168,7 +168,7 @@ public class FlowTests
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<LandedOn>().Any(), "the landing seen");
         await World.RowWhere(world.WorkRows("question"), r => r.Id == card.Id && r.State == RowState.Off);   // withdrawn while the close still waits
-        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(said, Bound).WaitAsync(TimeSpan.FromSeconds(20))).Words);   // so is the say: a wait that must end, a hang is the failure
+        Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(said, Bound).WaitAsync(World.Patience)).Words);   // so is the say: a wait that must end, a hang is the failure
         Assert.DoesNotContain(world.Facts(line), f => f is Closed);
         Assert.NotEqual("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "too late" }, Bound));   // a say after the landing is seen is refused
 
