@@ -267,7 +267,9 @@ public class PermissionTests
         string Rm(string at) => $$"""{"command":"rm -r {{at}}","cwd":{{cwd}},"description":"stub:say {{said}}"}""";   // the stub holder reads its answer in the description
         var first = ask(new PermissionAsk("exec_command", Rm("build/x")));
         var card = await QuestionAbout(world, "build/x");   // nothing matches: root's, who widens the rule to a review
-        await world.Work.Access.SetAsync(new Daoris.Access.Rule("builder", Daoris.Access.Call.Run, "rm -r {repo}/**", "machine", null, Daoris.Access.Effect.Ask, "reviewer", default, ""), world.Actors.Root, World.Bound);; card = await QuestionAbout(world, "build/x");   // a review is a rule root made in Settings; the card is drawn again as it stands
+        // a review is a rule root made in Settings
+        await world.Work.Access.SetAsync(new Daoris.Access.Rule("builder", Daoris.Access.Call.Run, "rm -r {repo}/**", "machine", null, Daoris.Access.Effect.Ask, "reviewer", default, ""), world.Actors.Root, World.Bound);
+        card = await QuestionAbout(world, "build/x");   // setting the rule changes the card, so it is read again
         Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "yes", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
         Assert.Equal(VerdictKind.AllowOnce, (await first).Kind);
 
