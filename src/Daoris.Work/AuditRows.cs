@@ -7,7 +7,8 @@ namespace Daoris.Work;
 
 /// <summary>The audit (kind `decided`): one entry a decision the gate wrote (an ask, a refusal, a held act) or a rule made, changed or removed, the newest <see cref="Shown"/>, newest first (the page's order is `Since`), and one line counting what is not shown. A plain allowed
 /// command is none (its rule counts it). An ask's outcome is joined from its question by the verdict's subject (the question's asker); a decision names its rule (the one its answer made, else the one that decided), which stands in Settings, and its session, which stands on its page.
-/// A line draws no state word (class `quiet`): its outcome says what happened. It offers no act.</summary>
+/// A line draws no state word (class `quiet`): its outcome says what happened. It offers no act. Its title is the first line of what was asked, cut (a session title's bound), and its well holds that whole up to a card's bound.
+/// The rows are built again off the thread that asks (<see cref="Poke"/>): a decision never waits for the ledger to be read. The whole of both logs is read each time: they grow by decisions and rule writes, not by allowed commands, and asks that arrive meanwhile are one read.</summary>
 sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func<string, string?> titleOf, Func<string, QuestionState?> asked, Func<string?, bool> isRoot)
 {
     /// <summary>How many lines the page holds; the rest are counted.</summary>
@@ -18,10 +19,16 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
     readonly Evidence read = new("read", clock.Now, null);
 
     WorkRows? rows;
+    int poked;
 
     public WorkRows Source => rows ??= new("decided", Build);
 
-    public void Refresh() => Source.Refresh();
+    /// <summary>Asks for the rows to be built again off the caller's thread, as a copy's rows are; asks that arrive meanwhile are one.</summary>
+    public void Poke()
+    {
+        if (Interlocked.Exchange(ref poked, 1) == 1) return;
+        _ = Task.Run(() => { Interlocked.Exchange(ref poked, 0); Source.Refresh(); });
+    }
 
     /// <summary>A test's seam: told as a build starts, on the thread that builds.</summary>
     internal Action? Building { get; set; }
@@ -32,7 +39,7 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
         var (lines, total) = policy.Audit(Shown);
         var rules = policy.Standing().Rules.ToDictionary(r => Gate.Key(r).Replace('\n', ' '), Gate.IdOf);
         var built = new List<Row> { new("audit/note", "audit-note", 1, Text.Of("work.audit.note"), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit") };
-        foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules) : Written(line));
+        foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules) : Written(line, rules));
         if (total > lines.Count)
             built.Add(new Row(Earlier, "audit-earlier", 1, Text.Of("work.audit.earlier", new Dictionary<string, string> { ["count"] = (total - lines.Count).ToString(CultureInfo.InvariantCulture) }), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit"));
         return built;
@@ -48,7 +55,7 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
         var question = v.Subject is { } subject ? asked(subject) : null;
         var what = question?.Asked.Evidence ?? (v.Paths is { Count: > 0 } paths ? string.Join('\n', paths) : null);
         var children = new List<Row>();
-        if (what is not null) children.Add(new Row($"audit/{line.Id}/what", "well", 1, Text.Written(what), Text.Of("work.audit.what"), RowState.Idle, null, line.At, null, [], read, [], Shape.Well, "audit"));
+        if (what is not null) children.Add(new Row($"audit/{line.Id}/what", "well", 1, Text.Written(Question.Cut(what)), Text.Of("work.audit.what"), RowState.Idle, null, line.At, null, [], read, [], Shape.Well, "audit"));
         var made = question?.Answer?.Rule;   // the rule the answer made (From now on, Never) is the one the person meets afterwards; else the rule that decided
         if (made is not null ? rules.ContainsValue(made) : v.Rule is { } key && rules.TryGetValue(key, out made)) children.Add(Link(line, made!));
         var (state, says) = v.Effect switch
@@ -61,18 +68,18 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
                     : Say("work.audit.role", ("role", who(done.By)), ("outcome", done.Outcome.Worded())))
                 : question is null ? (RowState.Idle, null) : (RowState.NeedsYou, new Words("work.audit.open")),
         };
-        var title = what is null ? Text.Of("work.kind." + v.Act) : Text.Written(what.Replace('\n', ' '));
+        var title = what is null ? Text.Of("work.kind." + v.Act) : Text.Written(Ledger.TitleOf(question?.Asked.Evidence ?? string.Join(' ', v.Paths!)));   // a command's first line, else the paths on one line, cut as a session's title is
         var session = v.Session is { } s ? titleOf(s) : null;
         var detail = new Text(new Words(session is null ? "work.audit.bare" : "work.audit.who", session is null ? null : new Dictionary<string, string> { ["session"] = session },
             new Dictionary<string, Words> { ["role"] = v.Role is null ? who(v.Actor) : Wording.Role(v.Role), ["place"] = Wording.Place(v.Place) }), null);
         return children.Prepend(Line(line, title, detail, state, says, v.Session is null ? null : $"session/{v.Session}", children));
     }
 
-    IEnumerable<Row> Written(Gate.Audited line)
+    IEnumerable<Row> Written(Gate.Audited line, Dictionary<string, string> rules)
     {
         var rule = line.Rule!;
         var title = new Text(WorkRows.RuleWords(Policy.Wire(rule), rule.Role, rule.Place, null, rule.Pattern), null);
-        var children = new List<Row> { Link(line, Gate.IdOf(rule)) };
+        var children = rules.ContainsValue(Gate.IdOf(rule)) ? new List<Row> { Link(line, Gate.IdOf(rule)) } : [];   // a rule removed since is linked to nowhere
         return children.Prepend(Line(line, title, line.By is null ? null : new Text(who(line.By), null), RowState.Done, new Words("work.audit." + line.Type["rule.".Length..]), null, children));
     }
 

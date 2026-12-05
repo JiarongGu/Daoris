@@ -69,9 +69,11 @@ public sealed record Question
     /// <summary>When a permission this act had ended (read from the gate's dead rule): the card's detail begins by saying so.</summary>
     public DateTimeOffset? Ended { get; init; }
 
-    /// <summary>The question as it is kept: its evidence cut to its bound (never inside a surrogate pair), saying how long it was.</summary>
-    internal Question Bounded() => Evidence is { Length: > EvidenceCap } whole
-        ? this with { Evidence = whole[..(char.IsHighSurrogate(whole[EvidenceCap - 1]) ? EvidenceCap - 1 : EvidenceCap)], EvidenceLength = whole.Length } : this;
+    /// <summary>The question as it is kept: its evidence cut to its bound, saying how long it was.</summary>
+    internal Question Bounded() => Evidence is { Length: > EvidenceCap } whole ? this with { Evidence = Cut(whole), EvidenceLength = whole.Length } : this;
+
+    /// <summary>A text as a card's well holds it: whole up to <see cref="EvidenceCap"/>, past it cut to that bound (never inside a surrogate pair).</summary>
+    internal static string Cut(string text) => text.Length <= EvidenceCap ? text : text[..(char.IsHighSurrogate(text[EvidenceCap - 1]) ? EvidenceCap - 1 : EvidenceCap)];
 
     /// <summary>Also run when a question is asked, so a copy made with `with` is held to the same words.</summary>
     internal void Check()

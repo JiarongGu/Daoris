@@ -155,9 +155,10 @@ public sealed class Gate : IPermits
     static Decision Decided(Rule? rule) => rule is null ? new(Effect.Ask, Root, null, Decision.Unmatched)
         : new(rule.Effect, rule.Effect == Effect.Ask ? rule.Resolver : null, rule, Decision.Matched);
 
-    /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest, whose matched rules' uses are counted; a call refused or asked counts none). A
-    /// decision given a subject is written once for that subject and rule, wherever it is first acted on; it is marked told only once its fact is written, so a failed write is tried again.</summary>
-    public Decision Decide(Call call, string? subject = null, bool again = true)
+    /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest, whose matched rules' uses are counted; a call refused or asked counts none). The
+    /// subject is what the fact names (an ask's question, which the audit joins). A subject decided `again` (a landing's recheck) is written once for that subject and rule, wherever it is first acted on;
+    /// it is marked told only once its fact is written, so a failed write is tried again. Any other is decided once and nothing of it is held, so the gate does not grow with every ask.</summary>
+    public Decision Decide(Call call, string? subject = null, bool again = false)
     {
         var used = new List<Rule>();
         var decision = Walk(call, used);
@@ -167,9 +168,9 @@ public sealed class Gate : IPermits
         var subjectKey = $"{subject}|{key}|{decision.Effect}|{decision.Resolver}";
         lock (told)
         {
-            if (subject is not null && told.Contains(subjectKey)) return decision;   // the same subject under the same rule is the one decision, acted on again
+            if (again && told.Contains(subjectKey)) return decision;   // the same subject under the same rule is the one decision, acted on again
             ledger.Append(new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject, call.Session, decision.Rule?.Until)));
-            if (subject is not null) told.Add(subjectKey);
+            if (again) told.Add(subjectKey);
         }
         Judged?.Invoke();
         return decision;
@@ -260,7 +261,7 @@ public sealed class Gate : IPermits
     /// <summary>Tells each time a write changed the policy (a rule made, changed or removed, the uses written), so the rows that show it are read again.</summary>
     public event Action? Changed;
 
-    /// <summary>Told after a decision was written to the ledger (never for a plain allowed command): the audit shows it at once. Settings is not told: a use never refreshes it.</summary>
+    /// <summary>Told on the deciding thread after a decision was written to the ledger (never for a plain allowed command), so a listener only asks for its rows to be read again and never makes the call wait. Settings is not told: a use never refreshes it.</summary>
     public event Action? Judged;
 
     /// <summary>The policy as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>

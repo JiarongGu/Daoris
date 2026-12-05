@@ -55,8 +55,8 @@ public sealed class Work : IWork, IDisposable
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, options.Machine);
         audit = new AuditRows(policy, clock, actors.Describe, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, asker => questions.States().FirstOrDefault(s => s.Asked.Asker == asker), id => id == actors.Root.Id);
         policy.Changed += settings.Refresh;   // a verb of the policy, the console's or the window's, shows at once
-        policy.Changed += audit.Refresh;
-        policy.Judged += audit.Refresh;
+        policy.Changed += audit.Poke;
+        policy.Judged += audit.Poke;   // read off the deciding thread: the call never waits for the audit
         subscription = Bus.Subscribe(new Subscriber("work", ["question.vacancy", "request.ended", "casting.read"], async (told, ct) =>
         {
             if (told.Kind == CastingReadKind) await ReadCastingAsync(ct);
@@ -92,7 +92,7 @@ public sealed class Work : IWork, IDisposable
         holders.Refresh();
         requests.Refresh();
         settings.Refresh();   // a casting read or a bus event: the machine's settings and the record are read again
-        audit.Refresh();      // an ask answered shows how
+        audit.Poke();         // an ask answered shows how
         if (moved) EarlierChanged?.Invoke();
     }
 

@@ -65,8 +65,9 @@ landing's run stops. Delivery reads it through the port as the resolver `deny` (
 `Decide` appends one `decided` fact to the decisions' log (`decided.jsonl`) per decision: role, actor, act, place, paths, effect,
 resolver, reason, the deciding rule's key, the caller's session and the deciding rule's end. A plain allow of a `run` writes none (its use is counted on the rule, as before):
 it is by far the most frequent decision. `Explain` writes none. `IReviews.Resolver` is read on every look at a run's
-requirements, so it explains; Delivery asks it once at the act's start with a subject, the run and its candidate, and the gate writes one fact for each
-subject and rule, so a recheck, a conflict answered or a retry writes none again (the set of subjects is kept in memory: a restart may write one more). A denied landing stops there.
+requirements, so it explains; Delivery asks it once at the act's start with a subject, the run and its candidate, decided `again`, and the gate writes one fact for each
+subject and rule, so a recheck, a conflict answered or a retry writes none again (the set of those subjects is kept in memory: a restart may write one more). A denied landing stops there.
+An agent's act is decided under its question's asker, a subject of its own that is never decided again, so nothing of it is kept: the set does not grow with every ask.
 
 ## Storage
 

@@ -39,7 +39,7 @@ public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IRe
     public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
         var call = Call.Of(IReviews.Land, seats.PlaceOf(repo), $"line:{line}", CastRoles.Builder, paths);   // a landing is the line's builder's act
-        return (once is null ? work.Access.Explain(call) : work.Access.Decide(call, once)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IReviews.Denied : decision.Resolver;
+        return (once is null ? work.Access.Explain(call) : work.Access.Decide(call, once, again: true)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IReviews.Denied : decision.Resolver;
     }
 
 }
