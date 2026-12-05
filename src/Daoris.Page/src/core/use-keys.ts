@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { binding, bindingsFor, typingNow, type Binding } from "./keys.ts";
 import { close, overlay, show } from "./overlay.ts";
-import { showAssistant, toggleRail, toggleSide } from "./rail.ts";
+import { toggleRail, toggleSide } from "./rail.ts";
 import { go } from "./router.ts";
 import { useDoors } from "./views.tsx";
 
@@ -23,7 +23,6 @@ export function useKeys(): void {
       if (bound.go) { close(); go(bound.go); return; }
       if (bound.id === "side") { toggleSide(); return; }
       if (bound.id === "rail") { toggleRail(); return; }
-      if (bound.id === "assistant") { close(); showAssistant(); return; }
       const open = overlay();
       if (open?.kind === bound.id) close();
       else show(bound.id === "keys" ? { kind: "keys" } : { kind: "palette", side: false });

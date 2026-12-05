@@ -16,4 +16,5 @@
 .side-link:hover { background: var(--hover); }
 .side-link[aria-current="page"] { background: var(--raised); }
 .side-link .heading { font-size: var(--text-small); font-weight: 400; }
+.side-linked { display: flex; flex-direction: column; margin-left: var(--space-4); }
 .side-group > .text { margin: 0 var(--space-2); font-size: var(--text-small); }

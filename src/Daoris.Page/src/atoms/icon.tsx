@@ -10,7 +10,6 @@ const glyphs = {
   menu: { d: "M3 4.5h10M3 8h10M3 11.5h10" },
   chevron: { d: "m6 4 4 4-4 4" },
   send: { d: "M8 12.5v-9M4.5 7 8 3.5 11.5 7" },
-  desk: { d: "M2.5 11.5h11M4 11.5V8a4 4 0 0 1 8 0v3.5M8 4V2.8" },
   close: { d: "M4 4l8 8M12 4l-8 8" },
   rail: { d: "M2.5 3.5h11v9h-11zM10 3.5v9" },
   side: { d: "M2.5 3.5h11v9h-11zM6 3.5v9" },

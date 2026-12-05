@@ -116,7 +116,8 @@ static class DeskTools
                 Card = new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", turn.Agent, RoleAsk.Within, $"{repo}: {title}\n{brief}"),
             };
             var parted = await units.Work.PartAsync(ask, by, ct);
-            return parted.Session is { } session ? $"asked part {session.Value} of {repo}; it starts now, and you read how it ended with read_sessions"
+            if (parted.Session is { } session) turn.Handed(new Handout(session.Value, repo, CastRoles.Builder, title));   // her stream lists it, and the sidebar nests it under her
+            return parted.Session is { } opened ? $"asked part {opened.Value} of {repo}; it starts now, and you read how it ended with read_sessions"
                 : parted.Answered is { } no ? $"not asked: {no.Outcome}: {no.Words}" : "not asked: denied by a rule";
         }
 

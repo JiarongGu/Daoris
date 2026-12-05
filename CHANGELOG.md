@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- The Daoris assistant's conversation is a session (`docs/rebuild/17-assistant.md`, `19-rail.md`): the conversation you open is the assistant, as in Claude Desktop, and she hands out work. Her session stands first in the side list with the sessions she opened nested under it as linked rows (state, role and repository), her page has the bar naming who is cast, her stream, her asks in the dock and her composer, and when she opens sessions her stream holds one *Handed out* card listing them, each a live line that opens the session (the same rows as the side's). Home's composer has the door pick, *Assistant* first and then the repositories; either way the window opens the session the press made, the words standing first. The rail's Assistant tab, its region, its page code, the Ctrl+Alt+I key and the words only they used are gone: the rail is the cards of a session, and Home, Settings and her own session have none.
+
 - The canon's rule 5 asks, before code is added, what already does a similar job: use it, or say why not in the change and let the reason place the new code (that piece grows, or the structure gains one level). Code is split by reasons to change, not by size, and working code is never cut to meet a size limit (`canon/rules.md`; every repository gets it with `daoris apply`).
 
 - Three window defects closed (`docs/rebuild/13-window.md`): the words sent from Home are brought into view as the session they opened (its row in the side list is marked and focused; before, the thread row they named was drawn nowhere); the palette never lists a link such as *A role decides these...* as a press, and lists a waiting session's acts once, on its line.

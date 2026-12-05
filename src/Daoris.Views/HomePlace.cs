@@ -5,7 +5,8 @@ namespace Daoris.Views;
 /// <summary>The conversations as the one selection every part of the window reads (the side list, Home's Needs you, the status counts and the strip), so
 /// they cannot disagree. Every session stands as its own line in the side list, in the band of its state. What waits on root (`Owing`: the cards and the lines that wait
 /// without a card standing on them, and the Get started steps that wait; its count `Owed` is the strip's and the taskbar's) is counted by what waits, so a session with
-/// two cards counts two, and each wait stands as one `need/` entry. A step is not a card, and is not a `need/` entry: Needs you holds none, and Get started is the section
+/// two cards counts two, and each wait stands as one `need/` entry. Her session (the line of class `main`) is no board line: it stands first in the side as a `thread/` row with
+/// the sessions she opened (the `link/` rows her unit published, each made live from its session's line) nested under it, its glyph the most urgent of the thread. A step is not a card, and is not a `need/` entry: Needs you holds none, and Get started is the section
 /// that waits. A question names its line (`Subject`) and stands on it: when the line waits on root too it is the same wait, so the card is the entry and the line is not a
 /// second one. Copies, accounts and a role's questions are not conversations. It computes no state, wait or deadline.</summary>
 public static class HomePlace
@@ -45,6 +46,15 @@ public static class HomePlace
         bool Alone(Row l) => !(l.State == RowState.NeedsYou && l.Subject is { } s && standingOn.Contains(s));
         var opens = new Dictionary<string, string>();
         var made = new List<Row>();
+        // Her session and what she opened: each link reads its session's line (state, wait, time), so the stream's handout and the side's nested rows are the same rows; the thread
+        // is her line wearing the most urgent state of its members, in the order the units judge (needs you, failed, working, waiting, stopped, then done or idle).
+        var linked = all.Where(r => r.Kind == "link").Select(link => lines.FirstOrDefault(l => l.Subject == link.Subject) is { } own ? link with { State = own.State, WaitsOn = own.WaitsOn, Since = own.Since ?? link.Since, Deadline = own.Deadline } : link)
+            .Select(link => link with { Opens = $"session/{link.Subject}" }).ToList();
+        foreach (var link in linked) opens[link.Id] = link.Opens!;
+        made.AddRange(linked);
+        static int Urgency(RowState s) => s switch { RowState.NeedsYou => 0, RowState.Failed => 1, RowState.Working => 2, RowState.Waiting => 3, RowState.Stopped => 4, _ => 5 };
+        foreach (var mine in lines.Where(l => l.Class == "main" && l.Subject is not null))
+            made.Add(mine with { Id = $"thread/{mine.Subject}", Kind = "thread", State = linked.Select(l => l.State).Prepend(mine.State).OrderBy(Urgency).First(), Children = [.. linked.Select(l => l.Id)], Opens = $"session/{mine.Subject}", Form = null });
         // Every session stands as its own row in the band of its state (a session that waits on root stands as its wait, below); its card and its row open its session.
         foreach (var line in lines.Where(l => l.Subject is not null)) opens[line.Id] = $"session/{line.Subject}";
         foreach (var card in cards.Where(c => LineOf(c) is not null)) opens[card.Id] = $"session/{LineOf(card)}";
@@ -61,7 +71,7 @@ public static class HomePlace
             return new Row(id, "need", w.Version + (line?.Version ?? 0), line?.Title ?? w.Title, line?.Detail ?? w.Detail, RowState.NeedsYou, w.WaitsOn ?? line?.WaitsOn, At(w), w.Deadline, w.Shape == Shape.Card ? [] : w.Acts, w.Evidence, w.Shape == Shape.Card ? [w.Id] : [], Shape.Entry, w.Subject, Class: at == 0 ? "stated fold-open" : "stated fold");
         }).ToList();
         made.AddRange(needs);
-        var board = lines.Where(l => l.State != RowState.NeedsYou).ToList();
+        var board = lines.Where(l => l.State != RowState.NeedsYou && l.Class != "main").ToList();
         bool Over(Row r) => r.State is RowState.Done or RowState.Failed or RowState.Stopped;
         IReadOnlyList<Row> Oldest(Func<Row, bool> where) => [.. board.Where(where).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal)];
         IReadOnlyList<Row> Newest(Func<Row, bool> where) => [.. board.Where(where).OrderByDescending(At).ThenBy(r => r.Id, StringComparer.Ordinal)];

@@ -19,7 +19,23 @@ mode and the casting read treat it as any role (a builder's question addressed t
 any role's does), and the code that names it is the desk's read of its own row and the lists of roles the window and Work
 tell apart (`Ports.cs`, `Work.cs`). The desk reads the row at each turn, so a changed row applies from the next. The role was `desk`; no reader keeps an old `desk` row (with none the desk falls back as
 above). The window's words for the place say "Daoris assistant" (Daoris 助手) where they said "front desk"; the code's name
-`Desk` stays until a slice that rewrites those files anyway; the place `#desk` is gone, the assistant standing in the rail of every place (`19-rail.md`).
+`Desk` stays until a slice that rewrites those files anyway.
+
+## Her conversation is a session (window redesign, slice 6)
+
+The conversation the owner opens is the assistant, as in Claude Desktop, and not a tab of the rail (the rail is the cards of a session, `19-rail.md`). Two levels: her
+main session is at the assistant's level (the role `assistant` at the machine); each session she opens, in any repository, is second-level and holds its own role's level under
+that role's rules, nothing passed down from her. The desk publishes it as rows the window already draws, so no shape is added:
+
+- `line/<id>`, kind `line`, class `main`, `Subject` her stable session id (`session.json`, read as the desk begins, so the row stands before a word is said): the title *Daoris assistant*, the cast
+  (agent and account) as its detail, Working while she answers, and the form that takes root's words (`say`). Her story is `story/<id>/n` rows (root's words, her prose with the tier that ran, a failure)
+  and her page is `session/<id>`, which Views composes as it does a line's (the bar, the story, her open asks and her composer in the dock), with no rail.
+- When she calls `open_session`, the tool tells the desk (`DeskTurn.Handed`): one `handout` entry stands in her stream for the turn, listing a `link/<session>` row for each session opened. Views makes each link live
+  (state, wait and time read from the session's own line, `Opens` its session) and the same rows stand nested under her thread in the side (`thread/<id>`, her line wearing the most urgent state of its members);
+  a session she opened stands once in the side, under hers. Her `line` is no board line, so the status bar's *working* counts the sessions only.
+- The ask composer on Home has the door pick, `choice/assistant` first, then the repositories. With the assistant, Views presses the say on her line (the place stamped); with a repository, the composer opens
+  a builder's session there (D400). Either press answers with `Made`, `session/<id>`, which the window opens, the words standing first before any model answers. The palette's last row presses the same say and opens her session.
+- The lists of linked sessions are kept in the process (a desk started again lists none until she opens more); the sessions stay in the side as their own rows. A hand-back that starts her turn is slice 7.
 
 ## What its tools do
 

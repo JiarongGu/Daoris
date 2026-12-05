@@ -442,24 +442,33 @@ public class ViewsTests
         return ((string)Row(home, r => Is(r, "thread"))!["id"]!)["thread/".Length..];
     }
 
-    /// <summary>Root's words to her, pressed in her session; the changes seen so far, from which her turn's end is awaited.</summary>
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Page, string> Hers = new();
+
+    /// <summary>Root's words to her, pressed in her session; how many of her answers stood before, from which her turn's end is awaited.</summary>
     static async Task<int> DeskSay(Page page, string words)
     {
-        var line = $"line/{await Her(page)}";
-        await page.OpenShowingAsync("session/" + line["line/".Length..], "her composer", r => (string?)r["id"] == line);
-        var from = page.Changes.Count;
-        var said = await page.PressAsync(line, "say", new { words });
+        var sid = await Her(page);
+        Hers.AddOrUpdate(page, sid);
+        var open = await page.OpenShowingAsync($"session/{sid}", "her composer", r => (string?)r["id"] == $"line/{sid}");
+        var before = open["rows"]!.AsArray().Count(r => (string?)r!["shape"] == "SaidAgent");
+        var said = await page.PressAsync($"line/{sid}", "say", new { words });
         Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString());
-        return from;
+        return before;
     }
 
-    /// <summary>What the agent heard of the turn, once it ended.</summary>
-    static async Task<string> DeskHeard(Page page, int from)
+    /// <summary>What the agent heard of the turn, once it ended: her session read again at each change of her line or her story until a new answer of hers stands and she is idle.</summary>
+    static async Task<string> DeskHeard(Page page, int before)
     {
-        var sid = await Her(page);
-        await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == $"line/{sid}" && (string?)r["state"] == "Idle"), from);
-        var rows = (await page.OpenAsync($"session/{sid}"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
-        return (string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!;
+        Hers.TryGetValue(page, out var sid);
+        for (var round = 0; round < 30; round++)
+        {
+            var from = page.Changes.Count;
+            var rows = (await page.OpenAsync($"session/{sid}"))["rows"]!.AsArray();
+            var answers = rows.Where(r => (string?)r!["shape"] == "SaidAgent").OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
+            if (answers.Count > before && rows.Any(r => (string?)r!["id"] == $"line/{sid}" && (string?)r["state"] == "Idle")) return (string)answers[^1]!["title"]!["authored"]!;
+            await page.ChangeAsync("her turn's progress", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == $"line/{sid}" || ((string?)r!["id"])!.StartsWith($"story/{sid}/", StringComparison.Ordinal)), from);
+        }
+        throw new InvalidOperationException("her turn never ended");
     }
 
     /// <summary>The card a turn of hers waits on, as root is shown it, answered by the verb.</summary>

@@ -40,8 +40,8 @@ is asked and no agent runs before the builder's.
   `work.refused.title` and `lines.call.refused.title` (`Asking.cs`). A part asked again is still found by its
   asker, repository and title, under the said it was asked in (`Ledger.cs`); the cycle refusal stays.
 
-**Anywhere else** is the assistant's composer, which stands in the rail of every place and already carries the place
-in view (`Agents/Desk.cs`). One line is new: the Home composer sent with no repository picked puts its
+**Anywhere else** is the assistant's session, whose say already carries the place
+in view (`Agents/Desk.cs`). One line is new: the Home composer sent with the door *Assistant* picked puts its
 words to her, where today it is refused (`RootRows.cs`). Her conversation is her standing session, with a
 stable id (section 3) and no row in Work's ledger.
 
@@ -239,7 +239,7 @@ Only the words this slice makes false; slice 11 redraws the places.
 
 - **(a)** Words said at a repository open one session there at once: `said`, `opened` with the first line as title
   and the words as brief, its start handed on, no question asked. The same words twice are two sessions; a part asked
-  twice is one. A say naming no registered repository opens nothing. The composer with no pick reaches the assistant
+  twice is one. A say naming no registered repository opens nothing. The composer with the door *Assistant* picked reaches her session
   with the place in view. A thread with no session waits for nothing. A builder's `ask_part` through the one path
   behaves as before: decided, refused on a cycle, started, and its reply heard across a restart (the tests there
   are kept, not added).

@@ -15,10 +15,14 @@ import { RowActs } from "../molecules/row-acts.tsx";
 import { SideItem } from "../molecules/side-item.tsx";
 import "./side-list.css";
 
+/// One session of the side, and under her thread the sessions she opened as linked rows (each the row her stream's handout lists too), one level deep.
 function Conversation({ id, place }: { id: string; place: string }) {
   const row = useRow(id);
   if (!row) return null;
-  return <SideItem href={row.opens ? addressOf(row.opens) : undefined} state={row.state} title={show(row.title)} sub={[row.detail ? show(row.detail) : "", row.waitsOn ? show(row.waitsOn) : ""].filter(Boolean).join(" · ")} iso={row.since ?? row.evidence.asOf} current={row.opens === place} data={id} />;
+  const item = <SideItem href={row.opens ? addressOf(row.opens) : undefined} state={row.state} title={show(row.title)} sub={[row.detail ? show(row.detail) : "", row.waitsOn ? show(row.waitsOn) : ""].filter(Boolean).join(" · ")} iso={row.since ?? row.evidence.asOf} current={row.opens === place} data={id} />;
+  return row.kind === "thread" && row.children.length > 0
+    ? <Box className="side-thread">{item}<Box className="side-linked">{row.children.map((child) => <Conversation key={child} id={child} place={place} />)}</Box></Box>
+    : item;
 }
 
 /// One section of the side as the core sent it: a link to a place (Settings, with no count), or a titled list of conversations, or the sentence the core
@@ -31,7 +35,7 @@ function Group({ id, place }: { id: string; place: string }) {
   if (row.opens) return <Link href={addressOf(row.opens)} className="side-link" current={row.opens === place}>{head}</Link>;
   return (
     <Box as="section" className="side-group" data={id}>
-      {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : head}
+      {row.class?.split(" ").includes("thread") ? null : row.detail ? <Text tone="faint">{show(row.detail)}</Text> : head}   {/* her thread stands first with no heading */}
       <RowActs row={row} press={press} primary={false} />
       {row.children.map((child) => <Conversation key={child} id={child} place={place} />)}
     </Box>

@@ -32,11 +32,10 @@ public static class Places
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
     internal const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
-    /// <summary>The kind of the Daoris assistant's story rows and the composer that puts words to it (published by the desk, which the host composes); it stands in the rail of every place.</summary>
-    public const string DeskKind = "desk", DeskComposer = "composer/desk";
-    /// <summary>Where the palette's *Ask* line opens (the window opens its rail on the assistant), and the key of the payload that tells the assistant the place in view, which Views stamps on her composer's presses.</summary>
-    public const string AssistantRail = "rail/assistant", PlaceField = "place";
-    public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Assistant = "region/assistant", Earlier = "side/earlier";
+    /// <summary>The class of her line, the Daoris assistant's session (published by the desk, which the host composes), the door of the ask composer that puts words to it, and the key of the payload that tells her the
+    /// place in view, which Views stamps on the words said to her.</summary>
+    public const string MainClass = "main", AssistantChoice = "choice/assistant", PlaceField = "place";
+    public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
 
     /// <summary>The places the sidebar's head and foot open, in their order.</summary>
     public static readonly IReadOnlyList<string> Doors = ["home", "settings"];
@@ -85,29 +84,21 @@ public static class Places
     static Section Of(string id, string title, IReadOnlyList<Row> rows, bool waits = false) =>
         new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle);
 
-    /// <summary>The conversations, from the one selection Home reads too: what needs root, what moves, what ended since root left, and the earlier ones;
-    /// only the sections that hold something, and where none does one section that says there is no conversation yet.</summary>
+    /// <summary>The conversations, from the one selection Home reads too: her session first with the sessions she opened nested under it, then what needs root, what moves, what ended since root left, and the earlier ones;
+    /// only the sections that hold something, and where none does one section that says there is no conversation yet. A session she opened stands once, under hers.</summary>
     static Region SideOf(HomePlace.Chosen chosen, IReadOnlyCollection<Row> rows)
     {
+        var nested = OfKind(rows, "link").Select(r => r.Subject).ToHashSet();
+        IReadOnlyList<Row> Alone(IReadOnlyList<Row> lines) => [.. lines.Where(l => l.Subject is null || !nested.Contains(l.Subject))];
         var held = new[]
         {
+            Of("side/main", "views.side.main", [.. (chosen.Made ?? []).Where(r => r.Kind == "thread")]) with { Class = "thread" },
             Of("side/waiting", "views.home.waiting", chosen.Waiting, waits: true),
-            Of("side/moving", "views.home.moving", chosen.Moving),
-            Of("side/finished", "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
-            Of(Earlier, "views.side.earlier", chosen.Earlier),
+            Of("side/moving", "views.home.moving", Alone(chosen.Moving)),
+            Of("side/finished", "views.home.finished", Alone(chosen.Finished)) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
+            Of(Earlier, "views.side.earlier", Alone(chosen.Earlier)),
         }.OfType<Section>().Where(s => s.Members.Count > 0 || s.Opens is not null).ToList();
         return new(Side, held.Any(s => s.Opens is null) ? held : [.. held, new Section("side/none", "views.side.conversations", [], Detail: Text.Of("views.side.empty"))], []);
-    }
-
-    /// <summary>The Daoris assistant, which stands in the rail of every place: her story in order (the desk numbers its entries), the steps left as her starters while nothing has been said, and the composer.</summary>
-    static Region AssistantOf(IReadOnlyCollection<Row> rows, IReadOnlyList<Row> steps)
-    {
-        var said = rows.Where(r => r.Kind == DeskKind).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
-        return new(Assistant,
-        [
-            new Section("section/desk", "views.desk.story", Ids(said)),
-            .. said.Count == 0 ? [new Section("section/starters", "views.desk.starters", Ids(steps.Where(s => s.State != RowState.Done)))] : Array.Empty<Section>(),
-        ], [.. Ids(rows.Where(r => r.Id == DeskComposer))]);
     }
 
     /// <summary>What the plugins say, plugin by plugin and entry by entry, each entry's rows in the order its plugin gave them (the entry row's children).</summary>
@@ -170,7 +161,7 @@ public static class Places
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
         var chosen = HomePlace.Select(rows, seen);
         Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
-            new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }, AssistantOf(rows, chosen.Steps ?? [])],
+            new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
                 chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = [.. extra ?? [], .. side is null ? chosen.Made ?? [] : []], Oldest = chosen.OldestOpens };
         var accounts = Cards(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
@@ -227,17 +218,17 @@ public static class Places
                 var queued = rows.Where(r => r.Kind == "word" && r.Subject == line).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var parts = Own($"line/{line}").SelectMany(id => rows.First(r => r.Id == id).Children).Where(c => rows.Any(r => r.Id == c && r.Kind == "part")).ToList();
                 var (members, digest) = Digested(line, told, seen);
-                var rail = SessionRail.Of(line, rows, parts);
+                (Region Region, IReadOnlyList<Row> Extra)? rail = rows.Any(r => r.Id == $"line/{line}" && r.Class == MainClass) ? null : SessionRail.Of(line, rows, parts);   // her session has no cards: she is not a session with an agent's start, a copy and a landing
                 return Place(place, "views.place.session",
                 [
                     new Section("section/session", "views.session.header", Own($"line/{line}")),
                     new Section("section/story", "views.session.story", members,
                         earlier == 0 ? null : Text.Of("views.session.earlier", new Dictionary<string, string> { ["count"] = earlier.ToString(System.Globalization.CultureInfo.InvariantCulture) })),
-                ], [.. rail.Extra.Where(r => r.Kind == "ring").Select(r => r.Id)], pinned:   // the ring under the composer: the fullest window of the account the line runs on
+                ], [.. (rail?.Extra ?? []).Where(r => r.Kind == "ring").Select(r => r.Id)], pinned:   // the ring under the composer: the fullest window of the account the line runs on
                 [
                     new Section("section/waits", "views.session.waits", Ids(waits), State: waits.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: Shape.Card),
                     new Section("section/queued", "views.session.queued", Ids(queued)),
-                ], rail: rail.Region, extra: [.. digest, .. rail.Extra]);
+                ], rail: rail?.Region, extra: [.. digest, .. rail?.Extra ?? []]);
         }
     }
 
@@ -249,7 +240,7 @@ public static class Places
     {
         var at = told.TakeWhile(r => At(r) <= seen).Count();
         if (seen == DateTimeOffset.MinValue || at == 0 || at == told.Count) return (Ids(told), []);
-        var since = told.Skip(at).Where(r => r.Class is not (null or "told")).GroupBy(r => r.Class!).ToList();
+        var since = told.Skip(at).Where(r => r.Class is not (null or "told")).GroupBy(r => r.Class!.Split(' ')[0]).ToList();   // a class is its first word (the others say how it is drawn)
         if (since.Count == 0) return (Ids(told), []);
         var when = new Evidence("measured", told.Skip(at).Max(At), null);
         var lines = since.Select(g => new Row($"digest/{line}/{g.Key}", "digest", 1, Text.Of($"views.digest.{g.Key}", new Dictionary<string, string> { ["count"] = g.Count().ToString(System.Globalization.CultureInfo.InvariantCulture) }),

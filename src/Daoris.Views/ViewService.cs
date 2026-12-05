@@ -280,7 +280,7 @@ public sealed class ViewService : IDisposable
                 Put(around.Waiting > 0
                     ? Make("strip/waiting", Text.Of("views.strip.waiting", Counted(around.Waiting)), [], "strip", Shape.Status, Text.Of("views.strip.count", Counted(around.Waiting)), RowState.NeedsYou, opens: around.Oldest ?? "home")
                     : Make("strip/waiting", Text.Of("views.strip.nothing"), [], "strip", Shape.Status, opens: "home"));
-                foreach (var name in new[] { "side", "rail" })   // every place has both regions: the side, and the rail with the assistant in it
+                foreach (var name in new[] { "side", "rail" }.Where(n => n == "side" || around.Regions.Any(r => r.Id == Places.Beside)))   // the side stands on every place; the rail where the place has cards
                     Put(Make($"strip/{name}", Text.Of($"views.strip.{name}"), [], "strip", Shape.Item));
                 return Make("shell/strip", Text.Of("views.region"), items, "strip");
             }
@@ -310,9 +310,14 @@ public sealed class ViewService : IDisposable
                 if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(listed, a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
                 press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
             }
-        if (press is { RowId: "composer/ask", Verb: "ask", Payload: { ValueKind: System.Text.Json.JsonValueKind.Object } asked } && !(asked.TryGetProperty("repo", out var repo) && repo.ValueKind == System.Text.Json.JsonValueKind.String && repo.GetString() is { Length: > 0 }))
-            press = new Press(Places.DeskComposer, "say", asked);   // root's words with no repository picked are put to the assistant
-        if (press is { RowId: Places.DeskComposer, Verb: "say" }) lock (gate) press = press with { Payload = Stamped(press.Payload, shown) };
+        lock (gate)
+        {
+            // The ask composer's first door is the assistant: words sent through it are said in her session (a repository's go to the composer's own unit).
+            if (press is { RowId: "composer/ask", Verb: "ask", Payload: { ValueKind: System.Text.Json.JsonValueKind.Object } asked } && asked.TryGetProperty("repo", out var repo) && repo.ValueKind == System.Text.Json.JsonValueKind.String && repo.GetString() == Places.AssistantChoice
+                && known.Values.FirstOrDefault(r => r.Kind == "line" && r.Class == Places.MainClass) is { } her)
+                press = new Press(her.Id, "say", asked);
+            if (press.Verb == "say" && known.TryGetValue(press.RowId, out var target) && target is { Kind: "line", Class: Places.MainClass }) press = press with { Payload = Stamped(press.Payload, shown) };
+        }
         if (press is { RowId: HomePlace.Finished, Verb: HomePlace.CaughtUpVerb })   // the one press Views answers itself: the seen mark moves to now
         {
             MarkLeft();

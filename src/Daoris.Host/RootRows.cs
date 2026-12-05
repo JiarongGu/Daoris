@@ -5,7 +5,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Host;
 
-/// <summary>Root's three composers and what they pick from, as rows: `composer/ask` (children: the registered repositories, kind `repository`, which this
+/// <summary>Root's three composers and what they pick from, as rows: `composer/ask` (children: the door `choice/assistant` first, which Views hears and puts to her session, then the registered repositories, kind `repository`, which this
 /// source also publishes from `repositories.json`), `composer/repository` and `composer/account`, the provider list (shape Providers; children: a `provider/<agent>` row for each agent the window
 /// can add (not a kind signed in by a key), with its name, what it is, where its adapter stands (not installed, installing, installed with its version, updating) and its acts: *Install* until it is
 /// installed, then *Sign in* and, where the agent keeps one, *Use this machine's own sign-in*, and *Update*; while a job runs, *Cancel*; no name is asked).
@@ -14,7 +14,7 @@ namespace Daoris.Host;
 /// is not root's.</summary>
 sealed class RootRows : IRowSource
 {
-    public const string ComposerKind = "composer", OpenFolder = "open-folder";
+    public const string ComposerKind = "composer", OpenFolder = "open-folder", AssistantChoice = "choice/assistant";
 
     readonly Home home;
     readonly Units units;
@@ -94,7 +94,7 @@ sealed class RootRows : IRowSource
         string shown;   // what the press made, which the window brings into view
         try
         {
-            if (row.Id == "composer/ask") shown = $"line/{(await verbs.OpenedAsync(words[1], words[2], by, ct)).Value}";   // the session the words opened: its line stands in the side list
+            if (row.Id == "composer/ask") shown = $"session/{(await verbs.OpenedAsync(words[1], words[2], by, ct)).Value}";   // the session the words opened, which the window opens
             else { await verbs.RunAsync(words[0], words[1..], by, ct); shown = $"repository/{words[2]}"; }
         }
         catch (Refusal e) { return new Answer(null, new Words("host.refused", new Dictionary<string, string> { ["why"] = e.Message })); }
@@ -116,7 +116,8 @@ sealed class RootRows : IRowSource
         Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, bool required = false) =>
             new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
                 Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null, Required: required));
-        return [Composer("ask", "ask", repositories, "words", 3, "repo", required: true), Composer("repository", "add", [], "name", 1, folder: true), new Row("composer/account", ComposerKind, 0, Text.Of("host.composer.account"), Text.Of("host.composer.account.hint"), RowState.Idle, null, null, null, [], Seen("measured"), [.. providers.Select(c => c.Id)], Shape.Providers), .. repositories, .. providers];
+        var assistant = new Row(AssistantChoice, "choice", 0, Text.Of("host.choice.assistant"), null, RowState.Idle, null, null, null, [], Seen("measured"), []);   // the first door of an ask: her session, where no repository is named
+        return [Composer("ask", "ask", [assistant, .. repositories], "words", 3, "repo", required: true), assistant, Composer("repository", "add", [], "name", 1, folder: true), new Row("composer/account", ComposerKind, 0, Text.Of("host.composer.account"), Text.Of("host.composer.account.hint"), RowState.Idle, null, null, null, [], Seen("measured"), [.. providers.Select(c => c.Id)], Shape.Providers), .. repositories, .. providers];
     }
 
     // One provider as the list shows it: install first, then sign in. A job under way says what it does and offers its cancel; one that failed says so and the act that tries again stands.

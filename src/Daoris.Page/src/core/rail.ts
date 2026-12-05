@@ -26,29 +26,6 @@ export function toggleRail(): void {
   else toggle({ kind: "sheet" });
 }
 
-export type RailTab = "cards" | "assistant";
-const tabKey = "daoris.rail.tab";
-
-let chosen: RailTab = "cards";   // the choice where storage cannot be read or written: the window's memory
-
-/// The tab the owner last chose for the rail, kept for the window and never reset by a navigation, so a conversation in progress is not hidden. Where storage fails, the
-/// window's memory keeps it, and the cards are the start.
-export function railTab(): RailTab {
-  try { return localStorage.getItem(tabKey) === "assistant" ? "assistant" : "cards"; }
-  catch { return chosen; }
-}
-
-export function setRailTab(tab: RailTab): void {
-  chosen = tab;
-  try { localStorage.setItem(tabKey, tab); } catch { /* the memory above keeps it */ }
-  emit();
-}
-
-/// The tab a place shows: a place without cards has the assistant alone, whatever the choice.
-export const tabShown = (hasCards: boolean, kept: RailTab): RailTab => hasCards ? kept : "assistant";
-
-export const useRailTab = (): RailTab => useSyncExternalStore(subscribe, railTab);
-
 const sideKey = "daoris.side";
 
 /// Whether the owner has the side panel shown (it is, until they hide it); kept for the window. Below 64rem it is a drawer whatever this says.
@@ -91,16 +68,8 @@ function showRail(): void {
   else if (overlay()?.kind !== "sheet") toggle({ kind: "sheet" });
 }
 
-/// Ctrl+Alt+I and the palette's *Ask*: the rail on show at the assistant, her composer in focus.
-export function showAssistant(): void {
-  setRailTab("assistant");
-  showRail();
-  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(".assistant .field")?.focus()));
-}
-
-/// The ring's press: the rail on show at the cards, with the card it names brought into view.
+/// The ring's press: the rail on show, with the card it names brought into view.
 export function openRailCard(id: string): void {
-  setRailTab("cards");
   showRail();
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`.rail [data-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start" }));
 }

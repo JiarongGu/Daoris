@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { counted, show, ui } from "../core/translate.ts";
 import { close, overlay } from "../core/overlay.ts";
-import { openRailCard, setRailTab, tabShown, toggleRail, useRailTab, useSheetOpen } from "../core/rail.ts";
+import { openRailCard, toggleRail, useSheetOpen } from "../core/rail.ts";
 import { useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -13,7 +13,6 @@ import { Card } from "../molecules/card.tsx";
 import { EvidenceLine } from "../molecules/evidence-line.tsx";
 import { LabelCount } from "../molecules/label-count.tsx";
 import { StateMark } from "../molecules/state-mark.tsx";
-import { Assistant } from "./assistant.tsx";
 import { RowView } from "./row-view.tsx";
 import "./rail.css";
 
@@ -94,21 +93,14 @@ function Cards() {
   return opened ? <Detail id={opened} back={back} /> : <>{region.children.map((id) => <RailCard key={id} id={id} open={setOpened} />)}</>;
 }
 
-/// The right region of every place: where the place has cards (a session, an ask) two tabs, its cards and the Daoris assistant, the owner's last choice kept for the
-/// window; any other place has the assistant alone. Where the rail is a sheet it has its close press.
-export function Rail({ cards }: { cards: boolean }) {
-  const tab = tabShown(cards, useRailTab());
-  const region = useRow("region/rail");   // its title is what the place's cards are (a session's, an ask's)
-  const tabButton = (name: "cards" | "assistant") => (
-    <Button size="sm" variant="ghost" aria-pressed={tab === name} onClick={() => setRailTab(name)}>{name === "assistant" ? <><Icon name="desk" />{ui("rail.tab.assistant")}</> : region ? show(region.title) : null}</Button>
-  );
+/// The right region of a place that has cards (a session, an ask): its cards, with the close press where the rail is a sheet. A place without cards (Home, Settings, her own session) has no rail.
+export function Rail() {
   return (
     <Box as="aside" className="rail" label={ui("rail.label")}>
-      <Box className="rail-tabs">
-        {cards ? <>{tabButton("cards")}{tabButton("assistant")}</> : null}
+      <Box className="rail-head">
         <Box className="rail-close"><Button size="sm" variant="ghost" onClick={close}><Icon name="close" />{ui("rail.close")}</Button></Box>
       </Box>
-      {tab === "cards" ? <Cards /> : <Assistant />}
+      <Cards />
     </Box>
   );
 }
@@ -123,7 +115,7 @@ function Chip({ id }: { id: string }) {
   const open = useSheetOpen();
   if (!chip || chip.kind !== "chip") return null;
   return (
-    <Button size="sm" variant="ghost" onClick={() => { setRailTab("cards"); toggleRail(); }} aria-expanded={open} title={show(chip.title)} aria-label={show(chip.title)}>
+    <Button size="sm" variant="ghost" onClick={toggleRail} aria-expanded={open} title={show(chip.title)} aria-label={show(chip.title)}>
       <StateMark state={chip.state} quiet />
       {chip.children.map((piece) => <Piece key={piece} id={piece} />)}
     </Button>

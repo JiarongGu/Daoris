@@ -152,7 +152,7 @@ public sealed class Work : IWork, IDisposable
         var decision = policy.Decide(by, call, asker);   // the question's asker is the decision's subject: the audit joins its answer
         if (decision.Effect != Effect.Ask) return new(decision.Effect == Effect.Allow ? Outcome.Pass : Outcome.Refused, null);   // a deny refuses with no card
         var resolver = decision.Resolver == IReviews.Root ? null : decision.Resolver;
-        var subject = ask.Subject ?? role;
+        var subject = ask.Subject ?? by.Session ?? role;   // an ask is about its asker's session where it names no other (the assistant's are asked in her session)
         var question = new Question(asker, ask.Agent, resolver, resolver is null, ask.Words, $"the {role} goes on with it", $"the {role} is refused and goes on without it", subject,
             $"the {role} asked through its agent's own door", clock.Now + ask.Within, subject)
         {

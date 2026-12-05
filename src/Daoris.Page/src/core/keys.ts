@@ -5,14 +5,13 @@ import type { Key } from "../gen/contract.ts";
 export type Binding = { id: string; combo: string; go?: string; row?: string; say?: Key };
 
 /// The window's bindings, the one table (Ctrl stands for the Command key too): the palette, the sheet that lists these, one key for each place the core's shell lists
-/// (Ctrl+1 for the first, in the order it lists them), the strip's two region toggles and the assistant's key (the only keys that wear Alt), and Esc, which closes what floats.
+/// (Ctrl+1 for the first, in the order it lists them), the strip's two region toggles (the rail's wears Alt) and Esc, which closes what floats.
 export function bindingsFor(places: readonly string[]): readonly Binding[] {
   return [
     { id: "palette", combo: "Ctrl+K", say: "keys.palette" },
     { id: "keys", combo: "Ctrl+/", say: "keys.keys" },
     { id: "side", combo: "Ctrl+B", row: "strip/side" },
     { id: "rail", combo: "Ctrl+Alt+B", row: "strip/rail" },
-    { id: "assistant", combo: "Ctrl+Alt+I", say: "keys.assistant" },
     ...places.slice(0, 9).map((place, at) => ({ id: `command/place/${place}`, combo: `Ctrl+${at + 1}`, go: place })),
     { id: "close", combo: "Esc", say: "keys.close" },
   ];

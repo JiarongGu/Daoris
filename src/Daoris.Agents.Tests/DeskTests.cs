@@ -251,7 +251,7 @@ public sealed class DeskTests : IDisposable
         Assert.Equal($"session/{id}", answer.Made);   // the window opens the session the press made
         var first = await Seen(r => r.Kind == "story");
         Assert.Equal(($"story/{id}/0001", Shape.SaidTo, "hello\nstub:echo"), (first.Id, first.Shape, first.Title.Authored));   // before any model answers
-        await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        Assert.Equal(RowState.Working, latest[desk.Line].State);   // she answers while the turn runs
         await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
     }
 
@@ -261,7 +261,7 @@ public sealed class DeskTests : IDisposable
         await Say("two\nstub:tool hand_out {\"repository\":\"orchard\",\"title\":\"First\"}\nstub:tool hand_out {\"repository\":\"lantern\",\"title\":\"Second\"}");
 
         var handout = Assert.Single(latest.Values, r => r.Class?.Split(' ').Contains("handout") == true);
-        Assert.Equal((Shape.Entry, "agents.desk.handout", ["link/s-First", "link/s-Second"]), (handout.Shape, handout.Title.Words!.Key, handout.Children));
+        Assert.Equal((Shape.Entry, "agents.desk.handout", "link/s-First,link/s-Second"), (handout.Shape, handout.Title.Words!.Key, string.Join(",", handout.Children)));
         var link = latest["link/s-First"];
         Assert.Equal(("link", "s-First", "agents.desk.link", "orchard", "role.builder", "First"), (link.Kind, link.Subject, link.Title.Words!.Key, link.Title.Words.Args!["repository"], link.Title.Words.Parts!["role"].Key, link.Detail!.Authored));
 

@@ -2,12 +2,13 @@
 /// marks it for a moment and gives it the focus. The row may be drawn after the answer, so the page looks again at each change of the page and gives up at a deadline.
 /// The palette's account hit uses the same to arrive at the account it found.
 import type { PressReply } from "../gen/contract.ts";
+import { go } from "./router.ts";
 
 /// What is done to the row once it is drawn, in this order.
 export type Target = { open(): void; scroll(): void; mark(): void; focus(): void };
 
 /// The page as this rule sees it: the row by id, a look at each change of what is drawn, and a deadline. Each of the last two gives the way to let it go.
-export type Scene = { find(id: string): Target | null; watch(look: () => void): () => void; later(give: () => void, ms: number): () => void };
+export type Scene = { find(id: string): Target | null; watch(look: () => void): () => void; later(give: () => void, ms: number): () => void; go(place: string): void };
 
 /// How the row is held in the middle: `centre` brings it there, `watch` looks at each change of the page, `owner` hears the owner's first wheel, touch or key,
 /// and `later` ends the hold at its time. Each of the last three gives the way to let it go.
@@ -53,12 +54,14 @@ export function reveal(id: string, scene: Scene = page): void {
   release = stop;
 }
 
-/// The one rule: an answer that names the row it made shows it.
+/// The one rule: an answer that names the row it made shows it; one that names a session (a place, `session/` and its id, no row) opens it.
 export function revealMade(reply: Pick<PressReply, "made">, scene: Scene = page): void {
-  if (reply.made) reveal(reply.made, scene);
+  if (reply.made?.startsWith("session/")) scene.go(reply.made);
+  else if (reply.made) reveal(reply.made, scene);
 }
 
 const page: Scene = {
+  go,
   find(id) {
     const el = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`);
     if (!el) return null;

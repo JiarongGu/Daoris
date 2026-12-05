@@ -89,12 +89,12 @@ public static class Palette
         var hits = needle.Length == 0 ? all.Select(c => c.Row).OrderBy(Rank)
             : all.Select((c, order) => (c.Row, order, score: Score(c.Haystack.ToLowerInvariant(), needle))).Where(h => h.score is not null).OrderBy(h => Rank(h.Row)).ThenBy(h => h.score).ThenBy(h => h.order).Select(h => h.Row);
         var listed = hits.Take(Shown).ToList();
-        if (!side && needle.Length > 0 && known.Any(r => r.Id == Places.DeskComposer))   // the words put to the Daoris assistant, once she has a composer to put them to
+        if (!side && needle.Length > 0 && known.FirstOrDefault(r => r.Kind == "line" && r.Class == Places.MainClass) is { Subject: { } her } main)   // the words put to the Daoris assistant, once she has a session to put them to
         {
-            // Its press is the desk composer's send, carrying the words typed; the window then opens the rail on her (the row opens the assistant's rail).
+            // Its press is the say of her session, carrying the words typed; the window then opens her session (the row opens it).
             var asked = new Words("views.palette.ask", new Dictionary<string, string> { ["query"] = query.Trim() });
-            routes[Ask] = new Press(Places.DeskComposer, "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = query.Trim() }));
-            listed.Add(new Row(Ask, "command", 1, new Text(asked, null), null, RowState.Idle, null, null, null, [new Act("say", asked, false)], new Evidence("measured", now, null), [], Shape.Command, null, Places.AssistantRail));
+            routes[Ask] = new Press(main.Id, "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = query.Trim() }));
+            listed.Add(new Row(Ask, "command", 1, new Text(asked, null), null, RowState.Idle, null, null, null, [new Act("say", asked, false)], new Evidence("measured", now, null), [], Shape.Command, null, $"{Places.SessionPrefix}{her}"));
         }
         return new Found(listed, routes);
     }

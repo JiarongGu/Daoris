@@ -178,7 +178,7 @@ public class PlacesTests
         Assert.DoesNotContain(side.Skip(1), s => s.Members.Contains("line/b") || s.Members.Contains("line/e") || s.Members.Contains("line/m"));
         Assert.Equal(["need/question/1", "need/line/e"], side.Single(s => s.Id == "side/waiting").Members);   // what needs root is still said once, as a need
         var thread = home.Extra.Single(r => r.Id == "thread/m");
-        Assert.Equal((new[] { "link/b", "link/e" }, "session/m", RowState.NeedsYou), (thread.Children.ToArray(), thread.Opens, thread.State));   // the glyph rolls up by the judged order
+        Assert.Equal(("link/b,link/e", "session/m", RowState.NeedsYou), (string.Join(",", thread.Children), thread.Opens, thread.State));   // the glyph rolls up by the judged order
         var linked = home.Extra.Where(r => r.Kind == "link").ToDictionary(r => r.Id);
         Assert.Equal((RowState.Working, "session/b", RowState.NeedsYou, "session/e"), (linked["link/b"].State, linked["link/b"].Opens, linked["link/e"].State, linked["link/e"].Opens));   // live: each reads its session's own line
         Assert.Equal(1, home.Moving);   // she is no working conversation of her own, and the status bar's count is the sessions'

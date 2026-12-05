@@ -26,7 +26,11 @@ internal static class DeskWords
     public const string WhoUntold = "agents.desk.who.untold";
     public const string Answering = "agents.desk.answering";
     public const string StartAsk = "agents.desk.start.ask";
-    public const string Composer = "agents.desk.composer";
+    public const string Title = "agents.desk.title";
+    public const string Handout = "agents.desk.handout";
+    public const string Link = "agents.desk.link";
+    public const string Cast = "agents.desk.cast";
+    public const string CastAny = "agents.desk.cast.any";
     public const string ActSay = "agents.desk.act.say";
     public const string Failed = "agents.desk.failed";
     public const string Who = "agents.desk.who";
@@ -36,8 +40,15 @@ internal static class DeskWords
 /// as, and whether anything was asked. The desk reads the accounts itself.</summary>
 public sealed record Machine(IReadOnlyList<string> Repositories, IReadOnlyList<string> NotSetUp, IReadOnlyList<string> Uncast, bool Asked);
 
-/// <summary>What a turn of hers is, as her tools are handed it: root's words that began it, who said them, and the agent that answers it.</summary>
-public sealed record DeskTurn(string Words, Actor By, string Agent);
+/// <summary>A session her turn opened (a tool tells it when one is opened): its id, the repository, the role it is cast as there and the title it was given.</summary>
+public sealed record Handout(string Session, string Repository, string Role, string Title);
+
+/// <summary>What a turn of hers is, as her tools are handed it: root's words that began it, who said them, and the agent that answers it. `Handed` is how a tool that opens a session says so: the turn's
+/// sessions stand together in her stream as one handout.</summary>
+public sealed record DeskTurn(string Words, Actor By, string Agent)
+{
+    public Action<Handout> Handed { get; init; } = _ => { };
+}
 
 /// <summary>Her session and her agent's conversation, kept in the desk's state folder (`session.json`), never the agent's working directory: the id is hers across restarts, the conversation resumed while the same agent is cast.</summary>
 sealed record DeskSession(string Id, string? Agent, string? Account, string? Conversation);
@@ -53,12 +64,13 @@ public sealed record DeskOptions(string Folder, IActors Actors, Func<Actor, Desk
 }
 
 /// <summary>The Daoris assistant's place (`17-assistant.md`; the code keeps the desk's name): root's conversation with one agent cast as the `assistant` role at
-/// the machine. The conversation is an `Agent` actor of that role, started by root, minted at each start in her one stable session (`session.json` in her folder keeps its id and her agent's conversation, which a restart resumes); the tools it is served act when called, and its harness runs
+/// the machine, which is a session of the window: a `line` row of class `main` (its `Line`, `line/<id>`) whose form takes root's words, her story as `story/<id>/n` rows, and a `link` row for each session she opened,
+/// the turn's together in one `handout` entry of her story. The conversation is an `Agent` actor of that role, started by root, minted at each start in her one stable session (`session.json` in her folder keeps its id and her agent's conversation, which a restart resumes); the tools it is served act when called, and its harness runs
 /// in the mode its row says (`own` where none), its permission asks answered by the one ruler the host hands it. It also judges *Get started* (`start/1` to `start/5`: an
 /// account signed in, a repository, set up, its builder cast, an ask), the floor that needs no model. Each turn says which tier ran. Her story rows live in this process.</summary>
 public sealed class Desk : IRowSource, IDisposable
 {
-    public const string Composer = "composer/desk", RowKind = "desk", StartKind = "start", Role = "assistant";
+    public const string RowKind = "line", StoryKind = "story", LinkKind = "link", StartKind = "start", Role = "assistant";
     static readonly string[] Steps = [DeskWords.StartAccount, DeskWords.StartRepository, DeskWords.StartSetup, DeskWords.StartRoles, DeskWords.StartAsk],
         Whens = [DeskWords.StartAccountWhen, DeskWords.StartRepositoryWhen, DeskWords.StartSetupWhen, DeskWords.StartRolesWhen, DeskWords.StartAskWhen];
 
@@ -68,12 +80,13 @@ public sealed class Desk : IRowSource, IDisposable
     readonly DeskOptions o;
     readonly RowFeed feed;
     readonly object gate;   // the feed's, so a build reads the story as a press leaves it
-    readonly List<Row> story = [];
+    readonly List<Row> story = [], links = [];
+    int? handoutAt;   // where this turn's handout stands in the story, once a session was opened in it
     readonly CancellationTokenSource life = new();
     readonly DateTimeOffset begun;
     Seat? seat;
     Actor? speaker;   // the conversation's actor, minted when it begins and again after a restart
-    DeskSession? kept;   // her session as `session.json` holds it, read at her first turn
+    DeskSession kept = null!;   // her session as `session.json` holds it: read as the desk begins, a new one kept at once, so her row has its id before a word is said
     readonly FileStore store;
     string? conversation, tier;   // the tier the turn running now ran, once the agent reports it
     bool turning;
@@ -84,6 +97,7 @@ public sealed class Desk : IRowSource, IDisposable
     {
         (this.accounts, this.agents, this.clock, o) = (accounts, agents, clock, options);
         store = new FileStore(o.State ?? o.Folder);
+        if ((kept = store.Read<DeskSession>("session")!) is null) Keep(new DeskSession("s-" + Guid.NewGuid().ToString("N")[..8], null, null, null));
         begun = clock.Now;
         feed = new(begun.ToUnixTimeMilliseconds(), Rows);
         gate = feed.Gate;
@@ -91,6 +105,9 @@ public sealed class Desk : IRowSource, IDisposable
     }
 
     public string Kind => RowKind;
+
+    /// <summary>The id of her line, which her form is pressed on and her session opens from (`session/<id>`).</summary>
+    public string Line => $"line/{kept.Id}";
 
     public void Dispose() => life.Cancel();
 
@@ -120,17 +137,16 @@ public sealed class Desk : IRowSource, IDisposable
         if (turning) return Refuse(DeskWords.RefusedBusy);
         var who = Choose();   // the row is read at each turn: a change to it applies from this one
         if (who is null) return Refuse(DeskWords.RefusedNone);   // the first account is added in Settings, Accounts: no agent can act for it
-        kept ??= Loaded();
         if (kept.Agent != who.Agent || kept.Account != who.Account) { (conversation, speaker) = (null, null); Keep(kept with { Agent = who.Agent, Account = who.Account, Conversation = null }); }   // another agent or account starts a conversation of its own, in the same session
         else conversation ??= kept.Conversation;
         var actor = speaker ??= o.Actors.Mint(ActorKind.Agent, by, new ActorScope(Role: Role, Session: kept.Id, Agent: who.Agent));
-        (turning, tier, turnStart) = (true, null, story.Count);   // a new turn's rows carry no tier until this turn's is reported
+        (turning, tier, turnStart, handoutAt) = (true, null, story.Count, null);   // a new turn's rows carry no tier until this turn's is reported
         story.Add(Said(Shape.SaidTo, Text.Written(words), null, "told"));
         var place = PlaceOf(press.Payload);
         Func<bool, string> prompt = fresh => (fresh ? Brief() + "\n\n" : "") + Prompt(place, words);
         feed.Refresh();
-        _ = Task.Run(() => TurnAsync(who, actor, prompt, new DeskTurn(words, by, who.Agent)));
-        return Now(Composer);
+        _ = Task.Run(() => TurnAsync(who, actor, prompt, new DeskTurn(words, by, who.Agent) { Handed = Handed }));
+        return Now(Line) with { Made = $"session/{kept.Id}" };
     }
 
     /// <summary>The place Views stamped on the words, as their payload carries it: one short line of printable characters (no control, line or paragraph separator, format or
@@ -143,13 +159,6 @@ public sealed class Desk : IRowSource, IDisposable
 
     /// <summary>The turn's prompt: the place root is looking at, quoted, where there is one, then their words, so "this repository" needs no name.</summary>
     static string Prompt(string? place, string words) => place is null ? words : $"(Root's window is showing the place \"{place}\".)\n{words}";
-
-    /// <summary>Her kept session, or a new one where none is kept.</summary>
-    DeskSession Loaded()
-    {
-        var read = store.Read<DeskSession>("session");
-        return read ?? new DeskSession("s-" + Guid.NewGuid().ToString("N")[..8], null, null, null);
-    }
 
     void Keep(DeskSession now) => store.Write("session", kept = now);
 
@@ -176,7 +185,7 @@ public sealed class Desk : IRowSource, IDisposable
                     lock (gate)   // kept inside the try that cancels the run, so a failed write leaks nothing
                     {
                         (seat, conversation) = (who, run.Conversation.Length > 0 ? run.Conversation : resuming);
-                        if (conversation != kept!.Conversation) Keep(kept with { Conversation = conversation });
+                        if (conversation != kept.Conversation) Keep(kept with { Conversation = conversation });
                     }
                     await foreach (var fact in run.Facts.WithCancellation(life.Token))
                     {
@@ -233,7 +242,7 @@ public sealed class Desk : IRowSource, IDisposable
     }
 
     /// <summary>The kept conversation is dropped, the session kept.</summary>
-    void Forget() { lock (gate) { conversation = null; Keep(kept! with { Conversation = null }); } }
+    void Forget() { lock (gate) { conversation = null; Keep(kept with { Conversation = null }); } }
 
     async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor actor, Seat who, CancellationToken ct, CancellationToken over)
     {
@@ -267,9 +276,31 @@ public sealed class Desk : IRowSource, IDisposable
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }
 
+    /// <summary>A session her turn opened: a link row of its own, and the turn's one handout entry in her story lists it (the entry is made at the first, and takes each next). Views makes the link live (it reads the session's line).</summary>
+    void Handed(Handout opened)
+    {
+        lock (gate)
+        {
+            var now = clock.Now;
+            var link = $"{LinkKind}/{opened.Session}";
+            links.RemoveAll(l => l.Id == link);
+            links.Add(new Row(link, LinkKind, 0, new Text(new Words(DeskWords.Link, new Dictionary<string, string> { ["repository"] = opened.Repository }, new Dictionary<string, Words> { ["role"] = Wording.Role(opened.Role) }), null), Text.Written(opened.Title),
+                RowState.Idle, null, now, null, [], new Evidence("said", now, null), [], Shape.Line, opened.Session, Class: "linked"));
+            if (handoutAt is { } at) { if (!story[at].Children.Contains(link)) story[at] = story[at] with { Children = [.. story[at].Children, link] }; }
+            else
+            {
+                handoutAt = story.Count;
+                story.Add(new Row(StoryId(), StoryKind, 0, Text.Of(DeskWords.Handout), null, RowState.Idle, null, now, null, [], new Evidence("said", now, null), [link], Shape.Entry, kept.Id, Class: "handout fold-open"));
+            }
+            feed.Refresh();
+        }
+    }
+
+    string StoryId() => $"{StoryKind}/{kept.Id}/{story.Count + 1:D4}";
+
     Row Said(Shape shape, Text words, Seat? who, string @class) =>
-        new($"desk/{story.Count + 1:D4}", RowKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, agent: who.Agent) }), null),
-            RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, Class: @class);
+        new(StoryId(), StoryKind, 0, words, who is null ? null : new Text(new Words(tier is null ? DeskWords.WhoUntold : DeskWords.Who, null, new Dictionary<string, Words> { ["by"] = Actors.Worded(ActorKind.Agent, Role, agent: who.Agent) }), null),
+            RowState.Idle, null, clock.Now, null, [], new Evidence("said", clock.Now, shape == Shape.SaidAgent ? tier : null), [], shape, kept.Id, Class: @class);
 
     /// <summary>The steps in order, as of this reading: each done, the first not done the next (it needs root), the rest to come; each opens the screen that does it, and one not done is drawn with a door to it (class `door`).</summary>
     IEnumerable<Row> Started()
@@ -284,12 +315,23 @@ public sealed class Desk : IRowSource, IDisposable
             done[i] ? RowState.Done : i == next ? RowState.NeedsYou : RowState.Todo, null, null, null, [], new Evidence("read", now, null), [], Shape.Line, Opens: opens[i], Class: done[i] ? null : "door"));
     }
 
-    /// <summary>The desk's rows, the feed's build under its lock: the composer, the story and the steps as last read. The story only grows.</summary>
+    /// <summary>Her line, the feed's build under its lock: the row of her session (its title, who is cast, whether she answers, the form that takes root's words), her story, the sessions she opened and the steps as last read.
+    /// The story only grows.</summary>
     List<Row> Rows()
     {
-        var composer = new Row(Composer, "composer", 0, Text.Of(DeskWords.Composer), turning ? Text.Of(DeskWords.Answering) : null, turning ? RowState.Working : RowState.Idle,
-            null, null, null, [], new Evidence("measured", begun, null), [], Shape.Form, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3));
-        return [composer, .. story, .. (started ??= [.. Started()])];
+        var line = new Row(Line, RowKind, 0, Text.Of(DeskWords.Title), Cast(), turning ? RowState.Working : RowState.Idle, turning ? Text.Of(DeskWords.Answering) : null, begun, null, [],
+            new Evidence("measured", begun, null), [], Shape.Line, kept.Id, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3), Class: "main");
+        return [line, .. story, .. links, .. (started ??= [.. Started()])];
+    }
+
+    /// <summary>Who is cast as she is (the agent and, where her row names one, its account), as her bar says it; none while nobody can answer.</summary>
+    Text? Cast()
+    {
+        if (Choose() is not { } who) return null;
+        var agent = new Dictionary<string, Words> { ["agent"] = Providers.Name(new AgentId(who.Agent)) };
+        return accounts.List().FirstOrDefault(a => a.Id.Value == who.Account)?.Tag is { } tag
+            ? new Text(new Words(DeskWords.Cast, new Dictionary<string, string> { ["account"] = tag }, agent), null)
+            : new Text(new Words(DeskWords.CastAny, null, agent), null);
     }
 
     Answer Now(string id) => new(feed.Find(id) ?? throw new KeyNotFoundException(id), null);

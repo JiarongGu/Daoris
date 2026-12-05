@@ -58,8 +58,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   reading column, and the composer docked under it where the place has a composer row.
 - **Composer**: one box, rounded, its edge turning accent on focus; a row under the words with the picks as chips (the
   repository, or who it goes to) and the send press. Enter sends, Shift+Enter breaks a line (IME composition never sends).
-- **Rail** (400px, right; the reference is the session rail of Claude Code's desktop app): the right region of every place (`19-rail.md`). Beside a session or an ask it has two tabs, its
-  cards and the Daoris assistant; every other place's rail is the assistant alone. The cards are section rows under `region/rail`, each with a header carrying its figure, opening in place. Because
+- **Rail** (400px, right; the reference is the session rail of Claude Code's desktop app): the right region of a session or an ask that has cards (`19-rail.md`); Home, Settings and the assistant's own session have none. The cards are section rows under `region/rail`, each with a header carrying its figure, opening in place. Because
   Daoris runs a mix of agents, the rail shows what passes through Daoris's own interfaces, not one agent's view:
   | Card | Holds | Rows from |
   |---|---|---|
@@ -73,8 +72,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   | **Usage** | this line's tokens per part, input / cached / output, the sum of its turns' prompt results (neither adapter gives a session total), opened by model (`_meta.quota.model_usage`); the windows with resets of each account the line ran on, each under its account's line, Claude's live from its `usage_update` rate limit, Codex's from the usage probe after a turn. Rejected: cost (Claude's `usage_update.cost` is a running total at API prices, not what a plan pays, and Codex gives none: shown as an estimate it invites a wrong reading) | Agents, Lines |
 
   It absorbs the earlier session panel (Passage, Running, Made) and the inspector: a press on a finding, a file, a
-  requirement or a call opens its detail over the cards with a back press. The tab is one kept choice per window (a navigation never resets it, so a conversation in progress is not hidden;
-  a place without cards shows the assistant whatever it is); the ring and the bar's chip switch to the cards, Ctrl+Alt+I and the palette's *Ask* line to the assistant. Shown or hidden is
+  requirement or a call opens its detail over the cards with a back press. The ring and the bar's chip open the cards. Shown or hidden is
   the one kept state, by the strip's rail toggle or Ctrl+Alt+B (on by default only where it fits beside the pane and the side panel, from 92.75rem; the owner's own press stands at any width it fits, so hiding the side panel never brings the rail in by itself). **Width**: the rail stands beside the pane only where the pane keeps its reading column (46rem, `--size-column`):
   from 89.75rem with the side panel (side 18.75 + column 46 + rail 25) and from 71rem with it hidden. Narrower it is a sheet over the pane, from the strip's toggle or, in the bar,
   one chip from the same rows (*3 of 5 · +120 -30 · 2 agents running*); the sheet is modal (a scrim and a focus trap, Esc and the scrim put it away). A ring under the composer shows the
@@ -83,8 +81,8 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 - **Status bar** (24px): rows of kind `status` from the core, drawn as items: host state, moving, accounts in a sentence, the
   language, the version (what waits on root is the strip's). An item with an act is a press; the page computes none of the numbers.
 - **Palette** (Ctrl+K, also the sidebar's field): a box over a scrim, 640px. The core answers `OPEN { place: "palette", query }`
-  with rows of kind `command` (places, sessions, the acts a row offers that one press takes, settings, and *Ask the Daoris assistant: "…"* last, once words are typed and the assistant has a composer); arrows
-  move, Enter opens the row's place or presses its first act (the *Ask* line sends the words with the place in view and opens the rail on the assistant). Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
+  with rows of kind `command` (places, sessions, the acts a row offers that one press takes, settings, and *Ask the Daoris assistant: "…"* last, once words are typed and she has a session); arrows
+  move, Enter opens the row's place or presses its first act (the *Ask* line says the words in her session with the place in view and opens it). Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
   and matches nothing. The sidebar's field opens it filtered to the side's own conversations.
 - **Narrow**: under 64rem the sidebar is a drawer over the pane (the strip's sidebar toggle, Esc closes) and the parts leave the
   bar; under 45rem the status bar goes, the rail's
@@ -119,8 +117,7 @@ Every place is a root row whose children are **region rows** (`…/side`, `…/m
 harness's own ask, set by its row's mode and answered by the rules a builder's asks have; the page draws the conversation as a session and adds no component. Settings' own forms (Repositories, Plugins) stay: they are the path
 that needs no model (the first account cannot be added by an assistant that needs an account), and the assistant's head
 always says which tier ran. *Get started* is the earlier window's guide: the ordered steps (an account signed in, a
-repository, set up, its builder cast, an ask) as rows with their states, each opening its screen; the empty assistant offers the steps
-not yet done as its starters (*Set up with the Daoris assistant* handing them to the conversation comes later). It orders screens that exist and sets nothing itself.
+repository, set up, its builder cast, an ask) as rows with their states, each opening its screen, Home standing those not yet done (*Set up with the Daoris assistant* handing them to the conversation comes later). It orders screens that exist and sets nothing itself.
 
 ## 3. Tokens
 
@@ -257,7 +254,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   with no name, the caption room the window paints, the caption press: a drag only past 4px so a double-click arrives, a top
   sliver, the system menu), `CommandCenter` (where you are, the shortcut printed, the glyph alone when narrow) and `LayoutToggles`
   (pressed is shown); `RightDock` and the session panel (Passage, Running, Made) as `rail`; the palette's box and keys; `GetStarted`'s ordered
-  steps; Ask Daoris's place in the dock, its starters and the palette's *Ask: "…"* line, as the Daoris assistant; `SettingsView` and
+  steps; Ask Daoris's place in the dock and the palette's *Ask: "…"* line, as the Daoris assistant's session; `SettingsView` and
   `DomainList`'s list-and-page layout, `AppearanceDomain`.
 - **The account flow, ported in what root sees; slice 5 built the steps and the card, and the rest has a place**: `AddAccount`'s three steps (signing back in? use its row; the
   tool's own sign-in; *Signed in as …, its name, Done*), `SignInSteps` (the phases *Starting*, *Waiting on your browser*,
@@ -302,7 +299,7 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   transcript and does both through its tools: the repository orchard-api is registered from the folder root named, and the Codex account's own sign-in starts and your browser
   opens (in its ask mode its harness first asks root once, or always). The sign-in's phases then run on the account's card in Settings, Accounts;
 - **Keys.** Ctrl+K palette; Ctrl+/ the shortcuts sheet; Ctrl+1…3 the places; Ctrl+B the sidebar and Ctrl+Alt+B the rail (the
-  strip's toggles); Ctrl+Alt+I the rail on the assistant, her composer in focus; Alt+Left and Alt+Right back and forward; Esc closes what floats (Ctrl+N new ask comes with the slice that needs it); Tab order follows
+  strip's toggles); Alt+Left and Alt+Right back and forward; Esc closes what floats (Ctrl+N new ask comes with the slice that needs it); Tab order follows
   reading order; every press has a focus ring.
 
 ## 7. Slices
@@ -328,7 +325,7 @@ Each is small, visible in the window, tests first where it has a behaviour, and 
 | 14 | **Requests, talk, plugin rows** (built but for a panel card (the bus's slice 4 draws a round as one call, its requests under it) and the waits on a route or on a line's supervisor, which do not name their request yet; `13-window.md`). Every wait on a question names its request (who answers, until when, who is next); the rail's **Calls** card; agents' asks and panels as story rows; a plugin's rows. | Who answers what, and Daoris's own calls, in view | +350 |
 | 15 | **What each agent holds** (built; measured 2026-12-02, `02-agents-harvest.md`). The rail's Context, MCP and Usage cards and the ring under the composer; the Agents card's *in a tool* while a `tool_call` of the part is open, and its actor's line (`Actors.Describe`); the account card's plan and windows with resets, from the usage probe (never `auth/status_update`, which carries the email and organisation), and *Read again*. Not built: cost and the `/context` and `/mcp` markdown (rejected, rail table); plugin servers in Context and MCP, which wait for plugins to serve tools. | Context share, servers and tokens per agent part | +200 |
 | 16 | **Title strip.** The desktop on Shenora's frameless chrome with the window's own caption buttons; `title-strip` with the mark, back and forward, the command centre, the waits, the toggles and the caption room; the strip's rows in `place/shell`. | The window's own title bar: drag, double-click, Snap Layouts, light and dark | +380 |
-| 17 | **The rail on every place** (`19-rail.md`). The rail and its strip toggle on every place; a session's and an ask's rail has two tabs, cards and the Daoris assistant, every other place's the assistant alone; the tab one kept choice; the rail beside the pane only where the reading column fits, else the modal sheet; her send carries the place; Ctrl+Alt+I and the palette's *Ask*; the `#desk` place gone; Settings casts a role at the machine. | The assistant one key away from anywhere | +30 |
+| 17 | **The rail on every place** (`19-rail.md`; the assistant tab and its key went with slice 6 of the window redesign: she is the session the owner opens, `17-assistant.md`). The rail beside the pane only where the reading column fits, else the modal sheet; her send carries the place; the palette's *Ask*; the `#desk` place gone; Settings casts a role at the machine. | The assistant one open session away | +30 |
 
 Total about +4,430 for slices 5 to 15, near 6,080 with the page at slice 4; the rest of 8,000 stays in reserve. A slice that
 would pass its budget redraws its note. Order toward M2: 5, then 12, with 11 beside 5 and 6 beside both (three open at most);
