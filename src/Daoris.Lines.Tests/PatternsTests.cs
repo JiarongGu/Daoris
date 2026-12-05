@@ -42,6 +42,9 @@ public class PatternsTests
     [InlineData("PowerShell", "Get-ChildItem -Path src", "Get-ChildItem|-Path|src")]
     [InlineData("PowerShell", "Write-Output 'it''s' && dir C:\\src", "Write-Output|it's ; dir|C:\\src")]
     [InlineData("exec_command", "[\"bash\",\"-c\",\"npm test && npm run lint\"]", "npm|test ; npm|run|lint")]   // a shell tool's own argv: exactly a shell and its script
+    [InlineData("exec_command", "[\"bash\",\"-lc\",\"npm test && rm -rf /\"]", "npm|test ; rm|-rf|/")]   // a login shell reads its script as -c does
+    [InlineData("exec_command", "[\"zsh\",\"-c\",\"npm test && rm -rf /\"]", "npm|test ; rm|-rf|/")]
+    [InlineData("exec_command", "[\"zsh\",\"-lc\",\"ls\"]", "ls")]
     [InlineData("exec_command", "[\"powershell.exe\",\"-NoProfile\",\"-Command\",\"Get-ChildItem src\"]", "Get-ChildItem|src")]
     [InlineData("Grep", "src", "Grep|src")]   // a file tool and its place
     [InlineData("WebFetch", "https://example.invalid/x", "WebFetch|https://example.invalid/x")]   // any other tool and its arguments
