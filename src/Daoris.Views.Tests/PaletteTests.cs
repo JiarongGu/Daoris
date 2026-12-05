@@ -34,6 +34,19 @@ public class PaletteTests
     }
 
     [Fact]
+    public void A_session_that_waits_lists_its_one_press_acts_once_on_its_line_and_an_act_that_is_a_link_is_never_one()
+    {
+        var finish = new Act("finish", new Words("work.act.finish"), false);
+        var role = new Act("to-role", new Words("work.act.to-role"), false, Opens: "settings/risk");
+        var rows = new[] { Line("a", "Orchard build", RowState.Working, 1), Line("c", "Quiet wait", RowState.NeedsYou, 2) with { Acts = [finish] }, Question("question/1", "a", Yes, role) };
+
+        var ids = Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words)).ToList();
+
+        Assert.Equal(["command/act/line/c/finish"], ids.Where(id => id.EndsWith("/finish", StringComparison.Ordinal)));
+        Assert.DoesNotContain(ids, id => id.EndsWith("/to-role", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_time_in_words_is_said_in_local_time_as_the_readers_language_writes_the_day_and_the_clock_so_a_search_matches_what_the_page_shows()
     {
         var at = new DateTimeOffset(2026, 12, 2, 3, 40, 37, TimeSpan.Zero);

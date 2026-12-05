@@ -337,10 +337,11 @@ public class ViewsTests
         var reply = await page.PressAsync("composer/ask", "ask", new { repo = "repository/r", words = "Add b.txt\nstub:build b.txt feature" });
 
         Assert.True(reply["refusal"] is null, reply.ToJsonString());
-        var made = (string?)reply["made"];   // the act names what it made, the thread the words began, which the window brings into view
-        Assert.StartsWith("thread/", made);
-        var thread = Row(await page.OpenShowingAsync("home", "the thread that opens its session", r => (string?)r["id"] == made && r["opens"] is not null), made!)!;   // its line arrives a moment after it
-        var place = (string)thread["opens"]!;   // a thread of one session: its title opens that session, whose line is not drawn in it again
+        var made = (string?)reply["made"];   // the act names what it made, the session the words opened, whose row the side list holds and the window brings into view
+        Assert.StartsWith("line/", made);
+        var shown = await page.OpenShowingAsync("home", "the session's row in the side list", r => (string?)r["id"] == made && r["opens"] is not null);   // its line arrives a moment after it
+        Assert.NotNull(Row(shown, r => ((string?)r["id"])!.StartsWith("side/") && r["children"]!.AsArray().Any(c => (string?)c == made)));
+        var place = (string)Row(shown, made!)!["opens"]!;
         var line = "line/" + place["session/".Length..];
         from = page.Changes.Count;
         var panel = await page.OpenAsync(place);
@@ -461,8 +462,7 @@ public class ViewsTests
 
         var told = await DeskHeard(page, await DeskSay(page, $"Look at both\n{Open("r1", "First")}\n{Open("r2", "Second")}"));   // the starting rules: allowed at once, nobody asked
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(told, "asked part s-").Count);
-        var thread = Row(await page.OpenShowingAsync("home", "a thread of two sessions", r => Is(r, "thread") && r["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")) == 2), r => Is(r, "thread"))!;
-        Assert.Equal(2, thread["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")));   // one said of root's words, two sessions under it, as one thread
+        await page.OpenShowingAsync("home", "the two sessions in the side list", r => ((string?)r["id"])!.StartsWith("side/") && r["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")) == 2);
         var read = await DeskCall(page, "read_sessions", new { });
         Assert.All(new[] { "First", "Second" }, title => Assert.Contains(title, read));
 

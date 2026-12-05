@@ -77,7 +77,7 @@ public class WordsTests
     {
         var entries = Entries().ToList();
         // A session is a session; root is you; a role is filled by one who takes it; a request goes to your rules; the agents are named once.
-        var retiredEn = new Regex(@"b(this|the|its|that|whose) lineb|bline(@|['’]s)|b(root|holder|holders|cast|casting|harness|judge|reader|host|owner)b|bparts?b|delivery unit|nobody is cast|claude-code|codex-acp", RegexOptions.IgnoreCase);
+        var retiredEn = new Regex(@"\b(this|the|its|that|whose) line\b|\bline(@|['’]s)|\b(root|holder|holders|cast|casting|harness|judge|reader|host|owner)\b|\bparts?\b|delivery unit|nobody is cast|claude-code|codex-acp", RegexOptions.IgnoreCase);
         var retiredZh = new Regex("这条线|该线|本线|持有者|担当者|人选|所有者|主人|交付单元|主机|裁决者|运行模式|指派|一段|下一段|角色分配");
         // An argument's name is not a word of the sentence ("{line}", "{holder}").
         var found = entries.SelectMany(e => new[] { (e.Key, Word: retiredEn.Match(Regex.Replace(e.En, @"\{\w+\}", " ")).Value), (e.Key, Word: retiredZh.Match(Regex.Replace(e.Zh, @"\{\w+\}", " ")).Value) }).Where(x => x.Word.Length > 0).Select(x => $"{x.Key}: {x.Word}").Distinct().ToList();
