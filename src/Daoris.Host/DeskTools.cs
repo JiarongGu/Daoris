@@ -214,7 +214,7 @@ static class DeskTools
                     e.End!.Kind, e.End.Line, e.End.Tip, e.End.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : e.End.Cause, e.End.Closing is { } closing ? Scrubbed(closing) : null))],
             });
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
-        units.Lines.Ended += () => _ = Task.Run(front.Refresh);   // a session of hers ended: it is noted in her story and her turn starts
+        units.Work.Exited += () => _ = Task.Run(front.Refresh);   // the ledger wrote a session's exit: it is noted in her story and her turn starts
         _ = Task.Run(front.Refresh);   // an ending or a note that waited before this start is read now
         return front;
     }

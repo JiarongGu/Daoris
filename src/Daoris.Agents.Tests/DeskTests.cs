@@ -391,6 +391,7 @@ public sealed class DeskTests : IDisposable
         await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
         Assert.True(SpinWait.SpinUntil(() => turns.Count == 1, Harness.Guard));
         desk.Dispose();
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);   // its turn ended with the host: what it kept is written
 
         using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Ended = _ => ended });
         other.Refresh();

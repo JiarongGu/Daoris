@@ -264,7 +264,10 @@ public sealed class Work : IWork, IDisposable
     {
         await Changed(() => ledger.ExitAsync(session, landed, reason, by.Id, ct));   // the same exit again is no change: a kill before the request ended is mended by its retry
         Replied(session);   // a part's asker is told how it ended; its grants ended with it, the gate reading no rule of a closed session
+        Exited?.Invoke();
     }
+
+    public event Action? Exited;
 
     /// <summary>A question, put by a caller that decided it was this one's to ask (an act's judge, a permission's ruler): this decides nothing.</summary>
     public Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct) => Moved(() => questions.AskAsync(question, asker, ct));

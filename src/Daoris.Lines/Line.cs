@@ -971,7 +971,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             Append(new Closed(landing.Tip));
         }
         finally { gate.Release(); }
-        lines.Over();   // the exit and the close are both written: its end reads whole
         await FinishedAsync();
     }
 
@@ -1033,7 +1032,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, Options.Actors.Get(state.StoppedBy ?? "") ?? lines.Self, ct);
             await WithdrawUnwantedAsync();
             Append(new Released());
-            lines.Over();
         }
         await FinishedAsync();
     }

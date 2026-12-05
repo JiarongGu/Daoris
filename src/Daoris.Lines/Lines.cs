@@ -167,7 +167,7 @@ public sealed class Lines : IDisposable
         for (var tries = 1; last is not null && tries <= 4; tries++)   // the decline is written on the same schedule, each failure logged
         {
             var at = Clock.Now;
-            try { await Options.Work.ExitAsync(part, null, $"its line did not start: {last.Message}", Self, CancellationToken.None); Over(); return; }
+            try { await Options.Work.ExitAsync(part, null, $"its line did not start: {last.Message}", Self, CancellationToken.None); return; }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 Options.Log($"session {part.Value} could not be given up (try {tries}): {e.Message}");
@@ -218,11 +218,6 @@ public sealed class Lines : IDisposable
         return found.StopAsync($"{by.Called} stopped this line.", ct, by,
             new Words(LinesWords.StoppedBy, null, new Dictionary<string, Words> { ["by"] = Options.Actors.Describe(by.Id) }));
     }
-
-    /// <summary>Raised once a session's end is settled (landed and closed, stopped and released, or given up where its line never started): whoever asked for it reads <see cref="EndOf"/>.</summary>
-    public event Action? Ended;
-
-    internal void Over() => Ended?.Invoke();
 
     /// <summary>How a session ended, once the ledger holds its exit, and null before: landed (its line and tip), finished with nothing to land, stopped by root, refused at its landing (Delivery stopped it),
     /// given up (another actor stopped it, with a reason) or failed (its line never started), with the cause and the builder's last words.</summary>

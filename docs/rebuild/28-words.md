@@ -112,8 +112,8 @@ written around the question as today. Her tool.
   turn resumes the kept conversation (`Desk.cs`). Another agent cast in her seat starts a conversation of its
   own in the same session, as a hand-over does. So separation holds across restarts: nothing her session
   made is answered from it. Two readers see her as a session's agent from then on (`InSession`): `Work.Talk`
-  (`Work.cs`) and the actor's wording (`Actors.cs`); both are checked in (b). Her story rows stay in memory
-  and are not redrawn after a restart; slice 11 has that.
+  (`Work.cs`) and the actor's wording (`Actors.cs`); both are checked in (b). Her story rows are kept in her
+  state folder (`story.json`, `17-assistant.md`) and drawn again after a restart.
 - **Her `From`** is that session id. `From` is an id, not a key into the ledger:
   the cycle walk finds no row and stops (`Ledger.cs`), and `PartsOf` compares the string (`Work.cs`). One
   reader does treat it as a row: `Ledger.OpenAsync` takes the said from the asker's session (`Ledger.cs`,
