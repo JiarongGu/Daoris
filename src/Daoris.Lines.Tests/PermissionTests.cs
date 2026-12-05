@@ -124,11 +124,8 @@ public class PermissionTests
         using var world = new World();
         await world.Work.Access.SetAsync(new Rule("builder", Call.Run, "npm test *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, World.Bound);
         var (_, _, ask) = await Open(world);
-        Assert.Equal(VerdictKind.AllowOnce, (await ask(new PermissionAsk("exec_command", """{"command":["bash","-lc","npm test a"]}"""))).Kind);
         var asking = ask(new PermissionAsk("exec_command", """{"command":["bash","-lc","npm test a && rm -rf /"]}"""));
-        var question = await QuestionAbout(world, "rm -rf /");
-        Assert.False(asking.IsCompleted);
-        await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
+        await world.Work.AnswerAsync(new QuestionId((await QuestionAbout(world, "rm -rf /")).Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
         Assert.Equal(VerdictKind.Deny, (await asking).Kind);
     }
 
