@@ -105,7 +105,7 @@ public class RecordsTests
 
         Assert.Equal(("fold quiet", "work.audit.always"), (ask!.Class, ask.WaitsOn!.Words!.Key));   // not "once": the answer made a rule
         var see = seen[ask.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal))];
-        Assert.Equal(("work.audit.rule", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule this answer made
+        Assert.Equal(("rule.see", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule this answer made
     }
 
     static Rule Closes(string place) => new("assistant", Acts.Close, null, place, null, Effect.Deny, null, default, "");
@@ -150,6 +150,35 @@ public class RecordsTests
         Assert.Contains("the second line", rows[$"{ask.Id}/what"].Title.Authored);
         Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, "no", null, card.Version, work.Actors.Root), Ct)).Refusal);
         await asked.WaitAsync(Guard);
+    }
+
+    [Fact]
+    public async Task An_audit_built_over_three_asks_gives_each_line_the_answer_of_its_own_question_and_says_read_at_the_build()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        using var work = s.Work(clock);
+        var by = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Session: "s-desk0001"));
+        var questions = work.Rows.Single(r => r.Kind == "question");
+        foreach (var repo in new[] { "a", "b", "c" })
+        {
+            var asked = work.ActAsync(Closing(repo), by, Ct);
+            var card = await Waiting(questions);
+            Assert.Null((await questions.PressAsync(new Press(card.Id, "no", null, card.Version, work.Actors.Root), Ct)).Refusal);
+            await asked.WaitAsync(Guard);
+        }
+        clock.Now = clock.Now.AddHours(3);   // the audit is built a while after the process began
+
+        await work.Access.SetAsync(Closes("machine/z"), work.Actors.Root, Ct);   // a write builds it again
+        using var deadline = new CancellationTokenSource(Guard);
+        var rows = new Dictionary<string, Row>();
+        await foreach (var change in work.Rows.Single(r => r.Kind == "decided").Watch(deadline.Token))
+        {
+            if (change is Upserted u) rows[u.Row.Id] = u.Row;
+            if (rows.TryGetValue("audit/note", out var note) && note.Evidence.AsOf == clock.Now) break;
+        }
+
+        Assert.Equal(3, rows.Values.Count(r => r.Opens == "session/s-desk0001" && r.WaitsOn?.Words?.Key == "work.audit.no"));   // each ask is joined to its own question
     }
 
     [Fact]

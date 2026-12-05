@@ -191,7 +191,24 @@ public class PermissionTests
 
         var call = await World.RowWhere(world.Lines.Rows, r => r is { Kind: "call", Class: "permission" } && r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));
         var see = await World.RowWhere(world.Lines.Rows, r => r.Id == call.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal)));
-        Assert.Equal(("lines.call.rule", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule the answer made
+        Assert.Equal(("rule.see", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule the answer made
+    }
+
+    [Fact]
+    public async Task See_the_rule_leaves_the_sessions_call_when_the_rule_it_made_is_removed()
+    {
+        using var world = new World();
+        var (_, _, ask) = await Open(world);
+        var always = ask(new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""));
+        var card = await QuestionAbout(world, "rm build/tmp.txt");
+        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-repository", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
+        Assert.Equal(VerdictKind.AllowOnce, (await always).Kind);
+        await World.RowWhere(world.Lines.Rows, r => r is { Kind: "call", Class: "permission" } && r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));
+        var made = Assert.Single(world.Work.Access.Standing().Rules, r => r.Pattern == "rm build/tmp.txt");
+
+        await world.Work.Access.RemoveAsync(made.Role, made.Act, made.Pattern, made.Place, made.Paths, world.Actors.Root, World.Bound);
+
+        await World.RowWhere(world.Lines.Rows, r => r is { Kind: "call", Class: "permission" } && !r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));   // a rule that no longer stands is linked to nowhere
     }
 
     [Fact]
