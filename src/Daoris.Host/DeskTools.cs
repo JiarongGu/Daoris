@@ -198,7 +198,8 @@ static class DeskTools
         ];
         var folder = home.Sub("desk");
         var front = new Desk(units.Accounts, units.Fleet, clock, new DeskOptions(folder, units.Actors, (by, turn) => [.. Served(by, turn), .. Reads(by)], Read, Cast,
-            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct)) { State = home.Sub("desk-state") });
+            (ask, by, who, ct) => RoleAsk.PermitAsync(units.Work, RoleAsk.Within, RoleAsk.At(home.Repositories()), folder, who.Agent, ask, by, ct))
+            { State = home.Sub("desk-state"), Opened = id => [.. units.Work.PartsOf(new SessionId(id)).Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title))] });
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         return front;
     }

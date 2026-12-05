@@ -20,22 +20,14 @@ import "./composer.css";
 /// One box that takes the owner's words, laid out as the row's form says: the field its words fill (with its label and how many lines it grows to), a row under it
 /// with the one of the row's children to pick (named by the payload key it fills) as chips, a folder press where the row takes a folder, and the form's act as the
 /// send press, and any other act the row offers beside it (the account form's second home) sent with the same words through the same press and the same note. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
-/// while a composition (an input method's) is open never sends. `keep` names a place in the page's memory where the unsent words stay while the composer is not drawn (none now: her words are said in her session's own composer). The first of the row's children is the pick until the owner picks another (the ask composer's first door is the assistant). A refusal is said under the box and the words stay; accepted, the box clears. A titled form
+/// while a composition (an input method's) is open never sends. The first of the row's children is the pick until the owner picks another (the ask composer's first door is the assistant). A refusal is said under the box and the words stay; accepted, the box clears. A titled form
 /// (`titled`, which its unit sets) draws the row's title over the field, where the title is the one name of what the field is for. A confidential form's field is masked, starts empty, and is
 /// emptied however the send ends, so what the owner gave never stays on the page; the browser's own eye shows it to the owner typing.
-/// What a composer asked to `keep` its words under has written and not sent, in the page's memory only (never in storage), so it survives the composer being drawn again.
-const kept = new Map<string, Record<string, string>>();
-
-export function Composer({ id, keep }: { id: string; keep?: string }) {
+export function Composer({ id }: { id: string }) {
   const row = useRow(id);
   const press = usePress();
   const folders = useFolderPicker();
-  const [values, setValuesNow] = useState<Record<string, string>>(() => (keep ? kept.get(keep) : undefined) ?? {});
-  const setValues = (next: Record<string, string> | ((was: Record<string, string>) => Record<string, string>)) => setValuesNow((was) => {
-    const now = typeof next === "function" ? next(was) : next;
-    if (keep) kept.set(keep, now);
-    return now;
-  });
+  const [values, setValues] = useState<Record<string, string>>({});
   const [refusal, setRefusalNow] = useState("");
   const [opens, setOpens] = useState("");   // the place a refusal names, where it names one: offered beside it
   const setRefusal = (text: string, place = "") => { setRefusalNow(text); setOpens(place); };

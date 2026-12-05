@@ -27,8 +27,7 @@ function Open({ side }: { side: boolean }) {
   const press = usePress();
   const active = Math.min(at, Math.max((rows?.length ?? 1) - 1, 0));
 
-  // Enter does what the row says: its first act is pressed, then the box closes and the place it names is shown (for the words put to the Daoris assistant, the rail opens on
-  // her); a row that offers no act opens its place. A refusal is said here and the box stays open.
+  // Enter does what the row says: its first act is pressed, then the box closes and the place it names is shown (for the words put to the Daoris assistant, her session); a row that offers no act opens its place. A refusal is said here and the box stays open.
   const choose = async (row: Row) => {
     const act = row.acts[0];
     const reply = act ? await press(row.id, act.verb, row.version) : undefined;

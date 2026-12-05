@@ -68,7 +68,7 @@
   "agents.desk.start.roles": { "en": "Fill the roles", "zh": "分配角色" },
   "agents.desk.start.roles.when": { "en": "Done when each repository has a builder filled in this computer’s roles file; its set-up picks who drives.", "zh": "每个仓库都在本机的角色文件中有构建者时即完成；在它的配置页选择由谁驱动。" },
   "agents.desk.start.ask": { "en": "Say what you want done", "zh": "说出你要做的事" },
-  "agents.desk.start.ask.when": { "en": "Done once you have said what you want done at a repository on Home (words said to the assistant do not count).", "zh": "在首页的某个仓库说出过你要做的事后即完成（对助手说的话不计入）。" },
+  "agents.desk.start.ask.when": { "en": "Done once you have said what you want done on Home, to the assistant or at a repository.", "zh": "在首页说出过你要做的事后即完成：对助手说，或在某个仓库说，都算。" },
   "agents.account.title": { "en": "{tag}", "zh": "{tag}" },
   "agents.account.name": { "en": "Name", "zh": "名称" },
   "agents.account.act.rename": { "en": "Rename", "zh": "重命名" },

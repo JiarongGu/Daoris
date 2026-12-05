@@ -35,7 +35,8 @@ that role's rules, nothing passed down from her. The desk publishes it as rows t
   a session she opened stands once in the side, under hers. Her `line` is no board line, so the status bar's *working* counts the sessions only.
 - The ask composer on Home has the door pick, `choice/assistant` first, then the repositories. With the assistant, Views presses the say on her line (the place stamped); with a repository, the composer opens
   a builder's session there (D400). Either press answers with `Made`, `session/<id>`, which the window opens, the words standing first before any model answers. The palette's last row presses the same say and opens her session.
-- The lists of linked sessions are kept in the process (a desk started again lists none until she opens more); the sessions stay in the side as their own rows. A hand-back that starts her turn is slice 7.
+- Her link rows are read at each build from the sessions Work records as opened by her (`Work.PartsOf`, by her stable id), so they and her nesting in the side stand again after a restart; `Handed` only places the turn's handout entry in her story. Her story itself is in memory (slice 7 keeps it with the hand-backs). A hand-back that starts her turn is slice 7.
+- An ask that names no subject is about its asker's session where the actor has one (`Actor.InSession`), else its role: her asks stand in her dock, and so do a builder's or a helper's in its own session's.
 
 ## What its tools do
 
