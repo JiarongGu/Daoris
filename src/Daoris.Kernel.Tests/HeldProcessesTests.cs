@@ -210,6 +210,24 @@ public class HeldProcessesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_character_split_across_reads_then_a_full_read_decodes_whole_and_a_sequence_left_dangling_at_the_end_is_a_replacement_character()
+    {
+        // 3 of the 4 bytes of one character, then (after a pause) its last byte with a full 4096-byte read's worth: 2 + 4095 characters from 4096 bytes and the held three.
+        var p = Start(Node(@"process.stdout.write(Buffer.from([0xF0, 0x9F, 0x98]));
+            setTimeout(() => { process.stdout.write(Buffer.concat([Buffer.from([0x80]), Buffer.from('a'.repeat(4095))])); process.stdout.write('\nsecond\n'); process.stdout.write(Buffer.from([0xF0, 0x9F])); }, 300)"));
+        Assert.Equal(new[] { "\U0001F600" + new string('a', 4095), "second", "�" }, await All(p.Lines));
+    }
+
+    [Fact]
+    public async Task A_line_past_the_bound_is_cut_with_its_rest_up_to_the_next_newline_and_the_next_line_is_read_whole()
+    {
+        var p = Start(Node("process.stdout.write('x'.repeat(300) + '\\nok\\n')") with { MaxLine = 100 });
+        using var cts = new CancellationTokenSource(Guard);
+        await Assert.ThrowsAsync<InvalidDataException>(async () => { await foreach (var _ in p.Lines.WithCancellation(cts.Token)) { } });
+        Assert.Equal(new[] { "ok" }, await All(p.Lines));   // the read goes on after the line, not from the middle of it
+    }
+
+    [Fact]
     public async Task A_byte_order_mark_at_the_start_of_a_stream_is_not_part_of_its_first_line()
     {
         var p = Start(Node("process.stdout.write(Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from('first\\nsecond\\n')]))"));
@@ -221,7 +239,7 @@ public class HeldProcessesTests : IDisposable
     [Fact]
     public async Task A_line_is_read_the_moment_it_is_complete_when_it_fills_a_read_and_a_long_line_written_in_pauses_is_read_whole()
     {
-        // The first line is exactly the reader's byte buffer (1024 bytes) and the writer then waits on us, so a reader that waits for more before it hands a full buffer's lines over would never return it.
+        // The first line is exactly 1024 bytes, the byte buffer of the StreamReader the lines were once read through (the reader now reads 4096), and the writer then waits on us: a reader that waits for more before it hands a full read's lines over would never return it.
         var p = Start(Node(@"process.stdout.write('x'.repeat(1023) + '\n');
             process.stdin.once('data', () => { let at = 0; const long = 'y'.repeat(1300);
               const t = setInterval(() => { if (at < long.length) { process.stdout.write(long.slice(at, at + 256)); at += 256; } else { process.stdout.write('\nsecond\n'); clearInterval(t); } }, 30); });
