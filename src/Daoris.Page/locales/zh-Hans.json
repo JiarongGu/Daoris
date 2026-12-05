@@ -53,7 +53,7 @@
   "strip.back": "后退（Alt+Left）",
   "strip.forward": "前进（Alt+Right）",
   "rail.empty": "这里还没有内容",
-  "rail.loading": "正在读取这个会话…",
+  "rail.loading": "读取中…",
   "rail.close": "关闭",
   "announce.open": "打开",
   "announce.more": "另有 {n} 项新的",

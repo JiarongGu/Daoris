@@ -17,15 +17,15 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ Title strip: mark ‹ ›     [⌕ Search everything    Ctrl+K]    ◆ 2  ◧ ◨  – ▢ ✕ │
-├────┬───────────────┬──────────────────────────────────────────┬─────────────┤
-│ A  │ Sidebar       │ Bar: title · state · parts               │ Rail: tabs  │
-│ c  │ search/palette│──────────────────────────────────────────│ cards (env, │
-│ t  │               │ Reading column, 72ch / 720px, centred    │ agents,     │
-│ i  │ Needs you    │   transcript or the place's sections     │ progress,   │
-│ v  │ Running       │                                          │ changes,    │
-│ i  │ Finished …    │──────────────────────────────────────────│ calls, ...) │
-│ ty │               │ Composer, docked, same column            │             │
-├────┴───────────────┴──────────────────────────────────────────┴─────────────┤
+├───────────────┬──────────────────────────────────────────┬──────────────────┤
+│ Sidebar       │ Bar: title · state · parts               │ Panel: tabs      │
+│ new · home    │──────────────────────────────────────────│ one pane at once │
+│ Needs you     │ Reading column, 72ch / 720px, centred    │ changes, checks, │
+│ Running       │   transcript or the place's sections     │ agents, decisions│
+│ Finished …    │                                          │                  │
+│ Earlier       │──────────────────────────────────────────│                  │
+│ you           │ Composer, docked, same column            │                  │
+├───────────────┴──────────────────────────────────────────┴──────────────────┤
 │ Status bar: host · moving · accounts · language · version                   │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -39,7 +39,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   - **Centre**: the command centre, a bounded field-like press (VS Code's) that says *Search everything* and prints Ctrl+K; it opens the
     palette. **The title is the bar's alone** (a place's title, a session's own with its state): the strip says no title, so none is said twice.
   - **Right**: what waits on root (◆ and its words in amber, a ghost press that goes Home; *Nothing waits on you* quiet), the rail toggle
-    (Ctrl+Alt+B; every place has a rail; it stands on the right, the side it controls), then the room for the caption buttons. The window paints minimize, maximize and close
+    (Ctrl+Alt+B; a place has a panel unless it is Settings or a repository's set-up; it stands on the right, the side it controls), then the room for the caption buttons. The window paints minimize, maximize and close
     there itself: the page reserves three slots, reports their rectangles and colours them from its tokens, so the maximize button is
     the system's and offers Snap Layouts.
   - **It is the caption**: the strip's own space (never a control) drags the window once a press travels past 4px, a still click does

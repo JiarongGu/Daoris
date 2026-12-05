@@ -34,7 +34,7 @@ public sealed class DeskTests : IDisposable
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
         desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool, new Tool("tell_said", "Write a said.", [], (_, _) => { told.Add("said-1"); turn.Told("said-1"); return Task.FromResult("said"); }), new Tool("hand_out", "Hand out a session.", ["repository", "title"], (f, _) => { var one = new Handout("s-" + f["title"], f["repository"], "builder", f["title"]); opened.Add(one); turn.Handed(one); return Task.FromResult("handed"); })]; }, () => machine, () => cast,
-            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state"), Opened = _ => opened, Ended = _ => ended });
+            (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state"), Opened = _ => opened, Ended = (_, _) => ended });
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
 
@@ -364,7 +364,7 @@ public sealed class DeskTests : IDisposable
         desk.Dispose();
         await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);   // its turn ended with the host: what it kept is written
 
-        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Ended = _ => ended });
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Ended = (_, _) => ended });
         other.Refresh();
 
         Assert.True(SpinWait.SpinUntil(() => turns.Count == 2, Harness.Guard));   // the hand-back was not lost with the process
@@ -394,7 +394,7 @@ public sealed class DeskTests : IDisposable
     {
         List<Ending> now = [Landed("old stub:echo")];
         await h.SignedIn(TestAgents.Stub, "a");
-        using var fresh = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk-new"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-new-state"), Ended = _ => now });
+        using var fresh = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk-new"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-new-state"), Ended = (_, _) => now });
         using var watch = new CancellationTokenSource(Harness.Guard);
         await using var seen = fresh.Watch(watch.Token).GetAsyncEnumerator();
         fresh.Refresh();
@@ -479,7 +479,7 @@ public sealed class DeskTests : IDisposable
         await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
         desk.Dispose();
 
-        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Ended = _ => ended });
+        using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (_, turn) => { turns.Add(turn); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state"), Ended = (_, _) => ended });
         using var watch = new CancellationTokenSource(Harness.Guard);
         await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
         other.Refresh();

@@ -53,7 +53,7 @@
   "strip.back": "Back (Alt+Left)",
   "strip.forward": "Forward (Alt+Right)",
   "rail.empty": "Nothing here yet",
-  "rail.loading": "Reading this session…",
+  "rail.loading": "Reading…",
   "rail.close": "Close",
   "announce.open": "Open",
   "announce.more": "and {n} more new",

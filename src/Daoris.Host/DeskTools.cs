@@ -185,12 +185,11 @@ static class DeskTools
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
         string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
-        string Standing(SessionId part, bool open)
-        {
-            var (exited, landed, reason) = units.Work.ExitOf(part);
-            if (exited) return landed is not null ? $"landed as {landed}" : reason is null ? "finished with nothing to land" : "given up: " + Scrubbed(reason);
-            return open && units.Work.ReplyOf(part) is { } reply ? $"{reply.Outcome}: {Scrubbed(reply.Words)}" : "running";
-        }
+        // How a session of hers ended, as Lines reads it from Work's exit (its words scrubbed of machine paths): what her note, her next turn and read_sessions are made of; null while it runs.
+        Ending? EndingOf((SessionId Part, string Repo, string Title) p) => units.Lines.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
+            end.Kind, end.Line, end.Tip, end.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : end.Cause, end.Closing is { } closing ? Scrubbed(closing) : null);
+        string Standing((SessionId Part, string Repo, string Title) p, bool open) =>
+            EndingOf(p) is { } end ? HandBacks.Said(end) : open && units.Work.ReplyOf(p.Part) is { } reply ? $"{reply.Outcome}: {Scrubbed(reply.Words)}" : "running";
         Tool[] Reads(Actor by) =>
         [
             new("read_setup", $"Read how a repository is set up now, by its name: what its daoris.json declares (line, push, checks) and who holds each role there ({roles}) with its account, model and mode. Changes nothing.",
@@ -198,7 +197,7 @@ static class DeskTools
             new("read_sessions", "Read the sessions you opened: each with its repository and title, running or ended, and the reply of its request once it ended (what landed, or why it was given up). Changes nothing.", [], (_, _) => Answer(() =>
             {
                 var running = units.Work.Open().Select(o => o.Session).ToHashSet();
-                return string.Join('\n', units.Work.PartsOf(new SessionId(by.Session)).Select(p => $"{p.Part.Value} of {p.Repo}, {p.Title}: " + Standing(p.Part, running.Contains(p.Part))).DefaultIfEmpty("you opened no sessions"));
+                return string.Join('\n', units.Work.PartsOf(new SessionId(by.Session)).Select(p => $"{p.Part.Value} of {p.Repo}, {p.Title}: " + Standing(p, running.Contains(p.Part))).DefaultIfEmpty("you opened no sessions"));
             })),
             new("read_accounts", "Read each account: its kind and number, its agent and its state now. Changes nothing.", [],
                 (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Tag}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),
@@ -209,9 +208,7 @@ static class DeskTools
             {
                 State = home.Sub("desk-state"),
                 Opened = id => [.. units.Work.PartsOf(new SessionId(id)).Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title))],
-                // A session of hers that has ended, as Lines reads it from Work's exit: what her note and her next turn are made of (its words scrubbed of machine paths, as read_sessions' are).
-                Ended = id => [.. units.Work.PartsOf(new SessionId(id)).Select(p => (p, End: units.Lines.EndOf(p.Part))).Where(e => e.End is not null).Select(e => new Ending(new Handout(e.p.Part.Value, e.p.Repo, CastRoles.Builder, e.p.Title),
-                    e.End!.Kind, e.End.Line, e.End.Tip, e.End.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : e.End.Cause, e.End.Closing is { } closing ? Scrubbed(closing) : null))],
+                Ended = (id, wanted) => [.. units.Work.PartsOf(new SessionId(id)).Where(p => wanted(p.Part.Value)).Select(EndingOf).OfType<Ending>()],   // only those the desk asks about are read to the end
             });
         setup.Pressed += () => _ = Task.Run(front.Refresh);   // an Apply moves what Get started reads; never inside the set-up's press
         units.Work.Exited += () => _ = Task.Run(front.Refresh);   // the ledger wrote a session's exit: it is noted in her story and her turn starts

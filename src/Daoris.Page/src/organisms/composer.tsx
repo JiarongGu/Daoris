@@ -43,7 +43,7 @@ export function Composer({ id }: { id: string }) {
       const reply = await press(row.id, act.verb, row.version, takes ? { ...values, [form.field]: words, ...(form.pick !== undefined && picked !== undefined ? { [form.pick]: picked } : {}) } : undefined);
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "", reply.refusal?.args?.opens ?? "");
       if (!reply.refusal && takes) { setValues(afterSend(form, values)); toast("ok", ui("composer.sent", { act: say(act.label) })); }
-      if (!reply.refusal) revealMade(reply);   // what the send made (the session the words opened, its row in the side list) is opened, brought into view, marked and focused: the one rule for every act that makes a row
+      if (!reply.refusal) revealMade(reply);   // what the send made (the session the words opened) is opened by the window: the one rule for every act that makes a place
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
     finally { if (takes && form.confidential) set(form.field, ""); }
   };

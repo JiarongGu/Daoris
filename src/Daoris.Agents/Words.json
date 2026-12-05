@@ -56,6 +56,8 @@
   "agents.desk.cast": { "en": "{agent} · {account}", "zh": "{agent} · {account}" },
   "agents.desk.cast.any": { "en": "{agent}", "zh": "{agent}" },
   "agents.desk.act.say": { "en": "Send", "zh": "发送" },
+  "agents.desk.act.stop-turn": { "en": "Stop turn", "zh": "停止本轮" },
+  "agents.desk.act.stop-turn.tip": { "en": "Stop the turn that is running", "zh": "停止正在进行的这一轮" },
   "agents.desk.form.words": { "en": "Tell the Daoris assistant…", "zh": "告诉 Daoris 助手…" },
   "agents.desk.answering": { "en": "The Daoris assistant is answering", "zh": "Daoris 助手正在回答" },
   "agents.desk.who": { "en": "Said by {by}", "zh": "发言：{by}" },
