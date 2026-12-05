@@ -419,10 +419,10 @@ public sealed class Desk : IRowSource, IDisposable
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }
 
-    /// <summary>The link row of a session she opened: its role and repository, its title. Views makes it live (it reads the session's line).</summary>
-    Row Link(Handout opened) =>
+    /// <summary>The link row of a session she opened: its role and repository, its title, and its place in the record's order (`order`), which the side nests them in. Views makes it live (it reads the session's line).</summary>
+    Row Link(Handout opened, int order) =>
         new($"{LinkKind}/{opened.Session}", LinkKind, 0, new Text(new Words(DeskWords.Link, new Dictionary<string, string> { ["repository"] = opened.Repository }, new Dictionary<string, Words> { ["role"] = Wording.Role(opened.Role) }), null), Text.Written(opened.Title),
-            RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Line, opened.Session, Class: "linked");
+            RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Line, opened.Session, Class: "linked", Figures: new Dictionary<string, long> { ["order"] = order });
 
     /// <summary>A session her turn opened: the turn's one handout entry in her stream lists it (the entry is made at the first, and takes each next). The link rows are not made here: the record of what she opened is.</summary>
     void Handed(Handout opened)
@@ -463,7 +463,7 @@ public sealed class Desk : IRowSource, IDisposable
             new Evidence("measured", begun, null), [], Shape.Line, kept.Id, Form: new FormSpec(new Act("say", new Words(DeskWords.ActSay), false), "words", new Words(DeskWords.FormWords), 3), Class: "main");
         var opened = links ??= [.. o.Opened?.Invoke(kept.Id) ?? []];
         var order = opened.Select((h, i) => ($"{LinkKind}/{h.Session}", i)).ToDictionary(p => p.Item1, p => p.Item2);   // the record's order, which the side nests them in: a handout lists the same, however the turn's calls interleaved
-        return [line, .. story.Select(r => r.Children.Count > 1 && r.Children.All(order.ContainsKey) ? r with { Children = [.. r.Children.OrderBy(c => order[c])] } : r), .. opened.Select(Link), .. (started ??= [.. Started()])];
+        return [line, .. story.Select(r => r.Children.Count > 1 && r.Children.All(order.ContainsKey) ? r with { Children = [.. r.Children.OrderBy(c => order[c])] } : r), .. opened.Select((h, i) => Link(h, i)), .. (started ??= [.. Started()])];
     }
 
     /// <summary>Who is cast as she is (the agent and, where her row names one, its account), as her bar says it; none while nobody can answer.</summary>
