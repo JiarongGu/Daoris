@@ -204,7 +204,7 @@ sealed class LineSource(StreamReader reader, int max)
     readonly char[] chars = new char[4096];
     readonly StringBuilder line = new();
     int at, length;
-    bool afterReturn;
+    bool afterReturn, first = true;
 
     public async IAsyncEnumerable<string> Lines([EnumeratorCancellation] CancellationToken ct = default)
     {
@@ -231,6 +231,11 @@ sealed class LineSource(StreamReader reader, int max)
             var read = await stream.ReadAsync(bytes, ct);
             if (read == 0) break;
             (at, length) = (0, decoder.GetChars(bytes, 0, read, chars, 0));
+            if (first && length > 0)
+            {
+                first = false;
+                if (chars[0] == '﻿') at = 1;   // the mark some programs write first, as a StreamReader skips it
+            }
         }
         if (line.Length > 0)
         {
