@@ -60,11 +60,12 @@ public sealed class Lines : IDisposable
         if (asking) Changed();
     });
 
-    /// <summary>An account changed: each line that waits to be placed, or to be handed over, is looked at again (outside the writer's call).</summary>
+    /// <summary>An account changed: each line that waits to be placed, or to be handed over, or whose ask waits for the machine (it was judged on the accounts as they were, and holds a
+    /// place in the queue and a wait on its row until a look says otherwise), is looked at again (outside the writer's call).</summary>
     void AccountsChanged() => _ = Task.Run(() =>
     {
         foreach (var line in Open())
-            if (line.State is { Over: false } state && (state.Waits == Line.PlaceWait || state.HandingTo is not null)) Wake(line);
+            if (line.State is { Over: false } state && (state.Waits == Line.PlaceWait || state.HandingTo is not null || line.Asking)) Wake(line);
     });
 
     internal void Wake(Line line) => _ = line.LookAsync(Life.Token);
