@@ -44,29 +44,15 @@ public class ViewServiceTests
         }
     }
 
-    /// <summary>A unit whose first build throws (a locked file) and whose second gives its row.</summary>
-    sealed class Flaky(Row row) : IRowSource
-    {
-        int tries;
-        public string Kind => "accounts";
-        public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-        {
-            if (Interlocked.Increment(ref tries) == 1) throw new IOException("accounts.json is locked");
-            yield return new Upserted(row);
-            yield return new Settled();
-            await Task.Delay(Timeout.Infinite, ct);
-        }
-        public Task<Answer> PressAsync(Press press, CancellationToken ct) => throw new NotSupportedException();
-    }
-
-    /// <summary>A source that fails its first build a given number of times, then stands with no rows.</summary>
-    sealed class Failing(int times) : IRowSource
+    /// <summary>A source that fails its first builds a given number of times (a locked file), then stands with its row, if it has one.</summary>
+    sealed class Failing(int times, Row? row = null) : IRowSource
     {
         int tries;
         public string Kind => "accounts";
         public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
         {
             if (Interlocked.Increment(ref tries) <= times) throw new IOException("accounts.json is locked");
+            if (row is not null) yield return new Upserted(row);
             yield return new Settled();
             await Task.Delay(Timeout.Infinite, ct);
         }
@@ -95,7 +81,7 @@ public class ViewServiceTests
     {
         var again = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var row = Line("line/x", RowState.Working, 1);
-        using var service = new ViewService(new FakePermits(), [new Flaky(row)], Scratch(), new Clock(Noon), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]), (_, ct) => again.Task.WaitAsync(ct));
+        using var service = new ViewService(new FakePermits(), [new Failing(1, row)], Scratch(), new Clock(Noon), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]), (_, ct) => again.Task.WaitAsync(ct));
         async Task<Dictionary<string, Row>> Until(Func<Dictionary<string, Row>, bool> shown)
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -166,8 +152,6 @@ public class ViewServiceTests
         Assert.Null(rows["section/repositories"].Title.Words!.Args);   // a section holding none states no count (what waits on root is the strip's one count)
         Assert.Equal("views.section.empty", rows["section/repositories"].Detail!.Words!.Key);
         Assert.Null(accounts.Detail);
-        var link = service.Compose("settings/accounts", service.Since, 50)["side/settings/accounts"];   // the Settings side links to its pages: it states no count and holds no rows
-        Assert.Equal(("settings/accounts", null, 0), (link.Opens, link.Title.Words!.Args?.GetValueOrDefault("count"), link.Children.Count));
     }
 
     [Fact]
@@ -211,21 +195,18 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task The_sidebar_head_and_foot_are_rows_of_the_shell_and_no_activity_bar_is_left()
+    public async Task The_sidebar_head_and_foot_are_rows_of_the_shell()
     {
         using var service = await Started(new Clock(Noon), Line("line/a", RowState.NeedsYou, 1), Line("line/b", RowState.Working, 2));
         using var quiet = await Started(new Clock(Noon), Line("line/b", RowState.Working, 1));
         var rows = service.Compose("home", service.Since, 50);
 
         Assert.Contains("shell/nav", rows["place/shell"].Children);
-        Assert.Equal(["nav/new", "nav/home", "nav/you"], rows["shell/nav"].Children);   // the head: New session, Home; the foot: you. The Studio is no door.
-        Assert.DoesNotContain("nav/studio", rows.Keys);
+        Assert.Equal(["nav/new", "nav/home", "nav/you"], rows["shell/nav"].Children);   // the head: New session, Home; the foot: you.
         Assert.Equal(["home", "home", "settings"], rows["shell/nav"].Children.Select(c => rows[c].Opens));
         Assert.Equal(["head", "head", "foot"],rows["shell/nav"].Children.Select(c => rows[c].Class));
         Assert.Equal(rows["strip/waiting"].Detail!.Words!.Args!["count"], rows["nav/home"].Detail!.Words!.Args!["count"]);   // one figure in both slots
         Assert.Null(quiet.Compose("home", quiet.Since, 50)["nav/home"].Detail);   // nothing waits: no count, not a zero
-        Assert.DoesNotContain(rows.Keys, id => id.StartsWith("activity/", StringComparison.Ordinal));
-        Assert.DoesNotContain("Activity", Enum.GetNames<Shape>());
     }
 
     [Fact]

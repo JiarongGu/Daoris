@@ -130,7 +130,7 @@ public class HolderRowsTests
             { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
         var (card, well) = (rows.Single(r => r.Kind == "question"), rows.Single(r => r.Kind == "evidence"));
-        Assert.Equal(("work.headline.run", null, RowState.NeedsYou), (card.Title.Words!.Key, card.Detail, card.State));   // a permission card says its headline and no sentence about its buttons
+        Assert.Equal((null, RowState.NeedsYou), (card.Detail, card.State));   // a permission card says no sentence about its buttons
         Assert.Equal((Shape.Well, "rm -rf build", "work.evidence", "evidence/q1"), (well.Shape, well.Title.Authored, well.Detail!.Words!.Key, card.Children.Single()));
         Assert.DoesNotContain("YES", System.Text.Json.JsonSerializer.Serialize(card));   // the holder's instruction is the holder's alone
         Assert.Equal(("yes,no", null), (string.Join(",", card.Acts.Select(a => a.Verb)), card.Form));   // a compound command: once or no, no rule

@@ -51,13 +51,10 @@ public class CardTests
     {
         var land = Card(Asked(IReviews.Land));
         Assert.Equal(["work.act.yes", "work.act.no"], land.Acts.Select(a => a.Label.Key));
-        foreach (var act in new[] { Acts.Grant })   // a configure card's Once and No are held by ActTests
-        {
-            var card = Card(Asked(act) with { Suggestion = new("builder", ["x"]) });
-            Assert.Equal(["yes", "no"], card.Acts.Select(a => a.Verb));
-            Assert.Equal(["work.act.once", "work.act.no"], card.Acts.Select(a => a.Label.Key));
-            Assert.Null(card.Form);
-            Assert.All(card.Acts, a => Assert.Null(a.Menu));
-        }
+        var card = Card(Asked(Acts.Grant) with { Suggestion = new("builder", ["x"]) });   // a configure card's Once and No are held by ActTests
+        Assert.Equal(["yes", "no"], card.Acts.Select(a => a.Verb));
+        Assert.Equal(["work.act.once", "work.act.no"], card.Acts.Select(a => a.Label.Key));
+        Assert.Null(card.Form);
+        Assert.All(card.Acts, a => Assert.Null(a.Menu));
     }
 }

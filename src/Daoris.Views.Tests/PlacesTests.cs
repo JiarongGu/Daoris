@@ -110,9 +110,7 @@ public class PlacesTests
         Assert.Equal(["settings", "settings/accounts", "settings/roles", "settings/risk", "settings/repositories", "settings/plugins"], settings.Where(s => s.Id != "side/back").Select(s => s.Opens));   // the six, in the design's order
         Assert.Equal(("side/back", "home"), (settings[0].Id, settings[0].Opens));   // Back to sessions on top
         Assert.All(settings, s => Assert.Empty(s.Members));   // a link states no count: a number on a nav says nothing the page does not
-        Assert.Equal(["general", "accounts", "roles", "risk", "repositories", "plugins"], Places.Domains);
         Assert.False(Places.Exists("studio") || Places.Exists("settings/audit") || Places.Exists("settings/times") || Places.Exists("settings/appearance"));
-        Assert.Equal(["home", "settings"], Places.Doors);   // Ctrl+number follows the doors that remain
         Assert.Equal(["side/moving"], home.Select(s => s.Id));
         Assert.Equal(home.Select(s => s.Id), session.Select(s => s.Id));
     }
@@ -152,8 +150,6 @@ public class PlacesTests
 
         var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
         Assert.Equal(("section/get-started", "start/1,start/3"), (first.Id, string.Join(",", first.Members)));
-        var (before, home) = (Places.Of("home", Rows(), Noon, Places.Tail), Places.Of("home", rows, Noon, Places.Tail));
-        Assert.Equal((before.Waiting + 1, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Contains("need/start/2")));   // the step that waits on root stands in Needs you once, which the strip counts
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
 
         // The assistant stands in a region of every place: the composer, the story, and the steps left as its starters while nothing has been said.

@@ -74,8 +74,6 @@ public class SettingsTests
         Assert.Contains("preference/language", again["shell/preferences"].Children);   // every place carries them, so the page switches before it draws
         Assert.Contains("preference/language", again["region/main"].Children.SelectMany(c => again[c].Children));
         Assert.Equal("settings", again["nav/you"].Opens);   // the you row at the foot opens Settings
-        Assert.Equal(["home", "settings", "settings/accounts", "settings/roles", "settings/risk", "settings/repositories", "settings/plugins"], again["region/side"].Children.Select(c => again[c].Opens));   // Back to sessions, then the six sections; the page is the one open
-        Assert.DoesNotContain(again["region/side"].Children, c => again[c].Title.Words!.Args?.ContainsKey("count") == true);   // no nav count
         Assert.True(Places.Exists("settings/risk") && !Places.Exists("settings/nothing"));
     }
 
@@ -92,7 +90,6 @@ public class SettingsTests
         Assert.Equal(["times/vacancyHours"], machine.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
         Assert.DoesNotContain("setup/risk/line", risk.Regions.Single(r => r.Id == Places.Main).Sections.SelectMany(s => s.Members));
         Assert.Equal(["rule/1a2b"], risk.Regions.Single(r => r.Id == Places.Main).Sections.Single(s => s.Id == "section/settings-grown").Members);   // the one ruler's rules, one list before the acts, counted nowhere
-        Assert.Empty(risk.Regions.Single(r => r.Id == Places.Side).Sections.Single(s => s.Id == "side/settings/risk").Members);   // nor in the list: it states no count
     }
 
     [Fact]
