@@ -46,6 +46,12 @@ test("a unit over either ceiling fails, unless it is not yet enforced", () => {
   assert.equal(run(tree(sized(), { "src/A.Tests/t.cs": 6 })), 1);
 });
 
+test("a unit whose tests outgrow its ratio to production fails though both stand under their ceilings", () => {
+  const capped = unit({ ceiling: { production: 10, tests: 10, ratio: 0.5 } });
+  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "src/A.Tests/t.cs": 4 })), 0);   // 0.5: at the ratio
+  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "src/A.Tests/t.cs": 5 })), 1);   // 0.625: over it
+});
+
 test("a cut-over refuses a total that did not fall, and records one that did", () => {
   const files = { "src/A/a.cs": 4 };
   const refused = tree(sized(unit(), [{ unit: "baseline", at: "c0", total: 4 }]), files);
