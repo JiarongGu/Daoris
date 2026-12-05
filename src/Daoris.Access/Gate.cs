@@ -373,13 +373,16 @@ public sealed class Gate : IPermits
     /// them, is read at once.</summary>
     (PolicyFile File, bool Readable) Load()
     {
-        var path = Path.Combine(folder, Record + ".json");
-        var (before, info) = (Volatile.Read(ref writes), new FileInfo(path));
-        var stamp = info.Exists ? (info.LastWriteTimeUtc, info.Length, true) : (default(DateTime), 0L, File.Exists(path + ".spare"));
-        if (memory is { } held && held.Stamp == stamp && held.Writes == before) return (held.File, held.Readable);
-        var read = Read(path);
-        memory = new(stamp, before, read.File, read.Readable);
-        return read;
+        lock (uses)   // a write replaces the file in place, which a reader meeting it half done finds missing or locked: a read waits for the write in this process and never takes the policy for unreadable by it
+        {
+            var path = Path.Combine(folder, Record + ".json");
+            var (before, info) = (Volatile.Read(ref writes), new FileInfo(path));
+            var stamp = info.Exists ? (info.LastWriteTimeUtc, info.Length, true) : (default(DateTime), 0L, File.Exists(path + ".spare"));
+            if (memory is { } held && held.Stamp == stamp && held.Writes == before) return (held.File, held.Readable);
+            var read = Read(path);
+            memory = new(stamp, before, read.File, read.Readable);
+            return read;
+        }
     }
 
     static (PolicyFile File, bool Readable) Read(string path)
