@@ -292,7 +292,7 @@ public class ViewsTests
         foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "--machine"], ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         var card = Row(await page.OpenShowingAsync("settings/accounts", "the account", r => Is(r, "account")), r => Is(r, "account"))!;
         Assert.Null((await page.PressAsync((string)card["id"]!, "rename", new { label = Label }))["refusal"]);
-        await page.OpenShowingAsync("home", "composer/desk");
+        await Her(page);
         await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Bounded.Token);   // a session under the account: its facts and bus records
         string Kept(string f) { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } }
         using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -337,11 +337,11 @@ public class ViewsTests
         var reply = await page.PressAsync("composer/ask", "ask", new { repo = "repository/r", words = "Add b.txt\nstub:build b.txt feature" });
 
         Assert.True(reply["refusal"] is null, reply.ToJsonString());
-        var made = (string?)reply["made"];   // the act names what it made, the session the words opened, whose row the side list holds and the window brings into view
-        Assert.StartsWith("line/", made);
-        var shown = await page.OpenShowingAsync("home", "the session's row in the side list", r => (string?)r["id"] == made && r["opens"] is not null);   // its line arrives a moment after it
-        Assert.NotNull(Row(shown, r => ((string?)r["id"])!.StartsWith("side/") && r["children"]!.AsArray().Any(c => (string?)c == made)));
-        var place = (string)Row(shown, made!)!["opens"]!;
+        var made = (string?)reply["made"];   // the act names what it made, the session the words opened, which the window opens
+        Assert.StartsWith("session/", made);
+        var place = made!;
+        var shown = await page.OpenShowingAsync("home", "the session's row in the side list", r => (string?)r["id"] == "line/" + place["session/".Length..] && r["opens"] is not null);   // its line arrives a moment after it
+        Assert.NotNull(Row(shown, r => ((string?)r["id"])!.StartsWith("side/") && r["children"]!.AsArray().Any(c => (string?)c == "line/" + place["session/".Length..])));
         var line = "line/" + place["session/".Length..];
         from = page.Changes.Count;
         var panel = await page.OpenAsync(place);
@@ -361,6 +361,23 @@ public class ViewsTests
         await page.PressAsync("setup/r/cast/reader", "set", new { value = "setup/r/cast/reader/claude-code/any" });   // a plan that casts a role at the repository's place
         var plan = await page.OpenShowingAsync("repository/r", "the reader cast", r => (string?)r["title"]?["words"]?["key"] == "host.setup.cast.to.any");
         Assert.DoesNotContain(new[] { ended, risk, plan }.SelectMany(Said), ids.Contains);
+    }
+
+    [Fact]
+    public async Task An_ask_pressed_with_the_assistant_picked_opens_her_session_with_the_words_standing_as_its_first_block_before_any_model_answers()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await Root(page, step);
+        var sid = await Her(page);
+        await page.OpenShowingAsync("home", "composer/ask");
+
+        var reply = await page.PressAsync("composer/ask", "ask", new { repo = "choice/assistant", words = "Plan the week\nstub:echo" });
+
+        Assert.True(reply["refusal"] is null, reply.ToJsonString());
+        Assert.Equal($"session/{sid}", (string?)reply["made"]);
+        var place = await page.OpenShowingAsync($"session/{sid}", "her words as the first block", r => (string?)r["shape"] == "SaidTo");
+        Assert.Equal("Plan the week\nstub:echo", (string?)Row(place, r => (string?)r["shape"] == "SaidTo")!["title"]!["authored"]);
     }
 
     [Fact]
@@ -385,7 +402,7 @@ public class ViewsTests
         await using var page = new Page(home);
         var repo = home.NewRepo();
         foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
-        await page.OpenShowingAsync("home", "composer/desk");
+        await Her(page);
         await Root(page, "policy", "set", "--role", "assistant", "configure", "machine", "allow");   // her configuring tools are decided: a rule, here the machine's, lets them act
         Task<string> Call(string tool, object fields) => DeskCall(page, tool, fields);
 
@@ -406,7 +423,7 @@ public class ViewsTests
         string Initial(string id) => (string)Row(setUp, id)!["form"]!["initial"]!;
         Assert.Equal(("dist/**", "setup/r/cast/builder/claude-code/any"), (Initial("setup/r/generated"), Initial("setup/r/cast/builder")));
         Assert.False(File.Exists(Path.Combine(repo.Folder, "daoris.json")));   // a draft writes nothing
-        await page.OpenShowingAsync("home", "composer/desk");
+        await Her(page);
 
         var applying = await DeskSay(page, $"stub:tool apply_setup {JsonSerializer.Serialize(new { repository = "r" })}");
         await CardAsync(page, "yes");   // it writes the declaration, whose landing the starting rules put to root
@@ -418,11 +435,20 @@ public class ViewsTests
     /// <summary>One tool call of the assistant a turn: what the agent heard of it.</summary>
     static async Task<string> DeskCall(Page page, string tool, object fields) => await DeskHeard(page, await DeskSay(page, $"stub:tool {tool} {JsonSerializer.Serialize(fields)}"));
 
-    /// <summary>Root's words to her; the changes seen so far, from which her turn's end is awaited.</summary>
+    /// <summary>Her session's id as the side list stands it, first: the thread of her main session.</summary>
+    static async Task<string> Her(Page page)
+    {
+        var home = await page.OpenShowingAsync("home", "her session first in the side", r => Is(r, "thread"));
+        return ((string)Row(home, r => Is(r, "thread"))!["id"]!)["thread/".Length..];
+    }
+
+    /// <summary>Root's words to her, pressed in her session; the changes seen so far, from which her turn's end is awaited.</summary>
     static async Task<int> DeskSay(Page page, string words)
     {
+        var line = $"line/{await Her(page)}";
+        await page.OpenShowingAsync("session/" + line["line/".Length..], "her composer", r => (string?)r["id"] == line);
         var from = page.Changes.Count;
-        var said = await page.PressAsync("composer/desk", "say", new { words });
+        var said = await page.PressAsync(line, "say", new { words });
         Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString());
         return from;
     }
@@ -430,8 +456,9 @@ public class ViewsTests
     /// <summary>What the agent heard of the turn, once it ended.</summary>
     static async Task<string> DeskHeard(Page page, int from)
     {
-        await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/desk" && (string?)r["state"] == "Idle"), from);
-        var rows = (await page.OpenAsync("home"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
+        var sid = await Her(page);
+        await page.ChangeAsync("the desk's turn ended", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == $"line/{sid}" && (string?)r["state"] == "Idle"), from);
+        var rows = (await page.OpenAsync($"session/{sid}"))["rows"]!.AsArray().OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).ToList();
         return (string)rows.Last(r => (string?)r!["shape"] == "SaidAgent")!["title"]!["authored"]!;
     }
 
@@ -457,17 +484,24 @@ public class ViewsTests
         await using var page = new Page(home);
         var (one, two) = (home.NewRepo("r1"), home.NewRepo("r2"));
         foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r1", one.Folder], ["repo", "add", "r2", two.Folder] }) await Root(page, step);
-        await page.OpenShowingAsync("home", "composer/desk");
+        await Her(page);
         string Open(string repo, string title) => $"stub:tool open_session {JsonSerializer.Serialize(new { repository = repo, title, brief = "look around" })}";
 
         var told = await DeskHeard(page, await DeskSay(page, $"Look at both\n{Open("r1", "First")}\n{Open("r2", "Second")}"));   // the starting rules: allowed at once, nobody asked
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(told, "asked part s-").Count);
-        await page.OpenShowingAsync("home", "the two sessions in the side list", r => ((string?)r["id"])!.StartsWith("side/") && r["children"]!.AsArray().Count(c => ((string?)c)!.StartsWith("line/")) == 2);
+        var sid = await Her(page);
+        var side = await page.OpenShowingAsync("home", "the two sessions nested under hers", r => (string?)r["id"] == $"thread/{sid}" && r["children"]!.AsArray().Count == 2);
+        Assert.Equal("side/main", (string?)Row(side, r => ((string?)r["id"])!.StartsWith("side/") && r["children"]!.AsArray().Any(c => (string?)c == $"thread/{sid}"))!["id"]);   // hers stands first, the sessions she opened under it
+        Assert.DoesNotContain(Row(side, "region/side")!["children"]!.AsArray(), c => Row(side, (string)c!)!["children"]!.AsArray().Any(k => ((string?)k)!.StartsWith("line/")));   // and nowhere else in the side
+        var hers = await page.OpenShowingAsync($"session/{sid}", "one handout of two links", r => ((string?)r["class"])?.Contains("handout") == true && r["children"]!.AsArray().Count == 2);
+        Assert.Equal(Row(side, $"thread/{sid}")!["children"]!.AsArray().Select(c => (string?)c), Row(hers, r => ((string?)r["class"])?.Contains("handout") == true)!["children"]!.AsArray().Select(c => (string?)c));   // one row, two places
         var read = await DeskCall(page, "read_sessions", new { });
         Assert.All(new[] { "First", "Second" }, title => Assert.Contains(title, read));
 
         object Set(string setting) => new { repository = "r1", setting, value = "dist/**" };
         var once = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("generated"))}");   // no rule: root's card the first time
+        var dock = await page.OpenShowingAsync($"session/{sid}", "her ask in her dock", r => Is(r, "question") && (string?)r["state"] == "NeedsYou");
+        Assert.Contains((string)Row(dock, r => Is(r, "question") && (string?)r["state"] == "NeedsYou")!["id"]!, Row(dock, "section/waits")!["children"]!.AsArray().Select(c => (string?)c));
         await CardAsync(page, "yes");
         Assert.Contains("done: generated of r1", await DeskHeard(page, once));
         var again = await DeskSay(page, $"stub:tool set_setting {JsonSerializer.Serialize(Set("generated"))}");   // nothing is remembered: a card that changes configuration offers Once and No alone
@@ -512,7 +546,7 @@ public class ViewsTests
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
         foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
-        await page.OpenShowingAsync("home", "composer/desk");
+        await Her(page);
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.
         var setup = await DeskCall(page, "read_setup", new { repository = "r" });

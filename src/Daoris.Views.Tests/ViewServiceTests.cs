@@ -210,7 +210,7 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task The_title_strip_says_where_root_is_and_offers_both_toggles_on_every_place()
+    public async Task The_title_strip_says_where_root_is_and_offers_the_sidebars_toggle_on_every_place_and_the_rails_where_the_place_has_cards()
     {
         var clock = new Clock(Noon);
         using var service = await Started(clock, Line("line/a", RowState.Working, 1));
@@ -219,7 +219,7 @@ public class ViewServiceTests
         var session = service.Compose("session/a", service.Since, 50);
 
         Assert.Contains("shell/strip", home["place/shell"].Children);
-        Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], home["shell/strip"].Children);   // the rail stands on every place, Home included
+        Assert.Equal(["strip/waiting", "strip/side"], home["shell/strip"].Children);   // a place with no cards has no rail to toggle
         Assert.Equal(["strip/waiting", "strip/side", "strip/rail"], session["shell/strip"].Children);
         Assert.DoesNotContain("strip/title", home.Keys);   // the title is the bar's alone: the command centre says what its key does
         Assert.Equal((RowState.Idle, "views.strip.nothing", null), (home["strip/waiting"].State, home["strip/waiting"].Title.Words!.Key, home["strip/waiting"].Detail));
@@ -253,46 +253,46 @@ public class ViewServiceTests
         Assert.Equal("views.refused.row", (await service.PressAsync(helper, press, CancellationToken.None)).Refusal?.Key);
     }
 
-    [Fact]
-    public async Task Her_words_carry_the_place_the_window_shows_as_Views_recorded_it_whatever_the_press_said()
+    static readonly Row Main = Line("line/m", RowState.Idle, 0) with { Class = "main", Subject = "m", Form = new FormSpec(new Act("say", new Words("x"), false), "words", new Words("x")) };
+
+    static async Task WaitForAsync(ViewService service, params string[] ids)
     {
-        var clock = new Clock(Noon);
-        var composer = Line("composer/desk", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form };
-        var unit = new Queue("composer", composer);
-        using var service = new ViewService(new FakePermits(), [unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (true)
-        {
-            var next = service.Changed();
-            if (service.Compose("home", DateTimeOffset.MinValue, 50).ContainsKey("composer/desk")) break;
-            await next.WaitAsync(deadline.Token);
-        }
-        service.Viewing("repository/orchard");
-
-        await service.PressAsync(new Actors(Scratch(), clock).Root, new Press("composer/desk", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "hi", place = "elsewhere" })), CancellationToken.None);
-
-        Assert.Equal(("hi", "repository/orchard"), (unit.Said!.Value.GetProperty("words").GetString(), unit.Said.Value.GetProperty("place").GetString()));
-    }
-
-    [Fact]
-    public async Task Words_sent_from_the_ask_composer_with_no_repository_picked_reach_the_assistant_with_the_place_in_view_and_with_one_picked_go_to_the_composer()
-    {
-        var clock = new Clock(Noon);
-        var desk = new Queue("desk", Line("composer/desk", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form });
-        var ask = new Queue("ask", Line("composer/ask", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form });
-        using var service = new ViewService(new FakePermits(), [desk, ask], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {
             var next = service.Changed();
             var rows = service.Compose("home", DateTimeOffset.MinValue, 50);
-            if (rows.ContainsKey("composer/desk") && rows.ContainsKey("composer/ask")) break;
+            if (ids.All(rows.ContainsKey)) return;
             await next.WaitAsync(deadline.Token);
         }
+    }
+
+    [Fact]
+    public async Task Her_words_carry_the_place_the_window_shows_as_Views_recorded_it_whatever_the_press_said()
+    {
+        var clock = new Clock(Noon);
+        var unit = new Queue("line", Main);
+        using var service = new ViewService(new FakePermits(), [unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        await WaitForAsync(service, "thread/m");
+        service.Viewing("repository/orchard");
+
+        await service.PressAsync(new Actors(Scratch(), clock).Root, new Press("line/m", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "hi", place = "elsewhere" })), CancellationToken.None);
+
+        Assert.Equal(("hi", "repository/orchard"), (unit.Said!.Value.GetProperty("words").GetString(), unit.Said.Value.GetProperty("place").GetString()));
+    }
+
+    [Fact]
+    public async Task Words_sent_from_the_ask_composer_with_the_assistant_picked_reach_her_session_with_the_place_in_view_and_with_a_repository_picked_go_to_the_composer()
+    {
+        var clock = new Clock(Noon);
+        var desk = new Queue("line", Main);
+        var ask = new Queue("ask", Line("composer/ask", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form });
+        using var service = new ViewService(new FakePermits(), [desk, ask], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        await WaitForAsync(service, "thread/m", "composer/ask");
         service.Viewing("repository/orchard");
         var root = new Actors(Scratch(), clock).Root;
 
-        await service.PressAsync(root, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "tidy up" })), CancellationToken.None);
+        await service.PressAsync(root, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "tidy up", repo = "choice/assistant" })), CancellationToken.None);
         Assert.Equal(("tidy up", "repository/orchard", null), (desk.Said!.Value.GetProperty("words").GetString(), desk.Said.Value.GetProperty("place").GetString(), ask.Pressed));
 
         await service.PressAsync(root, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "build it", repo = "repository/r" })), CancellationToken.None);

@@ -30,7 +30,7 @@ public class PlacesTests
     {
         var home = Places.Of("home", Rows(), Noon, Places.Tail);
 
-        Assert.Equal(["region/side", "region/main", "region/composer", "region/assistant"], home.Regions.Select(r => r.Id));
+        Assert.Equal(["region/side", "region/main", "region/composer"], home.Regions.Select(r => r.Id));
         var side = Sections(home, "region/side");
         var main = Sections(home, "region/main");
         // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not root's.
@@ -143,30 +143,45 @@ public class PlacesTests
     }
 
     [Fact]
-    public void Home_stands_get_started_first_while_a_step_is_to_do_and_the_empty_desk_offers_the_steps_left_as_its_starters()
+    public void Home_stands_get_started_first_while_a_step_is_to_do_and_a_step_that_waits_stands_in_Needs_you_once()
     {
         IReadOnlyList<Row> steps = [Of("start/1", "start", RowState.Done), Of("start/2", "start", RowState.NeedsYou), Of("start/3", "start", RowState.Idle)];
-        IReadOnlyList<Row> rows = [.. Rows(), .. steps, Of("composer/desk", "composer", RowState.Idle, 0, Shape.Form)];
+        IReadOnlyList<Row> rows = [.. Rows(), .. steps];
 
         var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
         Assert.Equal(("section/get-started", "start/1,start/3"), (first.Id, string.Join(",", first.Members)));
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
-
-        // The assistant stands in a region of every place: the composer, the story, and the steps left as its starters while nothing has been said.
-        var assistant = Region(Places.Of("home", rows, Noon, Places.Tail), "region/assistant");
-        Assert.Equal(["composer/desk"], assistant.Own);
-        Assert.Equal(["start/2", "start/3"], assistant.Sections.Single(s => s.Id == "section/starters").Members);
-        var spoken = Region(Places.Of("settings", [.. rows, Of("desk/said/1", "desk", RowState.Idle, 1, Shape.SaidTo)], Noon, Places.Tail), "region/assistant");
-        Assert.Equal(["desk/said/1"], spoken.Sections.Single(s => s.Id == "section/desk").Members);
-        Assert.DoesNotContain(spoken.Sections, s => s.Id == "section/starters");
     }
 
     [Fact]
-    public void Every_place_has_the_assistants_region_for_the_rail()
+    public void No_place_keeps_an_assistant_region_and_only_a_session_with_cards_has_a_rail()
     {
-        foreach (var place in new[] { "home", "settings", "settings/risk", "settings/repositories", "settings/plugins","repository/orchard", "session/a" })
-            Assert.Contains(Places.Of(place, Rows(), Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
+        var main = Of("line/m", "line", RowState.Idle, 0, subject: "m") with { Class = "main" };
+        foreach (var place in new[] { "home", "settings", "settings/risk", "settings/repositories", "settings/plugins", "repository/orchard", "session/a", "session/m" })
+            Assert.DoesNotContain(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == "region/assistant");
         Assert.Equal("views.place.session", Places.Of("session/a", Rows(), Noon, Places.Tail).Regions.Single(r => r.Id == Places.Beside).Title);   // the cards tab is named by the place
+        foreach (var place in new[] { "home", "settings", "session/m" })
+            Assert.DoesNotContain(Places.Of(place, [.. Rows(), main], Noon, Places.Tail).Regions, r => r.Id == Places.Beside);   // her session has no cards: nothing beside it
+    }
+
+    [Fact]
+    public void Her_session_stands_first_in_the_side_with_the_sessions_she_opened_nested_under_it_as_linked_rows_that_stand_nowhere_else_in_the_side()
+    {
+        var main = Of("line/m", "line", RowState.Working, 0, subject: "m") with { Class = "main" };
+        var (b, e) = (Of("link/b", "link", RowState.Idle, 0, subject: "b") with { Class = "linked" }, Of("link/e", "link", RowState.Idle, 0, subject: "e") with { Class = "linked" });
+        IReadOnlyList<Row> rows = [.. Rows(), main, b, e];
+
+        var home = Places.Of("home", rows, Noon, Places.Tail);
+
+        var side = Region(home, "region/side").Sections;
+        Assert.Equal(("side/main", "thread/m"), (side[0].Id, string.Join(",", side[0].Members)));
+        Assert.DoesNotContain(side.Skip(1), s => s.Members.Contains("line/b") || s.Members.Contains("line/e") || s.Members.Contains("line/m"));
+        Assert.Equal(["need/question/1", "need/line/e"], side.Single(s => s.Id == "side/waiting").Members);   // what needs root is still said once, as a need
+        var thread = home.Extra.Single(r => r.Id == "thread/m");
+        Assert.Equal((new[] { "link/b", "link/e" }, "session/m", RowState.NeedsYou), (thread.Children.ToArray(), thread.Opens, thread.State));   // the glyph rolls up by the judged order
+        var linked = home.Extra.Where(r => r.Kind == "link").ToDictionary(r => r.Id);
+        Assert.Equal((RowState.Working, "session/b", RowState.NeedsYou, "session/e"), (linked["link/b"].State, linked["link/b"].Opens, linked["link/e"].State, linked["link/e"].Opens));   // live: each reads its session's own line
+        Assert.Equal(1, home.Moving);   // she is no working conversation of her own, and the status bar's count is the sessions'
     }
 
     [Fact]

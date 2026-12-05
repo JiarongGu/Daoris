@@ -120,6 +120,25 @@ public class RootRowsTests
     }
 
     [Fact]
+    public async Task The_ask_composer_offers_the_assistant_first_then_the_repositories_as_the_doors_of_an_ask()
+    {
+        using var scratch = new Scratch();
+        var home = new Daoris.Host.Home(scratch.Sub("home"));
+        var repo = new Repo(scratch.Sub("orchard")).Folder;
+        home.AddRepository("orchard", repo);
+        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var seen = new Dictionary<string, Row>();
+        await foreach (var change in rows.Watch(Bounded.Token))
+        {
+            if (change is Upserted { Row: var row }) seen[row.Id] = row;
+            if (seen.ContainsKey("composer/ask") && seen.ContainsKey("repository/orchard")) break;
+        }
+        Assert.Equal(["choice/assistant", "repository/orchard"], seen["composer/ask"].Children);
+        Assert.Equal(("choice", "host.choice.assistant"), (seen["choice/assistant"].Kind, seen["choice/assistant"].Title.Words!.Key));
+    }
+
+    [Fact]
     public async Task An_act_that_makes_a_row_answers_with_its_id_the_account_a_provider_press_added_and_the_repository_an_add_made()
     {
         using var scratch = new Scratch();

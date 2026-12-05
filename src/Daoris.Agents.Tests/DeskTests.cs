@@ -30,7 +30,7 @@ public sealed class DeskTests : IDisposable
             registered.Add(fields["name"]);
             return Task.FromResult($"done: {fields["name"]} is registered");
         });
-        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool]; }, () => machine, () => cast,
+        desk = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); turns.Add(turn); return [tool, new Tool("hand_out", "Hand out a session.", ["repository", "title"], (f, _) => { turn.Handed(new Handout("s-" + f["title"], f["repository"], "builder", f["title"])); return Task.FromResult("handed"); })]; }, () => machine, () => cast,
             (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.AllowOnce); }) { State = h.Dir.Sub("desk-state") });
         rows = desk.Watch(life.Token).GetAsyncEnumerator();
     }
@@ -54,7 +54,7 @@ public sealed class DeskTests : IDisposable
         throw new InvalidOperationException("the desk's watch ended");
     }
 
-    Task<Answer> Tell(string words, string? place = null, Actor? by = null) => desk.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words, place }), null, by ?? actors.Root), CancellationToken.None);   // `place` is what Views stamps
+    Task<Answer> Tell(string words, string? place = null, Actor? by = null) => desk.PressAsync(new Press(desk.Line, "say", JsonSerializer.SerializeToElement(new { words, place }), null, by ?? actors.Root), CancellationToken.None);   // `place` is what Views stamps
 
     /// <summary>The agent's first words of the turn root's words start, as the turn ends.</summary>
     async Task<Row> Say(string words, string? place = null, Actor? by = null)
@@ -62,7 +62,7 @@ public sealed class DeskTests : IDisposable
         if (latest.Count == 0) await h.SignedIn(TestAgents.Stub, "a");   // the first turn's account
         Assert.Null((await Tell(words, place, by)).Refusal);
         var first = await Seen(r => r.Shape == Shape.SaidAgent);
-        await Seen(r => r.Id == Desk.Composer && r.State == RowState.Idle);
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
         return latest[first.Id];
     }
 
@@ -95,12 +95,12 @@ public sealed class DeskTests : IDisposable
         using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state") });
         using var watch = new CancellationTokenSource(Harness.Guard);
         await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
-        await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "again\nstub:echo" }), null, actors.Root), CancellationToken.None);
+        await other.PressAsync(new Press(other.Line, "say", JsonSerializer.SerializeToElement(new { words = "again\nstub:echo" }), null, actors.Root), CancellationToken.None);
         string? told = null;
         while (await seen.MoveNextAsync())
         {
             if (seen.Current is Upserted { Row.Shape: Shape.SaidAgent } said) told = said.Row.Title.Authored;
-            if (told is not null && seen.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } }) break;
+            if (told is not null && seen.Current is Upserted { Row.State: RowState.Idle, Row.Id: var idled } && idled == other.Line) break;
         }
 
         Assert.True(File.Exists(Path.Combine(h.Dir.Sub("desk-state"), "session.json")) && !File.Exists(Path.Combine(h.Dir.Sub("desk"), "session.json")));   // kept in her state folder, never the agent's working directory
@@ -120,12 +120,12 @@ public sealed class DeskTests : IDisposable
         using var other = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk"), actors, (by, turn) => { performers.Add(by); return []; }, () => machine, () => cast) { State = h.Dir.Sub("desk-state") });
         using var watch = new CancellationTokenSource(Harness.Guard);
         await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
-        await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "again\nstub:echo" }), null, actors.Root), CancellationToken.None);
+        await other.PressAsync(new Press(other.Line, "say", JsonSerializer.SerializeToElement(new { words = "again\nstub:echo" }), null, actors.Root), CancellationToken.None);
         string? told = null;
         while (await seen.MoveNextAsync())
         {
             if (seen.Current is Upserted { Row.Shape: Shape.SaidAgent } said) told = said.Row.Title.Authored;
-            if (told is not null && seen.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } }) break;
+            if (told is not null && seen.Current is Upserted { Row.State: RowState.Idle, Row.Id: var idled } && idled == other.Line) break;
         }
 
         Assert.Contains("You are the Daoris assistant", told);   // briefed again: a fresh conversation
@@ -167,8 +167,8 @@ public sealed class DeskTests : IDisposable
             (ask, by, _, _) => { asked.Add((ask, by)); return Task.FromResult(PermissionVerdict.Deny("no rule, and root said no")); }));
         using var watch = new CancellationTokenSource(Harness.Guard);
         await using var seen = other.Watch(watch.Token).GetAsyncEnumerator();
-        await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "add\nstub:tool add_repository {\"name\":\"pear\"}" }), null, actors.Root), CancellationToken.None);
-        while (await seen.MoveNextAsync()) if (seen.Current is Upserted { Row: { Id: Desk.Composer, State: RowState.Idle } } && asked.Count > 0) break;   // the turn ends once the ask is answered
+        await other.PressAsync(new Press(other.Line, "say", JsonSerializer.SerializeToElement(new { words = "add\nstub:tool add_repository {\"name\":\"pear\"}" }), null, actors.Root), CancellationToken.None);
+        while (await seen.MoveNextAsync()) if (seen.Current is Upserted { Row.State: RowState.Idle, Row.Id: var idled } && idled == other.Line && asked.Count > 0) break;   // the turn ends once the ask is answered
 
         Assert.Equal("mcp__daoris__add_repository", Assert.Single(asked).Ask.Tool);   // named the same whichever agent asks, so one rule covers it
         Assert.Equal(["orchard"], registered);   // refused by the ruler, so not called
@@ -186,7 +186,7 @@ public sealed class DeskTests : IDisposable
             catch (OperationCanceledException) { withdrawn.SetResult(); throw; }
             return PermissionVerdict.AllowOnce;
         }));
-        Assert.Null((await other.PressAsync(new Press(Desk.Composer, "say", JsonSerializer.SerializeToElement(new { words = "stub:ask Bash {\"command\":\"ls\"}" }), null, actors.Root), CancellationToken.None)).Refusal);
+        Assert.Null((await other.PressAsync(new Press(other.Line, "say", JsonSerializer.SerializeToElement(new { words = "stub:ask Bash {\"command\":\"ls\"}" }), null, actors.Root), CancellationToken.None)).Refusal);
         await waiting.Task.WaitAsync(Harness.Guard);
 
         other.Dispose();
@@ -235,5 +235,38 @@ public sealed class DeskTests : IDisposable
         var speaker = actors.Mint(ActorKind.Agent, null, new ActorScope("plain"));
         await Say("hello\nstub:echo", null, speaker);
         Assert.Equal(speaker.Id, turns.Single().By.Id);
+    }
+
+    [Fact]
+    public async Task Her_conversation_is_a_session_a_main_line_that_stands_before_a_word_is_said_whose_form_takes_the_words_and_a_press_answers_with_the_session_made_and_the_words_as_the_first_block()
+    {
+        var line = await Seen(r => r.Id == desk.Line);
+        var id = line.Subject!;
+        Assert.Matches("^s-[0-9a-f]{8}$", id);
+        Assert.Equal(($"line/{id}", "line", "main", "say", "agents.desk.title"), (line.Id, line.Kind, line.Class, line.Form!.Send.Verb, line.Title.Words!.Key));
+        await h.SignedIn(TestAgents.Stub, "a");
+
+        var answer = await Tell("hello\nstub:echo");
+
+        Assert.Equal($"session/{id}", answer.Made);   // the window opens the session the press made
+        var first = await Seen(r => r.Kind == "story");
+        Assert.Equal(($"story/{id}/0001", Shape.SaidTo, "hello\nstub:echo"), (first.Id, first.Shape, first.Title.Authored));   // before any model answers
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+    }
+
+    [Fact]
+    public async Task The_sessions_a_turn_opens_stand_in_her_stream_as_one_handout_of_link_rows_and_the_next_turn_hands_out_in_a_card_of_its_own()
+    {
+        await Say("two\nstub:tool hand_out {\"repository\":\"orchard\",\"title\":\"First\"}\nstub:tool hand_out {\"repository\":\"lantern\",\"title\":\"Second\"}");
+
+        var handout = Assert.Single(latest.Values, r => r.Class?.Split(' ').Contains("handout") == true);
+        Assert.Equal((Shape.Entry, "agents.desk.handout", ["link/s-First", "link/s-Second"]), (handout.Shape, handout.Title.Words!.Key, handout.Children));
+        var link = latest["link/s-First"];
+        Assert.Equal(("link", "s-First", "agents.desk.link", "orchard", "role.builder", "First"), (link.Kind, link.Subject, link.Title.Words!.Key, link.Title.Words.Args!["repository"], link.Title.Words.Parts!["role"].Key, link.Detail!.Authored));
+
+        await Say("again\nstub:tool hand_out {\"repository\":\"orchard\",\"title\":\"Third\"}");
+
+        Assert.Equal(2, latest.Values.Count(r => r.Class?.Split(' ').Contains("handout") == true));
     }
 }

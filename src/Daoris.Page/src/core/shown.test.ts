@@ -2,7 +2,7 @@
 // at once where it is drawn, else when it arrives. Brought into view, it is held there while the list settles, and never against the owner's own hand.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hold, reveal, type Scene, type Settle, type Target } from "./shown.ts";
+import { hold, reveal, revealMade, type Scene, type Settle, type Target } from "./shown.ts";
 
 function stage() {
   const said: string[] = [];
@@ -12,6 +12,7 @@ function stage() {
     find: () => (present ? target : null),
     watch: (look) => { change = look; return () => { change = undefined; }; },
     later: () => () => {},
+    go: (place) => { said.push(`go ${place}`); },
   };
   return { said, scene, arrive: () => { present = true; change?.(); } };
 }
@@ -29,6 +30,16 @@ test("a row that arrives after the answer is shown when it comes, once", () => {
   assert.deepEqual(s.said, []);
   s.arrive();
   s.arrive();
+  assert.deepEqual(s.said, ["open", "scroll", "mark", "focus"]);
+});
+
+test("an answer that made a session opens its place, and one that made any other row shows the row", () => {
+  const s = stage();
+  revealMade({ made: "session/s-1" }, s.scene);
+  assert.deepEqual(s.said, ["go session/s-1"]);
+  s.said.length = 0;
+  s.arrive();
+  revealMade({ made: "account/1" }, s.scene);
   assert.deepEqual(s.said, ["open", "scroll", "mark", "focus"]);
 });
 

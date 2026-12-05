@@ -74,7 +74,7 @@ public class PaletteTests
     [Fact]
     public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_assistant_with_the_words()
     {
-        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open query", RowState.Working, 2), Line("w", "weather", RowState.Working, 3), Line("c", "", RowState.Idle, 0) with { Id = "composer/desk", Kind = "composer", Shape = Shape.Form } };   // the assistant has a composer to put the words to
+        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open query", RowState.Working, 2), Line("w", "weather", RowState.Working, 3), Line("m", "", RowState.Idle, 0) with { Id = "line/m", Class = "main", Subject = "m" } };   // her session takes the words
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words);
 
@@ -83,8 +83,8 @@ public class PaletteTests
         Assert.Equal(("views.palette.ask", "oq"), (ask.Title.Words!.Key, ask.Title.Words.Args!["query"]));
         Assert.DoesNotContain("command/ask", Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words)));   // nothing typed, nothing to ask
         var route = found.Routes["command/ask"];   // its press puts the words typed to the assistant
-        Assert.Equal(("composer/desk", "say", "oq"), (route.RowId, route.Verb, route.Payload?.GetProperty("words").GetString()));
-        Assert.Equal(Places.AssistantRail, ask.Opens);   // no place is shown: the window opens the rail on the assistant
+        Assert.Equal(("line/m", "say", "oq"), (route.RowId, route.Verb, route.Payload?.GetProperty("words").GetString()));
+        Assert.Equal("session/m", ask.Opens);   // the window opens her session, where the words stand
     }
 
     [Fact]
