@@ -42,7 +42,7 @@ public class CardTests
     {
         var land = Card(Asked(IReviews.Land));
         Assert.Equal(["work.act.yes", "work.act.no"], land.Acts.Select(a => a.Label.Key));
-        foreach (var act in new[] { Acts.Grant, Acts.Configure })
+        foreach (var act in new[] { Acts.Grant })   // a configure card's Once and No are held by ActTests
         {
             var card = Card(Asked(act) with { Suggestion = new("builder", ["x"]) });
             Assert.Equal(["yes", "no"], card.Acts.Select(a => a.Verb));
