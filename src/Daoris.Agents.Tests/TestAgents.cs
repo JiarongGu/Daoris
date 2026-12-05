@@ -36,7 +36,7 @@ sealed class StubAdapter(AgentId id, bool quiet, bool models = true, bool codexR
 
     public override AgentId Id { get; } = id;
     public override IReadOnlyList<string> Models => models ? ["stub-small", "stub-large"] : [];
-    public override string AccountKey => "stub";
+    public override string AccountKey => codexRead ? "stub-codex" : "stub";
     public override string? HomeVariable => "DAORIS_STUB_HOME";
     public override string Program => "daoris-stub-agent";
     public override string? CredentialFile => ".credentials.json";
