@@ -263,7 +263,7 @@ public class ViewsTests
         var machine = await page.PressAsync("provider/claude-code", "use-machine", new { });
 
         Assert.True(own["refusal"] is null && machine["refusal"] is null, own.ToJsonString() + machine.ToJsonString());
-        var listed = await page.OpenShowingAsync("settings/accounts", "two accounts counted", r => (string?)r["id"] == "status/accounts" && (string?)r["title"]?["words"]?["args"]?["count"] == "2");
+        var listed = await page.OpenShowingAsync("settings/accounts", "two accounts counted", r => (string?)r["id"] == "status/accounts" && (string?)r["title"]?["words"]?["args"]?["total"] == "2");
         Assert.All(listed["rows"]!.AsArray().Where(r => Is(r, "account")), r => Assert.Equal("Account", (string?)r!["shape"]));
         var twice = await page.PressAsync("provider/claude-code", "use-machine", new { });
         Assert.Contains("already keeps its sign-in in that folder", (string?)twice["refusal"]!["args"]!["why"]);   // one sign-in on one folder: refused in words, never silent
