@@ -43,8 +43,9 @@ internal abstract class AgentAdapter
     /// <summary>The files whose allow rules the agent honours without asking, for an account's home and a working directory; none for an agent that reads none.</summary>
     public virtual IEnumerable<string> SettingsFiles(string home, string cwd) => [];
 
-    /// <summary>What a reported mode means for the run's asks, and whether the agent's own settings allow some acts without asking.</summary>
-    public ModeRan Ran(string mode, string home, string cwd) => new(mode, mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
+    /// <summary>What a reported mode means for the run's asks, and whether the agent's own settings allow some acts without asking. Where the agent's Ask and Read are one mode
+    /// (Codex's `read-only`), the run's own mode tells them apart.</summary>
+    public ModeRan Ran(string mode, string home, string cwd, RunMode? asked = null) => new(mode, asked == RunMode.Read && mode == ReadModeId ? Asking.ReadOnly : mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
         : mode == ReviewModeId ? Asking.Review : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
     /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
     public virtual bool QuietEndsTurn => false;

@@ -7,6 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Three permission gaps closed (`docs/rebuild/02-agents.md`, `21-gate.md`, `06-work.md`): Codex's Ask is its `read-only` mode, so an edit or a command reaches the gate instead of running unasked in the copy; a landing that changes `.claude/` or `.codex/` at any depth or `.mcp.json` is put to root as one that changes `daoris.json` is; and a `bash -lc` or `zsh -c` script is judged part by part like `bash -c`.
 - The window has no activity bar (`docs/rebuild/13-window.md`): the side panel's head holds *New session*, *Home* (with the one count) and, until Settings holds the Studio's sections, the *Studio*, then the session search; its foot is the *you* row, which opens Settings. At 720px the title strip's search is its glyph alone and the count keeps its own slot, so it never stands over Ctrl+K; the rail's two widths lose the 3rem the bar took.
 - Three permission gaps closed (`docs/rebuild/02-agents.md`, `21-gate.md`, `06-work.md`): Codex's Ask is its `read-only` mode, so an edit or a command reaches the gate instead of running unasked in the copy; a landing that changes `.claude/**`, `.codex/**` or `.mcp.json` is put to root as one that changes `daoris.json` is; and a `bash -lc` or `zsh -c` script is judged part by part like `bash -c`.
 

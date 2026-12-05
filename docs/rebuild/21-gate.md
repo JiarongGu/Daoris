@@ -79,7 +79,7 @@ rules, which would loosen what its root restricted: a file of `statements` is un
 
 ## Starting rules
 
-`* * machine allow`; `builder ask.part machine ask(supervisor)` (any other role's parts are allowed: the seed names the role it was written for, D401); `* land machine ask(root)` for `daoris.json`, `daoris.lock`, `.claude/**`, `.codex/**` and `.mcp.json` (the declaration and an agent's own project settings, so a builder cannot loosen its own agent's permissions or MCP servers unasked);
+`* * machine allow`; `builder ask.part machine ask(supervisor)` (any other role's parts are allowed: the seed names the role it was written for, D401); `* land machine ask(root)` for `daoris.json`, `daoris.lock`, `**/.claude/**`, `**/.codex/**` and `.mcp.json` (the declaration and an agent's own project settings, so a builder cannot loosen its own agent's permissions or MCP servers unasked);
 the builder's sixteen `run` allows.
 
 ## What the gate decides
