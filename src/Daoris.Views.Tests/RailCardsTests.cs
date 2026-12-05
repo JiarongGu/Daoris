@@ -152,6 +152,18 @@ public class RailCardsTests
     }
 
     [Fact]
+    public void A_session_whose_line_never_started_stands_with_how_her_note_says_it_ended()
+    {
+        var rows = new[] { R("line/m", "line", subject: "m", @class: "main"), R("link/x", "link", subject: "x", @class: "linked"), R("story/m/0001", "story", 1, shape: Shape.Rule, subject: "x", @class: "note failed") };
+
+        var layout = Of("session/m", rows);
+
+        var pane = Panes(layout).Single(s => s.Id == "pane/sessions");
+        Assert.Equal(["link/x"], pane.Members);
+        Assert.Equal(("views.pane.sessions.today", RowState.Failed), (pane.Detail!.Words!.Key, layout.Extra.Single(r => r.Id == "link/x").State));   // its end is said, so nothing is unreported
+    }
+
+    [Fact]
     public void Homes_machine_pane_holds_what_the_machine_runs_and_holds_back_and_its_usage_pane_the_accounts_with_their_windows_under_each()
     {
         var machine = R("machine", "machine", 0, RowState.Waiting, Shape.Region, null, detail: Text.Written("1 runs"), children: ["m/1", "m/2"]);

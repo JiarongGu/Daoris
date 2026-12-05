@@ -390,6 +390,91 @@ public sealed class DeskTests : IDisposable
         Assert.DoesNotContain(latest.Values, r => r.Class == "failure");
     }
 
+    Task<Answer> StopTurn() => desk.PressAsync(new Press(desk.Line, "stop-turn", null, null, actors.Root), CancellationToken.None);
+
+    [Fact]
+    public async Task After_a_stop_nothing_starts_on_its_own_and_root_s_next_words_start_one_turn_that_answers_the_words_queued_and_the_hand_back_that_waited()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        Assert.Null((await Tell("first\nstub:hold")).Refusal);
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        Assert.Null((await Tell("queued words")).Refusal);   // said while her turn ran
+        ended.Add(Landed("orchard stub:echo"));
+        desk.Refresh();
+        await Seen(r => IsNote(r, "orchard"));
+
+        Assert.Null((await StopTurn()).Refusal);
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+        desk.Refresh();
+        Assert.Single(turns);   // the stop holds: neither the queued words nor the hand-back start a turn
+        Assert.Null((await Tell("go on\nstub:echo")).Refusal);
+
+        var reply = await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-orchard"));
+        Assert.Contains("queued words", reply.Title.Authored);
+        Assert.Contains("go on", reply.Title.Authored);
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+        Assert.Equal(2, turns.Count);   // one turn answered all of it
+    }
+
+    [Fact]
+    public async Task A_hand_back_whose_turn_was_stopped_waits_and_is_in_the_turn_root_s_next_words_start()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        ended.Add(Landed("orchard stub:hold"));
+        desk.Refresh();
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Working);
+        Assert.Null((await StopTurn()).Refusal);
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+
+        Assert.Null((await Tell("go on\nstub:echo")).Refusal);
+
+        await Seen(r => r.Shape == Shape.SaidAgent && r.Title.Authored!.Contains("s-orchard") && r.Title.Authored.Contains("go on"));
+    }
+
+    [Fact]
+    public async Task A_tool_still_running_when_its_turn_was_stopped_hands_out_in_the_handout_of_that_turn_not_the_next()
+    {
+        await Say("one\nstub:tool hand_out {\"repository\":\"orchard\",\"title\":\"First\"}");
+        await Say("two\nstub:echo");   // a turn of its own
+
+        turns[0].Handed(new Handout("s-Late", "orchard", "builder", "Late"));
+
+        var handout = await Seen(r => r.Class?.Split(' ').Contains("handout") == true && r.Children.Contains("link/s-Late"));
+        Assert.Equal(["link/s-First", "link/s-Late"], handout.Children);
+        Assert.Single(latest.Values, r => r.Class?.Split(' ').Contains("handout") == true);
+    }
+
+    [Fact]
+    public void A_disposed_desk_reads_and_saves_nothing_when_an_event_it_was_wired_to_arrives()
+    {
+        var reads = 0;
+        var state = h.Dir.Sub("desk-gone-state");
+        var gone = new Desk(h.Accounts, h.Fleet, h.Clock, new DeskOptions(h.Dir.Sub("desk-gone"), actors, (_, _) => [], () => machine, () => cast) { State = state, Opened = _ => { reads++; return []; }, Ended = (_, _) => { reads++; return []; } });
+        gone.Dispose();
+        File.Delete(Path.Combine(state, "story.json"));
+        reads = 0;
+
+        gone.Refresh();
+
+        Assert.Equal((0, false), (reads, File.Exists(Path.Combine(state, "story.json"))));
+    }
+
+    [Fact]
+    public async Task The_same_end_read_again_makes_no_second_note()
+    {
+        await Say("hello");
+        ended.Add(Landed("orchard stub:echo"));
+        desk.Refresh();
+        await Seen(r => IsNote(r, "orchard"));
+        await Seen(r => r.Id == desk.Line && r.State == RowState.Idle);
+
+        desk.Refresh();
+        desk.Refresh();
+
+        Assert.Equal(1, latest.Values.Count(r => IsNote(r, "orchard")));
+        Assert.Equal(2, turns.Count);   // nor a second turn
+    }
+
     [Fact]
     public async Task Sessions_that_ended_before_her_story_began_are_no_hand_backs_on_the_first_start()
     {
