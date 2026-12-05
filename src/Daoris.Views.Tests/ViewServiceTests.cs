@@ -44,6 +44,48 @@ public class ViewServiceTests
         }
     }
 
+    /// <summary>A unit whose first build throws (a locked file) and whose second gives its row.</summary>
+    sealed class Flaky(Row row) : IRowSource
+    {
+        int tries;
+        public string Kind => "accounts";
+        public async IAsyncEnumerable<RowChange> Watch([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            if (Interlocked.Increment(ref tries) == 1) throw new IOException("accounts.json is locked");
+            yield return new Upserted(row);
+            await Task.Delay(Timeout.Infinite, ct);
+        }
+        public Task<Answer> PressAsync(Press press, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_source_that_fails_its_first_build_shows_a_row_that_it_is_retried_and_the_row_goes_when_it_recovers_with_its_rows()
+    {
+        var again = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var row = Line("line/x", RowState.Working, 1);
+        using var service = new ViewService(new FakePermits(), [new Flaky(row)], Scratch(), new Clock(Noon), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]), (_, ct) => again.Task.WaitAsync(ct));
+        async Task<Dictionary<string, Row>> Until(Func<Dictionary<string, Row>, bool> shown)
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            while (true)
+            {
+                var next = service.Changed();
+                var rows = service.Compose("home", DateTimeOffset.MinValue, 50);
+                if (shown(rows)) return rows;
+                await next.WaitAsync(deadline.Token);
+            }
+        }
+
+        var failing = await Until(rows => rows["shell/failed"].Children.Count == 1);
+        var said = failing[failing["shell/failed"].Children[0]];
+        Assert.Equal(("views.failed", RowState.Waiting), (said.Title.Words!.Key, said.State));
+        Assert.DoesNotContain("line/x", failing.Keys);
+
+        again.SetResult();
+        var recovered = await Until(rows => rows.ContainsKey("line/x") && rows["shell/failed"].Children.Count == 0);
+        Assert.Contains("line/x", recovered.Keys);
+    }
+
     [Fact]
     public async Task The_status_bar_says_what_runs_and_what_waits_on_the_machine_from_the_units_own_figures_and_is_the_waiting_mark_only_while_something_waits()
     {
