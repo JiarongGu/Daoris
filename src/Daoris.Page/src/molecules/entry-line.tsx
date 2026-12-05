@@ -43,7 +43,7 @@ export function EntryLine({ row, name, sub, sentence }: { row: Row; name: ReactN
         <Box className="entry-sentence"><Text tone="soft">{sentence ?? ""}</Text></Box>
       </Box>
       <Box className="entry-standing">
-        {marked(row, "quiet") ? null : <StateWord state={row.state} />}
+        {marked(row, "quiet") || marked(row, "stated") ? null : <StateWord state={row.state} />}
         <MetaLine items={[row.deadline ? <Until iso={row.deadline} /> : null]} />
       </Box>
       <Icon name="chevron" />

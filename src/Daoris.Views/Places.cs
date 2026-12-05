@@ -76,10 +76,8 @@ public static class Places
         _ => "views.home.greeting.evening",
     };
 
-    static readonly IReadOnlyList<Act> CaughtUp = [new Act(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)];
-
-    static Section Of(string id, string title, IReadOnlyList<Row> rows, Shape? draw = null, bool waits = false) =>
-        new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: draw);
+    static Section Of(string id, string title, IReadOnlyList<Row> rows, bool waits = false) =>
+        new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle);
 
     /// <summary>The conversations, from the one selection Home reads too: what needs root, what moves, what ended since root left, and the earlier ones;
     /// only the sections that hold something, and where none does one section that says there is no conversation yet.</summary>
@@ -199,17 +197,12 @@ public static class Places
         switch (place)
         {
             case "home":
-                var boardLength = chosen.Waiting.Count + chosen.Moving.Count + chosen.Finished.Count + chosen.Earlier.Count;
                 var home = Place("home", "views.place.home",
                 [
-                    .. started.Any(s => s.State != RowState.Done) ? [new Section("section/get-started", "views.home.get-started", Ids(started), State: started.Any(s => s.State == RowState.NeedsYou) ? RowState.NeedsYou : RowState.Idle)] : Array.Empty<Section>(),   // a step is not a card: the section waits on root, and Needs you holds the threads and cards alone
-                    // The threads (and what stands on the board as itself) by where each stands; a thread that needs root arrives open with its cards inside. The filter box stands over the first band from four threads on.
-                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, Shape.Card, waits: true) with { Class = boardLength >= ThreadsFilterFrom ? "filter" : null },
-                    Of(HomePlace.Moving, "views.home.moving", chosen.Moving),
-                    Of(HomePlace.Finished, "views.home.finished", chosen.Finished) with { Acts = chosen.Finished.Count > 0 ? CaughtUp : null },
-                    .. chosen.Earlier.Count > 0 ? [Of("section/earlier", "views.side.earlier", chosen.Earlier) with { Class = "fold" }] : Array.Empty<Section>(),
+                    .. started.Any(s => s.State is not (RowState.Done or RowState.NeedsYou)) ? [new Section("section/get-started", "views.home.get-started", Ids(started.Where(s => s.State != RowState.NeedsYou)))] : Array.Empty<Section>(),   // a step that waits on root stands in Needs you, once
+                    Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, waits: true),   // the whole of what the strip counts; Running, Finished and Earlier are the side list's
                 ], Own("composer/ask"), "greeting");
-                return home with { Regions = [.. home.Regions.Select(r => r.Id == Main ? r with { Own = Own("machine") } : r)] };   // the machine stands beside the board where the pane has room, after it where it has not
+                return home with { Regions = [.. home.Regions.Select(r => r.Id == Main ? r with { Own = Own("machine") } : r)] };   // the machine stands beside the list where the pane has room, after it where it has not
             case "studio":
                 return Place("studio", "views.place.studio",
                 [

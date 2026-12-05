@@ -2,6 +2,7 @@
    row of a list, so the cells align down it; where the card is narrow the line takes two rows. */
 .entry-card { container: entry / inline-size; }
 .entry-card > .disclosure > summary { display: grid; grid-template-columns: minmax(0, var(--size-account-name)) minmax(0, 1fr) minmax(0, var(--size-account-standing)) var(--size-icon); align-items: center; gap: var(--space-4); min-height: var(--size-row-2); padding: var(--space-2) var(--space-4); }
+.entry-card.stated > .disclosure > summary { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto var(--size-icon); }   /* a wait stated by its heading: the title has the flexible cell, one line, cut with an ellipsis where it does not fit */
 .entry-name { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2); min-width: 0; }
 .entry-name > .state-mark { grid-row: 1 / 3; }
 .entry-name .heading { font-size: var(--text-body); min-width: 0; grid-column: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

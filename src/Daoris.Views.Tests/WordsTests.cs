@@ -77,7 +77,7 @@ public class WordsTests
     {
         var entries = Entries().ToList();
         // A session is a session; root is you; a role is filled by one who takes it; a request goes to your rules; the agents are named once.
-        var retiredEn = new Regex(@"(this|the|its|that|whose) line|line(@|['’]s)|(root|holder|holders|cast|casting|harness|judge|reader|host|owner)|parts?|delivery unit|nobody is cast|claude-code|codex-acp", RegexOptions.IgnoreCase);
+        var retiredEn = new Regex(@"b(this|the|its|that|whose) lineb|bline(@|['’]s)|b(root|holder|holders|cast|casting|harness|judge|reader|host|owner)b|bparts?b|delivery unit|nobody is cast|claude-code|codex-acp", RegexOptions.IgnoreCase);
         var retiredZh = new Regex("这条线|该线|本线|持有者|担当者|人选|所有者|主人|交付单元|主机|裁决者|运行模式|指派|一段|下一段|角色分配");
         // An argument's name is not a word of the sentence ("{line}", "{holder}").
         var found = entries.SelectMany(e => new[] { (e.Key, Word: retiredEn.Match(Regex.Replace(e.En, @"\{\w+\}", " ")).Value), (e.Key, Word: retiredZh.Match(Regex.Replace(e.Zh, @"\{\w+\}", " ")).Value) }).Where(x => x.Word.Length > 0).Select(x => $"{x.Key}: {x.Word}").Distinct().ToList();
@@ -88,7 +88,7 @@ public class WordsTests
     public void A_cause_that_needs_you_says_what_happened_and_the_act_that_answers_it_and_none_in_the_engines_words()
     {
         string[] causes = ["lines.waits.nobody", "lines.waits.stalled", "lines.waits.ended", "lines.waits.stopped", "lines.waits.uncertain", "lines.waits.permission"];
-        var act = new Regex(@"(Tell it|Say|Stop|Allow|Start it again)");
+        var act = new Regex(@"\b(Tell it|Say|Stop|Allow|Start it again)\b");
         var engine = new Regex("it needs you|nobody supervises|builder role|see the question|are not sent again", RegexOptions.IgnoreCase);
         var found = Entries().Where(e => causes.Contains(e.Key)).Where(e => !act.IsMatch(e.En) || engine.IsMatch(e.En) || !Regex.IsMatch(e.Zh, "告诉|说|停止|允许|重新启动")).Select(e => $"{e.Key}: {e.En}").ToList();
         Assert.True(found.Count == 0, string.Join("; ", found));

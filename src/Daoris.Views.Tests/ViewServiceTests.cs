@@ -174,25 +174,6 @@ public class ViewServiceTests
     }
 
     [Fact]
-    public async Task A_thread_is_a_row_Views_makes_with_its_cards_and_sessions_as_the_units_published_them_and_it_draws_as_an_entry_where_a_waiting_band_draws_cards()
-    {
-        Row Said() => new("ask/a1", "ask", 1, Text.Written("Fix it"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), ["line/a"], Shape.Line, null, Figures: new Dictionary<string, long> { ["done"] = 0, ["total"] = 1 });
-        Row Card() => new("question/1", "question", 1, Text.Written("May I?"), null, RowState.NeedsYou, null, Noon.AddMinutes(2), null, [], new Evidence("said", Noon, null), [], Shape.Card, "a");
-        Row Two() => new("ask/a2", "ask", 1, Text.Written("Look at both"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), ["line/b", "line/c"], Shape.Line, null, Figures: new Dictionary<string, long> { ["done"] = 0, ["total"] = 2 });
-        using var service = await Started(new Clock(Noon), Said(), Line("line/a", RowState.NeedsYou, 1), Card(), Two(), Line("line/b", RowState.Working, 2), Line("line/c", RowState.Working, 3));
-
-        var rows = service.Compose("home", service.Since, 50);
-
-        Assert.Equal(["thread/a1"], rows["section/waiting"].Children);
-        var thread = rows["thread/a1"];
-        Assert.Equal((Shape.Entry, "fold-open", "session/a"), (thread.Shape, thread.Class, thread.Opens));
-        Assert.Equal(["question/1"], thread.Children);   // its one session is opened by its title
-        Assert.Equal(("session/b", "session/c"), (rows["line/b"].Opens, rows["line/c"].Opens));   // each session of a thread of two is a line that opens it
-        Assert.Equal(Shape.Card, rows["question/1"].Shape);   // a card of the thread is drawn as the card it is
-        Assert.Equal(1, service.Compose("home", service.Since, 50)["thread/a1"].Version);   // a row nothing changed keeps its version
-    }
-
-    [Fact]
     public async Task Home_and_the_shell_say_what_they_hold_in_rows_the_page_only_draws()
     {
         var clock = new Clock(Noon);
@@ -206,7 +187,7 @@ public class ViewServiceTests
         Assert.Null(rows["activity/home"].Detail);
         Assert.DoesNotContain("status/waiting", rows["place/shell"].Children);
         Assert.Equal(RowState.NeedsYou, rows["section/waiting"].State);
-        Assert.Equal((Shape.Card, "session/a"), (rows["line/a"].Shape, rows["line/a"].Opens));   // Home draws what waits on root as a decision card
+        Assert.Equal((Shape.Entry, "session/a"), (rows["need/line/a"].Shape, rows["need/line/a"].Opens));   // Home draws what waits on root as a line that opens its session
         Assert.Equal(Shape.Line, rows["line/b"].Shape);
         Assert.Equal(Shape.Line, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
         Assert.Equal(("home", "home"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject));   // a place says which activity it belongs to
@@ -329,13 +310,13 @@ public class ViewServiceTests
     {
         var clock = new Clock(Noon);
         using var service = await Started(clock, Line("line/c", RowState.Done, -10), Line("line/d", RowState.Failed, -20));
-        Assert.Equal(["line/c", "line/d"], service.Compose("home", service.Since, 50)["section/finished"].Children);
+        Assert.Equal(["line/c", "line/d"], service.Compose("home", service.Since, 50)[HomePlace.Finished].Children);
         clock.Now = Noon.AddMinutes(1);
 
-        var answer = await service.PressAsync(new Actors(Scratch(), clock).Root, new Press("section/finished", HomePlace.CaughtUpVerb, null), CancellationToken.None);
+        var answer = await service.PressAsync(new Actors(Scratch(), clock).Root, new Press(HomePlace.Finished, HomePlace.CaughtUpVerb, null), CancellationToken.None);
 
-        Assert.Empty(answer.Row!.Children);
-        Assert.Empty(service.Compose("home", service.Since, 50)["section/finished"].Children);
+        Assert.NotNull(answer.Row);
+        Assert.DoesNotContain(HomePlace.Finished, service.Compose("home", service.Since, 50).Keys);   // the band stands only while it holds something
         Assert.Equal(["line/c", "line/d"], service.Compose("home", service.Since, 50)["side/earlier"].Children);   // they are earlier now
     }
 

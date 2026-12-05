@@ -43,7 +43,7 @@ export function EntryRow({ row, press }: { row: Row; press: Press }) {
   if (!matches(`${title} ${row.detail ? show(row.detail) : ""}`, query)) return null;
   const heading = <Heading level={3} title={title}>{title}</Heading>;
   return (
-    <Card as="section" className="entry-card entry" label={title} state={row.state} data={row.id}>
+    <Card as="section" className={marked(row, "stated") ? "entry-card entry stated" : "entry-card entry"} label={title} state={row.state} data={row.id}>
       <Disclosure open={row.class?.split(" ").includes("fold-open") ?? false} summary={<EntryLine row={row} name={row.opens ? <Link href={`#${row.opens}`}>{heading}</Link> : heading} sub={row.detail ? show(row.detail) : undefined} sentence={row.waitsOn ? show(row.waitsOn) : undefined} />}>
         {row.children.map((id) => <Held key={id} id={id} />)}
         {row.form ? <Setting row={row} press={press} /> : <RowActs row={row} press={press} primary={false} />}   {/* a rule's pattern is edited in its entry, with its own acts */}

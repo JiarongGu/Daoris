@@ -284,7 +284,7 @@ public sealed class ViewService : IDisposable
         {
             MarkLeft();
             lock (gate) Pulse();
-            return new Answer(Compose("home", Since, Places.Tail)[HomePlace.Finished], null);
+            return new Answer(Compose("home", Since, Places.Tail)["place/home"], null);   // the side list's Finished band stands only while it holds something, so the answer is the place
         }
         IRowSource? source;
         lock (gate) publishers.TryGetValue(press.RowId, out source);

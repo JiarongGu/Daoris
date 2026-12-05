@@ -51,7 +51,7 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
   return (
     <Card as="section" className={answered ? "decision-card settled" : "decision-card"} label={title} state={row.state} reference={here} focusable onKeyDown={keys}>
       <Box as="header" className="decision-head">
-        <StateMark state={row.state} />
+        <StateMark state={row.state} quiet />
         <Heading level={3}>{row.opens ? <Link href={`#${row.opens}`}>{title}</Link> : title}</Heading>
         {answered ? null : row.class === "denied" && row.deadline ? <DeadlineChip iso={row.deadline} /> : row.since ? <Time iso={row.since} brief /> : null}
       </Box>

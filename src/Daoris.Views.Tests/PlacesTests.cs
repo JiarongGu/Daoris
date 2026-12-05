@@ -34,28 +34,24 @@ public class PlacesTests
         var side = Sections(home, "region/side");
         var main = Sections(home, "region/main");
         // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not root's.
-        Assert.Equal(["question/1", "line/e"], side["side/waiting"]);
+        Assert.Equal(["need/question/1", "need/line/e"], side["side/waiting"]);
         Assert.Equal(["line/b"], side["side/moving"]);
         Assert.Equal(["line/c"], side["side/finished"]);
         Assert.Equal(["line/d"], side["side/earlier"]);
         Assert.Equal(side["side/waiting"], main["section/waiting"]);
-        Assert.Equal(side["side/moving"], main["section/moving"]);
-        Assert.Equal(side["side/finished"], main["section/finished"]);
         Assert.Equal((side["side/waiting"].Count, side["side/moving"].Count), (home.Waiting, home.Moving));
         Assert.Equal(["composer/ask"], Region(home, "region/composer").Own);
         Assert.Equal(1, home.Accounts);
     }
 
     [Fact]
-    public void The_waiting_sections_are_in_state_NeedsYou_and_Homes_waiting_entries_are_drawn_as_decision_cards()
+    public void The_waiting_sections_are_in_state_NeedsYou_and_nothing_else_is_amber()
     {
         var home = Places.Of("home", Rows(), Noon, Places.Tail);
         var empty = Places.Of("home", [Of("line/b", "line", RowState.Working, 2, subject: "b")], Noon, Places.Tail);
 
         Assert.All(new[] { "side/waiting", "section/waiting" }, id => Assert.Equal(RowState.NeedsYou, Region(home, id.StartsWith("side") ? "region/side" : "region/main").Sections.Single(s => s.Id == id).State));
         Assert.DoesNotContain(Region(empty, "region/main").Sections, s => s.State == RowState.NeedsYou);   // nothing waits: no amber
-        Assert.Equal(Shape.Card, Region(home, "region/main").Sections.Single(s => s.Id == "section/waiting").Draw);
-        Assert.Null(Region(home, "region/main").Sections.Single(s => s.Id == "section/moving").Draw);
     }
 
     [Fact]
@@ -160,11 +156,9 @@ public class PlacesTests
         IReadOnlyList<Row> rows = [.. Rows(), .. steps, Of("composer/desk", "composer", RowState.Idle, 0, Shape.Form)];
 
         var first = Region(Places.Of("home", rows, Noon, Places.Tail), Places.Main).Sections[0];
-        Assert.Equal(("section/get-started", "start/1,start/2,start/3"), (first.Id, string.Join(",", first.Members)));
+        Assert.Equal(("section/get-started", "start/1,start/3"), (first.Id, string.Join(",", first.Members)));
         var (before, home) = (Places.Of("home", Rows(), Noon, Places.Tail), Places.Of("home", rows, Noon, Places.Tail));
-        Assert.Equal((before.Waiting + 1, false), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Contains("start/2")));   // the strip counts the step that waits on root, but a step is not a card: Needs you does not hold it
-        Assert.Equal(RowState.NeedsYou, Region(home, Places.Main).Sections[0].State);   // Get started is the amber one while a step is to do
-        Assert.Equal(Sections(before, Places.Main)[HomePlace.Waiting], Sections(home, Places.Main)[HomePlace.Waiting]);
+        Assert.Equal((before.Waiting + 1, true), (home.Waiting, Sections(home, Places.Main)[HomePlace.Waiting].Contains("need/start/2")));   // the step that waits on root stands in Needs you once, which the strip counts
         Assert.DoesNotContain(Region(Places.Of("home", [.. rows.Select(r => r.Kind == "start" ? r with { State = RowState.Done } : r)], Noon, Places.Tail), Places.Main).Sections, s => s.Id == "section/get-started");
 
         // The assistant stands in a region of every place: the composer, the story, and the steps left as its starters while nothing has been said.
