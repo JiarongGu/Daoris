@@ -134,7 +134,7 @@ public class PermissionTests
         var asking = ask(new PermissionAsk(tool, detail));
         var question = await QuestionAbout(world, System.Text.Json.Nodes.JsonNode.Parse(detail)!.AsObject().Single().Value!.GetValue<string>());   // its argument as written, never escaped
         Assert.Equal(RowState.NeedsYou, question.State);
-        Assert.Equal((true, false), (question.Title.Words!.Key.StartsWith("work.kind.", StringComparison.Ordinal), System.Text.Json.JsonSerializer.Serialize(question).Contains("YES")));   // root's card speaks the policy's words; YES and NO are the holder's
+        Assert.Equal((true, false), (question.Title.Words!.Key.StartsWith("work.headline.", StringComparison.Ordinal), System.Text.Json.JsonSerializer.Serialize(question).Contains("YES")));   // root's card speaks the policy's words; YES and NO are the holder's
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
         Assert.False(asking.IsCompleted);
 
@@ -267,8 +267,9 @@ public class PermissionTests
         string Rm(string at) => $$"""{"command":"rm -r {{at}}","cwd":{{cwd}},"description":"stub:say {{said}}"}""";   // the stub holder reads its answer in the description
         var first = ask(new PermissionAsk("exec_command", Rm("build/x")));
         var card = await QuestionAbout(world, "build/x");   // nothing matches: root's, who widens the rule to a review
-        var pattern = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["pattern"] = "rm -r {repo}/**" });
-        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-machine:reviewer", pattern, card.Version, world.Actors.Root), World.Bound)).Refusal);
+        await world.Work.Access.SetAsync(new Daoris.Access.Rule("builder", Daoris.Access.Call.Run, "rm -r {repo}/**", "machine", null, Daoris.Access.Effect.Ask, "reviewer", default, ""), world.Actors.Root, World.Bound);   // the review is a rule root made in Settings
+        card = await QuestionAbout(world, "build/x");   // the card is drawn again as the rule stands
+        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "yes", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
         Assert.Equal(VerdictKind.AllowOnce, (await first).Kind);
 
         Assert.Equal(expected, (await ask(new PermissionAsk("exec_command", Rm("build/out")))).Kind);
