@@ -27,7 +27,7 @@ static class WorkWords
         CheckDetail = "work.check.detail", CheckExit = "work.check.exit", CheckVacant = "work.check.vacant", SayExit = "work.say.exit", EvidenceSaid = "work.evidence.said", EvidenceLandCut ="work.evidence.land.cut", EvidencePieceCut = "work.evidence.piece.cut", EvidenceSaidCut = "work.evidence.said.cut";
     /// <summary>The families of keys a row names by a value: an act's kind (`work.kind.line.land`), why a holder was passed (`work.tried.turn`), why Daoris read
     /// or ended an answer as it did (`work.answer.unreadable`, `work.answer.deadline`, a panel holder's `work.answer.turn`, a root's allow broader than any suggestion,
-    /// `work.answer.broad`), a rule's answer (`work.rule.allow`, `work.rule.root`), its scope (`work.rule.scope.group`) and the heading of its scope in the card's menu
+    /// `work.answer.broad`), a rule's answer (`work.rule.allow`, `work.rule.root`), its scope (`work.rule.scope.group`) and the label of its scope in the card's menu
     /// (`work.act.never.in.place`); each value is the closed list its type documents.</summary>
     public const string Kind = "work.kind.", Tried = "work.tried.", AnswerReason = "work.answer.", RuleAnswer = "work.rule.", RuleScope = "work.rule.scope.", AlwaysAt = "work.act.always.at.", NeverIn = "work.act.never.in.";
 

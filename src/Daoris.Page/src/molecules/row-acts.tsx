@@ -47,7 +47,7 @@ export function RowActs({ row, press, primary = true, payload, done, acts = row.
           const menu = act.menu.key;
           if (acts.findIndex((a) => a.menu?.key === menu) !== i) return null;
           return <Menu key={menu} label={say(act.menu)} items={acts.flatMap((a) => a.menu?.key === menu
-            ? [{ label: say(a.label), tip: a.tip ? say(a.tip) : undefined, group: a.group ? say(a.group) : undefined, choose: () => (a.opens ? go(a.opens) : void pressed(a)) }] : [])} head={menuHead} />;
+            ? [{ label: say(a.label), tip: a.tip ? say(a.tip) : undefined, choose: () => (a.opens ? go(a.opens) : void pressed(a)) }] : [])} head={menuHead} />;
         })}
       </Box>
       {refusal ? null : <Note tone="fail">{said}</Note>}

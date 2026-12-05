@@ -68,12 +68,6 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
             acts, new Evidence("read", waiting.Since, null), [.. requirements.Select(r => r.Id)], Shape.Landing, id);
     }
 
-    /// <summary>A landing queued for its line's landing key names the session of the landing ahead of it (kind "wait", about the waiting landing's session, its Class the session of the landing ahead: the
-    /// holder at place 1, the one before it after), so an ask's page can tell what waits on what across its sessions. None for a landing that holds it, is not queued, or whose landing ahead is not known.</summary>
-    public static Row? Wait(string id, Waiting waiting, string? aheadSession, int place) =>
-        place == 0 || aheadSession is null ? null
-            : new Row($"{id}/wait", "wait", 0, Text.Of(DeliveryWords.WaitsLanding), null, RowState.Waiting, null, waiting.Since, null, [], new Evidence("read", waiting.Since, null), [], Shape.Item, id, Class: aheadSession);
-
     /// <summary>The ask open for a requirement, only while the landing is open: a stopped, landed or freed landing has no one at work, whatever its last ask was.</summary>
     static Given? OpenFor(LandingState landing, string name) => landing.Stopped is null && landing.Landed is null && landing.Open?.Requirement == name ? landing.Open : null;
 

@@ -136,7 +136,6 @@ public class HolderRowsTests
         Assert.Equal(("yes,no", null), (string.Join(",", card.Acts.Select(a => a.Verb)), card.Form));   // a compound command: once or no, no rule
         var named = Card(asked with { Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) })[0];
         Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-machine", "to-role", "no", "never-repository", "never-machine"], named.Acts.Select(a => a.Verb));   // From now on's items in one list, then Never's two
-        Assert.All(named.Acts, act => Assert.Null(act.Group));
         Assert.All(new[] { named.Acts[0], named.Acts.Single(a => a.Verb == "no") }, act => Assert.Null(act.Menu));   // once and no stand as buttons of their own
         var always = named.Acts.Single(a => a.Verb == "always-repository");
         Assert.Equal(("work.act.always", "work.act.always.at.place", "ws/repo"), (always.Menu!.Key, always.Label.Key, always.Label.Parts!["place"].Args!["name"]));

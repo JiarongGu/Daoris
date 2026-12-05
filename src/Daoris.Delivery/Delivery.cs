@@ -338,9 +338,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
         return new Row($"{requirement.Id}/output", "output", 0, Text.Written(string.Join('\n', tail)), null, RowState.Idle, null, null, null, [], new Evidence("read", log.LastWriteTimeUtc, null), [], Shape.Well, id);
     }
 
-    /// <summary>The session whose landing holds a key, or null where its holder is no landing of this unit.</summary>
-    string? HolderLanding(string? holder) => holder is not null && Log(holder).Read().FirstOrDefault().Fact is Land ? holder : null;
-
     /// <summary>Whether a landing's row has left the window (it finished more than a day ago), as the last build of the rows found it: what was asked about the landing
     /// leaves with it.</summary>
     public bool Gone(string landing) => gone.Contains(landing);
@@ -367,7 +364,6 @@ public sealed partial class Delivery : IDelivery, IDisposable
             children = [.. outputs.Select(o => o.Output is null ? o.c : o.c with { Children = [o.Output.Id] })];
             var judged = Judgement.Of(landing, requirements);
             built.Add(DeliveryRows.Describe(id, landing, judged, place, children));
-            if (DeliveryRows.Wait(id, judged, place > 0 ? HolderLanding(queue.FirstOrDefault(v => v.Place == place - 1)?.Holder) : null, place) is { } wait) built.Add(wait);
             built.AddRange(children);
             built.AddRange(outputs.Select(o => o.Output).OfType<Row>());
             built.AddRange(DeliveryRows.Actors(id, landing, requirements, AgentOf(landing)));

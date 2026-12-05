@@ -31,8 +31,7 @@ public class NeverTests
 
         Assert.Equal(["yes", "for-60", "for-1440", "always-repository", "always-machine", "to-role", "no", "never-repository", "never-machine"], card.Acts.Select(a => a.Verb));   // Once, From now on, No, Never
         var never = card.Acts.Single(a => a.Verb == "never-repository");
-        Assert.Equal(("work.act.never", "work.act.never.in.place", null, true), (never.Menu!.Key, never.Label.Key, never.Group, never.Confirm));   // an item of the Never menu, its scope its words
-        Assert.Null(card.Acts.Single(a => a.Verb == "for-60").Group);   // one list, no headings
+        Assert.Equal(("work.act.never", "work.act.never.in.place", true), (never.Menu!.Key, never.Label.Key, never.Confirm));   // an item of the Never menu, its scope its words
         Assert.Equal("work.act.always", card.Acts.Single(a => a.Verb == "for-60").Menu!.Key);
 
         Assert.Null((await questions.PressAsync(new Press(card.Id, "never-repository", null, card.Version, work.Actors.Root), Ct)).Refusal);

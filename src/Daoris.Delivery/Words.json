@@ -1,7 +1,6 @@
 {
   "delivery.waits.requirement": { "en": "Waiting for {name}", "zh": "等待 {name}" },
   "delivery.waits.code": { "en": "Being carried out now", "zh": "正在自动处理" },
-  "delivery.waits.landing": { "en": "Waiting for another session to land first", "zh": "等待另一个会话先并入" },
   "delivery.waits.lease": { "en": "Waiting to land, place {place} in the queue", "zh": "等待并入主线，排第 {place} 位" },
   "delivery.waits.conflict": { "en": "The change conflicts with the branch in {paths}; it needs your decision", "zh": "该改动与主线在 {paths} 处冲突，需要你来决定" },
   "delivery.waits.git": { "en": "Git would not finish: {why}", "zh": "Git 未能完成：{why}" },
