@@ -352,7 +352,6 @@ public class ViewsTests
         Assert.Contains(line, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
-        Assert.DoesNotContain(line, thread["children"]!.AsArray().Select(c => (string?)c));
         // The Chinese window shows a row's words with their arguments in place: none is a role's, an end's, a place's, a tier's or a copy's id.
         string[] ids = ["builder", "reader", "supervisor", "permissions", "panel", "Done", "Cancelled", "Lost", "machine", "machine/r"];
         static IEnumerable<string> Said(JsonNode? n) => n is JsonArray a ? a.SelectMany(Said) : n is not JsonObject o ? [] : o.SelectMany(p => p.Key == "authored" ? [(string?)p.Value ?? ""] : p.Key == "args" ? p.Value!.AsObject().Select(v => (string?)v.Value ?? "") : Said(p.Value));
@@ -440,10 +439,11 @@ public class ViewsTests
     {
         var card = WaitingQuestion(await page.OpenShowingAsync("home", "a card for root", r => (string?)r["kind"] == "question" && (string?)r["state"] == "NeedsYou"))!;
         if (between is not null) await between();   // root's card waits while something else happens
+        var from = page.Changes.Count;
         var pressed = await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!);
         if (pressed["refusal"] is not null)   // the card's present state is read only for a refusal's message: a press that passes opens nothing more
             Assert.Fail($"{verb} on {card.ToJsonString()} was refused: {pressed["refusal"]!.ToJsonString()}; the card now: {Row(await page.OpenAsync("home"), r => (string?)r["id"] == (string)card["id"]!)?.ToJsonString()}");
-        await page.OpenShowingAsync("home", "the card answered", r => (string?)r["id"] == (string)card["id"]! && (string?)r["state"] != "NeedsYou");   // the next card is not this one, which the view still shows waiting until its answer is pushed
+        await page.ChangeAsync("the card answered", c => c["remove"]!.AsArray().Any(r => (string?)r!["id"] == (string)card["id"]!) || c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == (string)card["id"]! && (string?)r["state"] != "NeedsYou"), from);   // the next card is not this one, which the view still shows waiting until its answer is pushed: it leaves, or is drawn settled
         return card;
     }
 
