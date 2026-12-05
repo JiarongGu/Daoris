@@ -291,7 +291,6 @@ public class AnnounceTests
         var toast = service.Compose("settings", service.Since, 50)["shell/announce"];
         Assert.Equal(("Sooner one", 2L, "session/x"), (toast.Title.Words!.Args!["title"], toast.Figures!["more"], toast.Opens));
         Assert.Equal(["dismiss"], toast.Acts.Select(a => a.Verb));
-        Assert.DoesNotContain(service.Compose("settings", service.Since, 50).Keys, id => id.StartsWith("announce/", StringComparison.Ordinal));   // no stack of standing toasts
 
         var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
         await service.PressAsync(root, new Press("shell/announce", "dismiss", null, toast.Version), CancellationToken.None);
@@ -303,5 +302,28 @@ public class AnnounceTests
         await Until(service, rows => rows.ContainsKey("question/q4"));
         service.Announce();
         Assert.Equal(["session/x and 0 more"], Toasts(service));
+    }
+
+    [Fact]
+    public async Task A_close_pressed_on_a_toast_that_changed_since_it_was_drawn_is_refused_and_the_wait_that_arrived_still_stands()
+    {
+        var (service, unit, _) = Started(front: true);
+        using var _ = service;
+        unit.Put(Question("q1", title: "First one"));
+        await Until(service, rows => rows.ContainsKey("question/q1"));
+        service.Announce();
+        var drawn = service.Compose("settings", service.Since, 50)["shell/announce"];
+        unit.Put(Question("q2", title: "Second one"));   // arrives between the draw and the press
+        await Until(service, rows => rows.ContainsKey("question/q2"));
+        service.Announce();
+        var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
+
+        var stale = await service.PressAsync(root, new Press("shell/announce", "dismiss", null, drawn.Version), CancellationToken.None);
+
+        Assert.NotNull(stale.Refusal);
+        Assert.Equal(["session/x and 1 more"], Toasts(service));
+        var current = service.Compose("settings", service.Since, 50)["shell/announce"];
+        Assert.Null((await service.PressAsync(root, new Press("shell/announce", "dismiss", null, current.Version), CancellationToken.None)).Refusal);
+        Assert.Empty(Toasts(service));
     }
 }

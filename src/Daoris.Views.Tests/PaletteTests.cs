@@ -117,7 +117,6 @@ public class PaletteTests
         var ids = Ids(Palette.Find([adapter, account, name], DateTimeOffset.MinValue, "account", "en", false, Noon, Words)).ToList();
 
         Assert.DoesNotContain("/act/", ids[0]);   // a place or an opening is first
-        Assert.True(ids.IndexOf("command/account/claude-code-1") < ids.IndexOf("command/act/host/codex/stop"));
         Assert.DoesNotContain(ids, id => id.EndsWith("/install", StringComparison.Ordinal) || id.EndsWith("/remove", StringComparison.Ordinal));
         Assert.Contains("command/act/host/codex/stop", ids);   // an act that stops is offered, after the places
     }

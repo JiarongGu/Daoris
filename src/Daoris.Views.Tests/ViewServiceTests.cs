@@ -136,6 +136,21 @@ public class ViewServiceTests
     }
 
     [Fact]
+    public async Task The_status_bar_names_the_open_sessions_role_repository_and_account_by_the_fields_it_has_and_always_says_the_tier_or_that_none_was_reported()
+    {
+        Row Session(string key, string repository) => Line($"line/{key}", RowState.Working, 0) with { Detail = repository.Length == 0 ? null : Text.Written(repository), Children = [$"part/{key}"] };
+        Row Part(string key, Words detail) => Line("line/x", RowState.Idle, 0) with { Id = $"part/{key}", Kind = "part", Detail = new Text(detail, null), Subject = null };
+        var role = new Dictionary<string, Words> { ["actor"] = new("lines.actor.builder") };
+        using var service = await Started(new Clock(Noon), Session("a", "atlas"), Part("a", new Words("lines.part.running", new Dictionary<string, string> { ["account"] = "Claude Code 1", ["tier"] = "opus" }, role)),
+            Session("b", ""), Part("b", new Words("lines.part.running", new Dictionary<string, string> { ["account"] = "Claude Code 2" })), Line("line/z", RowState.Working, 1));
+
+        string[] Said(string place) { var rows = service.Compose(place, service.Since, 50); return [.. rows["place/shell"].Children.Where(id => id.StartsWith("status/", StringComparison.Ordinal) && rows[id].Class == "right").Select(id => $"{id}={rows[id].Title.Authored ?? rows[id].Title.Words!.Key}")]; }
+
+        Assert.Equal(["status/role=lines.actor.builder", "status/repository=atlas", "status/account=Claude Code 1", "status/tier=views.status.tier"], Said("session/a"));
+        Assert.Equal(["status/account=Claude Code 2", "status/tier=views.status.tier.untold"], Said("session/b"));   // no empty field and no placeholder; the tier says it was not reported
+    }
+
+    [Fact]
     public async Task A_section_sends_how_many_it_holds_as_an_argument_of_its_title_with_its_lead_apart_and_an_empty_one_says_so()
     {
         var clock = new Clock(Noon);
