@@ -36,7 +36,7 @@ function Held({ id }: { id: string }) {
 }
 
 /// A row as one line that opens in place (a thread of Home): its state mark, title (one line, cut, a link where the row says what it opens), detail, its glance facts and the state's word with what it waits on and until when;
-/// opened (the core says so by the class `fold-open`, else `fold`) the title whole, then its other children, each as its own shape says, and its acts. The box over the board narrows it by its words.
+/// opened (the core says so by the class `fold-open`, else `fold`) the title whole on its own line (it wraps there), then its other children, each as its own shape says, and its acts. The box over the board narrows it by its words.
 export function EntryRow({ row, press }: { row: Row; press: Press }) {
   const { query } = useContext(BoardFilter);
   const title = show(row.title);
@@ -45,7 +45,6 @@ export function EntryRow({ row, press }: { row: Row; press: Press }) {
   return (
     <Card as="section" className="entry-card entry" label={title} state={row.state} data={row.id}>
       <Disclosure open={row.class?.split(" ").includes("fold-open") ?? false} summary={<EntryLine row={row} name={row.opens ? <Link href={`#${row.opens}`}>{heading}</Link> : heading} sub={row.detail ? show(row.detail) : undefined} sentence={row.waitsOn ? show(row.waitsOn) : undefined} />}>
-        {marked(row, "whole") ? <Paragraph lines>{title}</Paragraph> : null}
         {row.children.map((id) => <Held key={id} id={id} />)}
         {row.form ? <Setting row={row} press={press} /> : <RowActs row={row} press={press} primary={false} />}   {/* a rule's pattern is edited in its entry, with its own acts */}
       </Disclosure>

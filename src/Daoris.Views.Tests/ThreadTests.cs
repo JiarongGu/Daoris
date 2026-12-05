@@ -33,18 +33,6 @@ public class ThreadTests
     static Row Made(Layout layout, string id) => layout.Extra.Single(r => r.Id == id);
 
     [Fact]
-    public void A_thread_whose_words_run_past_one_line_is_marked_whole_so_the_page_draws_them_once_more_and_a_short_one_is_not()
-    {
-        var long1 = Text.Written("Fix the login redirect\nand then the logout one");
-        var long2 = Text.Written(new string('x', 200));
-        IReadOnlyList<Row> board = [R("ask/1", "ask", RowState.Idle, 0, title: long1), R("ask/2", "ask", RowState.Idle, 1, title: long2), R("ask/3", "ask", RowState.Idle, 2, title: Text.Written("Short"))];
-
-        var home = Places.Of("home", board, Noon, Places.Tail);
-
-        Assert.Equal(("fold whole", "fold whole", "fold"), (Made(home, "thread/1").Class, Made(home, "thread/2").Class, Made(home, "thread/3").Class));
-    }
-
-    [Fact]
     public void A_thread_stands_once_in_its_leading_sessions_band_and_arrives_open_while_it_needs_you_a_closed_one_otherwise()
     {
         var home = Places.Of("home", Board(), Noon, Places.Tail);

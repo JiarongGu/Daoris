@@ -34,13 +34,13 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
     IReadOnlyList<Row> Build()
     {
         Building?.Invoke();
-        var read = new Evidence("read", clock.Now, null);   // read when it is built, not when the process began
         var asked = new Dictionary<string, QuestionState>();
         foreach (var q in questions()) asked.TryAdd(q.Asked.Asker, q);   // the first question of an asker, as a scan would find it
         var (lines, total) = policy.Audit(Shown);
+        var read = new Evidence("read", lines.Count > 0 ? lines.Max(l => l.At) : clock.Now, null);   // as of the newest decision shown: a build that changes nothing re-sends nothing
         var rules = policy.Standing().Rules.ToDictionary(r => Gate.Key(r).Replace('\n', ' '), Gate.IdOf);
         var built = new List<Row> { new("audit/note", "audit-note", 1, Text.Of("work.audit.note"), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit") };
-        foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules, asked, read) : Written(line, rules, read));
+        foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules, asked) : Written(line, rules));
         if (total > lines.Count)
             built.Add(new Row(Earlier, "audit-earlier", 1, Text.Of("work.audit.earlier", new Dictionary<string, string> { ["count"] = (total - lines.Count).ToString(CultureInfo.InvariantCulture) }), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit"));
         return built;
@@ -51,14 +51,14 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
 
     static Words Say(string key, params (string, Words)[] parts) => new(key, null, parts.ToDictionary(p => p.Item1, p => p.Item2));
 
-    IEnumerable<Row> Decided(Gate.Audited line, Verdict v, Dictionary<string, string> rules, Dictionary<string, QuestionState> asked, Evidence read)
+    IEnumerable<Row> Decided(Gate.Audited line, Verdict v, Dictionary<string, string> rules, Dictionary<string, QuestionState> asked)
     {
         var question = v.Subject is { } subject ? asked.GetValueOrDefault(subject) : null;
         var what = question?.Asked.Evidence ?? (v.Paths is { Count: > 0 } paths ? string.Join('\n', paths) : null);
         var children = new List<Row>();
-        if (what is not null) children.Add(new Row($"audit/{line.Id}/what", "well", 1, Text.Written(Question.Cut(what)), Text.Of("work.audit.what"), RowState.Idle, null, line.At, null, [], read, [], Shape.Well, "audit"));
+        if (what is not null) children.Add(new Row($"audit/{line.Id}/what", "well", 1, Text.Written(Question.Cut(what)), Text.Of("work.audit.what"), RowState.Idle, null, line.At, null, [], new Evidence("read", line.At, null), [], Shape.Well, "audit"));   // a line's parts are as of its decision
         var made = question?.Answer?.Rule;   // the rule the answer made (From now on, Never) is the one the person meets afterwards; else the rule that decided
-        if (made is not null ? rules.ContainsValue(made) : v.Rule is { } key && rules.TryGetValue(key, out made)) children.Add(Link(line, made!, read));
+        if (made is not null ? rules.ContainsValue(made) : v.Rule is { } key && rules.TryGetValue(key, out made)) children.Add(Link(line, made!));
         var (state, says) = v.Effect switch
         {
             Effect.Allow => (RowState.Done, new Words("work.audit.allowed")),
@@ -76,14 +76,14 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
         return children.Prepend(Line(line, title, detail, state, says, v.Session is null ? null : $"session/{v.Session}", children));
     }
 
-    IEnumerable<Row> Written(Gate.Audited line, Dictionary<string, string> rules, Evidence read)
+    IEnumerable<Row> Written(Gate.Audited line, Dictionary<string, string> rules)
     {
         var rule = line.Rule!;
         var title = new Text(WorkRows.RuleWords(Policy.Wire(rule), rule.Role, rule.Place, null, rule.Pattern), null);
-        var children = rules.ContainsValue(Gate.IdOf(rule)) ? new List<Row> { Link(line, Gate.IdOf(rule), read) } : [];   // a rule removed since is linked to nowhere
+        var children = rules.ContainsValue(Gate.IdOf(rule)) ? new List<Row> { Link(line, Gate.IdOf(rule)) } : [];   // a rule removed since is linked to nowhere
         return children.Prepend(Line(line, title, line.By is null ? null : new Text(who(line.By), null), RowState.Done, new Words("work.audit." + line.Type["rule.".Length..]), null, children));
     }
 
     /// <summary>*See the rule*: the rule an answer made, decided or was written, a line that opens Permissions at it where it still stands.</summary>
-    Row Link(Gate.Audited line, string rule, Evidence read) => new($"audit/{line.Id}/rule", "fact", 1, Text.Of(Wording.SeeRule), null, RowState.Idle, null, line.At, null, [], read, [], Shape.Fact, rule, "settings/risk");
+    Row Link(Gate.Audited line, string rule) => new($"audit/{line.Id}/rule", "fact", 1, Text.Of(Wording.SeeRule), null, RowState.Idle, null, line.At, null, [], new Evidence("read", line.At, null), [], Shape.Fact, rule, "settings/risk");
 }
