@@ -158,7 +158,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | Component | States | Now |
 |---|---|---|
 | `box`, `text` (heading, paragraph, text; tones ink, soft, faint, mono), `time` | — | reused |
-| `button` (primary, default, ghost, danger, search; sizes control, control-sm, icon) | rest, hover, pressed, focus, disabled, sending, holding | replaces `button` (keeps `Link`; `Nav` moves into `place-button`); the search variant, the side panel's field that opens the palette, built (slice 6) |
+| `button` (primary, default, ghost, danger, search; sizes control, control-sm, icon) | rest, hover, pressed, focus, disabled, sending, holding | replaces `button` (keeps `Link`; `Nav` went with the activity bar (window slice 3): the sidebar's doors are `shell/nav` rows); the search variant, the side panel's field that opens the palette, built (slice 6) |
 | `icon` (an in-house sprite of about 24 glyphs and the 7 state shapes) | — | replaces `icon` |
 | `field` (one line, many lines growing to 8, search) | rest, focus, disabled, invalid | extends `field`; the search form, a combobox over the list it controls that takes the focus on arriving, built (slice 6) |
 | `chip`, `pill` (tones neutral, accent, you, ok, fail), `count` | — | replaces `badge` |
@@ -178,7 +178,6 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `fold` (a summary line that opens in place) | closed, open | new |
 | `said-head` (role, agent, tier, time) | — | new |
 | `side-item` (mark, title, one sub line, time) | rest, hover, current, unread | new; replaces `row-line` in lists |
-| `place-button` (icon, tip, count) | rest, hover, current | new; replaces `Nav` |
 | `pick` (chips that choose one of a row's children; a combobox past six) | rest, open, picked, none to pick | replaces `Choice` in `composer` |
 | `setting-row` (label, hint, control) | rest, focus, disabled | built (slice 12) under the `setting` organism; `pick` chips serve its controls (slice 9) |
 | `passage` (a `well` under its caption; `Shape.Well`) | — | built (slice 12) |

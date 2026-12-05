@@ -30,9 +30,9 @@ progress is not hidden. Places without cards show the assistant whatever the cho
 The rail stands beside the pane only where the pane keeps its reading column. Otherwise it is the sheet over the pane,
 as below 80rem today.
 
-The breakpoint is computed from the tokens (activity 48, side 300, rail 400, column 720 px):
-- beside the side panel: about 92rem;
-- with the side panel hidden: about 73rem.
+The breakpoint is computed from the tokens (side 18.75rem, column 46rem, rail 25rem; there is no activity bar since slice 3 of the window redesign):
+- beside the side panel: 89.75rem;
+- with the side panel hidden: 71rem.
 
 Measure the exact numbers from the tokens, and say them in `14-window-design.md`.
 
