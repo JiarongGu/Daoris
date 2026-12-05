@@ -208,4 +208,23 @@ public class HeldProcessesTests : IDisposable
         await Task.Delay(500);
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(child));
     }
+
+    [Fact]
+    public async Task A_line_is_read_the_moment_it_is_complete_when_it_fills_a_read_and_a_long_line_written_in_pauses_is_read_whole()
+    {
+        // The first line is exactly the reader's byte buffer (1024 bytes) and the writer then waits on us, so a reader that waits for more before it hands a full buffer's lines over would never return it.
+        var p = Start(Node(@"process.stdout.write('x'.repeat(1023) + '\n');
+            process.stdin.once('data', () => { let at = 0; const long = 'y'.repeat(1300);
+              const t = setInterval(() => { if (at < long.length) { process.stdout.write(long.slice(at, at + 256)); at += 256; } else { process.stdout.write('\nsecond\n'); clearInterval(t); } }, 30); });
+            setInterval(() => {}, 1000)"));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var lines = p.Lines.GetAsyncEnumerator(cts.Token);
+        Assert.True(await lines.MoveNextAsync());
+        Assert.Equal(new string('x', 1023), lines.Current);
+        p.Input.WriteLine("go");
+        Assert.True(await lines.MoveNextAsync());
+        Assert.Equal(new string('y', 1300), lines.Current);
+        Assert.True(await lines.MoveNextAsync());
+        Assert.Equal("second", lines.Current);
+    }
 }
