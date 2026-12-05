@@ -135,9 +135,9 @@ public class ViewsTests
 
         var snapshot = await AskedAsync(page);
 
-        var waiting = snapshot["rows"]!.AsArray().Single(r => (string?)r!["id"] == "section/waiting");   // Waiting on you holds the thread that holds the question
+        var waiting = snapshot["rows"]!.AsArray().Single(r => (string?)r!["id"] == "section/waiting");   // Waiting on you holds the wait that holds the question
         var asked = (string?)WaitingQuestion(snapshot)!["id"];
-        var held = waiting!["children"]!.AsArray().Select(c => (string?)c).SelectMany(c => snapshot["rows"]!.AsArray().Where(r => (string?)r!["id"] == c).SelectMany(r => (r!["children"]?.AsArray() ?? []).Select(k => (string?)k).Append(c)));   // the thread that holds the question, or the card itself while its line is not yet published
+        var held = waiting!["children"]!.AsArray().Select(c => (string?)c).SelectMany(c => snapshot["rows"]!.AsArray().Where(r => (string?)r!["id"] == c).SelectMany(r => (r!["children"]?.AsArray() ?? []).Select(k => (string?)k).Append(c)));   // the wait that holds the question, or the card itself while its line is not yet published
         Assert.Contains(asked, held);
         Assert.Equal("home", (string?)snapshot["place"]);
         Assert.Contains(WaitingQuestion(snapshot)!["acts"]!.AsArray(), a => (string?)a!["verb"] == "yes");
@@ -156,7 +156,7 @@ public class ViewsTests
         var reply = await page.PressAsync(id, "yes", (long)question["version"]!);
 
         Assert.Equal("Done", (string?)reply["row"]!["state"]);
-        var change = await page.ChangeAsync("the question answered in a change (it leaves the thread it waited in)", c => c.ToJsonString().Contains(id), from);
+        var change = await page.ChangeAsync("the question answered in a change (it leaves the wait it stood in)", c => c.ToJsonString().Contains(id), from);
         Assert.True((long)change["seq"]! > (long)snapshot["seq"]!);
     }
 
