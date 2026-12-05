@@ -19,7 +19,8 @@ public class WordsTests
     /// <summary>Every entry of every catalogue: its file, key, English and Chinese.</summary>
     static IEnumerable<(string File, string Key, string En, string Zh)> Entries()
     {
-        var catalogues = Directory.GetFiles(Src, "Words.json", SearchOption.AllDirectories).Where(f => Path.GetFileName(Path.GetDirectoryName(f))!.StartsWith("Daoris.", StringComparison.Ordinal) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")).ToList();
+        // A unit's catalogue stands at its folder's top: looked for there alone, never walked into build output, where other tests make and remove scratch folders
+        var catalogues = Directory.GetDirectories(Src, "Daoris.*").Select(unit => Path.Combine(unit, "Words.json")).Where(File.Exists).ToList();
         Assert.True(catalogues.Count >= 9, $"found {catalogues.Count} unit catalogues");   // a glob that finds none would pass every rule
         foreach (var file in catalogues)
             foreach (var (key, texts) in JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(file))!)
