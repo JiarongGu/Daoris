@@ -17,7 +17,7 @@ public class RailRowsTests
         var gate = LandingState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)), (t.AddMinutes(2), requests.Ask("checks", "abc", key: "tree"))], requests.Of);
         var read = LandingState.Of([(t, taken), (t.AddMinutes(1), new Submitted(candidate)),
             (t.AddMinutes(2), requests.End(requests.Ask("reader", "abc", key: "change", answerer: "role:reader"), Outcome.Pass, t.AddMinutes(3), tier: "stub-large", by: "reader-actor"))], requests.Of);
-        Func<RequestState, string?> agent = _ => "stub-quiet";   // who read: the agent of the actor that ended it, as the unit knows it
+        Func<RequestState, string?> agent = _ => "stub-second";   // who read: the agent of the actor that ended it, as the unit knows it
 
         var requirements = DeliveryRows.Requirements("landing-1", gate, [new Need("checks"), new Need("reader", Review: true)], agent, Who);
         var actors = DeliveryRows.Actors("landing-1", gate, [new Need("checks"), new Need("reader", Review: true)], agent);
@@ -31,7 +31,7 @@ public class RailRowsTests
         Assert.Equal(("process", Shape.Agent, RowState.Working, "landing-1", "checks"), (process.Kind, process.Shape, process.State, process.Subject, process.Title.Authored));
         Assert.True(process.Offers("stop"));
         var reader = Assert.Single(read1);
-        Assert.Equal(("reader", RowState.Done, "stub-quiet", "stub-large"), (reader.Kind, reader.State, reader.Title.Authored, reader.Evidence.Tier));
+        Assert.Equal(("reader", RowState.Done, "stub-second", "stub-large"), (reader.Kind, reader.State, reader.Title.Authored, reader.Evidence.Tier));
         Assert.False(reader.Offers("stop"));
     }
 

@@ -107,12 +107,12 @@ public class TransientTests
     {
         using var world = new World();
         var line = await FailedAndReopened(world, "stub:overloaded");
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
 
         world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part after the wait");
 
-        Assert.Equal("stub-quiet", world.Facts(line).OfType<PartOpened>().Last().Agent);
+        Assert.Equal("stub-second", world.Facts(line).OfType<PartOpened>().Last().Agent);
     }
 
     [Fact]

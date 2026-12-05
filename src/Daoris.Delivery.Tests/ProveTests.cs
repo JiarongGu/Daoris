@@ -133,13 +133,13 @@ public class ProveTests
     [Fact]
     public async Task A_reader_is_the_seats_agent_and_reads_the_change_in_the_copy_with_every_ask_denied_and_its_pass_lands_the_run()
     {
-        using var rig = new Rig(Reader, reader: "stub-quiet", files: [.. Files, ("AGENTS.md", "stub:twice RED narrating first|PASS")]);
+        using var rig = new Rig(Reader, reader: "stub-second", files: [.. Files, ("AGENTS.md", "stub:twice RED narrating first|PASS")]);
         await rig.SignIn("a");
         var (session, commit) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
 
         var start = Assert.Single(rig.Spy.Started);
-        Assert.Equal("stub-quiet", start.Agent.Value);   // the seat's agent
+        Assert.Equal("stub-second", start.Agent.Value);   // the seat's agent
         Assert.NotEqual(rig.Held["work"].Path, start.WorkingDirectory);   // in a copy of Prove's own
         Assert.Equal((RunMode.Read, "read"), (start.Mode, File.ReadAllText(Path.Combine(rig.Home("a"), "mode"))));   // read-only by the agent's own mode
         Assert.Contains("+feature", start.Prompt);   // the change
@@ -149,7 +149,7 @@ public class ProveTests
         Assert.Equal(Landing.Landed, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
         var (_, reading) = Assert.Single(rig.Checks(session, "reader"));   // one request, bound to the change it read and ended by its own session
         Assert.Equal(("role:reader", $"r/reader@{rig.All(session).OfType<Submitted>().Single().Candidate.Change}", Outcome.Pass), (reading.Asked.Answerer, reading.Asked.Subject, reading.End!.Outcome));
-        Assert.Equal("stub-quiet", rig.Actors.Get(reading.End.By)!.Agent);
+        Assert.Equal("stub-second", rig.Actors.Get(reading.End.By)!.Agent);
         Assert.NotEqual(rig.Maker.Session, rig.Actors.Get(reading.End.By)!.Session);
     }
 
@@ -268,7 +268,7 @@ public class ProveTests
     [Fact]
     public async Task A_readers_RED_returns_its_findings_and_the_requirement_row_says_who_read_and_which_tier()
     {
-        using var rig = new Rig(Reader, reader: "stub-quiet", files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);
+        using var rig = new Rig(Reader, reader: "stub-second", files: [.. Files, ("AGENTS.md", "stub:twice PASS too soon|  RED the loop never ends")]);
         await rig.SignIn("a");
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -280,7 +280,7 @@ public class ProveTests
         Assert.Equal([child.Id], rows.Single(r => r.Kind == "landing").Children);
         Assert.Equal((Shape.Landing, Shape.Requirement), (rows.Single(r => r.Kind == "landing").Shape, child.Shape));
         var by = child.Detail!.Words!.Parts!["by"];
-        Assert.Equal((RowState.Failed, "delivery.evidence.agent", "actor.holder", "role.reader", "stub-quiet"), (child.State, child.Detail.Words.Key, by.Key, by.Parts!["role"].Key, by.Args!["agent"]));
+        Assert.Equal((RowState.Failed, "delivery.evidence.agent", "actor.holder", "role.reader", "stub-second"), (child.State, child.Detail.Words.Key, by.Key, by.Parts!["role"].Key, by.Args!["agent"]));
         Assert.NotNull(child.Evidence.Tier);
     }
 
@@ -484,7 +484,7 @@ public class ProveTests
     [Fact]
     public async Task A_reader_seat_cast_anew_is_read_at_the_next_ask()
     {
-        using var rig = new Rig(Reader, reader: "stub-quiet", files: Brief("RED fix it"));
+        using var rig = new Rig(Reader, reader: "stub-second", files: Brief("RED fix it"));
         await rig.SignIn("a");
         var (session, _) = await Submitted(rig);
         await rig.Delivery.LookAsync(Bound);
@@ -493,7 +493,7 @@ public class ProveTests
         await rig.Delivery.LandAsync(session, Rig.Id, rig.Commit("work", "c.txt", "more\n"), Bound);
         await rig.Delivery.LookAsync(Bound);
 
-        Assert.Equal(["stub-quiet", "stub"], rig.Spy.Started.Select(s => s.Agent.Value));
+        Assert.Equal(["stub-second", "stub"], rig.Spy.Started.Select(s => s.Agent.Value));
     }
 
     [Fact]
@@ -565,7 +565,7 @@ public class ProveTests
     [Fact]
     public async Task A_reading_from_the_runs_own_session_is_never_a_pass()
     {
-        using var rig = new Rig(Reader, reader: "stub-quiet", files: Brief("PASS"));
+        using var rig = new Rig(Reader, reader: "stub-second", files: Brief("PASS"));
         await rig.SignIn("a");
         rig.WrapActors = actors => new SameSession(actors, rig.Maker);   // the reader answers from the session that made the work
         rig.Open();

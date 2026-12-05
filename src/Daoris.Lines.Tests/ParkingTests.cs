@@ -173,14 +173,14 @@ public class ParkingTests
         var line = await AtRest(world);
 
         world.Reopen();   // the restart freed the line's copy
-        world.SignInQuiet();
-        File.WriteAllText(Path.Combine(world.Scratch.Sub("quiet-home"), "release"), "");   // the brief's hold lets go at once
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        world.SignInSecond();
+        File.WriteAllText(Path.Combine(world.Scratch.Sub("second-home"), "release"), "");   // the brief's hold lets go at once
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         await world.Until(line, f => Parked(f, 2) || Faulted(f), "the handed-over part's turn settled");
 
         var facts = world.Facts(line);
         Assert.False(Faulted(facts));   // its settle read the head of a copy the line holds
-        Assert.Equal(("stub-quiet", "agent"), (facts.OfType<PartOpened>().Last().Agent, facts.OfType<PartOpened>().Last().Why));
+        Assert.Equal(("stub-second", "agent"), (facts.OfType<PartOpened>().Last().Agent, facts.OfType<PartOpened>().Last().Why));
     }
 
     [Fact]
@@ -240,29 +240,6 @@ public class ParkingTests
         Assert.Equal(["start", "wake"], world.Facts(line).OfType<PartOpened>().Select(p => p.Why));
         Assert.Contains(Line.FinishWords, world.Spy.Started.Last().Prompt);
         await landing.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_turn_ended_by_going_quiet_settles_without_parking_and_its_process_takes_the_next_word()
-    {
-        using var world = new World();
-        world.SignInQuiet();
-        world.BuilderCast = new Seat("builder", "machine", "stub-quiet", "any");
-        var line = await world.Start("Look", "stub:silent");   // it speaks, then neither ends its turn nor asks anything
-        var done = world.Spy.Started.Last().Tools.Single(t => t.Name == "done");
-        Assert.StartsWith("Noted", await done.Handler(new Dictionary<string, string> { ["why"] = "it asks for a report only" }, Bound));   // nothing is told at its end
-        await world.Until(line, f =>
-        {
-            if (f.OfType<Settled>().Any()) return true;
-            world.Clock.Now += TimeSpan.FromMinutes(1);   // the quiet bound passes once something was heard
-            return false;
-        }, "the quiet end settled");
-
-        await Say(world, line, "and this");   // under the gate, after the settle
-        var facts = world.Facts(line);
-        Assert.Empty(facts.OfType<PartEnded>());
-        Assert.Single(facts.OfType<PartOpened>());
-        Assert.Single(facts.OfType<Delivered>());   // told to the process that went quiet
     }
 
     [Fact]

@@ -275,20 +275,6 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
-    public async Task A_quiet_turn_that_says_no_end_is_ended_once_the_clock_passes_the_quiet_bound()
-    {
-        await h.SignedIn(TestAgents.StubQuiet, "q");
-        var (run, facts) = await h.Start(h.Request("stub:silent", TestAgents.StubQuiet));
-        await facts.Until(f => f is Said);
-        h.Clock.Now += Harness.QuietEnd;
-        var turn = await facts.ThroughTurn();
-        Assert.True(Assert.IsType<TurnEnded>(turn.Last()).Quiet);   // the agent never said so
-
-        await run.FinishAsync();
-        Assert.Equal(EndKind.Done, ((Ended)(await facts.ThroughEnd()).Last()).Kind);
-    }
-
-    [Fact]
     public async Task A_model_the_agent_refuses_to_set_lets_the_open_go_on_with_the_tier_asked_and_not_acknowledged()
     {
         await h.SignedIn(TestAgents.Stub, "a");

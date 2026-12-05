@@ -162,9 +162,6 @@ It retires by a revert: a part ended `Parked` reads to the old code as a line wi
 
 - **A resume is slower than a say.** Each word to a resting session waits for a start; with a busy machine, for a ticket. The row says which.
 - **A resume may miss the maker's cache** if a new process changes the prefix (the agent's own opening context, the served tools' order). Flip 6 reads it; the tools are constants in a fixed order (`Line.cs:62-94`).
-- **Tokens reported after a quiet end** (`Line.cs:305`) are lost if they come after the park. The part's end takes what has come (`:281`).
-- **A quiet end is not the agent's end.** Codex says no end; the door takes 60 s of quiet as one while its prompt may still run. Parking there would end the agent mid-work, so a
-  quiet end settles without parking and its process stays until the next word or a move.
 - **A finish is a kill with no close.** The process tree is ended at the settle; a resume may lose the turn the agent had not yet written down. Flip 6 checks it.
 - **A held word taken back while the wake waits** leaves a place wait with nothing to tell: the walk must end it, not open an empty part.
 - **Actors and part rows grow by one per wake.**
@@ -185,7 +182,6 @@ None. At once against a grace is decided by the standing rules (no fixed numbers
     minutes): until it ends a part that needs the copy waits the way a ticket waits and the take's end looks again, and a finish waits for that take alone, outside the gate. A take that fails is a fault, and the fault's timer looks again and takes it again (no supervisor is asked for it: a failing take is the drive's or git's, shown as the fault's words); a finish while it has failed is refused with words. A line the take finds over returns what it took.
   - *A restart that finds a turn ended and not settled* (killed between `TurnEnded` and `Settled`) ends that part `Lost`, not `Parked`: it resumes, so its turn is decided.
   - *Finish wakes a parked line*: its words are a held word like any other.
-  - *Only a turn end the agent reported parks.* A turn the quiet bound ended (`TurnEnded.Quiet`, Codex) settles and keeps its process.
   - *A word taken back while its wake waits at a limit* clears the line's wait for a place in the fold, so the row and the stall see a parked line.
   - *Words told to a part whose run ended at its open* (`Run.Ended`, a resume refused) stay held: the briefed part after it is told them, and nothing it never took is carried as told.
   - *No part opens for a session that exited*, whatever asks for it (a word, a hand-over), as the look already held.

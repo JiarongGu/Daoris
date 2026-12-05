@@ -155,7 +155,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
  hand-overs hold no act, so they never leave it.
 - **Parking.** A turn that settles with nothing to tell (`Wait`, the stall `Ask`, a hand-over's `Move`) writes `PartEnded(part, "Parked")`, then finishes its run, and the place goes back; a word held at the
   turn's end is told in the same process. Only the idle open part parks, and only at a turn end the agent reported: an ask to a role and a permission put to root wait inside a running
-  turn, and a turn the quiet bound ended (Codex's) keeps its process, since its prompt may still run. A word kept for a parked line, Finish's words included, wakes it through the
+  turn. A word kept for a parked line, Finish's words included, wakes it through the
   place walk (why `wake`): its own account, ready, resumes the same conversation told the held words alone; a limited account goes through the `Decider`; a refused resume is today's briefed part. A move
   parks an idle part before the next asks for its place. A landing seen while parked, or a session exited, opens nothing. A part opens only on a copy the line holds (one a restart freed
   is taken again), and words told to a part whose run ended at its open stay held for the next. Its row says it is parked and what it waits for (`lines.waits.landing`, `.part`, `.say`,

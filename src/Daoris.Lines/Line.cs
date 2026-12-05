@@ -44,7 +44,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         public Run Run = run;
         public string Name = name;
         public readonly System.Text.StringBuilder Last = new();
-        public bool Superseded, Wrote, Resumed, TurnSeen, Quiet, Broke = true;   // Broke: the next chunk begins a new message; Quiet: its last turn was ended by the quiet bound, not the agent
+        public bool Superseded, Wrote, Resumed, TurnSeen, Broke = true;   // Broke: the next chunk begins a new message
         public string Sent = "";
         public Spent? Turn;   // what the agent reported spending that no fact holds yet: the next turn's end or the part's end writes it
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -317,9 +317,8 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
                     case MessageEnded: part.Broke = true; break;
                     case TierRan tier: Append(new PartTier(part.Id, tier.Ran)); break;
                     case ModeChanged changed: Append(new PartMode(part.Id, Access(changed.Mode), changed.Mode.Id, changed.Mode.PreAllowed)); break;
-                    case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's (after a quiet end) go with the next end
-                    case AgentTurnEnded turnEnded when !part.Superseded:
-                        part.Quiet = turnEnded.Quiet;
+                    case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's go with the next end
+                    case AgentTurnEnded when !part.Superseded:
                         var last = part.Last.ToString();
                         part.Last.Clear();   // the next turn's last message is its own, or none
                         part.Broke = true;
@@ -364,7 +363,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             var decision = DecideEnd(State);
             await ActAsync(decision);
             Append(new Settled(turn));
-            if (decision is Decision.Wait or Decision.Ask && current is not { Quiet: true }) await ParkAsync();   // nothing to tell this part: its process ends, its place goes back (a turn the quiet bound ended may still run: its process stays)
+            if (decision is Decision.Wait or Decision.Ask) await ParkAsync();   // nothing to tell this part: its process ends, its place goes back
             Stalled();
             await WithdrawUnwantedAsync();   // a turn that ended well ends a transient episode: its question is withdrawn
         }

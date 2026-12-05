@@ -13,7 +13,6 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
 {
     DoorStart s => Start;
     readonly System.Text.StringBuilder lastMessage = new();
-    readonly HashSet<string> openCalls = [];
     // Under `turn`: the server and tool each MCP call was first named with (Codex names them only when the call opens), the context and the live
     // windows last handed on (an adapter repeats them).
     readonly Dictionary<string, (string Server, string? Tool)> named = [];
@@ -26,10 +25,6 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     int modeHeard;
     volatile bool opened;
     volatile bool replaying;
-    // Under `turn` (with the turn and whether it is settled, which the base holds): what has been heard of it.
-    int asking;
-    bool heard;
-    DateTimeOffset lastHeard;
 
     public override async Task<string> OpenAsync(string prompt, CancellationToken ct)
     {
@@ -239,9 +234,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         lock (turn)
         {
             id = ++turnId;
-            settled = heard = false;
-            lastHeard = s.Core.Now;
-            openCalls.Clear();
+            settled = false;
             lastMessage.Clear();
         }
         _ = Task.Run(async () =>
@@ -254,34 +247,13 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
                     ["prompt"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }),
                 }, CancellationToken.None);
                 if (Settle(id)) await Stopped(Str(result?["stopReason"]) ?? "", result);
-                else Spent(result);   // a result after the quiet bound ended its turn: its tokens were spent all the same
+                else Spent(result);   // a result after another ending settled the turn: its tokens were spent all the same
             }
             catch (Exception e) when (e is PeerError or IOException)
             {
                 if (Settle(id)) await Failed(await Reading(e));
             }
         });
-        if (s.Adapter.QuietEndsTurn) _ = Task.Run(() => Watch(id));
-    }
-
-    // A turn that says no end (CODEXWAKE1): quiet, with something heard and no call or ask open, past the bound, is a turn that ended.
-    async Task Watch(int id)
-    {
-        while (!s.Core.Ended)
-        {
-            await Task.Delay(s.QuietPoll);
-            bool quiet;
-            lock (turn)
-            {
-                if (id != turnId || settled) return;
-                quiet = heard && openCalls.Count == 0 && asking == 0 && s.Core.Now - lastHeard >= s.QuietEnd;
-            }
-            if (quiet && Settle(id))
-            {
-                await Stopped("end_turn", null, quiet: true);
-                return;
-            }
-        }
     }
 
     // A prompt's result that holds usage says what the turn spent, however the turn ended; one that holds none adds nothing.
@@ -290,8 +262,8 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         if (AcpShapes.TurnUsage(result) is { } used) s.Core.Report(new TurnTokens(s.Core.Now, used.Turn, used.ByModel));
     }
 
-    // The prompt's result, where the turn had one (a quiet end has none), says the turn's tokens, whatever its stop, and the model that ran.
-    async Task Stopped(string reason, JsonNode? result, bool quiet = false)
+    // The prompt's result says the turn's tokens, whatever its stop, and the model that ran.
+    async Task Stopped(string reason, JsonNode? result)
     {
         string last;
         lock (turn) last = lastMessage.ToString().Trim();
@@ -301,7 +273,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             case "end_turn":
                 if (last.Length > 0 && s.ReadFinal(last) is { } failure) { await Failed(failure); return; }
                 s.Core.Tier(s.Model, acknowledged, AcpShapes.ModelThatRan(result));
-                s.Core.TurnEnded(quiet);
+                s.Core.TurnEnded();
                 return;
             case "cancelled":
                 await Failed(s.Fatal("the agent cancelled the turn"));
@@ -377,14 +349,11 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         Used? live = null;
         lock (turn)
         {
-            heard = true;
-            lastHeard = s.Core.Now;
             if (kind is "tool_call" or "tool_call_update")
             {
                 if (opener is null) { broke = lastMessage.Length > 0; lastMessage.Clear(); }   // a helper's call ends none of the session's own message
                 if (AcpShapes.Call(update) is { } c)
                 {
-                    if (c.State == CallState.Open) openCalls.Add(c.Id); else openCalls.Remove(c.Id);
                     if (c.Server is { } server) named[c.Id] = (server, c.Tool);
                     var (by, tool) = named.TryGetValue(c.Id, out var n) ? n : default;
                     reported = new ToolCalled(s.Core.Now, c.Id, by, tool, c.State, opener);
@@ -420,9 +389,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         PermissionVerdict? verdict = isServed && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null;
         if (verdict is null)
         {
-            lock (turn) { asking++; lastHeard = s.Core.Now; heard = true; }
-            try { verdict = await Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call))); }
-            finally { lock (turn) { asking--; lastHeard = s.Core.Now; } }
+            verdict = await Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)));
         }
         // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
         var wanted = verdict.Kind switch

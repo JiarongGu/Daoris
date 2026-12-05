@@ -47,8 +47,6 @@ internal abstract class AgentAdapter
     /// (Codex's `read-only`), the run's own mode tells them apart.</summary>
     public ModeRan Ran(string mode, string home, string cwd, RunMode? asked = null) => new(mode, asked == RunMode.Read && mode == ReadModeId ? Asking.ReadOnly : mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
         : mode == ReviewModeId ? Asking.Review : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
-    /// <summary>True for an agent whose turn can say no end: quiet with no call open ends the turn (CODEXWAKE1).</summary>
-    public virtual bool QuietEndsTurn => false;
     /// <summary>The door a run of this agent is driven through: the ACP door, unless the agent is driven natively.</summary>
     internal virtual IDoor Door(DoorStart start) => new AcpDoor(start);
     /// <summary>The agent's own command a native door starts instead of its program (Codex's `app-server`); null for an agent run by its ACP program.</summary>

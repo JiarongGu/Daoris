@@ -7,13 +7,13 @@ namespace Daoris.Agents.Tests;
 static class TestAgents
 {
     public static readonly AgentId Stub = new("stub");
-    public static readonly AgentId StubQuiet = new("stub-quiet");
+    public static readonly AgentId StubSecond = new("stub-second");
     /// <summary>The stub with no model list (any is asked of it), which plays back what a recording says.</summary>
     public static readonly AgentId StubReplay = new("stub-replay");
     /// <summary>The stub whose usage read is Codex's: the app-server's account and rate-limit reads, by the shipped Codex's own lines and readers.</summary>
     public static readonly AgentId StubCodex = new("stub-codex");
 
-    public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub, quiet: false), new StubAdapter(StubQuiet, quiet: true), new StubAdapter(StubReplay, quiet: false, models: false), new StubAdapter(StubCodex, quiet: false, codexRead: true)];
+    public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub), new StubAdapter(StubSecond), new StubAdapter(StubReplay, models: false), new StubAdapter(StubCodex, codexRead: true)];
 
     /// <summary>A toolchain whose record names the program as each of the kinds: how the tests point a kind at a program.</summary>
     public static Toolchain Pointing(string home, string program, params string[] kinds)
@@ -30,7 +30,7 @@ static class TestAgents
     }
 }
 
-sealed class StubAdapter(AgentId id, bool quiet, bool models = true, bool codexRead = false) : AgentAdapter
+sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false) : AgentAdapter
 {
     readonly ClaudeAdapter words = new(Path.GetTempPath());   // only its failure words are read
 
@@ -45,7 +45,6 @@ sealed class StubAdapter(AgentId id, bool quiet, bool models = true, bool codexR
     public override string? AskModeId => "default";   // Claude's, so a recorded Claude session plays back as it ran
     public override IEnumerable<string> SettingsFiles(string home, string cwd) => words.SettingsFiles(home, cwd);
     public override IReadOnlyList<string> Arguments => ["acp"];
-    public override bool QuietEndsTurn => quiet;
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>
         input.Endpoint is { } e ? new Dictionary<string, string> { [OpenAiAdapter.KeyVariable] = e.Key } : new Dictionary<string, string>();
     public override UsageProbe Usage => codexRead

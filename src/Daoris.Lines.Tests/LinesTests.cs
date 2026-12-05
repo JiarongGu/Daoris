@@ -35,13 +35,13 @@ public class LinesTests
     public async Task A_line_builds_with_the_agent_the_builder_row_casts_and_with_the_default_builder_where_no_row_covers_it()
     {
         using var world = new World();
-        world.SignInQuiet();
+        world.SignInSecond();
         var plain = await world.Lines.StartAsync(await world.Session("Add a", "stub:say done"), World.Id, Bound);
-        world.BuilderCast = new Seat("builder", "machine", "stub-quiet", "any");
+        world.BuilderCast = new Seat("builder", "machine", "stub-second", "any");
         var cast = await world.Lines.StartAsync(await world.Session("Add b", "stub:say done"), World.Id, Bound);
 
         Assert.Equal("stub", world.Facts(plain).OfType<Started>().Single().Agent);
-        Assert.Equal(("stub-quiet", "stub-quiet"), (world.Facts(cast).OfType<Started>().Single().Agent, world.Facts(cast).OfType<PartOpened>().First().Agent));
+        Assert.Equal(("stub-second", "stub-second"), (world.Facts(cast).OfType<Started>().Single().Agent, world.Facts(cast).OfType<PartOpened>().First().Agent));
     }
 
     [Fact]

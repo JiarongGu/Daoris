@@ -56,7 +56,7 @@ public enum Asking { Asks, Full, ReadOnly, Own, Review }
 public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 
 /// <summary>A start. Admitted is the place the scheduler granted it. A run that has nothing to tell is finished by its starter (a line parks
-/// its part); one that ended a turn quiet keeps its process until the next word, and a say to an agent that exited reads the exit and ends the run.</summary>
+/// its part); a say to an agent that exited between turns reads the exit and ends the run.</summary>
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, Place? Admitted = null);
@@ -151,7 +151,7 @@ public sealed record ServerGiven(DateTimeOffset At, string Name, bool Connected)
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
 public sealed record SignedIn(DateTimeOffset At) : RunFact(At);
-/// <summary>A turn ended. Quiet: the agent never said so, and the quiet bound took it as ended (its prompt may still be running).</summary>
-public sealed record TurnEnded(DateTimeOffset At, bool Quiet = false) : RunFact(At);
+/// <summary>A turn ended.</summary>
+public sealed record TurnEnded(DateTimeOffset At) : RunFact(At);
 public sealed record Ended(DateTimeOffset At, EndKind Kind, string? Raw) : RunFact(At);
 public sealed record WindowUse(string Window, double UsedShare, DateTimeOffset? ResetsAt);

@@ -26,8 +26,7 @@ messages name the opener, Daoris records it for tracing only (owner, 2026-12-04)
 
 - The door (`AcpDoor.Update`) reads `AcpShapes.Opener(update)`. An update with an opener is a helper's: its text is not
   appended to the last message and is not a `Said`, and its tool call does not end the session's message
-  (`MessageEnded`). It still counts as the agent being heard (quiet detection), and its calls still open and close
-  (`openCalls`), so the turn does not settle with a helper's call open.
+  (`MessageEnded`). Its calls are traced as `ToolCalled` and nothing more.
 - `ToolCalled.Opener` is the parent call id, null for the session's own. `PermissionAsk.Opener` carries it on an ask,
   and the line's `Called` record keeps it. Nothing reads it for a decision: the same judge, the same rules.
 

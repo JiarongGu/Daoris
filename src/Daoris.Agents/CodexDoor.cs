@@ -44,7 +44,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
                 ["capabilities"] = new JsonObject { ["experimentalApi"] = true },
             }, ct);
             Send(new JsonObject { ["method"] = "initialized" });
-            if (served.Any) s.Core.Report(new ServerGiven(s.Core.Now, ServedTools.Name, false));
+            if (served.Any && s.Resume is null) s.Core.Report(new ServerGiven(s.Core.Now, ServedTools.Name, false));   // a resumed thread keeps the tools it was started with: none is given again
             var opened = await Request(s.Resume is null ? "thread/start" : "thread/resume", Thread(policy), ct);
             conversation = Str(opened?["thread"]?["id"]) ?? throw new PeerError("the thread was given no id");
             model = Str(opened?["model"]);
@@ -85,7 +85,11 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
         {
             var p = new JsonObject { ["threadId"] = conversation, ["input"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }) };
             if (s.Effort is { } effort) p["effort"] = effort;
-            try { turnOf = Str((await Request("turn/start", p, CancellationToken.None))?["turn"]?["id"]); }
+            try
+            {
+                var started = Str((await Request("turn/start", p, CancellationToken.None))?["turn"]?["id"]);
+                lock (turn) if (id == turnId && !settled) turnOf = started;   // a turn that ended before its reply was read leaves no id for a stop
+            }
             catch (Exception e)
             {
                 if (Settle(id)) await Failed(e is PeerError or IOException ? await ReadAsync(e) : s.Fatal(e.GetType().Name + ": " + e.Message));   // whatever the send met ends the turn, so none hangs

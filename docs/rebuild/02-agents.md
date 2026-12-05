@@ -166,13 +166,10 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   begins with the recorded form (anchored); any other prose, "temporarily unavailable" or "overloaded" mid-sentence
   included, is the agent's answer and the turn ends Done. the OpenAI-compatible kind's rows are not recorded and are marked
   so by a comment in its table.
-- **A quiet turn.** For an agent whose turn can say no end (`QuietEndsTurn`; no shipped agent, since Codex's turn ends by `turn/completed`; the tests' `stub-quiet`), a turn that has been heard from and is quiet with no tool call
-  and no permission ask open for the quiet bound (measured on the injected clock, looked for every poll interval) is
-  ended as a normal end (CODEXWAKE1).
 - **The Codex door** (D406; the frames are the recorded turn `Recordings/codex-app-server-0.172.0.jsonl` and the schema `codex app-server generate-json-schema --experimental` prints; Orca's `src/main/codex/` was read first).
   The process is `codex app-server` with the account's `CODEX_HOME`; the server's frames carry no `jsonrpc` field, and its schema takes the one `LinePeer` writes. `initialize {clientInfo, capabilities: {experimentalApi: true}}`,
-  `initialized`, then `thread/start {cwd, sandbox, approvalPolicy, approvalsReviewer, model?, dynamicTools?}` or `thread/resume {threadId, …}` (it has no `dynamicTools` field: a resumed thread keeps the tools it was started with),
-  `turn/start {threadId, input, effort?}` for each prompt, and `turn/interrupt {threadId, turnId}` for a stop (waited for five seconds, then the process is ended). The thread is persisted (not ephemeral) so a resume finds it.
+  `initialized`, then `thread/start {cwd, sandbox, approvalPolicy, approvalsReviewer, model?, dynamicTools?}` or `thread/resume {threadId, …}` (it has no `dynamicTools` field: a resumed thread keeps the tools it was started with, so a resume gives none and reports no `ServerGiven` for them; a call the thread makes is answered by this run's handler, or refused as unknown where this run has none of that name; a run that needs tools the thread lacks is a new thread, briefed, by the caller),
+  `turn/start {threadId, input, effort?}` for each prompt (its reply's turn id is kept for a stop only while that turn is still the one running), and `turn/interrupt {threadId, turnId}` for a stop (waited for five seconds, then the process is ended). The thread is persisted (not ephemeral) so a resume finds it.
   - **Modes** (`CodexShapes.Policy`; the id is what `Run.Mode` reports): Ask `read-only`, sandbox read-only, approvals on request (every write or network act is an ask: proved by the recorded turn); Read `read-only`, read-only and
     never asking; Full `agent-full-access`, `danger-full-access` and never asking; Own `agent`, `workspace-write` and on request with Codex's own `auto_review`, which asks only about what it finds unsafe.
     The table is the door's: no `session/set_mode` is sent.
@@ -235,7 +232,7 @@ public sealed class Accounts                              // over FileStore, the
 3. The launch environment for each agent: what is dropped, what is set, the program resolved from an npm install.
 4. Against the stub: a start says, ends its turn and ends Done; a resume continues the conversation (under its own
    account only); a limit, a sign-out and a crash each end with their kind, and a final answer that only mentions a
-   failure ends Done; a quiet turn ends on the fake clock; a cancel reaps the tree; the tier asked, acknowledged and ran
+   failure ends Done; a quiet turn ends on the fake clock; a cancel reaps the tree; a say after the agent exited between turns reads the exit and ends the run (a turn is the only thing a door waits on); the tier asked, acknowledged and ran
    is reported.
 5. The store: a write is whole or absent; a torn file reads its spare; a held lock names its holder.
 6. The real set (tests marked `Real`, skipped unless `DAORIS_REAL_AGENTS=1`; programs from the toolchain of the home
@@ -288,8 +285,8 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the s
   (`AcpShapes.Served`): on Claude `mcp__daoris__<tool>` with `_meta.claudeCode.mcpServer {name: "daoris", source: "dynamic"}`, so a server named
   `daoris` the agent configured itself is asked; on Codex `rawInput {server, tool}`. A name the run does not serve is asked.
 - What a turn reports as it runs (window slice 15): `ContextNow` from `usage_update`, `ToolCalled` as a call moves (one reading of its
-  status, `AcpShapes.Call`, which also keeps the door's open calls; `Opener` names the call that started the helper which made it, for tracing only: a helper is the session, `32-helpers.md`), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
-  usage is `TurnTokens` whatever its stop (a refusal, a limit, the agent's own cancel), and so is one that comes after a quiet end settled its turn;
+  status, `AcpShapes.Call`, `Opener` names the call that started the helper which made it, for tracing only: a helper is the session, `32-helpers.md`), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
+  usage is `TurnTokens` whatever its stop (a refusal, a limit, the agent's own cancel), and so is one that comes after another ending settled its turn;
   a turn that gave none adds nothing. A window read, the probe's or a live one, is placed by one rule (`UsageReads`): no reset and nothing
   used resets a full length from now, no reset with use is left out, and a reset that is no time in unix seconds (milliseconds, say) leaves
   its window out, said once, never thrown.
@@ -300,9 +297,8 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the s
   error, the config ids, Claude's `get_usage` answer (the windows are under `rate_limits`) and Codex's
   `account/rateLimits/read` answer and the plan each names, the tier a turn reports, and (2026-12-02, under `turns`) what a turn reports as it runs: `usage_update` (the context; Claude's live windows), `tool_call` (MCP calls by server and tool) and the result's tokens. Not recorded, so guessed and tested against a scripted
   stand-in only: every word of the OpenAI-compatible kind, the shape of the `sessionFailure` capability (a boolean under
-  `clientCapabilities`; the adapters ignore it), the words of a refusal on a turn, the quiet bound (sixty seconds, polled every
-  two). Models of the three kinds are not listed (empty means any); the stub offers two.
-- The stub is not in the shipped adapter list: the tests register it (with a variant whose turn can say no end and one that
+  `clientCapabilities`; the adapters ignore it), the words of a refusal on a turn. Models of the three kinds are not listed (empty means any); the stub offers two.
+- The stub is not in the shipped adapter list: the tests register it (with a second stub agent and one that
   offers no model list and plays back a recording from `replay.json`).
 - On Windows a process starts suspended, joins its job and only then runs (`Child` in the kernel, from the old `HeldChild`), so no
   child it makes is outside the job; its three streams are the host's own pipes. Elsewhere there is no job and the process starts as
@@ -328,8 +324,8 @@ them. From this change the old tree no longer builds and is not checked. The cen
 
 `AgentFleet.Admit(request, Seating)` (session, repository, role, patience) refuses first what the start would be refused for (and, where no account is named or owed, a start
 with none of its agent open), then queues a `session` ask with the scheduler and gives its `Ticket`, which nobody need await; `AgentFleetOptions.Scheduler` is the host's. A start
-given the granted place (`StartRequest.Admitted`) holds it until the run ends (`RunCore.End`: a cancel, a finish or a failure; a line parks a part that has nothing to tell by finishing its run, while a turn that ended quiet keeps its process until the next word, and a say to an agent that
-exited reads the exit and ends the run) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked and never waits. A session teaches what it took (its memory and processors) at a
+given the granted place (`StartRequest.Admitted`) holds it until the run ends (`RunCore.End`: a cancel, a finish or a failure; a line parks a part that has nothing to tell by finishing its run, and a say to an agent that
+exited between turns reads the exit and ends the run) and gives it back where it fails; a start nobody admitted (the assistant's turn) is never asked and never waits. A session teaches what it took (its memory and processors) at a
 cancel or a finish, never at a failure. Readers and holders ask through `InquiryAsk` (`Session`, `Repo`, `Role`, `Patience`) and await the grant.
 An account's limit is not the scheduler's. A run that ends cancelled clears its account's failure count, as one that finishes does.
 

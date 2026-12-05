@@ -20,7 +20,7 @@ public class MovesTests
     const string GateScript = "import fs from 'node:fs'; const marker = process.argv[2]; if (!marker || fs.existsSync(marker)) process.exit(0); "
         + "fs.writeFileSync(marker, 'started'); setInterval(() => {}, 1000);";
 
-    /// <summary>One check of the tree and a reading, seated to `stub-quiet` by the world.</summary>
+    /// <summary>One check of the tree and a reading, seated to `stub-second` by the world.</summary>
     static string Declared(string gate) =>
         $$"""{ "checks": [ { "name": "checks", "run": {{JsonSerializer.Serialize(gate)}}, "minutes": 1 }, { "name": "reader", "role": "reader", "minutes": 1 } ] }""";
 
@@ -36,7 +36,7 @@ public class MovesTests
     [Fact]
     public async Task M1_an_ask_becomes_a_session_the_stub_builds_the_gate_and_a_declared_reader_pass_in_proves_copy_it_lands_and_both_copies_return()
     {
-        using var world = new World(reader: "stub-quiet", declaration: Declared("node gate.mjs"), files: Repository);
+        using var world = new World(reader: "stub-second", declaration: Declared("node gate.mjs"), files: Repository);
         var session = await world.Session("Add b", "stub:build b.txt feature");
         var line = await world.Lines.StartAsync(session, World.Id, Bound);
         var started = world.Facts(line).OfType<Started>().Single();
@@ -50,7 +50,7 @@ public class MovesTests
         var answers = world.LandingFacts(line).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
         Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
         var read = Assert.Single(world.Spy.Started, s => s.Mode == RunMode.Read);
-        Assert.Equal("stub-quiet", read.Agent.Value);   // the seat's agent
+        Assert.Equal("stub-second", read.Agent.Value);   // the seat's agent
         Assert.NotEqual(started.CopyPath, read.WorkingDirectory);   // in the copy Prove took, not the builder's
         Assert.Single(world.LandingFacts(line).OfType<Landed>());
         var facts = world.Facts(line);
@@ -66,7 +66,7 @@ public class MovesTests
     {
         var scratchMarker = Path.Combine(AppContext.BaseDirectory, "marker-" + Guid.NewGuid().ToString("N")[..8]);
         var marker = scratchMarker.Replace('\\', '/');
-        using var world = new World(reader: "stub-quiet", declaration: Declared($"node gate.mjs \"{marker}\""), files: Repository);
+        using var world = new World(reader: "stub-second", declaration: Declared($"node gate.mjs \"{marker}\""), files: Repository);
         try
         {
             var session = await world.Session("Add b", "stub:build b.txt feature");
@@ -265,7 +265,7 @@ public class MovesTests
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Accounts.Switch(world.A, false);
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);   // no account of it is ready
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);   // no account of it is ready
         await world.Lines.SayAsync(line, "stub:say hello", Level.Ordinary, world.Actors.Root, Bound);   // the parked line has no part to tell: the word waits for an account
         await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Line.PlaceWait), "the wait for an account");
 
@@ -273,7 +273,7 @@ public class MovesTests
         Assert.Single(world.Facts(line).OfType<PartOpened>());
         world.Accounts.Switch(world.A, true);   // the change wakes the line: neither the clock nor a look moves
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over");
-        Assert.Equal(("stub-quiet", "agent"), (world.Facts(line).OfType<PartOpened>().Last().Agent, world.Facts(line).OfType<PartOpened>().Last().Why));
+        Assert.Equal(("stub-second", "agent"), (world.Facts(line).OfType<PartOpened>().Last().Agent, world.Facts(line).OfType<PartOpened>().Last().Why));
         await world.Until(line, f => f.OfType<Delivered>().Any(d => d.Word == 2), "the held word told to the handed-over part");
     }
 
@@ -286,12 +286,12 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         await world.Lines.SayAsync(line, "stub:hold stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // a turn that ends limited, once released
         await world.Until(line, f => f.OfType<Delivered>().Count() == 2, "the turn running");
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 3, "the next part");   // the word woke the parked builder (part 2), whose limited turn is handed over
 
         var next = world.Facts(line).OfType<PartOpened>().Last();
-        Assert.Equal(("stub-quiet", "agent", "stub 2"), (next.Agent, next.Why, next.Account));
+        Assert.Equal(("stub-second", "agent", "stub 2"), (next.Agent, next.Why, next.Account));
     }
 
     [Fact]
@@ -303,10 +303,10 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var helper = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper"));
 
-        var refused = await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubQuiet, helper, Bound));
+        var refused = await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubSecond, helper, Bound));
         Assert.Equal(("permission", "no permission for operate"), (refused.Reason, refused.Message));
         await world.Work.Access.SetAsync(new Daoris.Access.Rule("helper", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, helper, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, helper, Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over of a caller holding operate");
     }
 
@@ -319,7 +319,7 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Waits>().Any(), "the failed submit");
         Assert.Empty(world.Facts(line).OfType<Submitted>());
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         var facts = world.Facts(line).ToList();
         Assert.InRange(facts.FindIndex(f => f is Submitted), 0, facts.FindIndex(f => f is PartOpened { Part: 2 }) - 1);
     }
@@ -353,17 +353,17 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         Assert.Equal("same", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, world.Actors.Root, Bound))).Reason);   // it already is on that agent and account
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the next part's first turn");
 
         var facts = world.Facts(line);
         var parts = facts.OfType<PartOpened>().ToList();
-        Assert.Equal((("stub", "start"), ("stub-quiet", "agent")), ((parts[0].Agent, parts[0].Why), (parts[1].Agent, parts[1].Why)));
+        Assert.Equal((("stub", "start"), ("stub-second", "agent")), ((parts[0].Agent, parts[0].Why), (parts[1].Agent, parts[1].Why)));
         Assert.Single(facts.OfType<PartEnded>(), e => e.Part == 1);   // the old part ended once (part 2 may have parked since, and is not counted)
         Assert.Contains("not your memory", facts.OfType<TurnEnded>().Single(t => t.Part == 2).Last);
         Assert.Equal(world.Spy.Started[0].WorkingDirectory, world.Spy.Started[1].WorkingDirectory);   // the same copy
         var makers = facts.OfType<PartOpened>().Select(p => world.Actors.Get(p.Actor!)!).ToList();   // each part's actor, its agent
-        Assert.Equal(["stub", "stub-quiet"], makers.Select(m => m.Agent));
+        Assert.Equal(["stub", "stub-second"], makers.Select(m => m.Agent));
         Assert.Equal([line.Value], makers.Select(m => m.Session).Distinct());   // a hand-over is minted with the session id, so the part handed over to cannot check the work either
 
         await world.Lines.StopAsync(line, "enough", world.Actors.Root, Bound);

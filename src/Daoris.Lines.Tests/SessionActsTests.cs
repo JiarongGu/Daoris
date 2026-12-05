@@ -67,44 +67,44 @@ public class SessionActsTests
     public async Task A_hand_over_while_the_part_waits_for_the_machine_opens_on_the_named_agent_when_the_machine_admits_it()
     {
         using var world = new World();
-        world.SignInQuiet();
+        world.SignInSecond();
         var line = await world.Start("Held", "stub:wait");
         Assert.Null((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "stop-turn", null), Bound)).Refusal);
         var busy = await world.Busy();
         await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
         await world.Waiting(line);
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);   // the stub's ask is withdrawn, the quiet stub's waits in its stead
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);   // the stub's ask is withdrawn, the second stub's waits in its stead
         await busy.DisposeAsync();
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the named agent");
-        Assert.Equal(["stub", TestAgents.StubQuiet.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
+        Assert.Equal(["stub", TestAgents.StubSecond.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
     }
 
     [Fact]
     public async Task A_hand_over_while_the_first_part_waits_for_the_machine_opens_on_the_named_agent_once_the_machine_is_free()
     {
         using var world = new World();
-        world.SignInQuiet();
+        world.SignInSecond();
         var busy = await world.Busy();
         var line = await world.Start("Held", "stub:say done");
         await world.Waiting(line);
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);   // no account changes after: the line asks for the named agent itself
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);   // no account changes after: the line asks for the named agent itself
         await busy.DisposeAsync();
         await world.Until(line, f => f.OfType<PartOpened>().Any(), "the first part");
-        Assert.Equal([TestAgents.StubQuiet.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
+        Assert.Equal([TestAgents.StubSecond.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
     }
 
     [Fact]
     public async Task A_hand_over_of_a_lines_idle_part_on_a_short_machine_is_admitted_at_once()
     {
         using var world = new World();
-        world.SignInQuiet();
+        world.SignInSecond();
         var line = await world.Start("Idle", "stub:say done");
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the first turn");
         world.Machine.Memory = 1;   // nothing of Daoris's held but the line's own part
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubQuiet, world.Actors.Root, Bound);
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the named agent");   // admitted: the move parks the idle part first, so none of the line's holds a place
     }
 
@@ -447,13 +447,13 @@ public class SessionPressTests
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Offers("hand-over:stub-quiet"));
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Offers("hand-over:stub-second"));
         Assert.DoesNotContain(row.Acts, a => a.Verb == "hand-over:stub");   // not the agent the line is on
-        var act = row.Acts.Single(a => a.Verb == "hand-over:stub-quiet");
-        Assert.Equal(("lines.act.hand-over", "lines.act.hand-to", "stub-quiet", false), (act.Menu!.Key, act.Label.Key, act.Label.Args!["agent"], act.Needs));
-        Assert.Null((await world.Lines.Rows.PressAsync(Of(row.Id, "hand-over:stub-quiet") with { By = world.Actors.Root }, Bound)).Refusal);
+        var act = row.Acts.Single(a => a.Verb == "hand-over:stub-second");
+        Assert.Equal(("lines.act.hand-over", "lines.act.hand-to", "stub-second", false), (act.Menu!.Key, act.Label.Key, act.Label.Args!["agent"], act.Needs));
+        Assert.Null((await world.Lines.Rows.PressAsync(Of(row.Id, "hand-over:stub-second") with { By = world.Actors.Root }, Bound)).Refusal);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part on the named agent");
-        Assert.Equal(["stub", TestAgents.StubQuiet.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
+        Assert.Equal(["stub", TestAgents.StubSecond.Value], world.Facts(line).OfType<PartOpened>().Select(p => p.Agent));
     }
 
     [Fact]

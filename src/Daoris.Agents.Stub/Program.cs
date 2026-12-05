@@ -415,12 +415,6 @@ static class Acp
             Update("agent_message_chunk", text[(text.IndexOf("stub:say ", StringComparison.Ordinal) + "stub:say ".Length)..].Split('\n')[0].TrimEnd('\r'));
             return Stop("end_turn");
         }
-        if (text.Contains("stub:silent"))
-        {
-            // A turn that says no end: it speaks, and then neither answers nor asks anything.
-            Update("agent_message_chunk", "working");
-            return WaitForCancel();
-        }
         if (text.Contains("stub:calling"))
         {
             // A call stays open until `release` exists; the turn is silent meanwhile and after.

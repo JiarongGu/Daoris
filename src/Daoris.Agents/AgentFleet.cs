@@ -19,10 +19,6 @@ public sealed record AgentFleetOptions
     public TimeSpan SignInTimeout { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>How long an agent whose `auth/status` says "unknown" is asked again before it is taken as not able to say.</summary>
     public TimeSpan StatusWait { get; init; } = TimeSpan.FromSeconds(10);
-    /// <summary>How long a turn of an agent that says no end may be quiet, with no call open, before it is taken as ended.</summary>
-    public TimeSpan QuietEnd { get; init; } = TimeSpan.FromSeconds(60);
-    /// <summary>How often that quiet is looked for.</summary>
-    public TimeSpan QuietPoll { get; init; } = TimeSpan.FromSeconds(2);
     /// <summary>How far apart starts on one account go while its sign-in is near expiry and could not be renewed first.</summary>
     public TimeSpan RefreshStagger { get; init; } = TimeSpan.FromSeconds(10);
     public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
@@ -193,7 +189,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
         var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
-            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), o.QuietEnd, o.QuietPoll, StatusWait: o.StatusWait));
+            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait));
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
@@ -207,7 +203,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.QuietEnd, o.QuietPoll, o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
+            o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
             mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory, request.Mode), request.Mode));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).

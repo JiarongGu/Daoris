@@ -195,11 +195,11 @@ sealed class World : IDisposable
     public AccountId? Pick { get; set; }
     /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
     public Seat? BuilderCast { get; set; }
-    /// <summary>An account of the quiet stub, the second stub agent, signed in.</summary>
-    public AccountId SignInQuiet()
+    /// <summary>An account of the second stub agent, signed in.</summary>
+    public AccountId SignInSecond()
     {
-        var account = Accounts.Add(TestAgents.StubQuiet, Scratch.Sub("quiet-home"));
-        return Fleet.SignInAsync(account, Bound).Result == true ? account : throw new InvalidOperationException("the quiet stub would not sign in");
+        var account = Accounts.Add(TestAgents.StubSecond, Scratch.Sub("second-home"));
+        return Fleet.SignInAsync(account, Bound).Result == true ? account : throw new InvalidOperationException("the second stub would not sign in");
     }
     /// <summary>What the machine reads, set by a test, and the one scheduler of the units over it (a restart makes a new one).</summary>
     public readonly TestMachine Machine = new();
@@ -244,7 +244,7 @@ sealed class World : IDisposable
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
         {
-            Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-quiet"),
+            Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),
             Zone = TimeZoneInfo.Utc,
             OpenTimeout = TimeSpan.FromSeconds(60),
             Scheduler = Scheduler,
