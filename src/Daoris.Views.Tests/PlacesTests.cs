@@ -97,6 +97,7 @@ public class PlacesTests
         var served = Places.Of("settings/plugins",[.. Studio, Of("plugin-row/stub/status/zeta", "plugin-row", RowState.Idle), Of("plugin-row/stub/status/alpha", "plugin-row", RowState.Working),
             Of("plugin-entry/stub/status", "plugin-entry", RowState.Idle, 0, Shape.Line, "stub", "plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha")], Noon, Places.Tail);
         Assert.Equal(["plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha"], Region(served, "region/main").Sections.Single(s => s.Id == "section/plugin-rows").Members);   // a plugin's rows, in the order its entry gave
+        Assert.DoesNotContain(Region(Places.Of("settings/plugins", Studio, Noon, Places.Tail), "region/main").Sections, s => s.Id == "section/plugin-rows");   // none served: no empty section
     }
 
     [Fact]

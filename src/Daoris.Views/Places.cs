@@ -156,7 +156,7 @@ public static class Places
             "accounts" when Ids(Cards(OfKind(rows, "account"))) is var held => [new Section("section/settings-accounts", DomainTitle(domain), held, Lead: Ids(rows.Where(r => r.Id == "composer/account")), Class: held.Count >= AccountsFilterFrom ? "beside filter" : "beside")],
             "general" => [new Section("section/settings-general", "views.settings.appearance", Ids(SettingsOf(rows, General[..2]))), new Section("section/settings-times", "views.setting.times", Ids(SettingsOf(rows, General[2])), Class: "fold-open")],
             "repositories" => [new Section("section/repositories", DomainTitle(domain), Ids(ByTitle(OfKind(rows, "repository"))), Lead: Ids(rows.Where(r => r.Id == "composer/repository")))],
-            "plugins" => [new Section("section/plugins", DomainTitle(domain), Ids(ByTitle(OfKind(rows, "plugin")))), new Section("section/plugin-rows", "views.settings.plugin-rows", PluginRows(rows))],   // added at the seat (`plugin add`), each with its switch
+            "plugins" => [new Section("section/plugins", DomainTitle(domain), Ids(ByTitle(OfKind(rows, "plugin")))), .. PluginRows(rows) is { Count: > 0 } served ? [new Section("section/plugin-rows", "views.settings.plugin-rows", served)] : Array.Empty<Section>()],   // added at the seat (`plugin add`), each with its switch
             _ => [new Section($"section/settings-{domain}", DomainTitle(domain), Ids(mine))],
         };
         return (side, sections);
