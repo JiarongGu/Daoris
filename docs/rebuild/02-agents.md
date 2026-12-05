@@ -249,7 +249,7 @@ public sealed class Accounts                              // over FileStore, the
    file-level, no agent process.
 2. The doors, the stub, runs, usage reads, resume; the real smoke.
 
-Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`):
+Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the served tools are `ServedTools`, which every door uses and none duplicates):
 
 - A run ends when its agent fails (the failure's facts, then `Ended`), when the caller cancels (`Cancelled`) or finishes
   (`FinishAsync`, `Done`); a clean turn is `TurnEnded` and the run waits for `SayAsync`. `TurnEnded` is emitted first;

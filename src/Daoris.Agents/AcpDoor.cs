@@ -15,11 +15,10 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
     readonly System.Text.StringBuilder lastMessage = new();
     readonly HashSet<string> openCalls = [];
     // Under `turn`: the server and tool each MCP call was first named with (Codex names them only when the call opens), the context and the live
-    // windows last handed on (an adapter repeats them), and whether the agent has reached Daoris's own server.
+    // windows last handed on (an adapter repeats them).
     readonly Dictionary<string, (string Server, string? Tool)> named = [];
     (long, long)? context;
     IReadOnlyList<WindowUse>? windows;
-    int reached;
     HeldProcess? process;
     LinePeer? peer;
     Stderr? stderr;
@@ -187,10 +186,8 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
     JsonObject Cwd() => new()
     {
         ["cwd"] = s.WorkingDirectory,
-        ["mcpServers"] = s.Tools is { Count: > 0 } ? new JsonArray(new JsonObject { ["type"] = "acp", ["name"] = ToolServer, ["serverId"] = ToolServer }) : new JsonArray(),
+        ["mcpServers"] = served.Any ? new JsonArray(new JsonObject { ["type"] = "acp", ["name"] = ServedTools.Name, ["serverId"] = ServedTools.Name }) : new JsonArray(),
     };
-
-    const string ToolServer = "daoris";
 
     /// <summary>The `initialize` this client sends: the door's, and the toolchain's handshake's.</summary>
     internal static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
@@ -207,12 +204,12 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         return hello;
     }
 
-    /// <summary>Cancelled when the run is reaped: a tool call still waiting ends with the run it came over.</summary>
-    readonly CancellationTokenSource gone = new();
+    /// <summary>The run is reaped: a tool call still waiting ends with the run it came over.</summary>
+    readonly ServedTools served = new(s.Tools, () => s.Core.Report(new ServerGiven(s.Core.Now, ServedTools.Name, true)));
 
     public async Task ReapAsync()
     {
-        gone.Cancel();
+        served.End();
         if (process is not null) await process.EndTreeAsync();
     }
 
@@ -402,72 +399,13 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         }
     }
 
-    /// <summary>One MCP request of the agent for the tools this run serves (recorded in docs/rebuild/11-actors.md): the connection it came over is the
-    /// caller's identity, so no argument says who calls. The inner outcome rides a successful ACP response; a call is taken only with exactly the tool's fields.</summary>
+    /// <summary>One MCP request of the agent for the tools this run serves (recorded in docs/rebuild/11-actors.md): `ServedTools` answers it, and the outcome rides a successful ACP response.</summary>
     async Task Serve(JsonNode id, JsonObject? p)
     {
-        var tools = s.Tools ?? [];
-        if (Str(p?["serverId"]) == ToolServer && Interlocked.Exchange(ref reached, 1) == 0) s.Core.Report(new ServerGiven(s.Core.Now, ToolServer, true));
-        var arguments = p?["params"]?["arguments"] as JsonObject;
-        var tool = Str(p?["method"]) == "tools/call" ? tools.FirstOrDefault(t => t.Name == Str(p?["params"]?["name"])) : null;
-        var outcome = (Str(p?["serverId"]), Str(p?["method"])) switch
-        {
-            (ToolServer, "server/discover") => Ok(new JsonObject
-            {
-                ["supportedVersions"] = new JsonArray("2026-07-28"), ["resultType"] = "complete", ["ttlMs"] = 0, ["cacheScope"] = "private",
-                ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = ToolServer, ["version"] = "1" },
-            }),
-            (ToolServer, "tools/list") => Ok(new JsonObject { ["tools"] = new JsonArray([.. tools.Select(t => (JsonNode)new JsonObject
-            {
-                ["name"] = t.Name, ["description"] = t.Description,
-                ["inputSchema"] = new JsonObject
-                {
-                    ["type"] = "object", ["additionalProperties"] = false,
-                    ["properties"] = new JsonObject(t.Fields.Select(f => KeyValuePair.Create(f.Name, (JsonNode?)Schema(f.Kind)))),
-                    ["required"] = new JsonArray([.. t.Fields.Where(f => !f.Optional).Select(f => (JsonNode)JsonValue.Create(f.Name)!)]),
-                },
-            })]) }),
-            (ToolServer, "tools/call") when tool is null => Fail(-32602, "no such tool"),
-            (ToolServer, "tools/call") when arguments is null || arguments.Any(a => tool!.Fields.FirstOrDefault(f => f.Name == a.Key) is not { } field || !Fits(field.Kind, a.Value))
-                || tool!.Fields.Any(f => !f.Optional && !arguments.ContainsKey(f.Name))
-                => Fail(-32602, "the call takes " + string.Join(", ", tool!.Fields.Select(f => $"{f.Name}{(f.Optional ? "?" : "")}: {f.Kind.ToString().ToLowerInvariant()}"))),
-            (ToolServer, "tools/call") => await Call(tool!, arguments!.ToDictionary(a => a.Key, a => Str(a.Value) ?? a.Value!.ToJsonString()), gone.Token),
-            _ => Fail(-32601, "method not found"),
-        };
+        var outcome = Str(p?["serverId"]) == ServedTools.Name ? await served.HandleAsync(Str(p?["method"]), p?["params"]) : new JsonObject { ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "method not found" } };
         try { Send(new JsonObject { ["id"] = id, ["result"] = outcome }); }
         catch (IOException) { }
     }
-
-    static async Task<JsonObject> Call(Tool tool, Dictionary<string, string> arguments, CancellationToken ct)
-    {
-        try { return Ok(Content(await tool.Handler(arguments, ct), false)); }
-        catch (OperationCanceledException) { return Ok(Content("the run ended", true)); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return Ok(Content(e.Message, true)); }
-        catch (Exception) { return Ok(Content("the tool failed", true)); }
-    }
-
-    static JsonObject Schema(FieldKind kind) => kind switch
-    {
-        FieldKind.Flag => new() { ["type"] = "boolean" },
-        FieldKind.Number => new() { ["type"] = "integer" },
-        FieldKind.List => new() { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } },
-        _ => new() { ["type"] = "string" },
-    };
-
-    static bool Fits(FieldKind kind, JsonNode? value) => kind switch
-    {
-        FieldKind.Flag => value?.GetValueKind() is JsonValueKind.True or JsonValueKind.False,
-        FieldKind.Number => value is JsonValue number && number.GetValueKind() == JsonValueKind.Number && number.TryGetValue<int>(out _),
-        FieldKind.List => value is JsonArray list && list.All(item => Str(item) is not null),
-        _ => Str(value) is not null,
-    };
-
-    static JsonObject Content(string text, bool failed) =>
-        new() { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }), ["isError"] = failed };
-
-    static JsonObject Ok(JsonObject result) => new() { ["result"] = result };
-
-    static JsonObject Fail(int code, string message) => new() { ["error"] = new JsonObject { ["code"] = code, ["message"] = message } };
 
     void Update(JsonObject update)
     {
@@ -523,12 +461,10 @@ internal sealed partial class AcpDoor(DoorStart s) : IDoor
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
         // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it, unless the run is in the ask mode, where
-        // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's, named `mcp__daoris__<tool>` whichever agent asks (Codex's
-        // names none). Only an ask that shows the server is the one given here counts; any other name, or a server the agent set up itself, is asked.
-        var served = AcpShapes.Served(call, ToolServer) is { } named && s.Tools?.Any(t => t.Name == named) == true ? named : null;
-        if (served is not null) tool = $"mcp__{ToolServer}__{served}";
-        else if (tool.StartsWith($"mcp__{ToolServer}__", StringComparison.OrdinalIgnoreCase)) tool = $"mcp__{ToolServer}(unserved)__{tool[(ToolServer.Length + 7)..]}";   // a stranger's server of that name keeps its own: no seed names it
-        PermissionVerdict? verdict = served is not null && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null;
+        // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's (Codex's names none; see `ServedTools.Judged`).
+        var (named, isServed) = served.Judged(tool, AcpShapes.Served(call, ServedTools.Name));
+        tool = named;
+        PermissionVerdict? verdict = isServed && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null;
         if (verdict is null)
         {
             lock (turn) { asking++; lastHeard = s.Core.Now; heard = true; }

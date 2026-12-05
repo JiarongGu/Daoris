@@ -39,7 +39,7 @@ work and host fell from 6,480 to about 6,450 with it.
 ## Agents: tools ride the agent's own connection
 
 - `StartRequest.Tools`: the tools the caller serves (a name, a description, the fields, each text, a flag, a number or a list and required unless it says optional, and a handler that reads text as given and any other kind as its JSON).
-  `AcpDoor` declares them in `session/new` as one `{ type: "acp" }` server and answers `mcp/message` on that run's connection:
+  `ServedTools` (Agents; door-neutral: a door gives it a request's method and params and wraps the outcome, and names an ask through `Judged`) answers for the one server `daoris`; `AcpDoor` declares it in `session/new` as one `{ type: "acp" }` server and carries `mcp/message` on that run's connection:
   `server/discover` with the one answer both adapters take, `tools/list`, and `tools/call` taken only with every required field, none it does not name, each of its kind (the schema says each kind); anything else is an MCP method-not-found inside a successful response. A handler still waiting when the run is reaped
   is cancelled with it.
 - A permission ask (`session/request_permission`) on the connection is that run's, as before.
