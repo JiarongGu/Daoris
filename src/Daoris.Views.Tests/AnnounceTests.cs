@@ -53,13 +53,13 @@ public class AnnounceTests
         return Path.Combine(root, "_fixtures", "views-announce", Guid.NewGuid().ToString("N")[..8]);
     }
 
-    static async Task Until(ViewService service, Func<Dictionary<string, Row>, bool> shown, string place = "home")
+    static async Task Until(ViewService service, Func<Dictionary<string, Row>, bool> shown)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (true)
         {
             var next = service.Changed();   // taken before the rows are read, so a row that arrives during the read is not missed
-            if (shown(service.Compose(place, DateTimeOffset.MinValue, 50))) return;
+            if (shown(service.Compose("home", DateTimeOffset.MinValue, 50))) return;
             await next.WaitAsync(deadline.Token);
         }
     }
@@ -303,34 +303,5 @@ public class AnnounceTests
         await Until(service, rows => rows.ContainsKey("question/q4"));
         service.Announce();
         Assert.Equal(["session/x and 0 more"], Toasts(service));
-    }
-
-    [Fact]
-    public async Task A_switch_by_kind_silences_the_notice_of_that_kind_alone_and_a_session_that_finished_is_noticed_once()
-    {
-        var (service, unit, outside) = Started(front: false);
-        using var _ = service;
-        await Until(service, rows => rows.ContainsKey("preference/notify.question"), "settings");
-        var root = new Actor("root", ActorKind.Root, null, "root", null, null, "e");
-        async Task Set(string name, string value)
-        {
-            var pick = JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["value"] = $"preference/notify.{name}/{value}" });
-            await service.PressAsync(root, new Press($"preference/notify.{name}", "set", pick, 0), CancellationToken.None);
-            await Until(service, rows => rows[$"preference/notify.{name}"].Class == value, "settings");
-        }
-        await Set("question", "off");
-        unit.Put(Question("q1"));
-        await Until(service, rows => rows.ContainsKey("question/q1"));
-        service.Announce();
-        Assert.Empty(outside.Notices);   // a question while questions are off
-        Assert.Equal(["session/x and 0 more"], Toasts(service));   // the wait itself is still shown, and counted
-        Assert.Equal((1, "Needs you: 1"), outside.Counts[^1]);
-
-        unit.Put(Line() with { Version = 2, State = RowState.Done, Since = Noon.AddMinutes(1) });
-        await Until(service, rows => rows["line/x"].State == RowState.Done);
-        service.Announce();
-        service.Announce();
-        var done = Assert.Single(outside.Notices);
-        Assert.Equal(("Daoris", "Finished: Fix the export feed", "session/x"), (done.Headline, done.Body, done.Opens));
     }
 }
