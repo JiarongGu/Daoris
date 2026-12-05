@@ -232,7 +232,8 @@ public sealed class Lines : IDisposable
         if (reason is null) return new LineEnd("finished", null, null, null, closing);
         if (line?.Facts().OfType<Stopped>().LastOrDefault() is not { } stop) return new LineEnd("failed", null, null, Text.Written(reason), closing);
         var cause = stop.Said is { } said ? new Text(said, null) : Text.Written(stop.Reason);
-        var kind = Options.Actors.Get(stop.Actor ?? "")?.Kind == ActorKind.Root ? "stopped" : stop.Actor == Self.Id ? "refused" : "given-up";
+        var by = Options.Actors.Get(stop.Actor ?? "");   // Lines is told apart by what it is: its own actor is minted again at each start, so a stop an earlier start wrote is not `Self`
+        var kind = by?.Kind == ActorKind.Root ? "stopped" : by is { Kind: ActorKind.Job, Role: "lines" } ? "refused" : "given-up";
         return new LineEnd(kind, null, null, cause, closing);
     }
 
