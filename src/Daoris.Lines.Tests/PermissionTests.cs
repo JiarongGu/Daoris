@@ -287,7 +287,7 @@ public class PermissionTests
 
         Assert.Equal(expected, (await ask(new PermissionAsk("exec_command", Rm("build/out")))).Kind);
         Assert.NotEqual(RowState.NeedsYou, (await QuestionAbout(world, "build/out")).State);   // a role's question never needed root
-        // The rail's Calls card: the ask with the ruler's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
+        // The Decisions pane: the ask with the ruler's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
         var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission" && r.Title.Words!.Parts!["verdict"].Key == "lines.verdict.role");
         Assert.Equal(("exec_command", "reviewer"), (call.Title.Words!.Args!["tool"], call.Title.Words.Parts!["verdict"].Parts!["role"].Args!["role"]));
         Assert.Equal(("actor.holder", expected == VerdictKind.AllowOnce ? "outcome.pass" : "outcome.red"), (call.Detail!.Words!.Parts!["by"].Key, call.Detail.Words.Parts["outcome"].Key));
@@ -328,7 +328,7 @@ public class PermissionTests
         var answer = await ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = $"is it sound? stub:say {said} fine" }, World.Bound).WaitAsync(World.Patience);
 
         Assert.Equal((true, true), (answer.StartsWith(expected, StringComparison.Ordinal), answer.Contains("fine")));
-        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the rail's Calls card
+        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the Decisions pane
         Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Detail!.Words!.Parts!["by"].Key));
         Assert.Equal((said == "YES" ? "outcome.pass" : "outcome.red", "lines.call.answered"), (call.Detail.Words.Parts["outcome"].Key, call.Detail.Words.Key));
         Assert.Contains("fine", call.Detail.Words.Args!["words"]);   // the holder's own words

@@ -10,7 +10,7 @@ function emit(): void {
 }
 
 /// Whether the rail is on: the owner's own choice where they made one (kept for the window), else on where it fits beside the pane. Where it does not the stylesheet keeps it closed whatever this says.
-export const railOn = (kept: string | null, roomWithSide: boolean): boolean => kept === "shown" ? true : kept === "hidden" ? false : roomWithSide;
+export const railOn = (kept: string | null, fits: boolean): boolean => kept === "shown" ? true : kept === "hidden" ? false : fits;
 
 const shown = (): boolean => railOn(localStorage.getItem(key), matchMedia(railQuery()).matches);
 

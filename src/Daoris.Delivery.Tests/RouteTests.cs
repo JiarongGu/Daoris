@@ -50,7 +50,7 @@ public class RouteTests
         Assert.Equal(new RouteCall("stub/land", Rig.Id.Value, "work", "main", commit, $"{session.Value}/{commit}", "https://example.test/org/r.git"), routes.Called);   // its push remote, its token left out
         Assert.Empty(rig.All(session).OfType<Landed>());
         Assert.Equal((Step.Land, "route"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
-        await foreach (var change in rig.Delivery.Rows.Watch(Rig.Bound))   // the route call stands on its line's Calls card, with how its request ended
+        await foreach (var change in rig.Delivery.Rows.Watch(Rig.Bound))   // the route call stands in its line's Decisions pane, with how its request ended
             if (change is Upserted { Row: { Kind: "call" } call })
             {
                 Assert.Equal(("route", "stub/land", "outcome.pass", RowState.Done), (call.Class, call.Title.Words!.Args!["route"], call.Detail!.Words!.Parts!["outcome"].Key, call.State));   // the outcome is the catalogue's word

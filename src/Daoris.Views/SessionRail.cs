@@ -31,6 +31,8 @@ static class SessionRail
 
     static DateTimeOffset At(Row row) => row.Since ?? DateTimeOffset.MinValue;
 
+    static Text NotReported => Text.Of("views.rail.not-reported");
+
     static Section Pane(string name, IEnumerable<string> members, Text? detail, RowState state, Shape? draw = null) => new($"pane/{name}", $"views.pane.{name}", [.. members], detail, State: state, Draw: draw, Class: PaneClass);
 
     /// <summary>A pane's dot: amber where something waits on root, accent where something works, none else.</summary>
@@ -51,8 +53,8 @@ static class SessionRail
             files.Sum(f => Figure(f, "added")), files.Sum(f => Figure(f, "removed")), files.Count + commits.Count > 0, [.. Ids(Class("fact", "folder")), .. Ids(commits), .. Ids(files), .. Ids(Class("fact", "landed"))]);
     }
 
-    /// <summary>What Changes says: the figures where a copy reports, or that nothing differs; a line that landed with its copy still held, that they are read once it is returned; else that nothing reports them.</summary>
-    static Text ChangesSaid(Standing s) => s.Copy ? s.Changed ? Count("views.rail.changes", ("added", s.Added), ("removed", s.Removed)) : Text.Of("views.pane.changes.none") : Text.Of(s.Landed ? "views.rail.changes.landing" : "views.rail.not-reported");
+    /// <summary>What Changes says: the figures where rows state them; a line that landed, that they are read once its copy is returned (its held copy no longer differs, so "nothing changed" would be false); a copy that differs in nothing, that nothing changed; else that nothing reports them.</summary>
+    static Text ChangesSaid(Standing s) => s.Changed ? Count("views.rail.changes", ("added", s.Added), ("removed", s.Removed)) : Text.Of(s.Landed ? "views.rail.changes.landing" : s.Copy ? "views.pane.changes.none" : "views.rail.not-reported");
 
     /// <summary>A session's panes and the rows they make themselves (the chip with its pieces, the ring, Decisions' earlier counts and its audit link, the accounts' windows).</summary>
     public static (Region Region, IReadOnlyList<Row> Extra) Of(string line, IReadOnlyCollection<Row> rows, IReadOnlyList<string> parts)
@@ -77,7 +79,7 @@ static class SessionRail
         {
             Pane("changes", stand.Changes, ChangesSaid(stand), RowState.Idle, Shape.Fact),
             Pane("checks", Ids(stand.Requirements), stand.Requirements.Count == 0 ? Text.Of("views.pane.checks.none") : Count("views.rail.progress", ("done", stand.Requirements.Count(r => r.State == RowState.Done)), ("total", stand.Requirements.Count)), Dot(stand.Requirements.Select(r => r.State)), Shape.Requirement),
-            Pane("agents", [.. Ids(partRows), .. Ids(actors), .. Ids(Kind("fact").Where(r => r.Class == "access")), .. Ids(accounts.Select(a => a.Fact))], working > 0 ? Count("views.rail.working", ("count", working)) : null, working > 0 ? RowState.Working : RowState.Idle, Shape.Agent),
+            Pane("agents", [.. Ids(partRows), .. Ids(actors), .. Ids(Kind("fact").Where(r => r.Class == "access")), .. Ids(accounts.Select(a => a.Fact))], working > 0 ? Count("views.rail.working", ("count", working)) : null, Dot(partRows.Concat(actors).Select(r => r.State)), Shape.Agent),
             asked.Pane,
         };
 
@@ -131,7 +133,7 @@ static class SessionRail
         return (new Region(Places.Beside, [sessions, asked.Pane], []), [.. handed, .. asked.Extra]);
     }
 
-    /// <summary>Home's panes: what the machine runs and holds back (the machine row's own rows, its state and its counts) and the accounts, each a line that opens on its windows.</summary>
+    /// <summary>Home's panes: what the machine runs and holds back (the machine row's own rows, its state and its counts) and the accounts, each a line that opens on its windows. A source that is not there (or failed, so its rows never came) is *not reported*, never *nothing here*.</summary>
     public static Region Home(Row? machine, IReadOnlyList<Row> accounts) =>
-        new(Places.Beside, [Pane("machine", machine?.Children ?? [], machine?.Detail, machine?.State ?? RowState.Idle), Pane("usage", Ids(accounts), null, RowState.Idle, Shape.Fact)], []);
+        new(Places.Beside, [Pane("machine", machine?.Children ?? [], machine is null ? NotReported : machine.Detail, machine?.State ?? RowState.Idle), Pane("usage", Ids(accounts), accounts.Count == 0 ? NotReported : null, RowState.Idle, Shape.Fact)], []);
 }

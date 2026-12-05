@@ -23,7 +23,7 @@ above). The window's words for the place say "Daoris assistant" (Daoris 助手) 
 
 ## Her conversation is a session (window redesign, slice 6)
 
-The conversation the owner opens is the assistant, as in Claude Desktop, and not a tab of the rail (the rail is the cards of a session, `19-rail.md`). Two levels: her
+The conversation the owner opens is the assistant, as in Claude Desktop, and not a tab of the right panel (the panel is the panes of a place, `19-rail.md`; hers are Sessions and Decisions). Two levels: her
 main session is at the assistant's level (the role `assistant` at the machine); each session she opens, in any repository, is second-level and holds its own role's level under
 that role's rules, nothing passed down from her. The desk publishes it as rows the window already draws, so no shape is added:
 

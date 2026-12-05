@@ -39,6 +39,6 @@ export function useTab(kind: Kind, panes: string[]): [string, (pane: string) => 
   const kept = useRow(`${panel}/tab/${kind}`)?.class ?? undefined;
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const keep = useKeepTab();
-  useEffect(() => setPicked(undefined), [kept]);   // what is kept stands again, whether this pane picked it or the ring did
+  useEffect(() => { setPicked((now) => (now === kept ? undefined : now)); }, [kept]);   // the pick stands until its own echo arrives (a quick A then B never falls back to A); a ring's pick moves what is kept and clears it
   return [tabIn(picked ?? kept, panes), (pane) => { setPicked(pane); keep(kind, pane); }];
 }

@@ -241,7 +241,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>Each request the bus opened for a question (kind `request`, about the question's line or landing, under its question's row), read from the bus, never re-derived:
     /// whom it asked; while open, who answers, then root and until when; once ended, the outcome and who ended it, and
     /// the words only where they are not the answer's (the answer's row or card says those). A request is a row while its question is (<see cref="Bounded"/>); the
-    /// rail's Calls card and the line's story show them. One whose question a line's agent asked (<paramref name="talk"/>) and had answered is of class `call`: the call
+    /// Decisions pane and the line's story show them. One whose question a line's agent asked (<paramref name="talk"/>) and had answered is of class `call`: the call
     /// the line wrote of it holds it, so where that call is no longer shown it is counted with it, not again.</summary>
     public static IReadOnlyList<Row> RequestRows(IReadOnlyList<QuestionState> questions, Func<string, RequestState?> request, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk) =>
         [.. questions.SelectMany(q => (q.Requests ?? []).Select(request).OfType<RequestState>().Select(r => (Q: q, R: r))).Select(x =>

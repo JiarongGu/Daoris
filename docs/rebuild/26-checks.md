@@ -87,9 +87,9 @@ given, and a role's review of a landing, use them. `HeavyPlaces`: slice 8's.
 ## The rename
 
 - **Code.** `Gate` to `Check`, `Declaration.Gates` to `Checks`, `DeliveryGates.cs` to `DeliveryChecks.cs`, the row class
-  `gate` to `check` (`Views/SessionRail.cs:43`).
+  `gate` to `check` (`Views/SessionRail.cs`, now the Checks pane).
 - **Words, both languages.** `delivery.requirement.gate`, `delivery.process.running`, `delivery.evidence.gate`,
-  `delivery.requirement.reader` (`Delivery/Words.json:16-34`), `views.rail.checks` (`Views/Words.json:80`),
+  `delivery.requirement.reader` (`Delivery/Words.json:16-34`), `views.pane.checks` (`Views/Words.json`),
   `lines.story.red.gate*` (`Lines/Words.json:102-103`), `host.setup.key.gates` and `.cast.reader`
   (`Host/Words.json:24`, `:32`), the tools' words (`Lines/OwnTools.cs:43`, `Host/DeskTools.cs:129-136`). The Chinese is
   mostly 检查 already.

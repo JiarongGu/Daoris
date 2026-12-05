@@ -101,7 +101,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         return rows;
     }
 
-    /// <summary>The route call the landing made last (kind `call`, class `route`, on its line's Calls card): the route, perform or state, and how its request
+    /// <summary>The route call the landing made last (kind `call`, class `route`, in its line's Decisions pane): the route, perform or state, and how its request
     /// ended, read from the bus.</summary>
     public static Row? Route(string id, LandingState landing, Func<string, RequestState?> request) =>
         landing.Routing is { Request: { } rid } routed && request(rid) is { } asked

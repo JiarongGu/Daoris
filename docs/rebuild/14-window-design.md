@@ -58,21 +58,18 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   reading column, and the composer docked under it where the place has a composer row.
 - **Composer**: one box, rounded, its edge turning accent on focus; a row under the words with the picks as chips (the
   repository, or who it goes to) and the send press. Enter sends, Shift+Enter breaks a line (IME composition never sends).
-- **Rail** (400px, right; the reference is the session rail of Claude Code's desktop app): the right region of a session or an ask that has cards (`19-rail.md`); Home, Settings and the assistant's own session have none. The cards are section rows under `region/rail`, each with a header carrying its figure, opening in place. Because
-  Daoris runs a mix of agents, the rail shows what passes through Daoris's own interfaces, not one agent's view:
-  | Card | Holds | Rows from |
-  |---|---|---|
-  | **Environment** | repository, the copy (*Open folder*), access mode: what the line runs in, not its parts | Lines, Copies |
-  | **Agents** | every actor working for this line (builder parts, readers, holders, panel members, plugins): agent and maker, account, the tier that ran, its state now (thinking, in a tool, waiting on a permission, limited until, ended), elapsed, *Open* its output, *Stop* where offered | Lines, Delivery, Work, Agents, Kernel's held processes |
-  | **Progress** | the requirements as a checklist (mark, attempt, tier), gate runs with *Open* and *Stop* | Delivery |
-  | **Changes** | commits, changed files with +/-, the checks line, landed where | Copies, Delivery |
-  | **Calls** | Daoris's internal calls on this line, the newest fifty and how many came before: the tools served over ACP (`ask`, `say`, `quest`) with their answers, the permission asks put to a role's holder or root with the judge's verdict and who settled them (those the policy allows, one counted line a kind), each with its requests under it and *See the rule* where its answer made one that still stands, the requests no call holds with who answers, until when and the outcome (D387), the run's route call; plugin tool calls once plugins serve tools | Lines, Work, Delivery |
-  | **Context** | per agent part (the newest ten, and how many came before, as for each of these three cards), the share `used / size` of its latest `usage_update` (both adapters; Claude's size reads its 1M default until a result confirms the window, shown as reported); opened, what Daoris sent it (the brief with Daoris's own words, the tools served, root’s own words), each Daoris's own count marked as an estimate, the rest *the agent's own*; *not reported* until the agent reports, *not kept across a restart* for a part opened before the host began. Rejected: running `/context` and parsing its markdown (it lands in the transcript as the agent's message, twice, and its table is no contract) | Agents, Lines |
-  | **MCP** | per part, the servers Daoris gave its session (what it put in `session/new`) with the calls through each, read from `tool_call` (Claude `mcp__<server>__<tool>`, Codex `rawInput {server, tool}`): *given* until a call ends, then *answered*, or *failed* once every call through it failed (calls counted by id; the card counts servers, not rows), Daoris's own served server *connected* once the agent reaches it and never *failed* for a tool's own error; one uncounted line for *the agent's own* servers (an account's connectors, a home's config). Codex's Guardian Review is the agent's own check, not a call. Rejected: parsing `/mcp` markdown | Agents, Lines |
-  | **Usage** | this line's tokens per part, input / cached / output, the sum of its turns' prompt results (neither adapter gives a session total), opened by model (`_meta.quota.model_usage`); the windows with resets of each account the line ran on, each under its account's line, Claude's live from its `usage_update` rate limit, Codex's from the usage probe after a turn. Rejected: cost (Claude's `usage_update.cost` is a running total at API prices, not what a plan pays, and Codex gives none: shown as an estimate it invites a wrong reading) | Agents, Lines |
+- **Right panel** (400px by default, dragged between 220 and what leaves the pane 320; the reference is Claude Desktop's: one pane at a time, picked by tabs): the right region of every place but Settings and a repository's set-up (`19-rail.md`). The panes are `Region` rows of class `pane` under `region/rail`, each with its figure and its dot, and its rows open in place. Because
+  Daoris runs a mix of agents, the panel shows what passes through Daoris's own interfaces, not one agent's view:
+  | Place | Pane | Holds | Rows from |
+  |---|---|---|---|
+  | A session | **Changes** | the copy's folder (*Open folder*), commits, changed files with +/-, landed where | Copies, Lines |
+  | | **Checks** | the requirements as a checklist (mark, attempt, tier), gate runs with *Open* and *Stop* | Delivery |
+  | | **Agents** | every actor working for this line (builder parts, readers, holders): agent, account, the tier that ran, its state now, elapsed, *Stop the turn*; a start opens on its context share, the servers Daoris gave with the calls through them, and its tokens by model; the access mode; each account the line ran on, on its windows with resets. Rejected: running `/context` and `/mcp` and parsing their markdown, and cost (an API-price running total is not what a plan pays) | Lines, Delivery, Work, Agents, Kernel's held processes |
+  | | **Decisions** | Daoris's calls on this line, the newest fifty and how many came before: the tools served over ACP with their answers, the permission asks with the judge's verdict and who settled them, each with its requests under it and *See the rule* where its answer made one that still stands, the requests no call holds, the route call; the link to all the gate decided | Lines, Work, Delivery |
+  | A main session | **Sessions**, **Decisions** | the sessions she handed out (role, cast, state, stages, *Stop*; landed and failed today), her own decisions | Agents (desk), Lines |
+  | Home | **Machine**, **Usage** | what the scheduler runs and holds back; the accounts on their windows | Kernel, Agents |
 
-  It absorbs the earlier session panel (Passage, Running, Made) and the inspector: a press on a finding, a file, a
-  requirement or a call opens its detail over the cards with a back press. The ring and the bar's chip open the cards. Shown or hidden is
+  It absorbs the earlier session panel (Passage, Running, Made) and the inspector: a row opens in place with its acts, how it is known and the rows it names. The ring and the bar's chip open the panel. Shown or hidden is
   the one kept state, by the strip's panel toggle or Ctrl+Alt+B (on by default wherever it fits beside the pane; the owner's own press stands wherever it fits). **Width**: the right panel stands beside the pane wherever its least (220px) and the pane's floor (320px) fit, from 33.75rem, with the side panel kept as a column from 64rem: its column is the width the owner kept, no less than 220px and no more than what leaves the pane 320px, so it shrinks toward its least before anything hides and never takes the side panel's place. Narrower than 33.75rem it is a sheet over the pane, from the strip's toggle or, in the bar,
   one chip from the same rows (*3 of 5 · +120 -30 · 2 agents running*); the sheet is modal (a scrim and a focus trap, Esc and the scrim put it away). A ring under the composer shows the
   fullest window of the account the line's newest part runs on, with its reset, and opens Usage. The edge drags and the width is kept (`13-window.md`).
@@ -84,7 +81,7 @@ way per job; React and `@shenora/react` are the only runtime dependencies; every
   move, Enter opens the row's place or presses its first act (the *Ask* line says the words in her session with the place in view and opens it). Views ranks and matches (a subsequence, a word's start first) in the reader's language; the page ranks
   and matches nothing. The sidebar's field opens it filtered to the side's own conversations.
 - **Narrow**: under 64rem the sidebar is a drawer over the pane (the strip's sidebar toggle, Esc closes) and the parts leave the
-  bar; under 45rem the status bar goes, the rail's
+  bar; under 45rem the status bar goes, the panel's
   sheet is the full window, the decision card's answers stack, and the side gutter is 16px. No horizontal scroll at any width.
 
 ## 2. The places
@@ -143,7 +140,7 @@ properties. Components name roles, never a value; only `tokens.css` holds one.
 - **Elevation**: borders, not shadows; a shadow only on what floats (palette, menu, toast).
 - **Motion**: quick 120ms (hover, press), move 180ms (expand, a drawer, a card settling), sheet 240ms, hold 1000ms (the held
   press's fill, linear); `ease-enter`, `ease-exit`; every duration 0 under reduced motion. Motion only where a state changes.
-- **Layers and breakpoints**: z sticky, sheet, palette, popover, toast, tooltip; narrow 45rem, mid 64rem, and the rail's two widths, 74rem and 92.75rem.
+- **Layers and breakpoints**: z sticky, sheet, palette, popover, toast, tooltip; narrow 45rem, mid 64rem, and the panel's one width, 33.75rem (its least 220px and the pane's floor 320px).
 - **Theme**: system, light or dark; `data-theme` on the root when chosen, the two copies of each palette held equal by a test.
 
 ## 4. Components, by layer
@@ -197,7 +194,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 | `palette` and `shortcuts`, each in a `dialog` (the floating box over a scrim) | closed, open, no match | built (slice 6) |
 | `status-bar` | — | new; replaces the rail in `frame` |
 | `title-strip` (mark, back and forward, the command centre, the waits, the toggles, the caption room) | rest, maximized, narrow; a toggle pressed or not | new; the earlier `AppStrip` and `CommandCenter` |
-| `rail` (cards as sections, a detail over them with a back press, the chip) | closed, open, sheet, chip; a card empty, loading, not reported | new; absorbs the inspector |
+| `rail` (panes picked by tabs, rows that open in place, the chip) | closed, open, sheet, chip; a pane empty, loading, not reported | new; absorbs the inspector |
 | `toasts` | — | new |
 
 **Templates**: `shell` (title strip, sidebar, pane, rail, status bar, the narrow forms; replaces `frame`), `reading`

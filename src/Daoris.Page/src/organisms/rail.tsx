@@ -51,8 +51,8 @@ function PaneRow({ id }: { id: string }) {
       </Button>
       {open ? (
         <Box className="pane-body">
-          <RowActs row={row} press={press} />
-          {row.opens ? <Button size="sm" onClick={() => go(row.opens!)}>{ui("pane.open")}</Button> : null}
+          <RowActs row={row} press={press} primary={false} />
+          {row.opens ? <Button size="sm" variant="primary" onClick={() => go(row.opens!)}>{ui("pane.open")}</Button> : null}
           <EvidenceLine evidence={row.evidence} />
           {row.children.map((child) => <Nested key={child} id={child} />)}
         </Box>
@@ -121,11 +121,12 @@ function Edge() {
     for (const [target, name, fn] of [[window, "pointermove", move], [window, "pointerup", up], [window, "pointercancel", end], [edge, "lostpointercapture", end], [window, "blur", end]] as const) target.addEventListener(name, fn as EventListener);
     document.addEventListener("visibilitychange", hidden);
   };
+  const drawn = () => document.querySelector(".shell-rail")?.getBoundingClientRect().width ?? width;   // what the column shows, which the clamp may hold under the kept width
   const key = (event: KeyboardEvent) => {
     const step = event.key === "ArrowLeft" ? 16 : event.key === "ArrowRight" ? -16 : 0;
-    if (step !== 0) { event.preventDefault(); const next = clampWidth(width + step, innerWidth, side()); show(next); keep(next); }
+    if (step !== 0) { event.preventDefault(); const next = clampWidth(drawn() + step, innerWidth, side()); show(next); keep(next); }
   };
-  return <Box className="pane-edge" role="separator" aria-orientation="vertical" aria-label={ui("pane.resize")} aria-valuenow={width} tabIndex={0} onPointerDown={drag} onKeyDown={key} />;
+  return <Box className="pane-edge" role="separator" aria-orientation="vertical" aria-label={ui("pane.resize")} aria-valuenow={Math.round(drawn())} tabIndex={0} onPointerDown={drag} onKeyDown={key} />;
 }
 
 /// The panel of a place that has one: the tabs of the panes the core sent under `region/rail`, one pane at a time (the one kept for this kind of place), a fault boundary round the pane so one that stops is tried again
