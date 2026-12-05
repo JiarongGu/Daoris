@@ -117,6 +117,9 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<IRowSource> Rows => [asks, questionRows, holders, requests, settings.Source, audit.Source];
 
+    /// <summary>A test's seam: the audit's rows.</summary>
+    internal AuditRows Audit => audit;
+
     bool Own(string? id) => actors.Get(id ?? "")?.Speaks == true;
 
     /// <summary>Whether an actor is a line's agent (its session is one the ledger holds), whose asks are agents' talk and calls of its line.</summary>

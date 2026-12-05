@@ -185,14 +185,27 @@ public sealed class PolicyTests : IDisposable
         var work = s.Policy();
         await Set(work, Rule("land", "machine", Effect.Ask, "supervisor"));
         var call = Call.Of("land", Place, "line:l", "builder", ["a.cs"]);
-        work.Decide(call, "run1/c1");
-        work.Decide(call, "run1/c1");   // a recheck, a retry, a conflict answered
+        work.Decide(call, "run1/c1", again: true);
+        work.Decide(call, "run1/c1", again: true);   // a recheck, a retry, a conflict answered
         Assert.Single(Decided(s));
-        work.Decide(call, "run1/c2");
+        work.Decide(call, "run1/c2", again: true);
         await Set(work, Rule("land", "machine", Effect.Ask));
-        work.Decide(call, "run1/c2");
+        work.Decide(call, "run1/c2", again: true);
         Assert.Equal(["run1/c1", "run1/c2", "run1/c2"], Decided(s).Select(f => (string)f["verdict"]!["subject"]!));
         Assert.DoesNotContain(File.ReadAllLines(Path.Combine(s.Path, "rules.jsonl")), l => l.Contains("\"type\":\"decided\""));
+    }
+
+    [Fact]
+    public void A_call_decided_under_a_subject_of_its_own_is_written_and_nothing_of_it_is_kept_so_the_gate_does_not_grow_with_every_ask()
+    {
+        var work = s.Policy();
+        var agent = s.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
+        var call = Call.Of("land", Place, agent.Id, "builder", ["daoris.json"]);   // root's to answer: written each time it is decided
+        foreach (var ask in new[] { "builder:ask-1", "builder:ask-2", "builder:ask-3" }) work.Decide(agent, call, ask);
+        Assert.Equal(["builder:ask-1", "builder:ask-2", "builder:ask-3"], Decided(s).Select(f => (string)f["verdict"]!["subject"]!));
+        Assert.Equal(0, work.Told);   // an ask's subject is never decided again: nothing is held to know it
+        work.Decide(call, "run1/c1", again: true);
+        Assert.Equal(1, work.Told);   // a landing's recheck is
     }
 
     [Theory]

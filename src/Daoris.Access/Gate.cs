@@ -157,7 +157,7 @@ public sealed class Gate : IPermits
 
     /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest, whose matched rules' uses are counted; a call refused or asked counts none). A
     /// decision given a subject is written once for that subject and rule, wherever it is first acted on; it is marked told only once its fact is written, so a failed write is tried again.</summary>
-    public Decision Decide(Call call, string? subject = null)
+    public Decision Decide(Call call, string? subject = null, bool again = true)
     {
         var used = new List<Rule>();
         var decision = Walk(call, used);
@@ -174,6 +174,9 @@ public sealed class Gate : IPermits
         Judged?.Invoke();
         return decision;
     }
+
+    /// <summary>A test's seam: how many subjects' decisions are held as told.</summary>
+    internal int Told { get { lock (told) return told.Count; } }
 
     /// <summary>The decision of a call by this caller: the seat's actor is allowed every act, and no rule is read against it; anyone else's is `Decide`'s.</summary>
     public Decision Decide(Actor by, Call call, string? subject = null) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(call, subject);

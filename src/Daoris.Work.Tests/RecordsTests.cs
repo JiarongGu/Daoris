@@ -107,4 +107,66 @@ public class RecordsTests
         var see = seen[ask.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal))];
         Assert.Equal(("work.audit.rule", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule this answer made
     }
+
+    static Rule Closes(string place) => new("assistant", Acts.Close, null, place, null, Effect.Deny, null, default, "");
+
+    [Fact]
+    public async Task A_decision_returns_while_the_audit_is_still_being_built_and_a_watcher_sees_it_after()
+    {
+        using var s = new Scratch();
+        using var work = s.Work(new FakeClock());
+        var by = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Session: "s-desk0001"));
+        await work.Access.SetAsync(Closes("machine/z"), work.Actors.Root, Ct);
+        using var deadline = new CancellationTokenSource(Guard);
+        await using var watch = work.Rows.Single(r => r.Kind == "decided").Watch(deadline.Token).GetAsyncEnumerator(deadline.Token);
+        Assert.True(await watch.MoveNextAsync());   // the snapshot is taken: the watch stands
+        var release = new TaskCompletionSource();
+        work.Audit.Building = () => release.Task.Wait();   // a build that holds until it is let go
+        try { Assert.Equal(Outcome.Refused, (await Task.Run(() => work.ActAsync(Closing("z"), by, Ct)).WaitAsync(Guard)).Outcome); }   // the agent's call never waits on the audit
+        finally { release.SetResult(); }
+        while (await watch.MoveNextAsync())
+            if (watch.Current is Upserted { Row: { Kind: "decided" } line } && line.WaitsOn?.Words?.Key == "work.audit.denied") return;   // built afterwards, off the deciding thread
+        Assert.Fail("the audit never showed the refusal");
+    }
+
+    [Fact]
+    public async Task An_audit_line_is_titled_by_the_first_line_of_what_was_asked_cut_with_an_ellipsis_and_its_well_is_bound_as_a_card_bounds_its_evidence()
+    {
+        using var s = new Scratch();
+        using var work = s.Work(new FakeClock());
+        var by = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Session: "s-desk0001"));
+        await work.Access.SetAsync(Closes("machine/z"), work.Actors.Root, Ct);
+        var paths = Enumerable.Range(0, 10_000).Select(i => $"src/a-long-folder-name/file{i}.cs").ToList();   // joined, past a card's bound
+        Assert.Equal(Outcome.Refused, (await work.ActAsync(Closing("z") with { Paths = paths }, by, Ct)).Outcome);
+        var asked = work.ActAsync(Closing("r") with { Evidence = $"git commit -m \"{new string('x', 300)}\"\nthe second line" }, by, Ct);
+        var card = await Waiting(work.Rows.Single(r => r.Kind == "question"));
+
+        var rows = await Rows.Of(work, "decided", 8);   // the note; the refusal, its well and its rule; the ask and its well; the rule made and its link
+        var (ask, refusal) = (rows.Values.Single(r => r.WaitsOn?.Words?.Key == "work.audit.open"), rows.Values.Single(r => r.WaitsOn?.Words?.Key == "work.audit.denied"));
+        foreach (var title in new[] { ask.Title.Authored!, refusal.Title.Authored! })
+            Assert.True(title.EndsWith('…') && title.Length <= 81 && !title.Contains("second line", StringComparison.Ordinal), title);   // a line says the first line, cut
+        Assert.StartsWith("git commit -m \"xxx", ask.Title.Authored);
+        Assert.Equal(Question.EvidenceCap, rows[$"{refusal.Id}/what"].Title.Authored!.Length);   // the well holds what a card would, no more
+        Assert.Contains("the second line", rows[$"{ask.Id}/what"].Title.Authored);
+        Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, "no", null, card.Version, work.Actors.Root), Ct)).Refusal);
+        await asked.WaitAsync(Guard);
+    }
+
+    [Fact]
+    public async Task A_rules_write_line_holds_See_the_rule_only_while_the_rule_stands()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        using var work = s.Work(clock);
+        await work.Access.SetAsync(Closes("machine/z"), work.Actors.Root, Ct);
+        clock.Now = clock.Now.AddMinutes(1);
+        await work.Access.SetAsync(Closes("machine/y"), work.Actors.Root, Ct);
+        clock.Now = clock.Now.AddMinutes(1);
+        await work.Access.RemoveAsync("assistant", Acts.Close, null, "machine/z", null, work.Actors.Root, Ct);
+
+        var rows = await Rows.Of(work, "decided", 5);   // the note, the removal, the two rules made, and the one link to the rule that stands
+
+        var stands = Assert.Single(work.Access.Standing().Rules, r => r.Act == Acts.Close);
+        Assert.Equal([Gate.IdOf(stands)], rows.Values.Where(r => r.Id.EndsWith("/rule", StringComparison.Ordinal)).Select(r => r.Subject));
+    }
 }

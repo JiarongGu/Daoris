@@ -23,8 +23,12 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
 
     public void Refresh() => Source.Refresh();
 
+    /// <summary>A test's seam: told as a build starts, on the thread that builds.</summary>
+    internal Action? Building { get; set; }
+
     IReadOnlyList<Row> Build()
     {
+        Building?.Invoke();
         var (lines, total) = policy.Audit(Shown);
         var rules = policy.Standing().Rules.ToDictionary(r => Gate.Key(r).Replace('\n', ' '), Gate.IdOf);
         var built = new List<Row> { new("audit/note", "audit-note", 1, Text.Of("work.audit.note"), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit") };
