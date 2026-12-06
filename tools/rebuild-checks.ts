@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { acquireLock, treeOf, writeReceipt } from "./receipt.ts";
+import { acquireLock, checksVersion, isClean, treeOf, writeReceipt } from "./receipt.ts";
 
 const kitDir = import.meta.dirname;
 const slnx = "Daoris.Rebuild.slnx";
@@ -69,6 +69,17 @@ export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?
   return { ok: true, wall: Date.now() - started, ran, times };
 }
 
+/// The checks, and a receipt when they are green on a worktree that was clean at the start and at the end with the same tree: a receipt never covers files no commit held.
+export function runWithReceipt(dir: string, run: () => ReturnType<typeof check> = () => check(dir)): ReturnType<typeof check> {
+  const before = { tree: treeOf(dir), clean: isClean(dir), version: checksVersion(dir) };
+  const result = run();
+  if (result.ok) {
+    const file = before.clean && treeOf(dir) === before.tree ? writeReceipt(dir, result.times, before.version) : null;
+    console.log(file ? `receipt written for tree ${before.tree.slice(0, 10)}` : "no receipt: the worktree was not clean, or the tree changed during the run");
+  }
+  return result;
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const d = args.indexOf("--dir");
@@ -78,13 +89,8 @@ if (import.meta.main) {
   const branch = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
   let release: () => void;
   try { release = acquireLock(dir, { branch, waitMs: wait, say: console.log }); } catch (e) { console.log((e as Error).message); process.exit(1); }
-  const treeBefore = treeOf(dir);
   let result: ReturnType<typeof check>;
-  try { result = check(dir); } finally { release(); }
-  if (result.ok && treeOf(dir) === treeBefore) {
-    const file = writeReceipt(dir, result.times);
-    console.log(file ? `receipt written for tree ${treeBefore.slice(0, 10)}` : "no receipt: the worktree is not clean");
-  }
+  try { result = runWithReceipt(dir); } finally { release(); }
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
   const v = args.indexOf("--verdicts");
   const verdicts = v >= 0 ? resolve(args[v + 1]) : join(dir, "local", "land", "verdicts.jsonl");
