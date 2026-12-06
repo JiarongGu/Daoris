@@ -187,7 +187,7 @@ static class AssistantTools
         static async Task<string> AnswerAsync(Func<Task<string>> read) { try { return await read(); } catch (ArgumentException e) { return "not read: " + e.Message; } }
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
-        string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
+        string Scrubbed(string text) => units.Scrubbed(text);   // a repository, the copies and the user's home read as relative or `~`
         // How a session of hers ended, as Lines reads it from Work's exit (its words scrubbed of machine paths): what the word told her line, her next turn and read_sessions are made of; null while it runs.
         Ending? EndingOf((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p) => units.Lines.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
             end.Kind, end.Line, end.Tip, end.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : end.Cause, end.Closing is { } closing ? Scrubbed(closing) : null);

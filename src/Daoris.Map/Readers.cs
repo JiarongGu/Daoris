@@ -11,7 +11,8 @@ internal sealed record Found(Side Side, Surface Surface, int Line);
 /// <summary>A file a reader claims and cannot read; the message says why (it is shown in coverage).</summary>
 internal sealed class Unreadable(string why) : Exception(why);
 
-/// <summary>The starter readers, each over the platform's JSON or XML reader or the YAML subset (<see cref="Yaml"/>), and the one rule of which reader claims a path. A reader reports halves only and never runs anything.</summary>
+/// <summary>The starter readers, each over the platform's JSON or XML reader or the YAML subset (<see cref="Yaml"/>), and the one rule of which reader claims a path. A reader reports halves only and never runs anything;
+/// what it saw and could not turn into a key it reports as a note, which coverage shows.</summary>
 internal static partial class Readers
 {
     [GeneratedRegex(@"^(docker-)?compose(\..+)?\.ya?ml$", RegexOptions.IgnoreCase)] private static partial Regex ComposeName();
@@ -19,6 +20,28 @@ internal static partial class Readers
 
     static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     static readonly string[] NpmSections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+
+    /// <summary>Each reader's version: a change re-reads that reader's files though their blobs match, and tries again the files it could not read.</summary>
+    public static readonly IReadOnlyDictionary<string, int> Versions = new Dictionary<string, int> { ["npm"] = 1, ["dotnet"] = 1, ["compose"] = 1, ["openapi"] = 1, ["declared"] = 1 };
+
+    /// <summary>Paths no reader looks into unless the repository's declaration says otherwise: what is fetched, built, fixed for tests or shown as an example. A name with a `/` is a folder path from the root or below any folder.</summary>
+    static readonly string[] Excluded = ["node_modules", "vendor", "bin", "obj", "_fixtures", "test/fixtures", "examples"];
+
+    public static bool IsExcluded(string path, IEnumerable<string> declared) =>
+        Excluded.Concat(declared).Select(x => x.Trim('/')).Any(x => ("/" + path).Contains("/" + x + "/", StringComparison.Ordinal));
+
+    /// <summary>The paths a declaration adds to the exclusions (`map.exclude`); none where it cannot be read, which the declared reader reports on its own.</summary>
+    public static IReadOnlyList<string> Excludes(string declaration)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(declaration, Lenient);
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("map", out var map) && map.ValueKind == JsonValueKind.Object
+                && map.TryGetProperty("exclude", out var list) && list.ValueKind == JsonValueKind.Array
+                ? [.. list.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length > 0)] : [];
+        }
+        catch (JsonException) { return []; }
+    }
 
     /// <summary>The name of the reader that reads a path (a repository-relative path with `/`), or null: the declaration only at the root, a manifest or project file anywhere.</summary>
     public static string? Claim(string path)
@@ -29,20 +52,21 @@ internal static partial class Readers
             : ComposeName().IsMatch(name) ? "compose" : SpecName().IsMatch(name) ? "openapi" : null;
     }
 
-    /// <summary>The halves a claimed file reports, or null where no reader claims it; throws <see cref="Unreadable"/> where the claimed file cannot be read.</summary>
-    public static (string Reader, IReadOnlyList<Found> Halves)? Read(string path, string text, IReadOnlyCollection<string> kinds)
+    /// <summary>The halves a claimed file reports and its notes, or null where no reader claims it; throws <see cref="Unreadable"/> where the claimed file cannot be read.</summary>
+    public static (string Reader, IReadOnlyList<Found> Halves, IReadOnlyList<string> Notes)? Read(string path, string text, IReadOnlyCollection<string> kinds)
     {
         if (Claim(path) is not { } reader) return null;
+        var notes = new List<string>();
         try
         {
             return (reader, reader switch
             {
                 "npm" => Npm(text),
-                "dotnet" => Dotnet(path, text),
-                "compose" => Yaml.Compose(text),
+                "dotnet" => Dotnet(path, text, notes),
+                "compose" => Yaml.Compose(text, notes),
                 "openapi" => path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? Spec(text) : Yaml.Spec(text),
                 _ => Declared(text, kinds),
-            });
+            }, notes);
         }
         catch (Exception e) when (e is JsonException or XmlException) { throw new Unreadable(e.Message); }
     }
@@ -76,20 +100,30 @@ internal static partial class Readers
         return found;
     }
 
-    static IReadOnlyList<Found> Dotnet(string path, string text)
+    static IReadOnlyList<Found> Dotnet(string path, string text, List<string> notes)
     {
         using var reader = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
         var project = XDocument.Load(reader, LoadOptions.SetLineInfo).Root!;
+        var stem = Path.GetFileNameWithoutExtension(path);
         int LineOf(XObject node) => ((IXmlLineInfo)node).LineNumber;
         IEnumerable<XElement> Named(string name) => project.Descendants().Where(e => e.Name.LocalName == name);
-        var own = Named("PackageId").Concat(Named("AssemblyName")).FirstOrDefault(e => e.Value.Trim().Length > 0);
-        var found = new List<Found> { own is null ? Make(Side.Provides, "package", "nuget/" + Path.GetFileNameWithoutExtension(path), LineOf(project)) : Make(Side.Provides, "package", "nuget/" + own.Value.Trim(), LineOf(own)) };
-        found.AddRange(Named("PackageReference").Where(e => e.Attribute("Include") is not null).Select(e => Make(Side.Consumes, "package", "nuget/" + e.Attribute("Include")!.Value, LineOf(e))));
-        foreach (var reference in Named("ProjectReference").Where(e => e.Attribute("Include") is not null))
+        // The project's own name reads as the file's; any other property is not known without building, so it is said and never a key.
+        string? Resolved(string value, XObject at)
         {
-            var target = reference.Attribute("Include")!.Value.Replace('\\', '/');
-            if (Leaves(path, target)) found.Add(Make(Side.Consumes, "package", "nuget/" + Path.GetFileNameWithoutExtension(target), LineOf(reference)));
+            value = value.Trim().Replace("$(MSBuildProjectName)", stem, StringComparison.Ordinal);
+            if (!value.Contains("$(", StringComparison.Ordinal)) return value;
+            notes.Add($"line {LineOf(at)}: unresolved property in '{value}'");
+            return null;
         }
+        var own = Named("PackageId").Concat(Named("AssemblyName")).FirstOrDefault(e => e.Value.Trim().Length > 0);
+        var found = new List<Found>();
+        if (own is null) found.Add(Make(Side.Provides, "package", "nuget/" + stem, LineOf(project)));
+        else if (Resolved(own.Value, own) is { } provided) found.Add(Make(Side.Provides, "package", "nuget/" + provided, LineOf(own)));
+        foreach (var package in Named("PackageReference").Where(e => e.Attribute("Include") is not null))
+            if (Resolved(package.Attribute("Include")!.Value, package) is { } id) found.Add(Make(Side.Consumes, "package", "nuget/" + id, LineOf(package)));
+        foreach (var reference in Named("ProjectReference").Where(e => e.Attribute("Include") is not null))
+            if (Resolved(reference.Attribute("Include")!.Value, reference) is { } target && Leaves(path, target.Replace('\\', '/')))
+                found.Add(Make(Side.Consumes, "package", "nuget/" + Path.GetFileNameWithoutExtension(target), LineOf(reference)));
         return found;
     }
 

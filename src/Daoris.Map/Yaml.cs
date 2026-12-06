@@ -78,8 +78,8 @@ internal static class Yaml
         return title is null || title.Value.Length == 0 ? throw new Unreadable("it has no info.title") : [new Found(Side.Provides, new Surface("api", title.Value), title.Line)];
     }
 
-    /// <summary>A service that builds provides the image it names (else its own name); one that only runs an image consumes it, its tag and digest cut.</summary>
-    public static IReadOnlyList<Found> Compose(string text)
+    /// <summary>A service that builds provides the image it names (else its own name); one that only runs an image consumes it, its tag and digest cut. A name is joined to another by the same text only.</summary>
+    public static IReadOnlyList<Found> Compose(string text, List<string> notes)
     {
         var all = Entries(text);
         var services = all.ToList().FindIndex(e => e is { Indent: 0, Key: "services" });
@@ -90,7 +90,12 @@ internal static class Yaml
         {
             if (service.Value.Length > 0) throw new Unreadable($"line {service.Line}: the service {service.Key} is written in flow style");
             var props = Children([service, .. below], 0).Select(c => c.Entry).ToList();
-            var image = props.FirstOrDefault(p => p.Key == "image" && p.Value.Length > 0 && !p.Value.Contains('$'));
+            var image = props.FirstOrDefault(p => p.Key == "image" && p.Value.Length > 0);
+            if (image is not null && image.Value.Contains('$'))
+            {
+                notes.Add($"line {image.Line}: the image of {service.Key} is written with a variable, so its name is not known");   // said, never read as a key
+                image = null;
+            }
             var builds = props.Any(p => p.Key == "build");
             if (builds) found.Add(new Found(Side.Provides, new Surface("infra", "image/" + (image is null ? service.Key : ImageName(image.Value))), (image ?? service).Line));
             else if (image is not null) found.Add(new Found(Side.Consumes, new Surface("infra", "image/" + ImageName(image.Value)), image.Line));

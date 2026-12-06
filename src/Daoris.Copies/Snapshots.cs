@@ -24,13 +24,13 @@ internal static class Snapshots
 
     public static string? Tip(string folder, string line)
     {
-        using var git = new Repository(folder);
+        using var git = SlotGit.OpenTrusted(folder);
         return git.Branches[line]?.Tip?.Sha;
     }
 
     public static IReadOnlyList<SnapshotFile> Files(string folder, string commit)
     {
-        using var git = new Repository(folder);
+        using var git = SlotGit.OpenTrusted(folder);
         var tip = git.Lookup<Commit>(commit) ?? throw CopyWords.Refuse($"'{commit}' names no commit", CopyWords.RefusedRef, ("name", commit));
         var files = new List<SnapshotFile>();
         void Walk(Tree tree)
@@ -45,7 +45,7 @@ internal static class Snapshots
 
     public static string Text(string folder, string blob)
     {
-        using var git = new Repository(folder);
+        using var git = SlotGit.OpenTrusted(folder);
         var found = git.Lookup<Blob>(blob) ?? throw CopyWords.Refuse($"'{blob}' names no file content", CopyWords.RefusedRef, ("name", blob));
         return found.Size <= MostText ? found.GetContentText() : throw CopyWords.Refuse($"'{blob}' is over {MostText} bytes", CopyWords.RefusedRef, ("name", blob));
     }

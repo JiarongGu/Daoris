@@ -34,6 +34,8 @@ sealed class Units : IDisposable
     public readonly DeliveryUnit Delivery;
     /// <summary>Which repository depends on which (design 40): read at registration, at start and when a line moves; the assistant is served its report.</summary>
     public readonly RepositoryMap Map;
+    /// <summary>Text with the machine's paths (the repositories, the copies, the home, the user's) taken out: what any message that leaves for an agent or a row is passed through.</summary>
+    public readonly Func<string, string> Scrubbed;
     readonly Scheduler machine;
     public readonly LinesUnit Lines;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
@@ -47,7 +49,7 @@ sealed class Units : IDisposable
     /// <summary>The home's plugins: their install, grants and switches, the processes of those that speak, and the routes Delivery lands through.</summary>
     public readonly PluginsUnit Plugins;
     public readonly IReadOnlyList<IRowSource> Sources;
-    /// <summary>Reads every registered repository again in the background: only the files whose blob moved.</summary>
+    /// <summary>Asks the map to read the registered repositories again in the background: only the files whose blob moved. Called at start, at registration and at a session's end.</summary>
     public readonly Action RefreshMap;
 
     /// <summary>What may hold a role cast at the machine: each agent this home knows that the window can add an account of (a kind signed in by a key is not offered until it can be), on any account or on one of its own.</summary>
@@ -101,16 +103,14 @@ sealed class Units : IDisposable
             Log = log,
             Known = name => home.Repositories().ContainsKey(name),
         });
+        Scrubbed = text => home.Repositories().Values.Append(home.Sub("copies")).Append(home.Folder).Aggregate(text, (said, folder) => CopyPaths.Scrubbed(said, folder));
         Map = new RepositoryMap(new MapOptions(Copies, () => [.. home.Repositories().Keys.Order(StringComparer.Ordinal).Select(name => new RepoId(name))], home.Sub("map"), clock)
         {
-            Line = repo => { try { return Delivery.LineOf(repo); } catch (Exception e) when (e is DeclarationRefused or System.Text.Json.JsonException or ArgumentException) { return "main"; } },   // a declaration that cannot be read leaves the line as Delivery defaults it
+            Line = repo => { try { return Delivery.LineOf(repo); } catch (Exception e) when (e is DeclarationRefused or System.Text.Json.JsonException or ArgumentException) { return "main"; } },
+            Scrub = Scrubbed,   // a declaration that cannot be read leaves the line as Delivery defaults it
         });
-        RefreshMap = () => _ = Task.Run(async () =>
-        {
-            try { await Map.RefreshAllAsync(life); }
-            catch (Exception e) when (e is not OperationCanceledException) { log($"map: {e.Message}"); }
-        });
-        Lines.Moved += RefreshMap;   // a landing moves a line: the map reads again where its tip moved
+        RefreshMap = () => _ = Map.Request(log, life);   // one refresh at a time and at most one behind it, however many triggers
+        Work.Exited += RefreshMap;   // a session's end (a landing moves a line before it): the map reads again where a tip moved
         RefreshMap();
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own

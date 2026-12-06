@@ -109,7 +109,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     {
         if (only.Length == 1 && !home.Repositories().ContainsKey(only[0])) throw new Refusal($"no repository named {only[0]}");
         var failed = await units.Map.RefreshAllAsync(ct, [.. only.Select(name => new RepoId(name))]);
-        return failed.Count == 0 ? "map refreshed" : $"map refreshed, except {string.Join("; ", failed)}";
+        return failed.Count == 0 ? "map refreshed" : $"map refreshed; not read: {string.Join("; ", failed)}";
     }
 
     internal string AddRepository(string name, string path)
