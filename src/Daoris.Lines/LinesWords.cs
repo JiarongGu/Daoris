@@ -25,7 +25,7 @@ internal static class LinesWords
     /// <summary>The sentence under each act (`Do` adds the suffix to the act's own key); named here so that the catalogue holds no key nobody emits.</summary>
     public const string ActSayTip = "lines.act.say.tip", ActSayNowTip = "lines.act.say-now.tip", ActStopTip = "lines.act.stop.tip", ActHandOverTip = "lines.act.hand-over.tip", ActFinishTip = "lines.act.finish.tip", ActStopTurnTip = "lines.act.stop-turn.tip",
         ActGoOnTip = "lines.act.go-on.tip", ActSendNowTip = "lines.act.send-now.tip", ActRemoveTip = "lines.act.remove.tip", ActEditTip = "lines.act.edit.tip";
-    public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StoryTurn = "lines.story.turn",
+    public const string StoryStarted = "lines.story.started", StoryPartOpened = "lines.story.part-opened", StorySaid = "lines.story.said", StorySaidAt = "lines.story.said-at", StoryTurn = "lines.story.turn",
         StoryPartEnded = "lines.story.part-ended", StorySubmitted = "lines.story.submitted", StoryStopped = "lines.story.stopped", StoryLanded = "lines.story.landed", StoryClosed = "lines.story.closed",
         StorySaidLines = "lines.story.said-lines", StoryNudgeCommit = "lines.story.nudge.commit", StoryRedCheck = "lines.story.red.check", StoryRedCheckMoved = "lines.story.red.check-moved", StoryRedReview = "lines.story.red.review",
         StoryRedConflict = "lines.story.red.conflict", StoryRedRoute = "lines.story.red.route", StoryRedStopped = "lines.story.red.stopped", StoryUnchanged = "lines.story.unchanged",

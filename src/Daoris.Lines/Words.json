@@ -104,6 +104,7 @@
   "lines.story.started": { "en": "The session began: {title}", "zh": "这个会话开始：{title}" },
   "lines.story.part-opened": { "en": "Started on account {account}", "zh": "用账号 {account} 启动" },
   "lines.story.said": { "en": "Said by {by}", "zh": "说话者：{by}" },
+  "lines.story.said-at": { "en": "Said by {by}, looking at {place}", "zh": "说话者：{by}，正在看：{place}" },
   "lines.story.said-lines": { "en": "What Daoris told the builder", "zh": "Daoris 对构建者说的话" },
   "lines.story.red.check": { "en": "Daoris passed on: the {check} check is red", "zh": "Daoris 转达：检查 {check} 未通过" },
   "lines.story.red.check-moved": { "en": "Daoris passed on: the {check} check is red. It runs as the branch declares it; the candidate’s change to it takes effect only once you move it onto the branch", "zh": "Daoris 转达：检查 {check} 未通过。它按主线的声明运行；候选提交对它的修改，只有在你把它移到主线上之后才生效" },

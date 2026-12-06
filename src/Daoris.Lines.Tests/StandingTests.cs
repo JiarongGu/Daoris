@@ -362,7 +362,7 @@ public class StandingTests
         await world.Until(line, f => Parked(f), "the first turn");
 
         var prompt = Assert.Single(world.Spy.Started).Prompt;
-        Assert.Contains("Root is looking at repository/r.\nset this repository up", prompt);
+        Assert.Contains("Root is looking at repository/r.\nroot says: set this repository up", prompt);
         var said = Assert.Single(world.Facts(line).OfType<Said>());
         var entry = StoryRows.Of("q", "T", [(DateTimeOffset.UnixEpoch, said)], StoryRowsTests.Who).Single();
         Assert.Equal(("lines.story.said-at", "repository/r"), (entry.Detail!.Words!.Key, entry.Detail.Words.Args!["place"]));

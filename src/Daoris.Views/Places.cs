@@ -32,8 +32,8 @@ public static class Places
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
     internal const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
-    /// <summary>The class of her line, the Daoris assistant's session (published by the assistant, which the host composes), the door of the ask composer that puts words to it, and the key of the payload that tells her the
-    /// place in view, which Views stamps on the words said to her.</summary>
+    /// <summary>The class of her line, the Daoris assistant's session (published by the assistant, which the host composes), the door of the ask composer that puts words to it, and the key of the payload that carries the
+    /// place in view, which Views stamps on the words said to her and her line tells her and root.</summary>
     public const string MainClass = "main", AssistantChoice = "choice/assistant", PlaceField = "place";
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
 

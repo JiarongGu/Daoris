@@ -60,7 +60,7 @@ public sealed record PartTier(int Part, string? Ran) : LineFact;
 public sealed record PartMode(int Part, string Access, string Mode, bool PreAllowed) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once. Red is the requirement a word Delivery relays is about;
 /// Rest the file that keeps the whole of its findings past their bound, which the builder is told and no row shows; Commit the candidate it is about.</summary>
-public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Red = null, string? Rest = null, string? Commit = null) : LineFact;
+public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Red = null, string? Rest = null, string? Commit = null, string? Place = null) : LineFact;
 public sealed record Sending(int Word) : LineFact;
 public sealed record Delivered(int Word) : LineFact;
 /// <summary>Saying the word failed: it is held again, for the next turn's end.</summary>
@@ -146,7 +146,7 @@ public sealed record Ask(string Kind, string? Question, DateTimeOffset? Until, b
 internal sealed record PartView(int Id, string Agent, string Account, string AccountId, string Conversation, string Why, DateTimeOffset At, string? Tier, string? Ended, DateTimeOffset EndedAt, string? Actor = null, string? EndedWords = null, string? Access = null,
     Spent? Used = null, string? Mode = null, bool PreAllowed = false);
 internal enum Phase { Held, Sending, Delivered, Withdrawn }
-internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase);
+internal sealed record WordView(int Id, string Words, Level Level, string By, string? Key, Phase Phase, string? Place = null);
 /// <summary>A turn's last message as its turn kept it, and the file that keeps the whole where it was longer, which only the builder's brief names.</summary>
 internal sealed record TurnView(int Part, string Last, string? Rest = null);
 
@@ -190,10 +190,10 @@ internal sealed record LineState(
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
     /// <summary>The held words a speaker may still send now, change or take back: their own, at the end of the turn.</summary>
     public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => !LinesOptions.Own(w.By) && w.Level == Level.Ordinary)];
-    /// <summary>The held words of Daoris's own that tell the line of something (an end, a reply): they wait for the turn as root's do, and root may take one back, never change it.</summary>
-    public IReadOnlyList<WordView> Told => [.. Pending.Where(w => w.By == "lines" && w.Key is { } key && key != FinishKey)];
+    /// <summary>The held words of Daoris's own that a standing line is offered to take back (the end of a session it opened): root may remove one, never change it. A builder's held replies are not offered: removing one would keep it from ever hearing them.</summary>
+    public IReadOnlyList<WordView> Told => [.. Pending.Where(w => w.By == "lines" && w.Key?.StartsWith(EndedKey, StringComparison.Ordinal) == true)];
     public bool Finishing => Pending.Any(w => w.Key == FinishKey);
-    public const string FinishKey = "finish";
+    public const string FinishKey = "finish", EndedKey = "ended/";
 
     /// <summary>Where the line stands, as far as its row's state and wait go: what moves StateSince.</summary>
     string Stand => string.Join('|', Tip is null, Stopped is null, RootAsks.Count, Waits, TransientAsk, Running, Words.Count(w => w.Phase == Phase.Sending), Asked, StoppedTurn, Failures > 0);
@@ -235,7 +235,7 @@ internal sealed record LineState(
                 PartMode m => state with { Parts = [.. state.Parts.Select(p => p.Id == m.Part ? p with { Access = m.Access, Mode = m.Mode, PreAllowed = m.PreAllowed } : p)] },
                 Said s => state with
                 {
-                    Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held)], Woken = state.Woken || state.StoppedTurn is not null && !LinesOptions.Own(s.By),
+                    Words = [.. state.Words, new WordView(s.Word, WithRest(s.Words, s.Rest), s.Level, s.By, s.Key, Phase.Held, s.Place)], Woken = state.Woken || state.StoppedTurn is not null && !LinesOptions.Own(s.By),
                     Redded = state.Redded || s.By == "delivery" && s.Red != Daoris.Delivery.Delivery.RootStop && (s.Commit is null || s.Commit == state.Submitted),   // root's stop counts toward no streak: the builder waits for their word   // a red about a candidate since replaced marks nothing
                 },
                 Finishing f => state with { Words = [.. state.Words, new WordView(f.Word, Line.FinishWords, Level.Ordinary, "lines", FinishKey, Phase.Held)] },

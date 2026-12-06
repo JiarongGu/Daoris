@@ -170,7 +170,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     // ---- parts ----
 
     /// <summary>Opens the builder of a line that has no part; a failure is a wait its own timer retries, never the caller's concern.</summary>
-    public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(OpenFirstHeldAsync, ct);
+    public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(() => OpenFirstHeldAsync(), ct);
 
     /// <summary>The account the builder row names (by its name) among the accounts of the agent the line starts on; none where the row says `any` or names none.</summary>
     AccountId? CastAccount()
@@ -181,12 +181,12 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     }
 
     /// <summary>The same, the gate held; a line a look found part-less may have been given its part meanwhile.</summary>
-    async Task OpenFirstHeldAsync()
+    async Task OpenFirstHeldAsync(bool tell = false)
     {
         if (State.Parts.Count > 0) return;
         var agent = State.HandingTo is { } to ? new AgentId(to) : AgentOf(State);   // a hand-over asked before the first part opened names its agent
         var account = Options.Accounts.PickedFor(Session) ?? CastAccount();
-        try { await OpenPartAsync("start", () => BriefedPrompt(State), null, Options.Accounts.Of(agent).Any(a => a.Id == account) ? account : null, agent); }
+        try { await OpenPartAsync("start", () => BriefedPrompt(State), null, Options.Accounts.Of(agent).Any(a => a.Id == account) ? account : null, agent, tell); }
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
@@ -251,11 +251,15 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         var request = new StartRequest(agent, account, Folder, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionVerdict.Deny("not started")),
             Modes.Of(cast?.Mode), state.Started.Standing ? null : CommitIdentity.In(Folder));   // a commit in its own shell is by the repository, as its commit tool's is
-        if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
-        if (ticket is null) (ticketFor, ticket) = (agent, Options.Agents.Admit(request, new Seating(id, state.Started.Repo, Role, Options.Turn())));
-        Place? place = ticket.Place;
-        if (place is null) { lines.Changed(); return; }   // its row says why
-        ticket = null;
+        Place? place = null;
+        if (!state.Started.Standing)   // the owner's own words never queue for the machine: only a builder's part asks it for a place
+        {
+            if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
+            if (ticket is null) (ticketFor, ticket) = (agent, Options.Agents.Admit(request, new Seating(id, state.Started.Repo, Role, Options.Turn())));
+            place = ticket.Place;
+            if (place is null) { lines.Changed(); return; }   // its row says why
+            ticket = null;
+        }
         lines.Changed();
         try
         {
@@ -435,7 +439,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     // ---- words ----
 
-    public Task SayAsync(string words, Actor by, Level level, CancellationToken ct) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null), ct, by);
+    public Task SayAsync(string words, Actor by, Level level, CancellationToken ct, string? place = null) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null, Place: place), ct, by);
 
     internal static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));
@@ -580,10 +584,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     async Task ReopenAsync()
     {
         var state = State;
-        var last = state.Parts.LastOrDefault();   // none: a standing line's first word opens its first part, briefed before that word
-        var resume = last is { Conversation.Length: > 0 } ? last.Conversation : null;
-        var account = last is null ? Options.Accounts.PickedFor(Session) ?? CastAccount() : resume is null ? Options.Accounts.PickedFor(Session) : new AccountId(last.AccountId);
-        try { await OpenPartAsync(last is null ? "start" : "now", () => resume is null ? BriefedPrompt(state) : null, resume, account, last is null ? AgentOf(state) : new AgentId(last.Agent), tell: true); }   // a conversation goes on in the account it lives in
+        if (state.Parts.LastOrDefault() is not { } last) { await OpenFirstHeldAsync(tell: true); return; }   // none: a standing line's first word opens its first part, briefed before that word, by the one opener
+        var resume = last.Conversation is { Length: > 0 } ? last.Conversation : null;
+        var account = resume is null ? Options.Accounts.PickedFor(Session) : new AccountId(last.AccountId);
+        try { await OpenPartAsync("now", () => resume is null ? BriefedPrompt(state) : null, resume, account, new AgentId(last.Agent), tell: true); }   // a conversation goes on in the account it lives in
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
@@ -919,10 +923,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     }
 
     /// <summary>Lets go of the part still open, as the end of the process would.</summary>
-    public void Release()
-    {
-        if (current is { Ended.Task.IsCompleted: false } part) part.Run.CancelAsync().Wait(TimeSpan.FromSeconds(10));
-    }
+    public Task Release() => current is { Ended.Task.IsCompleted: false } part ? part.Run.CancelAsync() : Task.CompletedTask;
 
     /// <summary>Whether the line's session exited in the ledger: no part is opened for it.</summary>
     bool Exited => !Standing && !Options.Work.Open().Any(o => o.Session == Session);

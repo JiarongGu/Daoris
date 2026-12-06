@@ -42,8 +42,8 @@ throws is replaced by a line and *Try again*, and the rest of the window goes on
 
 ## Her words carry the place
 
-Words said to the assistant carry the place the window shows: Views stamps it on the say it presses on her line, from the place it recorded, and Agents' Assistant
-tells her that place in the turn's prompt. "Set this repository up" said from a repository's set-up page then needs no name. The page judges nothing.
+Words said to the assistant carry the place the window shows: Views stamps it on the say it presses on her line, from the place it recorded; Lines keeps it on the word, tells her
+in one English line ahead of the word (*Root is looking at repository/r.*) and shows root the place on the word in the catalogues' words. "Set this repository up" said from a repository's set-up page then needs no name. The page judges nothing.
 
 ## Behaviours (one test each)
 
@@ -55,4 +55,4 @@ tells her that place in the turn's prompt. "Set this repository up" said from a 
 6. A start opens on its output, context, servers and tokens (`RailFactsTests`).
 7. The panel stands beside the pane from 220 + 320 with or without the side panel and is a sheet below (`rail.test.ts`); a pane shows five rows; the edge keeps 220 and leaves 320 and a
    drag keeps its grab point; the kept tab falls back to the first pane (`pane.test.ts`).
-8. Her send carries the place, and the turn's prompt names it (`ViewServiceTests`, `AssistantTests`).
+8. Her send carries the place, and her line's prompt names it, root's story row shows it (`ViewServiceTests`, Lines' `StandingTests`).

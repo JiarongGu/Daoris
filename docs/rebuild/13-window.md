@@ -159,7 +159,7 @@ assistant's.
 *Get started* is the assistant's judgement too, the floor that needs no model: `start/1` to `start/5` (an account signed in; a repository; each repository set up, holding
 its `daoris.json` or `daoris.lock`; each repository's builder cast, not by a fresh home's default; something asked), each done, next (it needs root) or to do (`Todo`, worded “To do”),
 as of the reading that found it, with when it is done and the screen that does it (Settings, Accounts, Settings, Repositories, a repository's set-up, Home), which a step not done draws as a door button (`Class` `door`, *Open*) beside its title link; a press, a set-up's press and an account
-that changes read them again. Home stands it first while a step is to do (the assistant's session no longer offers them). Every send carries the place the window shows, which the assistant puts in the turn's prompt. The conversation lives in the process.
+that changes read them again. Home stands it first while a step is to do (the assistant's session no longer offers them). Every send carries the place the window shows, which her line tells her. Her conversation lives in her line's log.
 
 Behaviours proved (tests first, `AssistantTests` over the stub agent, `ViewsTests`, `PermissionTests`, `PlacesTests`, `PaletteTests`):
 1. A tool call does its work at once and the agent hears what came of it; a writer's refusal reaches it as the refusal.

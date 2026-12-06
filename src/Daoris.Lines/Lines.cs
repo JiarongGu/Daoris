@@ -23,6 +23,7 @@ public sealed class Lines : IDisposable
     readonly Dictionary<string, Line> lines = [];
     /// <summary>The bus timer that wakes a line, its subject the line.</summary>
     const string DueKind = "line.due@1";
+    static readonly TimeSpan ReleaseBound = TimeSpan.FromSeconds(10);   // what the host waits for every open part to let go, in all
     internal readonly Actor Self;   // Lines' own: its acts on a session (its timer, a landing's exit) are by it
     readonly IDisposable? woken;
 
@@ -101,7 +102,7 @@ public sealed class Lines : IDisposable
     /// <summary>What the rows' presses do: root's own acts on a line, and what the accounts say of a line that waits on one.</summary>
     sealed class Deeds(Lines lines) : ILineDeeds
     {
-        public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct) => lines.SayAsync(new SessionId(line), words, level, by, ct);
+        public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct, string? place = null) => lines.SayAsync(new SessionId(line), words, level, by, ct, place);
         public Task StopAsync(string line, Actor by, CancellationToken ct) => lines.StopAsync(new SessionId(line), null, by, ct);
         public Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct) => lines.HandOverAsync(new SessionId(line), new AgentId(agent), by, ct);
         public Task WithdrawAsync(string line, int word, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).WithdrawAsync(word, by, ct);
@@ -229,8 +230,8 @@ public sealed class Lines : IDisposable
     }
 
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as root's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
-    public Task SayAsync(SessionId line, string words, Level level, Actor by, CancellationToken ct) =>
-        Find(line).SayAsync(words, by,Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
+    public Task SayAsync(SessionId line, string words, Level level, Actor by, CancellationToken ct, string? place = null) =>
+        Find(line).SayAsync(words, by, Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct, place);
 
     /// <summary>Tells the line a word of Daoris's own under <paramref name="key"/>, once: a key told already tells nothing, so a note read again is no second note. A parked line wakes to it.</summary>
     public Task TellAsync(SessionId line, string key, string words, CancellationToken ct) => Find(line).TellAsync(key, words, ct);
@@ -285,7 +286,7 @@ public sealed class Lines : IDisposable
         Options.Scheduler.Changed -= MachineChanged;
         woken?.Dispose();
         Life.Cancel();
-        foreach (var line in Open()) line.Release();
+        Task.WaitAll([.. Open().Select(line => line.Release())], ReleaseBound);   // together under one bound, as the host stops: a cancel that drains its record is never waited for part by part
     }
 
     internal IReadOnlyList<LineFact> Facts(SessionId line) => Find(line).Facts();

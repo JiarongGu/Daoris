@@ -70,6 +70,7 @@ static class Brief
         foreach (var word in pending)
         {
             var text = LinesOptions.Own(word.By) ? word.Words : $"{called(word.By)} says: {word.Words}";
+            if (word.Place is { } place) text = $"Root is looking at {place}.\n{text}";   // where root is, said once ahead of the word it came with
             if (used + text.Length + 2 > budget)
             {
                 if (ids.Count > 0) break;

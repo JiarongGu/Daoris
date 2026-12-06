@@ -56,7 +56,7 @@ internal sealed class LineRows : IRowSource
                 case "send-now": await deeds.SendNowAsync(line, WordOf(row.Id), by, ct); break;
                 default:   // say, say-now and edit carry root's words
                     if (Payload("words") is not { } words || string.IsNullOrWhiteSpace(words)) return Refuse($"lines.refused.{press.Verb}.words");
-                    await (press.Verb == "edit" ? deeds.RewordAsync(line, WordOf(row.Id), words, by, ct) : deeds.SayAsync(line, words, press.Verb == "say-now" ? Level.Now : Level.Ordinary, by, ct));
+                    await (press.Verb == "edit" ? deeds.RewordAsync(line, WordOf(row.Id), words, by, ct) : deeds.SayAsync(line, words, press.Verb == "say-now" ? Level.Now : Level.Ordinary, by, ct, Payload("place")));
                     break;
             }
         }
@@ -280,7 +280,7 @@ internal sealed record LimitView(string Account, DateTimeOffset? At, string? Rea
 /// <summary>What the rows' presses do, on the lines: the unit's own acts, and what the accounts say of a line that waits on one.</summary>
 internal interface ILineDeeds
 {
-    Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct);
+    Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct, string? place = null);
     Task StopAsync(string line, Actor by, CancellationToken ct);
     Task HandOverAsync(string line, string agent, Actor by, CancellationToken ct);
     Task GoOnAsync(string line, Actor by, CancellationToken ct);
