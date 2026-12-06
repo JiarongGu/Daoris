@@ -771,7 +771,16 @@ public class AccountRowsTests : IDisposable
 
     static async Task Until(Func<bool> done)
     {
-        while (!done()) await Task.Delay(10, Guard());
+        var guard = Guard();
+        while (!done()) { guard.ThrowIfCancellationRequested(); await Task.Yield(); }
+    }
+
+    // One beat of the clock, and every beat before it done with: a second is written, and once the loop has taken it the first is finished.
+    static async Task Beat(Channel<bool> ticks)
+    {
+        ticks.Writer.TryWrite(true);
+        ticks.Writer.TryWrite(true);
+        await Until(() => ticks.Reader.Count == 0);
     }
 
     [Fact]
@@ -829,18 +838,16 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(1, agents.ReadCount);
 
         clock.Now += Min(8);   // read less than the bound ago: a beat reads nothing
-        ticks.Writer.TryWrite(true);
-        await Task.Delay(100);
+        await Beat(ticks);
         Assert.Equal(1, agents.ReadCount);
 
         clock.Now += Min(10);
-        ticks.Writer.TryWrite(true);
+        await Beat(ticks);
         await Until(() => agents.ReadCount == 2);
 
         await timed.Look(false);
         clock.Now += Min(60);
-        ticks.Writer.TryWrite(true);
-        await Task.Delay(100);
+        await Beat(ticks);
         Assert.Equal(2, agents.ReadCount);
     }
 
