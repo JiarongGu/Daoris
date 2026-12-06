@@ -128,6 +128,28 @@ public class AccountsTests : IDisposable
     }
 
     [Fact]
+    public void Balances_belong_to_the_reading_that_carried_them()
+    {
+        var id = Ready("a");
+        accounts.Record(id, new Used(clock.Now, [new WindowUse(WindowUse.FiveHours, 0.5, In(Min(60)))], UsageSource.Cli, Extra: new CreditBalance(5, false)));
+        Assert.NotNull(View(id).Balances);
+        clock.Now += Min(10);
+        Use(id, (WindowUse.FiveHours, 0.1, Min(60)));
+        Assert.Equal((null, clock.Now), (View(id).Balances, View(id).ReadAt));
+    }
+
+    [Fact]
+    public void The_closed_line_breaks_a_tie_by_the_full_window_name_extra_before_limit()
+    {
+        var now = clock.Now;
+        var limit = new WindowFact(new WindowUse(null, 0.5, now + Min(60)), now, null);
+        var extra = new WindowFact(new WindowUse(null, 0.5, null, Extra: true), now, UsageSource.Cli);
+        var five = new WindowFact(new WindowUse(WindowUse.FiveHours, 0.1, now + Min(60)), now, UsageSource.Cli);
+        Assert.Equal([five, extra], AccountJudge.Glanced([limit, extra, five], now));
+        Assert.Equal([five, extra], AccountJudge.Glanced([five, limit, extra], now));
+    }
+
+    [Fact]
     public void A_readout_replaces_a_window_and_leaves_the_others()
     {
         var id = Ready("a");

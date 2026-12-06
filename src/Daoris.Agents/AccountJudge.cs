@@ -78,9 +78,9 @@ internal static class AccountJudge
     public static List<WindowFact> Glanced(IEnumerable<WindowFact> windows, DateTimeOffset now)
     {
         var all = windows.ToList();
-        var known = all.Where(w => (w.Window.Length == WindowUse.FiveHours && w.Window.Bucket is null) || IsWeekly(w)).OrderBy(IsWeekly).ToList();
+        var known = all.Where(w => IsShort(w) || IsWeekly(w)).OrderBy(IsWeekly).ToList();
         return [.. known.Concat(all.Except(known).OrderByDescending(w => w.Window.ResetsAt <= now ? 0 : w.Window.UsedShare)
-            .ThenBy(w => w.Window.Bucket?.Name ?? w.Window.Label, StringComparer.Ordinal)).Take(2).OrderBy(IsWeekly)];
+            .ThenBy(Name, StringComparer.Ordinal)).Take(2).OrderBy(IsWeekly)];
     }
 
     /// <summary>The slot a glanced window stands in on the line, by its place in <see cref="Glanced"/>: the second in the late one, and a weekly one alone there too, so the weekly stands in the
@@ -88,7 +88,30 @@ internal static class AccountJudge
     public static string? GlanceClass(List<WindowFact> glanced, WindowFact window) =>
         glanced.IndexOf(window) switch { < 0 => null, 1 => "glance-late", _ => glanced.Count == 1 && IsWeekly(window) ? "glance-late" : "glance" };
 
-    static bool IsWeekly(WindowFact window) => window.Window.Length == WindowUse.Week;
+    /// <summary>The slots, by the one rule: a window of five hours or less (bucketless) is the short one, a longer one the weekly, whatever its exact length.</summary>
+    static bool IsShort(WindowFact window) => window.Window.Length <= WindowUse.FiveHours && window.Window.Bucket is null;
+
+    static bool IsWeekly(WindowFact window) => window.Window.Length > WindowUse.FiveHours;
+
+    /// <summary>The full name of a window: the row's id and the order of a tie.</summary>
+    public static string Name(WindowFact fact)
+    {
+        var window = fact.Window;
+        if (fact.Source is null) return window.Bucket is { } family ? $"family:{family.Name}" : "limit";
+        if (window.Extra) return "extra";
+        var slot = window.Length switch
+        {
+            var length when length == WindowUse.FiveHours => "five_hour",
+            var length when length == WindowUse.Week => "seven_day",
+            { } length => $"duration/{length.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+            _ when window.Label is { } label => $"label/{Uri.EscapeDataString(label)}",
+            _ => "unknown",
+        };
+        if (window.Bucket is not { } bucket) return slot;
+        // The Claude rows keep their identifiers: their per-model weeks are named for the model.
+        if (bucket.Group == UsageReads.ClaudeModelGroup && slot is "five_hour" or "seven_day") return $"{slot}_{bucket.Name}";
+        return $"bucket/{(bucket.Group is { } group ? $"group-{Uri.EscapeDataString(group)}" : "")}/{Uri.EscapeDataString(bucket.Name)}/{slot}";
+    }
 
     static bool IsFamilyLimit(WindowFact window) => window.Source is null && window.Window.Bucket is not null;
 }

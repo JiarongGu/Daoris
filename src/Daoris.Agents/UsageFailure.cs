@@ -5,15 +5,13 @@ namespace Daoris.Agents;
 
 public enum UsageFailureKind
 {
-    MissingCredentials, StaleToken, DelegatedRefreshRequired, Network, Server, Parse, RateLimited, CliUnavailable, UsageUnavailable, Unknown,
+    StaleToken, DelegatedRefreshRequired, RateLimited, CliUnavailable, UsageUnavailable, Unknown,
 }
 
 /// <summary>One read failure and the catalogue words for the circumstances in which it happened.</summary>
 public sealed record UsageFailure(UsageFailureKind Kind, Words Words)
 {
-    internal const string MissingCredentialsKey = "agents.read.missing-credentials", StaleTokenKey = "agents.read.dead-login",
-        DelegatedRefreshKey = "agents.read.expiring", NetworkKey = "agents.read.network", ServerKey = "agents.read.server",
-        ParseKey = "agents.read.parse", RateLimitedKey = "agents.read.rate-limited", CliUnavailableKey = "agents.read.not-started",
+    internal const string StaleTokenKey = "agents.read.dead-login", DelegatedRefreshKey = "agents.read.expiring", CliUnavailableKey = "agents.read.not-started",
         UsageUnavailableKey = "agents.read.empty", UnknownKey = "agents.read.unknown";
     internal const string NoProbeKey = "agents.read.no-probe", MachineExpiringKey = "agents.read.machine-expiring",
         LimitedKey = "agents.read.limited", BackoffKey = "agents.read.backoff", TimeoutKey = "agents.read.timeout",
@@ -21,13 +19,8 @@ public sealed record UsageFailure(UsageFailureKind Kind, Words Words)
 
     public static UsageFailure Of(UsageFailureKind kind) => new(kind, new Words(kind switch
     {
-        UsageFailureKind.MissingCredentials => MissingCredentialsKey,
         UsageFailureKind.StaleToken => StaleTokenKey,
         UsageFailureKind.DelegatedRefreshRequired => DelegatedRefreshKey,
-        UsageFailureKind.Network => NetworkKey,
-        UsageFailureKind.Server => ServerKey,
-        UsageFailureKind.Parse => ParseKey,
-        UsageFailureKind.RateLimited => RateLimitedKey,
         UsageFailureKind.CliUnavailable => CliUnavailableKey,
         UsageFailureKind.UsageUnavailable => UsageUnavailableKey,
         _ => UnknownKey,

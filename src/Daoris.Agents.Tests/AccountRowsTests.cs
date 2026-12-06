@@ -838,7 +838,7 @@ public class AccountRowsTests : IDisposable
         var id = Ready(unit, unit == "currency" ? AgentId.ClaudeCode : AgentId.CodexAcp);
         var read = unit == "currency"
             ? UsageReads.Claude("""{"type":"control_response","response":{"response":{"rate_limits":{"extra_usage":{"currency":"USD","decimal_places":2,"monthly_limit":1000,"used_credits":1000}}}}}""", clock.Now)
-            : UsageReads.Codex("""{"id":2,"result":{"rateLimits":{"credits":{"hasCredits":true,"unlimited":false,"balance":"0"}}}}""", clock.Now);
+            : UsageReads.Codex("""{"id":2,"result":{"rateLimits":{"credits":{"hasCredits":true,"unlimited":false,"balance":"7.5"}}}}""", clock.Now);
         Assert.True(read!.HasUsage);
         accounts.Record(id, read);
 
@@ -846,15 +846,55 @@ public class AccountRowsTests : IDisposable
         if (unit == "currency")
             Assert.Equal(("USD", "10", "10"), (balance.Detail!.Words!.Args!["currency"], balance.Detail.Words.Args["spent"], balance.Detail.Words.Args["limit"]));
         else
-            Assert.Equal("0", balance.Detail!.Words!.Args!["balance"]);
+            Assert.Equal("7.5", balance.Detail!.Words!.Args!["balance"]);
         Assert.Equal((AccountState.Ready, clock.Now), (accounts.List().Single().State, accounts.Find(id.Value)!.ReadAt));
+    }
+
+    [Theory]
+    [InlineData("""{"unlimited":false,"balance":"0"}""", false)]
+    [InlineData("""{"hasCredits":false,"unlimited":false,"balance":"0.00"}""", false)]
+    [InlineData("""{"unlimited":false}""", false)]
+    [InlineData("""{"unlimited":true,"balance":"0"}""", true)]
+    [InlineData("""{"unlimited":false,"balance":"3"}""", true)]
+    public async Task A_balance_shows_only_when_it_says_something(string credits, bool shown)
+    {
+        var id = Ready("credit", AgentId.CodexAcp);
+        accounts.Record(id, UsageReads.Codex("""{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":20,"windowDurationMins":300,"resetsAt":1796130000},"credits":""" + credits + "}}}", clock.Now)!);
+
+        Assert.Equal(shown, (await Whole(rows, 1)).Values.Any(row => row.Kind == "balance"));
+    }
+
+    [Fact]
+    public async Task A_claude_extra_balance_with_no_limit_and_nothing_spent_shows_no_row()
+    {
+        var id = Ready("spent");
+        accounts.Record(id, UsageReads.Claude("""{"type":"control_response","response":{"response":{"rate_limits":{"extra_usage":{"currency":"USD","decimal_places":2,"used_credits":0}}}}}""", clock.Now)!);
+
+        Assert.DoesNotContain((await Whole(rows, 1)).Values, row => row.Kind == "balance");
+    }
+
+    [Fact]
+    public async Task A_codex_window_of_an_unusual_length_keeps_its_slot_on_the_line_and_says_its_real_length()
+    {
+        var id = Ready("odd", AgentId.CodexAcp);
+        var line = """
+            {"id":2,"result":{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":240,"resetsAt":1796130000},"secondary":{"usedPercent":20,"windowDurationMins":20160,"resetsAt":1796400000}}}}
+            """;
+        var read = UsageReads.Codex(line, clock.Now)!;
+        accounts.Record(id, new Used(clock.Now, [.. read.Windows, new WindowUse(null, 0.9, clock.Now + Min(60), Label: "side")], read.Source));
+
+        var windows = (await Whole(rows, 1)).Values.Where(row => row.Kind == "window").ToList();
+        var hours = windows.Single(row => row.Title.Words!.Key == "agents.window.hours");
+        var days = windows.Single(row => row.Title.Words!.Key == "agents.window.days");
+        Assert.Equal(("4", "glance", "14", "glance-late"), (hours.Title.Words!.Args!["n"], hours.Class, days.Title.Words!.Args!["n"], days.Class));
+        Assert.Null(windows.Single(row => row.Title.Words!.Key == "agents.window.other").Class);
     }
 
     [Fact]
     public async Task A_prepaid_reading_shows_each_amount_and_counts_as_reading_usage_without_a_window()
     {
         var id = Ready("prepaid");
-        var reading = new Used(clock.Now, [], UsageSource.Endpoint, Prepaid: [new("USD", 12, 3, 9)]);
+        var reading = new Used(clock.Now, [], UsageSource.Cli, Prepaid: [new("USD", 12, 3, 9)]);
         Assert.True(reading.HasUsage);
         accounts.Record(id, reading);
 
@@ -862,7 +902,7 @@ public class AccountRowsTests : IDisposable
         var amounts = balance.Detail!.Words!.Args!;
         Assert.Equal(("USD", "12", "3", "9"), (amounts["currency"], amounts["total"], amounts["granted"], amounts["toppedUp"]));
         var view = accounts.Find(id.Value)!;
-        Assert.Equal((clock.Now, UsageSource.Endpoint), (view.ReadAt, view.Balances!.Source));
+        Assert.Equal((clock.Now, UsageSource.Cli), (view.ReadAt, view.Balances!.Source));
     }
 
     [Fact]

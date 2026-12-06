@@ -356,7 +356,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             {
                 if (context != now) reported = new ContextNow(s.Core.Now, now.Used, now.Size);
                 context = now;
-                if (AcpShapes.LiveWindows(update, s.Core.Now) is { Count: > 0 } read && (windows is null || !windows.SequenceEqual(read))) live = new Used(s.Core.Now, windows = read, UsageSource.Cli);
+                if (AcpShapes.LiveWindows(update, s.Core.Now) is { Count: > 0 } read && (windows is null || !windows.SequenceEqual(read))) live = new Used(s.Core.Now, windows = read, UsageSource.Session);
             }
         }
         if (broke) s.Core.MessageEnded();

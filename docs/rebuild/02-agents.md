@@ -209,10 +209,16 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 - **What a reading holds.** Orca's durations and named buckets fit `WindowUse`, with a share from 0 to 1, a reset,
   and a provider label for an unknown duration. `UsageReads` maps Claude's five-hour and weekly keys to 5 h and 7 d
   and puts its per-model weeks in the `models` group. Codex gives each duration in minutes. A reading names its
-  channel as `cli`, `app-server` or `endpoint`. `CurrencyBalance` carries the currency, balance, spending and limit,
+  channel as `cli` (Claude's usage command), `app-server` (Codex's rate-limits read) or `session` (the windows Claude's
+  `usage_update` carries during a turn); a provider's own endpoint is added with its first producer. For the slots and the
+  closed line a window of five hours or less (outside any bucket) is the short one and a longer one the weekly, whatever its
+  exact length; its title still says its real length. `CurrencyBalance` carries the currency, balance, spending and limit,
   while `CreditBalance` carries the credit balance and whether it is unlimited. A prepaid reading carries total,
-  granted and topped-up amounts for each currency. The account card shows reported balances for the owner.
-  `AccountJudge` bases account decisions on quota shares, sign-in and waits. The Usage page uses quota shares.
+  granted and topped-up amounts for each currency. A balance is read only when it says something (a non-zero balance, a
+  spend limit or unlimited; Codex's zero credits and a Claude extra-usage block with no limit read as none), and balances
+  belong to the reading that carried them: a read with none clears the stored ones. The account rows show the balances
+  that remain. `AccountJudge` bases account decisions on quota shares, sign-in and waits.
+  No usage page beyond the account rows exists yet.
 - **Usage reads** pull one per account at a time, with a timeout, only for accounts in use or asked about, with backoff
   on failure; a failed read keeps the old value with its age; unknown is not full. Claude by `get_usage` over
   stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read (and, in the same session, its account read).
@@ -227,8 +233,8 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   Claude Code shares and the guard does not serialize) is Orca's case: it is read while its token is fresh, and while it is expiring it is not renewed, the press included, and says it updates the next time Claude runs.
   A login that cannot be renewed (the access token lapsed and no refresh token, or its `refreshTokenExpiresAt`, in milliseconds or, below the year 2001 in them, seconds, passed; `SignInShape.Dead`) is recorded signed out, says to sign in again, and is never retried.
   A read that gets nothing carries a `UsageFailure` and its attempted source where there is a probe.
-  `UsageFailureKind` covers Orca's relevant credential, refresh, transport, server, parse, limit, CLI and
-  unavailable outcomes. Its `agents.read.*` words give the local reason in English and Chinese, including the
+  `UsageFailureKind` holds the outcomes something produces today: a dead sign-in, one that needs a refresh, a limit, an
+  unstartable CLI, an empty answer and unknown. A provider slice adds its transport, server and parse kinds with their first producer. Its `agents.read.*` words give the local reason in English and Chinese, including the
   account's wait, a backoff with the last failure, an exit code and redacted error line, and the read timeout.
   `UsageRead.Why` supplies those same words to the card's refusal, the `<id>/read-failed` row and the host log.
   `IAgents.WhyNoUsage` gives the last failure. `Redaction.Line` masks userinfo, token-shaped strings and machine paths

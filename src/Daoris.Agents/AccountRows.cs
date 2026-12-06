@@ -486,7 +486,7 @@ public sealed class AccountRows : IRowSource
         var glance = AccountJudge.Glanced(windows, now);
         foreach (var window in windows)
         {
-            var (id, title) = WindowTitle(a.Agent, window);
+            var (id, title) = (AccountJudge.Name(window), WindowTitle(window));
             var reset = window.Window.ResetsAt;
             var lapsed = reset <= now;
             var share = lapsed ? 0 : (int)Math.Round(window.Window.UsedShare * 100);
@@ -498,33 +498,26 @@ public sealed class AccountRows : IRowSource
         }
     }
 
-    static (string Id, Words Title) WindowTitle(AgentId agent, WindowFact fact)
+    static Words WindowTitle(WindowFact fact)
     {
         var window = fact.Window;
         if (fact.Source is null)
-            return window.Bucket is { } family ? ($"family:{family.Name}", Say(AccountWords.WindowFamily, ("family", family.Name)))
-                : ("limit", Say(AccountWords.WindowLimit));
-        if (window.Extra) return ("extra", Say(AccountWords.WindowExtra));
+            return window.Bucket is { } family ? Say(AccountWords.WindowFamily, ("family", family.Name)) : Say(AccountWords.WindowLimit);
+        if (window.Extra) return Say(AccountWords.WindowExtra);
 
-        var (id, title) = window.Length switch
+        var title = window.Length switch
         {
-            var length when length == WindowUse.FiveHours => ("five_hour", Say(AccountWords.WindowFive)),
-            var length when length == WindowUse.Week => ("seven_day", Say(AccountWords.WindowWeek)),
-            { } length => ($"duration/{length.Ticks.ToString(CultureInfo.InvariantCulture)}", WindowLength(length)),
-            _ when window.Label is { } label => ($"label/{Uri.EscapeDataString(label)}", Say(AccountWords.WindowOther, ("name", label))),
-            _ => ("unknown", Say(AccountWords.WindowUnknown)),
+            var length when length == WindowUse.FiveHours => Say(AccountWords.WindowFive),
+            var length when length == WindowUse.Week => Say(AccountWords.WindowWeek),
+            { } length => WindowLength(length),
+            _ when window.Label is { } label => Say(AccountWords.WindowOther, ("name", label)),
+            _ => Say(AccountWords.WindowUnknown),
         };
-        if (window.Bucket is not { } bucket) return (id, title);
-
-        // The existing Claude rows keep their wording and identifiers. Their quota data carries a bucket and a duration.
-        if (agent == AgentId.ClaudeCode && bucket.Group == UsageReads.ClaudeModelGroup && id is "five_hour" or "seven_day")
-        {
-            var name = $"{id}_{bucket.Name}";
-            return (name, Say(AccountWords.WindowOther, ("name", name)));
-        }
-        var group = bucket.Group is { } given ? $"group-{Uri.EscapeDataString(given)}" : "";
-        return ($"bucket/{group}/{Uri.EscapeDataString(bucket.Name)}/{id}", new Words(AccountWords.WindowBucket,
-            new Dictionary<string, string> { ["name"] = bucket.Name }, new Dictionary<string, Words> { ["window"] = title }));
+        if (window.Bucket is not { } bucket) return title;
+        // The existing Claude rows keep their wording: a per-model week reads by its name.
+        if (bucket.Group == UsageReads.ClaudeModelGroup && window.Length is { } span && (span == WindowUse.FiveHours || span == WindowUse.Week))
+            return Say(AccountWords.WindowOther, ("name", AccountJudge.Name(fact)));
+        return new Words(AccountWords.WindowBucket, new Dictionary<string, string> { ["name"] = bucket.Name }, new Dictionary<string, Words> { ["window"] = title });
     }
 
     static Words WindowLength(TimeSpan length)

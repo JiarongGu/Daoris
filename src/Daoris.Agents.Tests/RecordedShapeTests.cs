@@ -229,6 +229,7 @@ public class RecordedShapeTests : IDisposable
             var limit = updates.LastOrDefault(u => u["_meta"]?["_claude/rateLimit"] is not null)?["_meta"]!["_claude/rateLimit"]!["unifiedWindows"]!.AsObject();
             var windows = limit?.Select(w => new WindowUse(w.Key == "five_hour" ? WindowUse.FiveHours : WindowUse.Week, w.Value!["utilization"]!.GetValue<double>(), DateTimeOffset.FromUnixTimeSeconds(N(w.Value!, "resetsAt")))).ToList() ?? [];
             Assert.Equal(windows, read.OfType<Used>().LastOrDefault()?.Windows ?? []);
+            if (windows.Count > 0) Assert.Equal(UsageSource.Session, read.OfType<Used>().Last().Source);   // the session said it, no usage read did
         }
         Assert.Equal(reads[^1].OfType<Used>().LastOrDefault()?.Windows.Select(w => w.UsedShare) ?? [], h.Accounts.List().Single().Windows.Select(w => w.Window.UsedShare));
         await run.SayAsync("again", CancellationToken.None);

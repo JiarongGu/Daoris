@@ -7,7 +7,7 @@ public enum UsageSource
 {
     [JsonStringEnumMemberName("cli")] Cli,
     [JsonStringEnumMemberName("app-server")] AppServer,
-    [JsonStringEnumMemberName("endpoint")] Endpoint,
+    [JsonStringEnumMemberName("session")] Session,
 }
 
 /// <summary>What one read came to. A skipped read can name the source it would have asked.</summary>

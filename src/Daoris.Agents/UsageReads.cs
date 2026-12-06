@@ -102,7 +102,7 @@ internal static class UsageReads
         windows.Add(new WindowUse(length, share, resets, Bucket: bucket));
     }
 
-    // Claude reports minor currency units. XXX denotes that no currency was given.
+    // Claude reports minor currency units. XXX denotes that no currency was given. Only a spend limit is a balance worth showing: the share already stands in the extra window.
     static CurrencyBalance? ClaudeBalance(JsonObject? extra)
     {
         if (extra is null || Str(extra["currency"]) is not { Length: 3 } currency || currency == "XXX" || !currency.All(char.IsAsciiLetterUpper)
@@ -111,15 +111,16 @@ internal static class UsageReads
         for (var i = 0; i < places; i++) scale *= 10;
         var spent = Amount(extra["used_credits"]) / scale;
         var limit = Amount(extra["monthly_limit"]) / scale;
-        return spent is null && limit is null ? null : new(currency, null, spent, limit);
+        return limit is null or 0 ? null : new(currency, null, spent, limit);
     }
 
+    // A zero or absent balance says nothing (Codex reports zero credits on most accounts).
     static CreditBalance? CodexBalance(JsonObject? credits)
     {
         if (credits is null) return null;
         var unlimited = credits["unlimited"] is JsonValue flag && flag.TryGetValue<bool>(out var value) && value;
         var balance = Amount(credits["balance"]);
-        return balance is null && !unlimited ? null : new(balance, unlimited);
+        return balance is null or 0 && !unlimited ? null : new(balance, unlimited);
     }
 
     static decimal? Amount(JsonNode? node) =>
