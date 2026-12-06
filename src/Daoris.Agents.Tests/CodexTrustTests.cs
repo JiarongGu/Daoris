@@ -116,4 +116,101 @@ public class CodexTrustTests : IDisposable
         foreach (var f in folders) Assert.Equal(1, Count(text, Header(f)));
         Assert.Equal(folders.Length, Count(text, "trust_level"));
     }
+
+    readonly List<string> said = [];
+
+    void StartLogged(string folder, string? home = null, AgentAdapter? adapter = null) =>
+        LaunchEnvironment.Prepare(adapter ?? AgentAdapter.For(new AgentId("codex-acp"))!, new LaunchInput(home ?? Home, folder, new Dictionary<string, string>(), Log: said.Add));
+
+    [Fact]
+    public void A_continuation_line_of_a_multi_line_array_is_not_a_table_header()
+    {
+        Directory.CreateDirectory(Home);
+        var folder = dir.Sub("work");
+        var other = "list = [\n  [1],\n  [2]\n]\n";
+        File.WriteAllText(Config, other);
+        StartLogged(folder);
+        Assert.Equal(other + "\n" + Header(folder) + "\ntrust_level = \"trusted\"\n", File.ReadAllText(Config).Replace("\r\n", "\n"));
+    }
+
+    [Theory]
+    [InlineData("[\"projects\".\"x\"]\ntrust_level = \"trusted\"\n")]
+    [InlineData("projects.\"x\".trust_level = \"trusted\"\n")]
+    [InlineData("projects = { \"x\" = { trust_level = \"trusted\" } }\n")]
+    [InlineData("[projects.\"a\\u0062c\"]\ntrust_level = \"trusted\"\n")]
+    public void A_projects_form_the_edit_does_not_understand_leaves_the_file_as_it_was_and_says_so(string content)
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(Config, content);
+        StartLogged(dir.Sub("work"));
+        Assert.Equal(content, File.ReadAllText(Config));
+        Assert.Single(said);
+        Assert.DoesNotContain(dir.Path, said[0]);
+    }
+
+    [Fact]
+    public void An_untrusted_table_of_the_folder_is_the_owner_s_choice_and_is_left()
+    {
+        Directory.CreateDirectory(Home);
+        var folder = dir.Sub("work");
+        var content = Header(folder) + "\ntrust_level = \"untrusted\"\n";
+        File.WriteAllText(Config, content);
+        StartLogged(folder);
+        Assert.Equal(content, File.ReadAllText(Config));
+        Assert.Contains("untrusted", Assert.Single(said));
+    }
+
+    [Theory]
+    [InlineData("trust_level=\"trusted\"")]
+    [InlineData("trust_level = 'trusted'")]
+    [InlineData("trust_level = \"trusted\"   # mine")]
+    [InlineData("\"trust_level\" = \"trusted\"")]
+    public void An_equivalent_trusted_form_counts_as_trusted_and_is_not_rewritten(string line)
+    {
+        Directory.CreateDirectory(Home);
+        var folder = dir.Sub("work");
+        var content = Header(folder) + "\n" + line + "\n";
+        File.WriteAllText(Config, content);
+        StartLogged(folder);
+        Assert.Equal(content, File.ReadAllText(Config));
+        Assert.Empty(said);
+    }
+
+    [Fact]
+    public void The_machine_account_s_own_home_is_never_written()
+    {
+        var profile = dir.Sub("profile");
+        var codex = AgentAdapter.ShippedIn(profile).First(a => a.Id == new AgentId("codex-acp"));
+        var machine = Path.Combine(profile, ".codex");
+        StartLogged(dir.Sub("work"), machine, codex);
+        Assert.False(File.Exists(Path.Combine(machine, "config.toml")));
+        Assert.Single(said);
+    }
+
+    [Fact]
+    public void A_byte_order_mark_of_a_managed_home_s_config_is_kept()
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(Config, "model = \"x\"\n", new System.Text.UTF8Encoding(true));
+        StartLogged(dir.Sub("work"));
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, File.ReadAllBytes(Config)[..3]);
+        Assert.Contains("trust_level", File.ReadAllText(Config));
+    }
+
+    [Fact]
+    public void A_config_that_cannot_be_written_is_said_and_the_start_goes_on()
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(Config, "model = \"x\"\n");
+        File.SetAttributes(Config, FileAttributes.ReadOnly);
+        try
+        {
+            var spec = LaunchEnvironment.Prepare(AgentAdapter.For(new AgentId("codex-acp"))!, new LaunchInput(Home, dir.Sub("work"), new Dictionary<string, string>(), Log: said.Add));
+            Assert.NotNull(spec);
+            Assert.Equal("model = \"x\"\n", File.ReadAllText(Config));
+            Assert.Single(said);
+            Assert.DoesNotContain(dir.Path, said[0]);
+        }
+        finally { File.SetAttributes(Config, FileAttributes.Normal); }
+    }
 }
