@@ -200,8 +200,13 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   points broken by the weekly window that lapses first; one try per account per backoff step, then a stored wait.
 - **Usage reads** pull one per account at a time, with a timeout, only for accounts in use or asked about, with backoff
   on failure; a failed read keeps the old value with its age; unknown is not full. Claude by `get_usage` over
-  stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read (and, in the same session, its account read). A read never runs on a look,
-  and never on an account at its limit or whose sign-in is near expiry. The read many callers wait on runs under the fleet's own token and each caller
+  stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read (and, in the same session, its account read). A read never runs on a look
+  except the owner's own: while the accounts page is in front (`ViewService.Looking`, none while the window is behind), `AccountRows.Look` reads every on, signed-in account whose
+  reading is older than 15 minutes (`StaleAfter`, Orca's own cadence), three at a time, and at the beat after each 5 minutes (`SweepEvery`, Orca's minimum refetch) reads the stale again; *Read all* reads
+  every account that can be read. Nothing reads in the background while the page is not open. A read never runs on an account at its limit or whose sign-in is near expiry.
+  The rows judge a window past its reset as free since it (a `window` row reading "reset at {at}; not read since", share 0, from `AccountJudge.Lapsed`; nothing stored is rewritten),
+  say each reading's age (`agents.window.age.*`), show a read in flight as `<id>/reading` and a read that gave nothing as `<id>/read-failed` beside the last reading, and tag the account
+  `Accounts.Choose` would move to as `<id>/next` (only where a kind has two accounts that are on and signed in). The cards stand by the least `used` within a rank. The read many callers wait on runs under the fleet's own token and each caller
   waits with its own, so one caller's cancel never fails another's.
 - **Who an account is signed in as** is read, for a signed-in account, from the profile the agent's own sign-in keeps beside its credential (`AgentAdapter.Identity`):
   Claude's `.claude.json` in the account's home (and, for the machine's own sign-in, the one beside its folder in the user's profile, the newer wins), its

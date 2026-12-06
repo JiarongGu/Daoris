@@ -42,6 +42,9 @@ sealed class Announcer(Lexicon words)
 
     public void Viewing(string name) => place = name;
 
+    /// <summary>Whether the desktop has said the window is behind.</summary>
+    public bool Behind => front == false;
+
     /// <summary>Root dismissed the toast: the waits it stood for count as shown.</summary>
     public void Dismiss(IEnumerable<Wait> waits) => shown.UnionWith(waits.Select(w => w.Row));
 

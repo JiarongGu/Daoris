@@ -65,9 +65,9 @@ public static class Places
 
     static IEnumerable<Row> OfKind(IEnumerable<Row> rows, string kind) => rows.Where(r => r.Kind == kind);
 
-    /// <summary>The account cards as the unit ranks them (`rank`: signed in, then not, then switched off), each newest first by its `at` (its last sign-in, else when it was added).</summary>
+    /// <summary>The account cards as the unit ranks them (`rank`: signed in, then not, then switched off), the least `used` first within a rank (where the room is), each newest first by its `at` (its last sign-in, else when it was added).</summary>
     static IEnumerable<Row> Cards(IEnumerable<Row> rows) =>
-        rows.OrderBy(r => r.Figures?.GetValueOrDefault("rank") ?? 0).ThenByDescending(r => r.Figures?.GetValueOrDefault("at") ?? 0).ThenBy(r => r.Id, StringComparer.Ordinal);
+        rows.OrderBy(r => r.Figures?.GetValueOrDefault("rank") ?? 0).ThenBy(r => r.Figures?.GetValueOrDefault("used") ?? 0).ThenByDescending(r => r.Figures?.GetValueOrDefault("at") ?? 0).ThenBy(r => r.Id, StringComparer.Ordinal);
 
     static IEnumerable<Row> ByTitle(IEnumerable<Row> rows) => rows.OrderBy(r => r.Title.Authored ?? "", StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal);
 

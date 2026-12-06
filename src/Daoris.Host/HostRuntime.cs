@@ -44,6 +44,7 @@ public sealed class HostRuntime : IAsyncDisposable
             front = assistant;
             standingTask = Said("assistant", standing);
             views = new ViewService(units.Work.Access, [.. units.Sources, root, setup, assistant], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
+            views.Looking += place => _ = units.AccountRows.Look(place == Views.Places.DomainPlace("accounts"));   // stale readings are read while the accounts page is in front, and not otherwise
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Views.Seat(views, units.Actors.Root);
         }

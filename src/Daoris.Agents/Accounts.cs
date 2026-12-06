@@ -2,9 +2,10 @@ using Daoris.Kernel;
 
 namespace Daoris.Agents;
 
-/// <summary>An account as judged now. Windows are those that hold now (the judge's one rule): one past its reset is not among them.</summary>
+/// <summary>An account as judged now. Windows are those that hold now (the judge's one rule): one past its reset is not among them but in Lapsed, free since its reset. ReadAt is when its usage was last read.</summary>
 public sealed record AccountView(AccountId Id, AgentId Agent, string? Label, int Number, DateTimeOffset Added, bool On, bool AllowExtra, AccountState State,
-    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null, string? Provider = null, bool SignedIn = false, bool Machine = false)
+    DateTimeOffset? RetryAt, string? Note, IReadOnlyList<WindowFact> Windows, double Used, DateTimeOffset? LimitedUntil, string? Plan = null, DateTimeOffset? SignedInAt = null, string? Provider = null, bool SignedIn = false, bool Machine = false,
+    IReadOnlyList<WindowFact>? Lapsed = null, DateTimeOffset? ReadAt = null)
 {
     /// <summary>What names the account in the window and outside it: its agent's display name and number ("Claude Code 1", "Codex 1"), never who it is signed in as and never the owner's label.</summary>
     public string Tag => $"{AgentAdapter.For(new AgentId(Provider ?? Agent.Value))?.DisplayName ?? Provider ?? Agent.Value} {Number}";
@@ -139,7 +140,7 @@ public sealed class Accounts
     }
 
     AccountView View(AccountFact a, DateTimeOffset now) => new(new AccountId(a.Id), new AgentId(a.Agent), a.Label, a.Number, a.Added, a.On, a.AllowExtra,
-        AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt, Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Id.Value, a.SignedIn, IsMachine(a));
+        AccountJudge.State(a, now), a.RetryAt, a.Note, [.. AccountJudge.Live(a, now)], AccountJudge.UsedShare(a, now), AccountJudge.LimitedUntil(a, now), a.Plan, a.SignedInAt, Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Id.Value, a.SignedIn, IsMachine(a), [.. AccountJudge.Lapsed(a, now)], AccountJudge.ReadAt(a));
 
     // Who a probe said an account is signed in as (Codex keeps no profile, only its credential): in memory alone, for the card, gone with the process.
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, AccountIdentity> told = new();

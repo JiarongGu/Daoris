@@ -69,12 +69,12 @@ public class AccountRowsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("ready", RowState.Idle, "switch-off,read-usage,allow-extra", false, false)]
-    [InlineData("near", RowState.Idle, "switch-off,read-usage,allow-extra", false, false)]
+    [InlineData("ready", RowState.Idle, "switch-off,read-usage,read-all,allow-extra", false, false)]
+    [InlineData("near", RowState.Idle, "switch-off,read-usage,read-all,allow-extra", false, false)]
     [InlineData("limited", RowState.Waiting, "switch-off,allow-extra", true, true)]
-    [InlineData("unclear", RowState.Waiting, "switch-off,read-usage,allow-extra", true, false)]
+    [InlineData("unclear", RowState.Waiting, "switch-off,read-usage,read-all,allow-extra", true, false)]
     [InlineData("signed-out", RowState.NeedsYou, "sign-in,switch-off,allow-extra", true, false)]
-    [InlineData("extra", RowState.NeedsYou, "switch-off,read-usage,allow-extra", true, false)]
+    [InlineData("extra", RowState.NeedsYou, "switch-off,read-usage,read-all,allow-extra", true, false)]
     [InlineData("off", RowState.Off, "switch-on", false, false)]
     public async Task An_account_state_shows_as_a_row_state_with_the_acts_it_offers_what_it_waits_on_and_its_deadline(
         string kind, RowState state, string acts, bool waits, bool deadline)
@@ -203,7 +203,7 @@ public class AccountRowsTests : IDisposable
         File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-codex")), "auth.json"), """{"tokens":{"id_token":"sk-secret-raw-words"}}""");   // a credential: never read
 
         var shown = await Whole(rows, 3);
-        Assert.All(new[] { bare, broken, codex }, id => Assert.Equal((RowState.Idle, 0), (shown[id.Value].State, shown[id.Value].Children.Count)));
+        Assert.All(new[] { bare, broken, codex }, id => Assert.Equal((RowState.Idle, 0), (shown[id.Value].State, shown[id.Value].Children.Count(c => !c.EndsWith("/next", StringComparison.Ordinal)))));   // two accounts of a kind: one is the Next
     }
 
     [Fact]
@@ -453,6 +453,7 @@ public class AccountRowsTests : IDisposable
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         var release = new TaskCompletionSource<bool?>();
         Action<SignInPhase>? report = null;
+        agents.Reads = [];   // the read at the sign-in's end finds an answer with no window
         agents.SignInPhased = phase => { report = phase; return release.Task; };
         await using var mirror = new Mirror(rows);
         var row = (await mirror.Until(m => m.ContainsKey(id.Value)))[id.Value];
@@ -541,6 +542,7 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(AccountWords.RefusedSignIn, failed[id.Value + "/phase/browser"].Detail!.Words!.Key);
         Assert.NotNull(failed[id.Value + "/phase/browser"].Since);
         Assert.Contains(failed[id.Value].Acts, a => a.Verb == "sign-in");
+        agents.Reads = [];
         agents.SignInPhased = phase => { phase!(SignInPhase.Starting); accounts.Record(id, new SignedIn(clock.Now)); return Task.FromResult<bool?>(true); };
         Assert.Null((await rows.PressAsync(Press(row, "sign-in"), Guard())).Refusal);
         await mirror.Until(m => m[id.Value].Children.Count == 0);

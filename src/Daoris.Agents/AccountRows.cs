@@ -34,6 +34,8 @@ internal static class AccountWords
         ProviderCodexAbout = "agents.provider.codex-acp.about", ProviderOther = "agents.provider.other", ProviderOtherAbout = "agents.provider.other.about",
         ProviderVersion = "agents.provider.version", ProviderMissing = "agents.provider.missing", ProviderInstalling = "agents.provider.installing", ProviderUpdating = "agents.provider.updating",
         AdapterFailed = "agents.provider.failed";
+    public const string ActReadAll = "agents.account.act.read-all", Reading = "agents.account.reading", ReadFailed = "agents.account.read-failed", Next = "agents.account.next",
+        WindowReset = "agents.window.reset", AgeNow = "agents.window.age.now", AgeMinutes = "agents.window.age.minutes", AgeHours = "agents.window.age.hours", AgeDays = "agents.window.age.days";
     public const string RefusedNotInstalled = "agents.account.refused.not-installed", RefusedNotStarted = "agents.account.refused.not-started";
 }
 
@@ -73,6 +75,9 @@ public sealed class AccountRows : IRowSource
     readonly Dictionary<string, List<PhaseFact>> phases = [];
     readonly Dictionary<string, SignInAsk> asks = [];   // under the gate: what the agent of a sign-in in flight asked of root
     readonly Dictionary<string, (Task Done, CancellationTokenSource Cancel)> running = [];   // under the gate: the sign-in in flight of an account, which a switch-off or a remove ends
+    readonly HashSet<string> reading = [], failed = [];   // under the gate: the accounts whose usage is being read, and those whose last read gave nothing (their reading stays, marked stale)
+    bool looking;   // the owner has the accounts page in front
+    DateTimeOffset swept;   // when the page last looked for stale readings
 
     public AccountRows(Accounts accounts, IAgents agents, IClock clock)
     {
@@ -116,10 +121,77 @@ public sealed class AccountRows : IRowSource
     {
         try
         {
-            await foreach (var _ in Ticks?.Invoke(ct) ?? Beat(Poll, ct)) RefreshSafe();
+            await foreach (var _ in Ticks?.Invoke(ct) ?? Beat(Poll, ct))
+            {
+                RefreshSafe();
+                SweepIfDue();
+            }
         }
         catch (OperationCanceledException) { }
     }
+
+    /// <summary>A reading older than this is stale: the page reads it when opened and on each sweep. Orca reads about every 15 minutes while focused; a reading younger than
+    /// that is as good as its own cadence, and the quota windows are hours and days long.</summary>
+    internal static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(15);
+
+    /// <summary>The least time between two sweeps for stale readings (Orca's own minimum refetch), so a read that fails is not asked again at every beat. Each read starts an agent's process,
+    /// so a few at a time (<see cref="AtOnce"/>).</summary>
+    internal static readonly TimeSpan SweepEvery = TimeSpan.FromMinutes(5);
+    const int AtOnce = 3;
+
+    /// <summary>The owner has the accounts page in front (true) or not, or has left the window: only then are stale readings looked for, now and at each beat. Nothing reads while nobody looks,
+    /// beyond the reads that already happen. The returned task ends with the reads of the opening.</summary>
+    public Task Look(bool open)
+    {
+        lock (gate)
+        {
+            looking = open;
+            if (!open) return Task.CompletedTask;
+            swept = clock.Now;
+        }
+        return SweepAsync(onlyStale: true);
+    }
+
+    void SweepIfDue()
+    {
+        lock (gate)
+        {
+            if (!looking || clock.Now - swept < SweepEvery) return;
+            swept = clock.Now;
+        }
+        _ = SweepAsync(onlyStale: true);
+    }
+
+    // Reads the accounts that can be read, a few at a time; stale ones only, or all. A read that threw is logged and leaves the others to go on.
+    async Task SweepAsync(bool onlyStale)
+    {
+        var now = clock.Now;
+        var due = accounts.List().Where(a => CanRead(a.State) && (!onlyStale || a.ReadAt is not { } at || now - at >= StaleAfter)).Select(a => a.Id);
+        await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = AtOnce }, async (id, _) =>
+        {
+            try { await ReadAsync(id, CancellationToken.None); }
+            catch (Exception e) { Log(e); }
+        });
+    }
+
+    // One read of an account's usage, shown as reading while it runs; one that gave nothing leaves the last reading, marked stale.
+    async Task<Used?> ReadAsync(AccountId id, CancellationToken ct)
+    {
+        lock (gate) { reading.Add(id.Value); RefreshSafe(); }
+        Used? used = null;
+        try { return used = await agents.ReadUsageAsync(id, ct); }
+        finally
+        {
+            lock (gate)
+            {
+                reading.Remove(id.Value);
+                if (used is not null) failed.Remove(id.Value); else if (!ct.IsCancellationRequested) failed.Add(id.Value);
+                RefreshSafe();
+            }
+        }
+    }
+
+    static bool CanRead(AccountState state) => state is AccountState.Ready or AccountState.NearLimit or AccountState.Unclear or AccountState.ExtraBilling;
 
     static async IAsyncEnumerable<bool> Beat(TimeSpan every, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
@@ -135,7 +207,12 @@ public sealed class AccountRows : IRowSource
             if (press.Verb == "read-usage")
             {
                 if (Check(press) is { } no) return no;
-                if (await agents.ReadUsageAsync(id, ct) is null) return Refuse(AccountWords.RefusedUnread);
+                if (await ReadAsync(id, ct) is null) return Refuse(AccountWords.RefusedUnread);
+            }
+            else if (press.Verb == "read-all")
+            {
+                if (Check(press) is { } no) return no;
+                await SweepAsync(onlyStale: false);
             }
             else if (press.Verb == "rename")
             {
@@ -251,7 +328,7 @@ public sealed class AccountRows : IRowSource
         }
         finally { Settle(id, verdict, cancelled); done.TrySetResult(); }
         // Signed in, the plan and windows are read once, now, through the usage probe: the card shows them at the sign-in's end.
-        if (verdict.SignedIn) await agents.ReadUsageAsync(id, ct);
+        if (verdict.SignedIn) await ReadAsync(id, ct);
         return verdict;
     }
 
@@ -281,10 +358,15 @@ public sealed class AccountRows : IRowSource
     List<Row> Current()
     {
         var current = new List<Row>();
-        foreach (var (account, who) in accounts.Shown())
+        var shown = accounts.Shown();
+        var now = clock.Now;
+        // Where a limit would move to: the one choice the starts use, among the accounts of a kind that has more than one to move between.
+        var next = shown.GroupBy(s => s.View.Agent).Where(g => g.Count(s => s.View.On && s.View.SignedIn) > 1)
+            .Select(g => accounts.Choose(KindOf(g.First().View), null)).OfType<AccountId>().ToHashSet();
+        foreach (var (account, who) in shown)
         {
             var steps = PhaseRows(account).ToList();
-            var under = Read(account, who).Concat(steps).ToList();
+            var under = Read(account, who, now, reading.Contains(account.Id.Value), failed.Contains(account.Id.Value), next.Contains(account.Id)).Concat(steps).ToList();
             var kind = KindOf(account);
             current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(kind) != false, agents.Known.FirstOrDefault(k => k.Id == kind)?.Package, OpenLink is not null && asks.ContainsKey(account.Id.Value)) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
@@ -319,14 +401,14 @@ public sealed class AccountRows : IRowSource
         };
         var waiting = a.State is AccountState.Limited or AccountState.Unclear;
         var newest = a.Windows.Count == 0 ? null : a.Windows.MaxBy(w => w.ObservedAt);
-        var canRead = a.State is AccountState.Ready or AccountState.NearLimit or AccountState.Unclear or AccountState.ExtraBilling;
+        var canRead = CanRead(a.State);
         List<Act> acts =
         [
             a.On ? new("switch-off", Say(AccountWords.ActSwitchOff), false) : new("switch-on", Say(AccountWords.ActSwitchOn), false),
         ];
-        if (canRead) acts.Add(new("read-usage", Say(AccountWords.ActReadUsage), false));
+        if (canRead) acts.AddRange([new("read-usage", Say(AccountWords.ActReadUsage), false), new("read-all", Say(AccountWords.ActReadAll), false)]);
         acts.Add(a.AllowExtra ? new("forbid-extra", Say(AccountWords.ActForbidExtra), true) : new("allow-extra", Say(AccountWords.ActAllowExtra), true));
-        if (!a.On) acts.RemoveAll(x => x.Verb is "allow-extra" or "forbid-extra" or "read-usage");
+        if (!a.On) acts.RemoveAll(x => x.Verb is "allow-extra" or "forbid-extra" or "read-usage" or "read-all");
         // A card whose sign-in never came to pass (switched off, stopped midway, abandoned) always offers a way on: sign in again, or remove. A sign-in only signs in: the adapter is installed from the provider list.
         if (!a.SignedIn && standing != Standing.InFlight && installed) acts.Insert(0, new("sign-in", Say(a.On && standing != Standing.Failed ? AccountWords.ActSignIn : AccountWords.ActSignInAgain), false));
         acts.Add(new("remove", Say(AccountWords.ActRemove), true, Tip: Say(a.Machine ? AccountWords.AskRemoveMachine : AccountWords.AskRemove)));
@@ -343,14 +425,15 @@ public sealed class AccountRows : IRowSource
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account,
             Class: state is RowState.NeedsYou or RowState.Working || standing == Standing.Failed ? "fold-open" : "fold",   // what needs the owner, signs in or failed arrives open; the owner's own press on a line stands until the class changes
-            Figures: new Dictionary<string, long> { ["rank"] = !a.On ? 2 : a.SignedIn ? 0 : 1, ["at"] = (a.SignedInAt ?? a.Added).ToUnixTimeMilliseconds() });   // where the window stands the card: signed in, then not, then off; each newest first
+            Figures: new Dictionary<string, long> { ["rank"] = !a.On ? 2 : a.SignedIn ? 0 : 1, ["used"] = (long)Math.Round(a.Used * 100), ["at"] = (a.SignedInAt ?? a.Added).ToUnixTimeMilliseconds() });   // where the window stands the card: signed in, then not, then off; within a rank the least used first (a window past its reset counts as free), then newest first
     }
 
     /// <summary>What was last read of an account, under its card: its name (the owner's label, else the display name or address of who it is signed in as), then who it is signed in as whole, where its agent's profile says (in the detail alone, authored, with no
     /// Subject: the command line's rows print titles and the session rail reads the account's facts by Subject, so the address stays on the card), the plan its
     /// usage probe names, then each window that holds now with its share and reset (a limit the agent said is one too, worded as a limit), rows of the account,
-    /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is no row.</summary>
-    static IEnumerable<Row> Read(AccountView a, AccountIdentity? who)
+    /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is a row that reads free, since its reset. Each says how long ago it was read; a read in flight,
+    /// a read that failed and the account a limit moves to are rows of their own.</summary>
+    static IEnumerable<Row> Read(AccountView a, AccountIdentity? who, DateTimeOffset now, bool reading, bool failed, bool next)
     {
         // The name the card shows: the owner's label, else the display name (else the address) of who the agent's profile says it is signed in as (a private reading: only on the card, whose title is the provider's alone).
         if ((a.Label ?? who?.Label) is { } name)
@@ -362,8 +445,14 @@ public sealed class AccountRows : IRowSource
         if (a.Plan is { } plan)
             yield return new Row($"{a.Id.Value}/plan", "plan", 0, new Text(Say(AccountWords.Plan, ("plan", plan)), null), null, RowState.Idle, null, null, null, [],
                 new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value, Class: "glance");
-        var glance = AccountJudge.Glanced(a.Windows);
-        foreach (var w in a.Windows)
+        // What the account's reading is doing now: being made, failed (the last one stands, marked stale, with the reason) or the one a limit moves to.
+        if (reading) yield return Status(a, "reading", AccountWords.Reading, null, RowState.Working, now);
+        else if (failed) yield return Status(a, "read-failed", AccountWords.ReadFailed, Say(AccountWords.RefusedUnread), RowState.Idle, now);
+        if (next) yield return Status(a, "next", AccountWords.Next, null, RowState.Idle, now);
+        // A window past its reset is free since then, whatever was read; its row says when it reset and that nothing has been read since.
+        var windows = a.Windows.Select(w => (Fact: w, Lapsed: false)).Concat((a.Lapsed ?? []).Select(w => (Fact: w with { UsedShare = 0 }, Lapsed: true))).ToList();
+        var glance = AccountJudge.Glanced(windows.Select(w => w.Fact));
+        foreach (var (w, lapsed) in windows)
         {
             var share = (int)Math.Round(w.UsedShare * 100);
             var title = w.Window switch
@@ -372,10 +461,25 @@ public sealed class AccountRows : IRowSource
                 _ when w.Window.StartsWith(AccountJudge.FamilyPrefix, StringComparison.Ordinal) => Say(AccountWords.WindowFamily, ("family", w.Window[AccountJudge.FamilyPrefix.Length..])),
                 _ => Say(AccountWords.WindowOther, ("name", w.Window)),
             };
-            yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(Say(AccountWords.WindowUsed, ("share", share.ToString(CultureInfo.InvariantCulture))), null),
-                share >= 100 ? RowState.Waiting : RowState.Idle, null, null, w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
+            var age = new Dictionary<string, Words> { ["age"] = Age(w.ObservedAt, now) };
+            var said = lapsed ? new Words(AccountWords.WindowReset, null, age, new Dictionary<string, DateTimeOffset> { ["at"] = w.ResetsAt!.Value })
+                : new Words(AccountWords.WindowUsed, new Dictionary<string, string> { ["share"] = share.ToString(CultureInfo.InvariantCulture) }, age);
+            yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(said, null),
+                share >= 100 ? RowState.Waiting : RowState.Idle, null, null, lapsed ? null : w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
                 Class: AccountJudge.GlanceClass(glance, w.Window), Figures: new Dictionary<string, long> { ["share"] = share });
         }
+    }
+
+    static Row Status(AccountView a, string key, string title, Words? detail, RowState state, DateTimeOffset now) =>
+        new($"{a.Id.Value}/{key}", key, 0, Text.Of(title), detail is null ? null : new Text(detail, null), state, null, null, null, [], new Evidence("measured", now, null), [], Shape.Fact);
+
+    /// <summary>How long ago a reading was made, in whole minutes, hours or days: the catalogue says each in its own words.</summary>
+    static Words Age(DateTimeOffset at, DateTimeOffset now)
+    {
+        var ago = now - at;
+        Words In(string key, double n) => Say(key, ("n", ((long)n).ToString(CultureInfo.InvariantCulture)));
+        return ago < TimeSpan.FromMinutes(1) ? Say(AccountWords.AgeNow) : ago < TimeSpan.FromHours(1) ? In(AccountWords.AgeMinutes, ago.TotalMinutes)
+            : ago < TimeSpan.FromHours(48) ? In(AccountWords.AgeHours, ago.TotalHours) : In(AccountWords.AgeDays, ago.TotalDays);
     }
 
     // One sign-in's step, as it stands: the sign-in that is in flight, or the one that failed (its in-flight step Failed, with the sentence).

@@ -103,10 +103,24 @@ public sealed class ViewService : IDisposable
     public IOutside? Outside { get; set; }
 
     /// <summary>The window came in front or went behind (the desktop says, as the window is activated and deactivated); only a change is a pulse.</summary>
-    public void Front(bool front) { lock (gate) { if (announcer.Front(front)) Pulse(); } }
+    public void Front(bool front)
+    {
+        lock (gate) { if (!announcer.Front(front)) return; Pulse(); }
+        Look();
+    }
 
     /// <summary>The place the window shows now.</summary>
-    public void Viewing(string place) { lock (gate) { shown = place; announcer.Viewing(place); Pulse(); } }
+    public void Viewing(string place) { lock (gate) { shown = place; announcer.Viewing(place); Pulse(); } Look(); }
+
+    /// <summary>Said whenever the place looked at may have changed: the place the window shows, or none while the window is known to be behind, so a unit that reads on a look knows when one begins and ends.</summary>
+    public event Action<string?>? Looking;
+
+    void Look()
+    {
+        string? place;
+        lock (gate) place = announcer.Behind ? null : shown;
+        Looking?.Invoke(place);
+    }
 
     /// <summary>The desktop's answer to a click on a notice: the window is asked to open the place, which its module pushes once.</summary>
     public void Go(string place) { lock (gate) { goes.Enqueue(place); Pulse(); } }

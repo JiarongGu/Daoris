@@ -62,6 +62,14 @@ internal static class AccountJudge
     public static IEnumerable<WindowFact> Live(AccountFact account, DateTimeOffset now) =>
         account.Windows.Where(w => w.ResetsAt is null || w.ResetsAt > now);
 
+    /// <summary>The read windows whose reset has passed: each is free since its reset, which the rows say, and nothing stored is rewritten for it.</summary>
+    public static IEnumerable<WindowFact> Lapsed(AccountFact account, DateTimeOffset now) =>
+        account.Windows.Where(w => w.Source == "readout" && w.ResetsAt <= now);
+
+    /// <summary>When the account's usage was last read (a limit message is no read), or null for never.</summary>
+    public static DateTimeOffset? ReadAt(AccountFact account) =>
+        account.Windows.Where(w => w.Source == "readout").Select(w => (DateTimeOffset?)w.ObservedAt).Max();
+
     /// <summary>The windows an account's closed line shows (at most two), in their slots' order: the five-hour and the weekly where it has them, then the fullest of the rest; a weekly one
     /// last. The rule sits beside the judge, so the line and the judge read the same windows.</summary>
     public static IReadOnlyList<string> Glanced(IEnumerable<WindowFact> windows)

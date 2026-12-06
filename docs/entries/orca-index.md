@@ -108,8 +108,9 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   that shows the address and code; the Codex app-server login replaces polling.
 - **Usage reads.** `src/main/rate-limits/` (cadence and staleness in `service/service-types.ts`),
   `src/main/rate-limits/providers/codex/codex-rpc-rate-limit-mapper.ts`. About every 15 minutes while focused; other
-  accounts only when the switcher opens. Daoris: different on purpose (accounts in use or asked about); to take: a row
-  saying when reads happen. Rejected: a fixed 15-minute poll.
+  accounts only when the switcher opens. Daoris: different on purpose (accounts in use or asked about, and while the accounts page is open the stale
+  ones: 15 minutes stale, a sweep at most every 5, from Orca's own numbers); to take: a row saying when reads happen.
+  Rejected: a fixed 15-minute poll with no page open.
 - **Usage statistics.** `src/main/claude-usage/scanner.ts`, `src/main/claude-usage/claude-model-pricing.ts`,
   `src/main/claude-usage/worktree-attribution.ts`, `src/renderer/src/components/stats/`. A scan of the CLIs' transcript
   files with checkpoints and an estimated price. Daoris: taken as facts, not a scan (`TurnTokens`, `TierRan` in Lines);
