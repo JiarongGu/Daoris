@@ -44,6 +44,14 @@ internal sealed class ServedTools(IReadOnlyList<Tool>? tools, Action reached)
         };
     }
 
+    /// <summary>One typed call of a tool (a door that is handed the call whole, as Codex's is, takes no MCP envelope): the text it answered, or the error's, and whether it succeeded.</summary>
+    public async Task<(string Text, bool Ok)> CallAsync(string? name, JsonNode? arguments)
+    {
+        var outcome = await HandleAsync("tools/call", new JsonObject { ["name"] = name, ["arguments"] = arguments?.DeepClone() });
+        var result = outcome["result"];
+        return (Str(result?["content"]?[0]?["text"]) ?? Str(outcome["error"]?["message"]) ?? "", result is not null && result["isError"]?.GetValue<bool>() != true);
+    }
+
     /// <summary>The tools as MCP lists them (`name`, `description`, `inputSchema`): what a door that declares tools up front (Codex's `dynamicTools`) hands over; it is no request, so it marks nothing reached.</summary>
     public JsonArray Listed() => new([.. (tools ?? []).Select(t => (JsonNode)new JsonObject
     {

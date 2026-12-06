@@ -193,7 +193,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     }
 }
 
-/// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D404): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
+/// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
 /// snapshot), so only what a process that exited wrote to its error stream is read from words here. Its sign-in still goes through the codex-acp program until the sign-in moves over
 /// app-server too.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter

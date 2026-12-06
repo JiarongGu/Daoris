@@ -232,7 +232,7 @@ public sealed class Accounts                              // over FileStore, the
 3. The launch environment for each agent: what is dropped, what is set, the program resolved from an npm install.
 4. Against the stub: a start says, ends its turn and ends Done; a resume continues the conversation (under its own
    account only); a limit, a sign-out and a crash each end with their kind, and a final answer that only mentions a
-   failure ends Done; a quiet turn ends on the fake clock; a cancel reaps the tree; a say after the agent exited between turns reads the exit and ends the run (a turn is the only thing a door waits on); the tier asked, acknowledged and ran
+   failure ends Done; a cancel reaps the tree; a say after the agent exited between turns reads the exit and ends the run (a turn is the only thing a door waits on); the tier asked, acknowledged and ran
    is reported.
 5. The store: a write is whole or absent; a torn file reads its spare; a held lock names its holder.
 6. The real set (tests marked `Real`, skipped unless `DAORIS_REAL_AGENTS=1`; programs from the toolchain of the home
@@ -304,8 +304,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the s
   child it makes is outside the job; its three streams are the host's own pipes. Elsewhere there is no job and the process starts as
   the platform starts it.
 - The Daoris assistant (`Assistant`, window slice 8, `13-window.md`, D393) is root’s conversation with one agent cast as the `assistant` role: the tools it is
-  served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks go to the
-  callback the host gives it (the one ruler); it also judges *Get started*.
+  served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks are her line's asks (`Asking.PermitAsync`, the one ruler); it also judges *Get started*.
 - `StartRequest.Mode` is Own (the default), Ask, Full or Read, each but Own set as the agent's own mode
   (above); a start in a mode the agent has not is refused with its reason. What a mode's asks come to is the adapter's (`AgentAdapter.Ran`): Claude's `auto`
   and any mode it does not name decide alone; Codex's `agent` is its own review, which asks only about what it finds unsafe (its recorded mode list says so;

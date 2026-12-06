@@ -18,7 +18,6 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     readonly Dictionary<string, (string Server, string? Tool)> named = [];
     (long, long)? context;
     IReadOnlyList<WindowUse>? windows;
-    string conversation = start.Resume ?? "";
     string? acknowledged;
     // The mode the agent last said it runs in, how many updates have said one, and whether the open succeeded (only then is a mode said, and a change a fact).
     volatile string? mode;
@@ -28,11 +27,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
 
     public override async Task<string> OpenAsync(string prompt, CancellationToken ct)
     {
-        if (Launch(Incoming) is { } unstarted)
-        {
-            s.Core.Fail(s.Fatal(unstarted.Message));
-            return conversation;
-        }
+        if (!Started(Incoming)) return conversation;
         try
         {
             await Open(ct);
@@ -230,14 +225,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
 
     void Turn(string words)
     {
-        int id;
-        lock (turn)
-        {
-            id = ++turnId;
-            settled = false;
-            lastMessage.Clear();
-        }
-        _ = Task.Run(async () =>
+        BeginTurn(() => lastMessage.Clear(), async id =>
         {
             try
             {

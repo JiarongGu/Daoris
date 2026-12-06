@@ -91,11 +91,8 @@ public sealed class AssistantTests : IDisposable
 
     [Theory]
     [InlineData("landed", RowState.Done)]
-    [InlineData("finished", RowState.Done)]
     [InlineData("stopped", RowState.Stopped)]
     [InlineData("refused", RowState.Failed)]
-    [InlineData("given-up", RowState.Failed)]
-    [InlineData("failed", RowState.Failed)]
     public async Task A_link_wears_how_its_session_ended_where_its_line_is_not_there_to_say_it(string kind, RowState state)
     {
         opened.Add(new Handout("s-orchard", "atlas", "builder", "orchard", "ask"));

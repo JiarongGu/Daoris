@@ -201,7 +201,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         return signedIn;
     }
 
-    // The door the agent is driven through (): its program is the one it names (Codex's own CLI) or the install the record names.
+    // The door the agent is driven through: its program is the one it names (Codex's own CLI) or the install the record names.
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,

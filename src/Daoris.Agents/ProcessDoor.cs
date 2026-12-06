@@ -11,6 +11,7 @@ internal abstract class ProcessDoor : IDoor
     protected ProcessDoor(DoorStart start)
     {
         Start = start;
+        conversation = start.Resume ?? "";
         served = new ServedTools(start.Tools, () => start.Core.Report(new ServerGiven(start.Core.Now, ServedTools.Name, true)));
     }
 
@@ -20,6 +21,9 @@ internal abstract class ProcessDoor : IDoor
     protected readonly object turn = new();
     protected int turnId;
     protected bool settled;
+
+    /// <summary>The conversation's id: the one resumed, else the one the open is given.</summary>
+    protected string conversation;
 
     protected HeldProcess? process;
     protected LinePeer? peer;
@@ -41,6 +45,27 @@ internal abstract class ProcessDoor : IDoor
         peer = new LinePeer(process, incoming);
         Start.Core.Watch(process);
         return null;
+    }
+
+    /// <summary>The opening of a run that could not start its process: the run fails with the words of why. True where the process started.</summary>
+    protected bool Started(Action<string, JsonObject> incoming)
+    {
+        if (Launch(incoming) is not { } unstarted) return true;
+        Start.Core.Fail(Start.Fatal(unstarted.Message));
+        return false;
+    }
+
+    /// <summary>Begins a turn: a new turn number, not yet settled, <paramref name="reset"/> run under the lock, and <paramref name="request"/> sent off the caller's thread.</summary>
+    protected void BeginTurn(Action reset, Func<int, Task> request)
+    {
+        int id;
+        lock (turn)
+        {
+            id = ++turnId;
+            settled = false;
+            reset();
+        }
+        _ = Task.Run(() => request(id));
     }
 
     public async Task ReapAsync()

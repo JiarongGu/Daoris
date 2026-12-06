@@ -18,15 +18,14 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 {
     SessionId Session => new(id);
     LineDelivery? delivery;
-    /// <summary>The delivery half: this line's copy, its head submitted to Delivery, and the tools that act on the copy.</summary>
-    /// <summary>None for a standing line: it has no copy to take, no head to submit and no landing to watch.</summary>
+    /// <summary>The delivery half: this line's copy, its head submitted to Delivery, and the tools that act on the copy; none for a standing line, which has no copy to take, no head to submit and no landing to watch.</summary>
     internal LineDelivery? Delivery => copy is null ? null : LazyInitializer.EnsureInitialized(ref delivery, () => new LineDelivery(this, lines, id, copy));
     /// <summary>The delivery half where the line has one: what only a builder's line does (its tools, its end) goes through here.</summary>
     internal LineDelivery Delivered => Delivery ?? throw Refused("standing", "a standing line has no delivery");
     internal bool Unheld { init { if (Delivery is { } held) held.Unheld = value; } }
-    /// <summary>The role the line's parts are cast to and scoped by: its own where it stands, else the builder.</summary>
     /// <summary>The line's kind, read from its first fact alone.</summary>
     bool Standing => State.Started.Standing;
+    /// <summary>The role the line's parts are cast to and scoped by: its own where it stands, else the builder.</summary>
     string Role => Standing ? standing!.Role : CastRoles.Builder;
     string Folder => Standing ? standing!.Folder : Delivered.CopyPath;
     bool CopyHeld() => Delivery?.CopyHeld() ?? true;

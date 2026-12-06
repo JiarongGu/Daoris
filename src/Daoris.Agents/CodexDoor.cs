@@ -4,7 +4,7 @@ using static Daoris.Agents.Json;
 
 namespace Daoris.Agents;
 
-/// <summary>Codex driven natively over its CLI's `app-server` (D404): JSON-RPC lines over the process, as the usage read already speaks it. It opens or resumes a thread in the sandbox and with the
+/// <summary>Codex driven natively over its CLI's `app-server` (D406): JSON-RPC lines over the process, as the usage read already speaks it. It opens or resumes a thread in the sandbox and with the
 /// approvals the run's mode means (<see cref="CodexShapes.Policy"/>), serves the run's tools as the thread's `dynamicTools` (a call is the server request `item/tool/call`, answered through
 /// <see cref="ServedTools"/>; no endpoint is opened), hands each approval to the gate as ACP's `session/request_permission` is, and reads a turn's text, tokens, windows and end from typed frames.
 /// A turn ends by `turn/completed`; a limit, a sign-out or an overload is the error it ends with, never words. What the process starts, reaps and fails with is the base's.</summary>
@@ -20,7 +20,6 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
     Tokens before = new(0, 0, 0), seen = new(0, 0, 0);
     bool baselined;
     // The thread, the turn running, the model the thread answered with, the last windows snapshot and what was last handed on of them and the context.
-    string conversation = start.Resume ?? "";
     volatile string? turnOf;
     string? model;
     volatile JsonNode? limits;
@@ -29,11 +28,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
 
     public override async Task<string> OpenAsync(string prompt, CancellationToken ct)
     {
-        if (Launch(Incoming) is { } unstarted)
-        {
-            s.Core.Fail(s.Fatal(unstarted.Message));
-            return conversation;
-        }
+        if (!Started(Incoming)) return conversation;
         _ = Task.Run(Exited);
         var policy = CodexShapes.PolicyOf(s.Mode);
         try
@@ -74,14 +69,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
 
     void Turn(string words)
     {
-        int id;
-        lock (turn)
-        {
-            id = ++turnId;
-            settled = baselined = false;
-            said.Clear();
-        }
-        _ = Task.Run(async () =>
+        BeginTurn(() => { baselined = false; said.Clear(); }, async id =>
         {
             var p = new JsonObject { ["threadId"] = conversation, ["input"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = words }) };
             if (s.Effort is { } effort) p["effort"] = effort;
@@ -234,14 +222,8 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
     /// <summary>One call of a tool the run serves (`item/tool/call`): `ServedTools` answers it, and its text and success ride the content items the server takes.</summary>
     async Task Serve(JsonNode id, JsonObject? p)
     {
-        var outcome = await served.HandleAsync("tools/call", new JsonObject { ["name"] = Str(p?["tool"]), ["arguments"] = p?["arguments"]?.DeepClone() });
-        var result = outcome["result"];
-        var text = Str(result?["content"]?[0]?["text"]) ?? Str(outcome["error"]?["message"]) ?? "";
-        var answer = new JsonObject
-        {
-            ["contentItems"] = new JsonArray(new JsonObject { ["type"] = "inputText", ["text"] = text }),
-            ["success"] = result is not null && result["isError"]?.GetValue<bool>() != true,
-        };
+        var (text, ok) = await served.CallAsync(Str(p?["tool"]), p?["arguments"]);
+        var answer = new JsonObject { ["contentItems"] = new JsonArray(new JsonObject { ["type"] = "inputText", ["text"] = text }), ["success"] = ok };
         try { Send(new JsonObject { ["id"] = id, ["result"] = answer }); }
         catch (IOException) { }
     }

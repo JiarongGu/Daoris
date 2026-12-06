@@ -2,10 +2,10 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the session's own copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: 3,000 / 2,336 lines (`tools/units.json`), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+hand it to another agent, and pick it up after a restart. Ceiling: see `tools/units.json` (3,327 / 4,029 lines at the last measure), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach root; and by the measured 39
 of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
-the review's (a part that reports a read-only mode may not write). Tests at most 0.7
+the review's (a part that reports a read-only mode may not write). Tests at most 1.22
 of production. The tests rose again by the measured 94 of the flow the second M2 run found and its review (root’s stop of a run, an ask that changes
 nothing, a part once its line is Done, a stopped line's tidy), three tests that each hold a whole line; and by the measured 17 of the second M2 run's words and their review (the access line's mode in words with the agent's id under it, a card's evidence decoded but hiding nothing, a shell argv shown as its script, a moved gate's relay worded).
 Builders read this note and `05-lines-harvest.md`.

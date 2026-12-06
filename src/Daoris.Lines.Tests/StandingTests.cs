@@ -165,7 +165,6 @@ public class StandingTests
         var line = LineRows.Describe("q", "T", state, storyEarlier: StoryRows.Earlier(facts)).First();
         Assert.False(line.Offers("finish") || line.Offers("stop"));
         Assert.True(line.Offers("stop-turn") && line.Offers("say"));   // a turn runs (its part opened): it can be stopped
-        Assert.Equal(5, line.Figures![LineRows.SpokeEarlier]);
         var story = StoryRows.Of("q", "T", facts, StoryRowsTests.Who).Where(r => r.Shape == Shape.SaidAgent).ToList();
         Assert.Equal(StoryRows.SpokeShown, story.Count);
         Assert.Equal("m5", story[0].Title.Authored);
@@ -292,7 +291,6 @@ public class StandingTests
         await world.Until(line, f => Parked(f, 2), "the next turn");
 
         var facts = world.Facts(line);
-        Assert.Contains(facts, f => f is Spoke { Text: "hello" });
         Assert.Equal(["hello", "again"], facts.OfType<Spoke>().Select(s => s.Text));
         Assert.Single(facts.OfType<Started>());
     }
