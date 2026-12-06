@@ -107,6 +107,89 @@ public class UsageAndSignInTests : IDisposable
         Assert.Equal(0.6, h.Accounts.List().Single().Windows.Single().UsedShare);
     }
 
+    void Empty(string home) => File.WriteAllText(Path.Combine(home, "usage.json"), "{\"windows\":[]}");
+
+    static void Credentials(string home, long expires) =>
+        File.WriteAllText(Path.Combine(home, ".credentials.json"), new System.Text.Json.Nodes.JsonObject { ["claudeAiOauth"] = new System.Text.Json.Nodes.JsonObject { ["accessToken"] = "a", ["refreshToken"] = "r", ["expiresAt"] = expires } }.ToJsonString());
+
+    [Fact]
+    public async Task A_read_that_gets_nothing_says_why_in_words_a_limit_an_empty_answer_a_backoff_and_a_kind_with_no_probe()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        h.Accounts.Record(account, new Limited(h.Clock.Now, null, h.Clock.Now.AddHours(2), "x"));
+        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        var limited = h.Fleet.WhyNoUsage(account)!;
+        Assert.Equal(("agents.read.limited", h.Clock.Now.AddHours(2)), (limited.Key, limited.Times!["until"]));
+
+        var other = await h.SignedIn(TestAgents.Stub, "b");
+        Empty(h.Home("b"));
+        Assert.Null(await h.Fleet.ReadUsageAsync(other, CancellationToken.None));
+        Assert.Equal("agents.read.empty", h.Fleet.WhyNoUsage(other)!.Key);
+        Assert.Null(await h.Fleet.ReadUsageAsync(other, CancellationToken.None));
+        var backoff = h.Fleet.WhyNoUsage(other)!;
+        Assert.Equal(("agents.read.backoff", "1", "agents.read.empty"), (backoff.Key, backoff.Args!["n"], backoff.Parts!["last"].Key));
+        Assert.True(backoff.Times!["until"] > h.Clock.Now);
+
+        var keyed = h.Accounts.Add(AgentId.OpenAiCompatible, h.Home("k"));
+        Assert.Null(await h.Fleet.ReadUsageAsync(keyed, CancellationToken.None));
+        Assert.Equal("agents.read.no-probe", h.Fleet.WhyNoUsage(keyed)!.Key);
+    }
+
+    [Fact]
+    public async Task A_read_whose_agent_dies_says_its_exit_code_and_last_error_line_without_a_machine_path_and_a_sign_in_near_expiry_and_a_timeout_say_so()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Path.Combine(h.Home("a"), "usage-fails"), "");
+        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        var died = h.Fleet.WhyNoUsage(account)!;
+        Assert.Equal(("agents.read.exited", "3"), (died.Key, died.Args!["code"]));
+        Assert.Contains("boom", died.Args["last"]);
+        Assert.DoesNotContain("secret-place", died.Args["last"]);
+
+        var expiring = await h.SignedIn(TestAgents.Stub, "e");
+        Credentials(h.Home("e"), 946684800000);
+        Assert.Null(await h.Fleet.ReadUsageAsync(expiring, CancellationToken.None));
+        Assert.Equal("agents.read.expiring", h.Fleet.WhyNoUsage(expiring)!.Key);
+
+        using var slow = new Harness(readTimeout: TimeSpan.Zero);
+        var late = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
+        Assert.Null(await slow.Fleet.ReadUsageAsync(late, CancellationToken.None));
+        Assert.Equal("agents.read.timeout", slow.Fleet.WhyNoUsage(late)!.Key);
+    }
+
+    [Fact]
+    public async Task Each_failed_read_writes_one_line_to_the_log_with_its_reason_and_no_path()
+    {
+        var log = new List<string>();
+        using var logged = new Harness(with: o => o with { Log = line => { lock (log) log.Add(line); } });
+        var account = await logged.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Path.Combine(logged.Home("a"), "usage-fails"), "");
+        await logged.Fleet.ReadUsageAsync(account, CancellationToken.None);
+        var line = Assert.Single(log);
+        Assert.Contains("agents.read.exited", line);
+        Assert.DoesNotContain("secret-place", line);
+        Assert.DoesNotContain(logged.Dir.Path, line);
+    }
+
+    [Fact]
+    public async Task The_owner_s_read_skips_the_backoff_and_the_limit_and_renews_an_expiring_sign_in_where_an_automatic_read_does_not()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        Empty(h.Home("a"));
+        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));   // a failure: the next automatic read backs off
+        File.Delete(Path.Combine(h.Home("a"), "usage.json"));
+        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        Assert.NotNull(await h.Fleet.ReadNowAsync(account, CancellationToken.None));
+
+        h.Accounts.Record(account, new Limited(h.Clock.Now, null, h.Clock.Now.AddHours(2), "x"));
+        Assert.NotNull(await h.Fleet.ReadNowAsync(account, CancellationToken.None));
+
+        var expiring = await h.SignedIn(TestAgents.Stub, "e");
+        Credentials(h.Home("e"), 946684800000);
+        Assert.NotNull(await h.Fleet.ReadNowAsync(expiring, CancellationToken.None));
+        Assert.True(File.Exists(Path.Combine(h.Home("e"), "usage-reads")));
+    }
+
     [Fact]
     public async Task A_read_that_runs_out_of_time_keeps_the_old_value_and_does_not_throw()
     {

@@ -127,6 +127,23 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_owner_s_presses_read_as_the_owner_and_a_refusal_carries_the_reason_the_agents_gave_and_the_failed_row_shows_it()
+    {
+        var (a, b) = (Ready("a"), Ready("b"));
+        agents.Why = new Words("agents.read.empty");
+        var row = await RowOf(a);
+        var refused = await rows.PressAsync(Press(row, "read-usage"), Guard());
+        Assert.Equal("agents.read.empty", refused.Refusal!.Key);
+        await rows.PressAsync(Press(row, "read-all"), Guard());
+        Assert.Equal(3, agents.OwnerReads);   // the press, then both accounts
+        var failed = (await Whole(rows, 2))[$"{a.Value}/read-failed"];
+        Assert.Equal("agents.read.empty", failed.Detail!.Words!.Key);
+        await rows.Look(true);
+        Assert.Equal(3, agents.OwnerReads);   // an opening reads as no owner press does
+        Assert.NotEmpty(agents.Asked);
+    }
+
+    [Fact]
     public async Task Read_usage_asks_the_agents_once_and_shows_what_was_read_and_a_read_that_found_nothing_is_refused_with_words()
     {
         var id = Ready("a");
@@ -895,6 +912,15 @@ public class AccountRowsTests : IDisposable
         public Func<Action<SignInPhase>, CancellationToken, Task<bool?>>? SignInCt;
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) =>
             SignInCt?.Invoke(phase!, ct) ?? SignInAsking?.Invoke(phase!, asked!) ?? SignInPhased?.Invoke(phase) ?? SignIn?.Invoke() ?? throw new NotSupportedException();
+
+        public Words? Why;
+        public int OwnerReads;
+        public Words? WhyNoUsage(AccountId account) => Why;
+        public Task<Used?> ReadNowAsync(AccountId account, CancellationToken ct)
+        {
+            OwnerReads++;
+            return ReadUsageAsync(account, ct);
+        }
 
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
         {

@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 // agent's usage read does; `app-server` answers Codex's (initialize, `account/read` with the body `account-read.json` holds, else someone signed in, and the rate-limit read on a plus plan), or plays a script of the server's side where `app-server-script.jsonl` is in the home (`Script`); `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
 // conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
 // records the method it was given in `authenticated`, and waits first while `login-hold` exists; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
-// counted in `usage-reads`, and waits while `usage-hold` exists) and `load-only`
+// counted in `usage-reads`, and waits while `usage-hold` exists; it dies with code 3 and a line naming a path on its error stream while `usage-fails` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. Each open reports the mode it runs in, as Claude does (`auto`
 // until one is set), and `stub:mode <id>` on a line of a prompt reports another first (it asks as before). A prompt holding `stub:<cue>`
@@ -30,6 +30,11 @@ switch (args.FirstOrDefault() ?? "acp")
         Shared.Append(Path.Combine(home, "usage-reads"), "read\n");
         while (File.Exists(Path.Combine(home, "usage-hold"))) Thread.Sleep(20);
         if (File.Exists(Path.Combine(home, "usage-empties"))) Credentials.Write(home, "", "", 0);
+        if (File.Exists(Path.Combine(home, "usage-fails")))   // dies with its reason on the error stream, a machine path in it
+        {
+            Console.Error.WriteLine("boom: cannot open " + Path.Combine(home, "secret-place", "x.json"));
+            return 3;
+        }
         var file = Path.Combine(home, "usage.json");
         Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
