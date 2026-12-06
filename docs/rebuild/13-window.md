@@ -25,7 +25,7 @@ exercised in process over that runtime in the tests. Shenora's launcher and self
 
 A place is a root row whose children are unit rows, chosen and ordered by a pure function over the rows the units publish;
 Views computes no state, wait, deadline or act. The module is `VIEWS`: request `OPEN { place }` answers `snapshot { place, seq, rows }` (flat, by id, each naming its children), request
-`PRESS { row, verb, payload, version }` answers `{ row }` or `{ refusal }` (the words), and the pushed event `CHANGE { seq, upsert, remove }`
+`PRESS { row, verb, payload, version }` answers `{ row }` with an optional `made` or `notice`, or `{ refusal }`, and the pushed event `CHANGE { seq, upsert, remove }`
 carries whole rows. Three more messages carry what reaches root outside the window (slice 13, below): request `LOOK` (the page's heartbeat, answered at once), request `FAULT { message, stack }` (the page stopped; the host writes it to its log) and event `GOTO { place }`; the waits not yet shown are rows of `place/shell`, not a message. A gap in `seq` is answered by another `OPEN`, which is always a fresh snapshot. A press gets its
 actor from the channel and goes to the unit that published the row (Views keeps which source each row came from); the unit refuses a stale version where it matters.
 Views' own state is root’s seen mark (facts, read once and kept in memory): the moment the window last closed, one for the whole window, which "finished since
@@ -203,7 +203,7 @@ the side panel is a drawer (the strip's sidebar toggle, Esc closes); the drawer 
 
 ## Slice 12: set a repository up
 
-A repository's line in Settings, Repositories opens its set-up (`repository/<name>`, a place of Settings'; `16-setup.md` holds the design). Its settings are rows the host
+A repository's line in Settings, Repositories opens its page (`repository/<name>`, a place of Settings'). Its set-up (`16-setup.md`) starts with rows the host
 publishes (`SetupRows`, kind `setup`), each with where its value comes from and *Clear* where the plan says it sets something back: the line and the push, the
 checks, whether changes are read before they land, the generated paths, the doctrine (fixed once adopted), and the builder, reader and supervisor at the repository's place. The plan is
 Delivery's (`Setup`), which judges it, casting included through the kernel's `ISeats`, read again only where the draft, the checkout or the casting moved,
@@ -211,6 +211,10 @@ with nothing written: `daoris.json` before and after in a well, the doctrine's f
 root accepts in sections of their own, as lines with no state mark (`Shape.Item`). Apply is one held press, *Hold to apply*, bound to the plan's digest; each
 step says done, refused with its reason, or skipped (a skipped one says so once, with no state mark); the repository's files land as one commit on its line by its own identity, else Daoris's (Copies' `CommitIdentity`), and a refusal puts back only
 what Apply wrote, naming any other file it left.
+
+The same main pane has *Dependencies* (`33-map.md`). It contains the repository's uses, users, unmatched and ambiguous
+consumes, and coverage. An edge opens in place on the evidence and the owner's history and correction form. The section
+also offers *Refresh* and *Add a dependency*.
 
 Behaviours proved (tests first, `SetupTests`, `CastTests`, `DoctrineTests`, `PortTests`):
 1. A plan is computed and writes nothing.

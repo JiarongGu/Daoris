@@ -1,11 +1,11 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Act } from "../gen/contract.ts";
 import { composing } from "../core/keys.ts";
-import { afterSend, pickedOf, startingWords } from "../core/forms.ts";
+import { afterSend, formPayload, pickedOf, startingWords } from "../core/forms.ts";
 import { addressOf } from "../core/router.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useFolderPicker } from "../core/dialogs.ts";
-import { toast } from "../core/toasts.ts";
+import { toast, toastNotice } from "../core/toasts.ts";
 import { revealMade } from "../core/shown.ts";
 import { usePress, useRow } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -40,9 +40,13 @@ export function Composer({ id }: { id: string }) {
   const submit = async (act: Act) => {
     const takes = act.needs || act === form.send || act === form.urgent;
     try {
-      const reply = await press(row.id, act.verb, row.version, takes ? { ...values, [form.field]: words, ...(form.pick !== undefined && picked !== undefined ? { [form.pick]: picked } : {}) } : undefined);
+      const reply = await press(row.id, act.verb, row.version, takes ? formPayload(form, row.children, words, values) : undefined);
       setRefusal(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "", reply.refusal?.args?.opens ?? "");
-      if (!reply.refusal && takes) { setValues(afterSend(form, values)); toast("ok", ui("composer.sent", { act: say(act.label) })); }
+      if (!reply.refusal && takes) {
+        setValues(afterSend(form, values));
+        if (reply.notice) toastNotice(reply.notice);
+        else toast("ok", ui("composer.sent", { act: say(act.label) }));
+      }
       if (!reply.refusal) revealMade(reply);   // what the send made (the session the words opened) is opened by the window: the one rule for every act that makes a place
     } catch { setRefusal(ui("page.refused", { words: ui("page.unreachable") })); }
     finally { if (takes && form.confidential) set(form.field, ""); }
@@ -58,6 +62,16 @@ export function Composer({ id }: { id: string }) {
   const star = form.required ? " *" : "";
   const field = form.lines > 0 ? <Field bare={!steps} confidential={form.confidential} label={say(form.fieldLabel)} value={words} lines={form.lines} onChange={(v) => set(form.field, v)} onKeyDown={onKeyDown} invalid={steps && !!form.required && refusal !== "" && words.trim() === ""} /> : null;
   const pick = form.pick && form.pickLabel ? <Pick label={say(form.pickLabel)} ids={row.children} picked={picked} onPick={(v) => set(form.pick!, v)} /> : null;
+  const inputs = form.fields?.map((input) => {
+    const label = say(input.label);
+    const onChange = (value: string) => set(input.field, value);
+    return <Box key={input.field} className="composer-input">
+      <Text tone="faint">{label}{input.required ? " *" : ""}</Text>
+      {input.choices
+        ? <Pick label={label} ids={input.choices} picked={pickedOf({ pick: input.field }, input.choices, values)} onPick={onChange} />
+        : <Field label={label} value={values[input.field] ?? ""} onChange={onChange} onKeyDown={onKeyDown} />}
+    </Box>;
+  });
   const choose = folder && folders.can ? (
     <>
       <Button size="sm" onClick={async () => { const chosen = await folders.pick(); if (chosen) set(folder, chosen); }}>{ui("composer.choose-folder")}</Button>
@@ -73,7 +87,8 @@ export function Composer({ id }: { id: string }) {
   );
   return (
     <Box as="section" className={`composer${steps ? " steps" : ""}`} label={show(row.title)}>
-      {form.titled || steps ? <Text>{show(row.title)}</Text> : null}
+      {form.titled || (steps && !form.fields?.length) ? <Text>{show(row.title)}</Text> : null}
+      {inputs}
       {steps ? (
         <>
           {pick ? <><Text tone="faint">{say(form.pickLabel!)}{star}</Text>{pick}</> : null}

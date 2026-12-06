@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import type { PressNotice } from "../gen/contract.ts";
+import { say } from "./translate.ts";
 
 export type Toast = { id: number; tone: "ok" | "error"; text: string };
 
@@ -18,6 +20,11 @@ export function toast(tone: Toast["tone"], text: string): void {
   shown = [{ id, tone, text }];   // one at a time: a later outcome replaces the one standing
   tell();
   setTimeout(() => dismiss(id), tone === "error" ? 8000 : 4000);
+}
+
+/// Draw the words and outcome the unit answered for an accepted press.
+export function toastNotice(notice: PressNotice): void {
+  toast(notice.failed ? "error" : "ok", say(notice.words));
 }
 
 export function useToasts(): Toast[] {

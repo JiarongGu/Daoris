@@ -12,7 +12,7 @@ namespace Daoris.Host.Tests;
 /// <summary>The window's first slice with no window: the host's runtime in this process, Views' IPC module over it, and the page's two calls and its one event
 /// made as the page makes them. A question that needs root is asked through the stand-in agent.</summary>
 [Trait("Category", "Process")]
-public class ViewsTests
+public partial class ViewsTests
 {
     sealed class Page : IAsyncDisposable
     {
@@ -730,7 +730,7 @@ public class ViewsTests
             var failing = await page.OpenShowingAsync("settings/accounts", "the accounts part failed", r => (string?)r["id"] == "failed/account");
             Assert.Equal("views.failed", (string?)Row(failing, "failed/account")!["title"]!["words"]!["key"]);
             Assert.Contains("failed/account", Row(failing, "shell/failed")!["children"]!.AsArray().Select(c => (string?)c));
-            Assert.Contains("failed", File.ReadAllText(Path.Combine(home.Folder, "host.log")));   // the log says why
+            Assert.Contains("views: account failed, retried:", home.LogText());   // the log says why, and other sources may still be writing to it
 
             held.Dispose();
             var up = await page.OpenShowingAsync("settings/accounts", "no part failing", r => (string?)r["id"] == "shell/failed" && r["children"]!.AsArray().Count == 0);   // each part that read the accounts is retried by the one mechanism

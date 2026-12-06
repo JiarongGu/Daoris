@@ -11,6 +11,11 @@ internal sealed record Found(Side Side, Surface Surface, int Line);
 /// <summary>A file a reader claims and cannot read; the message says why (it is shown in coverage).</summary>
 internal sealed class Unreadable(string why) : Exception(why);
 
+internal sealed record MapDeclaration(IReadOnlyList<string> Exclude, IReadOnlyList<string> Kinds)
+{
+    public static readonly MapDeclaration Empty = new([], []);
+}
+
 /// <summary>The starter readers, each over the platform's JSON or XML reader or the YAML subset (<see cref="Yaml"/>), and the one rule of which reader claims a path. A reader reports halves only and never runs anything;
 /// what it saw and could not turn into a key it reports as a note, which coverage shows.</summary>
 internal static partial class Readers
@@ -22,7 +27,7 @@ internal static partial class Readers
     static readonly string[] NpmSections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
     /// <summary>Each reader's version: a change re-reads that reader's files though their blobs match, and tries again the files it could not read.</summary>
-    public static readonly IReadOnlyDictionary<string, int> Versions = new Dictionary<string, int> { ["npm"] = 1, ["dotnet"] = 1, ["compose"] = 1, ["openapi"] = 1, ["declared"] = 1 };
+    public static readonly IReadOnlyDictionary<string, int> Versions = new Dictionary<string, int> { ["npm"] = 1, ["dotnet"] = 1, ["compose"] = 1, ["openapi"] = 1, ["declared"] = 2 };
 
     /// <summary>Paths no reader looks into unless the repository's declaration says otherwise: what is fetched, built, fixed for tests or shown as an example. A name with a `/` is a folder path from the root or below any folder.</summary>
     static readonly string[] Excluded = ["node_modules", "vendor", "bin", "obj", "_fixtures", "test/fixtures", "examples"];
@@ -30,17 +35,27 @@ internal static partial class Readers
     public static bool IsExcluded(string path, IEnumerable<string> declared) =>
         Excluded.Concat(declared).Select(x => x.Trim('/')).Any(x => ("/" + path).Contains("/" + x + "/", StringComparison.Ordinal));
 
-    /// <summary>The paths a declaration adds to the exclusions (`map.exclude`); none where it cannot be read, which the declared reader reports on its own.</summary>
-    public static IReadOnlyList<string> Excludes(string declaration)
+    /// <summary>The exclusions and surface kinds a committed declaration adds. The declared reader reports an unreadable declaration in coverage.</summary>
+    public static MapDeclaration Options(string declaration)
     {
         try
         {
             using var document = JsonDocument.Parse(declaration, Lenient);
-            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("map", out var map) && map.ValueKind == JsonValueKind.Object
-                && map.TryGetProperty("exclude", out var list) && list.ValueKind == JsonValueKind.Array
-                ? [.. list.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length > 0)] : [];
+            if (MapOf(document.RootElement) is not { } map) return MapDeclaration.Empty;
+            var excluded = map.TryGetProperty("exclude", out var list) && list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length > 0).ToArray() : [];
+            return new MapDeclaration(excluded, KindsOf(map) ?? []);
         }
-        catch (JsonException) { return []; }
+        catch (JsonException) { return MapDeclaration.Empty; }
+    }
+
+    static JsonElement? MapOf(JsonElement root) => root.ValueKind == JsonValueKind.Object && root.TryGetProperty("map", out var map) && map.ValueKind == JsonValueKind.Object ? map : null;
+
+    static IReadOnlyList<string>? KindsOf(JsonElement map)
+    {
+        if (!map.TryGetProperty("kinds", out var list)) return [];
+        if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString()))) return null;
+        return [.. list.EnumerateArray().Select(x => x.GetString()!)];
     }
 
     /// <summary>The name of the reader that reads a path (a repository-relative path with `/`), or null: the declaration only at the root, a manifest or project file anywhere.</summary>
@@ -148,6 +163,7 @@ internal static partial class Readers
     {
         using var document = JsonDocument.Parse(text, Lenient);
         var root = Root(document);
+        if (MapOf(root) is { } map && KindsOf(map) is null) throw new Unreadable("map.kinds must list nonempty kind names");
         var found = new List<Found>();
         foreach (var (section, side) in new[] { ("provides", Side.Provides), ("consumes", Side.Consumes) })
         {
@@ -159,7 +175,7 @@ internal static partial class Readers
                 string? Of(string name) => entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
                 var (kind, key) = (Of("kind"), Of("key"));
                 if (string.IsNullOrWhiteSpace(key)) throw new Unreadable($"an entry of {section} has no key");
-                if (kind is null || !kinds.Contains(kind)) throw new Unreadable($"{section}: the kind '{kind}' is not one this workspace lists ({string.Join(", ", kinds)})");
+                if (kind is null || !kinds.Contains(kind, StringComparer.OrdinalIgnoreCase)) throw new Unreadable($"{section}: the kind '{kind}' is not one this workspace lists ({string.Join(", ", kinds)})");
                 found.Add(Make(side, kind, key, Find(text, $"\"{key}\"", from).Line));
             }
         }

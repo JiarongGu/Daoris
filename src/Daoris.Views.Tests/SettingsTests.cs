@@ -122,6 +122,17 @@ public class SettingsTests
     }
 
     [Fact]
+    public void A_repository_link_in_settings_opens_its_own_dependencies_in_the_main_pane()
+    {
+        var rows = new[] { Setting("repository/app", "repository", "app"), Setting("map/app", "map", "app", Shape.Region), Setting("map/lib", "map", "lib", Shape.Region) };
+        var settings = Places.Of("settings/repositories", rows, Noon, 50);
+
+        var place = Places.Of(settings.Opens["repository/app"], rows, Noon, 50);
+
+        Assert.Equal(["map/app"], place.Regions.Single(r => r.Id == Places.Main).Own);
+    }
+
+    [Fact]
     public void An_unreadable_risk_record_is_drawn_with_its_reason_instead_of_empty_folds()
     {
         var rows = new[] { Setting("risk/unreadable", "setting", "risk", Shape.Item, RowState.Failed) };

@@ -100,7 +100,7 @@ public class MapTests
         Assert.Empty(covered.Unreadable);
         Assert.Equal(("package.json", true), (broken.Unreadable.Single().Path, broken.Unreadable.Single().Why.Length > 0));
         Assert.Equal([".md 2", ".png 1"], Say(broken.Unread));
-        Assert.Empty(broken.Readers);
+        Assert.Equal(["npm 0"], Say(broken.Readers));   // a reader that ran and failed is still accounted for
         Assert.Null(map.Coverage(Id("never-read")));
     }
 
@@ -118,6 +118,19 @@ public class MapTests
         Assert.Equal(["declared 1", "npm 1"], Say(covered.Readers));
         Assert.Equal(4, covered.Excluded);
         Assert.Empty(covered.Unread);
+    }
+
+    [Fact]
+    public async Task An_invalid_kind_list_reports_its_reason_and_keeps_the_declarations_exclusions()
+    {
+        using var space = new Workspace();
+        space.Add("game", ("daoris.json", """{"map":{"kinds":42,"exclude":["samples"]}}"""), ("samples/package.json", "{}"));
+        var map = space.Open();
+        await map.RefreshAllAsync(Bound);
+
+        var coverage = map.Coverage(Id("game"))!;
+        Assert.Contains("map.kinds", Assert.Single(coverage.Unreadable).Why);
+        Assert.Equal(1, coverage.Excluded);
     }
 
     [Fact]
@@ -330,6 +343,26 @@ public class MapTests
         Assert.Equal(["game save player-save Declared"], engineUses);
         Assert.Equal(["nuget/Some.Library"], unmatched.Select(h => h.Surface.Key));   // the game's other project is its own, no dependency between repositories
         Assert.Contains("asset", Assert.Single(unlisted.Coverage(Id("engine"))!.Unreadable).Why);   // without the workspace's kinds the declaration is unreadable, said so
+    }
+
+    [Fact]
+    public async Task Refreshing_a_kind_declaration_rechecks_other_repositories_unchanged_surfaces()
+    {
+        using var space = new Workspace();
+        space.Add("game", ("daoris.json", """{"consumes":[{"kind":"asset","key":"terrain"}]}"""));
+        space.Add("library", ("daoris.json", """{"provides":[{"kind":"asset","key":"terrain"}]}"""));
+        var map = space.Open();
+        await map.RefreshAllAsync(Bound);
+        Assert.Empty(await map.UsesAsync(Id("game"), Bound));
+
+        space.Commit("library", "declare asset", ("daoris.json", """{"map":{"kinds":["asset"]},"provides":[{"kind":"asset","key":"terrain"}]}"""));
+        await map.RefreshAsync(Id("library"), Bound);
+        Assert.Equal(Id("library"), Assert.Single(await map.UsesAsync(Id("game"), Bound)).Key.Provider);
+
+        space.Commit("library", "withdraw asset kind", ("daoris.json", """{"provides":[{"kind":"asset","key":"terrain"}]}"""));
+        await space.Open().RefreshAsync(Id("library"), Bound);
+        Assert.Empty(await space.Open().UsesAsync(Id("game"), Bound));
+        Assert.Contains("asset", Assert.Single(space.Open().Coverage(Id("game"))!.Unreadable).Why);
     }
 
     [Fact]

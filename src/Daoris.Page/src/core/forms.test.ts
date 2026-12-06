@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { afterSend, pickedOf, startingWords } from "./forms.ts";
+import * as forms from "./forms.ts";
 
 const plain = { initial: undefined, pick: "repo", field: "words" };
 
@@ -25,4 +26,18 @@ test("until the owner picks another, the first of the form's choices is the pick
   assert.equal(pickedOf(plain, children, { repo: "repository/lantern" }), "repository/lantern");
   assert.equal(pickedOf({ pick: undefined, field: "words" }, children, {}), undefined);   // a form that picks nothing has no pick
   assert.equal(pickedOf(plain, [], {}), undefined);
+});
+
+const extra = {
+  field: "reason",
+  fields: [{ field: "other", choices: ["repo/a", "repo/b"] }, { field: "key" }],
+};
+
+test("a send carries the form's additional choices and typed fields alongside its reason", () => {
+  assert.deepEqual(forms.formPayload(extra, [], "chosen because", { key: "palette" }), { other: "repo/a", key: "palette", reason: "chosen because" });
+  assert.equal(forms.formPayload(extra, [], "", { other: "repo/b" }).other, "repo/b");
+});
+
+test("an accepted send clears the additional text but keeps explicitly chosen options", () => {
+  assert.deepEqual(afterSend(extra, { other: "repo/b", key: "palette", reason: "chosen because" }), { other: "repo/b" });
 });

@@ -51,7 +51,10 @@ public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 /// the others where it likes), `Field` the payload key the words fill with its label and the lines the box grows to, `Pick` the payload key naming one of the row's
 /// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills. `Urgent` is a second send with a verb of its own (one that acts at once), and `Initial` what the
 /// form holds now, which the field starts from (a queued word being edited, a setting's words) or, for a form of no lines (`Lines` 0, no field: its pick alone), the id of its picked child. `Confidential` marks its field as one whose words are shown back to nobody: drawn masked (one line, never echoed), emptied however the send ends, and never its `Initial`. `Titled` draws the row's title over the field, where the title is the one name of what the field is for. `Required` marks the field as one the send cannot do without.</summary>
-public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, Act? Urgent = null, string? Initial = null, bool Confidential = false, bool Titled = false, bool Required = false);
+public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, Act? Urgent = null, string? Initial = null, bool Confidential = false, bool Titled = false, bool Required = false, IReadOnlyList<FormField>? Fields = null);
+
+/// <summary>An additional input in a composer's form, before its main field. Choices, when present, name child rows by id and give the value the field sends.</summary>
+public sealed record FormField(string Field, Words Label, bool Required = false, IReadOnlyList<string>? Choices = null);
 
 /// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its session's id; a landing and a question name the same
 /// key), so the window joins rows by it and never by their words. Class is the unit's own name for what a row is among its kind (a story entry's: root, turn, part, effect, failure, close), which a place counts by and never words. Opens is the place the window shows when the row is opened, set by Views where the row can be. Figures are the numbers a unit states about its row (a file's lines added and removed) which a place sums and never reads back out of words.</summary>
@@ -76,6 +79,9 @@ public sealed record Settled : RowChange;
 /// through, which Views sets from the seat (D380); the page never names it, and a press no channel stood behind has none.</summary>
 public sealed record Press(string RowId, string Verb, JsonElement? Payload, long? Version = null, Actor? By = null);
 
+/// <summary>What an accepted press came to, including whether the operation itself failed.</summary>
+public sealed record PressNotice(Words Words, bool Failed = false);
+
 /// <summary>Exactly one is set, checked at construction: the new row, or the refusal's words.</summary>
 public sealed record Answer
 {
@@ -91,6 +97,9 @@ public sealed record Answer
 
     /// <summary>The id of the row the act just made (the account a provider's press added, the repository an add made), which the window brings into view; none where it made nothing.</summary>
     public string? Made { get; init; }
+
+    /// <summary>The words of an accepted press's outcome, where it has something to tell the owner.</summary>
+    public PressNotice? Notice { get; init; }
 }
 
 public interface IRowSource
