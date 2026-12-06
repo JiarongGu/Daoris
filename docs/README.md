@@ -48,6 +48,7 @@ Read by identifier, for a reason, never to orient.
 |`FIX-LOG.md`|Defects: cause and repair
 |`../CHANGELOG.md`|Release-facing changes
 |`model-roles.md`|Which model takes which role
+|`entries/orca-index.md`|Orca, indexed by job: where another desktop for coding agents solved a mechanism, and where it stands here
 
 ## Before the rebuild (history)
 
