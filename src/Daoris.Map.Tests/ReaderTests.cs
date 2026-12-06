@@ -31,6 +31,29 @@ public class ReaderTests
     }
 
     [Fact]
+    public void A_project_property_reads_as_the_project_files_name_and_any_other_is_a_note_and_never_a_key()
+    {
+        string Project(string id, string reference) => $"<Project>\n  <PropertyGroup>\n    <PackageId>{id}</PackageId>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include=\"{reference}\" />\n  </ItemGroup>\n</Project>\n";
+
+        var named = Readers.Read("src/Lib/Lib.csproj", Project("$(MSBuildProjectName).Pkg", "$(Root)/o/Other.csproj"), Kinds)!.Value;
+        var unresolved = Readers.Read("src/Lib/Lib.csproj", Project("$(Prefix).Lib", "..\\..\\..\\o\\Other.csproj"), Kinds)!.Value;
+
+        Assert.Equal(["provides package nuget/Lib.Pkg@3"], named.Halves.Select(h => $"provides {h.Surface.Kind} {h.Surface.Key}@{h.Line}"));
+        Assert.Contains(named.Notes, n => n.Contains("unresolved property") && n.Contains("$(Root)"));
+        Assert.Equal(["consumes package nuget/Other@6"], unresolved.Halves.Select(h => $"consumes {h.Surface.Kind} {h.Surface.Key}@{h.Line}"));
+        Assert.Contains(unresolved.Notes, n => n.Contains("unresolved property") && n.Contains("$(Prefix)"));
+    }
+
+    [Fact]
+    public void A_compose_image_written_with_a_variable_is_a_note_never_skipped_in_silence()
+    {
+        var read = Readers.Read("compose.yaml", "services:\n  web:\n    image: \"${REGISTRY}/web:1\"\n  db:\n    image: postgres\n", Kinds)!.Value;
+
+        Assert.Equal(["image/postgres"], read.Halves.Select(h => h.Surface.Key));
+        Assert.Contains(read.Notes, n => n.Contains("line 3") && n.Contains("variable"));
+    }
+
+    [Fact]
     public void A_compose_file_provides_the_image_a_service_builds_and_consumes_the_image_a_service_runs_with_its_tag_and_digest_cut()
     {
         var text = "# stack\nservices:\n  web:\n    build: .\n    image: shop-web:latest\n  worker:\n    build:\n      context: .\n  db:\n    image: \"postgres:16\"\n  cache:\n    image: reg.example.test:5000/team/cache@sha256:abc\n";

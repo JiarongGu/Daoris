@@ -56,8 +56,17 @@ sealed class Workspace : IDisposable
 
     public string Blob(string name, string path) => Git(name, "rev-parse", $"HEAD:{path}").Trim();
 
-    public RepositoryMap Open(IReadOnlyList<string>? kinds = null) =>
-        new(new MapOptions(Copies, () => [.. folders.Keys.Order().Select(Id)], Sub("map"), Clock) { Kinds = kinds ?? RepositoryMap.StarterKinds });
+    /// <summary>A registered repository whose folder is not there.</summary>
+    public void Register(string name) => folders[name] = Sub("repos/" + name);
+
+    /// <summary>The line renamed: a repository with no `main`.</summary>
+    public void Rename(string name, string to) => Git(name, "branch", "-m", "main", to);
+
+    public RepositoryMap Open(IReadOnlyList<string>? kinds = null, IReadOnlyDictionary<string, int>? versions = null, ISnapshots? snapshots = null) =>
+        new(new MapOptions(snapshots ?? Copies, () => [.. folders.Keys.Order().Select(Id)], Sub("map"), Clock)
+        {
+            Kinds = kinds ?? RepositoryMap.StarterKinds, Versions = versions ?? Readers.Versions, Scrub = text => text.Replace(Root, "<root>"),
+        });
 
     string Git(string name, params string[] args)
     {
@@ -78,11 +87,21 @@ sealed class Workspace : IDisposable
     }
 }
 
+/// <summary>Counts what a map asks of git, to show what a query does not.</summary>
+sealed class CountingSnapshots(ISnapshots inner) : ISnapshots
+{
+    public int Tips, Files, Texts;
+    public int All => Tips + Files + Texts;
+    public Task<string?> TipAsync(RepoId repo, string line, CancellationToken ct) { Interlocked.Increment(ref Tips); return inner.TipAsync(repo, line, ct); }
+    public Task<IReadOnlyList<SnapshotFile>> FilesAsync(RepoId repo, string commit, CancellationToken ct) { Interlocked.Increment(ref Files); return inner.FilesAsync(repo, commit, ct); }
+    public Task<string> TextAsync(RepoId repo, string blob, CancellationToken ct) { Interlocked.Increment(ref Texts); return inner.TextAsync(repo, blob, ct); }
+}
+
 /// <summary>The two worked cases, all names generic: a web stack of three repositories and a game of two.</summary>
 static class Cases
 {
     /// <summary>The API provides a client package, a spec and (declared) an image; the web app consumes the package, the spec (declared), a package that only looks like it, and one nobody provides;
-    /// the infrastructure's compose file runs the API's image under a registry's name and a database image nobody provides.</summary>
+    /// the infrastructure's compose file runs the API's image by the name it declares, once more under a registry's name (a different name: no edge), and a database image nobody provides.</summary>
     public static void WebStack(Workspace w)
     {
         w.Add("api", ("package.json", "{\n  \"name\": \"@shop/client\",\n  \"version\": \"1.4.0\"\n}\n"),
@@ -91,7 +110,7 @@ static class Cases
             ("src/main.go", "package main\n"));
         w.Add("web", ("package.json", "{\n  \"name\": \"shop-web\",\n  \"dependencies\": {\n    \"@shop/client\": \"^1.4.0\",\n    \"@shop/clients\": \"^1.0.0\",\n    \"left-pad\": \"1.3.0\"\n  }\n}\n"),
             ("daoris.json", "{\n  \"consumes\": [\n    { \"kind\": \"api\", \"key\": \"Shop API\" }\n  ]\n}\n"));
-        w.Add("infra", ("compose.yaml", "services:\n  api:\n    image: registry.example.test/shop/shop-api:1.4\n  db:\n    image: postgres:16\n"));
+        w.Add("infra", ("compose.yaml", "services:\n  api:\n    image: registry.example.test/shop/shop-api:1.4\n  worker:\n    image: shop-api:1.4\n  db:\n    image: postgres:16\n"));
     }
 
     /// <summary>The engine provides a shader bundle (declared) and the game consumes it and references the engine's project from another repository; the game provides a save format the engine's converter consumes.

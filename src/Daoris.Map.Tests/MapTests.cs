@@ -49,20 +49,36 @@ public class MapTests
 
         Assert.Equal(["package npm/@shop/clients@5", "package npm/left-pad@6"], unmatched.Select(h => $"{h.Surface.Kind} {h.Surface.Key}@{h.Evidence.Line}"));
         Assert.DoesNotContain(await map.UsesAsync(Id("web"), Bound), e => e.Key.Surface.Key.Contains("clients"));
-        Assert.Equal(["image/postgres"], (await map.UnmatchedAsync(Id("infra"), Bound)).Select(h => h.Surface.Key));
+        Assert.Equal(["image/registry.example.test/shop/shop-api@3", "image/postgres@7"], (await map.UnmatchedAsync(Id("infra"), Bound)).Select(h => $"{h.Surface.Key}@{h.Evidence.Line}"));   // an image under a registry's name is another name
         Assert.Equal(["web@6"], (await map.ConsumersAsync(new Surface("package", "npm/left-pad"), Bound)).Select(h => $"{h.Evidence.Repo.Value}@{h.Evidence.Line}"));   // who consumes a surface, matched or not
         Assert.Equal(["web@4"], (await map.ConsumersAsync(new Surface("package", "npm/@shop/client"), Bound)).Select(h => $"{h.Evidence.Repo.Value}@{h.Evidence.Line}"));
     }
 
     [Fact]
-    public async Task Each_edge_stands_on_the_rung_its_evidence_earns_two_exact_file_halves_resolved_a_declared_half_declared_a_looser_name_inferred()
+    public async Task Each_edge_stands_on_the_rung_its_evidence_earns_two_exact_file_halves_resolved_and_a_declared_half_declared()
     {
         var (space, map) = await WebStack();
         using var _ = space;
 
         var rungs = (await map.UsedByAsync(Id("api"), Bound)).ToDictionary(e => $"{e.Key.Consumer.Value}:{e.Key.Surface.Kind}", e => e.Rung);
 
-        Assert.Equal(new Dictionary<string, Rung> { ["web:package"] = Rung.Resolved, ["web:api"] = Rung.Declared, ["infra:infra"] = Rung.Inferred }, rungs);
+        Assert.Equal(new Dictionary<string, Rung> { ["web:package"] = Rung.Resolved, ["web:api"] = Rung.Declared, ["infra:infra"] = Rung.Declared }, rungs);
+    }
+
+    [Fact]
+    public async Task A_key_several_repositories_provide_is_shown_as_ambiguous_with_its_candidates_and_makes_no_edge_to_any()
+    {
+        var (space, map) = await WebStack();
+        using var _ = space;
+        space.Add("api-old", ("openapi.yaml", "openapi: 3.0.3\ninfo:\n  title: Shop API\n"));
+        await map.RefreshAllAsync(Bound);
+
+        var ambiguous = Assert.Single(await map.AmbiguousAsync(Id("web"), Bound));
+
+        Assert.Equal("api Shop API", $"{ambiguous.Consume.Surface.Kind} {ambiguous.Consume.Surface.Key}");
+        Assert.Equal(["api", "api-old"], ambiguous.Candidates.Select(c => c.Value).Order());
+        Assert.DoesNotContain(await map.UsesAsync(Id("web"), Bound), e => e.Key.Surface.Kind == "api");
+        Assert.Contains("ambiguous: api Shop API (daoris.json:3) is provided by api, api-old", await map.ReportAsync(Id("web"), Bound));
     }
 
     [Fact]
@@ -89,12 +105,29 @@ public class MapTests
     }
 
     [Fact]
-    public async Task A_changed_blob_makes_its_halves_stale_until_the_next_refresh_which_reads_only_the_changed_file()
+    public async Task Files_under_excluded_paths_are_skipped_and_counted_by_default_and_by_what_the_repository_declares()
+    {
+        using var space = new Workspace();
+        space.Add("r", ("package.json", "{\"name\":\"top\"}"), ("node_modules/x/package.json", "{\"name\":\"x\"}"), ("examples/a/package.json", "{\"name\":\"a\"}"), ("test/fixtures/p/package.json", "{\"name\":\"p\"}"),
+            ("docs/sample/package.json", "{\"name\":\"s\"}"), ("daoris.json", "{\"map\":{\"exclude\":[\"docs/sample\"]}}"));
+        var map = space.Open();
+
+        await map.RefreshAllAsync(Bound);
+        var covered = map.Coverage(Id("r"))!;
+
+        Assert.Equal(["declared 1", "npm 1"], Say(covered.Readers));
+        Assert.Equal(4, covered.Excluded);
+        Assert.Empty(covered.Unread);
+    }
+
+    [Fact]
+    public async Task A_changed_blob_marks_its_halves_stale_when_the_line_is_checked_until_a_refresh_reads_only_the_changed_file()
     {
         var (space, map) = await WebStack();
         using var _ = space;
         space.Commit("api", "rename", ("package.json", "{\n  \"name\": \"@shop/sdk\"\n}\n"), ("src/main.go", "package main\n// moved\n"));
 
+        Assert.True(await map.CheckAsync(Id("api"), Bound));
         var behind = Assert.Single(await map.BetweenAsync(Id("web"), Id("api"), Bound), e => e.Key.Surface.Kind == "package");
         var untouched = Assert.Single(await map.BetweenAsync(Id("web"), Id("api"), Bound), e => e.Key.Surface.Kind == "api");
         var read = await map.RefreshAsync(Id("api"), Bound);
@@ -106,6 +139,98 @@ public class MapTests
         Assert.DoesNotContain(await map.UsesAsync(Id("web"), Bound), e => e.Key.Surface.Kind == "package");
         Assert.Contains(await map.UnmatchedAsync(Id("web"), Bound), h => h.Surface.Key == "npm/@shop/client");
         Assert.Equal(0, await map.RefreshAsync(Id("api"), Bound));
+    }
+
+    [Fact]
+    public async Task A_manifest_added_at_a_moved_tip_gives_its_halves_after_the_refresh_and_one_removed_drops_them()
+    {
+        var (space, map) = await WebStack();
+        using var _ = space;
+        space.Commit("api", "tools", ("tools/package.json", "{\n  \"name\": \"shop-tools\"\n}\n"));
+        space.Commit("web", "use tools", ("package.json", "{\n  \"name\": \"shop-web\",\n  \"dependencies\": {\n    \"shop-tools\": \"1\"\n  }\n}\n"));
+
+        await map.RefreshAllAsync(Bound);
+        var added = await map.UsedByAsync(Id("api"), Bound);
+        space.Commit("api", "no tools", ("tools/package.json", null));
+        await map.RefreshAllAsync(Bound);
+
+        Assert.Contains(added, e => e.Key.Surface.Key == "npm/shop-tools" && e.Key.Consumer == Id("web"));
+        Assert.DoesNotContain(await map.UsedByAsync(Id("api"), Bound), e => e.Key.Surface.Key == "npm/shop-tools");
+        Assert.Equal(["declared 1", "npm 1", "openapi 1"], Say(map.Coverage(Id("api"))!.Readers));
+    }
+
+    [Fact]
+    public async Task A_query_asks_git_for_nothing_and_says_when_the_line_moved_since_it_was_read()
+    {
+        using var space = new Workspace();
+        Cases.WebStack(space);
+        var counted = new CountingSnapshots(space.Copies);
+        var map = space.Open(snapshots: counted);
+        await map.RefreshAllAsync(Bound);
+        space.Commit("web", "moved", ("README.md", "x"));
+        await map.CheckAsync(Id("web"), Bound);
+        var before = counted.All;
+
+        await map.UsesAsync(Id("web"), Bound);
+        await map.UsedByAsync(Id("api"), Bound);
+        await map.UnmatchedAsync(Id("web"), Bound);
+        var report = await map.ReportAsync(Id("web"), Bound);
+
+        Assert.Equal(before, counted.All);
+        Assert.Contains("the line moved since it was read; a refresh is due", report);
+    }
+
+    [Fact]
+    public async Task Many_triggers_in_a_burst_make_one_refresh_and_at_most_one_more_behind_it()
+    {
+        using var space = new Workspace();
+        Cases.WebStack(space);
+        var counted = new CountingSnapshots(space.Copies);
+        var map = space.Open(snapshots: counted);
+
+        var flights = Enumerable.Range(0, 30).Select(i => map.Request(said => { }, Bound)).ToList();
+        await Task.WhenAll(flights);
+
+        Assert.InRange(counted.Tips, 3, 6);   // three repositories, one pass or two
+        Assert.NotNull(map.Coverage(Id("web")));
+    }
+
+    [Fact]
+    public async Task A_new_reader_version_reads_that_readers_files_again_though_their_blobs_match_and_retries_the_unreadable()
+    {
+        var (space, map) = await WebStack();
+        using var _ = space;
+        space.Add("broken", ("package.json", "{ not json"));
+        await map.RefreshAllAsync(Bound);
+        var next = new Dictionary<string, int>(Readers.Versions) { ["npm"] = Readers.Versions["npm"] + 1 };
+        var again = space.Open(versions: next);
+
+        var api = await again.RefreshAsync(Id("api"), Bound);
+        var broken = await again.RefreshAsync(Id("broken"), Bound);
+        var web = await again.RefreshAsync(Id("web"), Bound);
+
+        Assert.Equal((1, 1, 1), (api, broken, web));   // api: its package.json, not its spec or declaration; web: the manifest only
+        Assert.Equal(0, await again.RefreshAsync(Id("api"), Bound));
+        Assert.Equal("package.json", Assert.Single(again.Coverage(Id("broken"))!.Unreadable).Path);
+    }
+
+    [Fact]
+    public async Task A_repository_that_cannot_be_read_never_stops_the_rest_and_says_why_without_a_machine_path()
+    {
+        var (space, map) = await WebStack();
+        using var _ = space;
+        space.Register("ghost");
+        space.Add("trunk", ("package.json", "{\"name\":\"t\"}"));
+        space.Rename("trunk", "trunk-line");
+        space.Commit("web", "moved", ("package.json", "{\"name\":\"shop-web\"}"));
+
+        var failed = await map.RefreshAllAsync(Bound);
+
+        Assert.Equal(["ghost", "trunk"], failed.Select(f => f.Split(':')[0]));
+        Assert.DoesNotContain(space.Root, string.Join(' ', failed));
+        Assert.All(new[] { "ghost", "trunk" }, name => Assert.False(string.IsNullOrWhiteSpace(map.Coverage(Id(name))!.Failure)));
+        Assert.Contains("not read: ", await map.ReportAsync(Id("ghost"), Bound));
+        Assert.Null(map.Coverage(Id("web"))!.Failure);   // the rest was read
     }
 
     [Fact]
@@ -148,6 +273,26 @@ public class MapTests
     }
 
     [Fact]
+    public async Task Of_the_owners_acts_on_an_edge_the_latest_wins_and_its_key_is_read_ignoring_case_as_the_matcher_reads_it()
+    {
+        var (space, map) = await WebStack();
+        using var _ = space;
+        var shouted = Key("web", "api", "package", "NPM/@SHOP/CLIENT");
+        var routes = Key("web", "infra", "config", "gateway-routes");
+
+        map.Correct(Act.Suppress, shouted, "not called", "root");
+        var suppressed = Assert.Single(await map.UsesAsync(Id("web"), Bound), e => e.Key.Surface.Kind == "package");
+        map.Correct(Act.Add, shouted, "called after all", "root");
+        var added = Assert.Single(await map.UsesAsync(Id("web"), Bound), e => e.Key.Surface.Kind == "package");
+        map.Correct(Act.Add, routes, "reads the routes", "root");
+        map.Correct(Act.Suppress, routes, "no longer", "root");
+
+        Assert.Equal(EdgeStatus.Suppressed, suppressed.Status);
+        Assert.Equal((EdgeStatus.Found, "called after all"), (added.Status, added.Reason));
+        Assert.DoesNotContain(await map.UsesAsync(Id("web"), Bound), e => e.Key == routes);   // suppressed and never found: nothing to show
+    }
+
+    [Fact]
     public async Task An_edge_the_owner_pins_holds_the_pinned_rung_and_says_so_when_its_evidence_vanishes_never_dropping_silently()
     {
         var (space, map) = await WebStack();
@@ -164,7 +309,7 @@ public class MapTests
         Assert.Equal((EdgeStatus.Pinned, Rung.Pinned), (pinned.Status, pinned.Rung));
         Assert.Equal((EdgeStatus.PinnedNoEvidence, Rung.Pinned, image), (gone.Status, gone.Rung, gone.Key));
         Assert.Empty(gone.Provided);
-        Assert.Contains("image/postgres", (await rebuilt.UnmatchedAsync(Id("infra"), Bound)).Select(h => h.Surface.Key));
+        Assert.Contains("image/shop-api", (await rebuilt.UnmatchedAsync(Id("infra"), Bound)).Select(h => h.Surface.Key));
     }
 
     [Fact]
@@ -194,6 +339,7 @@ public class MapTests
         using var _ = space;
         space.Add("fresh", ("package.json", "{\"name\":\"fresh\"}"));
         space.Commit("api", "rename", ("package.json", "{\n  \"name\": \"@shop/sdk\"\n}\n"));
+        await map.CheckAsync(Id("api"), Bound);
 
         var web = await map.ReportAsync(Id("web"), Bound);
         var fresh = await map.ReportAsync(Id("fresh"), Bound);

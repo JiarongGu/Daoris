@@ -709,6 +709,14 @@ public class ViewsTests
         Assert.All(new[] { "app uses lib: package npm/shared-lib (resolved)", "consumed at package.json:3", "provided at package.json:2", "unmatched: package npm/left-pad (package.json:3)", "npm 1; not understood: .txt 1" }, said => Assert.Contains(said, told));
         Assert.Contains("lib is used by app: package npm/shared-lib (resolved)", await AssistantCall(page, "read_dependencies", new { repository = "lib" }));
         Assert.Contains("not read: no repository named nowhere", await AssistantCall(page, "read_dependencies", new { repository = "nowhere" }));
+
+        var trunk = home.NewRepo("trunk");   // no `main`: the map says it could not read it, and goes on
+        trunk.Git("branch", "-m", "main", "trunk");
+        await page.Runtime.PressAsync(["repo", "add", "trunk", trunk.Folder], page.Runtime.Seat.Root, Bounded.Token);
+        var refreshed = await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.Seat.Root, Bounded.Token);
+        Assert.Contains("not read: trunk: ", refreshed);
+        Assert.DoesNotContain(home.Folder, refreshed);
+        Assert.Contains("app uses lib", await AssistantCall(page, "read_dependencies", new { repository = "app" }));
     }
 
     [Fact]
