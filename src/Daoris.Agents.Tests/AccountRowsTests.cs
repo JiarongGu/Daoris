@@ -151,11 +151,11 @@ public class AccountRowsTests : IDisposable
         await using var mirror = new Mirror(rows);
         var answer = await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
         Assert.Equal((1, "read", "agents.account.act.read-usage"), (agents.ReadCount, answer.Row!.Evidence.How, answer.Row.Acts.Single(a => a.Verb == "read-usage").Label.Key));
-        // Under the card: the plan the probe named, then each window with its share and reset.
-        var shown = await mirror.Until(m => m.TryGetValue(id.Value, out var a) && a.Children.Count == 3 && a.Children.All(m.ContainsKey));
+        // Under the card: the plan the probe named, the one age of the reading, then each window with its share and reset.
+        var shown = await mirror.Until(m => m.TryGetValue(id.Value, out var a) && a.Children.Count == 4 && a.Children.All(m.ContainsKey));
         var under = shown[id.Value].Children.Select(c => shown[c]).ToList();
         Assert.Equal((AccountWords.Plan, "team"), (under[0].Title.Words!.Key, under[0].Title.Words!.Args!["plan"]));
-        Assert.Equal([(AccountWords.WindowFive, 95, clock.Now + Min(30)), (AccountWords.WindowWeek, 40, clock.Now + Min(600))], under.Skip(1).Select(w => (w.Title.Words!.Key, w.Figures!["share"], w.Deadline!.Value)));
+        Assert.Equal([(AccountWords.WindowFive, 95, clock.Now + Min(30)), (AccountWords.WindowWeek, 40, clock.Now + Min(600))], under.Skip(2).Select(w => (w.Title.Words!.Key, w.Figures!["share"], w.Deadline!.Value)));
 
         agents.Reads = null;
         var none = await rows.PressAsync(Press(answer.Row, "read-usage"), Guard());
@@ -220,7 +220,7 @@ public class AccountRowsTests : IDisposable
         File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-codex")), "auth.json"), """{"tokens":{"id_token":"sk-secret-raw-words"}}""");   // a credential: never read
 
         var shown = await Whole(rows, 3);
-        Assert.All(new[] { bare, broken, codex }, id => Assert.Equal((RowState.Idle, 0), (shown[id.Value].State, shown[id.Value].Children.Count(c => !c.EndsWith("/next", StringComparison.Ordinal)))));   // two accounts of a kind: one is the Next
+        Assert.All(new[] { bare, broken, codex }, id => Assert.Equal((RowState.Idle, 0), (shown[id.Value].State, shown[id.Value].Children.Count)));
     }
 
     [Fact]
@@ -740,7 +740,7 @@ public class AccountRowsTests : IDisposable
         await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
         var shown = await Whole(rows, 1);
         var glance = shown.Values.Where(r => r.Class is "glance" or "glance-late").Select(r => r.Id.Replace(id.Value + "/", "")).Order().ToList();
-        Assert.Equal(["plan", "window/five_hour", "window/seven_day"], glance);   // the fullest is the opus family's, yet the two windows a reader knows stand on the line
+        Assert.Equal(["age", "plan", "window/five_hour", "window/seven_day"], glance);   // the fullest is the opus family's, yet the two windows a reader knows stand on the line
         Assert.Equal(("glance", "glance-late"), (shown[id.Value + "/window/five_hour"].Class, shown[id.Value + "/window/seven_day"].Class));   // each kind has its own slot on the line: the five-hour first, the weekly second
         Assert.Null(shown[id.Value + "/identity"].Class);
         Assert.Null(shown[id.Value + "/name"].Class);
@@ -791,7 +791,7 @@ public class AccountRowsTests : IDisposable
         clock.Now += Min(120);
         var shown = await Whole(rows, 1);
         var week = shown[$"{id.Value}/window/seven_day"];
-        Assert.Equal((0L, "agents.window.reset", clock.Now - Min(60)), (week.Figures!["share"], week.Detail!.Words!.Key, week.Detail.Words.Times!["at"]));
+        Assert.Equal((0L, "agents.window.free", "agents.window.reset"), (week.Figures!["share"], week.Detail!.Words!.Key, week.WaitsOn!.Words!.Key));
         Assert.Equal((RowState.Idle, 0L), (shown[id.Value].State, shown[id.Value].Figures!["used"]));
     }
 
@@ -805,8 +805,36 @@ public class AccountRowsTests : IDisposable
         var id = Ready("a");
         Use(id, "five_hour", 0.3, Min(10000));
         clock.Now += Min(minutes);
-        var age = (await Whole(rows, 1))[$"{id.Value}/window/five_hour"].Detail!.Words!.Parts!["age"];
+        var age = (await Whole(rows, 1))[$"{id.Value}/age"].Title.Words!;
         Assert.Equal(($"agents.window.age.{unit}", n), (age.Key, age.Args?.GetValueOrDefault("n")));
+    }
+
+    [Fact]
+    public async Task A_window_says_its_share_and_when_it_resets_and_its_age_is_said_once_for_the_account_and_never_on_a_window()
+    {
+        var id = Ready("a");
+        (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.3, clock.Now + Min(234)), new WindowUse("seven_day", 0.5, null)], "max");
+        await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
+        var shown = await Whole(rows, 1);
+        var five = shown[$"{id.Value}/window/five_hour"];
+        Assert.Equal((AccountWords.WindowUsed, "30", null), (five.Detail!.Words!.Key, five.Detail.Words.Args!["share"], five.Detail.Words.Parts));   // no age on the window
+        Assert.Equal(("agents.window.resets", "agents.reset.in.hours-minutes"), (five.WaitsOn!.Words!.Key, five.WaitsOn.Words.Parts!["in"].Key));
+        Assert.Equal("agents.window.reset-unknown", shown[$"{id.Value}/window/seven_day"].WaitsOn!.Words!.Key);
+        Assert.Single(shown.Values, r => r.Kind == "age");
+        Assert.Equal(("agents.window.age.now", "glance"), (shown[$"{id.Value}/age"].Title.Words!.Key, shown[$"{id.Value}/age"].Class!));
+    }
+
+    [Fact]
+    public async Task The_account_a_limit_moves_to_carries_the_Next_mark_on_its_own_row_and_no_other_does()
+    {
+        var full = Ready("full");
+        var roomy = Ready("roomy");
+        Use(full, "five_hour", 0.9, Min(60));
+        Use(roomy, "five_hour", 0.1, Min(60));
+        var shown = await Whole(rows, 2);
+        Assert.Equal((1L, null), (shown[roomy.Value].Figures!["next"], shown[full.Value].Figures!.GetValueOrDefault("next", -1) == 1 ? 1L : (long?)null));
+        Assert.DoesNotContain(shown.Keys, k => k.EndsWith("/next", StringComparison.Ordinal));
+        Assert.Equal(AccountWords.Next, "agents.account.next");
     }
 
     [Fact]
