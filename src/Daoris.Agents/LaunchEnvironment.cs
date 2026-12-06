@@ -26,6 +26,7 @@ internal static class LaunchEnvironment
     public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input)
     {
         Directory.CreateDirectory(input.Home);
+        adapter.Prepared(input);
 
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in input.Inherited)

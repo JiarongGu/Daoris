@@ -7,6 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A Codex account signed in through Daoris trusts the folders Daoris starts it in: its home's `config.toml` marks each as a trusted project, so Codex no longer runs read-only there and rejects its own commands.
 - Account usage supports arbitrary window lengths, grouped quotas, currency or credit balances, and prepaid balances. Reads name their source and give a translated failure reason. Window shares still determine headroom.
 - Repository pages opened from Settings, Repositories have a *Dependencies* section with uses, users, unmatched and ambiguous consumes, coverage, and evidence that opens in place. The owner can refresh the map or add, suppress, pin and restore an edge with a reason. Committed `map.kinds` extend the workspace's surface kinds.
 - The checks run once per slice and one at a time: a green `rebuild-checks` leaves a receipt for the tree it judged (kept in the repository's common git directory), `land` reuses it on a fast-forward of main with the same tool and runs the checks otherwise (`--recheck` forces them), and a second full run waits for the first (bounded, `DAORIS_CHECKS_WAIT_MS`; a dead holder's lock is taken over).

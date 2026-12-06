@@ -78,6 +78,8 @@ internal abstract class AgentAdapter
     public abstract IReadOnlyList<string> Arguments { get; }
     /// <summary>Variables this agent needs beyond the account's home.</summary>
     public abstract IReadOnlyDictionary<string, string> Needs(LaunchInput input);
+    /// <summary>What the agent needs written into its home before it starts in the launch's folder (Codex's trust of the folder); nothing for an agent with none.</summary>
+    public virtual void Prepared(LaunchInput input) { }
 
     /// <summary>Reads the words of an error reply or a process exit: every table applies, and unread words are Fatal.</summary>
     public abstract Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone);
@@ -230,6 +232,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     ], UsageSource.AppServer, UsageReads.Codex) { Who = UsageReads.CodexWho };
     public override IReadOnlyList<string> Arguments => [];
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
+    public override void Prepared(LaunchInput input) => CodexTrust.Mark(input.Home, input.WorkingDirectory);   // the account's home trusts the folder, or Codex runs read-only there
 
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
     {
