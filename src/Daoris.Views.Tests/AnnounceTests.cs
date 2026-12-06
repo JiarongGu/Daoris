@@ -305,6 +305,20 @@ public class AnnounceTests
     }
 
     [Fact]
+    public void The_service_says_which_place_is_looked_at_and_none_while_the_window_is_behind()
+    {
+        var (service, _, _) = Started(front: true);
+        using var _ = service;
+        var said = new List<string?>();
+        service.Looking += place => said.Add(place);
+        service.Viewing("settings/accounts");
+        service.Front(false);
+        service.Front(true);
+        service.Viewing("home");
+        Assert.Equal(["settings/accounts", null, "settings/accounts", "home"], said);
+    }
+
+    [Fact]
     public async Task A_close_pressed_on_a_toast_that_changed_since_it_was_drawn_is_refused_and_the_wait_that_arrived_still_stands()
     {
         var (service, unit, _) = Started(front: true);

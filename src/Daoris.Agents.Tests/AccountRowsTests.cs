@@ -144,7 +144,7 @@ public class AccountRowsTests : IDisposable
         var none = await rows.PressAsync(Press(answer.Row, "read-usage"), Guard());
         Assert.Equal(AccountWords.RefusedUnread, none.Refusal!.Key);
 
-        // A limit is a window worded as one; a window past its reset is no row, so after a limit's reset the ring (the fullest window) no longer reads 100%.
+        // A limit is a window worded as one; after its reset the limit is no row, and a read window past its reset stands as free, so the ring (the fullest window) no longer reads 100%.
         foreach (var family in new[] { null, "opus" }) accounts.Record(id, new Limited(clock.Now, family, clock.Now + Min(10), "x"));
         var limited = await mirror.Until(m => m.ContainsKey($"{id.Value}/window/limit") && m.ContainsKey($"{id.Value}/window/family:opus"));
         Assert.Equal((AccountWords.WindowLimit, AccountWords.WindowFamily, "opus"), (limited[$"{id.Value}/window/limit"].Title.Words!.Key, limited[$"{id.Value}/window/family:opus"].Title.Words!.Key, limited[$"{id.Value}/window/family:opus"].Title.Words!.Args!["family"]));
@@ -152,7 +152,7 @@ public class AccountRowsTests : IDisposable
         clock.Now += Min(31);   // the limits and the five-hour window have reset
         rows.Refresh();
         var lapsed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/window/limit") && m.Values.Where(r => r.Kind == "window").All(r => m[id.Value].Children.Contains(r.Id)));   // each removal of the refresh heard
-        Assert.Equal(40, Assert.Single(lapsed.Values, r => r.Kind == "window").Figures!["share"]);
+        Assert.Equal([0L, 40L], lapsed.Values.Where(r => r.Kind == "window").Select(r => r.Figures!["share"]).Order());
     }
 
     // What Claude's own sign-in writes beside its credential (never into it): who signed in, with the file's other keys, a key among them, which nothing reads.
@@ -748,6 +748,133 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(["glance", "glance-late"], new[] { "seven_day", "seven_day_opus" }.Select(w => third[two.Value + "/window/" + w].Class).Order());
     }
 
+    // Reading when the owner looks, the age of a reading, a window past its reset, and the order of the cards.
+
+    static async Task Until(Func<bool> done)
+    {
+        while (!done()) await Task.Delay(10, Guard());
+    }
+
+    [Fact]
+    public async Task A_window_past_its_reset_is_shown_free_since_the_reset_and_the_account_is_judged_with_room()
+    {
+        var id = Ready("a");
+        Use(id, "seven_day", 1, Min(60));
+        clock.Now += Min(120);
+        var shown = await Whole(rows, 1);
+        var week = shown[$"{id.Value}/window/seven_day"];
+        Assert.Equal((0L, "agents.window.reset", clock.Now - Min(60)), (week.Figures!["share"], week.Detail!.Words!.Key, week.Detail.Words.Times!["at"]));
+        Assert.Equal((RowState.Idle, 0L), (shown[id.Value].State, shown[id.Value].Figures!["used"]));
+    }
+
+    [Theory]
+    [InlineData(0, "now", null)]
+    [InlineData(5, "minutes", "5")]
+    [InlineData(90, "hours", "1")]
+    [InlineData(2880, "days", "2")]
+    public async Task A_reading_says_how_long_ago_it_was_read_in_the_catalogue_s_words(int minutes, string unit, string? n)
+    {
+        var id = Ready("a");
+        Use(id, "five_hour", 0.3, Min(10000));
+        clock.Now += Min(minutes);
+        var age = (await Whole(rows, 1))[$"{id.Value}/window/five_hour"].Detail!.Words!.Parts!["age"];
+        Assert.Equal(($"agents.window.age.{unit}", n), (age.Key, age.Args?.GetValueOrDefault("n")));
+    }
+
+    [Fact]
+    public async Task Opening_the_page_reads_the_signed_in_accounts_whose_reading_is_stale_and_skips_the_fresh_ones_and_those_off_or_signed_out()
+    {
+        var stale = Ready("stale");
+        Use(stale, "five_hour", 0.1, Min(300));
+        accounts.Switch(Ready("off"), false);
+        accounts.Add(AgentId.ClaudeCode, dir.Sub("out"));
+        var never = Ready("never");
+        clock.Now += Min(20);
+        Use(Ready("fresh"), "five_hour", 0.1, Min(300));
+        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+
+        await rows.Look(true);
+
+        Assert.Equal(new[] { stale.Value, never.Value }.Order(), agents.Asked.Order());
+    }
+
+    [Fact]
+    public async Task While_the_page_stays_open_a_beat_reads_the_stale_again_on_the_cadence_and_never_once_it_is_closed()
+    {
+        Ready("a");
+        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+        var ticks = Channel.CreateUnbounded<bool>();
+        var timed = new AccountRows(accounts, agents, clock) { Ticks = ct => ticks.Reader.ReadAllAsync(ct) };
+        await using var mirror = new Mirror(timed);
+        await timed.Look(true);
+        Assert.Equal(1, agents.ReadCount);
+
+        clock.Now += Min(8);   // read less than the bound ago: a beat reads nothing
+        ticks.Writer.TryWrite(true);
+        await Task.Delay(100);
+        Assert.Equal(1, agents.ReadCount);
+
+        clock.Now += Min(10);
+        ticks.Writer.TryWrite(true);
+        await Until(() => agents.ReadCount == 2);
+
+        await timed.Look(false);
+        clock.Now += Min(60);
+        ticks.Writer.TryWrite(true);
+        await Task.Delay(100);
+        Assert.Equal(2, agents.ReadCount);
+    }
+
+    [Fact]
+    public async Task Read_all_reads_every_account_that_can_be_read_fresh_or_not_and_is_offered_beside_read_usage()
+    {
+        var (a, b) = (Ready("a"), Ready("b"));
+        Use(a, "five_hour", 0.1, Min(300));
+        Use(b, "five_hour", 0.1, Min(300));
+        accounts.Switch(Ready("off"), false);
+        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+        var row = await RowOf(a);
+        Assert.Equal(["read-usage", "read-all"], row.Acts.Select(x => x.Verb).Where(v => v.StartsWith("read", StringComparison.Ordinal)));
+
+        await rows.PressAsync(Press(row, "read-all"), Guard());
+
+        Assert.Equal(new[] { a.Value, b.Value }.Order(), agents.Asked.Order());
+    }
+
+    [Fact]
+    public async Task A_read_in_flight_shows_as_reading_and_a_failed_read_keeps_the_last_reading_marked_stale_with_its_reason()
+    {
+        var id = Ready("a");
+        Use(id, "five_hour", 0.4, Min(300));
+        clock.Now += Min(30);
+        var release = new TaskCompletionSource();
+        agents.Hold = () => release.Task;   // and the read finds nothing
+        await using var mirror = new Mirror(rows);
+        var opening = rows.Look(true);
+        var reading = await mirror.Until(m => m.ContainsKey($"{id.Value}/reading"));
+        Assert.Equal("agents.account.reading", reading[$"{id.Value}/reading"].Title.Words!.Key);
+
+        release.SetResult();
+        await opening;
+        var failed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/reading") && m.ContainsKey($"{id.Value}/read-failed"));
+        Assert.Equal(("agents.account.read-failed", AccountWords.RefusedUnread), (failed[$"{id.Value}/read-failed"].Title.Words!.Key, failed[$"{id.Value}/read-failed"].Detail!.Words!.Key));
+        Assert.Equal(40L, failed[$"{id.Value}/window/five_hour"].Figures!["share"]);
+    }
+
+    [Fact]
+    public async Task The_cards_state_how_used_each_is_and_the_account_a_limit_would_move_to_is_tagged_next_by_the_one_choice()
+    {
+        var (full, roomy, mid) = (Ready("full"), Ready("roomy"), Ready("mid"));
+        Use(full, "five_hour", 0.8, Min(300));
+        Use(roomy, "five_hour", 0.1, Min(300));
+        Use(mid, "five_hour", 0.5, Min(300));
+        Ready("alone", AgentId.CodexAcp);
+        var shown = await Whole(rows, 4);
+        Assert.Equal([80L, 10L, 50L], new[] { full, roomy, mid }.Select(x => shown[x.Value].Figures!["used"]));
+        Assert.Equal(roomy, accounts.Choose(AgentId.ClaudeCode, null));
+        Assert.Equal([$"{roomy.Value}/next"], shown.Keys.Where(k => k.EndsWith("/next", StringComparison.Ordinal)));   // the one of its kind that is alone has nowhere to move
+    }
+
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
     {
         public Ticket Admit(StartRequest request, Seating seat) => throw new NotSupportedException();
@@ -755,6 +882,8 @@ public class AccountRowsTests : IDisposable
         public IReadOnlyList<WindowUse>? Reads;
         public string? Plan;
         public Action? Before;
+        public List<string> Asked = [];
+        public Func<Task>? Hold;
 
         public IReadOnlyList<AgentInfo> Known => [new AgentInfo(AgentId.ClaudeCode, [], Package: "@example/adapter")];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => throw new NotSupportedException();
@@ -768,11 +897,18 @@ public class AccountRowsTests : IDisposable
         public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct)
         {
             ReadCount++;
+            Asked.Add(account.Value);
             Before?.Invoke();
-            if (Reads is null) return Task.FromResult<Used?>(null);
+            return Read(account);
+        }
+
+        async Task<Used?> Read(AccountId account)
+        {
+            if (Hold is { } hold) await hold();
+            if (Reads is null) return null;
             var used = new Used(clock.Now, Reads, Plan);
             accounts.Record(account, used);   // throws for an account that has vanished
-            return Task.FromResult<Used?>(used);
+            return used;
         }
     }
 }

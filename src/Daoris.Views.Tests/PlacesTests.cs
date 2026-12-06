@@ -84,6 +84,17 @@ public class PlacesTests
     }
 
     [Fact]
+    public void Within_a_rank_the_cards_stand_by_how_little_each_is_used_then_newest_first()
+    {
+        static Row Card(string id, long used, long at) => Of(id, "account", RowState.Idle, 0, Shape.Account) with { Figures = new Dictionary<string, long> { ["rank"] = 0, ["used"] = used, ["at"] = at } };
+        var rows = new[] { Card("full", 90, 99), Card("roomy-old", 10, 1), Card("roomy-new", 10, 5), Card("half", 50, 50) };
+
+        var accounts = Region(Places.Of("settings/accounts", rows, Noon, Places.Tail), "region/main").Sections.Single(s => s.Id == "section/settings-accounts");
+
+        Assert.Equal(["roomy-new", "roomy-old", "half", "full"], accounts.Members);
+    }
+
+    [Fact]
     public void A_sections_composer_stands_in_a_lead_slot_of_its_own_and_not_among_its_members()
     {
         var repositories = Places.Of("settings/repositories", Studio, Noon, Places.Tail);
