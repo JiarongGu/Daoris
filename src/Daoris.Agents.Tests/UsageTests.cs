@@ -144,7 +144,9 @@ public class UsageAndSignInTests : IDisposable
         var died = h.Fleet.WhyNoUsage(account)!;
         Assert.Equal(("agents.read.exited", "3"), (died.Key, died.Args!["code"]));
         Assert.Contains("boom", died.Args["last"]);
-        Assert.DoesNotContain("secret-place", died.Args["last"]);
+        Assert.DoesNotContain("secret", died.Args["last"]);   // the path has a space in it: none of its name is left
+        Assert.DoesNotContain("sk-ant", died.Args["last"]);
+        Assert.DoesNotContain("pw@", died.Args["last"]);
 
         using var slow = new Harness(readTimeout: TimeSpan.Zero);
         var late = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
@@ -154,13 +156,75 @@ public class UsageAndSignInTests : IDisposable
 
     [Theory]
     [InlineData("\"refreshToken\":\"\"", "")]
-    [InlineData("\"refreshToken\":\"r\"", ",\"refreshTokenExpiresAt\":946684800000")]
+    [InlineData("\"refreshToken\":\"r\"", ",\"refreshTokenExpiresAt\":1500000000000")]
     public async Task A_login_that_cannot_be_renewed_is_signed_out_with_words_and_never_read_again(string refresh, string more)
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         File.WriteAllText(Path.Combine(h.Home("a"), ".credentials.json"), "{\"claudeAiOauth\":{\"accessToken\":\"a\"," + refresh + ",\"expiresAt\":946684800000" + more + "}}");
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
         Assert.Equal(("agents.read.dead-login", AccountState.SignedOut, 0), (h.Fleet.WhyNoUsage(account)!.Key, h.Accounts.List().Single().State, Reads(h.Home("a"))));
+    }
+
+    [Fact]
+    public async Task A_renewal_that_empties_the_stored_sign_in_has_it_put_back_and_is_no_sign_out()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        Credentials(h.Home("a"), 946684800000);
+        File.WriteAllText(Path.Combine(h.Home("a"), "usage-empties"), "");
+        var before = File.ReadAllBytes(Path.Combine(h.Home("a"), ".credentials.json"));
+        await h.Fleet.ReadUsageAsync(account, CancellationToken.None);
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(h.Home("a"), ".credentials.json")));
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
+    }
+
+    [Fact]
+    public async Task The_machine_account_is_never_renewed_by_a_read_the_press_included_and_says_it_updates_when_Claude_next_runs_and_is_read_while_fresh()
+    {
+        using var m = new Harness(adapters: root => [.. TestAgents.All, new StubAdapter(new AgentId("stub-machine"), machine: Path.Combine(root, "machine-home"))]);
+        var account = m.Accounts.Add(new AgentId("stub-machine"), m.Home("machine-home"));
+        m.Accounts.Record(account, new SignedIn(m.Clock.Now));
+        Credentials(m.Home("machine-home"), 946684800000);
+        foreach (var read in new[] { m.Fleet.ReadUsageAsync(account, CancellationToken.None), m.Fleet.ReadNowAsync(account, CancellationToken.None) })
+        {
+            Assert.Null(await read);
+            Assert.Equal("agents.read.machine-expiring", m.Fleet.WhyNoUsage(account)!.Key);
+        }
+        Assert.False(File.Exists(Path.Combine(m.Home("machine-home"), "usage-reads")));
+        Credentials(m.Home("machine-home"), 4102444800000);
+        Assert.NotNull(await m.Fleet.ReadNowAsync(account, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_read_returns_its_own_reason_with_it()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        Empty(h.Home("a"));
+        var failed = await h.Fleet.ReadAsync(account, owner: false, CancellationToken.None);
+        Assert.Equal((null, "agents.read.empty"), (failed.Used, failed.Why!.Key));
+        File.Delete(Path.Combine(h.Home("a"), "usage.json"));
+        var ok = await h.Fleet.ReadAsync(account, owner: true, CancellationToken.None);
+        Assert.Equal((true, null), (ok.Used is not null, ok.Why));
+    }
+
+    [Fact]
+    public async Task The_owner_s_press_that_gets_nothing_leaves_the_automatic_backoff_as_it_was()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        Empty(h.Home("a"));
+        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        Assert.Null(await h.Fleet.ReadNowAsync(account, CancellationToken.None));
+        Assert.Null(await h.Fleet.ReadNowAsync(account, CancellationToken.None));
+        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        Assert.Equal("1", h.Fleet.WhyNoUsage(account)!.Args!["n"]);   // still the one failure of the automatic read
+    }
+
+    [Fact]
+    public async Task A_refresh_token_expiry_a_seconds_value_never_makes_a_live_login_dead()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Path.Combine(h.Home("a"), ".credentials.json"), "{\"claudeAiOauth\":{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"expiresAt\":946684800000,\"refreshTokenExpiresAt\":4102444800}}");
+        Assert.NotNull(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
     }
 
     [Fact]
@@ -173,7 +237,9 @@ public class UsageAndSignInTests : IDisposable
         await logged.Fleet.ReadUsageAsync(account, CancellationToken.None);
         var line = Assert.Single(log);
         Assert.Contains("agents.read.exited", line);
-        Assert.DoesNotContain("secret-place", line);
+        Assert.DoesNotContain("secret", line);
+        Assert.DoesNotContain("sk-ant", line);
+        Assert.DoesNotContain("pw@", line);
         Assert.DoesNotContain(logged.Dir.Path, line);
     }
 

@@ -32,7 +32,7 @@ switch (args.FirstOrDefault() ?? "acp")
         if (File.Exists(Path.Combine(home, "usage-empties"))) Credentials.Write(home, "", "", 0);
         if (File.Exists(Path.Combine(home, "usage-fails")))   // dies with its reason on the error stream, a machine path in it
         {
-            Console.Error.WriteLine("boom: cannot open " + Path.Combine(home, "secret-place", "x.json"));
+            Console.Error.WriteLine("boom sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUV0123456789 https://user:pw@example.invalid/x cannot open " + Path.Combine(home, "secret place", "x.json"));
             return 3;
         }
         var file = Path.Combine(home, "usage.json");

@@ -28,9 +28,9 @@ sealed class Harness : IDisposable
 
     public static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
 
-    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null)
+    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null, Func<string, IReadOnlyList<AgentAdapter>>? adapters = null)
     {
-        Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, TestAgents.All);
+        Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, adapters?.Invoke(Dir.Path) ?? TestAgents.All);
         Scheduler = new Scheduler(machine ?? new TestMachine(), Clock, new FileStore(Dir.Sub("costs")));
         var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions

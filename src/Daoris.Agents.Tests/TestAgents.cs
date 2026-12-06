@@ -30,8 +30,9 @@ static class TestAgents
     }
 }
 
-sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false) : AgentAdapter
+sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false, string? machine = null) : AgentAdapter
 {
+    public override string? MachineHome => machine;
     readonly ClaudeAdapter words = new(Path.GetTempPath());   // only its failure words are read
 
     public override AgentId Id { get; } = id;

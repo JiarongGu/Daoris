@@ -852,6 +852,44 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task Looks_within_the_interval_start_no_new_reads_one_sweep_is_in_flight_at_a_time_and_a_kind_with_no_probe_is_never_asked()
+    {
+        Ready("a");
+        Ready("keyed", AgentId.OpenAiCompatible);
+        var release = new TaskCompletionSource();
+        agents.Hold = () => release.Task;
+        var first = rows.Look(true);
+        await Until(() => agents.ReadCount == 1);
+        var again = rows.Look(true);   // a sweep is in flight
+        release.SetResult();
+        await Task.WhenAll(first, again);
+        await rows.Look(true);   // read a moment ago, and within the interval
+        await rows.Look(false);
+        await rows.Look(true);
+        Assert.Equal(1, agents.ReadCount);
+        Assert.DoesNotContain(agents.Asked, id => accounts.List().Single(a => a.Id.Value == id).Agent.Value == "openai-compatible");
+    }
+
+    [Fact]
+    public async Task The_reading_mark_stays_until_the_last_of_two_overlapping_reads_ends()
+    {
+        var id = Ready("a");
+        var held = new[] { new TaskCompletionSource(), new TaskCompletionSource() };
+        agents.Hold = () => held[agents.ReadCount - 1].Task;
+        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+        await using var mirror = new Mirror(rows);
+        var press = rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
+        var look = rows.Look(true);
+        await Until(() => agents.ReadCount == 2);
+        held[0].SetResult();
+        await press;
+        Assert.Contains($"{id.Value}/reading", (await mirror.Until(m => m.ContainsKey($"{id.Value}/reading"))).Keys);
+        held[1].SetResult();
+        await look;
+        await mirror.Until(m => !m.ContainsKey($"{id.Value}/reading"));
+    }
+
+    [Fact]
     public async Task Read_all_reads_every_account_that_can_be_read_fresh_or_not_and_is_offered_beside_read_usage()
     {
         var (a, b) = (Ready("a"), Ready("b"));
