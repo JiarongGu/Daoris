@@ -36,7 +36,7 @@ switch (args.FirstOrDefault() ?? "acp")
             return 3;
         }
         var file = Path.Combine(home, "usage.json");
-        Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}");
+        Console.WriteLine(File.Exists(file) ? Shared.Read(file).ReplaceLineEndings("") : "{\"windows\":[{\"lengthMinutes\":300,\"used\":0.25,\"resetsAt\":null}]}");
         return 0;
     case "app-server":
         var first = Console.In.ReadLine();   // the door declares experimentalApi, the usage read does not: only the door takes the script

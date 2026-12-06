@@ -1,62 +1,80 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using static Daoris.Agents.Json;
 
 namespace Daoris.Agents;
 
-/// <summary>What one line of a usage probe's output says. Each returns null for a line that is not the answer, an empty list for an
-/// answer with no window in it. One rule places every window read, a probe's and Claude's live ones (<see cref="Add"/>).</summary>
+/// <summary>What a usage probe's answer says. A line from outside the answer returns null. The probes and live updates share the rule for placing windows.</summary>
 internal static class UsageReads
 {
-    static readonly TimeSpan FiveHours = TimeSpan.FromHours(5), Week = TimeSpan.FromDays(7);
+    internal const string ClaudeModelGroup = "models";
+    static readonly (string Key, TimeSpan Length)[] ClaudePeriods = [("five_hour", WindowUse.FiveHours), ("seven_day", WindowUse.Week)];
     static readonly long MaxSeconds = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
     static int saidOutOfRange;
 
     /// <summary>Where a reset that is no time is said, once in this process.</summary>
     internal static Action<string> Log { get; set; } = message => System.Diagnostics.Trace.TraceWarning(message);
 
-    public static IReadOnlyList<WindowUse>? Claude(string line, DateTimeOffset now)
+    public static Used? Claude(string line, DateTimeOffset now)
     {
-        if (Parse(line) is not { } message || message["type"]?.GetValue<string>() != "control_response") return null;
+        if (Parse(line) is not { } message || Str(message["type"]) != "control_response") return null;
         // The windows are `response.response.rate_limits` (recorded 2026-12-01); the rest of the answer is behaviours and costs.
-        if (message["response"]?["response"]?["rate_limits"] is not JsonObject body) return [];
-        var windows = new List<WindowUse>();
-        foreach (var (name, value) in body)
-        {
-            if (value is not JsonObject window || Number(window["utilization"]) is not { } percent) continue;
-            var share = Math.Clamp(percent / 100, 0, 1);
-            if (name == "extra_usage") windows.Add(new WindowUse("extra", share, null));
-            else if (Length(name) is { } length) Add(windows, name, share, Time(window["resets_at"]), length, now);
-        }
-        return windows;
+        var answer = (message["response"] as JsonObject)?["response"] as JsonObject;
+        var body = answer?["rate_limits"] as JsonObject;
+        return new Used(now, body is null ? [] : ClaudeWindows(body, now, live: false), UsageSource.Cli,
+            Str(answer?["subscription_type"]), ClaudeBalance(body?["extra_usage"] as JsonObject));
     }
 
-    public static IReadOnlyList<WindowUse>? Codex(string line, DateTimeOffset now) =>
-        Parse(line) is { } message && Number(message["id"]) == 2 ? CodexWindows(message["result"]?["rateLimits"], now) : null;
+    public static Used? Codex(string line, DateTimeOffset now)
+    {
+        if (Parse(line) is not { } message || Number(message["id"]) != 2) return null;
+        var limits = (message["result"] as JsonObject)?["rateLimits"] as JsonObject;
+        return new Used(now, CodexWindows(limits, now), UsageSource.AppServer, Str(limits?["planType"]), CodexBalance(limits?["credits"] as JsonObject));
+    }
 
-    /// <summary>The windows a Codex rate-limit snapshot holds (the read's `rateLimits`, and the same shape in `account/rateLimits/updated` during a turn): primary and secondary, named by their length.</summary>
+    /// <summary>The windows a Codex rate-limit snapshot holds (the read's `rateLimits`, and the same shape in `account/rateLimits/updated` during a turn): primary and secondary.</summary>
     public static IReadOnlyList<WindowUse> CodexWindows(JsonNode? rateLimits, DateTimeOffset now)
     {
         var windows = new List<WindowUse>();
         foreach (var key in new[] { "primary", "secondary" })
         {
-            if (rateLimits?[key] is not JsonObject window || Number(window["usedPercent"]) is not { } percent
-                || Number(window["windowDurationMins"]) is not { } minutes || Seconds(window["resetsAt"]) is not { } resets) continue;
-            var name = minutes <= FiveHours.TotalMinutes ? "five_hour" : "seven_day";
-            Add(windows, name, Math.Clamp(percent / 100, 0, 1), resets.At, TimeSpan.FromMinutes(minutes), now);
+            if (rateLimits is not JsonObject limits || limits[key] is not JsonObject window || Number(window["usedPercent"]) is not { } percent
+                || Number(window["windowDurationMins"]) is not { } minutes || !double.IsFinite(minutes)
+                || minutes <= 0 || minutes >= TimeSpan.MaxValue.TotalMinutes || Seconds(window["resetsAt"]) is not { } resets) continue;
+            Add(windows, percent / 100, resets.At, TimeSpan.FromMinutes(minutes), now);
         }
         return windows;
     }
 
     /// <summary>The windows Claude's `usage_update` carries after a model call (`_meta["_claude/rateLimit"].unifiedWindows`: `utilization` a fraction,
     /// `resetsAt` unix seconds), by the same rule; null where it carries none (Codex never does).</summary>
-    public static IReadOnlyList<WindowUse>? Live(JsonNode? rateLimit, DateTimeOffset now)
+    public static IReadOnlyList<WindowUse>? Live(JsonNode? rateLimit, DateTimeOffset now) =>
+        (rateLimit as JsonObject)?["unifiedWindows"] is JsonObject body ? ClaudeWindows(body, now, live: true) : null;
+
+    static IReadOnlyList<WindowUse> ClaudeWindows(JsonObject body, DateTimeOffset now, bool live)
     {
-        if (rateLimit?["unifiedWindows"] is not JsonObject body) return null;
         var windows = new List<WindowUse>();
         foreach (var (name, value) in body)
-            if (Number(value?["utilization"]) is { } share && Length(name) is { } length && Seconds(value!["resetsAt"]) is { } resets)
-                Add(windows, name, Math.Clamp(share, 0, 1), resets.At, length, now);
+        {
+            if (value is not JsonObject window || Number(window["utilization"]) is not { } used) continue;
+            var share = live ? used : used / 100;
+            if (!live && name == "extra_usage")
+                windows.Add(new WindowUse(null, share, null, Extra: true));
+            else if (ClaudePeriod(name) is { } period && (live ? Seconds(window["resetsAt"]) : new Reset(Time(window["resets_at"]))) is { } reset)
+                Add(windows, share, reset.At, period.Length, now, period.Bucket);
+        }
         return windows;
+    }
+
+    static (TimeSpan Length, UsageBucket? Bucket)? ClaudePeriod(string name)
+    {
+        foreach (var (key, length) in ClaudePeriods)
+        {
+            if (name == key) return (length, null);
+            if (name.Length > key.Length + 1 && name.StartsWith(key + "_", StringComparison.Ordinal))
+                return (length, new UsageBucket(name[(key.Length + 1)..], ClaudeModelGroup));
+        }
+        return null;
     }
 
     readonly record struct Reset(DateTimeOffset? At);
@@ -71,25 +89,40 @@ internal static class UsageReads
         return null;
     }
 
-    /// <summary>The plan Claude's `get_usage` answer names (`response.response.subscription_type`), or null for any other line.</summary>
-    public static string? ClaudePlan(string line) =>
-        Parse(line) is { } message && Str(message["type"]) == "control_response" ? Str(message["response"]?["response"]?["subscription_type"]) : null;
-
-    /// <summary>The plan Codex's `account/rateLimits/read` answer names (`result.rateLimits.planType`), or null for any other line.</summary>
-    public static string? CodexPlan(string line) => Parse(line) is { } message && Number(message["id"]) == 2 ? Str(message["result"]?["rateLimits"]?["planType"]) : null;
-
     /// <summary>Who Codex's `account/read` answer (id 3) says is signed in (`result.account.email`; never its credential), none for a null account or an error, or null for any other line.</summary>
     public static Told? CodexWho(string line) =>
         Parse(line) is { } message && Number(message["id"]) == 3 ? new Told(AccountIdentity.Of(null, Str(message["result"]?["account"]?["email"]), null)) : null;
 
     /// <summary>The one rule for a window read: with no reset and nothing used it is unopened, so it resets a full length from now; with no reset
     /// and some use it cannot be placed and is left out, because unknown is not full (kept, it would count forever).</summary>
-    static void Add(List<WindowUse> windows, string name, double share, DateTimeOffset? resets, TimeSpan length, DateTimeOffset now)
+    static void Add(List<WindowUse> windows, double share, DateTimeOffset? resets, TimeSpan length, DateTimeOffset now, UsageBucket? bucket = null)
     {
         if (resets is null && share > 0) return;
-        windows.Add(new WindowUse(name, share, resets ?? now + length));
+        if (resets is null && length <= DateTimeOffset.MaxValue - now) resets = now.ToUniversalTime() + length;
+        windows.Add(new WindowUse(length, share, resets, Bucket: bucket));
     }
 
-    static TimeSpan? Length(string name) => name.StartsWith("five_hour", StringComparison.Ordinal) ? FiveHours
-        : name.StartsWith("seven_day", StringComparison.Ordinal) ? Week : null;
+    // Claude reports minor currency units. XXX denotes that no currency was given.
+    static CurrencyBalance? ClaudeBalance(JsonObject? extra)
+    {
+        if (extra is null || Str(extra["currency"]) is not { Length: 3 } currency || currency == "XXX" || !currency.All(char.IsAsciiLetterUpper)
+            || Number(extra["decimal_places"]) is not { } places || places is < 0 or > 28 || places != Math.Truncate(places)) return null;
+        decimal scale = 1;
+        for (var i = 0; i < places; i++) scale *= 10;
+        var spent = Amount(extra["used_credits"]) / scale;
+        var limit = Amount(extra["monthly_limit"]) / scale;
+        return spent is null && limit is null ? null : new(currency, null, spent, limit);
+    }
+
+    static CreditBalance? CodexBalance(JsonObject? credits)
+    {
+        if (credits is null) return null;
+        var unlimited = credits["unlimited"] is JsonValue flag && flag.TryGetValue<bool>(out var value) && value;
+        var balance = Amount(credits["balance"]);
+        return balance is null && !unlimited ? null : new(balance, unlimited);
+    }
+
+    static decimal? Amount(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<decimal>(out var amount) ? amount
+            : decimal.TryParse(Str(node), NumberStyles.Float, CultureInfo.InvariantCulture, out amount) ? amount : null;
 }

@@ -227,10 +227,10 @@ public class RecordedShapeTests : IDisposable
             Assert.All(read.OfType<ToolCalled>().GroupBy(c => c.Id), call => Assert.NotEqual(CallState.Open, call.Last().State));
             // Live windows ride Claude's `usage_update` (a fraction, reset in unix seconds); Codex reports none in a session.
             var limit = updates.LastOrDefault(u => u["_meta"]?["_claude/rateLimit"] is not null)?["_meta"]!["_claude/rateLimit"]!["unifiedWindows"]!.AsObject();
-            var windows = limit?.Select(w => new WindowUse(w.Key, w.Value!["utilization"]!.GetValue<double>(), DateTimeOffset.FromUnixTimeSeconds(N(w.Value!, "resetsAt")))).ToList() ?? [];
+            var windows = limit?.Select(w => new WindowUse(w.Key == "five_hour" ? WindowUse.FiveHours : WindowUse.Week, w.Value!["utilization"]!.GetValue<double>(), DateTimeOffset.FromUnixTimeSeconds(N(w.Value!, "resetsAt")))).ToList() ?? [];
             Assert.Equal(windows, read.OfType<Used>().LastOrDefault()?.Windows ?? []);
         }
-        Assert.Equal(reads[^1].OfType<Used>().LastOrDefault()?.Windows.Select(w => w.UsedShare) ?? [], h.Accounts.List().Single().Windows.Select(w => w.UsedShare));
+        Assert.Equal(reads[^1].OfType<Used>().LastOrDefault()?.Windows.Select(w => w.UsedShare) ?? [], h.Accounts.List().Single().Windows.Select(w => w.Window.UsedShare));
         await run.SayAsync("again", CancellationToken.None);
         var refused = await facts.ThroughTurn();   // its tokens were spent too: said before the run ends
         Assert.Equal((reads[0].OfType<TurnTokens>().Single().Turn, EndKind.Fatal), (refused.OfType<TurnTokens>().Single().Turn, refused.OfType<Ended>().Single().Kind));
@@ -258,12 +258,12 @@ public class RecordedShapeTests : IDisposable
     {
         var r = Recording.Load(adapter);
         var now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-        var windows = adapter == "claude-acp" ? UsageReads.Claude(r.Text("usage.line"), now) : UsageReads.Codex(r.Text("usage.line"), now);
+        var read = adapter == "claude-acp" ? UsageReads.Claude(r.Text("usage.line"), now) : UsageReads.Codex(r.Text("usage.line"), now);
 
-        Assert.NotNull(windows);
-        Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["window"]!.GetValue<string>()), windows.Select(w => w.Window));
-        Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["share"]!.GetValue<double>()), windows.Select(w => w.UsedShare));
-        Assert.Equal(r.Text("usage.plan"), (adapter == "claude-acp" ? AgentAdapter.For(AgentId.ClaudeCode) : AgentAdapter.For(AgentId.CodexAcp))!.Usage!.Plan(r.Text("usage.line")));   // the plan label is the probe's, never the sign-in notice's
+        Assert.NotNull(read);
+        Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["lengthMinutes"]!.GetValue<double>()), read.Windows.Select(w => w.Length!.Value.TotalMinutes));
+        Assert.Equal(r.At("usage.expected").AsArray().Select(w => w!["share"]!.GetValue<double>()), read.Windows.Select(w => w.UsedShare));
+        Assert.Equal(r.Text("usage.plan"), read.Plan);   // the plan label is the probe's, never the sign-in notice's
     }
 
     [Theory]

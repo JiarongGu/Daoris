@@ -127,8 +127,8 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         var used = await fleet.ReadUsageAsync(account, CancellationToken.None);
 
         Assert.NotNull(used);
-        Assert.Contains(used.Windows, w => w.Window == "five_hour");
-        Assert.Contains(used.Windows, w => w.Window == "seven_day");
+        Assert.Contains(used.Windows, w => w.Length == WindowUse.FiveHours);
+        Assert.Contains(used.Windows, w => w.Length == WindowUse.Week);
     }
 
     /// <summary>Flip 6 (D404): ends a run as parking does (a finish at the settle), resumes its conversation on the same account and asks what it was told. A measurement:

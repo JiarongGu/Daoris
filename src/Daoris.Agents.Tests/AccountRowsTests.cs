@@ -39,8 +39,8 @@ public class AccountRowsTests : IDisposable
         return id;
     }
 
-    void Use(AccountId id, string window, double share, TimeSpan? resets) =>
-        accounts.Record(id, new Used(clock.Now, [new WindowUse(window, share, resets is { } r ? clock.Now + r : null)]));
+    void Use(AccountId id, TimeSpan? length, double share, TimeSpan? resets, bool extra = false) =>
+        accounts.Record(id, new Used(clock.Now, [new WindowUse(length, share, resets is { } r ? clock.Now + r : null, Extra: extra)], UsageSource.Cli));
 
     static CancellationToken Guard() => new CancellationTokenSource(Harness.Guard).Token;
 
@@ -83,10 +83,10 @@ public class AccountRowsTests : IDisposable
         var id = kind == "signed-out" ? accounts.Add(AgentId.ClaudeCode, dir.Sub("a")) : Ready("a");
         switch (kind)
         {
-            case "near": Use(id, "five_hour", 0.93, Min(60)); break;
+            case "near": Use(id, WindowUse.FiveHours, 0.93, Min(60)); break;
             case "limited": accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(90), SecretRaw)); break;
-            case "unclear": Use(id, "five_hour", 1, null); break;
-            case "extra": Use(id, "extra", 0.2, null); break;
+            case "unclear": Use(id, WindowUse.FiveHours, 1, null); break;
+            case "extra": Use(id, null, 0.2, null, extra: true); break;
             case "off": accounts.Switch(id, false); break;
         }
         var row = await RowOf(id);
@@ -103,7 +103,7 @@ public class AccountRowsTests : IDisposable
         Ready("none");
         clock.Now += Min(5);
         accounts.Record(Ready("said"), new Limited(clock.Now, null, clock.Now + Min(60), "x"));
-        Use(Ready("read"), "five_hour", 0.1, Min(60));
+        Use(Ready("read"), WindowUse.FiveHours, 0.1, Min(60));
         var all = (await Snapshot()).Where(r => r.Kind == AccountRows.RowKind).Select(r => (r.Evidence.How, r.Evidence.AsOf)).ToList();
         Assert.Equal([("guessed", clock.Now - Min(5)), ("said", clock.Now), ("read", clock.Now)], all);
     }
@@ -130,7 +130,7 @@ public class AccountRowsTests : IDisposable
     public async Task The_owner_s_presses_read_as_the_owner_and_a_refusal_carries_the_reason_the_agents_gave_and_the_failed_row_shows_it()
     {
         var (a, b) = (Ready("a"), Ready("b"));
-        agents.Why = new Words("agents.read.empty");
+        agents.Why = UsageFailure.Of(UsageFailureKind.UsageUnavailable);
         var row = await RowOf(a);
         var refused = await rows.PressAsync(Press(row, "read-usage"), Guard());
         Assert.Equal("agents.read.empty", refused.Refusal!.Key);
@@ -147,7 +147,7 @@ public class AccountRowsTests : IDisposable
     public async Task Read_usage_asks_the_agents_once_and_shows_what_was_read_and_a_read_that_found_nothing_is_refused_with_words()
     {
         var id = Ready("a");
-        (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.95, clock.Now + Min(30)), new WindowUse("seven_day", 0.4, clock.Now + Min(600))], "team");
+        (agents.Reads, agents.Plan) = ([new WindowUse(WindowUse.FiveHours, 0.95, clock.Now + Min(30)), new WindowUse(WindowUse.Week, 0.4, clock.Now + Min(600))], "team");
         await using var mirror = new Mirror(rows);
         var answer = await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
         Assert.Equal((1, "read", "agents.account.act.read-usage"), (agents.ReadCount, answer.Row!.Evidence.How, answer.Row.Acts.Single(a => a.Verb == "read-usage").Label.Key));
@@ -159,7 +159,7 @@ public class AccountRowsTests : IDisposable
 
         agents.Reads = null;
         var none = await rows.PressAsync(Press(answer.Row, "read-usage"), Guard());
-        Assert.Equal(AccountWords.RefusedUnread, none.Refusal!.Key);
+        Assert.Equal("agents.read.unknown", none.Refusal!.Key);
 
         // A limit is a window worded as one; after its reset the limit is no row, and a read window past its reset stands as free, so the ring (the fullest window) no longer reads 100%.
         foreach (var family in new[] { null, "opus" }) accounts.Record(id, new Limited(clock.Now, family, clock.Now + Min(10), "x"));
@@ -612,7 +612,7 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(AccountWords.RefusedRow, (await rows.PressAsync(Press(row, "switch-off"), Guard())).Refusal!.Key);
         Assert.Equal(AccountWords.RefusedRow, (await rows.PressAsync(new Press("acct-nobody", "switch-off", null), Guard())).Refusal!.Key);
 
-        agents.Reads = [new WindowUse("five_hour", 0.1, null)];
+        agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.1, null)];
         agents.Before = () => Keep(a => a["id"]!.GetValue<string>() != other.Value);   // it vanishes while its usage is being read
         var read = await rows.PressAsync(Press(await RowOf(other), "read-usage"), Guard());
         Assert.Equal(AccountWords.RefusedRow, read.Refusal!.Key);
@@ -693,7 +693,8 @@ public class AccountRowsTests : IDisposable
             Assert.All(texts.Values, text => Assert.False(string.IsNullOrWhiteSpace(text), key));
             Assert.True(texts["zh"].Any(c => c >= 0x4e00 && c <= 0x9fff) || texts["zh"] == texts["en"], key);   // a name stands in both languages
         }
-        var named = new[] { typeof(AccountWords), typeof(AssistantWords) }.SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+        var named = new[] { typeof(AccountWords), typeof(AssistantWords), typeof(UsageFailure) }
+            .SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
             .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order();
         Assert.Equal(named, catalogue.Keys.Order());
     }
@@ -736,7 +737,8 @@ public class AccountRowsTests : IDisposable
     {
         var id = Ready("own");
         File.WriteAllText(Path.Combine(Home(dir.Sub(SecretFolder + "-own")), ".claude.json"), Profile);
-        (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.2, clock.Now + Min(30)), new WindowUse("seven_day", 0.4, clock.Now + Min(600)), new WindowUse("family:opus", 0.9, clock.Now + Min(600))], "max");
+        (agents.Reads, agents.Plan) = ([new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(30)), new WindowUse(WindowUse.Week, 0.4, clock.Now + Min(600)),
+            new WindowUse(WindowUse.Week, 0.9, clock.Now + Min(600), Bucket: new("opus", "models"))], "max");
         await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
         var shown = await Whole(rows, 1);
         var glance = shown.Values.Where(r => r.Class is "glance" or "glance-late").Select(r => r.Id.Replace(id.Value + "/", "")).Order().ToList();
@@ -747,24 +749,28 @@ public class AccountRowsTests : IDisposable
 
         // An account with only a weekly window still puts it in the weekly slot, so it stands where the others' weekly one does.
         var weekly = Ready("weekly");
-        (agents.Reads, agents.Plan) = ([new WindowUse("seven_day", 0.3, clock.Now + Min(600))], null);
+        (agents.Reads, agents.Plan) = ([new WindowUse(WindowUse.Week, 0.3, clock.Now + Min(600))], null);
         await rows.PressAsync(Press(await RowOf(weekly), "read-usage"), Guard());
         Assert.Equal("glance-late", (await Whole(rows, 2))[weekly.Value + "/window/seven_day"].Class);
 
         // Where the account has neither, the two fullest.
         var other = Ready("other");
-        (agents.Reads, agents.Plan) = ([new WindowUse("family:a", 0.1, clock.Now + Min(30)), new WindowUse("family:b", 0.5, clock.Now + Min(30)), new WindowUse("extra", 0.8, clock.Now + Min(30))], null);
+        (agents.Reads, agents.Plan) = ([new WindowUse(null, 0.1, clock.Now + Min(30), Label: "a"), new WindowUse(null, 0.5, clock.Now + Min(30), Label: "b"),
+            new WindowUse(null, 0.8, clock.Now + Min(30), Extra: true)], null);
         await rows.PressAsync(Press(await RowOf(other), "read-usage"), Guard());
         var second = await Whole(rows, 3);
-        Assert.Equal(["age", "window/extra", "window/family:b"], second.Values.Where(r => r.Class is "glance" or "glance-late" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
-        Assert.Equal(("glance", "glance-late"), (second[other.Value + "/window/extra"].Class, second[other.Value + "/window/family:b"].Class));   // two of no known kind take the two slots, the fuller first
+        Assert.Equal(["age", "window/extra", "window/label/b"], second.Values.Where(r => r.Class is "glance" or "glance-late" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
+        Assert.Equal(("glance", "glance-late"), (second[other.Value + "/window/extra"].Class, second[other.Value + "/window/label/b"].Class));   // two of no known kind take the two slots, the fuller first
 
         // Two weekly windows and no five-hour one never share a slot.
         var two = Ready("two");
-        (agents.Reads, agents.Plan) = ([new WindowUse("seven_day", 0.3, clock.Now + Min(600)), new WindowUse("seven_day_opus", 0.6, clock.Now + Min(600))], null);
+        (agents.Reads, agents.Plan) = ([new WindowUse(WindowUse.Week, 0.3, clock.Now + Min(600)),
+            new WindowUse(WindowUse.Week, 0.6, clock.Now + Min(600), Bucket: new("opus", "models"))], null);
         await rows.PressAsync(Press(await RowOf(two), "read-usage"), Guard());
         var third = await Whole(rows, 4);
         Assert.Equal(["glance", "glance-late"], new[] { "seven_day", "seven_day_opus" }.Select(w => third[two.Value + "/window/" + w].Class).Order());
+        Assert.Equal(("agents.window.other", "seven_day_opus"), (third[two.Value + "/window/seven_day_opus"].Title.Words!.Key,
+            third[two.Value + "/window/seven_day_opus"].Title.Words!.Args!["name"]));
     }
 
     // Reading when the owner looks, the age of a reading, a window past its reset, and the order of the cards.
@@ -787,7 +793,7 @@ public class AccountRowsTests : IDisposable
     public async Task A_window_past_its_reset_is_shown_free_since_the_reset_and_the_account_is_judged_with_room()
     {
         var id = Ready("a");
-        Use(id, "seven_day", 1, Min(60));
+        Use(id, WindowUse.Week, 1, Min(60));
         clock.Now += Min(120);
         var shown = await Whole(rows, 1);
         var week = shown[$"{id.Value}/window/seven_day"];
@@ -803,7 +809,7 @@ public class AccountRowsTests : IDisposable
     public async Task A_reading_says_how_long_ago_it_was_read_in_the_catalogue_s_words(int minutes, string unit, string? n)
     {
         var id = Ready("a");
-        Use(id, "five_hour", 0.3, Min(10000));
+        Use(id, WindowUse.FiveHours, 0.3, Min(10000));
         clock.Now += Min(minutes);
         var age = (await Whole(rows, 1))[$"{id.Value}/age"].Title.Words!;
         Assert.Equal(($"agents.window.age.{unit}", n), (age.Key, age.Args?.GetValueOrDefault("n")));
@@ -813,7 +819,7 @@ public class AccountRowsTests : IDisposable
     public async Task A_window_says_its_share_and_when_it_resets_and_its_age_is_said_once_for_the_account_and_never_on_a_window()
     {
         var id = Ready("a");
-        (agents.Reads, agents.Plan) = ([new WindowUse("five_hour", 0.3, clock.Now + Min(234)), new WindowUse("seven_day", 0.5, null)], "max");
+        (agents.Reads, agents.Plan) = ([new WindowUse(WindowUse.FiveHours, 0.3, clock.Now + Min(234)), new WindowUse(WindowUse.Week, 0.5, null)], "max");
         await rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
         var shown = await Whole(rows, 1);
         var five = shown[$"{id.Value}/window/five_hour"];
@@ -833,30 +839,30 @@ public class AccountRowsTests : IDisposable
         var read = unit == "currency"
             ? UsageReads.Claude("""{"type":"control_response","response":{"response":{"rate_limits":{"extra_usage":{"currency":"USD","decimal_places":2,"monthly_limit":1000,"used_credits":1000}}}}}""", clock.Now)
             : UsageReads.Codex("""{"id":2,"result":{"rateLimits":{"credits":{"hasCredits":true,"unlimited":false,"balance":"0"}}}}""", clock.Now);
-        accounts.Record(id, new Used(clock.Now, read!));
+        Assert.True(read!.HasUsage);
+        accounts.Record(id, read);
 
         var balance = Assert.Single((await Whole(rows, 1)).Values, row => row.Kind == "balance");
         if (unit == "currency")
             Assert.Equal(("USD", "10", "10"), (balance.Detail!.Words!.Args!["currency"], balance.Detail.Words.Args["spent"], balance.Detail.Words.Args["limit"]));
         else
             Assert.Equal("0", balance.Detail!.Words!.Args!["balance"]);
-        Assert.Equal(AccountState.Ready, accounts.List().Single().State);
+        Assert.Equal((AccountState.Ready, clock.Now), (accounts.List().Single().State, accounts.Find(id.Value)!.ReadAt));
     }
 
     [Fact]
     public async Task A_prepaid_reading_shows_each_amount_and_counts_as_reading_usage_without_a_window()
     {
         var id = Ready("prepaid");
-        var file = store.Read<JsonObject>("accounts")!;
-        file["accounts"]![0]!["usage"] = JsonNode.Parse($$$"""
-            {"windows":[],"readAt":"{{{clock.Now:O}}}","source":"Endpoint","balances":{"at":"{{{clock.Now:O}}}","prepaid":[{"currencyCode":"USD","total":12,"granted":3,"toppedUp":9}]}}
-            """);
-        store.Write("accounts", file);
+        var reading = new Used(clock.Now, [], UsageSource.Endpoint, Prepaid: [new("USD", 12, 3, 9)]);
+        Assert.True(reading.HasUsage);
+        accounts.Record(id, reading);
 
         var balance = Assert.Single((await Whole(rows, 1)).Values, row => row.Kind == "prepaid");
         var amounts = balance.Detail!.Words!.Args!;
         Assert.Equal(("USD", "12", "3", "9"), (amounts["currency"], amounts["total"], amounts["granted"], amounts["toppedUp"]));
-        Assert.Equal(clock.Now, accounts.Find(id.Value)!.ReadAt);
+        var view = accounts.Find(id.Value)!;
+        Assert.Equal((clock.Now, UsageSource.Endpoint), (view.ReadAt, view.Balances!.Source));
     }
 
     [Fact]
@@ -866,7 +872,7 @@ public class AccountRowsTests : IDisposable
         var line = """
             {"id":2,"result":{"rateLimits":{"primary":{"usedPercent":95,"windowDurationMins":2400,"resetsAt":1796400000},"secondary":{"usedPercent":30,"windowDurationMins":43200,"resetsAt":1796400000}}}}
             """;
-        accounts.Record(id, new Used(clock.Now, UsageReads.Codex(line, clock.Now)!));
+        accounts.Record(id, UsageReads.Codex(line, clock.Now)!);
 
         var shown = await Whole(rows, 1);
         Assert.Equal(95L, shown[id.Value].Figures!["used"]);
@@ -887,13 +893,13 @@ public class AccountRowsTests : IDisposable
     public async Task Opening_the_page_reads_the_signed_in_accounts_whose_reading_is_stale_and_skips_the_fresh_ones_and_those_off_or_signed_out()
     {
         var stale = Ready("stale");
-        Use(stale, "five_hour", 0.1, Min(300));
+        Use(stale, WindowUse.FiveHours, 0.1, Min(300));
         accounts.Switch(Ready("off"), false);
         accounts.Add(AgentId.ClaudeCode, dir.Sub("out"));
         var never = Ready("never");
         clock.Now += Min(20);
-        Use(Ready("fresh"), "five_hour", 0.1, Min(300));
-        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+        Use(Ready("fresh"), WindowUse.FiveHours, 0.1, Min(300));
+        agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(300))];
 
         await rows.Look(true);
 
@@ -904,7 +910,7 @@ public class AccountRowsTests : IDisposable
     public async Task While_the_page_stays_open_a_beat_reads_the_stale_again_on_the_cadence_and_never_once_it_is_closed()
     {
         Ready("a");
-        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+        agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(300))];
         var ticks = Channel.CreateUnbounded<bool>();
         var timed = new AccountRows(accounts, agents, clock) { Ticks = ct => ticks.Reader.ReadAllAsync(ct) };
         await using var mirror = new Mirror(timed);
@@ -950,7 +956,7 @@ public class AccountRowsTests : IDisposable
         var id = Ready("a");
         var held = new[] { new TaskCompletionSource(), new TaskCompletionSource() };
         agents.Hold = () => held[agents.ReadCount - 1].Task;
-        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+        agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(300))];
         await using var mirror = new Mirror(rows);
         var press = rows.PressAsync(Press(await RowOf(id), "read-usage"), Guard());
         var look = rows.Look(true);
@@ -967,10 +973,10 @@ public class AccountRowsTests : IDisposable
     public async Task Read_all_reads_every_account_that_can_be_read_fresh_or_not_and_is_offered_beside_read_usage()
     {
         var (a, b) = (Ready("a"), Ready("b"));
-        Use(a, "five_hour", 0.1, Min(300));
-        Use(b, "five_hour", 0.1, Min(300));
+        Use(a, WindowUse.FiveHours, 0.1, Min(300));
+        Use(b, WindowUse.FiveHours, 0.1, Min(300));
         accounts.Switch(Ready("off"), false);
-        agents.Reads = [new WindowUse("five_hour", 0.2, clock.Now + Min(300))];
+        agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(300))];
         var row = await RowOf(a);
         Assert.Equal(["read-usage", "read-all"], row.Acts.Select(x => x.Verb).Where(v => v.StartsWith("read", StringComparison.Ordinal)));
 
@@ -983,7 +989,7 @@ public class AccountRowsTests : IDisposable
     public async Task A_read_in_flight_shows_as_reading_and_a_failed_read_keeps_the_last_reading_marked_stale_with_its_reason()
     {
         var id = Ready("a");
-        Use(id, "five_hour", 0.4, Min(300));
+        Use(id, WindowUse.FiveHours, 0.4, Min(300));
         clock.Now += Min(30);
         var release = new TaskCompletionSource();
         agents.Hold = () => release.Task;   // and the read finds nothing
@@ -995,7 +1001,7 @@ public class AccountRowsTests : IDisposable
         release.SetResult();
         await opening;
         var failed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/reading") && m.ContainsKey($"{id.Value}/read-failed"));
-        Assert.Equal(("agents.account.read-failed", AccountWords.RefusedUnread), (failed[$"{id.Value}/read-failed"].Title.Words!.Key, failed[$"{id.Value}/read-failed"].Detail!.Words!.Key));
+        Assert.Equal(("agents.account.read-failed", "agents.read.unknown"), (failed[$"{id.Value}/read-failed"].Title.Words!.Key, failed[$"{id.Value}/read-failed"].Detail!.Words!.Key));
         Assert.Equal(40L, failed[$"{id.Value}/window/five_hour"].Figures!["share"]);
     }
 
@@ -1003,9 +1009,9 @@ public class AccountRowsTests : IDisposable
     public async Task The_cards_state_how_used_each_is_and_the_account_a_limit_would_move_to_is_tagged_next_by_the_one_choice()
     {
         var (full, roomy, mid) = (Ready("full"), Ready("roomy"), Ready("mid"));
-        Use(full, "five_hour", 0.8, Min(300));
-        Use(roomy, "five_hour", 0.1, Min(300));
-        Use(mid, "five_hour", 0.5, Min(300));
+        Use(full, WindowUse.FiveHours, 0.8, Min(300));
+        Use(roomy, WindowUse.FiveHours, 0.1, Min(300));
+        Use(mid, WindowUse.FiveHours, 0.5, Min(300));
         Ready("alone", AgentId.CodexAcp);
         var shown = await Whole(rows, 4);
         Assert.Equal([80L, 10L, 50L], new[] { full, roomy, mid }.Select(x => shown[x.Value].Figures!["used"]));
@@ -1033,9 +1039,9 @@ public class AccountRowsTests : IDisposable
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) =>
             SignInCt?.Invoke(phase!, ct) ?? SignInAsking?.Invoke(phase!, asked!) ?? SignInPhased?.Invoke(phase) ?? SignIn?.Invoke() ?? throw new NotSupportedException();
 
-        public Words? Why;
+        public UsageFailure? Why;
         public int OwnerReads;
-        public Words? WhyNoUsage(AccountId account) => Why;
+        public UsageFailure? WhyNoUsage(AccountId account) => Why;
         public Task<Used?> ReadNowAsync(AccountId account, CancellationToken ct)
         {
             OwnerReads++;
@@ -1054,7 +1060,7 @@ public class AccountRowsTests : IDisposable
         {
             if (Hold is { } hold) await hold();
             if (Reads is null) return null;
-            var used = new Used(clock.Now, Reads, Plan);
+            var used = new Used(clock.Now, Reads, UsageSource.Cli, Plan);
             accounts.Record(account, used);   // throws for an account that has vanished
             return used;
         }

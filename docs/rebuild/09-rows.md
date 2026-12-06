@@ -89,7 +89,10 @@ public interface IRowSource
 
 Kind `account`; one row per account. Title: the provider's own words (`agents.account.title`, never a name; the name the card shows is the child row `<account>/name`). Detail: the agent and the plan word.
 State: Ready → Idle; Near limit → Idle with `Detail` saying the share; Limited → Waiting with `Deadline` = reset; Signed out → NeedsYou; Off → Off; Extra billing → NeedsYou; Unclear → Waiting with no
-deadline. Acts: `switch-on` / `switch-off`, `read-usage`, `read-all`, `allow-extra` / `forbid-extra` (confirm). Children: the name, identity and plan facts, each window (a window past its reset reads free; each says its age), and the status facts `reading`, `read-failed` and `next` while they hold. Figures: `rank`, `used` (the fullest live window, percent) and `at`.
-Evidence: the newest window's `observedAt` and its source; with no window read, `guessed` as of the day the account was added.
+deadline. Acts include `switch-on` / `switch-off`, `read-usage`, `read-all` and `allow-extra` / `forbid-extra` with confirmation.
+Children show the name, identity, plan, usage windows, reported balances and one age for the reading. A window past its
+reset reads free. `reading` and `read-failed` describe the current or last attempt. Figures include `rank`, `used` (the
+fullest live quota window, percent), `at` and `next` where a limit would move work to that account.
+Evidence follows the latest live window, balance observation or sign-in. An account with none is `guessed` as of its addition.
 A press on a vanished account, or on a verb the row no longer offers, is a refusal with words and never an exception. A refresh
 never runs inside the writer's call; one that fails is logged, and the timer goes on.

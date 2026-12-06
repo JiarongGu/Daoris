@@ -22,11 +22,12 @@ static class TestAgents
         return new Toolchain(home);
     }
 
-    /// <summary>What the stub's usage read prints: windows as {window, used, resetsAt}.</summary>
-    public static IReadOnlyList<WindowUse>? ReadStubUsage(string line, DateTimeOffset now)
+    /// <summary>What the stub's usage read prints: windows as {lengthMinutes, used, resetsAt}.</summary>
+    public static Used? ReadStubUsage(string line, DateTimeOffset now)
     {
         if (Json.Parse(line)?["windows"] is not JsonArray list) return null;
-        return [.. list.OfType<JsonObject>().Select(w => new WindowUse(w["window"]!.GetValue<string>(), Json.Number(w["used"]) ?? 0, Json.Time(w["resetsAt"])))];
+        return new Used(now, [.. list.OfType<JsonObject>().Select(w => new WindowUse(TimeSpan.FromMinutes(w["lengthMinutes"]!.GetValue<int>()),
+            Json.Number(w["used"]) ?? 0, Json.Time(w["resetsAt"])))], UsageSource.Cli);
     }
 }
 
@@ -50,7 +51,7 @@ sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false,
         input.Endpoint is { } e ? new Dictionary<string, string> { [OpenAiAdapter.KeyVariable] = e.Key } : new Dictionary<string, string>();
     public override UsageProbe Usage => codexRead
         ? AgentAdapter.For(AgentId.CodexAcp)!.Usage! with { Command = new Command(Program, ["app-server"]) }
-        : new(new Command(Program, ["usage"]), [], TestAgents.ReadStubUsage);
+        : new(new Command(Program, ["usage"]), [], UsageSource.Cli, TestAgents.ReadStubUsage);
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone) => words.Read(message, now, zone);
 }

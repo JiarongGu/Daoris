@@ -1,5 +1,4 @@
 using Daoris.Kernel;
-using Daoris.Kernel.Rows;
 namespace Daoris.Agents;
 
 public sealed record AgentId(string Value)
@@ -86,14 +85,14 @@ public interface IAgents
     /// <summary>The owner's own read (a press): never refused for the failure backoff or the account's limit, and a sign-in near expiry is renewed first, as a start does. Where an agents
     /// has no such difference it is <see cref="ReadUsageAsync"/>.</summary>
     Task<Used?> ReadNowAsync(AccountId account, CancellationToken ct) => ReadUsageAsync(account, ct);
-    /// <summary>A read, the owner's or an automatic one, with the reason it gave nothing carried by the read itself (not from a slot another read can overwrite).</summary>
+    /// <summary>A read, the owner's or an automatic one, with the reason carried by the read itself.</summary>
     async Task<UsageRead> ReadAsync(AccountId account, bool owner, CancellationToken ct)
     {
         var used = await (owner ? ReadNowAsync(account, ct) : ReadUsageAsync(account, ct));
-        return new UsageRead(used, used is null ? WhyNoUsage(account) : null);
+        return used is null ? new UsageRead(WhyNoUsage(account) ?? UsageFailure.Of(UsageFailureKind.Unknown)) : new UsageRead(used);
     }
     /// <summary>Why the account's last read gave nothing, in catalogue words (the agent's own text scrubbed of machine paths); null when it gave something or none was made.</summary>
-    Words? WhyNoUsage(AccountId account) => null;
+    UsageFailure? WhyNoUsage(AccountId account) => null;
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
     /// offers, which may open root's browser; root completes it there.</summary>
@@ -143,11 +142,6 @@ public sealed record MessageEnded(DateTimeOffset At) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
 /// <summary>The mode the agent says it runs in now, where it changes after the open (an update of its own); <see cref="Run.Mode"/> is the one it opened in.</summary>
 public sealed record ModeChanged(DateTimeOffset At, ModeRan Mode) : RunFact(At);
-/// <summary>An account's windows as read (the usage probe, or Claude's live rate limit during a turn), and the plan where the probe names it.</summary>
-/// <summary>What one read came to: the usage, or none with the reason in catalogue words.</summary>
-public sealed record UsageRead(Used? Used, Words? Why);
-
-public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows, string? Plan = null) : RunFact(At);
 /// <summary>The agent's context now, as its latest `usage_update` reports it: Used tokens of a Size window, the figures as given.</summary>
 public sealed record ContextNow(DateTimeOffset At, long Used, long Size) : RunFact(At);
 /// <summary>A turn's tokens as its prompt result reports them (per turn: no adapter gives a session total), and by model where it splits them.</summary>
@@ -169,4 +163,3 @@ public sealed record SignedIn(DateTimeOffset At) : RunFact(At);
 /// <summary>A turn ended.</summary>
 public sealed record TurnEnded(DateTimeOffset At) : RunFact(At);
 public sealed record Ended(DateTimeOffset At, EndKind Kind, string? Raw) : RunFact(At);
-public sealed record WindowUse(string Window, double UsedShare, DateTimeOffset? ResetsAt);

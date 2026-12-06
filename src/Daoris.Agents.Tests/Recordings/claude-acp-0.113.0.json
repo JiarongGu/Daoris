@@ -797,11 +797,11 @@
   "plan": "team",
   "expected": [
    {
-    "window": "five_hour",
+    "lengthMinutes": 300,
     "share": 0.64
    },
    {
-    "window": "seven_day",
+    "lengthMinutes": 10080,
     "share": 0.57
    }
   ]

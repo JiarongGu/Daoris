@@ -29,8 +29,8 @@ public class AccountsTests : IDisposable
 
     AccountState StateOf(AccountId id) => View(id).State;
 
-    void Use(AccountId id, params (string Window, double Share, TimeSpan? Resets)[] windows) =>
-        accounts.Record(id, new Used(clock.Now, windows.Select(w => new WindowUse(w.Window, w.Share, w.Resets is { } r ? In(r) : null)).ToList()));
+    void Use(AccountId id, params (TimeSpan Length, double Share, TimeSpan? Resets)[] windows) =>
+        accounts.Record(id, new Used(clock.Now, windows.Select(w => new WindowUse(w.Length, w.Share, w.Resets is { } r ? In(r) : null)).ToList(), UsageSource.Cli));
 
     [Fact]
     public void The_machines_own_sign_in_of_an_agent_is_its_own_folder_and_a_kind_with_a_key_has_none()
@@ -61,7 +61,7 @@ public class AccountsTests : IDisposable
     {
         var (a, b) = (accounts.Add(AgentId.ClaudeCode, dir.Sub("a")), accounts.Add(AgentId.CodexAcp, dir.Sub("b")));
         var file = store.Read<System.Text.Json.Nodes.JsonObject>("accounts")!;
-        file["accounts"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "acct-odd", ["agent"] = "claude-code", ["folder"] = dir.Sub("odd"), ["added"] = clock.Now, ["on"] = true, ["windows"] = new System.Text.Json.Nodes.JsonArray() });
+        file["accounts"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "acct-odd", ["agent"] = "claude-code", ["folder"] = dir.Sub("odd"), ["added"] = clock.Now, ["on"] = true });
         store.Write("accounts", file);
 
         Assert.Equal([a, b], accounts.List().Select(x => x.Id).Where(id => id == a || id == b));
@@ -115,13 +115,13 @@ public class AccountsTests : IDisposable
     {
         var unclear = Ready("a");
         var near = Ready("b");
-        Use(unclear, ("five_hour", 1.0, null));
-        Use(near, ("five_hour", 0.92, Min(30)));
+        Use(unclear, (WindowUse.FiveHours, 1.0, null));
+        Use(near, (WindowUse.FiveHours, 0.92, Min(30)));
         Assert.Equal([AccountState.Unclear, AccountState.NearLimit], accounts.List().Select(a => a.State));
         Assert.Equal(near, accounts.Choose(AgentId.ClaudeCode, null));
 
         var extra = Ready("extra");   // extra billing holds an account back until root allows it
-        Use(extra, ("extra", 0.2, null), ("five_hour", 0.1, Min(60)));
+        accounts.Record(extra, new Used(clock.Now, [new(null, 0.2, null, Extra: true), new(WindowUse.FiveHours, 0.1, In(Min(60)))], UsageSource.Cli));
         Assert.Equal(AccountState.ExtraBilling, StateOf(extra));
         accounts.AllowExtra(extra, true);
         Assert.Equal(extra, accounts.Choose(AgentId.ClaudeCode, null));
@@ -131,11 +131,11 @@ public class AccountsTests : IDisposable
     public void A_readout_replaces_a_window_and_leaves_the_others()
     {
         var id = Ready("a");
-        Use(id, ("five_hour", 0.5, Min(60)), ("seven_day", 0.2, Min(3000)));
-        Use(id, ("five_hour", 0.1, Min(60)));
-        var windows = View(id).Windows.ToDictionary(w => w.Window);
-        Assert.Equal((0.1, 0.2), (windows["five_hour"].UsedShare, windows["seven_day"].UsedShare));
-        Assert.All(windows.Values, w => Assert.Equal("readout", w.Source));
+        Use(id, (WindowUse.FiveHours, 0.5, Min(60)), (WindowUse.Week, 0.2, Min(3000)));
+        Use(id, (WindowUse.FiveHours, 0.1, Min(60)));
+        var windows = View(id).Windows.ToDictionary(w => w.Window.Length!.Value);
+        Assert.Equal((0.1, 0.2), (windows[WindowUse.FiveHours].Window.UsedShare, windows[WindowUse.Week].Window.UsedShare));
+        Assert.All(windows.Values, w => Assert.Equal(UsageSource.Cli, w.Source));
     }
 
     [Fact]
@@ -147,8 +147,8 @@ public class AccountsTests : IDisposable
         accounts.Add(AgentId.ClaudeCode, dir.Sub("out"));
         var limited = Ready("limited");
         Ready("codex", AgentId.CodexAcp);
-        Use(busy, ("five_hour", 0.6, Min(60)));
-        Use(idle, ("five_hour", 0.1, Min(60)));
+        Use(busy, (WindowUse.FiveHours, 0.6, Min(60)));
+        Use(idle, (WindowUse.FiveHours, 0.1, Min(60)));
         accounts.Switch(off, false);
         accounts.Record(limited, new Limited(clock.Now, null, In(Min(60)), "raw"));
         Assert.Equal(idle, accounts.Choose(AgentId.ClaudeCode, null));
@@ -168,9 +168,9 @@ public class AccountsTests : IDisposable
         var later = Ready("later");
         var sooner = Ready("sooner");
         var worse = Ready("worse");
-        Use(later, ("five_hour", 0.30, Min(60)), ("seven_day", 0.30, Min(7200)));
-        Use(sooner, ("five_hour", 0.34, Min(60)), ("seven_day", 0.34, Min(1440)));
-        Use(worse, ("five_hour", 0.40, Min(60)), ("seven_day", 0.40, Min(5)));
+        Use(later, (WindowUse.FiveHours, 0.30, Min(60)), (WindowUse.Week, 0.30, Min(7200)));
+        Use(sooner, (WindowUse.FiveHours, 0.34, Min(60)), (WindowUse.Week, 0.34, Min(1440)));
+        Use(worse, (WindowUse.FiveHours, 0.40, Min(60)), (WindowUse.Week, 0.40, Min(5)));
         Assert.Equal(sooner, accounts.Choose(AgentId.ClaudeCode, null));
     }
 

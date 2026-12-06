@@ -102,11 +102,8 @@ internal abstract class AgentAdapter
 internal sealed record Command(string Program, IReadOnlyList<string> Arguments);
 
 /// <summary>A usage read that spends no model turn: what to start, what to send it, and what a line of its output means.</summary>
-internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, Func<string, DateTimeOffset, IReadOnlyList<WindowUse>?> Read)
+internal sealed record UsageProbe(Command Command, IReadOnlyList<string> Input, UsageSource Source, Func<string, DateTimeOffset, Used?> Read)
 {
-    /// <summary>The plan the answer line names, or null: the label the account card shows, never read from a sign-in notice (it carries the email).</summary>
-    public Func<string, string?> Plan { get; init; } = _ => null;
-
     /// <summary>Who the answer line says the account is signed in as (a <see cref="Told"/> with none for a sign-out), or null where the line says nothing of it.</summary>
     public Func<string, Told?>? Who { get; init; }
 }
@@ -163,7 +160,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     public override UsageProbe Usage => new(
         new Command(Cli, ["--system-prompt-snapshot", "off", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]),
         ["{\"type\":\"control_request\",\"request_id\":\"daoris-usage\",\"request\":{\"subtype\":\"get_usage\"}}"],
-        UsageReads.Claude) { Plan = UsageReads.ClaudePlan };
+        UsageSource.Cli, UsageReads.Claude);
 
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input)
     {
@@ -230,7 +227,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         "{\"method\":\"initialized\"}",
         "{\"id\":3,\"method\":\"account/read\",\"params\":{\"refreshToken\":false}}",
         "{\"id\":2,\"method\":\"account/rateLimits/read\"}",
-    ], UsageReads.Codex) { Plan = UsageReads.CodexPlan, Who = UsageReads.CodexWho };
+    ], UsageSource.AppServer, UsageReads.Codex) { Who = UsageReads.CodexWho };
     public override IReadOnlyList<string> Arguments => [];
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
 

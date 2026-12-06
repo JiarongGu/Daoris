@@ -14,13 +14,18 @@ internal static class AccountWords
         DetailOff = "agents.account.detail.off", DetailNotInstalled = "agents.account.detail.not-installed";
     public const string Plan = "agents.account.plan", SignedInAs = "agents.account.signed-in-as", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
         WindowOther = "agents.window.other", WindowUsed = "agents.window.used", WindowLimit = "agents.window.limit", WindowFamily = "agents.window.family";
+    public const string WindowUnknown = "agents.window.unknown", WindowBucket = "agents.window.bucket", WindowDays = "agents.window.days",
+        WindowHours = "agents.window.hours", WindowMinutes = "agents.window.minutes", WindowSeconds = "agents.window.seconds";
+    public const string BalanceExtra = "agents.balance.extra", BalanceCurrency = "agents.balance.currency", BalanceCredits = "agents.balance.credits",
+        BalanceCreditAmount = "agents.balance.credit-amount", BalanceUnlimited = "agents.balance.unlimited",
+        BalancePrepaid = "agents.balance.prepaid", BalancePrepaidAmounts = "agents.balance.prepaid-amounts";
     public const string WaitsLimitUntil = "agents.account.waits.limit-until", WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
         WaitsSignIn = "agents.account.waits.sign-in", WaitsExtra = "agents.account.waits.extra";
     public const string ActSwitchOn = "agents.account.act.switch-on", ActSwitchOff = "agents.account.act.switch-off",
         ActReadUsage = "agents.account.act.read-usage", ActAllowExtra = "agents.account.act.allow-extra",
         ActForbidExtra = "agents.account.act.forbid-extra";
     public const string RefusedVerb = "agents.account.refused.verb", RefusedRow = "agents.account.refused.row",
-        RefusedUnread = "agents.account.refused.unread", RefusedSignIn = "agents.account.refused.sign-in",
+        RefusedSignIn = "agents.account.refused.sign-in",
         RefusedSignInUnasked = "agents.account.refused.sign-in-unasked", RefusedSignInBusy = "agents.account.refused.sign-in-busy", DoneSignIn = "agents.account.done.sign-in";
     public const string ActSignIn = "agents.account.act.sign-in", ActSignInAgain = "agents.account.act.sign-in-again", ActRemove = "agents.account.act.remove",
         AskRemove = "agents.account.ask.remove", AskRemoveMachine = "agents.account.ask.remove-machine", RefusedRemove = "agents.account.refused.remove", RefusedSignInCancelled = "agents.account.refused.sign-in-cancelled", DetailSigningIn = "agents.account.detail.signing-in", DetailSignInFailed = "agents.account.detail.sign-in-failed";
@@ -36,8 +41,6 @@ internal static class AccountWords
         AdapterFailed = "agents.provider.failed";
     public const string ActReadAll = "agents.account.act.read-all", Reading = "agents.account.reading", ReadFailed = "agents.account.read-failed",
         WindowFree = "agents.window.free", AgeNow = "agents.window.age.now", AgeMinutes = "agents.window.age.minutes", AgeHours = "agents.window.age.hours", AgeDays = "agents.window.age.days";
-    public const string ReadNoProbe = "agents.read.no-probe", ReadDead = "agents.read.dead-login", ReadMachineExpiring = "agents.read.machine-expiring", ReadLimited = "agents.read.limited", ReadExpiring = "agents.read.expiring", ReadBackoff = "agents.read.backoff",
-        ReadNotStarted = "agents.read.not-started", ReadExited = "agents.read.exited", ReadExitedBare = "agents.read.exited-bare", ReadEmpty = "agents.read.empty", ReadTimeout = "agents.read.timeout";
     public const string WindowResets = "agents.window.resets", WindowReset = "agents.window.reset", WindowResetUnknown = "agents.window.reset-unknown",
         InSoon = "agents.reset.in.soon", InMinutes = "agents.reset.in.minutes", InHours = "agents.reset.in.hours", InHoursMinutes = "agents.reset.in.hours-minutes",
         InDays = "agents.reset.in.days", InDaysHours = "agents.reset.in.days-hours", AtToday = "agents.reset.today", AtWeekday = "agents.reset.weekday", AtDate = "agents.reset.date",
@@ -204,8 +207,8 @@ public sealed class AccountRows : IRowSource
             lock (gate)
             {
                 if (reading[id.Value] <= 1) reading.Remove(id.Value); else reading[id.Value]--;
-                if (result is { Used: not null }) failed.Remove(id.Value);
-                else if (result is not null) failed[id.Value] = result.Why ?? new Words(AccountWords.RefusedUnread);   // the reason the read itself gave
+                if (result?.Why is { } why) failed[id.Value] = why;
+                else if (result is not null) failed.Remove(id.Value);
                 RefreshSafe();
             }
         }
@@ -227,7 +230,7 @@ public sealed class AccountRows : IRowSource
             if (press.Verb == "read-usage")
             {
                 if (Check(press) is { } no) return no;
-                if (await ReadAsync(id, ct, owner: true) is { Used: null } nothing) return new Answer(null, nothing.Why ?? new Words(AccountWords.RefusedUnread));   // the reason the read itself gave
+                if (await ReadAsync(id, ct, owner: true) is { Why: { } why }) return new Answer(null, why);
             }
             else if (press.Verb == "read-all")
             {
@@ -442,7 +445,8 @@ public sealed class AccountRows : IRowSource
         else if (!installed && a.State == AccountState.SignedOut && a.On) detail = Say(AccountWords.DetailNotInstalled, agent, ("package", package ?? agent.Item2));   // says what installs and why, before anything runs
         acts.Add(new("rename", Say(AccountWords.ActRename), false, true));
 
-        var evidence = newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null);
+        var evidence = newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source is null ? "said" : "read", newest.ObservedAt, null);
+        if (a.Balances is { } balances && balances.At >= evidence.AsOf) evidence = new Evidence("read", balances.At, null);
         if (a.SignedInAt is { } signed && signed > evidence.AsOf) evidence = new Evidence("read", signed, null);   // the agent said it is signed in, then
         return new Row(a.Id.Value, RowKind, 0, Text.Of(AccountWords.Title, new Dictionary<string, string> { ["tag"] = a.Tag }), new Text(detail, null), state,
             waits is null ? null : new Text(a.State == AccountState.Limited && a.LimitedUntil > now ? Until(a.LimitedUntil, now) : new Words(waits), null), waiting ? newest?.ObservedAt : null,
@@ -468,30 +472,91 @@ public sealed class AccountRows : IRowSource
                 new Evidence("read", who.At, null), [], Shape.Fact);
         if (a.Plan is { } plan)
             yield return new Row($"{a.Id.Value}/plan", "plan", 0, new Text(Say(AccountWords.Plan, ("plan", plan)), null), null, RowState.Idle, null, null, null, [],
-                new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value, Class: "glance");
+                new Evidence("read", a.Windows.Count == 0 ? a.Balances?.At ?? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value, Class: "glance");
         // How long ago the account was read, said once for its windows (they come from one reading) and drawn beside the plan.
         if (a.ReadAt is { } read)
             yield return new Row($"{a.Id.Value}/age", "age", 0, new Text(Age(read, now), null), null, RowState.Idle, null, null, null, [], new Evidence("read", read, null), [], Shape.Fact, a.Id.Value, Class: "glance");
         // What the account's reading is doing now: being made, failed (the last one stands, marked stale, with the reason) or the one a limit moves to.
         if (reading) yield return Status(a, "reading", AccountWords.Reading, null, RowState.Working, now);
         else if (failed is not null) yield return Status(a, "read-failed", AccountWords.ReadFailed, failed, RowState.Idle, now);
+        if (a.Balances is { } balances)
+            foreach (var row in BalanceRows(a.Id, balances)) yield return row;
         // A window past its reset is free since then, whatever was read; its row says when it reset and that nothing has been read since.
-        var windows = a.Windows.Select(w => (Fact: w, Lapsed: false)).Concat((a.Lapsed ?? []).Select(w => (Fact: w with { UsedShare = 0 }, Lapsed: true))).ToList();
-        var glance = AccountJudge.Glanced(windows.Select(w => w.Fact));
-        foreach (var (w, lapsed) in windows)
+        var windows = a.Windows.Concat(a.Lapsed ?? []).ToList();
+        var glance = AccountJudge.Glanced(windows, now);
+        foreach (var window in windows)
         {
-            var share = (int)Math.Round(w.UsedShare * 100);
-            var title = w.Window switch
-            {
-                "five_hour" => Say(AccountWords.WindowFive), "seven_day" => Say(AccountWords.WindowWeek), "extra" => Say(AccountWords.WindowExtra), AccountJudge.LimitWindow => Say(AccountWords.WindowLimit),
-                _ when w.Window.StartsWith(AccountJudge.FamilyPrefix, StringComparison.Ordinal) => Say(AccountWords.WindowFamily, ("family", w.Window[AccountJudge.FamilyPrefix.Length..])),
-                _ => Say(AccountWords.WindowOther, ("name", w.Window)),
-            };
+            var (id, title) = WindowTitle(a.Agent, window);
+            var reset = window.Window.ResetsAt;
+            var lapsed = reset <= now;
+            var share = lapsed ? 0 : (int)Math.Round(window.Window.UsedShare * 100);
             var said = lapsed ? Say(AccountWords.WindowFree) : Say(AccountWords.WindowUsed, ("share", share.ToString(CultureInfo.InvariantCulture)));
-            yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(said, null),
-                share >= 100 ? RowState.Waiting : RowState.Idle, new Text(ResetWords.Of(w.ResetsAt, now, Zone), null), null, lapsed ? null : w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
-                Class: AccountJudge.GlanceClass(glance, w.Window), Figures: new Dictionary<string, long> { ["share"] = share });
+            yield return new Row($"{a.Id.Value}/window/{id}", "window", 0, new Text(title, null), new Text(said, null),
+                share >= 100 ? RowState.Waiting : RowState.Idle, new Text(ResetWords.Of(reset, now, Zone), null), null, lapsed ? null : reset, [],
+                new Evidence(window.Source is null ? "said" : "read", window.ObservedAt, null), [], Shape.Fact, a.Id.Value,
+                Class: AccountJudge.GlanceClass(glance, window), Figures: new Dictionary<string, long> { ["share"] = share });
         }
+    }
+
+    static (string Id, Words Title) WindowTitle(AgentId agent, WindowFact fact)
+    {
+        var window = fact.Window;
+        if (fact.Source is null)
+            return window.Bucket is { } family ? ($"family:{family.Name}", Say(AccountWords.WindowFamily, ("family", family.Name)))
+                : ("limit", Say(AccountWords.WindowLimit));
+        if (window.Extra) return ("extra", Say(AccountWords.WindowExtra));
+
+        var (id, title) = window.Length switch
+        {
+            var length when length == WindowUse.FiveHours => ("five_hour", Say(AccountWords.WindowFive)),
+            var length when length == WindowUse.Week => ("seven_day", Say(AccountWords.WindowWeek)),
+            { } length => ($"duration/{length.Ticks.ToString(CultureInfo.InvariantCulture)}", WindowLength(length)),
+            _ when window.Label is { } label => ($"label/{Uri.EscapeDataString(label)}", Say(AccountWords.WindowOther, ("name", label))),
+            _ => ("unknown", Say(AccountWords.WindowUnknown)),
+        };
+        if (window.Bucket is not { } bucket) return (id, title);
+
+        // The existing Claude rows keep their wording and identifiers. Their quota data carries a bucket and a duration.
+        if (agent == AgentId.ClaudeCode && bucket.Group == UsageReads.ClaudeModelGroup && id is "five_hour" or "seven_day")
+        {
+            var name = $"{id}_{bucket.Name}";
+            return (name, Say(AccountWords.WindowOther, ("name", name)));
+        }
+        var group = bucket.Group is { } given ? $"group-{Uri.EscapeDataString(given)}" : "";
+        return ($"bucket/{group}/{Uri.EscapeDataString(bucket.Name)}/{id}", new Words(AccountWords.WindowBucket,
+            new Dictionary<string, string> { ["name"] = bucket.Name }, new Dictionary<string, Words> { ["window"] = title }));
+    }
+
+    static Words WindowLength(TimeSpan length)
+    {
+        var ticks = length.Ticks;
+        var (units, size) = ticks % TimeSpan.TicksPerDay == 0 ? (AccountWords.WindowDays, TimeSpan.TicksPerDay)
+            : ticks % TimeSpan.TicksPerHour == 0 ? (AccountWords.WindowHours, TimeSpan.TicksPerHour)
+            : ticks % TimeSpan.TicksPerMinute == 0 ? (AccountWords.WindowMinutes, TimeSpan.TicksPerMinute)
+            : (AccountWords.WindowSeconds, TimeSpan.TicksPerSecond);
+        return Say(units, ("n", ((decimal)ticks / size).ToString("0.#######", CultureInfo.InvariantCulture)));
+    }
+
+    static IEnumerable<Row> BalanceRows(AccountId account, AccountBalances balances)
+    {
+        Row Fact(string id, string kind, string title, Words detail) =>
+            new($"{account.Value}/{id}", kind, 0, Text.Of(title), new Text(detail, null), RowState.Idle, null, null, null, [],
+                new Evidence("read", balances.At, null), [], Shape.Fact);
+        static string Amount(decimal? amount) => amount?.ToString("G29", CultureInfo.InvariantCulture) ?? "—";
+
+        if (balances.Extra is CurrencyBalance money)
+            yield return Fact("balance", "balance", AccountWords.BalanceExtra, Say(AccountWords.BalanceCurrency,
+                ("currency", money.CurrencyCode), ("balance", Amount(money.Balance)), ("spent", Amount(money.Spent)), ("limit", Amount(money.Limit))));
+        else if (balances.Extra is CreditBalance credits)
+            yield return Fact("balance", "balance", AccountWords.BalanceCredits, credits.Unlimited ? Say(AccountWords.BalanceUnlimited)
+                : Say(AccountWords.BalanceCreditAmount, ("balance", Amount(credits.Balance))));
+        if (balances.Prepaid is { } entries)
+            for (var i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                yield return Fact($"prepaid/{i.ToString(CultureInfo.InvariantCulture)}", "prepaid", AccountWords.BalancePrepaid, Say(AccountWords.BalancePrepaidAmounts,
+                    ("currency", entry.CurrencyCode), ("total", Amount(entry.Total)), ("granted", Amount(entry.Granted)), ("toppedUp", Amount(entry.ToppedUp))));
+            }
     }
 
     static Row Status(AccountView a, string key, string title, Words? detail, RowState state, DateTimeOffset now) =>

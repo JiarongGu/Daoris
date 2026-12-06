@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -17,53 +17,58 @@ public class UsageReadsTests
 
     public static TheoryData<string, string, string> Rows => new()
     {
-        { "claude", ClaudeStandard, "five_hour 0.125 2026-12-01T12; seven_day 0.4 2026-12-05T00" },
+        { "claude", ClaudeStandard, "300 0.125 2026-12-01T12; 10080 0.4 2026-12-05T00" },
         // an unopened window (nothing used, no reset) resets a full length from now
         { "claude", Claude("{\"five_hour\":{\"utilization\":0,\"resets_at\":null},\"seven_day_opus\":{\"utilization\":0,\"resets_at\":null}}"),
-            "five_hour 0 2026-12-01T14; seven_day_opus 0 2026-12-08T09" },
+            "300 0 2026-12-01T14; 10080/opus 0 2026-12-08T09" },
         // a window with use and no reset cannot be placed, so it is left out
         { "claude", Claude("{\"five_hour\":{\"utilization\":50,\"resets_at\":null},\"seven_day\":{\"utilization\":10,\"resets_at\":\"2026-12-05T00:00:00Z\"}}"),
-            "seven_day 0.1 2026-12-05T00" },
+            "10080 0.1 2026-12-05T00" },
         { "claude", Claude("{\"extra_usage\":{\"utilization\":3}}"), "extra 0.03 -" },
-        { "claude", Claude("{\"five_hour\":{\"utilization\":250,\"resets_at\":\"2026-12-01T12:00:00Z\"}}"), "five_hour 1 2026-12-01T12" },
+        { "claude", Claude("{\"five_hour\":{\"utilization\":250,\"resets_at\":\"2026-12-01T12:00:00Z\"}}"), "300 1 2026-12-01T12" },
         { "claude", "{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"error\":\"nope\"}}", "" },
         { "claude", "{\"type\":\"assistant\"}", "not an answer" },
-        { "codex", CodexStandard, "five_hour 0.2 2026-12-01T13; seven_day 0.55 2026-12-04T16" },
+        { "codex", CodexStandard, "300 0.2 2026-12-01T13; 10080 0.55 2026-12-04T16" },
         { "codex", "{\"id\":2,\"error\":{\"message\":\"nope\"}}", "" },
         // a reset out of range (milliseconds, not seconds) places nothing: its window is left out, and the read never throws
-        { "codex", "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":20,\"windowDurationMins\":300,\"resetsAt\":1796130000000},\"secondary\":{\"usedPercent\":55,\"windowDurationMins\":10080,\"resetsAt\":1796400000}}}}", "seven_day 0.55 2026-12-04T16" },
+        { "codex", "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":20,\"windowDurationMins\":300,\"resetsAt\":1796130000000},\"secondary\":{\"usedPercent\":55,\"windowDurationMins\":10080,\"resetsAt\":1796400000}}}}", "10080 0.55 2026-12-04T16" },
         // Claude's live windows (a fraction, a reset in seconds) by the same rule
-        { "live", "{\"sessionUpdate\":\"usage_update\",\"_meta\":{\"_claude/rateLimit\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.5},\"seven_day\":{\"utilization\":0.2,\"resetsAt\":1796400000000},\"seven_day_opus\":{\"utilization\":0}}}}}", "seven_day_opus 0 2026-12-08T09" },
-        { "stub", "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.25,\"resetsAt\":null}]}", "five_hour 0.25 -" },
+        { "live", "{\"sessionUpdate\":\"usage_update\",\"_meta\":{\"_claude/rateLimit\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.5},\"seven_day\":{\"utilization\":0.2,\"resetsAt\":1796400000000},\"seven_day_opus\":{\"utilization\":0}}}}}", "10080/opus 0 2026-12-08T09" },
+        { "stub", "{\"windows\":[{\"lengthMinutes\":300,\"used\":0.25,\"resetsAt\":null}]}", "300 0.25 -" },
     };
 
     [Theory]
     [MemberData(nameof(Rows))]
     public void A_line_of_a_probe_reads_as_windows_or_as_not_the_answer(string agent, string line, string expected)
     {
-        var read = agent switch { "claude" => UsageReads.Claude(line, Now), "codex" => UsageReads.Codex(line, Now), "live" => AcpShapes.LiveWindows(System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject(), Now), _ => TestAgents.ReadStubUsage(line, Now) };
-        var shown = read is null ? "not an answer"
-            : string.Join("; ", read.Select(w => $"{w.Window} {w.UsedShare:0.###} {(w.ResetsAt is { } r ? r.ToString("yyyy-MM-ddTHH") : "-")}"));
+        var read = agent switch { "claude" => UsageReads.Claude(line, Now)?.Windows, "codex" => UsageReads.Codex(line, Now)?.Windows,
+            "live" => AcpShapes.LiveWindows(JsonNode.Parse(line)!.AsObject(), Now), _ => TestAgents.ReadStubUsage(line, Now)?.Windows };
+        var shown = read is null ? "not an answer" : string.Join("; ", read.Select(w =>
+        {
+            var period = w.Extra ? "extra" : w.Length?.TotalMinutes.ToString(CultureInfo.InvariantCulture);
+            var bucket = w.Bucket is { } b ? "/" + b.Name : "";
+            return FormattableString.Invariant($"{period}{bucket} {w.UsedShare:0.###} {(w.ResetsAt is { } r ? r.ToString("yyyy-MM-ddTHH") : "-")}");
+        }));
         Assert.Equal(expected, shown);
     }
 
     [Theory]
-    [InlineData("Claude", "Cli")]
-    [InlineData("Codex", "AppServer")]
-    public void A_standard_reading_names_its_source_and_keeps_both_durations(string provider, string source)
+    [InlineData("Claude", UsageSource.Cli)]
+    [InlineData("Codex", UsageSource.AppServer)]
+    public void A_standard_reading_names_its_source_and_keeps_both_durations(string provider, UsageSource source)
     {
         var read = provider == "Claude" ? UsageReads.Claude(ClaudeStandard, Now) : UsageReads.Codex(CodexStandard, Now);
-        var reading = JsonSerializer.SerializeToNode(read) as JsonObject;
-        Assert.Equal(source, reading?["Source"]?.GetValue<string>());
-        Assert.Equal(["05:00:00", "7.00:00:00"], reading!["Windows"]!.AsArray().Select(w => w!["Length"]!.GetValue<string>()));
+        Assert.Equal(source, read!.Source);
+        Assert.Equal([TimeSpan.FromHours(5), TimeSpan.FromDays(7)], read.Windows.Select(w => w.Length!.Value));
     }
 
     [Fact]
     public void Claude_s_per_model_week_has_a_bucket_in_the_model_group()
     {
         var read = UsageReads.Claude(Claude("""{"seven_day_opus":{"utilization":40,"resets_at":"2026-12-05T00:00:00Z"}}"""), Now);
-        var bucket = JsonSerializer.SerializeToNode(Assert.Single(read!))?["Bucket"];
-        Assert.Equal(("opus", "models"), (bucket?["Name"]?.GetValue<string>(), bucket?["Group"]?.GetValue<string>()));
+        var week = Assert.Single(read!.Windows);
+        Assert.Equal(new UsageBucket("opus", "models"), week.Bucket);
+        Assert.Equal((TimeSpan.FromDays(7), 0.4, At(5, 0)), (week.Length, week.UsedShare, week.ResetsAt));
     }
 }
 
@@ -83,7 +88,7 @@ public class UsageAndSignInTests : IDisposable
         var used = await h.Fleet.ReadUsageAsync(account, CancellationToken.None);
         Assert.Equal(0.25, Assert.Single(used!.Windows).UsedShare);
         var stored = Assert.Single(h.Accounts.List().Single().Windows);
-        Assert.Equal(("five_hour", "readout", h.Clock.Now), (stored.Window, stored.Source, stored.ObservedAt));
+        Assert.Equal((WindowUse.FiveHours, UsageSource.Cli, h.Clock.Now), (stored.Window.Length, stored.Source, stored.ObservedAt));
     }
 
     [Fact]
@@ -113,20 +118,20 @@ public class UsageAndSignInTests : IDisposable
     public async Task A_failed_read_keeps_what_the_account_had_and_waits_out_a_backoff_before_trying_again()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
-        File.WriteAllText(Path.Combine(h.Home("a"), "usage.json"), "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.5,\"resetsAt\":null}]}");
+        File.WriteAllText(Path.Combine(h.Home("a"), "usage.json"), "{\"windows\":[{\"lengthMinutes\":300,\"used\":0.5,\"resetsAt\":null}]}");
         Assert.NotNull(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
 
         File.WriteAllText(Path.Combine(h.Home("a"), "usage.json"), "{\"windows\":[]}");
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        Assert.Equal(0.5, h.Accounts.List().Single().Windows.Single().UsedShare);
+        Assert.Equal(0.5, h.Accounts.List().Single().Windows.Single().Window.UsedShare);
 
-        File.WriteAllText(Path.Combine(h.Home("a"), "usage.json"), "{\"windows\":[{\"window\":\"five_hour\",\"used\":0.6,\"resetsAt\":null}]}");
+        File.WriteAllText(Path.Combine(h.Home("a"), "usage.json"), "{\"windows\":[{\"lengthMinutes\":300,\"used\":0.6,\"resetsAt\":null}]}");
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
         Assert.Equal(2, Reads(h.Home("a")));
 
         h.Clock.Now = h.Clock.Now.AddMinutes(1);
         Assert.NotNull(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        Assert.Equal(0.6, h.Accounts.List().Single().Windows.Single().UsedShare);
+        Assert.Equal(0.6, h.Accounts.List().Single().Windows.Single().Window.UsedShare);
     }
 
     void Empty(string home) => File.WriteAllText(Path.Combine(home, "usage.json"), "{\"windows\":[]}");
@@ -140,21 +145,21 @@ public class UsageAndSignInTests : IDisposable
         var account = await h.SignedIn(TestAgents.Stub, "a");
         h.Accounts.Record(account, new Limited(h.Clock.Now, null, h.Clock.Now.AddHours(2), "x"));
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        var limited = h.Fleet.WhyNoUsage(account)!;
+        var limited = h.Fleet.WhyNoUsage(account)!.Words;
         Assert.Equal(("agents.read.limited", h.Clock.Now.AddHours(2)), (limited.Key, limited.Times!["until"]));
 
         var other = await h.SignedIn(TestAgents.Stub, "b");
         Empty(h.Home("b"));
         Assert.Null(await h.Fleet.ReadUsageAsync(other, CancellationToken.None));
-        Assert.Equal("agents.read.empty", h.Fleet.WhyNoUsage(other)!.Key);
+        Assert.Equal("agents.read.empty", h.Fleet.WhyNoUsage(other)!.Words.Key);
         Assert.Null(await h.Fleet.ReadUsageAsync(other, CancellationToken.None));
-        var backoff = h.Fleet.WhyNoUsage(other)!;
+        var backoff = h.Fleet.WhyNoUsage(other)!.Words;
         Assert.Equal(("agents.read.backoff", "1", "agents.read.empty"), (backoff.Key, backoff.Args!["n"], backoff.Parts!["last"].Key));
         Assert.True(backoff.Times!["until"] > h.Clock.Now);
 
         var keyed = h.Accounts.Add(AgentId.OpenAiCompatible, h.Home("k"));
         Assert.Null(await h.Fleet.ReadUsageAsync(keyed, CancellationToken.None));
-        Assert.Equal("agents.read.no-probe", h.Fleet.WhyNoUsage(keyed)!.Key);
+        Assert.Equal("agents.read.no-probe", h.Fleet.WhyNoUsage(keyed)!.Words.Key);
     }
 
     [Fact]
@@ -163,7 +168,7 @@ public class UsageAndSignInTests : IDisposable
         var account = await h.SignedIn(TestAgents.Stub, "a");
         File.WriteAllText(Path.Combine(h.Home("a"), "usage-fails"), "");
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        var died = h.Fleet.WhyNoUsage(account)!;
+        var died = h.Fleet.WhyNoUsage(account)!.Words;
         Assert.Equal(("agents.read.exited", "3"), (died.Key, died.Args!["code"]));
         Assert.Contains("boom", died.Args["last"]);
         Assert.DoesNotContain("secret", died.Args["last"]);   // the path has a space in it: none of its name is left
@@ -173,7 +178,7 @@ public class UsageAndSignInTests : IDisposable
         using var slow = new Harness(readTimeout: TimeSpan.Zero);
         var late = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
         Assert.Null(await slow.Fleet.ReadUsageAsync(late, CancellationToken.None));
-        Assert.Equal("agents.read.timeout", slow.Fleet.WhyNoUsage(late)!.Key);
+        Assert.Equal("agents.read.timeout", slow.Fleet.WhyNoUsage(late)!.Words.Key);
     }
 
     [Theory]
@@ -184,7 +189,7 @@ public class UsageAndSignInTests : IDisposable
         var account = await h.SignedIn(TestAgents.Stub, "a");
         File.WriteAllText(Path.Combine(h.Home("a"), ".credentials.json"), "{\"claudeAiOauth\":{\"accessToken\":\"a\"," + refresh + ",\"expiresAt\":946684800000" + more + "}}");
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        Assert.Equal(("agents.read.dead-login", AccountState.SignedOut, 0), (h.Fleet.WhyNoUsage(account)!.Key, h.Accounts.List().Single().State, Reads(h.Home("a"))));
+        Assert.Equal(("agents.read.dead-login", AccountState.SignedOut, 0), (h.Fleet.WhyNoUsage(account)!.Words.Key, h.Accounts.List().Single().State, Reads(h.Home("a"))));
     }
 
     [Fact]
@@ -209,7 +214,7 @@ public class UsageAndSignInTests : IDisposable
         foreach (var read in new[] { m.Fleet.ReadUsageAsync(account, CancellationToken.None), m.Fleet.ReadNowAsync(account, CancellationToken.None) })
         {
             Assert.Null(await read);
-            Assert.Equal("agents.read.machine-expiring", m.Fleet.WhyNoUsage(account)!.Key);
+            Assert.Equal("agents.read.machine-expiring", m.Fleet.WhyNoUsage(account)!.Words.Key);
         }
         Assert.False(File.Exists(Path.Combine(m.Home("machine-home"), "usage-reads")));
         Credentials(m.Home("machine-home"), 4102444800000);
@@ -223,10 +228,11 @@ public class UsageAndSignInTests : IDisposable
         Empty(h.Home("a"));
         var failed = await h.Fleet.ReadAsync(account, owner: false, CancellationToken.None);
         Assert.Equal((null, "agents.read.empty"), (failed.Used, failed.Why!.Key));
-        Assert.NotNull(JsonSerializer.SerializeToNode(failed)?["Failure"]);
+        Assert.Equal((UsageFailureKind.UsageUnavailable, UsageSource.Cli), (failed.Failure!.Kind, failed.Source));
         using var words = typeof(Accounts).Assembly.GetManifestResourceStream("Daoris.Agents.Words.json")!;
-        var entry = JsonNode.Parse(words)![failed.Why.Key]!;
-        Assert.All(new[] { "en", "zh" }, language => Assert.False(string.IsNullOrWhiteSpace(entry[language]?.GetValue<string>())));
+        var catalogue = JsonNode.Parse(words)!;
+        foreach (var failure in Enum.GetValues<UsageFailureKind>().Select(UsageFailure.Of).Append(failed.Failure))
+            Assert.All(new[] { "en", "zh" }, language => Assert.False(string.IsNullOrWhiteSpace(catalogue[failure.Words.Key]?[language]?.GetValue<string>()), failure.Words.Key));
         File.Delete(Path.Combine(h.Home("a"), "usage.json"));
         var ok = await h.Fleet.ReadAsync(account, owner: true, CancellationToken.None);
         Assert.Equal((true, null), (ok.Used is not null, ok.Why));
@@ -241,7 +247,7 @@ public class UsageAndSignInTests : IDisposable
         Assert.Null(await h.Fleet.ReadNowAsync(account, CancellationToken.None));
         Assert.Null(await h.Fleet.ReadNowAsync(account, CancellationToken.None));
         Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        Assert.Equal("1", h.Fleet.WhyNoUsage(account)!.Args!["n"]);   // still the one failure of the automatic read
+        Assert.Equal("1", h.Fleet.WhyNoUsage(account)!.Words.Args!["n"]);   // still the one failure of the automatic read
     }
 
     [Fact]
@@ -293,9 +299,9 @@ public class UsageAndSignInTests : IDisposable
     {
         using var slow = new Harness(readTimeout: TimeSpan.Zero);
         var account = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
-        slow.Accounts.Record(account, new Used(slow.Clock.Now, [new WindowUse("five_hour", 0.3, null)]));
+        slow.Accounts.Record(account, new Used(slow.Clock.Now, [new WindowUse(WindowUse.FiveHours, 0.3, null)], UsageSource.Cli));
         Assert.Null(await slow.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        Assert.Equal(0.3, slow.Accounts.List().Single().Windows.Single().UsedShare);
+        Assert.Equal(0.3, slow.Accounts.List().Single().Windows.Single().Window.UsedShare);
     }
 
     [Fact]

@@ -163,7 +163,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
         var read = UsageReads.CodexWindows(snapshot, s.Core.Now);
         if (read.Count == 0 || (windows is not null && windows.SequenceEqual(read))) return;
         windows = read;
-        s.Core.Report(new Used(s.Core.Now, read), record: true);
+        s.Core.Report(new Used(s.Core.Now, read, UsageSource.AppServer), record: true);
     }
 
     // The context is the last model call's tokens of the window; the thread's running total, less what it held before this turn's first call, is what the turn spent.

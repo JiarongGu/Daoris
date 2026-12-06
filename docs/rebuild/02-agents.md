@@ -1,10 +1,11 @@
 # Wave 1, the pilot: unit 2 (Agents) with the kernel's first slice
 
-Purpose: run another maker's agent as a process under one of root’s accounts, tell what it says and what happens
-to it as facts, and say which tier ran. Ceiling: Agents 3,500 / 2,818 lines (`tools/units.json`, the M1 pass's 3,500 / 2,800),
-the tests raised by the measured 10 of a served tool's typed fields (`Field`: text, a flag, a number or a list, optional where it says; `05-lines.md`,
-*Daoris's own tools*) and 8 of a builder's run naming who commits in its launch environment; the kernel slice counts toward the kernel's. Builders read this note and its harvest sheet, `02-agents-harvest.md`; they never
-read the old code under `src/Daoris.Desktop`.
+Agents runs another maker's agent as a process under one of root’s accounts, records what it says and what happens
+to it as facts, and says which tier ran.
+`tools/units.json` holds the current ceilings. The M1 pass began at 3,500 production and 2,800 test lines. The test
+ceiling grew by 10 lines for a served tool's typed fields (`Field` in `05-lines.md`, *Daoris's own tools*) and by 8
+for naming who commits in a builder's launch environment. The kernel slice counts toward the kernel's ceilings.
+Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leave the old desktop code alone.
 
 ## Projects
 
@@ -81,6 +82,7 @@ public interface IAgents
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);  // refuses an unknown agent, a model or mode not offered, an account of another agent or one off, naming what exists;
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
+    Task<UsageRead> ReadAsync(AccountId account, bool owner, CancellationToken ct); // the reading or the failure of this attempt, with its source
     Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);   // through ACP: a session the agent takes is signed in; refused for want of authentication, it runs `authenticate`; `phase` hears Starting, then (only where `authenticate` runs) Browser and Checking
                                                            // with the method `initialize` offered (root completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked;
                                                            // AgentUnstarted: no adapter is installed (a sign-in never installs) or the program did not start; SignInStopped: it ended with no word from the agent (no login offered, an ask to show what is no address, the login failing, the process ending, or nobody finishing it in time)
@@ -101,13 +103,16 @@ public abstract record RunFact(DateTimeOffset At);
 public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
 public sealed record ModeChanged(DateTimeOffset At, ModeRan Mode) : RunFact(At);         // the agent says it runs in another mode after the open
-public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows) : RunFact(At);
+public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows, UsageSource Source, string? Plan = null,
+    ExtraUsageBalance? Extra = null, IReadOnlyList<PrepaidBalanceEntry>? Prepaid = null) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
 public sealed record SignedIn(DateTimeOffset At) : RunFact(At);                          // recorded by SignInAsync only; a run never says it
 public sealed record TurnEnded(DateTimeOffset At) : RunFact(At);
 public sealed record Ended(DateTimeOffset At, EndKind Kind, string? Raw) : RunFact(At);  // Done, Limit, Access, Transient, Fatal, Cancelled
-public sealed record WindowUse(string Window, double UsedShare, DateTimeOffset? ResetsAt);
+public sealed record WindowUse(TimeSpan? Length, double UsedShare, DateTimeOffset? ResetsAt, string? Label = null,
+    UsageBucket? Bucket = null, bool Extra = false);
+public sealed record UsageBucket(string Name, string? Group = null);
 ```
 
 Where a line goes next (moves, hand-over, retries in the same conversation) is unit 5's; whether a permission is granted
@@ -191,13 +196,23 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   key variables dropped by name (a session never bills pay-per-use), every `DAORIS_` variable stripped; the account's home
   variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the agent's own program from its install
   (Claude: `CLAUDE_CODE_EXECUTABLE` and the program of its usage command; Codex: the program of its usage command); for the third kind its endpoint variables; and for a run given who commits (`StartRequest.CommitAs`, a builder's: Copies' `CommitIdentity` of its copy) `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, so a commit in the agent's own shell is by the repository, never the machine's global identity (it limits nothing). Homes are created before the start.
-- **Accounts**, the fresh design: one `accounts.json` of latest facts through `FileStore` (per account: id, agent, the owner's label if given, number in its kind, added,
-  folder, on, signedIn, failCount, retryAt, note; per window: used share, resetsAt, observedAt, source). No history.
+- **Accounts** keep the latest facts in `agents/accounts/accounts.json` through `FileStore`.
+  The account keeps its identity, switches, sign-in, wait and note. Its optional `usage` holds its plan, windows and balances.
+  Each window and balance observation carries its time and source. Older account records open with their sign-in and settings
+  and start with empty readings. A successful read refills them. Older builds opening the rewritten store are unsupported.
   State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.
   Five events change facts: switch, limit message, readout, start result, clock. Off is one flag and tears nothing down;
   on clears failCount and retryAt and is choosable at once. "Extra usage allowed" is a per-account root boolean,
-  default off. Choice is a pure function: most headroom among accounts on, signed in and unblocked, a tie within five
-  points broken by the weekly window that lapses first; one try per account per backoff step, then a stored wait.
+  default off. A provider's explicit extra-usage share triggers that opt-in. Headroom comes from quota shares of any
+  duration. Choice takes the most headroom among accounts on, signed in and unblocked, with ties within five points
+  broken by the weekly window that lapses first. A failed start waits one backoff step before its next try.
+- **What a reading holds.** Orca's durations and named buckets fit `WindowUse`, with a share from 0 to 1, a reset,
+  and a provider label for an unknown duration. `UsageReads` maps Claude's five-hour and weekly keys to 5 h and 7 d
+  and puts its per-model weeks in the `models` group. Codex gives each duration in minutes. A reading names its
+  channel as `cli`, `app-server` or `endpoint`. `CurrencyBalance` carries the currency, balance, spending and limit,
+  while `CreditBalance` carries the credit balance and whether it is unlimited. A prepaid reading carries total,
+  granted and topped-up amounts for each currency. The account card shows reported balances for the owner.
+  `AccountJudge` bases account decisions on quota shares, sign-in and waits. The Usage page uses quota shares.
 - **Usage reads** pull one per account at a time, with a timeout, only for accounts in use or asked about, with backoff
   on failure; a failed read keeps the old value with its age; unknown is not full. Claude by `get_usage` over
   stream-json (`--system-prompt-snapshot off`), Codex by the app-server's rate-limits read (and, in the same session, its account read).
@@ -211,10 +226,16 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   file (an emptied, restored file is never a sign-out); an idle account's login is almost always near expiry, so skipping it would leave every reading stale. The machine account (the owner's own Claude Code folder, which an interactive
   Claude Code shares and the guard does not serialize) is Orca's case: it is read while its token is fresh, and while it is expiring it is not renewed, the press included, and says it updates the next time Claude runs.
   A login that cannot be renewed (the access token lapsed and no refresh token, or its `refreshTokenExpiresAt`, in milliseconds or, below the year 2001 in them, seconds, passed; `SignInShape.Dead`) is recorded signed out, says to sign in again, and is never retried.
-  A read that gets nothing says why, carried by the read itself (`UsageRead.Why`; `IAgents.WhyNoUsage` is the last one): no probe, at its limit until a time, backing off until a time after n failures with the last reason, the agent could
-  not start, it exited with a code and its last error line (`Redaction.Line`: userinfo, token-shaped strings and machine paths, a path's rest of the line with it, masked; 200 characters), its answer held no usage, no answer within the bound, the
-  machine account's expiring token, or a dead login; the card's refusal and `<id>/read-failed` show it, and each failed read writes one line of it to the host log (the key and its arguments, never a token or a path).
-  The rows judge a window past its reset as free since it (a `window` row reading "Free", reset {at}, share 0, from `AccountJudge.Lapsed`; nothing stored is rewritten),
+  A read that gets nothing carries a `UsageFailure` and its attempted source where there is a probe.
+  `UsageFailureKind` covers Orca's relevant credential, refresh, transport, server, parse, limit, CLI and
+  unavailable outcomes. Its `agents.read.*` words give the local reason in English and Chinese, including the
+  account's wait, a backoff with the last failure, an exit code and redacted error line, and the read timeout.
+  `UsageRead.Why` supplies those same words to the card's refusal, the `<id>/read-failed` row and the host log.
+  `IAgents.WhyNoUsage` gives the last failure. `Redaction.Line` masks userinfo, token-shaped strings and machine paths
+  in an exit's error line, up to 200 characters.
+  The rows use the five-hour and weekly titles for those periods and say other durations in days, hours, minutes or seconds.
+  Claude's per-model window titles keep their provider wording.
+  A window past its reset reads free since then (a `window` row reading "Free", reset {at}, share 0, from `AccountJudge.Lapsed`),
   say until when a limited account waits (`WaitsOn`, `agents.account.waits.limit-until`) and when each window resets (`ResetWords`: a countdown in floored units and the clock in the machine's zone, the time alone today, else the weekday or date, in the row's `WaitsOn`; the page redraws
   it as the 30-second beat changes the words, which is at a minute, or past a day an hour), say the reading's age once for the account (`<id>/age`, `agents.window.age.*`, beside the plan), show a read in flight as
   `<id>/reading` and a read that gave nothing as `<id>/read-failed` beside the last reading, and mark the account `Accounts.Choose` would move to with the figure `next` on its row, which the line draws as a tag

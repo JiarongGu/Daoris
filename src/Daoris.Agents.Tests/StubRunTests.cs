@@ -106,8 +106,8 @@ public class StubRunTests : IDisposable
         var tier = One<TierRan>(turn);
         Assert.Equal(("stub-large", "stub-large", "stub-large"), (tier.Asked, tier.Acknowledged, tier.Ran));
         var used = One<Used>(await facts.Until(f => f is Used));
-        Assert.Equal("five_hour", used.Windows.Single().Window);
-        Assert.Equal(0.25, h.Accounts.List().Single().Windows.Single(w => w.Window == "five_hour").UsedShare);
+        Assert.Equal(WindowUse.FiveHours, used.Windows.Single().Length);
+        Assert.Equal(0.25, h.Accounts.List().Single().Windows.Single(w => w.Window.Length == WindowUse.FiveHours).Window.UsedShare);
 
         await run.FinishAsync();
         Assert.Equal(EndKind.Done, Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd())).Kind);
@@ -252,7 +252,7 @@ public class StubRunTests : IDisposable
         Assert.Contains("'stub 2'", refused.Message);
         Assert.Contains("home", refused.Message);
 
-        h.Accounts.Record(a, new Used(h.Clock.Now, [new WindowUse("five_hour", 0.8, h.Clock.Now.AddHours(2))]));
+        h.Accounts.Record(a, new Used(h.Clock.Now, [new(WindowUse.FiveHours, 0.8, h.Clock.Now.AddHours(2))], UsageSource.Cli));
         Assert.Equal(b, h.Accounts.Choose(TestAgents.Stub, null));
         var (second, facts) = await h.Start(h.Request("two", resume: first.Conversation));
         Assert.Equal(a, second.Account);

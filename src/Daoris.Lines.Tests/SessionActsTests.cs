@@ -126,7 +126,7 @@ public class SessionActsTests
     public async Task A_line_whose_move_waits_for_an_accounts_reset_after_its_ask_queued_holds_no_place_and_no_ask()
     {
         using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new Daoris.Agents.WindowUse("five_hour", 0.5, null)]));   // a has the room: the line starts there
+        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new(TimeSpan.FromHours(5), 0.5, null)], Daoris.Agents.UsageSource.Cli));   // a has the room: the line starts there
         var line = await world.Start("Limited", "stub:say done");
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the first turn");
         var busy = await world.Busy();
@@ -144,7 +144,7 @@ public class SessionActsTests
     public async Task A_parked_lines_reopen_that_waits_for_the_machine_gives_up_its_ask_when_every_account_turns_limited_and_waits_for_the_reset()
     {
         using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new Daoris.Agents.WindowUse("five_hour", 0.5, null)]));   // a has the room
+        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new(TimeSpan.FromHours(5), 0.5, null)], Daoris.Agents.UsageSource.Cli));   // a has the room
         var line = await world.Start("Parked", "stub:say done");
         await world.Until(line, f => f.OfType<PartEnded>().Any(e => e.How == "Parked"), "the idle part parked");   // a word now wakes a parked line: its reopen asks for a place
         var busy = await world.Busy();

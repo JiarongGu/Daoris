@@ -69,7 +69,7 @@ public class CodexDoorTests : IDisposable
     public async Task The_accounts_windows_are_read_from_the_typed_rate_limit_frames()
     {
         var used = (await Recorded_turn()).OfType<Used>().Last();
-        Assert.Equal([("five_hour", 0.0, DateTimeOffset.FromUnixTimeSeconds(1796512346)), ("seven_day", 0.16, DateTimeOffset.FromUnixTimeSeconds(1797010254))], used.Windows.Select(w => (w.Window, w.UsedShare, w.ResetsAt!.Value)));
+        Assert.Equal([(WindowUse.FiveHours, 0.0, DateTimeOffset.FromUnixTimeSeconds(1796512346)), (WindowUse.Week, 0.16, DateTimeOffset.FromUnixTimeSeconds(1797010254))], used.Windows.Select(w => (w.Length!.Value, w.UsedShare, w.ResetsAt!.Value)));
     }
 
     [Fact]
