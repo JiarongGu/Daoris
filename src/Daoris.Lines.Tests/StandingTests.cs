@@ -231,4 +231,56 @@ public class StandingTests
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Authored?.StartsWith("xxx") == true);
         Assert.EndsWith("…", row.Title.Authored);
     }
+
+    [Fact]
+    public async Task A_keyed_word_told_to_a_parked_line_wakes_it_once_and_the_same_key_told_again_says_nothing()
+    {
+        using var world = new World();
+        var line = await world.Stand("stub:say hi");
+        await world.Until(line, f => Parked(f), "the first turn settled");
+
+        await world.Lines.TellAsync(line, "ended/s-1", "stub:say heard", Bound);
+        await world.Until(line, f => Parked(f, 2), "the turn the word woke");
+        await world.Lines.TellAsync(line, "ended/s-1", "stub:say heard", Bound);   // the same end read again
+
+        var facts = world.Facts(line);
+        var said = Assert.Single(facts.OfType<Said>(), s => s.Key == "ended/s-1");
+        Assert.Equal(("lines", "heard"), (said.By, facts.OfType<TurnEnded>().Last().Last));
+        Assert.Equal(2, facts.OfType<TurnEnded>().Count());
+    }
+
+    [Fact]
+    public async Task A_standing_line_is_known_once_stood_its_row_is_the_main_one_in_the_catalogues_words_and_a_say_names_the_session_it_is_and_root_s_last_word_is_read()
+    {
+        using var world = new World();
+        Assert.False(world.Lines.Knows("assistant"));
+        var line = await world.Stand("stub:say hi");
+        await world.Until(line, f => Parked(f), "the first turn settled");
+        Assert.True(world.Lines.Knows("assistant"));
+        Assert.Null(world.Lines.LastWord(line));   // nothing root said yet
+
+        var said = await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "plan\nstub:say ok" }), By: world.Actors.Root), Bound);
+        await world.Lines.TellAsync(line, "ended/s-1", "stub:say heard", Bound);   // a word of the line's own is no word of root's
+
+        Assert.Equal(($"session/{line.Value}", (1, "plan\nstub:say ok")), (said.Made, world.Lines.LastWord(line)));
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}");
+        Assert.Equal(("main", "Assistant"), (row.Class, row.Title.Words!.Key));
+    }
+
+    [Fact]
+    public async Task A_change_folds_the_one_new_fact_and_never_reads_the_whole_log_again()
+    {
+        using var world = new World();
+        var line = await world.Stand("stub:say hello");
+        await world.Until(line, f => Parked(f), "the first turn settled");
+        File.Delete(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", "assistant.jsonl"));   // what was read stays read: a change reads no log
+
+        await Say(world, line, "stub:say again");
+        await world.Until(line, f => Parked(f, 2), "the next turn");
+
+        var facts = world.Facts(line);
+        Assert.Contains(facts, f => f is Spoke { Text: "hello" });
+        Assert.Equal(["hello", "again"], facts.OfType<Spoke>().Select(s => s.Text));
+        Assert.Single(facts.OfType<Started>());
+    }
 }
