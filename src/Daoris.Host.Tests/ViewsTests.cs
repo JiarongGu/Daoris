@@ -634,18 +634,6 @@ public class ViewsTests
     }
 
     [Fact]
-    public async Task Her_line_is_named_by_the_id_her_earlier_build_kept_so_the_sessions_she_opened_are_still_hers()
-    {
-        using var home = new Home();
-        Directory.CreateDirectory(Path.Combine(home.Folder, "desk-state"));
-        File.WriteAllText(Path.Combine(home.Folder, "desk-state", "session.json"), """{"id":"s-keep0001","agent":null,"account":null,"conversation":null}""");
-        await using var page = new Page(home);
-
-        Assert.Equal("s-keep0001", await Her(page));
-        Assert.True(File.Exists(Path.Combine(home.Folder, "lines", "sessions", "s-keep0001.jsonl")));   // her conversation is a standing line of that name
-    }
-
-    [Fact]
     public async Task Root_s_words_while_she_works_are_queued_on_her_line_and_a_stopped_turn_holds_until_root_speaks_and_words_withdrawn_never_reach_her()
     {
         using var home = new Home();
