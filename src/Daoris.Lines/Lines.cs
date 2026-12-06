@@ -92,7 +92,7 @@ public sealed class Lines : IDisposable
             var log = new FactLog<LineFact>(Folder, session, Clock);
             if (log.Read().FirstOrDefault().Fact is not Started started || started.Standing) continue;   // a standing line is stood again by its owner (StandAsync), with the arguments only the owner holds
             if (!known.TryGetValue(session, out var words)) continue;   // a log whose session the ledger does not hold has nothing to carry on
-            lines[session] = new Line(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath), log) { Unheld = true };
+            lines[session] = new Line(this, session, words, LineKind.Builder(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath)), log) { Unheld = true };
         }
         foreach (var line in lines.Values.Where(l => open.Contains(l.Id) || l.State.Over || l.State.Landing is not null)) line.Resume();   // an over or landed line still closes and tidies what a kill left
     }
@@ -198,7 +198,7 @@ public sealed class Lines : IDisposable
         if (!Options.Work.WordsOfSessions().TryGetValue(session.Value, out var words) || !Options.Work.Open().Any(o => o.Session == session)) throw new InvalidOperationException($"{session.Value} has exited: it is not started");
         var declared = Options.Delivery.LineOf(repo);
         var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, session.Value, declared, session.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
-        var line = new Line(this, session.Value, words, copy, new FactLog<LineFact>(Folder, session.Value, Clock));
+        var line = new Line(this, session.Value, words, LineKind.Builder(this, session.Value, words, copy), new FactLog<LineFact>(Folder, session.Value, Clock));
         line.Append(new Started(repo.Value, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value, declared));   // the builder row covering the repository, else the default
         lock (sync) lines[session.Value] = line;   // found by a look only once its first fact is written
@@ -212,7 +212,7 @@ public sealed class Lines : IDisposable
     public Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var line = new Line(this, spec.Id, new Daoris.Work.SessionWords(spec.Title, "", ""), null, new FactLog<LineFact>(Folder, spec.Id, Clock), spec);
+        var line = new Line(this, spec.Id, new Daoris.Work.SessionWords(spec.Title, "", ""), LineKind.Of(spec, Options), new FactLog<LineFact>(Folder, spec.Id, Clock));
         try
         {
             lock (sync)   // one stand of an id writes its first fact

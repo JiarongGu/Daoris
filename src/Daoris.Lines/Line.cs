@@ -14,24 +14,22 @@ namespace Daoris.Lines;
 /// <summary>One line: its fact log and its open part, with the delivery half (<see cref="LineDelivery"/>: the copy, the head submitted, the landing watched, the exit) it holds. Every decision runs under one gate, so a word, a turn's end and a
 /// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and its timer
 /// wakes the line to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
-internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLease? copy, FactLog<LineFact> log, StandingLine? standing = null)
+internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind kind, FactLog<LineFact> log)
 {
     SessionId Session => new(id);
     LineDelivery? delivery;
     /// <summary>The delivery half: this line's copy, its head submitted to Delivery, and the tools that act on the copy; none for a standing line, which has no copy to take, no head to submit and no landing to watch.</summary>
-    internal LineDelivery? Delivery => copy is null ? null : LazyInitializer.EnsureInitialized(ref delivery, () => new LineDelivery(this, lines, id, copy));
+    internal LineDelivery? Delivery => kind.Delivery is { } make ? LazyInitializer.EnsureInitialized(ref delivery, () => make(this)) : null;
     /// <summary>The delivery half where the line has one: what only a builder's line does (its tools, its end) goes through here.</summary>
     internal LineDelivery Delivered => Delivery ?? throw Refused("standing", "a standing line has no delivery");
     internal bool Unheld { init { if (Delivery is { } held) held.Unheld = value; } }
-    /// <summary>The line's kind, read from its first fact alone.</summary>
-    bool Standing => State.Started.Standing;
-    /// <summary>The role the line's parts are cast to and scoped by: its own where it stands, else the builder.</summary>
-    string Role => Standing ? standing!.Role : CastRoles.Builder;
-    string Folder => Standing ? standing!.Folder : Delivered.CopyPath;
+    /// <summary>The role the line's parts are cast to and scoped by, and the folder they work in: the kind's.</summary>
+    string Role => kind.Role;
+    string Folder => kind.Folder;
     bool CopyHeld() => Delivery?.CopyHeld() ?? true;
     Task<bool> SubmitAsync(LineState state) => Delivery?.SubmitHeadAsync(state) ?? Task.FromResult(true);
     /// <summary>Where the line's repository sits for the access it is read at: the machine for a standing line.</summary>
-    string Place => Options.PlaceOf(State.Started);
+    string Place => kind.Place();
     internal SessionWords Opened => opened;
     const int LastCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string StallWait = "stalled";
@@ -70,12 +68,15 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     Part? current;
 
     Asking? asking;
-    internal Asking Asks => asking ??= new Asking(lines, id, () => State, Append, () => Folder, part => Hear(part, () => HeardPartAsync(part)));
+    internal Asking Asks => asking ??= new Asking(lines, id, kind, () => State, Append, part => Hear(part, () => HeardPartAsync(part)));
 
     /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `ask_part` for another
     /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
     /// nothing in a call says who calls.</summary>
-    IReadOnlyList<Tool> ToolsOf(Actor actor) => Standing ? standing!.Tools(actor) : [
+    IReadOnlyList<Tool> ToolsOf(Actor actor) => kind.Tools(this, actor);
+
+    /// <summary>A builder's tools (<see cref="LineKind.Builder"/>): the ask, the say and the delivery half's.</summary>
+    internal IReadOnlyList<Tool> BuilderTools(Actor actor) => [
         new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words; the role `panel` brainstorms it, "
             + "each panel holder listing proposals on its own and the supervisor synthesising them.", ["role", "words"],
             (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], actor, ct)),
@@ -175,7 +176,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     AccountId? CastAccount()
     {
         var state = State;
-        if (Options.SeatOf(Role, state.Started) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
+        if (kind.Seat(Role) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
         return Options.Accounts.Of(AgentOf(state)).Select(a => a.Id).FirstOrDefault(id => id.Value == cast.Account);
     }
 
@@ -200,7 +201,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(LineState state) =>
-        Brief.Prompt(state.Started.Standing ? standing!.Brief() : Brief.Standing(id, opened.Title), Brief.Of(state, opened, Brief.Bound), brief => Spill("brief")(brief));
+        Brief.Prompt(kind.Brief(), Brief.Of(state, opened, Brief.Bound), brief => Spill("brief")(brief));
 
     static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
 
@@ -222,7 +223,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal (string Name, Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Options.Scheduler.Wait(Daoris.Kernel.Ask.Session, id);
 
     /// <summary>The repository of a session the builder asked of another that has not answered yet, the line's wait while parked; none without one.</summary>
-    internal string? AskedOf => Standing ? null : Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
+    internal string? AskedOf => !kind.AsksOfParts ? null : Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
 
     /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the row's wait goes with it.</summary>
     internal void Withdraw()
@@ -246,12 +247,12 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         // The model and effort are the cast row's for the builder role, where the row is for the agent that opens (a model names one agent's own).
         // The harness mode is the role's whatever the agent: `own` (the default) sets none, `full` is its full access, `ask` its ask mode, whose asks go to the
         // judge. What the part records is the mode the agent reported running in, never the one asked for.
-        var cast = Options.SeatOf(Role, state.Started);
+        var cast = kind.Seat(Role);
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         var request = new StartRequest(agent, account, Folder, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionVerdict.Deny("not started")),
-            Modes.Of(cast?.Mode), state.Started.Standing ? null : CommitIdentity.In(Folder));   // a commit in its own shell is by the repository, as its commit tool's is
+            Modes.Of(cast?.Mode), kind.CommitAs());   // a commit in its own shell is by the repository, as its commit tool's is
         Place? place = null;
-        if (!state.Started.Standing)   // the owner's own words never queue for the machine: only a builder's part asks it for a place
+        if (kind.TakesAdmission)   // the owner's own words never queue for the machine: only a builder's part asks it for a place
         {
             if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
             if (ticket is null) (ticketFor, ticket) = (agent, Options.Agents.Admit(request, new Seating(id, state.Started.Repo, Role, Options.Turn())));
@@ -361,7 +362,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>A standing line keeps every message, not each turn's last: written once, as the message ends, bounded as a turn's last message is (the whole in a file beyond it).</summary>
     void Speak(Part part)
     {
-        if (!Standing || part.Spoken || part.Last.Length == 0) return;
+        if (!kind.KeepsEveryMessage || part.Spoken || part.Last.Length == 0) return;
         part.Spoken = true;
         var text = part.Last.ToString();
         Append(new Spoke(part.Id, text.Length <= LastCap ? text : text[..LastCap], text.Length <= LastCap || Spilled("spoke", text) is not { } file ? null : Path.GetFileName(file)));   // named in the line's folder, no machine path
@@ -799,7 +800,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             var placed = await Asks.SupervisorAsync($"The next part of the line could not be opened: {state.FailedWhy}", $"place-{state.Asks.Count(a => a.Kind == "place")}", Life);
             Append(new Requested("place", placed?.Value, Request: placed?.Request));
         }
-        if (state.Parts.Count == 0) { if (!Standing) await OpenFirstHeldAsync(); else if (state.Pending.Count > 0) await ReopenAsync(); }   // a standing line opens at its first word, never at a look
+        if (state.Parts.Count == 0) { if (kind.OpensAtLook) await OpenFirstHeldAsync(); else if (state.Pending.Count > 0) await ReopenAsync(); }   // a standing line opens at its first word, never at a look
         else if ((state.Waits == PlaceWait || state.Parked) && state.Open is null) await PlaceHeldAsync();
         else if (state.StoppedTurn is not null && state.Open is null)   // a word that came for a stopped turn goes now, on the agent a hand-over names where one of its accounts is ready
             await ActAsync(state.HandingTo is not null && Decider.Decide(state, Trigger.HandOver, ReachOf(state)) is Decision.Move hand ? hand : Decider.Decide(state, Trigger.WordKept));
@@ -908,7 +909,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
         if (State is not { Over: false, Landing: null }) return;
         foreach (var asked in State.OpenSays) Hear(asked.Value, () => HeardAsync(asked));   // a say asked before a restart: its answer is waited on again
-        if (!Standing) foreach (var (part, _, _, _) in Options.Work.PartsOf(Session)) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
+        if (kind.AsksOfParts) foreach (var (part, _, _, _) in Options.Work.PartsOf(Session)) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 
@@ -925,7 +926,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     public Task Release() => current is { Ended.Task.IsCompleted: false } part ? part.Run.CancelAsync() : Task.CompletedTask;
 
     /// <summary>Whether the line's session exited in the ledger: no part is opened for it.</summary>
-    bool Exited => !Standing && !Options.Work.Open().Any(o => o.Session == Session);
+    bool Exited => kind.ExitsWithWork && !Options.Work.Open().Any(o => o.Session == Session);
 
     /// <summary>A failure the line cannot mend now is a fault, never an exception into a pump.</summary>
     internal async Task Guarded(Func<Task> act)

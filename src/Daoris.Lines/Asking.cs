@@ -11,7 +11,7 @@ namespace Daoris.Lines;
 /// builder's own `ask` to a role. The wait is on the question's answer, woken by its fact and ended by its deadline, never under the line's gate;
 /// a question to root is a fact of the line while it stands, so its row says it needs them. An ask a rule allows writes no fact: it is counted by its tool, in
 /// memory, one row a tool.</summary>
-internal sealed class Asking(Lines lines, string line, Func<LineState> state, Action<LineFact> append, Func<string> copy, Action<string> hearPart)
+internal sealed class Asking(Lines lines, string line, LineKind kind, Func<LineState> state, Action<LineFact> append, Action<string> hearPart)
 {
     readonly Dictionary<string, (int Count, DateTimeOffset Last)> allowed = [];
     readonly CancellationTokenSource over = new();
@@ -42,8 +42,8 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
 
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
-        var lowered = RoleAsk.Lower(_ => state().Started is { Standing: false } at ? new RepoId(at.Repo) : null,   // a standing line's asks sit at the machine, as no repository
-             asker, ask, copy(), state().Started.Standing ? $"The Daoris {asker.Role}" : $"Line {line}'s builder", Agent, RoleAsk.Within);
+        var lowered = RoleAsk.Lower(_ => kind.Repo,   // a standing line's asks sit at the machine, as no repository
+             asker, ask, kind.Folder, kind.CardName(asker), Agent, RoleAsk.Within);
         var acted = await Options.Work.ActAsync(Carded(lowered.Act), asker, ct);
         if (acted.Answered is not { } answered)   // no card: a rule decided
         {
@@ -77,7 +77,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     public async Task<string> AskRoleAsync(string role, string words, Actor asker, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(role) || string.IsNullOrWhiteSpace(words)) throw new ArgumentException("an ask names its role and its words");
-        var place = Options.PlaceOf(state().Started);
+        var place = kind.Place();
         if (role == "panel")
         {
             var round = await Options.Work.PanelAsync(Asked(role, place, $"Line {line}'s builder asks: {words}"), asker, ct);
@@ -108,7 +108,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
         SessionId? part = null;
-        var card = Carded(new ActAsk(Call.Part, repo, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", copy())));
+        var card = Carded(new ActAsk(Call.Part, repo, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", kind.Folder)));
         try
         {
             var ask = new PartAsk(repo, title, brief) { From = new SessionId(line), Card = card };
@@ -156,10 +156,9 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     /// the line says so at once and puts nothing to Work. About is its own question's name, the same one while it waits.</summary>
     public async Task<Asked?> SupervisorAsync(string words, string about, CancellationToken ct)
     {
-        var started = state().Started;
-        if (Options.SeatOf("supervisor", started) is null) return null;
+        if (kind.Seat("supervisor") is null) return null;
         var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", lines.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
-        { Place = Options.PlaceOf(started) };
+        { Place = kind.Place() };
         return await Options.Work.AskAsync(question, Supervisor, ct);
     }
 
@@ -167,10 +166,9 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     /// card it then is. Work sets its deadline a day past the vacancy's exit.</summary>
     public Task<Asked> TellAsync(string words, CancellationToken ct)
     {
-        var started = state().Started;
         var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
             "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", lines.Clock.Now + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
-        { Place = Options.PlaceOf(started), ActKind = Question.Say, Evidence = words };
+        { Place = kind.Place(), ActKind = Question.Say, Evidence = words };
         return Options.Work.AskAsync(question, Supervisor, ct);
     }
 

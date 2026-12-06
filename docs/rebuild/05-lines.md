@@ -62,11 +62,16 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   take, retake and return), the head submitted to Delivery, the watch of the landing, the landed exit, the tidy, the stop and finish exits, and the tools that act on the copy (`done`, `OwnTools`). The line
   calls into its delivery (submit the head, hold the copy, release; the delivery returns the copy itself) and the delivery calls back into the line (a fact, a held word, the end of the part, a fault).
   A builder's line holds a delivery; a standing line holds none (`Line.Delivery` is null, and the three places that asked the delivery ask it through `CopyHeld`, `SubmitAsync` and `Delivered`).
+- **A line's kind.** What differs between a builder's line and a standing one is one internal record, `LineKind`, made when the line is made (`LineKind.Builder` from its copy and session, `LineKind.Of(StandingLine)`) and
+  taken by the `Line` constructor: the role, the folder, the tools, the brief, the commit identity, the repository (none for a standing line), the seat and the place its asks sit at, the card's name, whether the line
+  opens at a look or at its first word, asks other repositories' parts, exits with its Work session, takes the machine's admission, keeps every message, and its delivery (none for a standing line). `Line`, `Asking` and
+  `Lines` consult it and never branch on the kind; adding a difference adds a field. It is derived, never stored: `Started.Standing` is the one persisted mark (a restart skips a standing log), and the pure judges and rows
+  that read a state (`LineState.Owes`, the decider, the rows' acts and titles, the story's window) keep reading it.
 - **Standing lines.** A line with a conversation and no delivery (the assistant's, D405): `Lines.StandAsync(StandingLine)`. It has no repository, copy, landing or Work ledger
   session (D401 rejected a ledger session for her): it is named by the id its owner gives, which is its log's name (`sessions/<id>.jsonl`), and nothing but that log records it, so Work's ledger,
-  `Restore` (which skips a standing log) and `Exited` (never true for it) do not know it. Its owner gives, at every start, what the line does not store: its role (the seat that casts its
+  `Restore` (which skips a standing log) and the exit (its kind never exits with a session) do not know it. Its owner gives, at every start, what the line does not store: its role (the seat that casts its
   agent, model and effort, the scheduler's role, the actor's scope), its working folder, the tools each part is served (as that part's actor; a builder's `ask`, `ask_part`, `say`, `done`
-  and git tools are not served), and the brief a part with no memory of the line opens on. Its place is the machine. The kind is one field, `Started.Standing`, read where it matters: the decider
+  and git tools are not served), and the brief a part with no memory of the line opens on. Its place is the machine. Its kind is read by the pure judges and rows from `Started.Standing`: the decider
   (`LineState.Owes`: no commit is owed, so a turn's end nudges and asks no one, and an idle part parks), `StandAsync` and `Restore`, the brief (no ask), and the rows (no *Finish* or *Stop*, no `repo` fact; *Stop turn*,
   words queued, withdrawn, reworded and sent now, limits, moves, parking, resume and the scheduler's wait are the builder line's own pieces). A restart resumes it where a turn was cut when its owner stands it again.
   Every message is kept as a `Spoke(part, text, rest)` fact, written as the message ends (a call, the turn's end, a stop or a limit cuts it), its text bounded as a turn's last message is (4,000, the whole in a file
