@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { acquireLock, treeOf, writeReceipt } from "./receipt.ts";
 
 const kitDir = import.meta.dirname;
 const slnx = "Daoris.Rebuild.slnx";
@@ -47,9 +48,10 @@ export function redExcerpt(out: string): string {
   return [...failed, ...(failed.length > 0 ? ["..."] : []), lines.slice(-40).join("\n")].join("\n");
 }
 
-export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?: string; wall: number; ran: string[] } {
+export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?: string; wall: number; ran: string[]; times: { name: string; ms: number }[] } {
   const started = Date.now();
   const ran: string[] = [];
+  const times: { name: string; ms: number }[] = [];
   for (const step of steps(dir)) {
     if (step.when && !step.when()) continue;
     const t = Date.now();
@@ -58,19 +60,31 @@ export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?
     const green = r.status === 0 && (step.passes?.(out) ?? true);
     console.log(`${green ? "ok  " : "RED "} ${step.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);
     ran.push(step.name);
+    times.push({ name: step.name, ms: Date.now() - t });
     if (!green) {
       console.log(redExcerpt(out));
-      return { ok: false, red: step.name, wall: Date.now() - started, ran };
+      return { ok: false, red: step.name, wall: Date.now() - started, ran, times };
     }
   }
-  return { ok: true, wall: Date.now() - started, ran };
+  return { ok: true, wall: Date.now() - started, ran, times };
 }
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const d = args.indexOf("--dir");
   const dir = resolve(d >= 0 ? args[d + 1] : ".");
-  const result = check(dir);
+  // One full run at a time on the machine: two together slow each other more than twice over. The wait is bounded and said.
+  const wait = Number(process.env.DAORIS_CHECKS_WAIT_MS ?? 20 * 60_000);
+  const branch = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
+  let release: () => void;
+  try { release = acquireLock(dir, { branch, waitMs: wait, say: console.log }); } catch (e) { console.log((e as Error).message); process.exit(1); }
+  const treeBefore = treeOf(dir);
+  let result: ReturnType<typeof check>;
+  try { result = check(dir); } finally { release(); }
+  if (result.ok && treeOf(dir) === treeBefore) {
+    const file = writeReceipt(dir, result.times);
+    console.log(file ? `receipt written for tree ${treeBefore.slice(0, 10)}` : "no receipt: the worktree is not clean");
+  }
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
   const v = args.indexOf("--verdicts");
   const verdicts = v >= 0 ? resolve(args[v + 1]) : join(dir, "local", "land", "verdicts.jsonl");

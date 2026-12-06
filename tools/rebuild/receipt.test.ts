@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { acquireLock } from "../receipt.ts";
 
 const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
-// A "common git directory" is any folder here: the lock only needs a place to write.
-const common = () => { mkdirSync(fixtures, { recursive: true }); return mkdtempSync(join(fixtures, "lock-")); };
-const lockFile = (dir: string) => join(dir, "daoris-checks", "run.lock");
+// A scratch repository: its .git is the common git directory the lock lives in.
+const common = () => { mkdirSync(fixtures, { recursive: true }); const d = mkdtempSync(join(fixtures, "lock-")); spawnSync("git", ["init", "-q"], { cwd: d }); return d; };
+const lockFile = (dir: string) => join(dir, ".git", "daoris-checks", "run.lock");
 
 // A clock the test drives: each sleep moves it, and may run what the holder does meanwhile.
 function clock(onSleep: () => void = () => {}) {
@@ -35,7 +35,7 @@ test("the wait has a deadline: past it the run stops and says who held the lock"
 test("a lock whose pid is gone is taken over", () => {
   const dir = common();
   const gone = spawnSync(process.execPath, ["-e", ""]).pid;
-  mkdirSync(join(dir, "daoris-checks"), { recursive: true });
+  mkdirSync(join(dir, ".git", "daoris-checks"), { recursive: true });
   writeFileSync(lockFile(dir), JSON.stringify({ pid: gone, branch: "rw/dead" }));
   const said: string[] = [];
   const release = acquireLock(dir, { branch: "rw/b", waitMs: 1000, say: (s) => said.push(s), ...clock() });
