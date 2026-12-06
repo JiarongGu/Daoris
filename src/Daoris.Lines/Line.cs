@@ -25,7 +25,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
     internal bool Unheld { init { if (Delivery is { } held) held.Unheld = value; } }
     /// <summary>The role the line's parts are cast to and scoped by, and the folder they work in: the kind's.</summary>
     string Role => kind.Role;
-    string Folder => kind.Folder;
+    string Folder => kind.Folder(this);
     bool CopyHeld() => Delivery?.CopyHeld() ?? true;
     Task<bool> SubmitAsync(LineState state) => Delivery?.SubmitHeadAsync(state) ?? Task.FromResult(true);
     /// <summary>Where the line's repository sits for the access it is read at: the machine for a standing line.</summary>
@@ -68,7 +68,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
     Part? current;
 
     Asking? asking;
-    internal Asking Asks => asking ??= new Asking(lines, id, kind, () => State, Append, part => Hear(part, () => HeardPartAsync(part)));
+    internal Asking Asks => asking ??= new Asking(lines, id, kind, () => Folder, () => State, Append, part => Hear(part, () => HeardPartAsync(part)));
 
     /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `ask_part` for another
     /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
@@ -250,7 +250,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
         var cast = kind.Seat(Role);
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         var request = new StartRequest(agent, account, Folder, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionVerdict.Deny("not started")),
-            Modes.Of(cast?.Mode), kind.CommitAs());   // a commit in its own shell is by the repository, as its commit tool's is
+            Modes.Of(cast?.Mode), kind.CommitAs(this));   // a commit in its own shell is by the repository, as its commit tool's is
         Place? place = null;
         if (kind.TakesAdmission)   // the owner's own words never queue for the machine: only a builder's part asks it for a place
         {
@@ -439,7 +439,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
 
     // ---- words ----
 
-    public Task SayAsync(string words, Actor by, Level level, CancellationToken ct, string? place = null) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null, Place: state.Started.Standing ? place : null), ct, by);   // where root looks is told to her alone: a builder is told what it is asked
+    public Task SayAsync(string words, Actor by, Level level, CancellationToken ct, string? place = null) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null, Place: kind.TellsPlace ? place : null), ct, by);   // where root looks is told to her alone: a builder is told what it is asked
 
     internal static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));

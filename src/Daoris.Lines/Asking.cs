@@ -11,7 +11,7 @@ namespace Daoris.Lines;
 /// builder's own `ask` to a role. The wait is on the question's answer, woken by its fact and ended by its deadline, never under the line's gate;
 /// a question to root is a fact of the line while it stands, so its row says it needs them. An ask a rule allows writes no fact: it is counted by its tool, in
 /// memory, one row a tool.</summary>
-internal sealed class Asking(Lines lines, string line, LineKind kind, Func<LineState> state, Action<LineFact> append, Action<string> hearPart)
+internal sealed class Asking(Lines lines, string line, LineKind kind, Func<string> folder, Func<LineState> state, Action<LineFact> append, Action<string> hearPart)
 {
     readonly Dictionary<string, (int Count, DateTimeOffset Last)> allowed = [];
     readonly CancellationTokenSource over = new();
@@ -43,7 +43,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<LineS
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var lowered = RoleAsk.Lower(_ => kind.Repo,   // a standing line's asks sit at the machine, as no repository
-             asker, ask, kind.Folder, kind.CardName(asker), Agent, RoleAsk.Within);
+             asker, ask, folder(), kind.CardName(asker), Agent, RoleAsk.Within);
         var acted = await Options.Work.ActAsync(Carded(lowered.Act), asker, ct);
         if (acted.Answered is not { } answered)   // no card: a rule decided
         {
@@ -108,7 +108,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<LineS
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
         SessionId? part = null;
-        var card = Carded(new ActAsk(Call.Part, repo, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", kind.Folder)));
+        var card = Carded(new ActAsk(Call.Part, repo, $"Line {line}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", folder())));
         try
         {
             var ask = new PartAsk(repo, title, brief) { From = new SessionId(line), Card = card };
