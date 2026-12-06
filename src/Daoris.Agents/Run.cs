@@ -33,7 +33,7 @@ public sealed class Run
     public string Conversation { get; }
     /// <summary>The mode the agent reported running in once open (a later one is a <see cref="ModeChanged"/> fact); null where it named none or the open failed.</summary>
     public ModeRan? Mode { get; }
-    /// <summary>Whether the run has ended: read at its start, true where it ended at its open (a resume refused, an agent that would not start), so it took no prompt.</summary>
+    /// <summary>Whether the run has ended: read once the open returned, true where it ended at its open (a resume refused, an agent that would not start), so it took no prompt; a run that ends after its prompt went, however soon, is not.</summary>
     public bool Ended => ended?.Invoke() ?? false;
 
     public IAsyncEnumerable<RunFact> Facts =>

@@ -138,7 +138,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
                 try { await door.ReapAsync(); }
                 finally { core.End(EndKind.Done, null); }
                 await core.Drained(RecordBound);
-            }, door.Mode, () => core.Ended);
+            }, door.Mode, () => core.EndedAtOpen);
     }
 
     /// <summary>Each caller waits with its own token; the read itself runs under the fleet's, so a caller that gives up does not fail the rest.</summary>

@@ -14,11 +14,11 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
     readonly CancellationTokenSource life = new();
     Task tail = Task.CompletedTask;
     TaskCompletionSource settled = Completed();
-    bool closing, ended, running;
+    bool closing, ended, running, turned;
 
     public ChannelReader<RunFact> Reader => channel.Reader;
     public DateTimeOffset Now => clock.Now;
-    public bool Ended { get { lock (gate) return ended; } }
+    public bool EndedAtOpen { get { lock (gate) return ended && !turned; } }
 
     /// <summary>Completes once the turn running now has ended (its TurnEnded handed on), or the run has. It is complete when no turn runs.</summary>
     public Task Settled { get { lock (gate) return settled.Task; } }
@@ -45,7 +45,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
         {
             if (ended) throw new InvalidOperationException("the run has ended");
             if (running) throw new InvalidOperationException("a turn is still running");
-            running = true;
+            running = turned = true;
             settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
     }
