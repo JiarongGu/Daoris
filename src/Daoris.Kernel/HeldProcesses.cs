@@ -194,17 +194,18 @@ public sealed class HeldProcess : IAsyncDisposable
 /// <summary>One output stream read as lines, ended as a reader's line is (`\n`, `\r` or `\r\n`), decoded from the bytes as they come. It reads the
 /// stream itself, not through a StreamReader: that one, asked for more characters than one read gave, waits for the writer's next bytes before it
 /// hands over what it has whenever a read filled its byte buffer, so complete lines of a full read were held back until the writer wrote again. A line
-/// that runs past the bound ends the read with an InvalidDataException (so a writer that never ends its line cannot fill the reader's memory) and a
-/// later read goes on after it, from what had been read.</summary>
+/// that runs past the bound ends the read with an InvalidDataException (so a writer that never ends its line cannot fill the reader's memory); a later
+/// read goes on after that line's next newline, the rest of it dropped. A byte-order mark first in the stream is skipped; a sequence the stream ends
+/// in the middle of is read as the replacement character.</summary>
 sealed class LineSource(StreamReader reader, int max)
 {
     readonly Stream stream = reader.BaseStream;
     readonly Decoder decoder = reader.CurrentEncoding.GetDecoder();
     readonly byte[] bytes = new byte[4096];
-    readonly char[] chars = new char[4096];
+    readonly char[] chars = new char[reader.CurrentEncoding.GetMaxCharCount(4096)];   // the bytes read and what the decoder held back from the read before
     readonly StringBuilder line = new();
     int at, length;
-    bool afterReturn, first = true;
+    bool afterReturn, first = true, skipping, ended;
 
     public async IAsyncEnumerable<string> Lines([EnumeratorCancellation] CancellationToken ct = default)
     {
@@ -217,27 +218,29 @@ sealed class LineSource(StreamReader reader, int max)
                 afterReturn = c == '\r';
                 if (c is '\r' or '\n')
                 {
-                    var done = line.ToString();
-                    line.Clear();
-                    yield return done;
+                    var done = skipping ? null : line.ToString();
+                    (skipping, line.Length) = (false, 0);
+                    if (done is not null) yield return done;
                 }
+                else if (skipping) continue;
                 else if (line.Length == max)
                 {
-                    line.Clear();   // a later read starts a new line from the next character
+                    (skipping, line.Length) = (true, 0);
                     throw new InvalidDataException($"a line ran past {max} characters");
                 }
                 else line.Append(c);
             }
+            if (ended) break;
             var read = await stream.ReadAsync(bytes, ct);
-            if (read == 0) break;
-            (at, length) = (0, decoder.GetChars(bytes, 0, read, chars, 0));
+            ended = read == 0;
+            (at, length) = (0, decoder.GetChars(bytes, 0, read, chars, 0, flush: ended));
             if (first && length > 0)
             {
                 first = false;
                 if (chars[0] == '﻿') at = 1;   // the mark some programs write first, as a StreamReader skips it
             }
         }
-        if (line.Length > 0)
+        if (line.Length > 0 && !skipping)
         {
             var rest = line.ToString();
             line.Clear();

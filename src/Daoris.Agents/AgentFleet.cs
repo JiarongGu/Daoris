@@ -29,7 +29,7 @@ public sealed record AgentFleetOptions
 /// <summary>The agents over the protocol door. It decides nothing about where a line goes next or whether a permission is granted.</summary>
 public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clock, AgentFleetOptions? options = null) : IAgents, IDisposable
 {
-    static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5);
+    static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5), RecordBound = TimeSpan.FromSeconds(15);   // RecordBound: what a run's end gives its last facts to reach the account
 
     readonly AgentFleetOptions o = options ?? new();
     readonly SignInGuard guard = new(clock, (options ?? new()).RefreshStagger);
@@ -129,6 +129,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
                 await door.InterruptAsync();
                 try { await door.ReapAsync(); }
                 finally { core.End(EndKind.Cancelled, null); }   // the place goes back whatever the reaping did
+                await core.Drained(RecordBound);
             },
             async () =>
             {
@@ -136,6 +137,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
                 core.Close();
                 try { await door.ReapAsync(); }
                 finally { core.End(EndKind.Done, null); }
+                await core.Drained(RecordBound);
             }, door.Mode, () => core.Ended);
     }
 

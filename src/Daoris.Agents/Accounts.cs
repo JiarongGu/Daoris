@@ -181,6 +181,9 @@ public sealed class Accounts
         Update(account, a => Apply(a, fact));
     }
 
+    /// <summary>Whether recording the fact changes the account (the facts <see cref="Apply"/> reads; any other leaves it as it was).</summary>
+    internal static bool Changes(RunFact fact) => fact is Limited or SignedOut or SignedIn or Used or Ended;
+
     static AccountFact Apply(AccountFact a, RunFact fact) => fact switch
     {
         Limited l => a with

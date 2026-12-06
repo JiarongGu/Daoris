@@ -1,9 +1,10 @@
+using System.Diagnostics;
 using System.Threading.Channels;
 using Daoris.Kernel;
 
 namespace Daoris.Agents;
 
-/// <summary>What a run's door reports into. Facts are recorded into the account, then handed on, in the order they happen; once the
+/// <summary>What a run's door reports into. Facts are handed on in the order they happen, those that change the account after they are recorded into it; once the
 /// run is closing or ended nothing more is taken, and Ended is the last. It also holds whether a turn runs, so a say, a finish and a
 /// door agree on it.</summary>
 internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn, Place? place = null)
@@ -57,16 +58,8 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
         {
             running = false;
             var done = settled;
-            if (closing || ended) done.TrySetResult();
-            else
-            {
-                var fact = new TurnEnded(Now);
-                Then(() =>
-                {
-                    Hand(fact, record: true);
-                    done.TrySetResult();
-                });
-            }
+            if (!closing && !ended) Hand(new TurnEnded(Now), record: true);
+            After(() => done.TrySetResult());
         }
         _ = ReadUsage();
     }
@@ -96,17 +89,15 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
 
     public void End(EndKind kind, string? raw)
     {
-        TaskCompletionSource done;
         lock (gate)
         {
             if (ended) return;
             ended = true;
             running = false;
-            done = settled;
-            var fact = new Ended(Now, kind, raw);
-            Then(() =>
+            var done = settled;
+            Hand(new Ended(Now, kind, raw), record: true);
+            After(() =>
             {
-                Hand(fact, record: true);
                 channel.Writer.Complete();
                 done.TrySetResult();
             });
@@ -121,21 +112,41 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
         lock (gate)
         {
             if (closing || ended) return;
-            Then(() => Hand(fact, record));
+            Hand(fact, record);
         }
     }
 
-    // What is to be done runs after what was queued before it, on a thread of its own: a door reports from a line peer's reading loop, which must not wait on the account's file (a lock held for up to ten seconds).
-    // Call under the gate.
-    void Then(Action work) => tail = tail.ContinueWith(_ => work(), TaskScheduler.Default);
-
-    // The fact recorded into the account, then handed on; an account that cannot be written (locked past the wait, or removed) does not keep the fact from the run's stream.
+    // A door reports from a line peer's reading loop, which must not wait on the account's file (a lock held for up to ten seconds), so the record is made on a
+    // thread of its own, the queue's. A fact that says nothing of the account (most of them: a word, a call) is handed on at once, in its order; one that does
+    // (Accounts.Changes) is handed on once it is recorded, as whoever reads it next reads the account and must find it there, and what follows it waits behind it,
+    // so the stream stays in order. Call under the gate.
     void Hand(RunFact fact, bool record)
     {
-        if (record)
-            try { accounts.Record(account, fact); }
-            catch (Exception e) when (e is TimeoutException or IOException or KeyNotFoundException) { }
-        channel.Writer.TryWrite(fact);
+        if (record && Accounts.Changes(fact)) tail = tail.ContinueWith(_ => { Record(fact); channel.Writer.TryWrite(fact); }, TaskScheduler.Default);
+        else After(() => channel.Writer.TryWrite(fact));
+    }
+
+    // Work that follows what the queue holds: at once where it holds nothing. Call under the gate.
+    void After(Action work)
+    {
+        if (tail.IsCompleted) work();
+        else tail = tail.ContinueWith(_ => work(), TaskScheduler.Default);
+    }
+
+    // A record that cannot be made (locked past the wait, removed, unreadable) is told and passed over: the stream and the end do not depend on it.
+    void Record(RunFact fact)
+    {
+        try { accounts.Record(account, fact); }
+        catch (Exception e) { Trace.TraceError($"a run's fact could not be recorded into its account ({e.GetType().Name}: {e.Message})"); }
+    }
+
+    /// <summary>Waits until what has been handed on is recorded, for at most <paramref name="bound"/>: a run's end gives its last facts that long to reach the account.</summary>
+    public async Task Drained(TimeSpan bound)
+    {
+        Task queued;
+        lock (gate) queued = tail;
+        try { await queued.WaitAsync(bound); }
+        catch (TimeoutException) { }
     }
 
     static TaskCompletionSource Completed()
