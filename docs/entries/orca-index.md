@@ -13,7 +13,7 @@ mechanisms, permission carry and agent compatibility, not for its workspace mode
 Start a fix, a brief, an audit or a review by finding the job below and reading the Orca files named, then say in the
 change what was taken and what was not. Paths are relative to the Orca repository's root and were checked in the clone;
 `not verified` marks a claim that was not. Nothing of Orca was run. The digests behind this index were read at that
-commit and may lag Orca's main. *Taken* names the Daoris unit or note; *to take* names the slice or followup that
+commit and may lag Orca's main. *Taken* names the Daoris unit or note; *to take* names the slice or the open work that
 carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/rebuild/`; "window slice N" is a slice of
 `docs/rebuild/13-window.md`.
 
@@ -22,13 +22,13 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
 - **Claude over stream-json.** `src/main/claude/claude-stream-json-connection.ts`,
   `src/main/claude/child-process/claude-agent-sdk-process-spawn.ts`, `src/main/claude/structured/journal/claude-usage-limits.ts`.
   The Agent SDK spawns the `claude` CLI; identity, usage, limits as data (`rate_limit_event`), permission asks
-  (`can_use_tool`) and served tools (`mcp_message`) ride its stdio. Daoris: to take (providers plan P5, the Claude door
-  over stream-json, then the Claude sign-in and install).
+  (`can_use_tool`) and served tools (`mcp_message`) ride its stdio. Daoris: to take (the Claude door over
+  stream-json, after the Codex door; then the Claude sign-in and install).
 - **Codex over `codex app-server`.** `src/main/codex/app-server/codex-app-server-handshake.ts`,
   `src/main/codex/app-server/codex-app-server-notification-schema.ts`, `src/main/codex/structured/prompts/codex-server-request-disposition.ts`,
   `src/main/codex/structured/catalog/codex-usage-limits.ts`. JSON-RPC over stdio; typed limits (`codexErrorInfo`),
-  approval requests, thread status. Daoris: to take, first (P3 the Codex door; P1 adds `account/read` for identity,
-  window followup 47).
+  approval requests, thread status. Daoris: taken (`CodexDoor` in Agents, D406); to take: `account/read` for the
+  account's identity.
 - **Every other agent through one ACP client, a dialect each.** `src/main/acp/acp-dialects/acp-dialect.ts`,
   `src/main/acp/acp-dialects/devin-rate-limit.ts`, `src/main/acp/registry/`. A small dialect per agent for models,
   efforts, subagents and quota words; the provider list from the official ACP Registry (hourly, last known on failure,
@@ -39,7 +39,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   `src/main/agent-cli-update/agent-cli-own-install.ts`, `src/main/agent-cli-update/agent-cli-update-service.ts`.
   The user's own install wins; a managed copy exists only for hosts without one; a native binary is checked by the
   maker's manifest size and sha256 and must answer its version. Daoris: taken in part (the toolchain,
-  `ToolchainUpdater`, with a handshake and `previous` kept); to take: native install with checksum (P4, P6) and an
+  `ToolchainUpdater`, with a handshake and `previous` kept); to take: native install with checksum and an
   offered "CLI already on this computer".
 - **Launch preflight.** `src/main/agent-launch/preflight/`, `src/main/environment-doctor/`. Refuse a launch whose CLI is
   missing or too old and say what to do. Daoris: to take, feeds the *Get started* step.
@@ -57,8 +57,8 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   `src/main/claude/child-process/claude-child-tree-snapshot.ts`, `src/main/provider-process/provider-process-supervisor.ts`,
   `src/main/provider-process/provider-process-teardown.ts`, `src/main/provider-process/provider-group-orphan-guard.ts`.
   Close stdin and wait a bounded time, then `taskkill /pid N /t /f` on Windows with a direct kill as the fallback,
-  through a gate that admits a tree kill per site and a ladder that proves the exit. Daoris: to take, window followups
-  66 and 71 (orphans after a test or a crash): read these before fixing ours; a job object per child is the C#
+  through a gate that admits a tree kill per site and a ladder that proves the exit. Daoris: to take (a stub or adapter
+  can still outlive its parent after a test or a crash): read these before fixing ours; a job object per child is the C#
   counterpart.
 - **One hardened spawn.** `src/packages/process-host/` (the gate is `process-tree-kill-gate` in it, imported by the Codex
   file above; its own file not read), `src/main/provider-process/provider-process-spawn.ts`,
@@ -76,10 +76,10 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
 
 - **One instance per profile.** `src/main/startup/profile-startup/single-instance-lock.ts`. Taken after the dev profile
   override, so dev and packaged instances lock distinct profiles; bypass switches exist for diagnostics and disposable
-  test profiles. Daoris: to take, window followup 69 (key Shenora's gate and the web view data by `DAORIS_HOME`; fix in
+  test profiles. Daoris: to take (the development desktop cannot yet run beside the owner's: key Shenora's gate and the web view data by `DAORIS_HOME`; fix in
   Shenora if its gate takes no key); the same switches serve walkthrough captures.
 - **A dev instance names itself apart.** `src/main/startup/profile-startup/dev-instance-identity.ts`. App name and
-  AppUserModelId hashed from the worktree or branch. Daoris: to take with followup 69.
+  AppUserModelId hashed from the worktree or branch. Daoris: to take with the lock above.
 - **A lock file fences writers of one profile, desktop and daemon alike.**
   `src/main/startup/profile-startup/desktop-profile-instance-lock.ts`, `src/main/orcad/instance-lock/orcad-instance-lock.ts`.
   Daoris: taken (the home's `host.lock`, `08-host.md`).
@@ -106,7 +106,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   *Continue*, *Hand off*). Daoris: taken (parking); to take: show "Auto at {time}" and a per-session *Don't continue*.
 - **Sign-in.** `src/main/claude-accounts/sign-in/claude-login-session.ts`, `src/main/codex-accounts/login/codex-login-session.ts`.
   Claude `auth login` with the link caught; Codex `codex login` with `auth.json` watched. Daoris: taken as the card
-  that shows the address and code; the Codex app-server login replaces polling (P4).
+  that shows the address and code; the Codex app-server login replaces polling.
 - **Usage reads.** `src/main/rate-limits/` (cadence and staleness in `service/service-types.ts`),
   `src/main/rate-limits/providers/codex/codex-rpc-rate-limit-mapper.ts`. About every 15 minutes while focused; other
   accounts only when the switcher opens. Daoris: different on purpose (accounts in use or asked about); to take: a row
@@ -231,6 +231,13 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   look (Daoris keeps its own tokens); layout and behaviour only.
 - **Rejected whole:** mobile, SSH, remote servers, cloud VMs, Monaco, the terminal's own settings, telemetry, managed
   configuration, the experimental page.
+
+## Repository and code dependency analysis
+
+- **None in Orca.** Its nearest pieces: nested-repository discovery (`src/main/project-groups/`), disk space per
+  worktree (`src/main/workspaces/space-analysis/`), a dependency-upgrade bot skill
+  (`src/main/bots/bot-template-skills/dependency-upgrade.ts`) and the orchestration task graph. Daoris: its own to
+  build (evidence-backed edges between repositories, a code map for briefs); look elsewhere for prior art.
 
 ## Not verified
 
