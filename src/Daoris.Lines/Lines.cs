@@ -286,7 +286,8 @@ public sealed class Lines : IDisposable
         Options.Scheduler.Changed -= MachineChanged;
         woken?.Dispose();
         Life.Cancel();
-        Task.WaitAll([.. Open().Select(line => line.Release())], ReleaseBound);   // together under one bound, as the host stops: a cancel that drains its record is never waited for part by part
+        try { Task.WaitAll([.. Open().Select(line => line.Release())], ReleaseBound); }
+        catch (AggregateException) { }   // a part that failed to let go is let go by the process's end: the host's stop goes on   // together under one bound, as the host stops: a cancel that drains its record is never waited for part by part
     }
 
     internal IReadOnlyList<LineFact> Facts(SessionId line) => Find(line).Facts();

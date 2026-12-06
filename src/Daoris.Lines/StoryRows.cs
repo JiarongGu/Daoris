@@ -136,7 +136,7 @@ internal static class StoryRows
         Said { By: "delivery", Red: { } red } s => (Text.Written(Cut((s.Words.StartsWith(red + IsRed, StringComparison.Ordinal) ? s.Words[(red.Length + IsRed.Length)..] : s.Words).Replace(CheckMoved, "", StringComparison.Ordinal) + (s.Rest is null ? "" : "…"))),
             red switch { _ when s.Key?.EndsWith(":review", StringComparison.Ordinal) == true => Say(LinesWords.StoryRedReview, ("review", red)), "conflict" => Say(LinesWords.StoryRedConflict), "route" => Say(LinesWords.StoryRedRoute),
                 _ => Say(s.Key?.EndsWith(":moved", StringComparison.Ordinal) == true ? LinesWords.StoryRedCheckMoved : LinesWords.StoryRedCheck, ("check", red)) }),
-        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(s.Place is null ? LinesWords.StorySaid : LinesWords.StorySaidAt, s.Place is null ? null : new Dictionary<string, string> { ["place"] = s.Place }, new Dictionary<string, Words> { ["by"] = who(s.By) }), null) }),
+        Said s => (Text.Written(Cut(s.Words)), s.By switch { "lines" => Say(LinesWords.StorySaidLines), _ => new Text(new Words(s.Place is null ? LinesWords.StorySaid : LinesWords.StorySaidAt, null, s.Place is null ? new Dictionary<string, Words> { ["by"] = who(s.By) } : new Dictionary<string, Words> { ["by"] = who(s.By), ["place"] = PlaceWords(s.Place) }), null) }),
         TurnEnded t => (Text.Written(t.Rest is null ? t.Last : t.Last + "…"), Say(LinesWords.StoryTurn, ("part", t.Part.ToString(CultureInfo.InvariantCulture)))),   // whole, as its turn kept it
         PartEnded e => (new Text(new Words(LinesWords.StoryPartEnded, new Dictionary<string, string> { ["part"] = e.Part.ToString(CultureInfo.InvariantCulture) }, new Dictionary<string, Words> { ["how"] = LinesWords.Ended(e.How) }), null), null),
         Submitted s => (Say(LinesWords.StorySubmitted, ("commit", Short(s.Commit))), Text.Written(s.Commit)),   // a rule says the short commit; its detail keeps the whole
@@ -185,6 +185,16 @@ internal static class StoryRows
     }
 
     internal static string Cut(string text) => text.Length <= Cap ? text : string.Concat(text.AsSpan(0, char.IsHighSurrogate(text[Cap - 1]) ? Cap - 1 : Cap), "…");   // never inside a surrogate pair
+
+    /// <summary>The window's place root was looking at, in the words the window already has for it (`views.place.*`, the places Views stamps): a repository's by its name, the rest by their kind.
+    /// `Wording.Place` words a permission's place (a folder or the machine), which a window route is not.</summary>
+    static Words PlaceWords(string place) => place.Split('/', 2) switch
+    {
+        ["repository", var name] => new Words("views.place.repository", new Dictionary<string, string> { ["name"] = name }),
+        ["session", _] => new Words("views.place.session"),
+        ["settings", ..] => new Words("views.place.settings"),
+        _ => new Words("views.place.home"),
+    };
 
     static Text Say(string key, params (string, string)[] args) => Text.Of(key, args.ToDictionary(a => a.Item1, a => a.Item2));
 }

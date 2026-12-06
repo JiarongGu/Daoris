@@ -83,7 +83,7 @@
   "views.rail.working": { "en": "{count} at work", "zh": "{count} 个在工作" },
   "views.digest.title": { "en": "Since you left", "zh": "你离开之后" },
   "views.digest.turn": { "en": "Turns ended: {count}", "zh": "已结束的轮次：{count}" },
-  "views.digest.message": { "en": "Messages from the agent: {count}", "zh": "代理的消息：{count}" },
+  "views.digest.message": { "en": "Messages from the agent: {count}", "zh": "智能体的消息：{count}" },
   "views.digest.part": { "en": "Starts begun or ended: {count}", "zh": "开始或结束的启动：{count}" },
   "views.digest.effect": { "en": "Commits submitted: {count}", "zh": "已提交的提交：{count}" },
   "views.digest.failure": { "en": "Failures: {count}", "zh": "失败：{count}" },

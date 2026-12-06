@@ -438,7 +438,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     // ---- words ----
 
-    public Task SayAsync(string words, Actor by, Level level, CancellationToken ct, string? place = null) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null, Place: place), ct, by);
+    public Task SayAsync(string words, Actor by, Level level, CancellationToken ct, string? place = null) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null, Place: state.Started.Standing ? place : null), ct, by);   // where root looks is told to her alone: a builder is told what it is asked
 
     internal static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));

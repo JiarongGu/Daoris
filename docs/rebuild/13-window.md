@@ -188,7 +188,7 @@ Behaviours proved (tests first, `Work.Tests/SettingsTests`, `Views.Tests/Setting
 A line's bar says where it stands in one line (state, the cause its unit worded, until when where the wait has a `Deadline`, drawn by the time atom, and how long:
 `Since`, the moment the line came to stand there, drawn as an age). Under the story, in the dock, stand the line's open waits (cards that need root, oldest
 first, in `section/waits`), the words root has queued (rows of kind `word`, `section/queued`: their own ordinary words still held, each labelled with what it
-waits for and offering *Send now*, edit or remove; Delivery's findings and Daoris's own words are never there) and the composer, whose second send, *Send now*
+waits for and offering *Send now*, edit or remove; Delivery's findings and Daoris's own words to a builder's line are never there; her `ended/` words are, to remove) and the composer, whose second send, *Send now*
 (`say-now`), stops the turn first; *Newest* stands on the dock's top edge. Once a wait is settled it stands in the story where it arose. The line offers *Hand
 over*, *Finish* (Daoris tells the builder, once, to wrap up: at a running turn's end, and a parked builder wakes for it), *Stop the turn* (while one runs: it is cancelled,
 nothing is told, and the line waits for root’s next word) and *Stop this line* (held to confirm) as separate presses; each refusal is its act's own words.
