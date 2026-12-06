@@ -1,0 +1,86 @@
+using Xunit;
+
+namespace Daoris.Map.Tests;
+
+public class ReaderTests
+{
+    static readonly string[] Kinds = [.. RepositoryMap.StarterKinds, "asset"];
+
+    /// <summary>The halves a file reports as `provides|consumes kind key@line`.</summary>
+    static string[] Read(string path, string text) =>
+        [.. Readers.Read(path, text, Kinds)!.Value.Halves.Select(h => $"{(h.Side == Side.Provides ? "provides" : "consumes")} {h.Surface.Kind} {h.Surface.Key}@{h.Line}")];
+
+    [Fact]
+    public void A_package_manifest_provides_its_name_and_consumes_each_dependency_section_and_one_with_no_name_provides_nothing()
+    {
+        var text = "{\n  \"name\": \"lib-a\",\n  \"dependencies\": { \"x\": \"1\" },\n  \"devDependencies\": {\n    \"y\": \"1\"\n  },\n  \"peerDependencies\": { \"z\": \"1\" },\n  \"optionalDependencies\": { \"w\": \"1\" }\n}\n";
+
+        Assert.Equal(["provides package npm/lib-a@2", "consumes package npm/x@3", "consumes package npm/y@5", "consumes package npm/z@7", "consumes package npm/w@8"], Read("pkg/package.json", text));
+        Assert.Equal(["consumes package npm/x@2"], Read("package.json", "{\n  \"dependencies\": { \"x\": \"1\" }\n}\n"));
+    }
+
+    [Fact]
+    public void A_project_file_provides_its_package_id_then_assembly_then_file_name_and_consumes_package_references_and_project_references_that_leave_the_repository()
+    {
+        string Project(string head, string items) => $"<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n{head}  </PropertyGroup>\n  <ItemGroup>\n{items}  </ItemGroup>\n</Project>\n";
+
+        Assert.Equal(["provides package nuget/Pkg.Id@3", "consumes package nuget/Some.Library@7", "consumes package nuget/Other@8"],
+            Read("src/A/A.csproj", Project("    <PackageId>Pkg.Id</PackageId>\n    <AssemblyName>Asm</AssemblyName>\n", "    <PackageReference Include=\"Some.Library\" Version=\"1\" />\n    <ProjectReference Include=\"..\\..\\..\\o\\Other.csproj\" />\n")));
+        Assert.Equal(["provides package nuget/Asm@3"], Read("src/A/A.csproj", Project("    <AssemblyName>Asm</AssemblyName>\n", "    <ProjectReference Include=\"..\\B\\B.csproj\" />\n")));   // a project of the same repository is no dependency between repositories
+        Assert.Equal(["provides package nuget/A@1"], Read("src/A/A.csproj", Project("", "")));
+    }
+
+    [Fact]
+    public void A_compose_file_provides_the_image_a_service_builds_and_consumes_the_image_a_service_runs_with_its_tag_and_digest_cut()
+    {
+        var text = "# stack\nservices:\n  web:\n    build: .\n    image: shop-web:latest\n  worker:\n    build:\n      context: .\n  db:\n    image: \"postgres:16\"\n  cache:\n    image: reg.example.test:5000/team/cache@sha256:abc\n";
+
+        Assert.Equal(["provides infra image/shop-web@5", "provides infra image/worker@6", "consumes infra image/postgres@10", "consumes infra image/reg.example.test:5000/team/cache@12"], Read("docker-compose.yml", text));
+    }
+
+    [Fact]
+    public void A_compose_file_that_uses_more_yaml_than_the_subset_reads_is_unreadable_and_never_read_as_having_nothing()
+    {
+        var anchored = "x-base: &base\n  image: a\nservices:\n  web:\n    <<: *base\n";
+
+        var refused = Assert.Throws<Unreadable>(() => Readers.Read("compose.yaml", anchored, Kinds));
+
+        Assert.Contains("anchor", refused.Message);
+    }
+
+    [Theory]
+    [InlineData("openapi.yaml", "openapi: 3.0.3\ninfo:\n  title: Shop API\n  version: 1\n", "provides api Shop API@3")]
+    [InlineData("api/swagger.yml", "swagger: '2.0'\ninfo:\n  version: 1\n  title: 'Old API'  # quoted\n", "provides api Old API@4")]
+    [InlineData("docs/openapi.json", "{\n  \"openapi\": \"3.0.0\",\n  \"info\": {\n    \"title\": \"Json API\"\n  }\n}\n", "provides api Json API@4")]
+    public void A_spec_file_provides_its_title_as_an_api(string path, string text, string expected) => Assert.Equal([expected], Read(path, text));
+
+    [Fact]
+    public void A_spec_with_no_title_is_unreadable()
+    {
+        Assert.Contains("title", Assert.Throws<Unreadable>(() => Readers.Read("openapi.yaml", "openapi: 3.0.3\npaths: {}\n", Kinds)).Message);
+    }
+
+    [Fact]
+    public void A_declaration_provides_and_consumes_what_it_lists_and_refuses_an_entry_with_no_key_or_of_a_kind_the_workspace_has_not_listed()
+    {
+        var declared = "{\n  \"provides\": [\n    { \"kind\": \"asset\", \"key\": \"bundle-a\" }\n  ],\n  \"consumes\": [{ \"kind\": \"schema\", \"key\": \"save\" }],\n  \"checks\": []\n}\n";
+
+        Assert.Equal(["provides asset bundle-a@3", "consumes schema save@5"], Read("daoris.json", declared));
+        Assert.Contains("key", Assert.Throws<Unreadable>(() => Readers.Read("daoris.json", "{\"provides\":[{\"kind\":\"asset\"}]}", Kinds)).Message);
+        Assert.Contains("game-mod", Assert.Throws<Unreadable>(() => Readers.Read("daoris.json", "{\"provides\":[{\"kind\":\"game-mod\",\"key\":\"k\"}]}", Kinds)).Message);
+        Assert.Empty(Read("daoris.json", "{\"checks\":[]}"));
+    }
+
+    [Theory]
+    [InlineData("package.json", "npm")]
+    [InlineData("web/package.json", "npm")]
+    [InlineData("src/A/A.fsproj", "dotnet")]
+    [InlineData("docker-compose.override.yaml", "compose")]
+    [InlineData("compose.yml", "compose")]
+    [InlineData("v2.openapi.json", "openapi")]
+    [InlineData("daoris.json", "declared")]
+    [InlineData("package-lock.json", null)]
+    [InlineData("src/daoris.json", null)]   // only the repository's own declaration, at its root
+    [InlineData("src/main.go", null)]
+    public void A_path_is_claimed_by_one_reader_or_by_none(string path, string? reader) => Assert.Equal(reader, Readers.Claim(path));
+}
