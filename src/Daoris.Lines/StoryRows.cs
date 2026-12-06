@@ -24,6 +24,7 @@ internal static class StoryRows
         var ran = new string?[facts.Count];
         for (var n = facts.Count - 1; n >= 0; n--)
             if (facts[n].Fact is PartTier { Ran: not null } t) next[t.Part] = t.Ran;
+            else if (facts[n].Fact is TurnEnded ended) next.Remove(ended.Part);   // a message after a part's last turn end was cut: no tier was reported for it
             else if (facts[n].Fact is Spoke s) ran[n] = next.GetValueOrDefault(s.Part);
         var newest = facts.Select((f, n) => (f.Fact, n)).LastOrDefault(f => f.Fact is TurnEnded).n;   // the turn root reads whole; the earlier ones are one line each
         // A word stands as it is now: taken back, it says so and never what it would have said; changed, it says what was told.
@@ -53,7 +54,7 @@ internal static class StoryRows
             }
             if (((fact as TurnEnded)?.Part ?? (fact as Spoke)?.Part) is { } spoken && agents.TryGetValue(spoken, out var agent)) detail = Text.Of(LinesWords.PartName, new Dictionary<string, string> { ["agent"] = agent, ["part"] = spoken.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             var number = i.ToString("D6", CultureInfo.InvariantCulture);
-            var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : fact is Spoke spoke ? ran[i] ?? tiers.GetValueOrDefault(spoke.Part) : null);
+            var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : fact is Spoke spoke ? ran[i] : null);
             if (turn is not null && i != newest)
             {
                 // An ended turn is one line that opens to what the agent said; a failure, root's words, a closing word, an outside effect and a part's boundary are never folded.

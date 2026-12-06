@@ -42,7 +42,8 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
 
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
-        var lowered = RoleAsk.Lower(_ => (new RepoId(state().Started.Repo), null), asker, ask, copy(), $"Line {line}'s builder", Agent, RoleAsk.Within);
+        var lowered = RoleAsk.Lower(_ => (state().Started is { Standing: false } at ? new RepoId(at.Repo) : null, null),   // a standing line's asks sit at the machine, as no repository
+             asker, ask, copy(), $"Line {line}'s builder", Agent, RoleAsk.Within);
         var acted = await Options.Work.ActAsync(Carded(lowered.Act), asker, ct);
         if (acted.Answered is not { } answered)   // no card: a rule decided
         {
@@ -76,7 +77,7 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     public async Task<string> AskRoleAsync(string role, string words, Actor asker, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(role) || string.IsNullOrWhiteSpace(words)) throw new ArgumentException("an ask names its role and its words");
-        var place = Options.Seats.PlaceOf(new RepoId(state().Started.Repo));
+        var place = Options.PlaceOf(state().Started);
         if (role == "panel")
         {
             var round = await Options.Work.PanelAsync(Asked(role, place, $"Line {line}'s builder asks: {words}"), asker, ct);
@@ -155,10 +156,10 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     /// the line says so at once and puts nothing to Work. About is its own question's name, the same one while it waits.</summary>
     public async Task<Asked?> SupervisorAsync(string words, string about, CancellationToken ct)
     {
-        var repo = new RepoId(state().Started.Repo);
-        if (Options.Seats.Of("supervisor", repo) is null) return null;
+        var started = state().Started;
+        if (Options.SeatOf("supervisor", started) is null) return null;
         var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", lines.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
-        { Place = Options.Seats.PlaceOf(repo) };
+        { Place = Options.PlaceOf(started) };
         return await Options.Work.AskAsync(question, Supervisor, ct);
     }
 
@@ -166,10 +167,10 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
     /// card it then is. Work sets its deadline a day past the vacancy's exit.</summary>
     public Task<Asked> TellAsync(string words, CancellationToken ct)
     {
-        var repo = new RepoId(state().Started.Repo);
+        var started = state().Started;
         var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
             "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", lines.Clock.Now + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
-        { Place = Options.Seats.PlaceOf(repo), ActKind = Question.Say, Evidence = words };
+        { Place = Options.PlaceOf(started), ActKind = Question.Say, Evidence = words };
         return Options.Work.AskAsync(question, Supervisor, ct);
     }
 

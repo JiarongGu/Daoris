@@ -208,13 +208,15 @@ public sealed class Lines : IDisposable
     public async Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct)
     {
         var line = new Line(this, spec.Id, new Daoris.Work.SessionWords(spec.Title, "", ""), null, new FactLog<LineFact>(Folder, spec.Id, Clock), spec);
-        lock (sync)
+        lock (sync)   // one stand of an id writes its first fact
         {
             if (lines.ContainsKey(spec.Id)) return new SessionId(spec.Id);
-            if (line.Facts().Count > 0) { lines[spec.Id] = line; line.Resume(); return new SessionId(spec.Id); }
+            var facts = line.Facts();
+            if (facts.Count > 0 && facts[0] is not Started { Standing: true }) throw new InvalidOperationException($"{spec.Id} is not a standing line's log");
+            if (facts.Count == 0) line.Append(new Started("", "", "", "", Options.MachineSeat(spec.Role)?.Agent ?? Options.Builder.Value, "", Standing: true));
+            lines[spec.Id] = line;
+            if (facts.Count > 0) { line.Resume(); return new SessionId(spec.Id); }
         }
-        line.Append(new Started("", "", "", "", Options.Seats.Of(spec.Role, new RepoId(""))?.Agent ?? Options.Builder.Value, "", Standing: true));
-        lock (sync) lines[spec.Id] = line;
         await line.OpenFirstPartAsync(ct);
         return new SessionId(spec.Id);
     }

@@ -386,5 +386,6 @@ sealed class World : IDisposable
 sealed class BuilderCastOver(Func<Seat?> builder, Func<bool> supervised, Func<string?> place, ISeats inner, Func<string?> reader) : ISeats
 {
     public string PlaceOf(RepoId repo) => place() ?? inner.PlaceOf(repo);
+    public SeatTable Read() => inner.Read();
     public Seat? Of(string role, RepoId repo) => role == CastRoles.Builder && builder() is { } row ? row : role == "reader" && reader() is { } agent ? new Seat(role, "machine", agent, "any") : role == "supervisor" && supervised() ? new Seat(role, "machine", "stub", "any") : inner.Of(role, repo);
 }

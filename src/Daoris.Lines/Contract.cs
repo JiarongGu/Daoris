@@ -72,6 +72,11 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     public ISeats Seats { get; init; } = new NobodySeats();
     /// <summary>Whether the home knows a repository by name: a builder's part may be asked only of one it knows.</summary>
     public Func<string, bool> Known { get; init; } = _ => false;
+    /// <summary>Who fills the role where a line sits: at its repository's place, or at the machine for a standing line, which has no repository.</summary>
+    internal Seat? SeatOf(string role, Started at) => at.Standing ? MachineSeat(role) : Seats.Of(role, new RepoId(at.Repo));
+    internal Seat? MachineSeat(string role) => Seats.Read().Of(role, "machine");
+    /// <summary>The place a line's asks are judged at: its repository's, or the machine for a standing line.</summary>
+    internal string PlaceOf(Started at) => at.Standing ? "machine" : Seats.PlaceOf(new RepoId(at.Repo));
     /// <summary>A role holder's turn (the casting's `turnMinutes`, read when asked): the supervisor asked about a stall has that long, then root is told.</summary>
     public Func<TimeSpan> Turn { get; init; } = () => TimeSpan.FromMinutes(30);
     /// <summary>The bus whose timers wake a line when what it waits for is due (a retry, an account's reset, a try after a failed open or a fault); with

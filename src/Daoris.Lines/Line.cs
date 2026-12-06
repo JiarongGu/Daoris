@@ -24,12 +24,14 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal LineDelivery Delivered => Delivery ?? throw Refused("standing", "a standing line has no delivery");
     internal bool Unheld { init { if (Delivery is { } held) held.Unheld = value; } }
     /// <summary>The role the line's parts are cast to and scoped by: its own where it stands, else the builder.</summary>
-    string Role => standing?.Role ?? CastRoles.Builder;
-    string Folder => standing?.Folder ?? Delivered.CopyPath;
+    /// <summary>The line's kind, read from its first fact alone.</summary>
+    bool Standing => State.Started.Standing;
+    string Role => Standing ? standing!.Role : CastRoles.Builder;
+    string Folder => Standing ? standing!.Folder : Delivered.CopyPath;
     bool CopyHeld() => Delivery?.CopyHeld() ?? true;
     Task<bool> SubmitAsync(LineState state) => Delivery?.SubmitHeadAsync(state) ?? Task.FromResult(true);
     /// <summary>Where the line's repository sits for the access it is read at: the machine for a standing line.</summary>
-    string Place => standing is null ? Options.Seats.PlaceOf(new RepoId(State.Started.Repo)) : "machine";
+    string Place => Options.PlaceOf(State.Started);
     internal SessionWords Opened => opened;
     const int LastCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string StallWait = "stalled";
@@ -73,7 +75,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `ask_part` for another
     /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
     /// nothing in a call says who calls.</summary>
-    IReadOnlyList<Tool> ToolsOf(Actor actor) => standing?.Tools(actor) ?? [
+    IReadOnlyList<Tool> ToolsOf(Actor actor) => Standing ? standing!.Tools(actor) : [
         new("ask", "Ask the holder of a role a question about your work and wait for its YES or NO and its words; the role `panel` brainstorms it, "
             + "each panel holder listing proposals on its own and the supervisor synthesising them.", ["role", "words"],
             (a, ct) => Asks.AskRoleAsync(a["role"], a["words"], actor, ct)),
@@ -164,7 +166,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     AccountId? CastAccount()
     {
         var state = State;
-        if (Options.Seats.Of(Role, new RepoId(state.Started.Repo)) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
+        if (Options.SeatOf(Role, state.Started) is not { Account: not "any" } cast || cast.Agent != state.Started.Agent) return null;
         return Options.Accounts.Of(AgentOf(state)).Select(a => a.Id).FirstOrDefault(id => id.Value == cast.Account);
     }
 
@@ -189,7 +191,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(LineState state) =>
-        Brief.Prompt(standing?.Brief() ?? Brief.Standing(id, opened.Title), Brief.Of(state, opened, Brief.Bound), brief => Spill("brief")(brief));
+        Brief.Prompt(state.Started.Standing ? standing!.Brief() : Brief.Standing(id, opened.Title), Brief.Of(state, opened, Brief.Bound), brief => Spill("brief")(brief));
 
     static AgentId AgentOf(LineState state) => new(state.Parts.LastOrDefault()?.Agent ?? state.Started.Agent);
 
@@ -235,10 +237,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         // The model and effort are the cast row's for the builder role, where the row is for the agent that opens (a model names one agent's own).
         // The harness mode is the role's whatever the agent: `own` (the default) sets none, `full` is its full access, `ask` its ask mode, whose asks go to the
         // judge. What the part records is the mode the agent reported running in, never the one asked for.
-        var cast = Options.Seats.Of(Role, new RepoId(state.Started.Repo));
+        var cast = Options.SeatOf(Role, state.Started);
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         var request = new StartRequest(agent, account, Folder, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionVerdict.Deny("not started")),
-            Modes.Of(cast?.Mode), standing is null ? CommitIdentity.In(Folder) : null);   // a commit in its own shell is by the repository, as its commit tool's is
+            Modes.Of(cast?.Mode), state.Started.Standing ? null : CommitIdentity.In(Folder));   // a commit in its own shell is by the repository, as its commit tool's is
         if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
         if (ticket is null) (ticketFor, ticket) = (agent, Options.Agents.Admit(request, new Seating(id, state.Started.Repo, Role, Options.Turn())));
         Place? place = ticket.Place;
@@ -306,7 +308,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
                         part.Last.Append(said.Text);
                         break;
                     case MessageEnded: Speak(part); part.Broke = true; break;
-                    case TierRan tier: Append(new PartTier(part.Id, tier.Ran)); break;
+                    case TierRan tier: Speak(part); Append(new PartTier(part.Id, tier.Ran)); break;
                     case ModeChanged changed: Append(new PartMode(part.Id, Access(changed.Mode), changed.Mode.Id, changed.Mode.PreAllowed)); break;
                     case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's go with the next end
                     case AgentTurnEnded when !part.Superseded:
@@ -346,10 +348,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// <summary>A standing line keeps every message, not each turn's last: written once, as the message ends, bounded as a turn's last message is (the whole in a file beyond it).</summary>
     void Speak(Part part)
     {
-        if (standing is null || part.Spoken || part.Last.Length == 0) return;
+        if (!Standing || part.Spoken || part.Last.Length == 0) return;
         part.Spoken = true;
         var text = part.Last.ToString();
-        Append(new Spoke(part.Id, text.Length <= LastCap ? text : text[..LastCap], text.Length <= LastCap ? null : Spilled("spoke", text)));
+        Append(new Spoke(part.Id, text.Length <= LastCap ? text : text[..LastCap], text.Length <= LastCap || Spilled("spoke", text) is not { } file ? null : Path.GetFileName(file)));   // named in the line's folder, no machine path
     }
 
     /// <summary>Deals with the last turn's end: reads the copy's head (a commit beyond the last submitted is the builder's, and goes to
@@ -905,7 +907,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     }
 
     /// <summary>Whether the line's session exited in the ledger: no part is opened for it.</summary>
-    bool Exited => standing is null && !Options.Work.Open().Any(o => o.Session == Session);
+    bool Exited => !Standing && !Options.Work.Open().Any(o => o.Session == Session);
 
     /// <summary>A failure the line cannot mend now is a fault, never an exception into a pump.</summary>
     internal async Task Guarded(Func<Task> act)
