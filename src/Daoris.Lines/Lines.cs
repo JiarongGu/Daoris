@@ -108,7 +108,7 @@ public sealed class Lines : IDisposable
         public Task RewordAsync(string line, int word, string words, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).RewordAsync(word, words, by, ct);
         public Task SendNowAsync(string line, int word, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).SendNowAsync(word, by, ct);
         public Task StopTurnAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).StopTurnAsync(by, ct);
-        public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).FinishAsync(by, ct);
+        public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).Delivery.FinishAsync(by, ct);
 
         /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which root may make over any pick.</summary>
         public Task GoOnAsync(string line, Actor by, CancellationToken ct) =>
@@ -198,7 +198,7 @@ public sealed class Lines : IDisposable
         line.Append(new Started(repo.Value, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value, declared));   // the builder row covering the repository, else the default
         lock (sync) lines[session.Value] = line;   // found by a look only once its first fact is written
-        line.Watch();
+        line.Delivery.Watch();
         await line.OpenFirstPartAsync(ct);
         return new SessionId(session.Value);
     }
@@ -214,8 +214,8 @@ public sealed class Lines : IDisposable
     {
         var found = Find(line);
         found.Require(by, Acts.Close);
-        if (reason is not null) return found.StopAsync(reason, ct, by);
-        return found.StopAsync($"{by.Called} stopped this line.", ct, by,
+        if (reason is not null) return found.Delivery.StopAsync(reason, ct, by);
+        return found.Delivery.StopAsync($"{by.Called} stopped this line.", ct, by,
             new Words(LinesWords.StoppedBy, null, new Dictionary<string, Words> { ["by"] = Options.Actors.Describe(by.Id) }));
     }
 

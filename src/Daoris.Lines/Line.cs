@@ -6,13 +6,11 @@ using Daoris.Work;
 using AgentAsking = Daoris.Agents.Asking;
 using AgentSaid = Daoris.Agents.Said;
 using AgentTurnEnded = Daoris.Agents.TurnEnded;
-using DeliverySubmitted = Daoris.Delivery.Submitted;
-using DeliveryStopped = Daoris.Delivery.Stopped;
 
 
 namespace Daoris.Lines;
 
-/// <summary>One line: its fact log, its open part and the landing it watches. Every decision runs under one gate, so a word, a turn's end and a
+/// <summary>One line: its fact log and its open part, with the delivery half (<see cref="LineDelivery"/>: the copy, the head submitted, the landing watched, the exit) it holds. Every decision runs under one gate, so a word, a turn's end and a
 /// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and its timer
 /// wakes the line to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
 internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLease copy, FactLog<LineFact> log)
@@ -20,10 +18,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     SessionId Session => new(id);
     LineDelivery? delivery;
     /// <summary>The delivery half: this line's copy, its head submitted to Delivery, and the tools that act on the copy.</summary>
-    internal LineDelivery Delivery => LazyInitializer.EnsureInitialized(ref delivery, () => new LineDelivery(this, id, copy));
+    internal LineDelivery Delivery => LazyInitializer.EnsureInitialized(ref delivery, () => new LineDelivery(this, lines, id, copy));
     internal bool Unheld { init => Delivery.Unheld = value; }
     internal SessionWords Opened => opened;
-    const int LastCap = 4_000, FindingsCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
+    const int LastCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
     internal const string StallWait = "stalled";
     internal const string NudgeWords = "The session is waiting for a commit of your work on this branch. Commit what you have and end your turn.";
     /// <summary>What the nudge reminds the builder of, which its story entry words (`lines.story.nudge.commit`); the words above are told as written.</summary>
@@ -41,7 +39,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal const string RestartWords = "Daoris restarted and your conversation goes on here. Look at the repository, then go on with the work.";
     internal const string AskedOfSupervisor = "The builder ended two turns in a row with no commit while the session waits for one.";
 
-    sealed class Part(int id, Run run, string name)
+    internal sealed class Part(int id, Run run, string name)
     {
         public Actor? Actor;
         public int Id = id;
@@ -54,11 +52,12 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    readonly SemaphoreSlim gate = new(1, 1);
+    internal readonly SemaphoreSlim Gate = new(1, 1);
+    internal Part? Current => current;
     Part? current;
 
     Asking? asking;
-    Asking Asks => asking ??= new Asking(lines, id, () => State, Append, () => Delivery.CopyPath, part => Hear(part, () => HeardPartAsync(part)));
+    internal Asking Asks => asking ??= new Asking(lines, id, () => State, Append, () => Delivery.CopyPath, part => Hear(part, () => HeardPartAsync(part)));
 
     /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `ask_part` for another
     /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
@@ -187,8 +186,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     /// <summary>The scheduler's ask for the line's next part, for one agent: queued once and kept while it waits (its place in the fair order with it), used when the part opens,
     /// withdrawn by a stop, a hand-over, the line's end, or a look whose route no longer opens a part (<see cref="opening"/>). Never awaited: the scheduler's grant wakes the line, whose
-    /// look asks again under the gate. Kept in memory only: a restart has none, and asks afresh.</summary>
+    /// look asks again under the Gate. Kept in memory only: a restart has none, and asks afresh.</summary>
     Ticket? ticket;
+    /// <summary>Whether the line's next part waits on the scheduler's ask.</summary>
+    internal bool Waiting => ticket is not null;
     AgentId? ticketFor;
     bool opening;   // the look's route asked to open a part in this pass
 
@@ -202,7 +203,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal string? AskedOf => Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
 
     /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the row's wait goes with it.</summary>
-    void Withdraw()
+    internal void Withdraw()
     {
         if (Interlocked.Exchange(ref ticket, null) is not { } held) return;
         held.Withdraw();
@@ -333,7 +334,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// Delivery), then acts on the decision. Only then is the turn settled, so a failure anywhere leaves it unsettled, for the fault's timer.</summary>
     async Task SettleAsync()
     {
-        await gate.WaitAsync(Life);
+        await Gate.WaitAsync(Life);
         try
         {
             var state = State;
@@ -346,7 +347,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             Stalled();
             await WithdrawUnwantedAsync();   // a turn that ended well ends a transient episode: its question is withdrawn
         }
-        finally { gate.Release(); }
+        finally { Gate.Release(); }
     }
 
     /// <summary>The open part is idle and has nothing to tell: its end is written as `Parked` (the fact before the act), then its process ends and its place goes back. The line goes on
@@ -372,7 +373,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     /// <summary>Withdraws each question the line waits on no more (one answered is left as it is), once in this process; the line's own fact
     /// (a decision, a turn's end, its end) is written before.</summary>
-    async Task WithdrawUnwantedAsync()
+    internal async Task WithdrawUnwantedAsync()
     {
         foreach (var asked in State.Unwanted)
         {
@@ -402,7 +403,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     public Task SayAsync(string words, Actor by, Level level, CancellationToken ct) => Keep(state => new Said(state.Words.Count + 1, words, level, by.Id, null), ct, by);
 
-    static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
+    internal static LineRefusedException Refused(string reason, string message, params (string Name, string Value)[] args) =>
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));
 
     /// <summary>A queued word, held for the end of the turn and not being said; with a caller, one that is its speaker's or one holding `interrupt`, as raising a word to now is.</summary>
@@ -434,49 +435,26 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         return Keep(state => { Queued(state, word); return new Hastened(word); }, ct, by);
     }
 
-    /// <summary>Root's *Finish*: Daoris's words to wrap up, a held word like any other: told at a running turn's end, and a parked line wakes for them. A line whose builder said its ask needs no
-    /// commit, idle with its copy unchanged, ends Done with nothing to land instead, decided and written in one hold of the gate.</summary>
-    public async Task FinishAsync(Actor by, CancellationToken ct)
+    /// <summary>Root's *Finish* of a line that has something to wrap up: Daoris's words to wrap up, a held word like any other: told at a running turn's end, and a parked line wakes for them.
+    /// The gate is held, by the delivery half's finish, which decided before that there is nothing to land.</summary>
+    internal async Task HoldFinishingAsync(LineState state, Actor by)
     {
-        Require(by, Acts.Close);
-        if (State.Over) throw Refused("over", "the line is over");
-        if (!Delivery.Held)   // outside the gate: nothing of the line waits behind this act, and it waits for the take alone
-        {
-            var taking = Delivery.Taking;
-            await taking.WaitAsync(ct);
-            if (!Delivery.Held) throw Refused("copy", "the line's copy could not be taken again: wait for its next try");
-        }
-        Part? ending = null;
-        var unchanged = false;
-        await WithGate(async () =>
-        {
-            var state = State;
-            if (state.Over) throw Refused("over", "the line is over");
-            if (state is { Running: false } && (state.SaidDone || ticket is not null && state.Open is null) && await Delivery.UnchangedAsync(ct))   // nothing to wrap up: the builder said done, or no part runs while the next waits for the machine
-            {
-                Withdraw();
-                Append(new Stopped("Root finished the line with nothing to land.", null, by.Id, by.Id));
-                (ending, unchanged) = (current, true);
-                return;
-            }
-            if (state.Finishing) throw Refused("asked", "finishing is asked already");
-            Append(new Finishing(state.Words.Count + 1, by.Id));
-            if (Decider.Decide(State, Trigger.WordKept) is not Decision.Interrupt and var decision) await Guarded(() => ActAsync(decision));   // a held word like any other: it wakes a parked line
-        }, ct);
-        if (unchanged) await EndedAsync(ending, ct);
+        if (state.Finishing) throw Refused("asked", "finishing is asked already");
+        Append(new Finishing(state.Words.Count + 1, by.Id));
+        if (Decider.Decide(State, Trigger.WordKept) is not Decision.Interrupt and var decision) await Guarded(() => ActAsync(decision));   // a held word like any other: it wakes a parked line
     }
 
     /// <summary>Root's *Stop the turn*: the running turn is cancelled, nothing is told, and the line waits for their next word.</summary>
     public async Task StopTurnAsync(Actor by, CancellationToken ct)
     {
         Part stopping;
-        await gate.WaitAsync(ct);
+        await Gate.WaitAsync(ct);
         try
         {
             if (State is not { Running: true, Over: false, Open: { } open } || current is not { } part || part.Id != open.Id) throw Refused("idle", "no turn runs");
             stopping = Stop(part, by);
         }
-        finally { gate.Release(); }
+        finally { Gate.Release(); }
         await EndAsync(stopping);
     }
 
@@ -497,10 +475,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     /// <summary>A word kept (or raised to now) under the gate; then the decision says whether it goes now, waits for the turn's end or stops the turn,
     /// and a stopped turn's word goes on in the same conversation once its part has ended.</summary>
-    async Task Keep(Func<LineState, LineFact?> kept, CancellationToken ct, Actor? by = null)
+    internal async Task Keep(Func<LineState, LineFact?> kept, CancellationToken ct, Actor? by = null)
     {
         Part stopping;
-        await gate.WaitAsync(ct);
+        await Gate.WaitAsync(ct);
         try
         {
             if (kept(State) is not { } fact) return;
@@ -510,13 +488,13 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             if (decision is not Decision.Interrupt || current is null) { await Guarded(() => ActAsync(decision)); return; }
             stopping = Stop(current, by ?? lines.Self);   // the actor whose word carries the level that interrupts (a word of the line's own has none)
         }
-        finally { gate.Release(); }
+        finally { Gate.Release(); }
         await EndAsync(stopping);
         await WithGate(() => Guarded(() => ActAsync(Decider.Decide(State, Trigger.WordKept))));
     }
 
     /// <summary>Acts on a decision, the gate held.</summary>
-    async Task ActAsync(Decision decision)
+    internal async Task ActAsync(Decision decision)
     {
         if (decision is Decision.Reopen)
         {
@@ -583,7 +561,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     };
 
     /// <summary>The same where a fact must be written whatever comes of the file (a turn's end, a red): the file that could not be written is no file.</summary>
-    string? Spilled(string kind, string text)
+    internal string? Spilled(string kind, string text)
     {
         try { return Spill(kind)(text); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
@@ -754,16 +732,6 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         await ActAsync(Decider.Decide(state, Trigger.HandOver, ReachOf(state)));
     }
 
-    /// <summary>The line's exit, once its session is closed or declined: the copy is returned if it is not yet, then what Daoris made on the repository is tidied, and the watch of the landing
-    /// ends, so an ended session holds no task or channel. A kill between is done by the look.</summary>
-    async Task FinishedAsync()
-    {
-        if (State is not { Over: true, Tidied: false }) return;
-        await Delivery.ReturnCopyAsync();
-        await TidyAsync();
-        if (State.Tidied) watching?.Cancel();
-    }
-
     internal static TimeSpan Backoff(int failures) => TimeSpan.FromMinutes(failures <= 1 ? 1 : failures == 2 ? 4 : 16);
 
     /// <summary>After a restart, or when a part could not be opened: what the ended process left of its part is settled and ended (lost where its turn ran or was not yet decided, parked
@@ -801,145 +769,17 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     internal async Task WithGate(Func<Task> act, CancellationToken? ct = null)
     {
-        await gate.WaitAsync(ct ?? Life);
+        await Gate.WaitAsync(ct ?? Life);
         try { await act(); }
-        finally { gate.Release(); }
-    }
-
-    // ---- the landing ----
-
-    /// <summary>Watches the landing's facts for the landing's own life: a red's findings become an ordinary word, a landing is recorded and closes the
-    /// session, a stop of the landing stops the line. A failure in one fact's handling is a fault, whose timer does it again; nothing ends the loop but the
-    /// landing's end.</summary>
-    public void Watch()
-    {
-        watching = CancellationTokenSource.CreateLinkedTokenSource(Life);
-        var over = watching.Token;   // the line's end ends the watch
-        _ = Task.Run(() => WatchAsync(over));
-    }
-
-    CancellationTokenSource? watching;
-
-    async Task WatchAsync(CancellationToken over)
-    {
-        string? candidate = null, line = null;
-        var seen = 0;
-        try
-        {
-            await foreach (var fact in Options.Delivery.Watch(Session, over))
-            {
-                seen++;
-                try
-                {
-                    switch (fact)
-                    {
-                        case Land land: line = land.Line; break;
-                        case DeliverySubmitted submitted: candidate = submitted.Candidate.Commit; break;
-                        case Red red:   // every end of the act for a candidate: a check's on the merge result, a conflict's, a decision's yes
-                            var key = $"red:{seen}" + (red.Moved ? ":moved" : "") + (red.Review ? ":review" : "");   // a check the candidate moved: the line's declaration runs it all the same; a review's red is marked, so no name tells it
-                            if (State.Words.Any(w => w.Key == key)) break;
-                            var rest = red.Findings.Length > FindingsCap ? Spilled("red", red.Findings) : null;   // the builder is told the file, no row shows it
-                            var moved = red.Moved ? StoryRows.CheckMoved : "";
-                            await Keep(state => state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, $"{red.Requirement}{StoryRows.IsRed}{red.Findings[..Math.Min(FindingsCap, red.Findings.Length)]}{moved}",
-                                Level.Ordinary, "delivery", key, red.Requirement, rest, red.Commit.Length == 0 ? null : red.Commit), Life);
-                            break;
-                        case Landed landed:
-                            if (State.Landing is null) Append(new LandedOn(landed.Witness, line!, candidate ?? State.Submitted!, landed.Before));
-                            Asks.End();   // the landing is seen: no ask of its builder waits on the slower calls the line makes under its lock
-                            await WithdrawUnwantedAsync();   // nor does a say it left open
-                            await LandedAsync();
-                            break;
-                        case DeliveryStopped stopped when !State.Over: await StopAsync(stopped.Reason, Life, lines.Self, stopped.Said); break;
-                    }
-                }
-                catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
-            }
-        }
-        catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
-    }
-
-    /// <summary>Exits the session on the landed tip, once Copies' proof says the line holds it; then lets the builder's part go.</summary>
-    async Task LandedAsync()
-    {
-        await gate.WaitAsync(Life);
-        try
-        {
-            var state = State;
-            if (state.Tip is not null || state.Landing is not { } landing) return;
-            Withdraw();
-            await EndPartAsync(current);   // the landing is seen: the builder's process goes before its copy does
-            await Delivery.ReturnCopyAsync();
-            var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
-            if (proof.Answer != Landing.Landed) throw new InvalidOperationException($"{landing.Line}@{landing.Tip} is not on the line: {proof.Answer}");
-            await Options.Work.ExitAsync(Session, $"{landing.Line}@{landing.Tip}", null, lines.Self, Life);
-            if (!state.Changed && await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, landing.Before ?? state.Started.Base, Life) is var work)   // the line before it landed to after
-                Append(new LandedFiles(work.Commit, work.Message, [.. work.Files.Select(f => new LandedChange(f.Path, f.Added, f.Removed, f.Binary))]));
-            Append(new Closed(landing.Tip));
-        }
-        finally { gate.Release(); }
-        await FinishedAsync();
+        finally { Gate.Release(); }
     }
 
     /// <summary>A line that is over ends its part at once (a turn that runs is stopped, so it takes up nothing more), and every ask of its builder still waiting is
     /// withdrawn and none is put again.</summary>
-    async Task EndPartAsync(Part? part)
+    internal async Task EndPartAsync(Part? part)
     {
         Asks.End();
         if (part is { Ended.Task.IsCompleted: false }) await part.Run.CancelAsync();
-    }
-
-    /// <summary>Once the line returned its copy, at its landing or its stop: what Daoris made for the line on the repository is removed (Copies' `TidyAsync`: the
-    /// proof copy's branch whatever its tip, the line's own where its work is on the line), and the branches that stay are the line's to say. Git's refusal is no fault
-    /// (a copy's branch is taken up by the next tidy); any other is, and the look does it again.</summary>
-    async Task TidyAsync()
-    {
-        if (State is not { Over: true, Tidied: false } state) return;
-        var on = state.Landing?.Line ?? state.Started.Line;   // as recorded: a declaration since refused holds nothing
-        IReadOnlyList<string> kept = [];
-        try { kept = await Options.Copies.TidyAsync(new RepoId(state.Started.Repo), on, [id], ["prove/" + id], Life); }
-        catch (CopyRefusedException) { }
-        Append(new Tidied(kept.Count == 0 ? null : kept));
-    }
-
-    /// <summary>Stops the part and its landing (none where it never committed), returns its copy, then declines the session with the reason; `said` is the reason in the catalogue's words, where the landing
-    /// or the window gave them.</summary>
-    public async Task StopAsync(string reason, CancellationToken ct, Actor by, Daoris.Kernel.Rows.Words? said = null)
-    {
-        Part? part;
-        await gate.WaitAsync(ct);
-        try
-        {
-            var state = State;
-            if (state.Stopped is not null || state.Tip is not null) return;
-            Withdraw();
-            Append(new Stopped(reason, said, Actor: by.Id));
-            part = current;
-        }
-        finally { gate.Release(); }
-        await EndedAsync(part, ct);
-    }
-
-    /// <summary>A line just stopped or finished unchanged: its part ends, then its landing, copy and session are released (declined, or closed with nothing landed); what
-    /// its release could not do, the fault's timer does again.</summary>
-    async Task EndedAsync(Part? part, CancellationToken ct)
-    {
-        await EndPartAsync(part);
-        await Guarded(() => ReleaseAsync(ct));
-    }
-
-    async Task ReleaseAsync(CancellationToken ct)
-    {
-        var state = State;
-        if (state.Stopped is not { } reason) return;
-        if (!state.Released)
-        {
-            await Delivery.ReturnCopyAsync();
-            await Options.Delivery.StopAsync(Session, reason, ct);
-            await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, Options.Actors.Get(state.StoppedBy ?? "") ?? lines.Self, ct);
-            await WithdrawUnwantedAsync();
-            Append(new Released());
-        }
-        await FinishedAsync();
     }
 
     readonly HashSet<string> hearing = [];   // the `say` questions and `ask_part` parts this process waits on
@@ -1013,9 +853,9 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         if (state is { Over: false, Landing: null } && Exited) return;   // its session exited: nothing is done for it
         if (!Delivery.Held && state is { Over: false, Landing: null }) _ = Delivery.Retake();   // a take that failed is tried again by the fault's timer
         if (!state.Over) await WithdrawUnwantedAsync();   // one a kill left between the line's fact and its withdrawal
-        if (state.Stopped is not null) await ReleaseAsync(ct);
-        else if (state.Landing is not null && state.Tip is null) await LandedAsync();
-        else if (state.Over) { await FinishedAsync(); return; }
+        if (state.Stopped is not null) await Delivery.ReleaseAsync(ct);
+        else if (state.Landing is not null && state.Tip is null) await Delivery.LandedAsync();
+        else if (state.Over) { await Delivery.FinishedAsync(); return; }
         else if (state.TransientEnd is not null) await TransientLookAsync();
         else if (state.Parts.Count == 0 || state.Open is not null && current is null || state.Waits == PlaceWait || Decider.Decide(state, Trigger.WordKept) is Decision.Reopen)
             await RecoverAsync();   // a part not yet opened, a restart's part, a wait for an account, or a word for a stopped turn: ask again
@@ -1031,7 +871,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// start, a try or a reset due).</summary>
     public void Resume()
     {
-        if (State is { Over: false }) Watch();
+        if (State is { Over: false }) Delivery.Watch();
         if (State is { Over: false, Landing: null }) _ = Delivery.Retake();
         _ = LookAsync(Life);
     }
@@ -1046,7 +886,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     bool Exited => !Options.Work.Open().Any(o => o.Session == Session);
 
     /// <summary>A failure the line cannot mend now is a fault, never an exception into a pump.</summary>
-    async Task Guarded(Func<Task> act)
+    internal async Task Guarded(Func<Task> act)
     {
         try { await act(); }
         catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }

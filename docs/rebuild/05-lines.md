@@ -52,6 +52,12 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
 
 ## Inside
 
+- **Two pieces, two reasons to change.** A line is two pieces. `Line` is the conversation: its parts and pump, the words said and queued, parking and resume, moves at a limit, the scheduler's
+  ask, the asks and answers of its builder, and the look and fault timer that repair what a failure left. `LineDelivery`, which the line holds, is the delivery of a builder's work: the copy (its
+  take, retake and return), the head submitted to Delivery, the watch of the landing, the landed exit, the tidy, the stop and finish exits, and the tools that act on the copy (`done`, `OwnTools`). The line
+  calls into its delivery (submit the head, hold the copy, return it, release) and the delivery calls back into the line (a fact, a held word, the end of the part, a fault); a line with a conversation and
+  no delivery is the first piece alone.
+
 - **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access, mode, preAllowed)` (the mode the agent reported once open,
   and `PartMode(part, access, mode, preAllowed)` for one it reports later), `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part, used)` (its last message built from the message chunks of the turn's last message, bounded, the whole spilled to a file past
