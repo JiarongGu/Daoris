@@ -136,7 +136,7 @@ public class UsageAndSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task A_read_whose_agent_dies_says_its_exit_code_and_last_error_line_without_a_machine_path_and_a_sign_in_near_expiry_and_a_timeout_say_so()
+    public async Task A_read_whose_agent_dies_says_its_exit_code_and_last_error_line_without_a_machine_path_and_a_timeout_says_so()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         File.WriteAllText(Path.Combine(h.Home("a"), "usage-fails"), "");
@@ -146,15 +146,21 @@ public class UsageAndSignInTests : IDisposable
         Assert.Contains("boom", died.Args["last"]);
         Assert.DoesNotContain("secret-place", died.Args["last"]);
 
-        var expiring = await h.SignedIn(TestAgents.Stub, "e");
-        Credentials(h.Home("e"), 946684800000);
-        Assert.Null(await h.Fleet.ReadUsageAsync(expiring, CancellationToken.None));
-        Assert.Equal("agents.read.expiring", h.Fleet.WhyNoUsage(expiring)!.Key);
-
         using var slow = new Harness(readTimeout: TimeSpan.Zero);
         var late = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
         Assert.Null(await slow.Fleet.ReadUsageAsync(late, CancellationToken.None));
         Assert.Equal("agents.read.timeout", slow.Fleet.WhyNoUsage(late)!.Key);
+    }
+
+    [Theory]
+    [InlineData("\"refreshToken\":\"\"", "")]
+    [InlineData("\"refreshToken\":\"r\"", ",\"refreshTokenExpiresAt\":946684800000")]
+    public async Task A_login_that_cannot_be_renewed_is_signed_out_with_words_and_never_read_again(string refresh, string more)
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Path.Combine(h.Home("a"), ".credentials.json"), "{\"claudeAiOauth\":{\"accessToken\":\"a\"," + refresh + ",\"expiresAt\":946684800000" + more + "}}");
+        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        Assert.Equal(("agents.read.dead-login", AccountState.SignedOut, 0), (h.Fleet.WhyNoUsage(account)!.Key, h.Accounts.List().Single().State, Reads(h.Home("a"))));
     }
 
     [Fact]

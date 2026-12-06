@@ -66,6 +66,16 @@ internal static partial class Redaction
     [System.Text.RegularExpressions.GeneratedRegex(@"(?<scheme>[A-Za-z][A-Za-z0-9+.\-]*://)[^/\s@]*@")]
     private static partial System.Text.RegularExpressions.Regex Userinfo();
 
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:[A-Za-z]:[\\/]|\\\\|(?<![\w.:/])/(?=[\w.~@+\-]+/))[^\s""'<>|]*")]
+    private static partial System.Text.RegularExpressions.Regex Paths();
+
+    /// <summary>An agent's own line with each machine path (a drive, a share or an absolute folder) replaced and the whole cut to 200 characters: it is shown on the card and written to the log.</summary>
+    public static string NoPaths(string line)
+    {
+        var clean = Paths().Replace(line, "<path>");
+        return clean.Length > 200 ? clean[..200] : clean;
+    }
+
     public static string Clean(string words, string? secret)
     {
         if (!string.IsNullOrEmpty(secret)) words = words.Replace(secret, "***", StringComparison.Ordinal);

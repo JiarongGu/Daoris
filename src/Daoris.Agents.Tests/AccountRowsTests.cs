@@ -71,7 +71,7 @@ public class AccountRowsTests : IDisposable
     [Theory]
     [InlineData("ready", RowState.Idle, "switch-off,read-usage,read-all,allow-extra", false, false)]
     [InlineData("near", RowState.Idle, "switch-off,read-usage,read-all,allow-extra", false, false)]
-    [InlineData("limited", RowState.Waiting, "switch-off,allow-extra", true, true)]
+    [InlineData("limited", RowState.Waiting, "switch-off,read-usage,read-all,allow-extra", true, true)]
     [InlineData("unclear", RowState.Waiting, "switch-off,read-usage,read-all,allow-extra", true, false)]
     [InlineData("signed-out", RowState.NeedsYou, "sign-in,switch-off,allow-extra", true, false)]
     [InlineData("extra", RowState.NeedsYou, "switch-off,read-usage,read-all,allow-extra", true, false)]
@@ -596,10 +596,10 @@ public class AccountRowsTests : IDisposable
         Assert.Equal("switch-on", (await rows.PressAsync(Press(row, "switch-on"), Guard())).Refusal!.Args!["verb"]);
         Assert.Equal(AccountWords.RefusedVerb, (await rows.PressAsync(Press(row, "delete"), Guard())).Refusal!.Key);
 
-        accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(30), "x"));
+        accounts.Switch(id, false);   // a limited account may be read by the owner; one switched off offers no read
         var stale = await rows.PressAsync(Press(row, "read-usage"), Guard());
         Assert.Equal((AccountWords.RefusedVerb, 0), (stale.Refusal!.Key, agents.ReadCount));
-        Assert.True(accounts.List().Single().On);
+        Assert.False(accounts.List().Single().On);
     }
 
     [Fact]

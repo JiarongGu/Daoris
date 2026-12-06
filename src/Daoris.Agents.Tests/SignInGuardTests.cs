@@ -51,14 +51,15 @@ public class SignInGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task A_read_of_an_expiring_sign_in_asks_nothing_so_the_agent_cannot_refresh_it()
+    public async Task A_read_of_an_expiring_sign_in_renews_it_under_the_guard_and_reads_it_never_skipping_it()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         Store(h.Home("a"), "old-access", "old-refresh", Past);
 
-        Assert.Null(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
+        Assert.NotNull(await h.Fleet.ReadUsageAsync(account, CancellationToken.None));
 
-        Assert.Equal((0, 0), (Count(h.Home("a"), "usage-reads"), Count(h.Home("a"), "refreshes")));
+        Assert.True(Count(h.Home("a"), "usage-reads") >= 1);
+        Assert.Null(h.Fleet.WhyNoUsage(account));
     }
 
     [Fact]

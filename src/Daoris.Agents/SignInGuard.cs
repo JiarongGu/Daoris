@@ -7,8 +7,12 @@ namespace Daoris.Agents;
 /// <summary>What a stored sign-in holds, by its shape alone: whether each token is there and when the access token expires. No token's value is
 /// ever made into a string, kept, logged or shown. Both tokens empty is what the agent writes when a refresh of a single-use token is refused,
 /// though the sign-in was good: the file reads as cleared.</summary>
-internal readonly record struct SignInShape(bool Access, bool Refresh, DateTimeOffset? Expires)
+internal readonly record struct SignInShape(bool Access, bool Refresh, DateTimeOffset? Expires, DateTimeOffset? RefreshExpires = null)
 {
+    /// <summary>A login that cannot be renewed, by Claude Code's own test: the access token has lapsed and there is no refresh token, or its own expiry has passed. (A file with both tokens empty is
+    /// not this: it is what a refused single-use refresh leaves, and the sign-in may be good.)</summary>
+    public bool Dead(DateTimeOffset now) => !Cleared && Expires is { } at && at <= now && (!Refresh || RefreshExpires <= now);
+
     public bool Cleared => !Access && !Refresh;
     public bool Expiring(DateTimeOffset now, TimeSpan margin) => Expires is { } at && at - margin <= now;
 }
@@ -46,7 +50,9 @@ internal static class StoredSignIn
                 || oauth.ValueKind != JsonValueKind.Object) return new SignInShape(false, false, null);
             DateTimeOffset? expires = oauth.TryGetProperty("expiresAt", out var at) && at.ValueKind == JsonValueKind.Number && at.TryGetInt64(out var ms) && ms > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null;
-            return new SignInShape(There(oauth, "accessToken"), There(oauth, "refreshToken"), expires);
+            DateTimeOffset? refreshExpires = oauth.TryGetProperty("refreshTokenExpiresAt", out var rat) && rat.ValueKind == JsonValueKind.Number && rat.TryGetInt64(out var rms) && rms > 0
+                ? DateTimeOffset.FromUnixTimeMilliseconds(rms) : null;
+            return new SignInShape(There(oauth, "accessToken"), There(oauth, "refreshToken"), expires, refreshExpires);
         }
         catch (Exception e) when (e is JsonException or ArgumentOutOfRangeException) { return null; }
     }
@@ -150,6 +156,10 @@ internal sealed class SignInGuard(IClock clock, TimeSpan stagger)
 
     public bool Expiring(AgentAdapter adapter, AccountFact account) =>
         adapter.CredentialFile is { } file && StoredSignIn.Read(account.Folder, file) is { Cleared: false } shape && shape.Expiring(clock.Now, Margin);
+
+    /// <summary>Whether the stored sign-in can no longer be renewed (<see cref="SignInShape.Dead"/>).</summary>
+    public bool Dead(AgentAdapter adapter, AccountFact account) =>
+        adapter.CredentialFile is { } file && StoredSignIn.Read(account.Folder, file) is { } shape && shape.Dead(clock.Now);
 
     /// <summary>Waits this start's turn: returns once the sign-in is no longer near expiry, or once it is this start's slot.</summary>
     public async Task BeforeStartAsync(AgentAdapter adapter, AccountFact account, Func<Task> renew, CancellationToken ct)

@@ -1,4 +1,5 @@
 using Daoris.Kernel;
+using Daoris.Kernel.Rows;
 namespace Daoris.Agents;
 
 public sealed record AgentId(string Value)
@@ -82,6 +83,11 @@ public interface IAgents
     /// granted, its place is given to the start (<see cref="StartRequest.Admitted"/>).</summary>
     Ticket Admit(StartRequest request, Seating seat);
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);
+    /// <summary>The owner's own read (a press): never refused for the failure backoff or the account's limit, and a sign-in near expiry is renewed first, as a start does. Where an agents
+    /// has no such difference it is <see cref="ReadUsageAsync"/>.</summary>
+    Task<Used?> ReadNowAsync(AccountId account, CancellationToken ct) => ReadUsageAsync(account, ct);
+    /// <summary>Why the account's last read gave nothing, in catalogue words (the agent's own text scrubbed of machine paths); null when it gave something or none was made.</summary>
+    Words? WhyNoUsage(AccountId account) => null;
     /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
     /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
     /// offers, which may open root's browser; root completes it there.</summary>

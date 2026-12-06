@@ -36,6 +36,8 @@ internal static class AccountWords
         AdapterFailed = "agents.provider.failed";
     public const string ActReadAll = "agents.account.act.read-all", Reading = "agents.account.reading", ReadFailed = "agents.account.read-failed", Next = "agents.account.next",
         WindowReset = "agents.window.reset", AgeNow = "agents.window.age.now", AgeMinutes = "agents.window.age.minutes", AgeHours = "agents.window.age.hours", AgeDays = "agents.window.age.days";
+    public const string ReadNoProbe = "agents.read.no-probe", ReadDead = "agents.read.dead-login", ReadLimited = "agents.read.limited", ReadExpiring = "agents.read.expiring", ReadBackoff = "agents.read.backoff",
+        ReadNotStarted = "agents.read.not-started", ReadExited = "agents.read.exited", ReadExitedBare = "agents.read.exited-bare", ReadEmpty = "agents.read.empty", ReadTimeout = "agents.read.timeout";
     public const string RefusedNotInstalled = "agents.account.refused.not-installed", RefusedNotStarted = "agents.account.refused.not-started";
 }
 
@@ -75,7 +77,8 @@ public sealed class AccountRows : IRowSource
     readonly Dictionary<string, List<PhaseFact>> phases = [];
     readonly Dictionary<string, SignInAsk> asks = [];   // under the gate: what the agent of a sign-in in flight asked of root
     readonly Dictionary<string, (Task Done, CancellationTokenSource Cancel)> running = [];   // under the gate: the sign-in in flight of an account, which a switch-off or a remove ends
-    readonly HashSet<string> reading = [], failed = [];   // under the gate: the accounts whose usage is being read, and those whose last read gave nothing (their reading stays, marked stale)
+    readonly HashSet<string> reading = [];
+    readonly Dictionary<string, Words> failed = [];   // under the gate: the accounts whose usage is being read, and those whose last read gave nothing (their reading stays, marked stale)
     bool looking;   // the owner has the accounts page in front
     DateTimeOffset swept;   // when the page last looked for stale readings
 
@@ -166,32 +169,33 @@ public sealed class AccountRows : IRowSource
     async Task SweepAsync(bool onlyStale)
     {
         var now = clock.Now;
-        var due = accounts.List().Where(a => CanRead(a.State) && (!onlyStale || a.ReadAt is not { } at || now - at >= StaleAfter)).Select(a => a.Id);
+        // The owner's *Read all* reads the limited too; an automatic sweep leaves them (the fleet would refuse).
+        var due = accounts.List().Where(a => CanRead(a.State) && (!onlyStale || a.State != AccountState.Limited) && (!onlyStale || a.ReadAt is not { } at || now - at >= StaleAfter)).Select(a => a.Id);
         await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = AtOnce }, async (id, _) =>
         {
-            try { await ReadAsync(id, CancellationToken.None); }
+            try { await ReadAsync(id, CancellationToken.None, owner: !onlyStale); }
             catch (Exception e) { Log(e); }
         });
     }
 
     // One read of an account's usage, shown as reading while it runs; one that gave nothing leaves the last reading, marked stale.
-    async Task<Used?> ReadAsync(AccountId id, CancellationToken ct)
+    async Task<Used?> ReadAsync(AccountId id, CancellationToken ct, bool owner = false)
     {
         lock (gate) { reading.Add(id.Value); RefreshSafe(); }
         Used? used = null;
-        try { return used = await agents.ReadUsageAsync(id, ct); }
+        try { return used = await (owner ? agents.ReadNowAsync(id, ct) : agents.ReadUsageAsync(id, ct)); }
         finally
         {
             lock (gate)
             {
                 reading.Remove(id.Value);
-                if (used is not null) failed.Remove(id.Value); else if (!ct.IsCancellationRequested) failed.Add(id.Value);
+                if (used is not null) failed.Remove(id.Value); else if (!ct.IsCancellationRequested) failed[id.Value] = agents.WhyNoUsage(id) ?? new Words(AccountWords.RefusedUnread);
                 RefreshSafe();
             }
         }
     }
 
-    static bool CanRead(AccountState state) => state is AccountState.Ready or AccountState.NearLimit or AccountState.Unclear or AccountState.ExtraBilling;
+    static bool CanRead(AccountState state) => state is not (AccountState.Off or AccountState.SignedOut);
 
     static async IAsyncEnumerable<bool> Beat(TimeSpan every, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
@@ -207,7 +211,7 @@ public sealed class AccountRows : IRowSource
             if (press.Verb == "read-usage")
             {
                 if (Check(press) is { } no) return no;
-                if (await ReadAsync(id, ct) is null) return Refuse(AccountWords.RefusedUnread);
+                if (await ReadAsync(id, ct, owner: true) is null) return new Answer(null, failed.GetValueOrDefault(id.Value) ?? new Words(AccountWords.RefusedUnread));   // the reason the agents gave
             }
             else if (press.Verb == "read-all")
             {
@@ -366,7 +370,7 @@ public sealed class AccountRows : IRowSource
         foreach (var (account, who) in shown)
         {
             var steps = PhaseRows(account).ToList();
-            var under = Read(account, who, now, reading.Contains(account.Id.Value), failed.Contains(account.Id.Value), next.Contains(account.Id)).Concat(steps).ToList();
+            var under = Read(account, who, now, reading.Contains(account.Id.Value), failed.GetValueOrDefault(account.Id.Value), next.Contains(account.Id)).Concat(steps).ToList();
             var kind = KindOf(account);
             current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(kind) != false, agents.Known.FirstOrDefault(k => k.Id == kind)?.Package, OpenLink is not null && asks.ContainsKey(account.Id.Value)) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
@@ -433,7 +437,7 @@ public sealed class AccountRows : IRowSource
     /// usage probe names, then each window that holds now with its share and reset (a limit the agent said is one too, worded as a limit), rows of the account,
     /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is a row that reads free, since its reset. Each says how long ago it was read; a read in flight,
     /// a read that failed and the account a limit moves to are rows of their own.</summary>
-    static IEnumerable<Row> Read(AccountView a, AccountIdentity? who, DateTimeOffset now, bool reading, bool failed, bool next)
+    static IEnumerable<Row> Read(AccountView a, AccountIdentity? who, DateTimeOffset now, bool reading, Words? failed, bool next)
     {
         // The name the card shows: the owner's label, else the display name (else the address) of who the agent's profile says it is signed in as (a private reading: only on the card, whose title is the provider's alone).
         if ((a.Label ?? who?.Label) is { } name)
@@ -447,7 +451,7 @@ public sealed class AccountRows : IRowSource
                 new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value, Class: "glance");
         // What the account's reading is doing now: being made, failed (the last one stands, marked stale, with the reason) or the one a limit moves to.
         if (reading) yield return Status(a, "reading", AccountWords.Reading, null, RowState.Working, now);
-        else if (failed) yield return Status(a, "read-failed", AccountWords.ReadFailed, Say(AccountWords.RefusedUnread), RowState.Idle, now);
+        else if (failed is not null) yield return Status(a, "read-failed", AccountWords.ReadFailed, failed, RowState.Idle, now);
         if (next) yield return Status(a, "next", AccountWords.Next, null, RowState.Idle, now);
         // A window past its reset is free since then, whatever was read; its row says when it reset and that nothing has been read since.
         var windows = a.Windows.Select(w => (Fact: w, Lapsed: false)).Concat((a.Lapsed ?? []).Select(w => (Fact: w with { UsedShare = 0 }, Lapsed: true))).ToList();
