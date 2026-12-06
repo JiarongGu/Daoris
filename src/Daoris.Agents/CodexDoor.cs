@@ -24,6 +24,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
     string? model;
     volatile JsonNode? limits;
     IReadOnlyList<WindowUse>? windows;
+    bool spendCapped;
     (long, long)? context;
 
     public override async Task<string> OpenAsync(string prompt, CancellationToken ct)
@@ -161,9 +162,10 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
     {
         limits = snapshot;
         var read = UsageReads.CodexWindows(snapshot, s.Core.Now);
-        if (read.Count == 0 || (windows is not null && windows.SequenceEqual(read))) return;
-        windows = read;
-        s.Core.Report(new Used(s.Core.Now, read, UsageSource.AppServer), record: true);
+        var capped = UsageReads.CodexSpendCapped(snapshot);
+        if (read.Count == 0 || (windows is not null && windows.SequenceEqual(read) && capped == spendCapped)) return;
+        (windows, spendCapped) = (read, capped);
+        s.Core.Report(new Used(s.Core.Now, read, UsageSource.AppServer, SpendCapped: capped), record: true);
     }
 
     // The context is the last model call's tokens of the window; the thread's running total, less what it held before this turn's first call, is what the turn spent.

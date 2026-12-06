@@ -29,8 +29,13 @@ internal static class UsageReads
     {
         if (Parse(line) is not { } message || Number(message["id"]) != 2) return null;
         var limits = (message["result"] as JsonObject)?["rateLimits"] as JsonObject;
-        return new Used(now, CodexWindows(limits, now), UsageSource.AppServer, Str(limits?["planType"]), CodexBalance(limits?["credits"] as JsonObject));
+        return new Used(now, CodexWindows(limits, now), UsageSource.AppServer, Str(limits?["planType"]), CodexBalance(limits?["credits"] as JsonObject), SpendCapped: CodexSpendCapped(limits));
     }
+
+    /// <summary>Whether a Codex rate-limit snapshot says the workspace's spend cap is reached: `spendControlReached`, or an `individualLimit` with nothing remaining.</summary>
+    public static bool CodexSpendCapped(JsonNode? rateLimits) =>
+        rateLimits is JsonObject limits && (limits["spendControlReached"] is JsonValue flag && flag.TryGetValue<bool>(out var reached) && reached
+            || (limits["individualLimit"] as JsonObject)?["remainingPercent"] is { } left && Number(left) == 0);
 
     /// <summary>The windows a Codex rate-limit snapshot holds (the read's `rateLimits`, and the same shape in `account/rateLimits/updated` during a turn): primary and secondary.</summary>
     public static IReadOnlyList<WindowUse> CodexWindows(JsonNode? rateLimits, DateTimeOffset now)

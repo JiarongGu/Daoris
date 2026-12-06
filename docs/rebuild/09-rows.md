@@ -90,7 +90,7 @@ public interface IRowSource
 ## The first source: accounts (the pilot's cut-over)
 
 Kind `account`; one row per account. Title: the provider's own words (`agents.account.title`, never a name; the name the card shows is the child row `<account>/name`). Detail: the agent and the plan word.
-State: Ready → Idle; Near limit → Idle with `Detail` saying the share; Limited → Waiting with `Deadline` = reset; Signed out → NeedsYou; Off → Off; Extra billing → NeedsYou; Unclear → Waiting with no
+State: Ready → Idle; Spend capped → NeedsYou (the workspace's cap is reached); Near limit → Idle with `Detail` saying the share; Limited → Waiting with `Deadline` = reset; Signed out → NeedsYou; Off → Off; Extra billing → NeedsYou; Unclear → Waiting with no
 deadline. Acts include `switch-on` / `switch-off`, `read-usage`, `read-all` and `allow-extra` / `forbid-extra` with confirmation.
 Children show the name, identity, plan, usage windows, the balance rows (`balance`: extra usage or credits, shown only for a non-zero balance, a spend limit or unlimited; `prepaid`: one per entry) and one age for the reading. A window past its
 reset reads free. `reading` and `read-failed` describe the current or last attempt. Figures include `rank`, `used` (the

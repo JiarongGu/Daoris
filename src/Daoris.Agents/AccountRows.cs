@@ -9,7 +9,7 @@ namespace Daoris.Agents;
 internal static class AccountWords
 {
     public const string DetailReady = "agents.account.detail.ready", DetailNear = "agents.account.detail.near",
-        DetailLimited = "agents.account.detail.limited", DetailUnclear = "agents.account.detail.unclear",
+        DetailSpendCapped = "agents.account.detail.spend-capped", DetailLimited = "agents.account.detail.limited", DetailUnclear = "agents.account.detail.unclear",
         DetailSignedOut = "agents.account.detail.signed-out", DetailExtra = "agents.account.detail.extra",
         DetailOff = "agents.account.detail.off", DetailNotInstalled = "agents.account.detail.not-installed";
     public const string Plan = "agents.account.plan", SignedInAs = "agents.account.signed-in-as", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
@@ -19,7 +19,7 @@ internal static class AccountWords
     public const string BalanceExtra = "agents.balance.extra", BalanceCurrency = "agents.balance.currency", BalanceCredits = "agents.balance.credits",
         BalanceCreditAmount = "agents.balance.credit-amount", BalanceUnlimited = "agents.balance.unlimited",
         BalancePrepaid = "agents.balance.prepaid", BalancePrepaidAmounts = "agents.balance.prepaid-amounts";
-    public const string WaitsLimitUntil = "agents.account.waits.limit-until", WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
+    public const string WaitsLimitUntil = "agents.account.waits.limit-until", WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear", WaitsSpendCap = "agents.account.waits.spend-cap",
         WaitsSignIn = "agents.account.waits.sign-in", WaitsExtra = "agents.account.waits.extra";
     public const string ActSwitchOn = "agents.account.act.switch-on", ActSwitchOff = "agents.account.act.switch-off",
         ActReadUsage = "agents.account.act.read-usage", ActAllowExtra = "agents.account.act.allow-extra",
@@ -419,6 +419,7 @@ public sealed class AccountRows : IRowSource
             AccountState.Off => (RowState.Off, Say(AccountWords.DetailOff, agent), (string?)null),
             AccountState.SignedOut => (RowState.NeedsYou, Say(AccountWords.DetailSignedOut, agent), AccountWords.WaitsSignIn),
             AccountState.ExtraBilling => (RowState.NeedsYou, Say(AccountWords.DetailExtra, agent), AccountWords.WaitsExtra),
+            AccountState.SpendCapped => (RowState.NeedsYou, Say(AccountWords.DetailSpendCapped, agent), AccountWords.WaitsSpendCap),
             AccountState.Limited => (RowState.Waiting, Say(AccountWords.DetailLimited, agent), AccountWords.WaitsLimit),
             AccountState.Unclear => (RowState.Waiting, Say(AccountWords.DetailUnclear, agent), AccountWords.WaitsUnclear),
             AccountState.NearLimit => (RowState.Idle,

@@ -200,7 +200,9 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   The account keeps its identity, switches, sign-in, wait and note. Its optional `usage` holds its plan, windows and balances.
   Each window and balance observation carries its time and source. Older account records open with their sign-in and settings
   and start with empty readings. A successful read refills them. Older builds opening the rewritten store are unsupported.
-  State is derived, never stored, first match wins: Off, Signed out, Extra billing, Limited, Unclear, Near limit, Ready.
+  State is derived, never stored, first match wins: Off, Signed out, Extra billing, Spend capped, Limited, Unclear, Near limit, Ready.
+  Spend capped is the provider's own word on a read (Codex: `spendControlReached`, or an `individualLimit` with nothing remaining): a hard
+  block with no reset, so the account is never chosen and no limit moves work to it, until a later read says otherwise. It is no balance, and the card says it in its own words.
   Five events change facts: switch, limit message, readout, start result, clock. Off is one flag and tears nothing down;
   on clears failCount and retryAt and is choosable at once. "Extra usage allowed" is a per-account root boolean,
   default off. A provider's explicit extra-usage share triggers that opt-in. Headroom comes from quota shares of any

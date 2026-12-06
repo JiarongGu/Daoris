@@ -223,6 +223,7 @@ public sealed class Accounts
         {
             Windows = read.Windows.Aggregate(usage.Windows, (windows, w) => With(windows, new WindowFact(w, read.At, read.Source))),
             Plan = read.Plan ?? usage.Plan,
+            SpendCapped = read.SpendCapped,
             Balances = read.Extra is not null || read.Prepaid is not null ? new AccountBalances(read.At, read.Source, read.Extra, read.Prepaid) : null,   // balances belong to the reading that carried them
         };
     }

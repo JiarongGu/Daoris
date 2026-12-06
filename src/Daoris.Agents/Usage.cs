@@ -22,9 +22,9 @@ public sealed record UsageRead
     public UsageRead(UsageFailure failure, UsageSource? source = null) => (Failure, Source) = (failure, source);
 }
 
-/// <summary>An account's usage as reported, with its source and the plan where given. A pay-as-you-go account can report balances alone.</summary>
+/// <summary>An account's usage as reported, with its source and the plan where given. A pay-as-you-go account can report balances alone. SpendCapped is the provider's own word that the workspace's spend cap is reached: a hard block, not a balance.</summary>
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows, UsageSource Source, string? Plan = null,
-    ExtraUsageBalance? Extra = null, IReadOnlyList<PrepaidBalanceEntry>? Prepaid = null) : RunFact(At)
+    ExtraUsageBalance? Extra = null, IReadOnlyList<PrepaidBalanceEntry>? Prepaid = null, bool SpendCapped = false) : RunFact(At)
 {
     internal bool HasUsage => Windows.Count > 0 || Extra is not null || Prepaid is not null;
 }

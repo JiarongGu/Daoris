@@ -1,12 +1,12 @@
 namespace Daoris.Agents;
 
-public enum AccountState { Off, SignedOut, ExtraBilling, Limited, Unclear, NearLimit, Ready }
+public enum AccountState { Off, SignedOut, ExtraBilling, SpendCapped, Limited, Unclear, NearLimit, Ready }
 
 /// <summary>`Label` is what the owner called the account, if they did; the key is `Id` and `Number` is the account's place among those of its kind (1 and up; a record with none is of an earlier shape and is not read). Numbers are not reused: the file keeps the highest each kind issued, so a removed account's number stays spent.</summary>
 internal sealed record AccountFact(string Id, string Agent, string? Label, int Number, string Folder, DateTimeOffset Added, bool On, bool SignedIn, bool AllowExtra,
     int FailCount, DateTimeOffset? RetryAt, string? Note, AccountUsage? Usage = null, DateTimeOffset? SignedInAt = null);
 
-internal sealed record AccountUsage(IReadOnlyList<WindowFact> Windows, string? Plan = null, AccountBalances? Balances = null);
+internal sealed record AccountUsage(IReadOnlyList<WindowFact> Windows, string? Plan = null, AccountBalances? Balances = null, bool SpendCapped = false);
 
 /// <summary>State and choice are pure functions of the stored facts and the time: nothing derived is stored.</summary>
 internal static class AccountJudge
@@ -18,6 +18,7 @@ internal static class AccountJudge
         if (!account.On) return AccountState.Off;
         if (!account.SignedIn) return AccountState.SignedOut;
         if (!account.AllowExtra && Live(account, now).Any(w => w.Window.Extra && w.Window.UsedShare > 0)) return AccountState.ExtraBilling;
+        if (account.Usage?.SpendCapped == true) return AccountState.SpendCapped;   // blocked with no reset, until a read says otherwise
         var quotas = Quotas(account, now).ToList();
         var full = quotas.Where(w => w.UsedShare >= 1).ToList();
         if (account.RetryAt > now || full.Any(w => w.ResetsAt is not null)) return AccountState.Limited;

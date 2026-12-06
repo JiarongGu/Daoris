@@ -891,6 +891,25 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_spend_cap_the_provider_reports_blocks_the_account_until_a_read_says_otherwise()
+    {
+        const string Head = """{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":1,"windowDurationMins":300,"resetsAt":1796130000},"secondary":{"usedPercent":16,"windowDurationMins":10080,"resetsAt":1796400000}""";
+        var other = Ready("other", AgentId.CodexAcp);
+        var id = Ready("capped", AgentId.CodexAcp);
+        accounts.Record(id, UsageReads.Codex(Head + ""","spendControlReached":true,"individualLimit":{"limit":"0","used":"0.0","remainingPercent":0}}}}""", clock.Now)!);
+
+        var shown = await Whole(rows, 2);
+        Assert.Equal(AccountState.SpendCapped, accounts.Find(id.Value)!.State);
+        Assert.Equal("agents.account.detail.spend-capped", shown[id.Value].Detail!.Words!.Key);
+        Assert.Equal(other, accounts.Choose(AgentId.CodexAcp, null));
+        accounts.Record(other, new Limited(clock.Now, null, clock.Now + Min(60), "x"));
+        Assert.Null(accounts.Choose(AgentId.CodexAcp, null));
+
+        accounts.Record(id, UsageReads.Codex(Head + "}}}", clock.Now)!);
+        Assert.Equal((AccountState.Ready, id), (accounts.Find(id.Value)!.State, accounts.Choose(AgentId.CodexAcp, null)));
+    }
+
+    [Fact]
     public async Task A_prepaid_reading_shows_each_amount_and_counts_as_reading_usage_without_a_window()
     {
         var id = Ready("prepaid");
