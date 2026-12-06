@@ -1,6 +1,7 @@
 using Daoris.Agents;
 using Daoris.Agents.Tests;
 using Daoris.Delivery;
+using Daoris.Copies;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Xunit;
@@ -210,6 +211,23 @@ public class ParkingTests
 
         world.HeldTakes.SetResult();
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened on the copy taken again");
+    }
+
+    [Fact]
+    public async Task A_copy_taken_again_into_another_slot_after_a_restart_is_where_the_next_part_opens()
+    {
+        using var world = new World();
+        var line = await AtRest(world);
+        var first = world.Facts(line).OfType<Started>().Single().CopyPath;
+
+        world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Reopen();
+        await world.Copies.TakeAsync(new CopyRequest(World.Id, "other", "main", "test"), Bound);   // the slot the line had is taken by another meanwhile
+        world.HeldTakes.SetResult();
+        await Say(world, line, "go on");
+        await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part opened on the copy taken again");
+
+        Assert.NotEqual(first, world.Spy.Started.Single().WorkingDirectory);   // the retaken copy's own path, not the slot the line first held
     }
 
     [Fact]
