@@ -140,13 +140,13 @@ Not yet: Ctrl+N, typed arguments in the catalogues.
 ## Slice 8: the Daoris assistant and *Get started*
 
 The Daoris assistant (the session the owner opens, first in the side list: `17-assistant.md`, slice 6 of the window redesign; it stood in the rail until then) is root’s conversation with one agent
-cast as the `assistant` role (`17-assistant.md`, D393). Her conversation is a standing line of Lines (a `line` row of class `main`; `Desk` keeps her handouts, linked rows and *Get started*): the agent is the one the casting's `assistant` row holds at
+cast as the `assistant` role (`17-assistant.md`, D393). Her conversation is a standing line of Lines (a `line` row of class `main`; `Assistant` keeps her handouts, linked rows and *Get started*): the agent is the one the casting's `assistant` row holds at
 the machine, else the builder's agent. It runs in the mode that row says (`own` where none: its agent's default, where the harness's own review decides what
 it reads and writes), in a folder of its own, and its permission asks that reach Daoris go through the one ruler and rules of a builder's ask, for its role at the machine
 (a rule answers, else root’s question with once, its lifetimes and always); its brief names no folder (the accounts, the repositories, what is not set up or cast, whether anything was
 asked). The conversation is an `Agent` actor of the role `assistant`, its first part opened by the first word said to her (nothing runs before), minted when it begins. Each turn is story rows: root’s
 words, and the agent's with the agent and the tier that ran, which only the tier the agent reports as having run sets (else *its tier not reported*; a new turn starts with none).
-Its served tools (the Host's `DeskTools`: `add_repository`, `add_account`, `sign_in`, `set_setting`, `cast`, `apply_setup`, and the typed read-only `read_setup` (a repository's
+Its served tools (the Host's `AssistantTools`: `add_repository`, `add_account`, `sign_in`, `set_setting`, `cast`, `apply_setup`, and the typed read-only `read_setup` (a repository's
 declaration: line, push, checks; who holds each role there with its account, model, effort, mode and the place it is cast at) and `read_accounts` (each account's agent and
 state)) act when called, each through the very writer the window and the console use (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in start, which answers at once with
 the install and each step on the account card, the set-up's `set` and Apply presses), with that writer's own checks, and answer the agent with what was done or the writer's refusal:
@@ -156,17 +156,17 @@ set-up draft only; Apply applies the plan as it reads now, under that plan's own
 sets from the seat), and only the words of a caller holding `operate` are answered. With no agent ready her line keeps the words and her row says it waits for an account (the first account is added in Settings, Accounts: the first account is never the
 assistant's.
 
-*Get started* is the desk's judgement too, the floor that needs no model: `start/1` to `start/5` (an account signed in; a repository; each repository set up, holding
+*Get started* is the assistant's judgement too, the floor that needs no model: `start/1` to `start/5` (an account signed in; a repository; each repository set up, holding
 its `daoris.json` or `daoris.lock`; each repository's builder cast, not by a fresh home's default; something asked), each done, next (it needs root) or to do (`Todo`, worded “To do”),
 as of the reading that found it, with when it is done and the screen that does it (Settings, Accounts, Settings, Repositories, a repository's set-up, Home), which a step not done draws as a door button (`Class` `door`, *Open*) beside its title link; a press, a set-up's press and an account
-that changes read them again. Home stands it first while a step is to do (the assistant's session no longer offers them). Every send carries the place the window shows, which the desk puts in the turn's prompt. The conversation lives in the process.
+that changes read them again. Home stands it first while a step is to do (the assistant's session no longer offers them). Every send carries the place the window shows, which the assistant puts in the turn's prompt. The conversation lives in the process.
 
 Behaviours proved (tests first, `DeskTests` over the stub agent, `ViewsTests`, `PermissionTests`, `PlacesTests`, `PaletteTests`):
 1. A tool call does its work at once and the agent hears what came of it; a writer's refusal reaches it as the refusal.
 2. The assistant's asks go to the ruler it was given, as its actor; the ruler answers by a rule for its role without root, else puts it to root, whose always writes the rule.
 3. The mode of its row is the mode its harness starts in.
 4. The host's tools refuse to the agent what their writers refuse, a setting or cast changes only the draft, and Apply writes it.
-5. *Get started* advances as the machine's facts change, each step as of its reading, and with no agent the desk points at the form.
+5. *Get started* advances as the machine's facts change, each step as of its reading, and with no agent the assistant points at the form.
 6. Home stands *Get started* first while a step is to do, and the palette's last row presses her session's say with the words and opens it.
 
 Not yet: *Set up with the Daoris assistant* on *Get started*, the focus chip.

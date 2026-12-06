@@ -13,7 +13,7 @@ namespace Daoris.Host;
 /// the window and the console use (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in, the set-up rows' press), answering with what was done or
 /// the writer's refusal. *Get started* reads the machine from the home, the set-up's declarations, the casting and Work's asks. Its read tools answer a set-up question
 /// (a repository's declaration and who holds each role there, the accounts) with nothing changed.</summary>
-static class DeskTools
+static class AssistantTools
 {
     /// <summary>What a tool tells the agent of a failure: the words of a refusal its own checks or a writer made, and nothing of any other (a path, a system message).</summary>
     internal static string Told(Exception e) => e is ArgumentException or Refusal or WorkRefusedException ? "not done: " + e.Message : "not done: the tool failed";
@@ -25,25 +25,25 @@ static class DeskTools
         return steps.Any(s => s.Outcome == StepOutcome.Refused) ? $"apply of {repo} stopped, with what it did: {told}; the repository's set-up page says why" : $"done: {repo}'s plan is applied: {told}";
     }
 
-    /// <summary>Her id: what `desk-state/session.json` of an earlier build named her (only that id: nothing else of the file is read, and nothing is written to it), else `assistant`. It is the name of her line's log, so the sessions
+    /// <summary>Her id: what `assistant-state/session.json` of an earlier build named her (only that id: nothing else of the file is read, and nothing is written to it), else `assistant`. It is the name of her line's log, so the sessions
     /// the ledger records as opened by her are still hers.</summary>
     internal static string HerId(Home home)
     {
         try
         {
-            using var kept = JsonDocument.Parse(File.ReadAllText(Path.Combine(home.Sub("desk-state"), "session.json")));
+            using var kept = JsonDocument.Parse(File.ReadAllText(Path.Combine(home.Sub("assistant-state"), "session.json")));
             if (kept.RootElement.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } named && named.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) return named;
         }
         catch (Exception e) when (e is IOException or JsonException or InvalidOperationException) { }
         return "assistant";
     }
 
-    /// <summary>The desk, and the task that stands her line (it ends once her first part opened, or at once where her line was stood before).</summary>
-    public static (Desk Desk, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string> log, CancellationToken life)
+    /// <summary>The assistant, and the task that stands her line (it ends once her first part opened, or at once where her line was stood before).</summary>
+    public static (Assistant Assistant, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string> log, CancellationToken life)
     {
         ISeats seats = new Seats(units.Work);
         var her = new SessionId(HerId(home));
-        Desk? front = null;
+        Assistant? front = null;
         Machine Read()
         {
             var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
@@ -135,7 +135,7 @@ static class DeskTools
             var ask = new PartAsk(new RepoId(repo), title, brief)
             {
                 Said = said.IsValueCreated ? await said.Value : null, Saying = () => said.Value, From = new SessionId(by.Session),   // the said is written at the first open the gate lets pass
-                Card = new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", by.Agent ?? Desk.Role, RoleAsk.Within, $"{repo}: {title}\n{brief}"),
+                Card = new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", by.Agent ?? Assistant.Role, RoleAsk.Within, $"{repo}: {title}\n{brief}"),
             };
             var parted = await units.Work.PartAsync(ask, by, ct);
             if (parted.Session is not null) front!.Refresh();   // her stream lists it, and the sidebar nests it under her
@@ -216,21 +216,21 @@ static class DeskTools
             new("read_accounts", "Read each account: its kind and number, its agent and its state now. Changes nothing.", [],
                 (_, _) => Answer(() => string.Join('\n', units.Accounts.List().Select(a => $"{a.Tag}: {a.Agent.Value}, {a.State}").DefaultIfEmpty("no accounts")))),
         ];
-        var folder = Directory.CreateDirectory(home.Sub("desk")).FullName;   // where her agent runs: a folder of its own
+        var folder = Directory.CreateDirectory(home.Sub("assistant")).FullName;   // where her agent runs: a folder of its own
 
         Action refresh = () => _ = Task.Run(() => front!.Refresh());   // never inside the caller's press or write
-        Action poke = () => front!.Poke();   // her line moved: the desk reads what follows root's speaking, once
+        Action poke = () => front!.Poke();   // her line moved: the assistant reads what follows root's speaking, once
         IReadOnlyList<(SessionId Part, string Repo, string Title)> Opened() => units.Work.PartsOf(her);
-        front = new Desk(her.Value, units.Accounts, clock, new DeskOptions(Read,
+        front = new Assistant(her.Value, units.Accounts, clock, new AssistantOptions(Read,
             () => { var said = units.Work.WordsOfSessions(); return [.. Opened().Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title, said.GetValueOrDefault(p.Part.Value)?.Said))]; },
-            wanted => [.. Opened().Where(p => wanted(p.Part.Value)).Select(EndingOf).OfType<Ending>()],   // only those the desk asks about are read to the end
+            wanted => [.. Opened().Where(p => wanted(p.Part.Value)).Select(EndingOf).OfType<Ending>()],   // only those the assistant asks about are read to the end
             (key, words, ct) => units.Lines.TellAsync(her, key, words, ct))
             {
                 Spoken = () => units.Lines.LastWord(her) is not null, Fresh = !units.Lines.Knows(her.Value), Log = log,
                 Disposed = () => { setup.Pressed -= refresh; units.Work.Exited -= refresh; units.Lines.Moved -= poke; },
             });
         // Her conversation is a standing line: stood now (a line stood before goes on where it was), the casting's `assistant` row at the machine its cast, her served tools and her brief its own.
-        var standing = units.Lines.StandAsync(new StandingLine(her.Value, Desk.TitleKey, Desk.Role, folder, by => [.. Served(by), .. Reads(by)], front.Brief), life);
+        var standing = units.Lines.StandAsync(new StandingLine(her.Value, Assistant.TitleKey, Assistant.Role, folder, by => [.. Served(by), .. Reads(by)], front.Brief), life);
         setup.Pressed += refresh;   // an Apply moves what Get started reads
         units.Work.Exited += refresh;   // the ledger wrote a session's exit: her line is told
         units.Lines.Moved += poke;

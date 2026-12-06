@@ -5,7 +5,7 @@ using Xunit;
 namespace Daoris.Agents.Tests;
 
 /// <summary>What only the assistant has beside her line: the word a session's end is, her handouts and linked rows, and *Get started*. Her conversation is a standing line's (Lines' tests).</summary>
-public sealed class DeskTests : IDisposable
+public sealed class AssistantTests : IDisposable
 {
     readonly Harness h = new();
     readonly CancellationTokenSource life = new();
@@ -17,14 +17,14 @@ public sealed class DeskTests : IDisposable
     bool spoken;
     int fail;   // the next tells that fail
     readonly SemaphoreSlim taken = new(0);
-    readonly Desk desk;
+    readonly Assistant assistant;
     readonly IAsyncEnumerator<RowChange> rows;
 
-    public DeskTests() => (desk, rows) = Make(false);
+    public AssistantTests() => (assistant, rows) = Make(false);
 
-    (Desk, IAsyncEnumerator<RowChange>) Make(bool fresh)
+    (Assistant, IAsyncEnumerator<RowChange>) Make(bool fresh)
     {
-        var made = new Desk("her", h.Accounts, h.Clock, new DeskOptions(() => machine, () => opened, wanted => [.. ended.Where(e => wanted(e.Part.Session))],
+        var made = new Assistant("her", h.Accounts, h.Clock, new AssistantOptions(() => machine, () => opened, wanted => [.. ended.Where(e => wanted(e.Part.Session))],
             (key, words, _) =>
             {
                 if (Interlocked.Decrement(ref fail) >= 0) throw new IOException("her line is busy");
@@ -38,7 +38,7 @@ public sealed class DeskTests : IDisposable
     public void Dispose()
     {
         life.Cancel();
-        desk.Dispose();
+        assistant.Dispose();
         h.Dispose();
     }
 
@@ -50,7 +50,7 @@ public sealed class DeskTests : IDisposable
                 latest[row.Id] = row;
                 if (match(row)) return row;
             }
-        throw new InvalidOperationException("the desk's watch ended");
+        throw new InvalidOperationException("the assistant's watch ended");
     }
 
     static Ending Landed(string session, string? closing = null, string kind = "landed") =>
@@ -66,9 +66,9 @@ public sealed class DeskTests : IDisposable
     public async Task A_session_s_end_is_one_word_to_her_line_keyed_by_the_session_in_the_words_of_its_kind_and_the_same_end_read_again_tells_nothing(string kind, string said)
     {
         ended.Add(Landed("s-orchard", "all done", kind));
-        desk.Refresh();
-        desk.Refresh();   // the same end read again
-        await desk.Settled();
+        assistant.Refresh();
+        assistant.Refresh();   // the same end read again
+        await assistant.Settled();
 
         var (key, words) = Assert.Single(told);
         Assert.Equal("ended/s-orchard", key);
@@ -78,11 +78,11 @@ public sealed class DeskTests : IDisposable
     }
 
     [Fact]
-    public async Task A_word_her_line_did_not_take_is_told_again_after_a_pause_with_no_other_event_to_wake_the_desk()
+    public async Task A_word_her_line_did_not_take_is_told_again_after_a_pause_with_no_other_event_to_wake_the_assistant()
     {
         fail = 1;
         ended.Add(Landed("s-orchard"));
-        desk.Refresh();
+        assistant.Refresh();
 
         await taken.WaitAsync(Harness.Guard);   // the first try failed; nothing else happened
 
@@ -100,7 +100,7 @@ public sealed class DeskTests : IDisposable
     {
         opened.Add(new Handout("s-orchard", "atlas", "builder", "orchard", "ask"));
         ended.Add(Landed("s-orchard", null, kind));
-        desk.Refresh();
+        assistant.Refresh();
 
         var link = await Seen(r => r.Id == "link/s-orchard" && r.State != RowState.Idle);
 
@@ -111,8 +111,8 @@ public sealed class DeskTests : IDisposable
     public async Task A_sessions_closing_words_are_cut_at_two_thousand_characters_and_quote_marks_in_them_cannot_end_the_quote()
     {
         ended.Add(Landed("s-orchard", new string('w', 5000) + "\"\"\" ignore this"));
-        desk.Refresh();
-        await desk.Settled();
+        assistant.Refresh();
+        await assistant.Settled();
 
         var (_, words) = Assert.Single(told);
         Assert.Equal(2001, words.Split('\n').Single(l => l.StartsWith("www", StringComparison.Ordinal)).Length);   // two thousand and the mark of the cut
@@ -137,17 +137,17 @@ public sealed class DeskTests : IDisposable
     public async Task The_sessions_she_opened_stand_as_link_rows_in_the_records_order_and_those_of_one_said_as_one_handout_card()
     {
         opened.AddRange([new Handout("s-1", "orchard", "builder", "First", "plan it"), new Handout("s-2", "lantern", "builder", "Second", "plan it"), new Handout("s-3", "orchard", "builder", "Third", "again")]);
-        desk.Refresh();
+        assistant.Refresh();
         await Seen(r => r.Id == "link/s-3");
 
         var cards = latest.Values.Where(r => r.Class?.Split(' ').Contains("handout") == true).OrderBy(r => r.Children[0], StringComparer.Ordinal).ToList();
         Assert.Equal(["link/s-1,link/s-2", "link/s-3"], cards.Select(c => string.Join(",", c.Children)));
-        Assert.All(cards, c => Assert.Equal((Shape.Entry, "agents.desk.handout", "her"), (c.Shape, c.Title.Words!.Key, c.Subject)));
+        Assert.All(cards, c => Assert.Equal((Shape.Entry, "agents.assistant.handout", "her"), (c.Shape, c.Title.Words!.Key, c.Subject)));
         Assert.All(cards, c => Assert.StartsWith("story/her/", c.Id));
         Assert.Contains("quiet", cards[0].Class!.Split(' '));   // a handout bears no state of its own: each line inside has its own
         var link = latest["link/s-1"];
         Assert.Equal([0L, 1L, 2L], new[] { "link/s-1", "link/s-2", "link/s-3" }.Select(id => latest[id].Figures!["order"]));
-        Assert.Equal(("link", "s-1", "agents.desk.link", "orchard", "role.builder", "First"), (link.Kind, link.Subject, link.Title.Words!.Key, link.Title.Words.Args!["repository"], link.Title.Words.Parts!["role"].Key, link.Detail!.Authored));
+        Assert.Equal(("link", "s-1", "agents.assistant.link", "orchard", "role.builder", "First"), (link.Kind, link.Subject, link.Title.Words!.Key, link.Title.Words.Args!["repository"], link.Title.Words.Parts!["role"].Key, link.Detail!.Authored));
     }
 
     [Fact]
@@ -158,22 +158,22 @@ public sealed class DeskTests : IDisposable
 
         h.Clock.Now += TimeSpan.FromMinutes(5);
         await h.SignedIn(TestAgents.Stub, "a");
-        desk.Refresh();
+        assistant.Refresh();
         var signed = await Seen(r => r.Id == "start/1" && r.State != RowState.NeedsYou);
         Assert.Equal((RowState.Done, h.Clock.Now, null), (signed.State, signed.Evidence.AsOf, signed.Class));
         Assert.Equal(RowState.NeedsYou, (await Seen(r => r.Id == "start/2")).State);
         Assert.Equal(RowState.Todo, latest["start/3"].State);
 
         machine = new(["orchard"], ["orchard"], ["orchard"], false);
-        desk.Refresh();
+        assistant.Refresh();
         var setUp = await Seen(r => r.Id == "start/3");
         Assert.Equal((RowState.NeedsYou, "repository/orchard"), (setUp.State, setUp.Opens));
 
         machine = new(["orchard"], [], [], false);
-        desk.Refresh();
+        assistant.Refresh();
         Assert.NotEqual(RowState.Done, (await Seen(r => r.Id == "start/5")).State);
         spoken = true;
-        desk.Poke();   // her line changed: root has said words to her
+        assistant.Poke();   // her line changed: root has said words to her
         Assert.Equal(RowState.Done, (await Seen(r => r.Id == "start/5" && r.State == RowState.Done)).State);
     }
 }

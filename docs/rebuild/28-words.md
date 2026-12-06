@@ -13,7 +13,7 @@ and `exited` carrying `by`; session and landing for quest, run and lane).
   is the second half of `Gate.Grants` (`Access/Gate.cs`): a rule of an act that is not held (`land`, `ask.part`,
   `run`, `*`) is for an unrestricted holder alone, because nobody else "holds" one. That residue is what this slice replaces.
 - **Her `configure` is not decided today, it is skipped.** `add_repository` and `add_account` call the writers directly
-  (`Host/DeskTools.cs`), `sign_in` too, and the set-up presses go straight to the source,
+  (`Host/AssistantTools.cs`), `sign_in` too, and the set-up presses go straight to the source,
  past the `operate` check Views makes (`ViewService.cs`). `SetupRows` asks for no act.
 - **The split has a second root already.** A builder asks another repository for a part (`Lines/Asking.cs`), with
   its cycle check and its reply. Nothing new is needed for a session to split its own work.
@@ -41,7 +41,7 @@ is asked and no agent runs before the builder's.
   asker, repository and title, under the said it was asked in (`Ledger.cs`); the cycle refusal stays.
 
 **Anywhere else** is the assistant's session, whose say already carries the place
-in view (`Agents/Desk.cs`). One line is new: the Home composer sent with the door *Assistant* picked puts its
+in view (`Agents/Assistant.cs`). One line is new: the Home composer sent with the door *Assistant* picked puts its
 words to her, where today it is refused (`RootRows.cs`). Her conversation is her standing session, with a
 stable id (section 3) and no row in Work's ledger.
 
@@ -62,11 +62,11 @@ stable id (section 3) and no row in Work's ledger.
 | the said read from the asker's row (`Ledger.cs`) | the caller's said where the asker has no row | fix (b) |
 | root alone skips `ask.part` for a routed piece (`Intake.cs`) | root passes `PartAsync` undecided | move (a) |
 | the seed `* ask.part machine ask(supervisor)` (`Gate.cs`) | `builder ask.part machine ask(supervisor)` | narrow (b) |
-| her actor minted anew each host, its `Session` its own id; the conversation in memory (`Agents/Desk.cs`) | one session id and the agent's conversation kept in the desk's folder; her actor minted again with that `Session` | fix (b) |
+| her actor minted anew each host, its `Session` its own id; the conversation in memory (`Agents/Assistant.cs`) | one session id and the agent's conversation kept in the assistant's folder; her actor minted again with that `Session` | fix (b) |
 | "only root writes a rule of an act that is not held", and "hold the act you give" (`Gate.cs`) | one bound: no role left looser than the writer (section 4) | replace (b) |
 | a held act is `ask(root)`, reason `unknown`, when decided (`Gate.cs`) | allow where held, deny where denied, else `ask(root)` | fix (b) |
-| her tools act undecided (`DeskTools.cs`) | each is `configure` at its place | add (b) |
-| her harness asks are decided at `machine` (`DeskTools.cs`) | at the repository of their paths | change (b) |
+| her tools act undecided (`AssistantTools.cs`) | each is `configure` at its place | add (b) |
+| her harness asks are decided at `machine` (`AssistantTools.cs`) | at the repository of their paths | change (b) |
 | `Suggestion(Role, Patterns)` (`Work/Contracts.cs`) | gains `Act`; an always on a held act writes its allow | widen (b) |
 
 ## 3. The assistant's acts at a repository (B2 folded in)
@@ -183,7 +183,7 @@ The rows in the note's section 8 changed as listed; the evidence key `work.evide
 
 **(b) The assistant's acts** (Access, Work, Host, Lines, Agents). Her tool as the third caller, with the said fix; her
 stable session; the seed named for builders; a held act decided; `configure` on her six tools; the one bound; `read_sessions`, `set_rule`, `remove_rule`; a harness
-ask decided at the repository of its paths; `Desk` hands its tools the turn's words and who said them. **Deletes:**
+ask decided at the repository of its paths; `Assistant` hands its tools the turn's words and who said them. **Deletes:**
 `Grants`.
 
 Without (b), (a) is whole: one door, one open path, no intake. Reverting (b) leaves her tools as they are today.
@@ -230,7 +230,7 @@ Only the words this slice makes false; slice 11 redraws the places.
   `open`, and "asked the intake…" goes.
 - **(b)** The part card's "Line {line}'s builder asks…" (`Asking.cs`) is worded by the caller's role, so it
   reads for her too; the `configure` card of section 4, in both languages. The refusal of a rule write says which
-  role it would leave looser than the writer. Her opening brief (`Desk.cs`) names the new tools.
+  role it would leave looser than the writer. Her opening brief (`Assistant.cs`) names the new tools.
 
 ## 9. Behaviours to prove (one test each)
 
@@ -277,7 +277,7 @@ Host grows because the assistant's tools live there, and that file is the next t
 - **No seed of her own.** The `ask.part` seed names `builder`, the role it was written for, so she is allowed by
   the rule every role starts under; her `configure` asks root the first time. Nothing in the starting rules or
   the code names her.
-- **Her session id lives with the desk, not in Work's ledger.** The desk already owns her conversation; Work would
+- **Her session id lives with the assistant, not in Work's ledger.** The desk already owns her conversation; Work would
   gain a session with no repository and no exit.
 - **Root's say carries no `From` and no request.** Root is the head of the thread, not a session that waits; a
   request nobody hears would time out weekly on a session still running.

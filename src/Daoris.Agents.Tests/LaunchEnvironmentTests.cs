@@ -61,7 +61,7 @@ public class LaunchEnvironmentTests : IDisposable
     {
         var env = LaunchEnvironment.Prepare(AgentAdapter.For(AgentId.ClaudeCode)!, new LaunchInput(dir.Sub("home"), dir.Path, Inherited, CommitAs: ("Inkwell Root", "root@example.invalid"))).Environment;
         Assert.Equal(["Inkwell Root", "root@example.invalid", "Inkwell Root", "root@example.invalid"], new[] { "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL" }.Select(v => env[v]));
-        Assert.False(Prepare(AgentId.ClaudeCode).Environment.ContainsKey("GIT_AUTHOR_NAME"));   // a run given none (the desk's) names nobody
+        Assert.False(Prepare(AgentId.ClaudeCode).Environment.ContainsKey("GIT_AUTHOR_NAME"));   // a run given none (the assistant's) names nobody
     }
 
     [Fact]

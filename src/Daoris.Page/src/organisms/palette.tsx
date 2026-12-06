@@ -57,7 +57,7 @@ function Open({ side }: { side: boolean }) {
 }
 
 /// The palette: a box over a scrim that the core's command rows fill (places, conversations, the acts a row offers, settings, and last the words put to the front
-/// desk), opened by Ctrl+K or the side panel's field. Arrows move, Enter chooses, Esc closes; it ranks and matches nothing.
+/// assistant), opened by Ctrl+K or the side panel's field. Arrows move, Enter chooses, Esc closes; it ranks and matches nothing.
 export function Palette() {
   const open = useOverlay();
   return open?.kind === "palette" ? <Open side={open.side} /> : null;

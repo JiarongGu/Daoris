@@ -211,7 +211,7 @@ correlation, drawn as story rows.
    a yes, the builder reads the numbered list marked "not synthesised"; with nothing listed no synthesis is asked; with no panel cast the
    builder reads "no panel is cast here" at once, nothing is asked, and the call is `Refused` with that reason. A round, or any ask of the
    builder's, given up withdraws the questions it left open. The round is one call in the session's Decisions pane, every question's request
-   under it. The panel is cast as a row an agent (set-up and the desk replace only the row of the agent they cast), and Settings never
+   under it. The panel is cast as a row an agent (set-up and the assistant replace only the row of the agent they cast), and Settings never
    offers it as a class of the risk policy. The builder's `ask_part {repository, title, brief}` (`23-part.md`) names a repository the home knows, not the
    line's own, a title no other quest has, and none that would close a cycle back into a session that asked this one (each checked before anyone is asked; refused, the call is `Refused` with its reason); it is
    judged `ask.part` (the seed classes it to the `supervisor` role: agents review agents, and a home's policy may make it the

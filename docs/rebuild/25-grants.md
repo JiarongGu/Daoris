@@ -19,7 +19,7 @@ Root’s rule: there is no root or guest, only whether you have the permission a
 
 | Act | Held to | Was |
 |---|---|---|
-| `operate` | press the seat's rows and type the console's verbs (anything but reading rows) | Host `Verbs.cs:35`, `ViewService.cs:231`, the assistant's desk `Desk.cs:100` (the desk is reached only through the views' press, which asks for `operate`: its own check was the same one twice, and it keeps only a press with no caller) |
+| `operate` | press the seat's rows and type the console's verbs (anything but reading rows) | Host `Verbs.cs:35`, `ViewService.cs:231`, the assistant `Assistant.cs:100` (it is reached only through the views' press, which asks for `operate`: its own check was the same one twice, and it keeps only a press with no caller) |
 | `configure` | press a setting: a machine's seat, a builder's mode, a rule's row | `SettingRows.cs:183,212,238` |
 | `grant` | write or remove a rule (bounded, below) | `Gate.cs:199` |
 | `answer` | answer a question that is not one's own to answer, and press its card | `Questions.cs:281-291` (once, for every channel; the card's press and the console reach it) |

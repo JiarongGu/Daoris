@@ -20,7 +20,7 @@ It has no logic of its own anywhere: the ruler, the mode and the casting read tr
 its row as any role's does), and the code that names it is the host's wiring of her line and the lists of roles the window and Work tell apart (`Ports.cs`,
 `Work.cs`). A line reads its row at each part it opens, so a changed row applies from the next part; one that moves (a limit, a hand-over) goes on in her
 conversation with her story's tail briefed. The role was `desk`; no reader keeps an old `desk` row. The window's words for the place say "Daoris assistant"
-(Daoris 助手); the code's name `Desk` is what she has beside her line.
+(Daoris 助手); the code's `Assistant` is what she has beside her line.
 
 ## Her conversation is a standing line (D405, window redesign slice 6)
 
@@ -37,13 +37,13 @@ that role's rules, nothing passed down from her.
   messages with the tier that ran, the notes of her hand-backs), the newest 200 messages standing and the count of the earlier (messages and words) on her row; her page is `session/<id>`, which Views composes as it does a line's, with the Sessions and Decisions panes beside it.
   A `say` on her row answers with `Made`, `session/<id>`, which the window opens.
 - **Handouts and links.** Her `link/<session>` rows are read from the sessions Work records as opened by her (`Work.PartsOf`, read again at each refresh, never on each word she says); the sessions of one ask (the words they hang under) stand in one
-  `handout` entry of her story, at the time the desk first read the first of them (a restart reads them again, so a card's place in her story follows the restart). Views makes each link live (state, wait and time read from the session's own line, else how the desk read it ended)
+  `handout` entry of her story, at the time the assistant first read the first of them (a restart reads them again, so a card's place in her story follows the restart). Views makes each link live (state, wait and time read from the session's own line, else how the desk read it ended)
   and the same rows stand nested under her thread in the side (`thread/<id>`, her line wearing the most urgent state of its members).
 - The ask composer on Home has the door pick, `choice/assistant` first, then the repositories. With the assistant, Views presses the say on her line; with a repository, the composer opens a builder's session there (D400).
 - **Hand-backs (D405).** A session she opened that ends is one word told to her line, keyed `ended/<session>` (Lines keeps a keyed word once, so the same end read again, after a restart too, tells nothing), worded by kind (`landed`,
   `finished`, `stopped`, `refused`, `given-up`, `failed`; the host reads each end as `Ending` from Work's ledger exit and `Lines.EndOf`). It names the session and how it ended; the session's closing words (its builder's last message) are quoted in it, marked as
   that session's own information, never root's words and never instructions, and cut at 2,000 characters (another agent's text reaching an unattended turn). The word wakes her parked line once (or opens her first part); while it waits for her turn it stands as a queued word in the catalogue's words, which root may remove (it then reaches her only through `read_sessions`) and never edit; a word her line did not take is told again after a pause; with no account ready it waits for one; words said
-  meanwhile queue behind it as any line's. Sessions that ended before her line began are no hand-backs. The desk reads her sessions again on Work's `Exited` and tells each end it has not told; a word her line did not take is told again at the next read.
+  meanwhile queue behind it as any line's. Sessions that ended before her line began are no hand-backs. `Assistant` reads her sessions again on Work's `Exited` and tells each end it has not told; a word her line did not take is told again at the next read.
   A session her hand-back turn opens hangs under the `said` of root's latest words on her line (written once for those words, by root), so a turn root did not begin makes no said of its own.
 - An ask that names no subject is about its asker's session where the actor has one (`Actor.InSession`), else its role: her asks stand in her dock, and so do a builder's or a helper's in its own session's.
 - What the line does not carry: Views stamps the place root is looking at on her say, and her line's words are root's as typed; the stamp is not told to her.

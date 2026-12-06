@@ -123,10 +123,10 @@ static class SessionRail
         foreach (var link in rows.Where(r => r.Kind == "link" && r.Subject is not null))
         {
             var session = link.Subject!;
-            if (rows.FirstOrDefault(r => r.Kind == "line" && r.Subject == session) is not { } own)   // its line is not there (Lines' source is down): the link stands as the desk's reading of how it ended, and the pane says it was not reported where there is none
+            if (rows.FirstOrDefault(r => r.Kind == "line" && r.Subject == session) is not { } own)   // its line is not there (Lines' source is down): the link stands as the assistant's reading of how it ended, and the pane says it was not reported where there is none
             {
                 if (link.State == RowState.Idle) unread = true;   // neither a line nor an ending to say how it stands
-                else handed.Add(link);   // the desk read how it ended and the link wears it
+                else handed.Add(link);   // the assistant read how it ended and the link wears it
                 members.Add(link.Id);
                 continue;
             }

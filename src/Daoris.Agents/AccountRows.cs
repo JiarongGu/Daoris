@@ -195,7 +195,7 @@ public sealed class AccountRows : IRowSource
     Answer? Check(Press press) => feed.Find(press.RowId) is not { } row ? Gone(press)
         : row.Acts.Any(a => a.Verb == press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
 
-    /// <summary>The sign-in the press and the front desk's yes start, answered at once: an adapter's install and each step after it are the card's phases, and it
+    /// <summary>The sign-in the press and the Daoris assistant's yes start, answered at once: an adapter's install and each step after it are the card's phases, and it
     /// runs on, bounded by the fleet's own timeouts (a fault leaves its step failed on the card). What refuses it before any step (one in flight) is returned;
     /// an account not known throws <see cref="KeyNotFoundException"/>.</summary>
     public async Task<Words?> StartSignInAsync(AccountId id)

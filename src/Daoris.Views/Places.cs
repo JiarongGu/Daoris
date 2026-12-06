@@ -32,7 +32,7 @@ public static class Places
     /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
     internal const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
-    /// <summary>The class of her line, the Daoris assistant's session (published by the desk, which the host composes), the door of the ask composer that puts words to it, and the key of the payload that tells her the
+    /// <summary>The class of her line, the Daoris assistant's session (published by the assistant, which the host composes), the door of the ask composer that puts words to it, and the key of the payload that tells her the
     /// place in view, which Views stamps on the words said to her.</summary>
     public const string MainClass = "main", AssistantChoice = "choice/assistant", PlaceField = "place";
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
@@ -188,7 +188,7 @@ public static class Places
                 .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
             ], [], side: SettingsSide(), belongs: "settings") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
         }
-        // Get started: the steps the desk judged, in their order, while one is still to do; the empty desk offers those left as its starters.
+        // Get started: the steps the assistant judged, in their order, while one is still to do; the empty assistant offers those left as its starters.
         var started = chosen.Steps ?? [];
         switch (place)
         {

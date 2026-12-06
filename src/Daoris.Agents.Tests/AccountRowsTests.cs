@@ -674,7 +674,7 @@ public class AccountRowsTests : IDisposable
             Assert.All(texts.Values, text => Assert.False(string.IsNullOrWhiteSpace(text), key));
             Assert.True(texts["zh"].Any(c => c >= 0x4e00 && c <= 0x9fff) || texts["zh"] == texts["en"], key);   // a name stands in both languages
         }
-        var named = new[] { typeof(AccountWords), typeof(DeskWords) }.SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+        var named = new[] { typeof(AccountWords), typeof(AssistantWords) }.SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
             .Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Order();
         Assert.Equal(named, catalogue.Keys.Order());
     }

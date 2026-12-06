@@ -33,7 +33,7 @@ messages name the opener, Daoris records it for tracing only (owner, 2026-12-04)
 ## Rejected
 
 - **Reporting a helper's words as a `Said` that names its opener.** Nothing reads them: the window has no place for a
-  helper's transcript, and every reader of `Said` (desk, inquiry, line) would have to learn to skip it, or a miss would
+  helper's transcript, and every reader of `Said` (assistant, inquiry, line) would have to learn to skip it, or a miss would
   put a helper's words into the answer again. A field on a new fact is cheap to add when a view needs it; until then a
   helper's words are not kept.
 - **Declaring `subagents` to get helpers as sessions of their own.** It makes each a second session to open, admit and

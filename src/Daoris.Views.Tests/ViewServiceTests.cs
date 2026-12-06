@@ -290,18 +290,18 @@ public class ViewServiceTests
     public async Task Words_sent_from_the_ask_composer_with_the_assistant_picked_reach_her_session_with_the_place_in_view_and_with_a_repository_picked_go_to_the_composer()
     {
         var clock = new Clock(Noon);
-        var desk = new Queue("line", Main);
+        var assistant = new Queue("line", Main);
         var ask = new Queue("ask", Line("composer/ask", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form });
-        using var service = new ViewService(new FakePermits(), [desk, ask], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var service = new ViewService(new FakePermits(), [assistant, ask], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         await WaitForAsync(service, "thread/m", "composer/ask");
         service.Viewing("repository/orchard");
         var root = new Actors(Scratch(), clock).Root;
 
         await service.PressAsync(root, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "tidy up", repo = "choice/assistant" })), CancellationToken.None);
-        Assert.Equal(("tidy up", "repository/orchard", null), (desk.Said!.Value.GetProperty("words").GetString(), desk.Said.Value.GetProperty("place").GetString(), ask.Pressed));
+        Assert.Equal(("tidy up", "repository/orchard", null), (assistant.Said!.Value.GetProperty("words").GetString(), assistant.Said.Value.GetProperty("place").GetString(), ask.Pressed));
 
         await service.PressAsync(root, new Press("composer/ask", "ask", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "build it", repo = "repository/r" })), CancellationToken.None);
-        Assert.Equal(("composer/ask", "tidy up"), (ask.Pressed, desk.Said.Value.GetProperty("words").GetString()));   // a pick is the composer's own, the assistant heard nothing more
+        Assert.Equal(("composer/ask", "tidy up"), (ask.Pressed, assistant.Said.Value.GetProperty("words").GetString()));   // a pick is the composer's own, the assistant heard nothing more
     }
 
     [Fact]

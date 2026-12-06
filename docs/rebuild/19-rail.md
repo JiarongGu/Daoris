@@ -42,7 +42,7 @@ throws is replaced by a line and *Try again*, and the rest of the window goes on
 
 ## Her words carry the place
 
-Words said to the assistant carry the place the window shows: Views stamps it on the say it presses on her line, from the place it recorded, and Agents' desk
+Words said to the assistant carry the place the window shows: Views stamps it on the say it presses on her line, from the place it recorded, and Agents' Assistant
 tells her that place in the turn's prompt. "Set this repository up" said from a repository's set-up page then needs no name. The page judges nothing.
 
 ## Behaviours (one test each)

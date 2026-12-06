@@ -91,7 +91,7 @@ given, and a role's review of a landing, use them. `HeavyPlaces`: slice 8's.
 - **Words, both languages.** `delivery.requirement.gate`, `delivery.process.running`, `delivery.evidence.gate`,
   `delivery.requirement.reader` (`Delivery/Words.json:16-34`), `views.pane.checks` (`Views/Words.json`),
   `lines.story.red.gate*` (`Lines/Words.json:102-103`), `host.setup.key.gates` and `.cast.reader`
-  (`Host/Words.json:24`, `:32`), the tools' words (`Lines/OwnTools.cs:43`, `Host/DeskTools.cs:129-136`). The Chinese is
+  (`Host/Words.json:24`, `:32`), the tools' words (`Lines/OwnTools.cs:43`, `Host/AssistantTools.cs:129-136`). The Chinese is
   mostly 检查 already.
 - **The set-up window** offers, in place of the family picker: *Changes are read before they land* (yes or no, which
   writes or removes the `reader` check), and the reader's seat under *Who drives*, which exists. A reading with nobody

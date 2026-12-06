@@ -14,7 +14,7 @@ matching rule would leave without effect. Built on `local/scratch/design-session
   rule list it is handed (`Gate.cs:85`, `:111`, `:162`). The filter goes where the list is made, three places.
 - **"Lines tells the gate a session ended."** Work owns the gate (`Work.cs:36`) and writes the exit (`Work.cs:218`).
   Lines tells nobody anything new.
-- **"Her session grants survive a restart, which is right."** Her session never ends at all (`Agents/Desk.cs:153`
+- **"Her session grants survive a restart, which is right."** Her session never ends at all (`Agents/Assistant.cs:153`
   keeps the id for good), so for her "this session" would be an always under another name. It is not offered (section 1).
 - **Idea 6's "the earliest `Until` among the allows that give it the act"** is the wrong end: any one of them gives the
   act, so the hold ends with the latest. Section 3 needs neither word.

@@ -154,7 +154,7 @@ public sealed class ViewService : IDisposable
                 var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.Now, words);
                 routes[place] = found.Routes;
                 var commands = found.Rows.ToDictionary(r => r.Id);
-                // A query that finds nothing (but the line that asks the desk) is said by the root's detail, so the page decides nothing from an empty list.
+                // A query that finds nothing (but the line that asks the assistant) is said by the root's detail, so the page decides nothing from an empty list.
                 var nothing = found.Rows.All(r => r.Id == Palette.Ask) && query.Trim().Length > 0 ? Text.Of("views.palette.nothing", new Dictionary<string, string> { ["query"] = query.Trim() }) : null;
                 commands[place] = new Row(place, "place", 1, Text.Of("views.region"), nothing, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
                 return commands;
@@ -292,7 +292,7 @@ public sealed class ViewService : IDisposable
         }
     }
 
-    /// <summary>A press: a caller holding `operate`'s only; the row's own unit judges it and answers (words sent through the composer's *Assistant* door are the desk's: they are put to her).</summary>
+    /// <summary>A press: a caller holding `operate`'s only; the row's own unit judges it and answers (words sent through the composer's *Assistant* door are the assistant's: they are put to her).</summary>
     public async Task<Answer> PressAsync(Actor by, Press press, CancellationToken ct)
     {
         if (!permits.Holds(by, Acts.Operate)) return new Answer(null, new Words("views.refused.permission", new Dictionary<string, string> { ["act"] = Acts.Operate }));
@@ -311,7 +311,7 @@ public sealed class ViewService : IDisposable
             {
                 if (press.Verb != target.Verb) return new Answer(null, new Words("views.refused.act"));
                 if (target.RowId != HomePlace.Finished && (!known.TryGetValue(target.RowId, out var listed) || !(listed.Acts.Any(a => a.Verb == target.Verb && Palette.Takes(listed, a)) || target.Payload is not null && listed.Offers(target.Verb)))) return new Answer(null, new Words("views.refused.act"));   // the row no longer offers it
-                press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the desk) presses with them
+                press = target with { Payload = target.Payload ?? press.Payload };   // a palette row that carries words (the ask to the assistant) presses with them
             }
         lock (gate)
         {
