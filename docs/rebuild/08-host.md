@@ -45,6 +45,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `open <repo> "<words>"` | The words said, then one session in that repository by Work's one path (`PartAsync`), answered at once with its id; its line starts after the press returns and no question is asked; a repository not registered opens nothing |
 | `answer <question> yes|no "<words>"` | Work's answer as root’s actor (the seat's) |
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
+| `map refresh [repository]` | the map (`33-map.md`) reads every registered repository (or the one named) again at its line's tip, only the files whose blob moved; what could not be read is said. It also runs at the host's start, when a repository is registered and when a line moves |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
 | `policy set [--role r] <act> <place> allow, deny, root or ask:<role> [paths…]`, `policy remove …` | Root's direct write to the policy (Access, D394, D396) as root’s actor (the seat's), at once, each a `rule.*` fact; an act is `land`, `ask.part`, `*` or `run:<pattern>`, a harness pattern as one word |
 

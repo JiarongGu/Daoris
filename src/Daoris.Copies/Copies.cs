@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Copies;
 
 /// <summary>The one caller of git: the slots (one keeper per repository) and the proof. Local acts run through the library in-process.</summary>
-public sealed class Copies : ICopies, IDisposable
+public sealed class Copies : ICopies, ISnapshots, IDisposable
 {
     readonly CopiesOptions options;
     readonly IClock clock;
@@ -31,6 +31,12 @@ public sealed class Copies : ICopies, IDisposable
     }
 
     public IRowSource Rows => rows;
+
+    public Task<string?> TipAsync(RepoId repo, string line, CancellationToken ct) => Task.Run(() => SlotGit.Guard(() => Snapshots.Tip(Located(repo), line)), ct);
+
+    public Task<IReadOnlyList<SnapshotFile>> FilesAsync(RepoId repo, string commit, CancellationToken ct) => Task.Run(() => SlotGit.Guard(() => Snapshots.Files(Located(repo), commit)), ct);
+
+    public Task<string> TextAsync(RepoId repo, string blob, CancellationToken ct) => Task.Run(() => SlotGit.Guard(() => Snapshots.Text(Located(repo), blob)), ct);
 
     /// <summary>Lets go of every repository's keeper lock, as the end of the process would.</summary>
     public void Dispose()

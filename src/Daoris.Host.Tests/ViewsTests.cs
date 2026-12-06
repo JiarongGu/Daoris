@@ -697,11 +697,11 @@ public class ViewsTests
     {
         using var home = new Home();
         await using var page = new Page(home);
-        var (lib, app) = (home.NewRepo(), home.NewRepo());
+        var (lib, app) = (home.NewRepo("lib"), home.NewRepo("app"));
         File.WriteAllText(Path.Combine(lib.Folder, "package.json"), "{\n  \"name\": \"shared-lib\"\n}\n");
         File.WriteAllText(Path.Combine(app.Folder, "package.json"), "{\n  \"name\": \"app\",\n  \"dependencies\": { \"shared-lib\": \"1\", \"left-pad\": \"1\" }\n}\n");
         foreach (var repo in new[] { lib, app }) { repo.Git("add", "-A"); repo.Git("commit", "-q", "-m", "manifest"); }
-        foreach (var step in new[] { new[] { "repo", "add", "lib", lib.Folder }, ["repo", "add", "app", app.Folder], ["map", "refresh"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "lib", lib.Folder], ["repo", "add", "app", app.Folder], ["map", "refresh"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
         await Her(page);
 
         var told = await AssistantCall(page, "read_dependencies", new { repository = "app" });

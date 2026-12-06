@@ -11,7 +11,7 @@ ours. The old product's rule is kept (an edge stands on evidence, never on a poi
 
 - **Surface**: a kind and a key. The kinds are an open list the workspace extends (`MapOptions.Kinds`); the starter set is
   `package`, `api`, `schema`, `config`, `infra`. A game adds `asset`, `save`. A key is plain text (`npm/shop-client`,
-  `nuget/Shop.Client`, `image/shop-api`); a package's key begins with its ecosystem so two ecosystems never collide.
+  `nuget/Shop.Client`, `image/shop-api`); a package's key begins with its ecosystem so two ecosystems never collide; keys compare ignoring case.
 - **Half**: a repository provides a surface or consumes one. A reader reports only halves. Each carries its **evidence**:
   the repository, the file's path, the line, the commit read, the file's blob id, and the source (`declared`, or the
   reader's name). Evidence holds locations, never contents; a configuration reader would report keys, never values.
@@ -84,5 +84,6 @@ window's rows (slice 1b) come from the same queries.
 
 In: the unit, the model, the four readers and the declared one, freshness by blob, the corrections, the queries, the tool,
 the Copies port, the Host's wiring, two worked fixtures (a web stack of three repositories, a game of two).
+The workspace's own kinds are an option of the unit (`MapOptions.Kinds`); the Host passes the starter set until the settings row of slice 1b lets the owner add kinds.
 Later, in order: the window's rows (1b); cross-repository ordering (slice 2); file-grain import reads and the context pack
 (3); impact at review (4); command probes and observed edges.

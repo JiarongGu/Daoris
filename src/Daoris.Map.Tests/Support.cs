@@ -32,7 +32,7 @@ sealed class Workspace : IDisposable
     public static RepoId Id(string name) => new(name);
 
     /// <summary>A repository on `main` holding these files (a path with `/`, its text) in one commit.</summary>
-    public string Add(string name, params (string Path, string Text)[] files)
+    public string Add(string name, params (string Path, string? Text)[] files)
     {
         folders[name] = Sub("repos/" + name);
         Directory.CreateDirectory(folders[name]);

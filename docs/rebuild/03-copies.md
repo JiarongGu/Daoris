@@ -55,6 +55,10 @@ gets a machine path or a secret. And so is a route's look at its line (`FetchLin
 line here fast-forwarded to it, its checkout following as a merge's does; a line level or ahead is left, and one that diverged is never moved but
 refused with why. A repository with no `origin` has nothing to fetch.
 
+What a repository holds at a commit is read through one more port, `ISnapshots` (the map, `33-map.md`), which Copies implements beside `ICopies`: `TipAsync` (the commit a
+local branch stands at, null where there is none), `FilesAsync` (every file of the commit's tree with its blob id) and `TextAsync` (a blob's text, refused past 2 MiB), all in-process and from
+no checkout, each refusing a name that is no commit or blob.
+
 A builder's own tools (`05-lines.md`, *Daoris's own tools*) act on its held copy through members of this contract too, each refusing a copy not held:
 `StatusAsync`, `DiffAsync` and `LogAsync` read it in-process under the keeper's gate (paths relative to the copy, taken literally; options fixed, so no
 index fallback, output file, external diff or pager exists to ask for); `CommitAsync` commits everything changed on its branch beside Save, with no hook and
