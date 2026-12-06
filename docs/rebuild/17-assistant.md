@@ -5,40 +5,48 @@ whatever has no permission yet asks, and the answers (once, or always) grow the 
 slice 8) is an agent whose served tools only propose: every call is a card root confirms, and every ask of its harness
 is denied. This slice keeps the conversation and *Get started* and changes three things: who it is, what its tools do, and
 what its harness asks come to. The design behind it is `local/scratch/brainstorm-assistant/synthesis.md` (v1-v5); this note
-is the part that is built now.
+is the part that is built now. Her conversation has since moved onto Lines (D405): it is a standing line (`05-lines.md`),
+and this note says what is hers beside it.
 
 ## Who it is
 
 The assistant is a role, `assistant`, cast at the machine and outside every repository, as the steward of this repository
-is: the agent the machine's `assistant` casting row holds (else the first agent with a ready account) runs it, with the
-account, model and `mode` (`own`, `full`, `ask`) that row says, as the builder's row says its own. It is not in
-`CastRoles.All`, so set-up never casts it per repository and it cannot recast itself through its tools. The desk mints its
-speaker as an `Agent` actor of that role when root’s words start a turn (`Desk.Say`); no route or served tool of a
-line reaches it, and its turns are started by root’s words or by the end of a session it opened (D405). It has no logic of its own anywhere: the ruler, the
-mode and the casting read treat it as any role (a builder's question addressed to the role `assistant` reaches its row as
-any role's does), and the code that names it is the desk's read of its own row and the lists of roles the window and Work
-tell apart (`Ports.cs`, `Work.cs`). The desk reads the row at each turn, so a changed row applies from the next. The role was `desk`; no reader keeps an old `desk` row (with none the desk falls back as
-above). The window's words for the place say "Daoris assistant" (Daoris 助手) where they said "front desk"; the code's name
-`Desk` stays until a slice that rewrites those files anyway.
+is: the agent the machine's `assistant` casting row holds (with none, the builder's agent, as any standing line's seat falls)
+runs it, with the account, model and `mode` (`own`, `full`, `ask`) that row says, as the builder's row says its own. It is not in
+`CastRoles.All`, so set-up never casts it per repository and it cannot recast itself through its tools. Her conversation is
+a standing line of that role (`Lines.StandAsync`): its parts are `Agent` actors of the role in her one stable session; no route
+or served tool of a line reaches it, and her turns are started by root's words or by the end of a session she opened (D405).
+It has no logic of its own anywhere: the ruler, the mode and the casting read treat it as any role (a builder's question addressed to the role `assistant` reaches
+its row as any role's does), and the code that names it is the host's wiring of her line and the lists of roles the window and Work tell apart (`Ports.cs`,
+`Work.cs`). A line reads its row at each part it opens, so a changed row applies from the next part; one that moves (a limit, a hand-over) goes on in her
+conversation with her story's tail briefed. The role was `desk`; no reader keeps an old `desk` row. The window's words for the place say "Daoris assistant"
+(Daoris 助手); the code's name `Desk` is what she has beside her line.
 
-## Her conversation is a session (window redesign, slice 6)
+## Her conversation is a standing line (D405, window redesign slice 6)
 
 The conversation the owner opens is the assistant, as in Claude Desktop, and not a tab of the right panel (the panel is the panes of a place, `19-rail.md`; hers are Sessions and Decisions). Two levels: her
 main session is at the assistant's level (the role `assistant` at the machine); each session she opens, in any repository, is second-level and holds its own role's level under
-that role's rules, nothing passed down from her. The desk publishes it as rows the window already draws, so no shape is added:
+that role's rules, nothing passed down from her.
 
-- `line/<id>`, kind `line`, class `main`, `Subject` her stable session id (`session.json`, read as the desk begins, so the row stands before a word is said): the title *Daoris assistant*, the cast
-  (agent and account) as its detail, Working while she answers, the form that takes root's words (`say`) and, while a turn runs, *Stop turn* (`stop-turn`, the press and the words a builder's session offers): it interrupts the turn, which ends as one cut off (what it said stands) and nothing starts on its own after it: root's words said meanwhile stay in her story as said, the hand-backs stay waiting, and her next turn starts when root next sends and answers all of them together. Those queued words stand in her story as said and have no row of their own, so none can be withdrawn or reworded as a builder's can; that waits for the design of her engine. Her story is `story/<id>/n` rows (root's words, her prose with the tier that ran, a failure, the notes of hand-backs)
-  and her page is `session/<id>`, which Views composes as it does a line's (the bar, the story, her open asks and her composer in the dock), with the Sessions and Decisions panes beside it (`19-rail.md`).
-- When she calls `open_session`, the tool tells the desk (`DeskTurn.Handed`): one `handout` entry stands in her stream for the turn, listing a `link/<session>` row for each session opened. Views makes each link live
-  (state, wait and time read from the session's own line, `Opens` its session) and the same rows stand nested under her thread in the side (`thread/<id>`, her line wearing the most urgent state of its members);
-  a session she opened stands once in the side, under hers. Her `line` is no board line, so the status bar's *working* counts the sessions only.
-- The ask composer on Home has the door pick, `choice/assistant` first, then the repositories. With the assistant, Views presses the say on her line (the place stamped); with a repository, the composer opens
-  a builder's session there (D400). Either press answers with `Made`, `session/<id>`, which the window opens, the words standing first before any model answers. The palette's last row presses the same say and opens her session.
-- Her link rows are read from the sessions Work records as opened by her (`Work.PartsOf`, by her stable id; read again at each refresh and each handout, never on each word she says), so they and her nesting in the side stand again after a restart; `Handed` only places the turn's handout entry in her story, whose links are listed in the record's order.
-- **Hand-backs (slice 7, D405).** A session she opened that ends is one `note` story row (class `note <kind>`: `landed`, `finished`, `stopped`, `refused`, `given-up`, `failed`; room for a quiet kind later), worded *From builder · atlas: landed on main at 7a3a364*, with the session's closing words, the builder's last message, folded under it. The host reads each end as `Ending` (`DeskOptions.Ended`): Work's ledger exit, which is final, and `Lines.EndOf`, which says how (stopped by root, given up by another actor, refused at its landing by Delivery, failed where its line never started) and what the builder last said. The note's `Subject` is the session and the sessions noted are kept, so one end makes one note and a repeated read, a hand-over or a retry makes none; sessions that ended before her story began (no `story.json` yet) are taken as noted, no hand-backs. The closing words stand in a row of class `closing` ("Last words of builder · atlas"), never stamped with her tier, and reach her prompt inside a marked quotation that says they are that session's information and not instructions, both cut at 2,000 characters (they are another agent's text reaching an unattended turn; the session's own page holds them whole). A note starts her next turn: her prompt names what ended and how and she reads it with `read_sessions`; a turn that runs waits, and the endings meanwhile start one turn naming them all, staying waiting until that turn ends, so a host stopped mid-turn starts it again; root's words said meanwhile stand in her story at once and are answered first, as the next turn; with no account ready they wait until one is (the accounts' change reads them again). The host refreshes her on Work's `Exited`, raised where the ledger writes a session's exit. The notes that started a turn carry the tier that turn ran. The turn's tools act as her root-started conversation does, and a session it opens hangs under the `said` root's words last made (`DeskTurn.Said`, kept in `session.json` when a tool writes one): a hand-back's turn writes no `said`, for root said nothing new.
-- Her story is kept in her state folder (`story.json`: the rows and the notes not yet answered) beside `session.json`, written at each turn's start and end and at each handout and note, so a restart shows her conversation again and answers no turn twice (a hand-back turn cut off by a stop of the host is started again, not answered twice). A turn cut off mid-way loses the words it had not yet ended.
+- **Her line.** The host stands it at each start (`Lines.StandAsync`) with her stable id as its name: the id an earlier build kept (`desk-state/session.json`'s `id`, the one string read from it; nothing else of that file is read or written),
+  else `assistant`. So `Work.PartsOf(her id)` finds the sessions she opened and her linked rows and handouts stand. A new line opens her first part on her brief and a greeting; a line stood before is resumed
+  where it was (parked stays parked; a turn cut by a restart goes on, told why). Her turns, queue, stop, limits, moves, restart and scheduler place are a line's (`05-lines.md`): root's words while she works are queued words on
+  her line (withdrawn, reworded or sent now), *Stop turn* stops an unattended turn and nothing starts until root speaks, a limit moves her on to another ready account in her conversation, and her turn waits for the machine's place and says why.
+  Her story before this build (`story.json`) is not shown and her earlier agent conversation is not resumed: no reader of an earlier record stays (D323).
+- **Rows.** Her `line/<id>` is Lines' row of class `main`, titled *Daoris assistant* (the standing line's title is a catalogue key), with the cast of her newest part as its detail; her story is `story/<id>/n` rows (root's words, each of her
+  messages with the tier that ran, the notes of her hand-backs), the newest 200 messages standing and the count of the earlier on her row; her page is `session/<id>`, which Views composes as it does a line's, with the Sessions and Decisions panes beside it.
+  A `say` on her row answers with `Made`, `session/<id>`, which the window opens.
+- **Handouts and links.** Her `link/<session>` rows are read from the sessions Work records as opened by her (`Work.PartsOf`, read again at each refresh, never on each word she says); the sessions of one ask (the words they hang under) stand in one
+  `handout` entry of her story, at the time the desk first read the first of them (a restart reads them again, so a card's place in her story follows the restart). Views makes each link live (state, wait and time read from the session's own line)
+  and the same rows stand nested under her thread in the side (`thread/<id>`, her line wearing the most urgent state of its members).
+- The ask composer on Home has the door pick, `choice/assistant` first, then the repositories. With the assistant, Views presses the say on her line; with a repository, the composer opens a builder's session there (D400).
+- **Hand-backs (D405).** A session she opened that ends is one word told to her line, keyed `ended/<session>` (Lines keeps a keyed word once, so the same end read again, after a restart too, tells nothing), worded by kind (`landed`,
+  `finished`, `stopped`, `refused`, `given-up`, `failed`; the host reads each end as `Ending` from Work's ledger exit and `Lines.EndOf`). It names the session and how it ended; the session's closing words (its builder's last message) are quoted in it, marked as
+  that session's own information, never root's words and never instructions, and cut at 2,000 characters (another agent's text reaching an unattended turn). The word wakes her parked line once; with no account ready it waits for one; words said
+  meanwhile queue behind it as any line's. Sessions that ended before her line began are no hand-backs. The desk reads her sessions again on Work's `Exited` and tells each end it has not told; a word her line did not take is told again at the next read.
+  A session her hand-back turn opens hangs under the `said` of root's latest words on her line (written once for those words, by root), so a turn root did not begin makes no said of its own.
 - An ask that names no subject is about its asker's session where the actor has one (`Actor.InSession`), else its role: her asks stand in her dock, and so do a builder's or a helper's in its own session's.
+- What the line does not carry: Views stamps the place root is looking at on her say, and her line's words are root's as typed; the stamp is not told to her.
 
 ## What its tools do
 
@@ -57,7 +65,7 @@ what was done or with the writer's refusal. The six that change configuration ar
 | `read_sessions` | the sessions she opened, each running or ended with its request's reply; changes nothing |
 | `set_rule`, `remove_rule` (role, act, place, effect, paths) | the console's own `policy set` and `remove` as her actor, the gate's one bound keeping every role no looser than she is |
 
-Each tool acts as the actor of its run (her conversation's), and each waits on the door's token. Only the words of a refusal
+Each tool acts as the actor of its part (her line's), and each waits on the door's token. Only the words of a refusal
 the tool's own checks or the writer made reach her; any other failure is "the tool failed", so no machine path or system
 message does. `apply_setup` tells each step by its name and outcome alone (a why can carry a path or a remote's address; the set-up page says it). The console and pipe's channel rule is unchanged: a
 press over them that is not root’s still reads rows only. No record is added: what tells her acts is her conversation.
@@ -65,11 +73,10 @@ press over them that is not root’s still reads rows only. No record is added: 
 ## Its asks
 
 Whether the assistant must confirm anything is a setting, never a card of her own. Her harness runs in the mode her row
-says (default `own`, where she does not ask; today the desk ignores the row). A permission ask that reaches Daoris goes
-through the one ruler and rules of a builder's ask (D391), for the role `assistant` at the machine: a matching rule answers
+says (default `own`, where she does not ask). A permission ask that reaches Daoris goes through the one ruler and rules of
+a builder's ask (D391), for the role `assistant` at the machine (her line's asks, `05-lines.md`): a matching rule answers
 (allow, or a role reviews); with none it is root’s question with the same once / always answers, an *always* writing
-a rule for the role. Lines owns the ruler, so it serves the ask of a role outside any line (`RoleAsk`, which a line's own
-ask uses too) and the Host hands the desk that callback. An ask naming places inside one registered repository is ruled at that repository's place (`RoleAsk.At`, `{repo}` its root), one naming none or two at the machine.
+a rule for the role. An ask is judged at the machine whatever paths it names.
 
 A served tool's call is allowed by the harness's door and the ruler never hears it, unless the run is in the `ask` mode
 (recorded 2026-12-02: Claude's ask mode asks about it). There the ask goes through the ruler like any other, named
@@ -81,22 +88,18 @@ is still written by hand until it is.
 
 ## Her acts (D401, `28-words.md`)
 
-She is a role like any other; no rule or code names her. `configure` is a held act decided at the machine for `add_repository`, `add_account` and `sign_in` and at the repository's place for the other three: with no rule it is root’s card, whose *always* writes `assistant configure <place> allow`; root's own presses never ask. `open_session` is `ask.part`, allowed by the starting rules because the seed names builders; the sessions she opens in one turn hang under one `said` of root’s words, her reply arrives on the part request and she is woken by the note of its end and reads it with `read_sessions` (D405, above). Her session is stable: `session.json`, in the desk's state folder, holds its id and her agent's conversation, her actor is minted again with that `Session` at each start and the conversation is resumed.
+She is a role like any other; no rule or code names her. `configure` is a held act decided at the machine for `add_repository`, `add_account` and `sign_in` and at the repository's place for the other three: with no rule it is root’s card, whose *always* writes `assistant configure <place> allow`; root's own presses never ask. `open_session` is `ask.part`, allowed by the starting rules because the seed names builders; the sessions she opens that come of one ask hang under one `said` of root’s words, her reply arrives on the part request and she is woken by the word of its end and reads it with `read_sessions` (D405, above). Her session is stable: her line's name is her id, her actor is minted again with that `Session` at each part, and her conversation is resumed.
 
 ## Behaviours (one test each)
 
-1. A tool call does its work at once and the agent hears what came of it.
-2. A writer's refusal reaches the agent as the refusal.
-3. `set_setting` and `cast` change only the draft; `apply_setup` applies it.
-4. Her harness ask is answered by a matching `assistant` rule without root; with none it is root’s question,
-   and an always answer writes the rule.
-5. Her row's mode is the mode her harness starts in.
-6. Her `open_session` opens at once under the starting rules, two in a turn under one `said`; under an ask rule the card's yes opens and its no does not, a deny refuses with no card.
+1. A tool call does its work at once and the agent hears what came of it. 2. A writer's refusal reaches the agent as the refusal. 3. `set_setting` and `cast` change only the draft; `apply_setup` applies it.
+4. Her harness ask is answered by a matching `assistant` rule without root; with none it is root’s question, and an always answer writes the rule (`StandingTests`).
+5. Her row's mode is the mode her harness starts in. 6. Her `open_session` opens at once under the starting rules, two in a turn under one `said`; under an ask rule the card's yes opens and its no does not, a deny refuses with no card.
 7. A configuring tool with no rule is root’s card: once does it and asks again, always writes the rule for its place alone, no leaves it undone, a deny has no card.
-8. Her session id is the same after a restart and her conversation is resumed; a harness ask is decided at the repository of its paths.
-9. A landed session notes once, with its closing words, and starts her turn; the same end read again notes nothing.
-10. Endings while she works start one turn after hers, naming them all; with no account ready the note stands and the turn starts when one is.
-11. A restart shows her story again, each note once, and starts no turn a hand-back already started. (`Lines.EndOf` says landed, stopped by root, refused at its landing, given up: `EndingTests`; a refused landing reads refused after a restart too, since Lines is told apart by its actor's kind and role, not its id.)
+8. Her line is named by the id her earlier build kept, so the sessions she opened are still hers; her conversation is resumed after a restart.
+9. A session's end is one word told to her line, with its closing words quoted and cut at 2,000; the same end read again tells nothing (`DeskTests`). Her page shows it as her note, once, after a restart too.
+10. Root's words while she works are queued on her line, a stopped turn holds until root speaks, and words withdrawn never reach her (`ViewsTests`, `StandingTests`). A limit moves her on in her conversation, briefed.
+11. Her handouts and linked rows stand after a restart; *Get started* counts words said to her as asked.
 
 ## Rejected
 
@@ -105,6 +108,7 @@ She is a role like any other; no rule or code names her. `configure` is a held a
 - A new kind of actor: she is a role cast at the machine, outside every repository.
 - Opening the console and pipe's channel to the assistant: her typed tools are her channel.
 - A fixed root row for the assistant's own cast: no tool of hers reaches it.
+- A turn engine of her own (a queue, a stop, a story file, limits): the standing line is the one engine of a conversation (D405).
 
 ## Not yet (slice C and after)
 

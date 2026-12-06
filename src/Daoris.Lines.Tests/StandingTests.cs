@@ -268,6 +268,19 @@ public class StandingTests
     }
 
     [Fact]
+    public async Task A_line_that_waited_for_an_account_opens_its_part_when_one_is_ready_and_does_not_wait_out_its_retry()
+    {
+        using var world = new World();
+        world.Accounts.Switch(world.A, false);   // nobody can answer yet
+        var line = await world.Stand("stub:say hi");
+        Assert.Single(world.Facts(line).OfType<MoveFailed>());
+
+        world.Accounts.Switch(world.A, true);   // the clock has not moved: the retry is not due
+
+        await world.Until(line, f => Parked(f), "the turn once an account was ready");
+    }
+
+    [Fact]
     public async Task A_change_folds_the_one_new_fact_and_never_reads_the_whole_log_again()
     {
         using var world = new World();

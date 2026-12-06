@@ -205,13 +205,15 @@ internal sealed record LineState(
     public IEnumerable<Asked> Unwanted => Asks.Where(a => a.Kind != "grant" && a.Question is not null && a.Request is not null && (Over || !a.Open)).Select(a => new Asked(a.Question!, a.Request!))
         .Concat((Says ?? []).Where(_ => Over || Landing is not null));
 
-    public static LineState Of(IEnumerable<(DateTimeOffset At, LineFact Fact)> facts)
+    public static LineState Of(IEnumerable<(DateTimeOffset At, LineFact Fact)> facts) =>
+        facts.Aggregate((LineState?)null, (state, entry) => Step(state, entry.At, entry.Fact)) ?? throw new InvalidOperationException("a line's log starts with the session it took");
+
+    /// <summary>The state once <paramref name="fact"/> is written after those <paramref name="state"/> folds (null before the line's first fact): a log's fold is the steps of its facts, so a line folds each fact once, as it is written.</summary>
+    public static LineState? Step(LineState? state, DateTimeOffset at, LineFact fact)
     {
-        LineState? state = null;
-        foreach (var (at, fact) in facts)
         {
-            if (fact is Started started) { state = new LineState(started, [], [], [], false, null, 0, null, null, null, null, false, null, null, 0, null, null, [], 0, null, at, StateSince: at); continue; }
-            if (state is null) continue;
+            if (fact is Started started) return new LineState(started, [], [], [], false, null, 0, null, null, null, null, false, null, null, 0, null, null, [], 0, null, at, StateSince: at);
+            if (state is null) return null;
             var stood = state.Stand;
             state = (fact switch
             {
@@ -272,8 +274,8 @@ internal sealed record LineState(
                 state = state with { Parts = [.. state.Parts.Select(p => p.Id == spentBy ? p with { Used = p.Used?.Plus(used) ?? used } : p)] };
             if (fact is PartOpened or Settled or Daoris.Lines.Submitted or Delivered or Closed or Daoris.Lines.Released) state = state with { Faults = 0 };   // the line moved on: a fault counts afresh
             if (state.Stand != stood) state = state with { StateSince = at };
+            return state;
         }
-        return state ?? throw new InvalidOperationException("a line's log starts with the session it took");
     }
 
     /// <summary>A parked line whose wake waited to be placed, with no word left to tell and no hand-over asked, waits for a place no more.</summary>

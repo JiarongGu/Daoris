@@ -562,7 +562,7 @@ public class ViewsTests
         await page.OpenShowingAsync($"session/{session}", $"line/{session}");
         var stopped = await page.PressAsync($"line/{session}", "stop", new { });
         Assert.True(stopped["refusal"] is null, stopped.ToJsonString());
-        await page.OpenShowingAsync($"session/{sid}", "her note of the stop", r => (string?)r["class"] == "said" && ((string?)r["title"]?["authored"])?.Contains("stopped by root") == true);
+        await page.OpenShowingAsync($"session/{sid}", "her note of the stop", r => ((string?)r["title"]?["authored"])?.Contains("stopped by root") == true);
         await page.OpenShowingAsync($"session/{sid}", "her hand-back answered", r => Parked(r, sid));
 
         Assert.Contains("First: stopped by root", await DeskCall(page, "read_sessions", new { }));
@@ -613,10 +613,11 @@ public class ViewsTests
         await Task.Delay(1000);   // a note told again would stand by now
         var rows = (await again.OpenAsync($"session/{sid}"))["rows"]!.AsArray();
         Assert.Single(rows, Note);   // the note, once
+        Assert.DoesNotContain(rows, r => ((string?)r!["title"]?["authored"])?.Contains("The part you asked for") == true);   // and no second telling: the line hears no part of its own
         Assert.Contains(rows, r => (string?)r!["class"] == "turn");   // and what she said before
     }
 
-    static bool Note(JsonNode? r) => (string?)r?["class"] == "said" && ((string?)r["title"]?["authored"])?.Contains("A session you opened has ended") == true;
+    static bool Note(JsonNode? r) => ((string?)r?["title"]?["authored"])?.StartsWith("A session you opened has ended", StringComparison.Ordinal) == true;
 
     [Fact]
     public async Task Her_line_is_named_by_the_id_her_earlier_build_kept_so_the_sessions_she_opened_are_still_hers()
@@ -638,19 +639,21 @@ public class ViewsTests
         foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await Root(page, step);
         await DeskSay(page, "work\nstub:hold");
         var sid = Hers.TryGetValue(page, out var her) ? her : throw new InvalidOperationException();
-        async Task Said(string words) => Assert.Null((await page.PressAsync($"line/{sid}", "say", new { words }))["refusal"]);
+        async Task Said(string words) { var said = await page.PressAsync($"line/{sid}", "say", new { words }); Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString()); }
 
         await Said("second");
         var queued = Row(await page.OpenShowingAsync($"session/{sid}", "the queued word", r => (string?)r["kind"] == "word" && (string?)r["title"]?["authored"] == "second"), r => (string?)r["kind"] == "word")!;
         Assert.Equal("lines.word.queued", (string?)queued["detail"]!["words"]!["key"]);   // queued, not yet said
-        await Said("never");
-        var withdrawn = Row(await page.OpenShowingAsync($"session/{sid}", "the second queued word", r => (string?)r["kind"] == "word" && (string?)r["title"]?["authored"] == "never"), r => (string?)r["title"]?["authored"] == "never")!;
-        Assert.Null((await page.PressAsync((string)withdrawn["id"]!, "remove", new { }))["refusal"]);
-        Assert.Null((await page.PressAsync($"line/{sid}", "stop-turn", new { }))["refusal"]);   // root stops her turn from her line
+        await Said("withdrawn-word");
+        var withdrawn = Row(await page.OpenShowingAsync($"session/{sid}", "the second queued word", r => (string?)r["kind"] == "word" && (string?)r["title"]?["authored"] == "withdrawn-word"), r => (string?)r["kind"] == "word" && (string?)r["title"]?["authored"] == "withdrawn-word")!;
+        var removed = await page.PressAsync((string)withdrawn["id"]!, "remove", new { });
+        Assert.True(removed["refusal"] is null, removed["refusal"]?.ToJsonString());
+        var cut = await page.PressAsync($"line/{sid}", "stop-turn", new { });
+        Assert.True(cut["refusal"] is null, cut["refusal"]?.ToJsonString());   // root stops her turn from her line
 
         var stopped = await page.OpenShowingAsync($"session/{sid}", "the stop held", r => (string?)r["id"] == $"line/{sid}" && (string?)r["waitsOn"]?["words"]?["key"] == "lines.waits.stopped");
-        Assert.DoesNotContain(stopped["rows"]!.AsArray(), r => (string?)r!["kind"] == "word" && (string?)r["title"]?["authored"] == "never");   // taken back: no word of it stands
-        Assert.DoesNotContain(stopped["rows"]!.AsArray(), r => (string?)r!["shape"] == "SaidAgent" && ((string?)r["title"]?["authored"])?.Contains("never") == true);   // and she answered nothing of it
+        Assert.DoesNotContain(stopped["rows"]!.AsArray(), r => (string?)r!["kind"] == "word" && (string?)r["title"]?["authored"] == "withdrawn-word");   // taken back: no word of it stands
+        Assert.True(!stopped["rows"]!.AsArray().Any(r => (string?)r!["shape"] == "SaidAgent" && ((string?)r["title"]?["authored"])?.Contains("withdrawn-word") == true), string.Join(" | ", stopped["rows"]!.AsArray().Where(r => ((string?)r!["id"])!.StartsWith("story/")).Select(r => r!.ToJsonString())));   // and she answered nothing of it
     }
 
     [Fact]

@@ -14,27 +14,29 @@ internal static class StoryRows
     /// <summary>How many of a standing line's messages stand as rows, the newest; its row counts those before them (a conversation has no end, so its story is not all drawn).</summary>
     public const int SpokeShown = 200;
 
-    public static IEnumerable<Row> Of(string line, string sessionTitle, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who)
+    public static IEnumerable<Row> Of(string line, string sessionTitle, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<PartView>? parts = null)
     {
-        var agents = new Dictionary<int, string>();
+        var agents = (parts ?? []).ToDictionary(p => p.Id, p => p.Agent);   // a part opened before the newest messages is named by the line's fold
         var tiers = new Dictionary<int, string>();
         var standing = facts.Count > 0 && facts[0].Fact is Started { Standing: true };
-        var shown = facts.Select((f, n) => (f.Fact, n)).Where(f => f.Fact is Spoke).TakeLast(SpokeShown).Select(f => f.n).ToHashSet();
+        var from = standing ? Window(facts) : 0;   // a conversation has no end: its story is built from the newest messages on, never from its first fact
         var next = new Dictionary<int, string>();   // a message's tier is the one its turn's end reported, which follows it
         var ran = new string?[facts.Count];
-        for (var n = facts.Count - 1; n >= 0; n--)
+        for (var n = facts.Count - 1; n >= from; n--)
             if (facts[n].Fact is PartTier { Ran: not null } t) next[t.Part] = t.Ran;
             else if (facts[n].Fact is TurnEnded ended) next.Remove(ended.Part);   // a message after a part's last turn end was cut: no tier was reported for it
             else if (facts[n].Fact is Spoke s) ran[n] = next.GetValueOrDefault(s.Part);
-        var newest = facts.Select((f, n) => (f.Fact, n)).LastOrDefault(f => f.Fact is TurnEnded).n;   // the turn root reads whole; the earlier ones are one line each
+        var newest = -1;   // the turn root reads whole; the earlier ones are one line each
+        for (var n = facts.Count - 1; n >= from && newest < 0; n--) if (facts[n].Fact is TurnEnded) newest = n;
         // A word stands as it is now: taken back, it says so and never what it would have said; changed, it says what was told.
-        var taken = facts.Select(f => f.Fact).OfType<Withdrawn>().Select(w => w.Word).ToHashSet();
-        var now = new Dictionary<int, string>();
-        foreach (var r in facts.Select(f => f.Fact).OfType<Reworded>()) now[r.Word] = r.Words;
-        for (var i = 0; i < facts.Count; i++)
+        var (taken, now) = (new HashSet<int>(), new Dictionary<int, string>());
+        for (var n = from; n < facts.Count; n++)
+            if (facts[n].Fact is Withdrawn w) taken.Add(w.Word);
+            else if (facts[n].Fact is Reworded r) now[r.Word] = r.Words;
+        for (var i = from; i < facts.Count; i++)
         {
             var (at, fact) = facts[i];
-            if (standing && fact is TurnEnded || fact is Spoke && !shown.Contains(i)) continue;   // a standing line's messages are its story: the turn's end only repeats the last
+            if (standing && fact is TurnEnded or Started) continue;   // a standing line's messages are its story: the turn's end only repeats the last, and its start is no step of it
             if (fact is PartOpened opened) agents[opened.Part] = opened.Agent;
             else if (fact is PartTier { Ran: not null } tier) tiers[tier.Part] = tier.Ran;
             if (fact is Said said && taken.Contains(said.Word)) fact = new TakenBack();
@@ -67,6 +69,15 @@ internal static class StoryRows
         }
     }
 
+    /// <summary>The newest <paramref name="count"/> facts of a kind, oldest first, found from the end of the log: a long conversation's calls are not looked for from its first fact.</summary>
+    static IEnumerable<(DateTimeOffset At, T Fact, int n)> Newest<T>(IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, int count) where T : LineFact
+    {
+        var found = new List<(DateTimeOffset, T, int)>();
+        for (var n = facts.Count - 1; n >= 0 && found.Count < count; n--) if (facts[n].Fact is T fact) found.Add((facts[n].At, fact, n));
+        found.Reverse();
+        return found;
+    }
+
     /// <summary>How many of a line's calls stand as rows, the newest; its row counts those before them.</summary>
     public const int CallsShown = 50;
 
@@ -75,7 +86,7 @@ internal static class StoryRows
     /// was answered and by whom. The requests its question opened stand under it, and where its answer made a rule that still stands, *See the rule* (`call/&lt;line&gt;/&lt;n&gt;/rule`), which opens
     /// Permissions at that rule. The asks a rule allowed are one counted row a tool (class `allowed`).</summary>
     public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> allowed, IReadOnlySet<string> standing) =>
-        facts.Select((f, n) => (f.At, Call: f.Fact as Called, n)).Where(c => c.Call is not null).TakeLast(CallsShown).SelectMany(c =>
+        Newest<Called>(facts, CallsShown).Select(c => (c.At, Call: (Called?)c.Fact, c.n)).SelectMany(c =>
         {
             var call = c.Call!;
             var title = call.Verdict is not { } verdict ? Say(LinesWords.CallTool, ("tool", call.Tool), ("words", FirstLine(call.Asked)))
@@ -97,6 +108,14 @@ internal static class StoryRows
                 [.. (call.Requests ?? []).Select(r => $"request/{r}"), .. rule is null ? [] : new[] { rule.Id }], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission"), rule }.OfType<Row>();
         }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
             null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Line, line, Class: "allowed")));
+
+    /// <summary>Where a standing line's story is built from: its <see cref="SpokeShown"/>th newest message, or its start.</summary>
+    static int Window(IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)
+    {
+        var seen = 0;
+        for (var n = facts.Count - 1; n >= 0; n--) if (facts[n].Fact is Spoke && ++seen == SpokeShown) return n;
+        return 0;
+    }
 
     static (Text? Title, Text? Detail) Entry(string line, string sessionTitle, LineFact fact, Func<string?, Words> who) => fact switch
     {

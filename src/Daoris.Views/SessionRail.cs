@@ -115,24 +115,17 @@ static class SessionRail
             [.. new[] { earlier, questions, audit }.OfType<Row>()]);
     }
 
-    /// <summary>A link whose session has no line, worn with how her note of that session says it ended (its state and the note's words), and whether she has one; with none the link as it is.</summary>
-    internal static (Row Link, bool Noted) Ended(Row link, IEnumerable<Row> rows) =>
-        rows.FirstOrDefault(r => r.Kind == "story" && r.Subject == link.Subject && r.Class?.StartsWith("note ", StringComparison.Ordinal) == true) is not { } note ? (link, false)
-            : (link with { State = note.Class!["note ".Length..] is "landed" or "finished" ? RowState.Done : note.Class.EndsWith("stopped", StringComparison.Ordinal) ? RowState.Stopped : RowState.Failed, Detail = note.Title }, true);
-
     /// <summary>A main session's panes: the sessions she handed out, each its session's own line (so its state, its time and its acts are the line's) worn with the role and repository its link names, the cast of its newest start as its words
-    /// and, opened, that start and its stages (the landing's requirements); only its Stop stays. A session whose line is not among the rows stands as its link, worn with how her note says it ended; the pane is *not reported* while one stands with no note. A footer counts those that landed and those that failed today. Then her own decisions.</summary>
+    /// and, opened, that start and its stages (the landing's requirements); only its Stop stays. A session whose line is not among the rows stands as its link; the pane is *not reported* while one does. A footer counts those that landed and those that failed today. Then her own decisions.</summary>
     public static (Region Region, IReadOnlyList<Row> Extra) Main(string line, IReadOnlyCollection<Row> rows, DateTimeOffset now)
     {
         var (handed, members, unread) = (new List<Row>(), new List<string>(), false);
         foreach (var link in rows.Where(r => r.Kind == "link" && r.Subject is not null))
         {
             var session = link.Subject!;
-            if (rows.FirstOrDefault(r => r.Kind == "line" && r.Subject == session) is not { } own)   // its line is not there (it never started, or Lines' source is down): the link stands as itself, worn with how her note says it ended where she has one
+            if (rows.FirstOrDefault(r => r.Kind == "line" && r.Subject == session) is not { } own)   // its line is not there (Lines' source is down): the link stands as itself, and the pane says it was not reported
             {
-                var (worn, noted) = Ended(link, rows);
-                unread |= !noted;
-                if (noted) handed.Add(worn);
+                unread = true;
                 members.Add(link.Id);
                 continue;
             }

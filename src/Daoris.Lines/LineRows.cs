@@ -10,7 +10,7 @@ namespace Daoris.Lines;
 /// published (a queued word said or taken back) is removed.</summary>
 internal sealed class LineRows : IRowSource
 {
-    public const string HandOver = "hand-over:";   // the verb of handing a line to the agent after the colon
+    public const string HandOver = "hand-over:", MainClass = "main";   // the verb of handing a line to the agent after the colon
     public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier", QuestionsEarlier = "questions-earlier", SpokeEarlier = "spoke-earlier";
 
     readonly ILineDeeds deeds;
@@ -24,7 +24,7 @@ internal sealed class LineRows : IRowSource
         earlier = questionsEarlier;
         this.deeds = deeds;
         feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var standing = stands(); var ready = deeds.ReadyAgents(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, [.. ready.Where(agent => agent != s.State.Parts.LastOrDefault()?.Agent)])
-            .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed, standing)))]; });
+            .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who, s.State.Parts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed, standing)))]; });
     }
 
     /// <summary>How many of a line's ended questions Work no longer shows as rows, which the line's row counts.</summary>
@@ -61,7 +61,7 @@ internal sealed class LineRows : IRowSource
             }
         }
         catch (LineRefusedException e) { return new Answer(null, new Words($"lines.refused.{press.Verb}.{e.Reason}", e.Args.Count == 0 ? null : e.Args)); }   // each act's refusals are its own keys
-        return new Answer(feed.Find($"{LineKind}/{line}") ?? throw new KeyNotFoundException(line), null);
+        return new Answer(feed.Find($"{LineKind}/{line}") ?? throw new KeyNotFoundException(line), null) { Made = press.Verb == "say" && row.Class == MainClass ? $"session/{line}" : null };   // her words open her session
     }
 
     /// <summary>The line a row belongs to: `line/id` for a line, `kind/id/n` for what stands under it.</summary>
@@ -134,9 +134,10 @@ internal sealed class LineRows : IRowSource
         if (state.Calls > StoryRows.CallsShown) earlier[CallsEarlier] = state.Calls - StoryRows.CallsShown;
         if (questionsEarlier > 0) earlier[QuestionsEarlier] = questionsEarlier;
         if (state.Spoken > StoryRows.SpokeShown) earlier[SpokeEarlier] = state.Spoken - StoryRows.SpokeShown;
-        yield return new Row(id, LineKind, 0, Text.Written(title), Text.Written(state.Started.Repo), rowState, waits, state.StateSince, deadline,   // named by its repository, never its id
+        // Named by its repository, never its id; a standing line is its owner's main session, titled in the catalogue (its title is the key) and bearing how its newest part is cast.
+        yield return new Row(id, LineKind, 0, standing ? Text.Of(title) : Text.Written(title), standing ? parts.LastOrDefault()?.Detail : Text.Written(state.Started.Repo), rowState, waits, state.StateSince, deadline,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
-            Figures: earlier.Count == 0 ? null : earlier);
+            Figures: earlier.Count == 0 ? null : earlier, Class: standing ? MainClass : null);
         foreach (var part in parts)
         {
             yield return part;

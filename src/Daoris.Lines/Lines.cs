@@ -128,7 +128,10 @@ public sealed class Lines : IDisposable
         }
     }
 
-    internal void Changed() => rows.Refresh();
+    /// <summary>Raised after each change of a line (the rows are built again first): what is wired to it reads a line's state, cheaply, and does nothing long inside the call.</summary>
+    public event Action? Moved;
+
+    internal void Changed() { rows.Refresh(); Moved?.Invoke(); }
 
 
     readonly Dictionary<string, Task<SessionId>> starting = [];
@@ -224,6 +227,20 @@ public sealed class Lines : IDisposable
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as root's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
     public Task SayAsync(SessionId line, string words, Level level, Actor by, CancellationToken ct) =>
         Find(line).SayAsync(words, by,Find(line).Holds(by, Acts.Interrupt) ? level : Level.Ordinary, ct);
+
+    /// <summary>Tells the line a word of Daoris's own under <paramref name="key"/>, once: a key told already tells nothing, so a note read again is no second note. A parked line wakes to it.</summary>
+    public Task TellAsync(SessionId line, string key, string words, CancellationToken ct) => Find(line).TellAsync(key, words, ct);
+
+    /// <summary>The newest word root (or anyone but Daoris itself) put to the line, with its number; none before one, and none for a line not held.</summary>
+    public (int Word, string Words)? LastWord(SessionId line)
+    {
+        Line? found;
+        lock (sync) lines.TryGetValue(line.Value, out found);
+        return found?.LastWord();
+    }
+
+    /// <summary>Whether this home has a log for the line: a standing line stood before is not new.</summary>
+    public bool Knows(string id) => File.Exists(Path.Combine(Folder, id + ".jsonl"));
 
     public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, by, ct);
 

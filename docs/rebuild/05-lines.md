@@ -20,7 +20,7 @@ Builders read this note and `05-lines-harvest.md`.
   happens once: the account judged is the account opened.
 - Moves only at a turn's end, never mid-turn; an account root picked is never moved off; a limit waits for the
   earliest ready account, computed, never stored; transient failures retry in the same conversation (1, 2, 4, 8, 16
-  minutes) with no move.
+  minutes) with no move. A part that could not open for want of an account of its agent opens when one is ready, whatever its retry says: an account's change is the signal it waited for.
 - A word is kept on the line before anyone is told it was said, and delivered once: at the next turn's end (ordinary) or
   by stopping the turn first (now, root only). A red's findings and any agent's answer are ordinary. Nothing an
   agent says starts, reopens or extends a line by itself; an answer may take a line on at most twice in a row.
@@ -47,6 +47,10 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
     Task HandOverAsync(SessionId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(SessionId line, string reason, CancellationToken ct);
     Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct);   // a conversation with no delivery: opens it, or resumes it from its log (below)
+    Task TellAsync(SessionId line, string key, string words, CancellationToken ct);   // a word of Daoris's own, kept once under its key; a parked line wakes to it
+    (int Word, string Words)? LastWord(SessionId line);                            // the newest word that is not Daoris's own
+    bool Knows(string id);                                                         // whether the home has a log for the line (a standing line stood before is not new)
+    event Action? Moved;                                                           // after each change of a line: what is wired to it reads cheaply and does nothing long
     IRowSource Rows { get; }                                                       // kind `line`, its parts as children, and kind `fact` rows about it
 }
 ```
@@ -58,7 +62,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   take, retake and return), the head submitted to Delivery, the watch of the landing, the landed exit, the tidy, the stop and finish exits, and the tools that act on the copy (`done`, `OwnTools`). The line
   calls into its delivery (submit the head, hold the copy, release; the delivery returns the copy itself) and the delivery calls back into the line (a fact, a held word, the end of the part, a fault).
   A builder's line holds a delivery; a standing line holds none (`Line.Delivery` is null, and the three places that asked the delivery ask it through `CopyHeld`, `SubmitAsync` and `Delivered`).
-- **Standing lines.** A line with a conversation and no delivery (the assistant's, when she moves onto it): `Lines.StandAsync(StandingLine)`. It has no repository, copy, landing or Work ledger
+- **Standing lines.** A line with a conversation and no delivery (the assistant's, D405): `Lines.StandAsync(StandingLine)`. It has no repository, copy, landing or Work ledger
   session (D401 rejected a ledger session for her): it is named by the id its owner gives, which is its log's name (`sessions/<id>.jsonl`), and nothing but that log records it, so Work's ledger,
   `Restore` (which skips a standing log) and `Exited` (never true for it) do not know it. Its owner gives, at every start, what the line does not store: its role (the seat that casts its
   agent, model and effort, the scheduler's role, the actor's scope), its working folder, the tools each part is served (as that part's actor; a builder's `ask`, `ask_part`, `say`, `done`
@@ -68,7 +72,8 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   Every message is kept as a `Spoke(part, text, rest)` fact, written as the message ends (a call, the turn's end, a stop or a limit cuts it), its text bounded as a turn's last message is (4,000, the whole in a file
   beyond it, in `sessions/<id>.spoke-<guid>.txt`, which the fact names relative to the line's folder; the file stays with the line's log, and a standing line has no end, so nothing else removes it); its tier is the part's `PartTier` that
   the agent reports at the turn's end, which each message's row reads (the first one after it in its turn; a message a stop, a limit or a restart cut has none reported, and its row says so, never an earlier turn's). The turn's end writes no row of its own (it repeats the last
-  message); a long life shows the newest 200 messages as rows and the line's row counts the earlier (`spoke-earlier`); the fold carries a count of them, never their text, so a fold costs no more for what was said. **Open:** the line's log is still read whole at each change, so a conversation kept for years costs a full read per change; the move slice (the assistant onto this line) decides how the log is cut or rolled.
+  message); a long life shows the newest 200 messages as rows and the line's row counts the earlier (`spoke-earlier`); the fold carries a count of them, never their text, so a fold costs no more for what was said. **A long life costs no more per change.** The log is read once, at the line's first look; every fact written after is folded onto the state kept (`LineState.Step`, of which `LineState.Of` is the aggregate), and `Facts()` is the kept list, so a change reads no log and walks no history. The story is built from the newest 200 messages on (`StoryRows.Window`, found from the end) and the calls from the end of the log (`Newest`), the part names read from the fold, so the rows too cost what the window holds, never what was said. What the state still grows by is one small record for each word, part and turn.
+  A standing line's row is the owner's main session: class `main`, its title a catalogue key (the owner gives `StandingLine.Title` as the key), the cast of its newest part as its detail, and a `say` on it answers `Made`, `session/<id>`. Its owner tells it words of Daoris's own with `TellAsync` (a note of an end, keyed by the session: read again it tells nothing, and a parked line wakes to it once), reads root's newest word with `LastWord`, and `Knows` tells a new line from one stood before.
   Its asks (a permission ask, a stall's or a failed open's question to the supervisor) are judged at the machine and for its role (the actor's scope carries the role; the act has no repository), never at a repository of no name; `Started.Standing` is the one source of the kind (`StandAsync` writes it, refuses a log whose first fact is not a standing `Started`, and writes it once for two concurrent stands of an id).
 
 - **Facts.** A fact log per line (the kernel's): `Started(…, standing)`, `Spoke(part, text, rest)` (a standing line's every message), `PartOpened(agent, account, conversation, why, access, mode, preAllowed)` (the mode the agent reported once open,

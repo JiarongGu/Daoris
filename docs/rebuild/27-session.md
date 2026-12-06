@@ -153,7 +153,7 @@ home is emptied of in-flight lines first. The old files stay on disk for the dev
 names (`lane/…`, `Shape.Lane`, row kind `quest`): only the words changed. The clean-up after (c) finished both. `Started` is `(Repo, Base, CopyId, CopyPath, Agent, Line, Standing)` (a session's line has `Standing` false; a standing line, which has no session, repository or copy, is `docs/rebuild/05-lines.md`'s):
 the ledger's `opened` and `said` hold the title, brief and words, and `Lines` reads them once into a `SessionWords` (`Work.SessionOf`) that the line is made with, at its
 start and at a restart (a log whose session the ledger does not hold is not read). The pure folds are handed them: `Brief.Standing(branch, title)`,
-`Brief.Of(state, words, bound)`, `LineRows.Describe(line, title, state, …)` and `StoryRows.Of(line, title, facts)`. The words `quest`, `run` (for a landing) and `lane`
+`Brief.Of(state, words, bound)`, `LineRows.Describe(line, title, state, …)` and `StoryRows.Of(line, title, facts, who, parts)`. The words `quest`, `run` (for a landing) and `lane`
 are gone from code, rows and both catalogues: Work's row kind and id prefix are `session`, Delivery's kind is `landing` (`LandingFact`, `LandingState`, `Shape.Landing`),
 the asks page's row is `session/<id>` of kind `session` (`Shape.Session`, group `session-group/…`), a landing's card is `landing-card` in the page, and a builder's ask is
 asked as `session:<id>`. The rest is as written: the ledger is `said`, `opened`, `exited` in one `ledger.jsonl`; `Lines` refuses to start a session that exited (the

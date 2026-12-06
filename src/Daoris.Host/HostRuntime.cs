@@ -18,7 +18,7 @@ public sealed class HostRuntime : IAsyncDisposable
     readonly ViewService views;
     readonly Verbs verbs;
     readonly Desk desk;
-    readonly Task starting, listening, holding;
+    readonly Task starting, listening, holding, standingTask;
     int stopping;
 
     HostRuntime(Home home, string? profile, Action<string>? openFolder, Action<string>? openLink)
@@ -40,7 +40,9 @@ public sealed class HostRuntime : IAsyncDisposable
             starting = Said("delivery", units.Delivery.LookAsync(life.Token));
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
  root = new RootRows(home, units, verbs, new SystemClock(), openFolder);
-            desk = front = DeskTools.Open(home, units, verbs, setup, new SystemClock(), log.Write);
+            (desk, var standing) = DeskTools.Open(home, units, verbs, setup, new SystemClock(), log.Write);
+            front = desk;
+            standingTask = Said("assistant", standing);
             views = new ViewService(units.Work.Access, [.. units.Sources, root, setup, desk], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Views.Seat(views, units.Actors.Root);
@@ -79,7 +81,7 @@ public sealed class HostRuntime : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref stopping, 1) != 0) return;
         life.Cancel();
-        try { await Task.WhenAll(starting, listening, holding).WaitAsync(TimeSpan.FromSeconds(30)); }
+        try { await Task.WhenAll(starting, listening, holding, standingTask).WaitAsync(TimeSpan.FromSeconds(30)); }
         catch { }   // a task that faulted has said so in the log; what it held is still let go below
         finally
         {

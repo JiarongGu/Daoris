@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Daoris.Agents;
 using Daoris.Copies;
 using Daoris.Delivery;
@@ -124,36 +125,45 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
 
     public string Id => id;
 
-    /// <summary>The line's facts with their times and their fold, read once a change: a fact written meanwhile leaves the read it began on unkept, so a look
-    /// never keeps an older one. The rows and every look read this.</summary>
-    internal (IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, LineState State) Folded
+    /// <summary>The line's facts with their times and their fold: the log is read once, at the first look, and each fact written after is folded onto it as it is written (<see cref="LineState.Step"/>),
+    /// so a change never walks the log again however long a conversation has run. The rows and every look read this.</summary>
+    internal (ImmutableList<(DateTimeOffset At, LineFact Fact)> Facts, LineState State) Folded
     {
         get
         {
-            long seen;
-            lock (folded) { if (kept is { } k) return k; seen = appended; }
-            IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts = [.. log.Read().Select(e => (e.At, e.Fact))];
-            var now = (facts, LineState.Of(facts));
-            lock (folded) if (appended == seen) kept = now;
-            return now;
+            lock (folded)
+            {
+                if (kept is { } k) return k;
+                var facts = ImmutableList.CreateRange(log.Read().Select(e => (e.At, e.Fact)));
+                return (kept = (facts, LineState.Of(facts))).Value;
+            }
         }
     }
 
     public LineState State => Folded.State;
 
     readonly object folded = new();
-    (IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, LineState State)? kept;
-    long appended;
+    (ImmutableList<(DateTimeOffset At, LineFact Fact)> Facts, LineState State)? kept;
 
     /// <summary>What the builder last said: its latest turn's last message, as the turn kept it.</summary>
     internal string? Closing() => State.Turns.LastOrDefault()?.Last;
 
-    public IReadOnlyList<LineFact> Facts() => [.. log.Read().Select(e => e.Fact)];
+    /// <summary>The facts as folded so far; a line not yet folded (a log that may be empty, a new line's) reads its log.</summary>
+    public IReadOnlyList<LineFact> Facts()
+    {
+        lock (folded) if (kept is { } k) return [.. k.Facts.Select(e => e.Fact)];
+        return [.. log.Read().Select(e => e.Fact)];
+    }
 
     public void Append(LineFact fact)
     {
         if (Life.IsCancellationRequested) return;   // the host is ending: what a dead process cannot write is not written
-        lock (folded) { log.Append(fact); appended++; kept = null; }   // one step: whoever reads the fact in the log never folds without it
+        lock (folded)   // one step: whoever reads the fact never folds without it
+        {
+            var at = lines.Clock.Now;
+            log.Append(fact);
+            if (kept is { } k) kept = (k.Facts.Add((at, fact)), LineState.Step(k.State, at, fact)!);   // not yet read: the first read holds it
+        }
         lines.Changed();
     }
 
@@ -213,7 +223,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal (string Name, Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Options.Scheduler.Wait(Daoris.Kernel.Ask.Session, id);
 
     /// <summary>The repository of a session the builder asked of another that has not answered yet, the line's wait while parked; none without one.</summary>
-    internal string? AskedOf => Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
+    internal string? AskedOf => Standing ? null : Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
 
     /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the row's wait goes with it.</summary>
     internal void Withdraw()
@@ -775,7 +785,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         }
         state = State;
         if (state.Over || state.Landing is not null) return;
-        if (state.FailedAt is { } failed && lines.Clock.Now < failed + Backoff(state.Failures))
+        if (state.FailedAt is { } failed && lines.Clock.Now < failed + Backoff(state.Failures) && !(state.FailedAgent is { } waited && Options.Accounts.Of(new AgentId(waited)).Any(a => a.Ready)))   // an account of the agent it waited for is ready now: that wait is over, whatever its retry says
         {
             lines.Due(id, failed + Backoff(state.Failures));
             return;
@@ -849,6 +859,13 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         await Keep(state => state.Over || state.Landing is not null || state.Words.Any(w => w.Key == LineState.HeardKey("part", part)) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", LineState.HeardKey("part", part)), Life);
     }
 
+    /// <summary>A word of Daoris's own kept once under its key, which wakes a parked line as any word does.</summary>
+    internal Task TellAsync(string key, string words, CancellationToken ct) =>
+        Keep(state => state.Over || state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", key), ct);
+
+    /// <summary>The newest word that is not Daoris's own.</summary>
+    internal (int Word, string Words)? LastWord() => State.Words.LastOrDefault(w => !LinesOptions.Own(w.By)) is { } word ? (word.Id, word.Words) : null;
+
     /// <summary>The look: finishes what a failure left undone.</summary>
     public Task LookAsync(CancellationToken ct)
     {
@@ -887,7 +904,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
         if (State is not { Over: false, Landing: null }) return;
         foreach (var asked in State.OpenSays) Hear(asked.Value, () => HeardAsync(asked));   // a say asked before a restart: its answer is waited on again
-        foreach (var (part, _, _) in Options.Work.PartsOf(Session)) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
+        if (!Standing) foreach (var (part, _, _) in Options.Work.PartsOf(Session)) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 

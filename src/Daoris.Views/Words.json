@@ -89,7 +89,6 @@
   "views.digest.close": { "en": "Closing steps: {count}", "zh": "收尾步骤：{count}" },
   "views.digest.said": { "en": "Messages from others: {count}", "zh": "来自其他方的消息：{count}" },
   "views.digest.handout": { "en": "Sessions handed out: {count}", "zh": "已分派的会话：{count}" },
-  "views.digest.note": { "en": "Sessions ended: {count}", "zh": "已结束的会话：{count}" },
   "views.digest.start": { "en": "The session began", "zh": "这个会话已开始" },
   "views.home.get-started": { "en": "Get started", "zh": "开始使用" },
   "views.side.main": { "en": "Daoris assistant", "zh": "Daoris 助手" },
