@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { acquireLock } from "../receipt.ts";
+import { acquireLock, breakStale } from "../receipt.ts";
 
 const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
 // A scratch repository: its .git is the common git directory the lock lives in.
@@ -41,4 +41,40 @@ test("a lock whose pid is gone is taken over", () => {
   const release = acquireLock(dir, { branch: "rw/b", waitMs: 1000, say: (s) => said.push(s), ...clock() });
   assert.match(said.join("\n"), /pid \d+ is gone/);
   release();
+});
+
+// A lock file the holder never finished writing, or left empty: the wait stays bounded, and past a short grace the file is dead.
+function lockWith(dir: string, text: string, ageMs: number) {
+  mkdirSync(join(dir, ".git", "daoris-checks"), { recursive: true });
+  writeFileSync(lockFile(dir), text);
+  const at = new Date(Date.now() - ageMs);
+  utimesSync(lockFile(dir), at, at);
+}
+
+test("an empty or pid-less lock file just written is waited for within the deadline, never spun on or stolen", () => {
+  for (const text of ["", "{}", "{\"pid\":"]) {
+    const dir = common();
+    lockWith(dir, text, 0);
+    assert.throws(() => acquireLock(dir, { branch: "rw/b", waitMs: 500, ...clock() }), /gave up after 500 ms/);
+    assert.equal(readFileSync(lockFile(dir), "utf8"), text);
+  }
+});
+
+test("an unreadable lock file older than the grace is taken over", () => {
+  const dir = common();
+  lockWith(dir, "", 60_000);
+  const said: string[] = [];
+  acquireLock(dir, { branch: "rw/b", waitMs: 500, say: (s) => said.push(s), ...clock() })();
+  assert.match(said.join("\n"), /unreadable/);
+});
+
+test("two waiters that read the same dead holder: the second never deletes the first's fresh lock", () => {
+  const dir = common();
+  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  lockWith(dir, dead, 0);
+  assert.equal(breakStale(lockFile(dir), dead), true);
+  const fresh = JSON.stringify({ pid: process.pid, branch: "rw/a" });
+  writeFileSync(lockFile(dir), fresh, { flag: "wx" });
+  assert.equal(breakStale(lockFile(dir), dead), false);
+  assert.equal(readFileSync(lockFile(dir), "utf8"), fresh);
 });
