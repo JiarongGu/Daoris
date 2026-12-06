@@ -91,7 +91,7 @@ public sealed class Run
     public AccountId Account { get; }                      // the account the start chose or was given
     public string Conversation { get; }                    // for resume, valid in this account's home only
     public ModeRan? Mode { get; }                          // the mode the agent reported once open (above); a later one is a ModeChanged fact
-    public IAsyncEnumerable<RunFact> Facts { get; }        // handed on as it is reported, in order, and recorded into Accounts behind it in the same order (a fact that changes the account, a limit, an end, a sign-in, a usage read, is recorded first, and what follows waits behind it; a locked store lags the stream only then; a run's end waits for the queue, at most 15 s); read once, by the starter
+    public IAsyncEnumerable<RunFact> Facts { get; }        // handed on as it is reported, in order; a fact that changes the account (a limit, an end, a sign-in, a usage read) is recorded into Accounts first and what follows waits behind it, so a locked store lags the stream only then; a run's end waits for the record queue, at most 15 s; read once, by the starter
     public Task SayAsync(string words, CancellationToken ct);  // the next turn; throws once ended or while a turn runs
     public Task CancelAsync();                             // reaps the tree; ends Cancelled
     public Task FinishAsync();                             // after the last turn (in the middle of one, waits for its end); ends Done
