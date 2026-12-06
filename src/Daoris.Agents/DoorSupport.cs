@@ -66,13 +66,17 @@ internal static partial class Redaction
     [System.Text.RegularExpressions.GeneratedRegex(@"(?<scheme>[A-Za-z][A-Za-z0-9+.\-]*://)[^/\s@]*@")]
     private static partial System.Text.RegularExpressions.Regex Userinfo();
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"(?:[A-Za-z]:[\\/]|\\\\|(?<![\w.:/])/(?=[\w.~@+\-]+/))[^\s""'<>|]*")]
+    // A path may hold spaces, so it is taken to a quote or the end of the line: the rest of the line goes with it, and no part of a name is left.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:[A-Za-z]:[\\/]|\\\\|(?<![\w.:/])/(?=[\w.~@+\-]+/))[^""'<>|]*")]
     private static partial System.Text.RegularExpressions.Regex Paths();
 
-    /// <summary>An agent's own line with each machine path (a drive, a share or an absolute folder) replaced and the whole cut to 200 characters: it is shown on the card and written to the log.</summary>
-    public static string NoPaths(string line)
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(?:sk|pk|rk|ghp|gho|ghs|xox[a-z])[-_][A-Za-z0-9_\-]{8,}|(?i:bearer\s+)[A-Za-z0-9._~+/=\-]{8,}|\b[A-Za-z0-9_\-]{32,}\b")]
+    private static partial System.Text.RegularExpressions.Regex Tokens();
+
+    /// <summary>An agent's own line as the card and the log may carry it: a URL's userinfo and anything shaped like a token or a key masked, each machine path replaced, the whole cut to 200 characters.</summary>
+    public static string Line(string line)
     {
-        var clean = Paths().Replace(line, "<path>");
+        var clean = Paths().Replace(Tokens().Replace(Clean(line, null), "***"), "<path>");
         return clean.Length > 200 ? clean[..200] : clean;
     }
 

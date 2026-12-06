@@ -181,7 +181,7 @@ public class UsageAndSignInTests : IDisposable
     public async Task The_machine_account_is_never_renewed_by_a_read_the_press_included_and_says_it_updates_when_Claude_next_runs_and_is_read_while_fresh()
     {
         using var m = new Harness(adapters: root => [.. TestAgents.All, new StubAdapter(new AgentId("stub-machine"), machine: Path.Combine(root, "machine-home"))]);
-        var account = m.Accounts.Add(new AgentId("stub-machine"), m.Home("machine-home"));
+        var account = m.Accounts.Add(new AgentId("stub-machine"), Directory.CreateDirectory(m.Home("machine-home")).FullName);
         m.Accounts.Record(account, new SignedIn(m.Clock.Now));
         Credentials(m.Home("machine-home"), 946684800000);
         foreach (var read in new[] { m.Fleet.ReadUsageAsync(account, CancellationToken.None), m.Fleet.ReadNowAsync(account, CancellationToken.None) })

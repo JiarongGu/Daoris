@@ -109,7 +109,7 @@ public sealed class Accounts
         });
 
     // The agent's own folder (the machine's sign-in), or one that holds it, or a drive's root: never Daoris's to delete.
-    bool IsMachine(AccountFact a)
+    internal bool IsMachine(AccountFact a)
     {
         static string Bare(string path) => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var full = Bare(a.Folder);

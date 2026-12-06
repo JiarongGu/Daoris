@@ -28,6 +28,7 @@
   "agents.window.age.minutes": { "en": "read {n} min ago", "zh": "{n} 分钟前读取" },
   "agents.window.age.hours": { "en": "read {n} h ago", "zh": "{n} 小时前读取" },
   "agents.window.age.days": { "en": "read {n} d ago", "zh": "{n} 天前读取" },
+  "agents.read.machine-expiring": { "en": "This is the sign-in of the Claude on this machine: it updates the next time Claude runs", "zh": "这是本机 Claude 自带的登录：下次运行 Claude 时会更新" },
   "agents.read.dead-login": { "en": "The stored sign-in can no longer be renewed: sign in again", "zh": "已保存的登录无法再续期：请重新登录" },
   "agents.read.no-probe": { "en": "This agent has no way to read usage", "zh": "该代理没有读取用量的方式" },
   "agents.read.limited": { "en": "The account is at its limit until {until}, so it was not read", "zh": "账号已达上限，到 {until} 前不读取" },

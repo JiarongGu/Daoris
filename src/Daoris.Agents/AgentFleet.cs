@@ -38,7 +38,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly object gate = new();
     // The fleet's own token: a read many callers wait on is not one caller's to cancel.
     readonly CancellationTokenSource life = new();
-    readonly Dictionary<string, Task<Used?>> reading = [];
+    readonly Dictionary<string, Task<UsageRead>> reading = [];
     readonly Dictionary<string, (int Fails, DateTimeOffset Until, Words Why)> failures = [];
     readonly Dictionary<string, Words> why = [];   // under the gate: why each account's last read gave nothing
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
@@ -145,24 +145,31 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     }
 
     /// <summary>Each caller waits with its own token; the read itself runs under the fleet's, so a caller that gives up does not fail the rest.</summary>
-    public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => Shared(account.Value, () => Renewed(account, owner: false), ct);
+    public async Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => (await ReadAsync(account, owner: false, ct)).Used;
 
     /// <summary>The owner's press: the failure backoff and the limit do not refuse it (every automatic read keeps both).</summary>
-    public Task<Used?> ReadNowAsync(AccountId account, CancellationToken ct) => Shared("owner:" + account.Value, () => Renewed(account, owner: true), ct);
+    public async Task<Used?> ReadNowAsync(AccountId account, CancellationToken ct) => (await ReadAsync(account, owner: true, ct)).Used;
+
+    public Task<UsageRead> ReadAsync(AccountId account, bool owner, CancellationToken ct) => Shared(owner ? "owner:" + account.Value : account.Value, () => Renewed(account, owner), ct);
 
     // Every read: a sign-in near expiry (an idle Claude account's almost always is) is renewed under the guard first, as a start does, never skipped; then read.
-    async Task<Used?> Renewed(AccountId account, bool owner)
+    async Task<UsageRead> Renewed(AccountId account, bool owner)
     {
         var fact = accounts.Fact(account);
-        if (!owner && Skipped(fact) is { } skipped) return Nothing(fact, skipped);   // an automatic read at a limit or in backoff renews nothing
+        if (!owner && Skipped(fact) is { } skipped) return Nothing(fact, skipped, log: false);   // an automatic read at a limit or in backoff renews nothing, and says nothing more
         // Orca never refreshes a login from a usage read ("only a user-started Claude process may refresh"), because a Claude refresh token is single-use and a process it does not own may hold it.
-        // Here every Claude process on an account home is Daoris's, and goes through the guard, which serializes renewals per account and puts back an emptied file: so an expiring login is
-        // renewed under it, for every read (an idle account's login is almost always expiring, and skipping it would leave every reading stale). A login that cannot be renewed is not retried:
-        // the account is signed out and says so.
-        if (accounts.AdapterOf(fact) is { } own && guard.Dead(own, fact))
+        // That holds for the machine account (the owner's own Claude Code folder, which an interactive Claude Code shares and the guard does not serialize): it is read while its token is fresh, and
+        // when it is expiring it is not renewed, not even by the owner's press; it updates the next time Claude runs. An account home Daoris owns is different: every Claude process on it goes
+        // through the guard, which serializes renewals per account and puts back an emptied file, so an expiring login there is renewed under it, for every read (an idle account's login is
+        // almost always expiring, and skipping it would leave every reading stale). A login that cannot be renewed is not retried: the account is signed out and says so.
+        if (accounts.AdapterOf(fact) is { } own)
         {
-            accounts.Record(account, new SignedOut(clock.Now, "the stored sign-in can no longer be renewed"));
-            return Nothing(fact, new Words(AccountWords.ReadDead));
+            if (guard.Dead(own, fact))
+            {
+                accounts.Record(account, new SignedOut(clock.Now, "the stored sign-in can no longer be renewed"));
+                return Nothing(fact, new Words(AccountWords.ReadDead));
+            }
+            if (accounts.IsMachine(fact) && guard.Expiring(own, fact)) return Nothing(fact, new Words(AccountWords.ReadMachineExpiring));
         }
         await guard.BeforeStartAsync(accounts.AdapterOf(fact), fact, () => ReadOnce(account, renewal: true), life.Token);
         return await ReadOnce(account, owner: owner);
@@ -183,9 +190,9 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     public Words? WhyNoUsage(AccountId account) { lock (gate) return why.GetValueOrDefault(account.Value); }
 
-    Task<Used?> Shared(string key, Func<Task<Used?>> read, CancellationToken ct)
+    Task<UsageRead> Shared(string key, Func<Task<UsageRead>> read, CancellationToken ct)
     {
-        Task<Used?> shared;
+        Task<UsageRead> shared;
         lock (gate)
         {
             if (!reading.TryGetValue(key, out shared!) || shared.IsCompleted)
@@ -267,21 +274,22 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     // A read asks nothing that would make the agent refresh a near-expiry sign-in (a start renews it first, under the guard: `renewal`, whose
     // refresh is its own); and a sign-in file the agent emptied meanwhile is put back from the bytes seen before.
     // A read that gets nothing says why (`WhyNoUsage`, and one line of the host's log). The owner's read (`owner`) is refused by neither the limit nor the backoff.
-    async Task<Used?> ReadOnce(AccountId account, bool renewal = false, bool owner = false)
+    async Task<UsageRead> ReadOnce(AccountId account, bool renewal = false, bool owner = false)
     {
         var ct = life.Token;
         var fact = accounts.Fact(account);
         var now = clock.Now;
         if (accounts.AdapterOf(fact) is not { Usage: { } probe } adapter) return Nothing(fact, new Words(AccountWords.ReadNoProbe));
-        if (!renewal && !owner && Skipped(fact) is { } skipped) return Nothing(fact, skipped);
+        if (!renewal && !owner && Skipped(fact) is { } skipped) return Nothing(fact, skipped, log: false);
         if (!renewal && guard.Expiring(adapter, fact)) return Nothing(fact, new Words(AccountWords.ReadExpiring));   // the renewal before it did not mend it
         Words? stopped = null;
 
         (IReadOnlyList<WindowUse> Windows, string? Plan, Told? Who)? read = null;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.ReadTimeout);
-        var before = renewal || adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
-        var held = renewal || before is not null;   // a renewal runs only on a sign-in that holds tokens (the guard saw them expiring)
+        // The bytes held before the run, a renewal's too: a refused single-use refresh leaves the file emptied, and that is put back, never taken for a sign-out.
+        var before = adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
+        var held = before is not null;
         PutResult? restored = null;
         try { read = await Probe(adapter, fact, probe, limit.Token, why => stopped = why); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -305,8 +313,11 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             if (read is not { Windows.Count: > 0 })
             {
                 var reason = stopped ?? new Words(AccountWords.ReadEmpty);
-                var fails = failures.GetValueOrDefault(account.Value).Fails;
-                failures[account.Value] = (fails + 1, now + Backoff.After(fails), reason);
+                if (!owner)   // the owner's press does not make the automatic backoff longer
+                {
+                    var fails = failures.GetValueOrDefault(account.Value).Fails;
+                    failures[account.Value] = (fails + 1, now + Backoff.After(fails), reason);
+                }
                 return Nothing(fact, reason);
             }
             failures.Remove(account.Value);
@@ -314,18 +325,18 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         }
         var used = new Used(now, read.Value.Windows, read.Value.Plan);
         accounts.Record(account, used);
-        return used;
+        return new UsageRead(used, null);
     }
 
     // A read that gave nothing: its reason is kept for the card and written once to the log (key and arguments, which carry no path or credential).
-    Used? Nothing(AccountFact fact, Words reason)
+    UsageRead Nothing(AccountFact fact, Words reason, bool log = true)
     {
         lock (gate) why[fact.Id] = reason;
-        o.Log($"the usage read of account {TagOf(fact)} gave nothing: {reason.Key}"
+        if (log) o.Log($"the usage read of account {TagOf(fact)} gave nothing: {reason.Key}"
             + string.Concat((reason.Args ?? new Dictionary<string, string>()).Select(a => $" {a.Key}={a.Value}"))
             + (reason.Times is { } times ? string.Concat(times.Select(t => $" {t.Key}={t.Value:O}")) : "")
             + (reason.Parts is { } parts ? string.Concat(parts.Select(p => $" {p.Key}={p.Value.Key}")) : ""));
-        return null;
+        return new UsageRead(null, reason);
     }
 
     async Task<(IReadOnlyList<WindowUse> Windows, string? Plan, Told? Who)?> Probe(AgentAdapter adapter, AccountFact fact, UsageProbe probe, CancellationToken ct, Action<Words> stopped)
@@ -358,7 +369,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             {
                 var last = (await stderr.TailAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
                 var args = new Dictionary<string, string> { ["code"] = failed.ToString(CultureInfo.InvariantCulture) };
-                if (last is not null) args["last"] = Redaction.NoPaths(last);
+                if (last is not null) args["last"] = Redaction.Line(last);
                 stopped(new Words(last is null ? AccountWords.ReadExitedBare : AccountWords.ReadExited, args));
             }
             return null;

@@ -50,8 +50,9 @@ internal static class StoredSignIn
                 || oauth.ValueKind != JsonValueKind.Object) return new SignInShape(false, false, null);
             DateTimeOffset? expires = oauth.TryGetProperty("expiresAt", out var at) && at.ValueKind == JsonValueKind.Number && at.TryGetInt64(out var ms) && ms > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null;
+            // Milliseconds, but a value that would read as before 2001 in them is taken as seconds, so a seconds value never makes a live login dead.
             DateTimeOffset? refreshExpires = oauth.TryGetProperty("refreshTokenExpiresAt", out var rat) && rat.ValueKind == JsonValueKind.Number && rat.TryGetInt64(out var rms) && rms > 0
-                ? DateTimeOffset.FromUnixTimeMilliseconds(rms) : null;
+                ? (rms < 978307200000 ? DateTimeOffset.FromUnixTimeSeconds(rms) : DateTimeOffset.FromUnixTimeMilliseconds(rms)) : null;
             return new SignInShape(There(oauth, "accessToken"), There(oauth, "refreshToken"), expires, refreshExpires);
         }
         catch (Exception e) when (e is JsonException or ArgumentOutOfRangeException) { return null; }
