@@ -7,6 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A tracked index of Orca (`docs/entries/orca-index.md`), by job: its files, what they do and where each stands for Daoris, so every fix, brief and review starts from how another desktop for coding agents does it.
 - The Daoris assistant's code is named for her (`Assistant`, `AssistantTools`, the `agents.assistant.*` words, her `assistant` folder in the home), no longer `Desk`; nothing she does changes.
 - Her first start spends no turn: a standing line stands with no part, her first word (root's, or a told note) opens it with her brief before that word, and a fresh home shows *Get started* and no wait for an account. Her queued notes stand in the catalogue's words (root may remove one, never edit it); the word a session's end tells her is kept once, and a failed telling is tried again after a pause; her links wear how their sessions ended; the story window counts root's words it leaves out; her asks name her as the Daoris assistant.
 
