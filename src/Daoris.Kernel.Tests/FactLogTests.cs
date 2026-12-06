@@ -20,6 +20,19 @@ public class FactLogTests
     }
 
     [Fact]
+    public void A_fact_appended_with_a_stamp_is_kept_at_that_moment_and_the_log_says_whether_it_holds_a_file()
+    {
+        using var dir = new Scratch();
+        var log = new FactLog<string>(dir.Path, "repo", new FakeClock());
+        Assert.False(log.Exists);
+        var stamp = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
+
+        log.Append("whole", at: stamp);
+
+        Assert.Equal((true, stamp), (log.Exists, log.Read().Single().At));
+    }
+
+    [Fact]
     public void An_append_after_a_torn_tail_is_kept()
     {
         using var dir = new Scratch();

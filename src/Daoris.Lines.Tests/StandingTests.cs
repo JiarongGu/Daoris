@@ -25,7 +25,7 @@ public class StandingTests
     public async Task A_standing_line_opens_with_no_copy_repository_or_ledger_row_serves_only_its_own_tools_in_its_folder_and_runs_a_turn_that_owes_no_commit()
     {
         using var world = new World();
-        var line = await world.Stand("stub:say hello");
+        var line = await world.Begin("stub:say hello");
         await world.Until(line, f => Parked(f), "the first turn settled and the part parked");
 
         var facts = world.Facts(line);
@@ -48,7 +48,7 @@ public class StandingTests
     public async Task A_word_said_mid_turn_is_a_queued_word_row_and_withdrawn_it_is_never_said()
     {
         using var world = new World();
-        var line = await world.Stand("stub:hold");
+        var line = await world.Begin("stub:hold");
         await Say(world, line, "later");
         var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "word" && r.Id == $"word/{line.Value}/1");
         Assert.Equal(("later", "lines.word.queued"), (row.Title.Authored, row.Detail!.Words!.Key));
@@ -67,7 +67,7 @@ public class StandingTests
     public async Task Stop_the_turn_cancels_it_and_nothing_restarts_until_root_speaks_then_the_kept_words_are_answered_with_theirs()
     {
         using var world = new World();
-        var line = await world.Stand("stub:wait");
+        var line = await world.Begin("stub:wait");
         await Say(world, line, "kept");   // queued behind the turn
         await Press(world, $"line/{line.Value}", "stop-turn");   // the part has ended when the press returns: nothing after it could have started yet, and nothing is waited for
 
@@ -89,7 +89,7 @@ public class StandingTests
     public async Task At_a_limit_it_moves_to_another_ready_account_and_goes_on_in_its_conversation_briefed_with_what_it_said()
     {
         using var world = new World(second: true);
-        var line = await world.Stand("stub:say ready");
+        var line = await world.Begin("stub:say ready");
         await world.Until(line, f => Parked(f), "the first turn settled");
         await Say(world, line, "stub:limit");
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 3), "the turn after the move");
@@ -108,7 +108,7 @@ public class StandingTests
     public async Task A_restart_resumes_it_where_a_turn_was_cut_in_the_same_conversation_told_why()
     {
         using var world = new World();
-        var line = await world.Stand("stub:wait");
+        var line = await world.Begin("stub:wait");
         await world.Until(line, f => f.OfType<PartOpened>().Any(), "the turn running");
 
         world.Reopen();
@@ -127,7 +127,7 @@ public class StandingTests
     {
         using var world = new World();
         var busy = await world.Busy();
-        var line = await world.Stand("stub:say done");
+        var line = await world.Begin("stub:say done");
         var row = await world.Waiting(line);
 
         Assert.Equal(RowState.Waiting, row.State);
@@ -142,7 +142,7 @@ public class StandingTests
         using var world = new World();
         File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"),
             """{"vacancyHours":0,"roles":[{"role":"assistant","place":"machine","agent":"stub","account":"any","model":"stub-large","effort":"high"}]}""");
-        var line = await world.Stand("stub:twice first|second");
+        var line = await world.Begin("stub:twice first|second");
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn");
 
         var facts = world.Facts(line);
@@ -164,7 +164,7 @@ public class StandingTests
         facts.AddRange(Enumerable.Range(0, StoryRows.SpokeShown + 5).Select(n => (t.AddSeconds(n), (LineFact)new Spoke(1, $"m{n}"))));
         var state = LineState.Of(facts);
 
-        var line = LineRows.Describe("q", "T", state).First();
+        var line = LineRows.Describe("q", "T", state, storyEarlier: StoryRows.Earlier(facts)).First();
         Assert.False(line.Offers("finish") || line.Offers("stop"));
         Assert.True(line.Offers("stop-turn") && line.Offers("say"));   // a turn runs (its part opened): it can be stopped
         Assert.Equal(5, line.Figures![LineRows.SpokeEarlier]);
@@ -177,7 +177,7 @@ public class StandingTests
     public async Task A_standing_lines_permission_asks_are_judged_at_the_machine_for_its_role_a_rule_for_it_answers_one_for_another_role_does_not_and_root_is_asked_at_the_machine()
     {
         using var world = new World();
-        var line = await world.Stand("stub:say hi");
+        var line = await world.Begin("stub:say hi");
         await world.Until(line, f => Parked(f), "the first turn settled");
         var ask = world.Spy.Started.Last().AskPermission;
         Task<PermissionVerdict> Ask(string command) => ask(new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""), Bound);
@@ -188,6 +188,7 @@ public class StandingTests
         var asking = Ask("git status");   // the builder's rule is not its role's
         var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
         Assert.Equal("always-machine", card.Form!.Send.Verb);   // put at the machine, not at a repository of no name
+        Assert.StartsWith("The Daoris assistant asks to use Bash", card.Title.Authored);   // named as she is, not as a builder of a line
         await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, Bound);
         Assert.Equal(VerdictKind.Deny, (await asking.WaitAsync(World.Patience)).Kind);
     }
@@ -212,7 +213,9 @@ public class StandingTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => world.Stand("stub:say hi", "s-builder"));   // a builder's log is not resumed as a conversation with no delivery
 
         await Task.WhenAll(world.Stand("stub:say hi"), world.Stand("stub:say hi"));
+        await Say(world, new SessionId("assistant"), "go");
         await world.Until(new SessionId("assistant"), f => Parked(f), "the turn");
+
         Assert.Single(world.Facts(new SessionId("assistant")).OfType<Started>());
         Assert.Single(world.Facts(new SessionId("assistant")).OfType<PartOpened>());
     }
@@ -221,7 +224,7 @@ public class StandingTests
     public async Task A_message_over_the_bound_is_cut_in_its_fact_and_row_and_the_whole_is_in_a_file_the_fact_names_relative_to_the_lines_folder()
     {
         using var world = new World();
-        var line = await world.Stand("stub:say " + new string('x', 4_500));
+        var line = await world.Begin("stub:say " + new string('x', 4_500));
         await world.Until(line, f => f.OfType<Spoke>().Any(), "the message");
 
         var spoke = world.Facts(line).OfType<Spoke>().Single();
@@ -236,7 +239,7 @@ public class StandingTests
     public async Task A_keyed_word_told_to_a_parked_line_wakes_it_once_and_the_same_key_told_again_says_nothing()
     {
         using var world = new World();
-        var line = await world.Stand("stub:say hi");
+        var line = await world.Begin("stub:say hi");
         await world.Until(line, f => Parked(f), "the first turn settled");
 
         await world.Lines.TellAsync(line, "ended/s-1", "stub:say heard", Bound);
@@ -254,15 +257,15 @@ public class StandingTests
     {
         using var world = new World();
         Assert.False(world.Lines.Knows("assistant"));
-        var line = await world.Stand("stub:say hi");
+        var line = await world.Begin("stub:say hi");
         await world.Until(line, f => Parked(f), "the first turn settled");
         Assert.True(world.Lines.Knows("assistant"));
-        Assert.Null(world.Lines.LastWord(line));   // nothing root said yet
+        Assert.Equal((1, "begin"), world.Lines.LastWord(line));   // the word that opened her first part
 
         var said = await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = "plan\nstub:say ok" }), By: world.Actors.Root), Bound);
         await world.Lines.TellAsync(line, "ended/s-1", "stub:say heard", Bound);   // a word of the line's own is no word of root's
 
-        Assert.Equal(($"session/{line.Value}", (1, "plan\nstub:say ok")), (said.Made, world.Lines.LastWord(line)));
+        Assert.Equal(($"session/{line.Value}", (2, "plan\nstub:say ok")), (said.Made, world.Lines.LastWord(line)));
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}");
         Assert.Equal(("main", "Assistant"), (row.Class, row.Title.Words!.Key));
     }
@@ -272,7 +275,7 @@ public class StandingTests
     {
         using var world = new World();
         world.Accounts.Switch(world.A, false);   // nobody can answer yet
-        var line = await world.Stand("stub:say hi");
+        var line = await world.Begin("stub:say hi");
         Assert.Single(world.Facts(line).OfType<MoveFailed>());
 
         world.Accounts.Switch(world.A, true);   // the clock has not moved: the retry is not due
@@ -284,7 +287,7 @@ public class StandingTests
     public async Task A_change_folds_the_one_new_fact_and_never_reads_the_whole_log_again()
     {
         using var world = new World();
-        var line = await world.Stand("stub:say hello");
+        var line = await world.Begin("stub:say hello");
         await world.Until(line, f => Parked(f), "the first turn settled");
         File.Delete(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", "assistant.jsonl"));   // what was read stays read: a change reads no log
 
@@ -295,5 +298,60 @@ public class StandingTests
         Assert.Contains(facts, f => f is Spoke { Text: "hello" });
         Assert.Equal(["hello", "again"], facts.OfType<Spoke>().Select(s => s.Text));
         Assert.Single(facts.OfType<Started>());
+    }
+
+    [Fact]
+    public async Task A_standing_line_stands_with_no_part_and_its_first_word_opens_the_first_part_briefed_before_that_word()
+    {
+        using var world = new World();
+        var line = await world.Stand("stub:say hi");
+        Assert.Empty(world.Facts(line).OfType<PartOpened>());   // nobody asked: no turn is spent
+        Assert.Empty(world.Spy.Started);
+
+        await world.Lines.TellAsync(line, "ended/s-1", "a session ended", Bound);   // a told note may be the first word as root's may
+        await world.Until(line, f => Parked(f), "the first turn");
+
+        var prompt = Assert.Single(world.Spy.Started).Prompt;
+        Assert.True(prompt.IndexOf("stub:say hi", StringComparison.Ordinal) < prompt.IndexOf("a session ended", StringComparison.Ordinal));   // the brief, then the word
+        Assert.Equal("hi", Assert.Single(world.Facts(line).OfType<TurnEnded>()).Last);
+    }
+
+    [Fact]
+    public async Task The_last_word_is_the_newest_she_was_given_never_one_held_for_her_turn_or_one_taken_back()
+    {
+        using var world = new World();
+        var line = await world.Begin("stub:hold");
+        await world.Until(line, f => f.OfType<Delivered>().Any(), "the first word given");
+        await Say(world, line, "held");   // mid-turn: held, not given
+        Assert.Equal((1, "begin"), world.Lines.LastWord(line));
+
+        await Press(world, $"word/{line.Value}/2", "remove");
+        Assert.Equal((1, "begin"), world.Lines.LastWord(line));   // and taken back, never the one she is asked of
+    }
+
+    [Fact]
+    public async Task A_word_of_Daoris_s_own_waiting_for_her_turn_stands_in_the_catalogues_words_with_no_edit_and_root_may_remove_it()
+    {
+        using var world = new World();
+        var line = await world.Begin("stub:hold");
+        await world.Until(line, f => f.OfType<Delivered>().Any(), "the first word given");
+        await world.Lines.TellAsync(line, "ended/s-1", "A session you opened has ended: ...", Bound);
+
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "word" && r.Id == $"word/{line.Value}/2");
+
+        Assert.Equal("lines.story.ended", row.Title.Words!.Key);
+        Assert.Null(row.Form);
+        Assert.Equal(["remove"], row.Acts.Select(a => a.Verb));
+    }
+
+    [Fact]
+    public void The_earlier_figure_counts_what_the_story_window_leaves_out_root_s_words_included()
+    {
+        var t = DateTimeOffset.UnixEpoch;
+        var facts = new List<(DateTimeOffset, LineFact)> { (t, new Started("", "", "", "", "stub", "", Standing: true)) };
+        facts.AddRange(Enumerable.Range(1, 3).Select(n => (t, (LineFact)new Said(n, $"w{n}", Level.Ordinary, "root", null))));
+        facts.AddRange(Enumerable.Range(0, StoryRows.SpokeShown + 5).Select(n => (t, (LineFact)new Spoke(1, $"m{n}"))));
+
+        Assert.Equal(3 + 5, StoryRows.Earlier(facts));
     }
 }

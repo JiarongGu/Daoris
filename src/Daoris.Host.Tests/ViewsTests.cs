@@ -302,7 +302,7 @@ public class ViewsTests
         {
             "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token),
             "the assistant's read_accounts" => await DeskCall(page, "read_accounts", new { }),
-            "the assistant's brief" => await DeskGreeting(page),   // her first message, which the stub echoes: the brief
+            "the assistant's brief" => await DeskHeard(page, await DeskSay(page, "stub:echo")),   // her first turn is briefed, and the stub says its prompt back
             _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("accounts.json", StringComparison.Ordinal)).Select(Kept)),
         };
 
@@ -435,14 +435,6 @@ public class ViewsTests
     /// <summary>One tool call of the assistant a turn: what the agent heard of it.</summary>
     static async Task<string> DeskCall(Page page, string tool, object fields) => await DeskHeard(page, await DeskSay(page, $"stub:tool {tool} {JsonSerializer.Serialize(fields)}"));
 
-    /// <summary>Her first message, once her line's first turn (her brief) has ended: the stub says the prompt back.</summary>
-    static async Task<string> DeskGreeting(Page page)
-    {
-        var sid = await Her(page);
-        var open = await page.OpenShowingAsync($"session/{sid}", "her greeting, her line parked", r => Parked(r, sid));
-        return (string)open["rows"]!.AsArray().Where(r => (string?)r!["shape"] == "SaidAgent").OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).First()!["title"]!["authored"]!;
-    }
-
     /// <summary>Her line between turns: waiting for a word, its part parked.</summary>
     static bool Parked(JsonNode? r, string sid) => (string?)r?["id"] == $"line/{sid}" && (string?)r["state"] == "Waiting" && (string?)r["waitsOn"]?["words"]?["key"] == "lines.waits.parked";
 
@@ -460,7 +452,7 @@ public class ViewsTests
     {
         var sid = await Her(page);
         Hers.AddOrUpdate(page, sid);
-        var open = await page.OpenShowingAsync($"session/{sid}", "her composer, her line parked", r => Parked(r, sid));   // her line's first turn (its brief) has ended: what she says next is an answer
+        var open = await page.OpenShowingAsync($"session/{sid}", "her composer", r => (string?)r["id"] == $"line/{sid}");
         var before = open["rows"]!.AsArray().Count(r => (string?)r!["shape"] == "SaidAgent");
         var said = await page.PressAsync($"line/{sid}", "say", new { words });
         Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString());
@@ -628,6 +620,20 @@ public class ViewsTests
     static bool Note(JsonNode? r) => ((string?)r?["title"]?["authored"])?.StartsWith("A session you opened has ended", StringComparison.Ordinal) == true;
 
     [Fact]
+    public async Task A_fresh_home_spends_no_turn_on_her_before_anyone_speaks_and_her_line_waits_for_no_account()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var sid = await Her(page);
+
+        var open = await page.OpenShowingAsync($"session/{sid}", "her line waiting for a word", r => (string?)r["id"] == $"line/{sid}" && (string?)r["waitsOn"]?["words"]?["key"] == "lines.waits.word");
+
+        var rows = open["rows"]!.AsArray();
+        Assert.DoesNotContain(rows, r => (string?)r!["kind"] == "part" || (string?)r["shape"] == "SaidAgent");   // no part opened, nothing said
+        Assert.Contains(rows, r => (string?)r!["id"] == "start/1");   // Get started, the floor that needs no model, is what stands
+    }
+
+    [Fact]
     public async Task Her_line_is_named_by_the_id_her_earlier_build_kept_so_the_sessions_she_opened_are_still_hers()
     {
         using var home = new Home();
@@ -647,6 +653,7 @@ public class ViewsTests
         foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await Root(page, step);
         await DeskSay(page, "work\nstub:hold");
         var sid = Hers.TryGetValue(page, out var her) ? her : throw new InvalidOperationException();
+        await page.OpenShowingAsync($"session/{sid}", "her turn running", r => (string?)r["id"] == $"line/{sid}" && (string?)r["state"] == "Working");
         async Task Said(string words) { var said = await page.PressAsync($"line/{sid}", "say", new { words }); Assert.True(said["refusal"] is null, said["refusal"]?.ToJsonString()); }
 
         await Said("second");

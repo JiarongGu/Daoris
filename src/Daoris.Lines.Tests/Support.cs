@@ -335,6 +335,14 @@ sealed class World : IDisposable
     public Task<SessionId> Stand(string brief, string id = "assistant") =>
         Lines.StandAsync(new StandingLine(id, "Assistant", "assistant", StandingHome, _ => [new Tool("note", "Keeps a note.", [], (_, _) => Task.FromResult("noted"))], () => brief), Bound);
 
+    /// <summary>A standing line stood and spoken to: its first word opens its first part, briefed.</summary>
+    public async Task<SessionId> Begin(string brief, string id = "assistant")
+    {
+        var line = await Stand(brief, id);
+        await Lines.SayAsync(line, "begin", Level.Ordinary, Actors.Root, Bound);
+        return line;
+    }
+
     public IReadOnlyList<LineFact> Facts(SessionId line) => Lines.Facts(line);
 
 
