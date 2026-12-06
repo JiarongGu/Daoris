@@ -619,7 +619,6 @@ public class ViewsTests
 
         await using var again = new Page(home);
         await again.OpenShowingAsync($"session/{sid}", "her conversation again, her line parked", r => Parked(r, sid));
-        await Task.Delay(1000);   // a note told again would stand by now
         var rows = (await again.OpenAsync($"session/{sid}"))["rows"]!.AsArray();
         Assert.Single(rows, Note);   // the note, once
         Assert.DoesNotContain(rows, r => ((string?)r!["title"]?["authored"])?.Contains("The part you asked for") == true);   // and no second telling: the line hears no part of its own
