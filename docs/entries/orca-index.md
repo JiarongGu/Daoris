@@ -13,9 +13,8 @@ mechanisms, permission carry and agent compatibility, not for its workspace mode
 Start a fix, a brief, an audit or a review by finding the job below and reading the Orca files named, then say in the
 change what was taken and what was not. Paths are relative to the Orca repository's root and were checked in the clone;
 `not verified` marks a claim that was not. Nothing of Orca was run. The digests behind this index were read at that
-commit and may lag Orca's main. *Taken* names the Daoris unit or note; *to take* names the slice or the open work that
-carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/rebuild/`; "window slice N" is a slice of
-`docs/rebuild/13-window.md`.
+commit and may lag Orca's main. *Taken* names the Daoris unit or note; *to take* names the open work that
+carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/rebuild/`.
 
 ## Providers and doors
 
@@ -27,8 +26,8 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
 - **Codex over `codex app-server`.** `src/main/codex/app-server/codex-app-server-handshake.ts`,
   `src/main/codex/app-server/codex-app-server-notification-schema.ts`, `src/main/codex/structured/prompts/codex-server-request-disposition.ts`,
   `src/main/codex/structured/catalog/codex-usage-limits.ts`. JSON-RPC over stdio; typed limits (`codexErrorInfo`),
-  approval requests, thread status. Daoris: taken (`CodexDoor` in Agents, D406); to take: `account/read` for the
-  account's identity.
+  approval requests, thread status. Daoris: taken (`CodexDoor` in Agents, D406); `account/read` already reads
+  the account (`Adapters.cs`, `UsageReads.cs`).
 - **Every other agent through one ACP client, a dialect each.** `src/main/acp/acp-dialects/acp-dialect.ts`,
   `src/main/acp/acp-dialects/devin-rate-limit.ts`, `src/main/acp/registry/`. A small dialect per agent for models,
   efforts, subagents and quota words; the provider list from the official ACP Registry (hourly, last known on failure,
@@ -68,7 +67,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   take with the Claude sign-in.
 - **A script under a deadline kills its tree.** `src/main/workspace-hooks/hooks.ts`,
   `src/main/automations/dispatch/precheck-runner.ts`. Daoris: taken (bounded, no shell) for the toolchain; to take for
-  standing work's precheck (note 36 item 1).
+  standing work's precheck (standing work, not built yet).
 - **Rejected:** fixed git slots by CPU count (`src/shared/git/admission/`) and a cap of four coordinators: Daoris admits
   by measured load (`30-scheduler.md`).
 
@@ -96,11 +95,11 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   `src/shared/agent-accounts/claude/claude-profile-routing.ts`. Daoris: taken (the home is set at each start; no
   pointer file).
 - **Same login added twice.** `src/main/claude-accounts/` (a `claude-duplicate-account.ts` was named in the digest; its
-  path is not verified). Daoris: to take (window slice 11): say a duplicate shares one allowance and is no destination.
+  path is not verified). Daoris: to take (the accounts page): say a duplicate shares one allowance and is no destination.
 - **Next account at a limit.** `src/main/providers/accounts/automatic-account-switch.ts`, `src/shared/agent-accounts/next-account-in-order.ts`.
   Walks the owner's order, skips signed-out and spent accounts, holds against bounce until the reset; opt-in. Daoris:
   taken and stronger (the next ready account, then the role's next agent, then wait for the reset, `31-parking.md`,
-  `05-lines.md`); headroom decides, shown as the order with a *Next* tag (window slice 11).
+  `05-lines.md`); headroom decides, shown as the order with a *Next* tag (the accounts page).
 - **"Continue" at the reset.** `src/main/native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-continue.ts`,
   `src/renderer/src/components/native-chat/usage/`. A paced sweep; the limit card's words (limit hit, back at, auto at;
   *Continue*, *Hand off*). Daoris: taken (parking); to take: show "Auto at {time}" and a per-session *Don't continue*.
@@ -114,7 +113,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
 - **Usage statistics.** `src/main/claude-usage/scanner.ts`, `src/main/claude-usage/claude-model-pricing.ts`,
   `src/main/claude-usage/worktree-attribution.ts`, `src/renderer/src/components/stats/`. A scan of the CLIs' transcript
   files with checkpoints and an estimated price. Daoris: taken as facts, not a scan (`TurnTokens`, `TierRan` in Lines);
-  to take: a Usage page by day, model, role and repository, shares of the window, no money (window slice 11).
+  to take: a Usage page by day, model, role and repository, shares of the window, no money (the accounts page).
 - **Account location (Windows or WSL).** `src/main/claude-accounts/profiles/wsl/claude-profile-wsl-paths.ts`,
   `src/shared/execution-host/project-runtime-preference.ts`, `src/shared/file-access/wsl-paths.ts`. Daoris: later, only
   when a repository or an agent CLI lives in WSL; the first slice would be a lane on the account.
@@ -141,13 +140,13 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   level, the seat, `22-seat.md`); to take: a mode an agent cannot keep says so and is refused.
 - **Who began a chain (the acts-for stamp), only narrowed.** `src/shared/bots/bot-acts-for.ts`,
   `src/main/runtime/orchestration/db/dispatch-row-writer.ts`. Daoris: to take, small, with standing work.
-- **Say what a grant reaches, red when wide.** `src/shared/bots/bot-access-reach.ts`. Daoris: to take (window slice 12).
+- **Say what a grant reaches, red when wide.** `src/shared/bots/bot-access-reach.ts`. Daoris: to take (the roles and reach page).
 - **Outside words fenced and labelled, never obeyed.** `src/shared/quoted-text-fence.ts`,
   `src/main/automations/automation-event-prompt.ts`. Daoris: to take with events that start standing work.
 - **A read-only run by allow-list, never by asking the model.** `src/main/bots/bot-look-around-policy.ts`. Daoris: taken
-  (Read mode refuses every ask).
-- **A quiet run still shows permission prompts.** `src/shared/bots/bot-spawned-agent-mute.ts`. Daoris: to take inside
-  window slice 7.
+  (Read mode runs read-only and is never asked).
+- **A quiet run still shows permission prompts.** `src/shared/bots/bot-spawned-agent-mute.ts`. Daoris: to take with
+  hand-backs.
 - **Rejected:** who-can-ask lists and request links (`src/shared/bots/bot-access-request.ts`,
   `src/main/bots/bot-access-host.ts`): one owner; mixed askers held to the least trusted
   (`src/main/bots/bot-request-askers-of.ts`); an owner-set "coordinators approve" switch (a rule that hands a class to a
@@ -158,7 +157,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
 - **Agents feed.** `src/renderer/src/components/activity/thread-list/activity-thread-row.tsx`,
   `src/renderer/src/components/activity/thread-list/activity-thread-grouping.ts`,
   `src/shared/agent-status/presentation/agents-view-thread-filters.ts`. Rows with the last message, a meta line, hover
-  actions, grouping by status, project or agent. Daoris: to take (window slice 13, the session row).
+  actions, grouping by status, project or agent. Daoris: to take (the session row).
 - **Attention policy.** `src/renderer/src/attention/agent-attention-policy.ts`, `src/renderer/src/attention/agent-attention-contract.ts`.
   Typed unread reasons, auto-acknowledge on screen, mute a workspace, a worker's finish goes to its asker. Daoris: to
   take, judged in C#.
@@ -166,15 +165,13 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   `src/shared/agent-status/contracts/agent-status-types.ts`. Daoris: taken as its own states (Lines facts).
 - **A tool run as one sentence; a turn's line; a changed-files roll-up.**
   `src/shared/native-chat/tools/native-chat-tool-run-sentence.ts`, `src/renderer/src/components/native-chat/conversation/turns/NativeChatWorkingStatus.tsx`,
-  `src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx`. Daoris: to take (window slices
-  9 and 10), the sentence worded in C# with plural catalogue keys.
+  `src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx`. Daoris: to take (the session transcript), the sentence worded in C# with plural catalogue keys.
 - **The wait takes the composer's place, then a receipt.** `src/renderer/src/components/native-chat/prompts/NativeChatApprovalCard.tsx`,
-  `src/renderer/src/components/native-chat/prompts/NativeChatResolutionReceipt.tsx`. Daoris: to take (window slice 9).
+  `src/renderer/src/components/native-chat/prompts/NativeChatResolutionReceipt.tsx`. Daoris: to take (the session transcript).
 - **Composer controls by priority; queued messages and Steer.** `src/renderer/src/components/native-chat/composer/controls/NativeChatComposerToolbar.tsx`,
   `src/renderer/src/components/native-chat/queue/`. Daoris: to take; Codex's `turn/steer` and `thread/queue/*` make the
   queue native there.
-- **Ticks to jump in a long chat.** `src/renderer/src/components/native-chat/viewport/rail/`. Daoris: to take (window
-  slice 9).
+- **Ticks to jump in a long chat.** `src/renderer/src/components/native-chat/viewport/rail/`. Daoris: to take (the session transcript).
 - **An error boundary per region, with retry.** `RecoverableRenderErrorBoundary` (a component name; its file is not
   verified). Daoris: to take, so the transcript stays drawn when the rail fails.
 - **Copies: creation, removal, cleanup.** `src/main/workspaces/removal/worktree-trash.ts`,
@@ -191,7 +188,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
 
 - **Automations: a schedule, a precheck, a missed-run grace.** `src/shared/automations/automation-definition.ts`,
   `src/main/automations/automation-due-runs.ts`, `src/main/automations/dispatch/precheck-runner.ts`,
-  `src/shared/automations/scheduling/`. Daoris: to take as standing work (note 36 item 1): bus timers, admitted by
+  `src/shared/automations/scheduling/`. Daoris: to take as standing work (standing work, not built yet): bus timers, admitted by
   measured load, each entry off until root switches it on.
 - **Events that start work.** `src/shared/automation-event-triggers.ts`, `src/main/automations/automation-event-prompt.ts`.
   Daoris: to take, local events only. Rejected: Orca Cloud as relay (`src/main/connector-cloud/`) and webhook hosting.
@@ -203,7 +200,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   doctrine entries.
 - **Orchestration: runs, tasks, dispatch, mail, depth cap.** `src/main/runtime/orchestration/`, `src/cli/orchestration/`,
   `src/shared/orchestration/workers/nested-worker-depth.ts`. Daoris: taken (lines, parts, asks); to take: a hand-back
-  names its attempt so a late word is ignored (window slice 7), and a nesting cap if a part may ever start sessions.
+  names its attempt so a late word is ignored (hand-backs), and a nesting cap if a part may ever start sessions.
 - **Rejected:** a bot as an identity (soul, mascot, memory tidy, items, groups, who-can-ask) and connectors to Slack,
   Linear, Gmail and Composio: roles hold no identity, and local operation needs no remote.
 
@@ -216,7 +213,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
   Daoris: to take (the scheduler holds the machine, with a tray); timed work dies on sleep.
 - **MCP servers: one list, chosen per agent and place.** `src/renderer/src/components/settings/mcp-servers/McpServersPane.tsx`,
   `src/renderer/src/components/settings/mcp-servers/McpServerWorkspacesGroup.tsx`. Daoris: to take as columns of the cast
-  table (window slice 12); secrets stay confidential.
+  table (the roles and reach page); secrets stay confidential.
 - **Per-agent command, args and env overrides.** `src/renderer/src/components/settings/agents/launch/AgentCatalogRow.tsx`.
   Daoris: later, in `daoris.json` per workspace, not a window row.
 - **Notification categories, suppress while focused.** `src/renderer/src/components/settings/notifications/NotificationsPane.tsx`.
@@ -225,7 +222,7 @@ carries it; *rejected* gives the reason. Notes like `05-lines.md` are in `docs/r
 - **A pseudo-locale for missed or clipped strings.** `src/shared/i18n/pseudo-localization.ts`. Daoris: to take as a
   doctrine check.
 - **Built-in browser.** `src/main/browser/`, `src/renderer/src/components/browser-pane/`. Daoris: rejected as a pane for
-  now; open-link and preview-link first (window slice 10), later a gated browser tool for a role.
+  now; open-link and preview-link first (the session links), later a gated browser tool for a role.
 - **WSL.** See account location above. Daoris: later, on a condition.
 - **Design tokens and type scale.** `src/renderer/src/assets/main.css`, `docs/STYLEGUIDE.md`. Daoris: rejected as a
   look (Daoris keeps its own tokens); layout and behaviour only.
