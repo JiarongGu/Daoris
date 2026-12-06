@@ -613,6 +613,7 @@ public class ViewsTests
             await page.OpenShowingAsync($"session/{session}", $"line/{session}");
             Assert.Null((await page.PressAsync($"line/{session}", "stop", new { }))["refusal"]);
             await page.OpenShowingAsync($"session/{sid}", "her note of the end", Note);
+            await page.OpenShowingAsync($"session/{sid}", "her answer to the note", r => (string?)r["class"] == "turn" && ((string?)r["title"]?["authored"])?.Contains("A session you opened has ended") == true);   // parked alone is true before the note wakes her
             await page.OpenShowingAsync($"session/{sid}", "her hand-back answered", r => Parked(r, sid));
         }
 
