@@ -24,9 +24,9 @@
         "src/Daoris.Agents.Stub/"
       ],
       "ceiling": {
-        "production": 4434,
-        "tests": 5072,
-        "ratio": 1.18
+        "production": 4139,
+        "tests": 4630,
+        "ratio": 1.12
       }
     },
     {
@@ -66,8 +66,8 @@
         "src/Daoris.Lines.Tests/"
       ],
       "ceiling": {
-        "production": 3262,
-        "tests": 3947,
+        "production": 3318,
+        "tests": 4012,
         "ratio": 1.21
       }
     },
@@ -135,9 +135,9 @@
         "src/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1517,
-        "tests": 1516,
-        "ratio": 1.0
+        "production": 1538,
+        "tests": 1595,
+        "ratio": 1.04
       }
     },
     {
@@ -163,9 +163,9 @@
         "src/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 1417,
-        "tests": 1901,
-        "ratio": 1.35
+        "production": 1410,
+        "tests": 1878,
+        "ratio": 1.34
       }
     },
     {
