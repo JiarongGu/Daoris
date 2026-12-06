@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace Daoris.Agents.Tests;
@@ -10,10 +12,12 @@ public class UsageReadsTests
     static string Claude(string windows) =>
         "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"x\",\"response\":{\"rate_limits\":" + windows + "}}}";
 
+    static readonly string ClaudeStandard = Claude("""{"five_hour":{"utilization":12.5,"resets_at":"2026-12-01T12:00:00Z"},"seven_day":{"utilization":40,"resets_at":"2026-12-05T00:00:00Z"}}""");
+    const string CodexStandard = """{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":20,"windowDurationMins":300,"resetsAt":1796130000},"secondary":{"usedPercent":55,"windowDurationMins":10080,"resetsAt":1796400000}}}}""";
+
     public static TheoryData<string, string, string> Rows => new()
     {
-        { "claude", Claude("{\"five_hour\":{\"utilization\":12.5,\"resets_at\":\"2026-12-01T12:00:00Z\"},\"seven_day\":{\"utilization\":40,\"resets_at\":\"2026-12-05T00:00:00Z\"}}"),
-            "five_hour 0.125 2026-12-01T12; seven_day 0.4 2026-12-05T00" },
+        { "claude", ClaudeStandard, "five_hour 0.125 2026-12-01T12; seven_day 0.4 2026-12-05T00" },
         // an unopened window (nothing used, no reset) resets a full length from now
         { "claude", Claude("{\"five_hour\":{\"utilization\":0,\"resets_at\":null},\"seven_day_opus\":{\"utilization\":0,\"resets_at\":null}}"),
             "five_hour 0 2026-12-01T14; seven_day_opus 0 2026-12-08T09" },
@@ -24,8 +28,7 @@ public class UsageReadsTests
         { "claude", Claude("{\"five_hour\":{\"utilization\":250,\"resets_at\":\"2026-12-01T12:00:00Z\"}}"), "five_hour 1 2026-12-01T12" },
         { "claude", "{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"error\":\"nope\"}}", "" },
         { "claude", "{\"type\":\"assistant\"}", "not an answer" },
-        { "codex", "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":20,\"windowDurationMins\":300,\"resetsAt\":1796130000},\"secondary\":{\"usedPercent\":55,\"windowDurationMins\":10080,\"resetsAt\":1796400000}}}}",
-            "five_hour 0.2 2026-12-01T13; seven_day 0.55 2026-12-04T16" },
+        { "codex", CodexStandard, "five_hour 0.2 2026-12-01T13; seven_day 0.55 2026-12-04T16" },
         { "codex", "{\"id\":2,\"error\":{\"message\":\"nope\"}}", "" },
         // a reset out of range (milliseconds, not seconds) places nothing: its window is left out, and the read never throws
         { "codex", "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":20,\"windowDurationMins\":300,\"resetsAt\":1796130000000},\"secondary\":{\"usedPercent\":55,\"windowDurationMins\":10080,\"resetsAt\":1796400000}}}}", "seven_day 0.55 2026-12-04T16" },
@@ -42,6 +45,25 @@ public class UsageReadsTests
         var shown = read is null ? "not an answer"
             : string.Join("; ", read.Select(w => $"{w.Window} {w.UsedShare:0.###} {(w.ResetsAt is { } r ? r.ToString("yyyy-MM-ddTHH") : "-")}"));
         Assert.Equal(expected, shown);
+    }
+
+    [Theory]
+    [InlineData("Claude", "Cli")]
+    [InlineData("Codex", "AppServer")]
+    public void A_standard_reading_names_its_source_and_keeps_both_durations(string provider, string source)
+    {
+        var read = provider == "Claude" ? UsageReads.Claude(ClaudeStandard, Now) : UsageReads.Codex(CodexStandard, Now);
+        var reading = JsonSerializer.SerializeToNode(read) as JsonObject;
+        Assert.Equal(source, reading?["Source"]?.GetValue<string>());
+        Assert.Equal(["05:00:00", "7.00:00:00"], reading!["Windows"]!.AsArray().Select(w => w!["Length"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Claude_s_per_model_week_has_a_bucket_in_the_model_group()
+    {
+        var read = UsageReads.Claude(Claude("""{"seven_day_opus":{"utilization":40,"resets_at":"2026-12-05T00:00:00Z"}}"""), Now);
+        var bucket = JsonSerializer.SerializeToNode(Assert.Single(read!))?["Bucket"];
+        Assert.Equal(("opus", "models"), (bucket?["Name"]?.GetValue<string>(), bucket?["Group"]?.GetValue<string>()));
     }
 }
 
@@ -195,12 +217,16 @@ public class UsageAndSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task A_read_returns_its_own_reason_with_it()
+    public async Task An_empty_read_returns_its_failure_kind_with_the_existing_words_in_both_languages()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         Empty(h.Home("a"));
         var failed = await h.Fleet.ReadAsync(account, owner: false, CancellationToken.None);
         Assert.Equal((null, "agents.read.empty"), (failed.Used, failed.Why!.Key));
+        Assert.NotNull(JsonSerializer.SerializeToNode(failed)?["Failure"]);
+        using var words = typeof(Accounts).Assembly.GetManifestResourceStream("Daoris.Agents.Words.json")!;
+        var entry = JsonNode.Parse(words)![failed.Why.Key]!;
+        Assert.All(new[] { "en", "zh" }, language => Assert.False(string.IsNullOrWhiteSpace(entry[language]?.GetValue<string>())));
         File.Delete(Path.Combine(h.Home("a"), "usage.json"));
         var ok = await h.Fleet.ReadAsync(account, owner: true, CancellationToken.None);
         Assert.Equal((true, null), (ok.Used is not null, ok.Why));

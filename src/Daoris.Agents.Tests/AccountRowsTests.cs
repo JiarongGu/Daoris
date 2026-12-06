@@ -824,6 +824,55 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(("agents.window.age.now", "glance"), (shown[$"{id.Value}/age"].Title.Words!.Key, shown[$"{id.Value}/age"].Class!));
     }
 
+    [Theory]
+    [InlineData("currency")]
+    [InlineData("credits")]
+    public async Task An_extra_balance_is_shown_in_its_own_unit_and_does_not_hold_the_account(string unit)
+    {
+        var id = Ready(unit, unit == "currency" ? AgentId.ClaudeCode : AgentId.CodexAcp);
+        var read = unit == "currency"
+            ? UsageReads.Claude("""{"type":"control_response","response":{"response":{"rate_limits":{"extra_usage":{"currency":"USD","decimal_places":2,"monthly_limit":1000,"used_credits":1000}}}}}""", clock.Now)
+            : UsageReads.Codex("""{"id":2,"result":{"rateLimits":{"credits":{"hasCredits":true,"unlimited":false,"balance":"0"}}}}""", clock.Now);
+        accounts.Record(id, new Used(clock.Now, read!));
+
+        var balance = Assert.Single((await Whole(rows, 1)).Values, row => row.Kind == "balance");
+        if (unit == "currency")
+            Assert.Equal(("USD", "10", "10"), (balance.Detail!.Words!.Args!["currency"], balance.Detail.Words.Args["spent"], balance.Detail.Words.Args["limit"]));
+        else
+            Assert.Equal("0", balance.Detail!.Words!.Args!["balance"]);
+        Assert.Equal(AccountState.Ready, accounts.List().Single().State);
+    }
+
+    [Fact]
+    public async Task A_prepaid_reading_shows_each_amount_and_counts_as_reading_usage_without_a_window()
+    {
+        var id = Ready("prepaid");
+        var file = store.Read<JsonObject>("accounts")!;
+        file["accounts"]![0]!["usage"] = JsonNode.Parse($$$"""
+            {"windows":[],"readAt":"{{{clock.Now:O}}}","source":"Endpoint","balances":{"at":"{{{clock.Now:O}}}","prepaid":[{"currencyCode":"USD","total":12,"granted":3,"toppedUp":9}]}}
+            """);
+        store.Write("accounts", file);
+
+        var balance = Assert.Single((await Whole(rows, 1)).Values, row => row.Kind == "prepaid");
+        var amounts = balance.Detail!.Words!.Args!;
+        Assert.Equal(("USD", "12", "3", "9"), (amounts["currency"], amounts["total"], amounts["granted"], amounts["toppedUp"]));
+        Assert.Equal(clock.Now, accounts.Find(id.Value)!.ReadAt);
+    }
+
+    [Fact]
+    public async Task Different_nonstandard_windows_keep_their_headroom_and_are_worded_by_length()
+    {
+        var id = Ready("billing", AgentId.CodexAcp);
+        var line = """
+            {"id":2,"result":{"rateLimits":{"primary":{"usedPercent":95,"windowDurationMins":2400,"resetsAt":1796400000},"secondary":{"usedPercent":30,"windowDurationMins":43200,"resetsAt":1796400000}}}}
+            """;
+        accounts.Record(id, new Used(clock.Now, UsageReads.Codex(line, clock.Now)!));
+
+        var shown = await Whole(rows, 1);
+        Assert.Equal(95L, shown[id.Value].Figures!["used"]);
+        Assert.Contains(shown.Values, row => row.Kind == "window" && row.Title.Words is { Key: "agents.window.days", Args: { } args } && args["n"] == "30");
+    }
+
     [Fact]
     public async Task A_limited_account_says_in_its_own_words_until_when_it_waits_the_clock_and_the_countdown()
     {
