@@ -302,7 +302,7 @@ public class ViewsTests
         {
             "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token),
             "the assistant's read_accounts" => await DeskCall(page, "read_accounts", new { }),
-            "the assistant's brief" => await DeskHeard(page, await DeskSay(page, "stub:echo")),
+            "the assistant's brief" => await DeskGreeting(page),   // her first message, which the stub echoes: the brief
             _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("accounts.json", StringComparison.Ordinal)).Select(Kept)),
         };
 
@@ -434,6 +434,14 @@ public class ViewsTests
 
     /// <summary>One tool call of the assistant a turn: what the agent heard of it.</summary>
     static async Task<string> DeskCall(Page page, string tool, object fields) => await DeskHeard(page, await DeskSay(page, $"stub:tool {tool} {JsonSerializer.Serialize(fields)}"));
+
+    /// <summary>Her first message, once her line's first turn (her brief) has ended: the stub says the prompt back.</summary>
+    static async Task<string> DeskGreeting(Page page)
+    {
+        var sid = await Her(page);
+        var open = await page.OpenShowingAsync($"session/{sid}", "her greeting, her line parked", r => Parked(r, sid));
+        return (string)open["rows"]!.AsArray().Where(r => (string?)r!["shape"] == "SaidAgent").OrderBy(r => (string?)r!["id"], StringComparer.Ordinal).First()!["title"]!["authored"]!;
+    }
 
     /// <summary>Her line between turns: waiting for a word, its part parked.</summary>
     static bool Parked(JsonNode? r, string sid) => (string?)r?["id"] == $"line/{sid}" && (string?)r["state"] == "Waiting" && (string?)r["waitsOn"]?["words"]?["key"] == "lines.waits.parked";

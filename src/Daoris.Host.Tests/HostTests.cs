@@ -190,7 +190,7 @@ public class HostTests
 
         var nowhere = await home.RootPressAsync("open", "nowhere", "Add b.txt");
         Assert.False(nowhere["ok"]!.GetValue<bool>());
-        Assert.DoesNotContain("\tline\t", await home.OkAsync("rows", "line"));   // nothing was opened
+        Assert.All((await home.OkAsync("rows", "line")).Split('\n').Where(l => l.Contains("\tline\t")), l => Assert.StartsWith("line/assistant\t", l));   // hers alone, her conversation: nothing was opened
     }
 
     [Fact]

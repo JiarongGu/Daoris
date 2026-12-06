@@ -159,6 +159,6 @@
   "lines.story.heard.part-late": { "en": "Daoris told the builder the request it made has not been answered yet", "zh": "Daoris 告知构建者：它所发出的请求尚未得到答复" },
   "lines.story.heard.supervisor": { "en": "Daoris told the builder its supervisor's answer to what it said", "zh": "Daoris 把主管对构建者所说之话的回答转告了它" },
   "lines.story.heard.timeout": { "en": "Daoris told the builder nobody answered what it said by the deadline", "zh": "Daoris 告知构建者：无人在期限前回答它所说的话" },
-  "lines.story.ended": { "en": "Daoris told the line how a session it opened ended", "zh": "Daoris 把它所分派的会话的结果转告了这条对话" },
+  "lines.story.ended": { "en": "Daoris told this session how a session it opened ended", "zh": "Daoris 把它所分派的会话的结果转告了这个会话" },
   "lines.waits.retry.account": { "en": "No account of {agent} is ready yet; trying again", "zh": "{agent} 暂无可用账号；稍后重试" }
 }
