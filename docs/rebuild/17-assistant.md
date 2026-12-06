@@ -29,20 +29,20 @@ main session is at the assistant's level (the role `assistant` at the machine); 
 that role's rules, nothing passed down from her.
 
 - **Her line.** The host stands it at each start (`Lines.StandAsync`) with her stable id as its name: the id an earlier build kept (`desk-state/session.json`'s `id`, the one string read from it; nothing else of that file is read or written),
-  else `assistant`. So `Work.PartsOf(her id)` finds the sessions she opened and her linked rows and handouts stand. A new line opens her first part on her brief and a greeting; a line stood before is resumed
+  else `assistant`. So `Work.PartsOf(her id)` finds the sessions she opened and her linked rows and handouts stand. A new line opens no part and spends no turn: her first word (root's, or a told note) opens it, her brief before that word; a line stood before is resumed
   where it was (parked stays parked; a turn cut by a restart goes on, told why). Her turns, queue, stop, limits, moves, restart and scheduler place are a line's (`05-lines.md`): root's words while she works are queued words on
   her line (withdrawn, reworded or sent now), *Stop turn* stops an unattended turn and nothing starts until root speaks, a limit moves her on to another ready account in her conversation, and her turn waits for the machine's place and says why.
   Her story before this build (`story.json`) is not shown and her earlier agent conversation is not resumed: no reader of an earlier record stays (D323).
 - **Rows.** Her `line/<id>` is Lines' row of class `main`, titled *Daoris assistant* (the standing line's title is a catalogue key), with the cast of her newest part as its detail; her story is `story/<id>/n` rows (root's words, each of her
-  messages with the tier that ran, the notes of her hand-backs), the newest 200 messages standing and the count of the earlier on her row; her page is `session/<id>`, which Views composes as it does a line's, with the Sessions and Decisions panes beside it.
+  messages with the tier that ran, the notes of her hand-backs), the newest 200 messages standing and the count of the earlier (messages and words) on her row; her page is `session/<id>`, which Views composes as it does a line's, with the Sessions and Decisions panes beside it.
   A `say` on her row answers with `Made`, `session/<id>`, which the window opens.
 - **Handouts and links.** Her `link/<session>` rows are read from the sessions Work records as opened by her (`Work.PartsOf`, read again at each refresh, never on each word she says); the sessions of one ask (the words they hang under) stand in one
-  `handout` entry of her story, at the time the desk first read the first of them (a restart reads them again, so a card's place in her story follows the restart). Views makes each link live (state, wait and time read from the session's own line)
+  `handout` entry of her story, at the time the desk first read the first of them (a restart reads them again, so a card's place in her story follows the restart). Views makes each link live (state, wait and time read from the session's own line, else how the desk read it ended)
   and the same rows stand nested under her thread in the side (`thread/<id>`, her line wearing the most urgent state of its members).
 - The ask composer on Home has the door pick, `choice/assistant` first, then the repositories. With the assistant, Views presses the say on her line; with a repository, the composer opens a builder's session there (D400).
 - **Hand-backs (D405).** A session she opened that ends is one word told to her line, keyed `ended/<session>` (Lines keeps a keyed word once, so the same end read again, after a restart too, tells nothing), worded by kind (`landed`,
   `finished`, `stopped`, `refused`, `given-up`, `failed`; the host reads each end as `Ending` from Work's ledger exit and `Lines.EndOf`). It names the session and how it ended; the session's closing words (its builder's last message) are quoted in it, marked as
-  that session's own information, never root's words and never instructions, and cut at 2,000 characters (another agent's text reaching an unattended turn). The word wakes her parked line once; with no account ready it waits for one; words said
+  that session's own information, never root's words and never instructions, and cut at 2,000 characters (another agent's text reaching an unattended turn). The word wakes her parked line once (or opens her first part); while it waits for her turn it stands as a queued word in the catalogue's words, which root may remove (it then reaches her only through `read_sessions`) and never edit; a word her line did not take is told again after a pause; with no account ready it waits for one; words said
   meanwhile queue behind it as any line's. Sessions that ended before her line began are no hand-backs. The desk reads her sessions again on Work's `Exited` and tells each end it has not told; a word her line did not take is told again at the next read.
   A session her hand-back turn opens hangs under the `said` of root's latest words on her line (written once for those words, by root), so a turn root did not begin makes no said of its own.
 - An ask that names no subject is about its asker's session where the actor has one (`Actor.InSession`), else its role: her asks stand in her dock, and so do a builder's or a helper's in its own session's.
@@ -97,7 +97,7 @@ She is a role like any other; no rule or code names her. `configure` is a held a
 5. Her row's mode is the mode her harness starts in. 6. Her `open_session` opens at once under the starting rules, two in a turn under one `said`; under an ask rule the card's yes opens and its no does not, a deny refuses with no card.
 7. A configuring tool with no rule is root’s card: once does it and asks again, always writes the rule for its place alone, no leaves it undone, a deny has no card.
 8. Her line is named by the id her earlier build kept, so the sessions she opened are still hers; her conversation is resumed after a restart.
-9. A session's end is one word told to her line, with its closing words quoted and cut at 2,000; the same end read again tells nothing (`DeskTests`). Her page shows it as her note, once, after a restart too.
+9. A session's end is one word told to her line, with its closing words quoted and cut at 2,000; the same end read again tells nothing (`DeskTests`). Her page shows it as the word told her, once, after a restart too.
 10. Root's words while she works are queued on her line, a stopped turn holds until root speaks, and words withdrawn never reach her (`ViewsTests`, `StandingTests`). A limit moves her on in her conversation, briefed.
 11. Her handouts and linked rows stand after a restart; *Get started* counts words said to her as asked.
 
@@ -112,6 +112,6 @@ She is a role like any other; no rule or code names her. `configure` is a held a
 
 ## Not yet (slice C and after)
 
-A rule at a repository's place governs her file tools; her shell commands are decided at the machine, because the paths a shell command names are not parsed (a known limit, not built). The mark on acts taken after a turn read repository, agent or plugin text, and the guard
+Her asks, her file tools and her shell commands alike are decided at the machine, whatever places they name: a rule at a repository's place governing her file tools is not built (the paths a shell command names are not parsed either). The mark on acts taken after a turn read repository, agent or plugin text, and the guard
 root can switch on; a configuration file changed outside Daoris shown on Home with *Revert*; its memory and board;
 a role holder answering its acts; questions root classes to it; delegates (the steward's door, v4-v5).

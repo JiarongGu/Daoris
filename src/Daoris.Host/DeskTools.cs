@@ -39,7 +39,7 @@ static class DeskTools
     }
 
     /// <summary>The desk, and the task that stands her line (it ends once her first part opened, or at once where her line was stood before).</summary>
-    public static (Desk Desk, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string> log)
+    public static (Desk Desk, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string> log, CancellationToken life)
     {
         ISeats seats = new Seats(units.Work);
         var her = new SessionId(HerId(home));
@@ -199,7 +199,7 @@ static class DeskTools
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
         string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
-        // How a session of hers ended, as Lines reads it from Work's exit (its words scrubbed of machine paths): what her note, her next turn and read_sessions are made of; null while it runs.
+        // How a session of hers ended, as Lines reads it from Work's exit (its words scrubbed of machine paths): what the word told her line, her next turn and read_sessions are made of; null while it runs.
         Ending? EndingOf((SessionId Part, string Repo, string Title) p) => units.Lines.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
             end.Kind, end.Line, end.Tip, end.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : end.Cause, end.Closing is { } closing ? Scrubbed(closing) : null);
         string Standing((SessionId Part, string Repo, string Title) p, bool open) =>
@@ -230,7 +230,7 @@ static class DeskTools
                 Disposed = () => { setup.Pressed -= refresh; units.Work.Exited -= refresh; units.Lines.Moved -= poke; },
             });
         // Her conversation is a standing line: stood now (a line stood before goes on where it was), the casting's `assistant` row at the machine its cast, her served tools and her brief its own.
-        var standing = units.Lines.StandAsync(new StandingLine(her.Value, Desk.TitleKey, Desk.Role, folder, by => [.. Served(by), .. Reads(by)], front.Brief), CancellationToken.None);
+        var standing = units.Lines.StandAsync(new StandingLine(her.Value, Desk.TitleKey, Desk.Role, folder, by => [.. Served(by), .. Reads(by)], front.Brief), life);
         setup.Pressed += refresh;   // an Apply moves what Get started reads
         units.Work.Exited += refresh;   // the ledger wrote a session's exit: her line is told
         units.Lines.Moved += poke;

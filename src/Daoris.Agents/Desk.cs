@@ -37,6 +37,9 @@ public sealed record DeskOptions(Func<Machine> Machine, Func<IReadOnlyList<Hando
     public Func<bool>? Spoken { get; init; }
     public bool Fresh { get; init; }
 
+    /// <summary>How long the desk waits before it reads again after her line did not take a word.</summary>
+    public TimeSpan Retry { get; init; } = TimeSpan.FromSeconds(30);
+
     /// <summary>Told what went wrong that the desk went on past (a word its line did not take).</summary>
     public Action<string>? Log { get; init; }
 
@@ -66,7 +69,8 @@ public sealed class Desk : IRowSource, IDisposable
     readonly object gate;   // the feed's, so a build reads what a refresh leaves
     readonly CancellationTokenSource life = new();
     readonly DateTimeOffset begun;
-    readonly HashSet<string> told = [];   // the sessions whose end her line was told, or that ended before it began: an end is told once, whatever else is read
+    readonly Dictionary<string, string> told = [];   // the sessions whose end her line was told, or that ended before it began, each with how it ended (its link wears that): an end is told once, whatever else is read
+    bool retrying;   // a read is pending after a word her line did not take
     readonly Dictionary<string, DateTimeOffset> seen = [];   // when each session of hers was first read: where its handout stands in her story
     Task tail = Task.CompletedTask;   // the words being told, one after another
     IReadOnlyList<Handout>? links;
@@ -77,7 +81,7 @@ public sealed class Desk : IRowSource, IDisposable
     {
         (this.id, this.accounts, this.clock, o) = (id, accounts, clock, options);
         begun = clock.Now;
-        if (o.Fresh) told.UnionWith(o.Ended(_ => true).Select(e => e.Part.Session));   // old work root saw: no note, no turn
+        if (o.Fresh) foreach (var end in o.Ended(_ => true)) told[end.Part.Session] = end.Kind;   // old work root saw: no note, no turn
         feed = new(begun.ToUnixTimeMilliseconds(), Rows);
         gate = feed.Gate;
         accounts.Changed += AccountsChanged;
@@ -107,7 +111,7 @@ public sealed class Desk : IRowSource, IDisposable
         {
             links = Read();
             started = [.. Started()];
-            foreach (var end in o.Ended(session => !told.Contains(session))) if (told.Add(end.Part.Session)) Tell(end);
+            foreach (var end in o.Ended(session => !told.ContainsKey(session))) if (told.TryAdd(end.Part.Session, end.Kind)) Tell(end);
             feed.Refresh();
         }
     }
@@ -137,8 +141,22 @@ public sealed class Desk : IRowSource, IDisposable
         {
             lock (gate) told.Remove(end.Part.Session);
             o.Log?.Invoke($"her line did not take the end of {end.Part.Session}: {e.Message}");
+            ReadLater();
         }
     }, TaskScheduler.Default).Unwrap();
+
+    /// <summary>One read after a pause, on the desk's life: what her line did not take is told again though nothing else happens; one read is pending at a time.</summary>
+    void ReadLater()
+    {
+        lock (gate) { if (retrying) return; retrying = true; }
+        _ = Task.Run(async () =>
+        {
+            try { await Task.Delay(o.Retry, life.Token); }
+            catch (OperationCanceledException) { return; }
+            finally { lock (gate) retrying = false; }
+            Refresh();
+        });
+    }
 
     /// <summary>What her line is told: which session she opened ended, and how, with its closing words quoted as its own; she reads it with read_sessions and carries on.</summary>
     internal static string HandBack(Ending e) =>
@@ -158,15 +176,15 @@ public sealed class Desk : IRowSource, IDisposable
             + "what they asked for. To answer how something is set up (who builds or reviews where, its checks, the accounts), call your read_ tools first: they change nothing. "
             + "Work on a repository's files is a session opened there: call open_session with the repository, a title and a brief (what is wanted and the context it needs); it answers at once, and when it ends a note wakes you with how it ended: read it with read_sessions, then carry on (review it, send it on, or report to root). "
             + "Changing configuration asks root the first time: where it is refused, say so and do not try again. You may tidy rules with set_rule and remove_rule, never leaving a role looser than you are yourself. "
-            + "The first account is added in Settings, Accounts, never by you. Answer briefly, in root's language. This first message only sets you up: greet root in one short sentence.\n"
+            + "The first account is added in Settings, Accounts, never by you. Answer briefly, in root's language.\n"
             + $"Accounts: {Listed(accounts.List().Select(a => $"{a.Tag} ({a.State})"))}.\nRepositories: {Listed(m.Repositories)}.\n"
             + $"Not set up: {Listed(m.NotSetUp)}. Builder not cast: {Listed(m.Uncast)}. Asked anything yet: {(m.Asked ? "yes" : "no")}.";
     }
 
-    /// <summary>The link row of a session she opened: its role and repository, its title, and its place in the record's order (`order`), which the side nests them in. Views makes it live (it reads the session's line).</summary>
+    /// <summary>The link row of a session she opened: its role and repository, its title, and its place in the record's order (`order`), which the side nests them in. Views makes it live (it reads the session's line); where there is none it wears how the session ended, once the desk read that.</summary>
     Row Link(Handout opened, int order) =>
         new($"{LinkKind}/{opened.Session}", LinkKind, 0, new Text(new Words(DeskWords.Link, new Dictionary<string, string> { ["repository"] = opened.Repository }, new Dictionary<string, Words> { ["role"] = Wording.Role(opened.Role) }), null), Text.Written(opened.Title),
-            RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Line, opened.Session, Class: "linked", Figures: new Dictionary<string, long> { ["order"] = order });
+            told.TryGetValue(opened.Session, out var kind) ? kind switch { "landed" or "finished" => RowState.Done, "stopped" => RowState.Stopped, _ => RowState.Failed } : RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Line, opened.Session, Class: "linked", Figures: new Dictionary<string, long> { ["order"] = order });
 
     /// <summary>The sessions of one ask stand in her story as one handout entry listing their link rows, at the time the first was read; no state word: each line inside has its own.</summary>
     Row Handout(IGrouping<string?, Handout> ask)

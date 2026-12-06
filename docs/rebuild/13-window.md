@@ -140,11 +140,11 @@ Not yet: Ctrl+N, typed arguments in the catalogues.
 ## Slice 8: the Daoris assistant and *Get started*
 
 The Daoris assistant (the session the owner opens, first in the side list: `17-assistant.md`, slice 6 of the window redesign; it stood in the rail until then) is root’s conversation with one agent
-cast as the `assistant` role (`17-assistant.md`, D393). It is Agents' `Desk` (a row source of kind `line`, class `main`): the agent is the one the casting's `assistant` row holds at
-the machine, else the first agent with a ready account. It runs in the mode that row says (`own` where none: its agent's default, where the harness's own review decides what
+cast as the `assistant` role (`17-assistant.md`, D393). Her conversation is a standing line of Lines (a `line` row of class `main`; `Desk` keeps her handouts, linked rows and *Get started*): the agent is the one the casting's `assistant` row holds at
+the machine, else the builder's agent. It runs in the mode that row says (`own` where none: its agent's default, where the harness's own review decides what
 it reads and writes), in a folder of its own, and its permission asks that reach Daoris go through the one ruler and rules of a builder's ask, for its role at the machine
 (a rule answers, else root’s question with once, its lifetimes and always); its brief names no folder (the accounts, the repositories, what is not set up or cast, whether anything was
-asked). The conversation is an `Agent` actor of the role `assistant`, started by root’s words (a session of its own), minted when it begins. Each turn is story rows: root’s
+asked). The conversation is an `Agent` actor of the role `assistant`, its first part opened by the first word said to her (nothing runs before), minted when it begins. Each turn is story rows: root’s
 words, and the agent's with the agent and the tier that ran, which only the tier the agent reports as having run sets (else *its tier not reported*; a new turn starts with none).
 Its served tools (the Host's `DeskTools`: `add_repository`, `add_account`, `sign_in`, `set_setting`, `cast`, `apply_setup`, and the typed read-only `read_setup` (a repository's
 declaration: line, push, checks; who holds each role there with its account, model, effort, mode and the place it is cast at) and `read_accounts` (each account's agent and
@@ -153,7 +153,7 @@ the install and each step on the account card, the set-up's `set` and Apply pres
 a repository's name by the one rule (the writer's) and free (the tool's own check: `Verbs.AddRepository` overwrites a taken name), its folder a full path (the tool's: a relative one would be read against the host's folder) and a git repository's root (the writer's); an account by its provider and number (the tool's own lookup) by the
 rule and free (the writer's), of an agent the window signs in (the tool's); a setting by its key among the set-up's own (`Setup.Keys`) and a role among `CastRoles.All`. A setting or cast goes into the repository's
 set-up draft only; Apply applies the plan as it reads now, under that plan's own digest, and tells each step by its name and outcome alone. Each tool is served as the actor of its run and waits on the door's token; only a refusal's own words reach the agent (any other failure is "the tool failed"). In the ask mode the harness asks about a served tool as about any tool (`mcp__daoris__<tool>`, whichever agent asks), and a builder's own served tools are seeded allowed. A press reaches the desk with the actor of the channel it came through (`Press.By`, which Views
-sets from the seat), and only the words of a caller holding `operate` are answered. With no agent ready the desk takes no words and says the first account is added in Settings, Accounts: the first account is never the
+sets from the seat), and only the words of a caller holding `operate` are answered. With no agent ready her line keeps the words and her row says it waits for an account (the first account is added in Settings, Accounts: the first account is never the
 assistant's.
 
 *Get started* is the desk's judgement too, the floor that needs no model: `start/1` to `start/5` (an account signed in; a repository; each repository set up, holding

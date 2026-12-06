@@ -630,7 +630,7 @@ public class ViewsTests
 
         var rows = open["rows"]!.AsArray();
         Assert.DoesNotContain(rows, r => (string?)r!["kind"] == "part" || (string?)r["shape"] == "SaidAgent");   // no part opened, nothing said
-        Assert.Contains(rows, r => (string?)r!["id"] == "start/1");   // Get started, the floor that needs no model, is what stands
+        await page.OpenShowingAsync("home", "Get started, the floor that needs no model, is what stands", r => (string?)r["id"] == "need/start/1");
     }
 
     [Fact]

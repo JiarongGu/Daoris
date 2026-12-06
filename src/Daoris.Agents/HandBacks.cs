@@ -1,6 +1,6 @@
 namespace Daoris.Agents;
 
-/// <summary>How a session she opened ended, in one sentence: her hand-back prompt and her `read_sessions` say each end in these words, so neither contradicts the other or her note.</summary>
+/// <summary>How a session she opened ended, in one sentence: her hand-back prompt and her `read_sessions` say each end in these words, so neither contradicts the other.</summary>
 public static class HandBacks
 {
     /// <summary>The end of a session: landed (where), finished with nothing to land, stopped by root, refused at its landing, given up or failed, each with its cause where there is one.</summary>

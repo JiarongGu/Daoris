@@ -152,6 +152,16 @@ public class RailCardsTests
     }
 
     [Fact]
+    public void A_link_with_no_line_that_wears_how_its_session_ended_is_reported_and_one_with_neither_is_not()
+    {
+        var worn = Pane([R("line/m", "line", subject: "m", @class: "main"), R("link/x", "link", state: RowState.Done, subject: "x", @class: "linked")], "sessions", "session/m");
+        var bare = Pane([R("line/m", "line", subject: "m", @class: "main"), R("link/x", "link", subject: "x", @class: "linked")], "sessions", "session/m");
+
+        Assert.NotEqual("views.rail.not-reported", worn.Detail?.Words?.Key);
+        Assert.Equal("views.rail.not-reported", bare.Detail!.Words!.Key);
+    }
+
+    [Fact]
     public void Homes_machine_pane_holds_what_the_machine_runs_and_holds_back_and_its_usage_pane_the_accounts_with_their_windows_under_each()
     {
         var machine = R("machine", "machine", 0, RowState.Waiting, Shape.Region, null, detail: Text.Written("1 runs"), children: ["m/1", "m/2"]);
