@@ -66,9 +66,8 @@ public class StandingTests
         using var world = new World();
         var line = await world.Stand("stub:wait");
         await Say(world, line, "kept");   // queued behind the turn
-        await Press(world, $"line/{line.Value}", "stop-turn");
+        await Press(world, $"line/{line.Value}", "stop-turn");   // the part has ended when the press returns: nothing after it could have started yet, and nothing is waited for
 
-        await Task.Delay(300);
         var facts = world.Facts(line);
         Assert.Single(facts.OfType<TurnStopped>());
         Assert.Single(facts.OfType<PartOpened>());
