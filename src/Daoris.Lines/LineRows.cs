@@ -23,7 +23,7 @@ internal sealed class LineRows : IRowSource
         this.who = who;
         earlier = questionsEarlier;
         this.deeds = deeds;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var standing = stands(); var ready = deeds.ReadyAgents(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, [.. ready.Where(agent => agent != s.State.Parts.LastOrDefault()?.Agent)])
+        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var standing = stands(); var ready = deeds.ReadyAgents(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, [.. ready.Where(agent => agent != s.State.Parts.LastOrDefault()?.Agent)], StoryRows.Earlier(s.Facts))
             .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who, s.State.Parts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed, standing)))]; });
     }
 
@@ -84,7 +84,7 @@ internal sealed class LineRows : IRowSource
 
     /// <summary>The line's row, a row for each of its parts (each with the output it has given) and one for each word root still has queued. `limit` is what
     /// the accounts say of a line that waits at a limit, read by the caller. `askedOf` is the repository of a session it asked that has not answered. `machine` is why its next part waits for the machine and until when, read live from its ask. Since is when the line came to stand where it stands; a wait's instant is its Deadline.</summary>
-    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (string Name, Words Why, DateTimeOffset Until)? machine = null, string? askedOf = null, IReadOnlyList<string>? handTo = null)
+    public static IEnumerable<Row> Describe(string line, string title, LineState state, LimitView? limit = null, IReadOnlyDictionary<int, PartFigures>? figures = null, Func<string?, Words>? who = null, long questionsEarlier = 0, (string Name, Words Why, DateTimeOffset Until)? machine = null, string? askedOf = null, IReadOnlyList<string>? handTo = null, long storyEarlier = 0)
     {
         var id = $"{LineKind}/{line}";
         limit = AtLimit(state) ? limit : null;
@@ -133,7 +133,7 @@ internal sealed class LineRows : IRowSource
         var earlier = new Dictionary<string, long>();
         if (state.Calls > StoryRows.CallsShown) earlier[CallsEarlier] = state.Calls - StoryRows.CallsShown;
         if (questionsEarlier > 0) earlier[QuestionsEarlier] = questionsEarlier;
-        if (state.Spoken > StoryRows.SpokeShown) earlier[SpokeEarlier] = state.Spoken - StoryRows.SpokeShown;
+        if (storyEarlier > 0) earlier[SpokeEarlier] = storyEarlier;
         // Named by its repository, never its id; a standing line is its owner's main session, titled in the catalogue (its title is the key) and bearing how its newest part is cast.
         yield return new Row(id, LineKind, 0, standing ? Text.Of(title) : Text.Written(title), standing ? parts.LastOrDefault()?.Detail : Text.Written(state.Started.Repo), rowState, waits, state.StateSince, deadline,
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
@@ -149,6 +149,7 @@ internal sealed class LineRows : IRowSource
             yield return new Row($"fact/{line}/account/{account.Key}", "fact", 0, Text.Of(LinesWords.FactAccount), Text.Written(account.Last().Account), RowState.Idle, null, account.Last().At, null, [],
                 new Evidence("read", state.Since, null), [account.Key], Shape.Fact, line, Class: "account");
         foreach (var word in state.Queued) yield return WordRow(line, word, state);
+        foreach (var word in state.Told) yield return ToldRow(line, word, state);
         // Where the line runs, for the panes: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
         Row Fact(string name, string key, Text detail) => new($"fact/{line}/{name}", "fact", 0, Text.Of(key), detail, RowState.Idle, null, null, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: name);
         if (!standing) yield return Fact("repo", LinesWords.FactRepo, Text.Written(state.Started.Repo));
@@ -184,6 +185,12 @@ internal sealed class LineRows : IRowSource
             [LinesWords.Do("send-now", LinesWords.ActSendNow, false), LinesWords.Do("remove", LinesWords.ActRemove, false)],
             new Evidence("read", state.Since, null), [], Shape.Form, line,
             Form: new FormSpec(LinesWords.Do("edit", LinesWords.ActEdit, false), "words", LinesWords.Say(LinesWords.FormWords), 3, Initial: word.Words));
+
+    /// <summary>A word of Daoris's own that waits for the turn: its subject in the catalogue's words (what the builder or the assistant is told stands in its turn, as written), root may take it back and may not change it.</summary>
+    static Row ToldRow(string line, WordView word, LineState state) =>
+        new($"{WordKind}/{line}/{word.Id.ToString(CultureInfo.InvariantCulture)}", WordKind, 0, Text.Of("lines.story." + word.Key!.Split('/')[0]),
+            Text.Of(state.Running ? LinesWords.WordQueued : state.StoppedTurn is not null ? LinesWords.WordNextWord : LinesWords.WordHeld), RowState.Waiting, null, null, null,
+            [LinesWords.Do("remove", LinesWords.ActRemove, false)], new Evidence("read", state.Since, null), [], Shape.Line, line);
 
     /// <summary>What a part gave, read from the facts: its last message of a turn, as a text that scrolls inside its own box.</summary>
     static Row OutputRow(string line, Row part, LineState state)

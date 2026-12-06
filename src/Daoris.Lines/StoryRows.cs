@@ -109,6 +109,15 @@ internal static class StoryRows
         }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
             null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Line, line, Class: "allowed")));
 
+    /// <summary>How many of a standing line's messages and words the story window leaves out, which its row counts.</summary>
+    public static long Earlier(IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)
+    {
+        if (facts.Count == 0 || facts[0].Fact is not Started { Standing: true }) return 0;
+        long left = 0;
+        for (int i = 0, from = Window(facts); i < from; i++) if (facts[i].Fact is Spoke or Said) left++;
+        return left;
+    }
+
     /// <summary>Where a standing line's story is built from: its <see cref="SpokeShown"/>th newest message, or its start.</summary>
     static int Window(IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)
     {

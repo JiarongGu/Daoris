@@ -42,8 +42,8 @@ internal sealed class Asking(Lines lines, string line, Func<LineState> state, Ac
 
     async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
-        var lowered = RoleAsk.Lower(_ => (state().Started is { Standing: false } at ? new RepoId(at.Repo) : null, null),   // a standing line's asks sit at the machine, as no repository
-             asker, ask, copy(), $"Line {line}'s builder", Agent, RoleAsk.Within);
+        var lowered = RoleAsk.Lower(_ => state().Started is { Standing: false } at ? new RepoId(at.Repo) : null,   // a standing line's asks sit at the machine, as no repository
+             asker, ask, copy(), state().Started.Standing ? $"The Daoris {asker.Role}" : $"Line {line}'s builder", Agent, RoleAsk.Within);
         var acted = await Options.Work.ActAsync(Carded(lowered.Act), asker, ct);
         if (acted.Answered is not { } answered)   // no card: a rule decided
         {

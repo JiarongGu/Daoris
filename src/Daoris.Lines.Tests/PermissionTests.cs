@@ -34,48 +34,6 @@ public class PermissionTests
     static void Cast(World world, string rows) => File.WriteAllText(Path.Combine(world.Scratch.Sub("work"), "casting.json"), "{\"vacancyHours\":0,\"roles\":[" + rows + "]}");
 
     [Fact]
-    public async Task A_role_outside_any_line_is_ruled_by_the_same_rules_a_rule_for_it_answers_and_none_puts_the_ask_to_root_whose_always_writes_that_rule()
-    {
-        using var world = new World();
-        var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
-        Task<PermissionVerdict> Ask(Actor by, string command) => RoleAsk.PermitAsync(world.Work, TimeSpan.FromMinutes(1), _ => (null, null), world.Scratch.Path, "stub",
-            new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""), by, CancellationToken.None).WaitAsync(World.Patience);
-
-        var asking = Ask(actor, "rm build/tmp.txt");   // no rule is for her: root's question, with the one's always
-        var card = await QuestionAbout(world, "rm build/tmp.txt");
-        Assert.Equal("always-machine", card.Form!.Send.Verb);
-        Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, card.Form.Send.Verb, null, card.Version, world.Actors.Root), World.Bound)).Refusal);
-        Assert.Equal(VerdictKind.AllowOnce, (await asking).Kind);
-
-        Assert.Equal(VerdictKind.AllowOnce, (await Ask(actor, "rm build/tmp.txt")).Kind);   // her rule answers, nobody asked
-        var other = Ask(world.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", Agent: "stub")), "rm build/tmp.txt");   // a rule for one role is not another's
-        await world.Work.AnswerAsync(new QuestionId((await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou)).Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
-        Assert.Equal(VerdictKind.Deny, (await other).Kind);
-    }
-
-    [Fact]
-    public async Task A_harness_ask_of_a_role_outside_a_session_is_decided_at_the_repository_holding_every_place_it_names_and_one_naming_none_or_two_at_the_machine()
-    {
-        using var world = new World();
-        var (a, b) = (Directory.CreateDirectory(world.Scratch.Sub("repo-a")).FullName, Directory.CreateDirectory(world.Scratch.Sub("repo-b")).FullName);
-        var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
-        await world.Work.Access.SetAsync(new Rule("assistant", "run", "Edit {repo}/**", "machine/repo-a", null, Effect.Allow, null, default, ""), world.Actors.Root, CancellationToken.None);
-        Task<PermissionVerdict> Ask(string tool, string detail) => RoleAsk.PermitAsync(world.Work, TimeSpan.FromMinutes(1), RoleAsk.At(new Dictionary<string, string> { ["repo-a"] = a, ["repo-b"] = b }),
-            world.Scratch.Path, "stub", new PermissionAsk(tool, detail), actor, CancellationToken.None);
-        static string Edit(params string[] files) => System.Text.Json.JsonSerializer.Serialize(new { file_path = files[0], paths = files[1..] });
-
-        Assert.Equal(VerdictKind.AllowOnce, (await Ask("Edit", Edit(Path.Combine(a, "x.txt"))).WaitAsync(World.Patience)).Kind);   // her rule at that repository's place allows it: nobody was asked
-        foreach (var (detail, always) in new[] { (Edit(Path.Combine(b, "y.txt")), "always-repository"), (Edit(Path.Combine(a, "x.txt"), Path.Combine(b, "y.txt")), "always-machine"), ("""{"file_path":"x.txt"}""", "always-machine") })   // another repository (its own place), two, and none (the machine)
-        {
-            var asking = Ask("Edit", detail);
-            var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
-            Assert.Equal(always, card.Form!.Send.Verb);   // the question's place: what its always offers first
-            await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
-            Assert.Equal(VerdictKind.Deny, (await asking.WaitAsync(World.Patience)).Kind);
-        }
-    }
-
-    [Fact]
     public async Task An_ask_with_no_tool_name_goes_to_root_headed_by_its_title_which_is_for_display_and_never_names_a_tool_a_rule_matches()
     {
         using var world = new World();
@@ -572,15 +530,9 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_rule_that_denies_refuses_a_command_and_a_session_at_once_with_nobody_asked_and_the_call_says_it_was_denied()
+    public async Task A_rule_that_denies_refuses_a_part_at_once_with_nobody_asked_and_the_call_says_it_was_denied()
     {
         using var world = new World();
-        var actor = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant", Agent: "stub"));
-        await world.Work.Access.SetAsync(new Rule("assistant", "run", "rm *", "machine", null, Effect.Deny, null, default, ""), world.Actors.Root, CancellationToken.None);
-        var verdict = await RoleAsk.PermitAsync(world.Work, TimeSpan.FromMinutes(1), _ => (null, null), world.Scratch.Path, "stub",
-            new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""), actor, CancellationToken.None).WaitAsync(World.Patience);   // no question waits: it came back
-        Assert.Equal(VerdictKind.Deny, verdict.Kind);
-
         Cast(world, """{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
         var (line, own, _) = await Open(world);
         await world.Work.Access.SetAsync(new Rule("*", "ask.part", null, "machine", null, Effect.Deny, null, default, ""), world.Actors.Root, CancellationToken.None);

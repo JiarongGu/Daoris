@@ -163,7 +163,7 @@ internal sealed record LineState(
     int Tries, DateTimeOffset? RetryAt, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     int Faults = 0, DateTimeOffset? FaultAt = null, int Calls = 0,
     bool Redded = false, LandedFiles? Work = null, IReadOnlyList<Asked>? Says = null, bool Tidied = false,
-    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null, string? FailedAgent = null, int Spoken = 0)
+    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null, string? FailedAgent = null)
 {
     /// <summary>Whether a turn's end is owed a commit: a standing line owes none, and a builder owes none once it said its ask needs none. The one fact the decider reads for it.</summary>
     public bool Owes => !SaidDone && !Started.Standing;
@@ -190,6 +190,8 @@ internal sealed record LineState(
     public IReadOnlyList<WordView> Pending => [.. Words.Where(w => w.Phase == Phase.Held)];
     /// <summary>The held words a speaker may still send now, change or take back: their own, at the end of the turn.</summary>
     public IReadOnlyList<WordView> Queued => [.. Pending.Where(w => !LinesOptions.Own(w.By) && w.Level == Level.Ordinary)];
+    /// <summary>The held words of Daoris's own that tell the line of something (an end, a reply): they wait for the turn as root's do, and root may take one back, never change it.</summary>
+    public IReadOnlyList<WordView> Told => [.. Pending.Where(w => w.By == "lines" && w.Key is { } key && key != FinishKey)];
     public bool Finishing => Pending.Any(w => w.Key == FinishKey);
     public const string FinishKey = "finish";
 
@@ -250,7 +252,6 @@ internal sealed record LineState(
                     Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, Asks = [.. state.Asks.Select(x => x.Kind == "transient" ? x with { Open = false, Outcome = null } : x)],   // a turn that ended well ends the episode, an answer taken or not
                     Streak = state.Submitted is null || state.Redded ? state.Streak + 1 : state.Streak,
                 },
-                Daoris.Lines.Spoke => state with { Spoken = state.Spoken + 1 },
                 Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, Asks = Closing(state.Asks, "grant"), Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asks = Closing(state.Asks, "stall"), Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any

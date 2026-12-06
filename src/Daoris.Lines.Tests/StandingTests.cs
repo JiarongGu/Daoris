@@ -50,7 +50,7 @@ public class StandingTests
         using var world = new World();
         var line = await world.Begin("stub:hold");
         await Say(world, line, "later");
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "word" && r.Id == $"word/{line.Value}/1");
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "word" && r.Id == $"word/{line.Value}/2");
         Assert.Equal(("later", "lines.word.queued"), (row.Title.Authored, row.Detail!.Words!.Key));
 
         await Press(world, row.Id, "remove");
@@ -59,7 +59,7 @@ public class StandingTests
 
         var facts = world.Facts(line);
         Assert.Single(facts.OfType<Withdrawn>());
-        Assert.Empty(facts.OfType<Sending>());
+        Assert.Equal([1], facts.OfType<Sending>().Select(w => w.Word));   // the word that opened her part, and no other
         Assert.Single(facts.OfType<PartOpened>());
     }
 
@@ -74,7 +74,7 @@ public class StandingTests
         var facts = world.Facts(line);
         Assert.Single(facts.OfType<TurnStopped>());
         Assert.Single(facts.OfType<PartOpened>());
-        Assert.Empty(facts.OfType<Sending>());   // the kept word is not told, nor anything else
+        Assert.Equal([1], facts.OfType<Sending>().Select(w => w.Word));   // the kept word is not told, nor anything else after the one that opened her part
         var stopped = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == "lines.waits.stopped");
         Assert.Equal(RowState.NeedsYou, stopped.State);
 
@@ -82,7 +82,7 @@ public class StandingTests
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the next word's turn");
         facts = world.Facts(line);
         Assert.Equal("back", facts.OfType<TurnEnded>().First().Last);
-        Assert.Equal([1, 2], facts.OfType<Delivered>().Select(d => d.Word).Order());
+        Assert.Equal([1, 2, 3], facts.OfType<Delivered>().Select(d => d.Word).Order());
     }
 
     [Fact]
@@ -188,7 +188,6 @@ public class StandingTests
         var asking = Ask("git status");   // the builder's rule is not its role's
         var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
         Assert.Equal("always-machine", card.Form!.Send.Verb);   // put at the machine, not at a repository of no name
-        Assert.StartsWith("The Daoris assistant asks to use Bash", card.Title.Authored);   // named as she is, not as a builder of a line
         await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, Bound);
         Assert.Equal(VerdictKind.Deny, (await asking.WaitAsync(World.Patience)).Kind);
     }

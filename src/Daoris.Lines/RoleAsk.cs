@@ -7,7 +7,7 @@ using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Lines;
 
-/// <summary>The one ruler for a harness's permission ask (D391), shared by a line's builder (`Asking`) and a role cast outside any line, the Daoris assistant: the ask is lowered
+/// <summary>The one ruler for a harness's permission ask (D391), a line's own (`Asking`), a builder's at its repository and the Daoris assistant's at the machine: the ask is lowered
 /// to argv, ruled for the asking role at its place by Work's rules, and where no rule allows it put to a role's holder or root, whose answer, a card with the same once and
 /// *always* answers, decides. The role is a parameter, never a case.</summary>
 public static class RoleAsk
@@ -20,24 +20,11 @@ public static class RoleAsk
     /// <summary>An ask lowered to the act Work decides and puts (<see cref="IWork.ActAsync"/>), with the tool it names.</summary>
     internal sealed record Lowered(ActAsk Act, string Tool);
 
-    /// <summary>Where a harness ask of a role outside a session is decided: at the repository whose root holds every place the ask names (and that root, which `{repo}` then is), the machine where it names none or two.</summary>
-    public static Func<IReadOnlyList<string>, (RepoId? Repo, string? Root)> At(IReadOnlyDictionary<string, string> repositories) => places =>
-    {
-        var held = places.Count == 0 ? [] : repositories.Where(r => places.All(p => Patterns.Within(p, r.Value) || CopyPaths.Real(r.Value) is { } real && Patterns.Within(p, real))).ToList();
-        return held.Count == 1 ? (new RepoId(held[0].Key), held[0].Value) : (null, null);
-    };
-
-    /// <summary>The verdict on an ask of a role, outside any line, at the repository `repo` names for what the ask names (Work derives its place): its folder is where the agent runs. `within` bounds the wait on the answer; a wait given up, the
-    /// caller's cancellation included, withdraws the question, and the ask is denied.</summary>
-    public static async Task<PermissionVerdict> PermitAsync(IWork work, TimeSpan within, Func<IReadOnlyList<string>, (RepoId? Repo, string? Root)> repo, string folder, string agent, PermissionAsk ask, Actor asker, CancellationToken ct) =>
-        Mapped(await work.ActAsync(Lower(repo, asker, ask, folder, $"The {asker.Role}", agent, within).Act, asker, ct));   // Work's one act: decided, then put and heard
-
     /// <summary>An ask's simple commands (each an argv) are the act's parts, for Work's rules to decide for the asking role at the place its repository sits; its words are those of the question put where no rule allows it. `who` is how they call the asker.</summary>
-    internal static Lowered Lower(Func<IReadOnlyList<string>, (RepoId? Repo, string? Root)> placed, Actor asker, PermissionAsk ask, string folder, string who, string agent, TimeSpan within)
+    internal static Lowered Lower(Func<IReadOnlyList<string>, RepoId?> placed, Actor asker, PermissionAsk ask, string folder, string who, string agent, TimeSpan within)
     {
         var asked = Patterns.Read(ask.Tool, ask.Detail, folder);
-        var (repo, root) = placed(asked.Places);
-        if (root is not null) (folder, asked) = (root, Patterns.Read(ask.Tool, ask.Detail, root));   // `{repo}` is the repository the ask names
+        var repo = placed(asked.Places);
         var tool = ask.Tool.Length > 0 ? ask.Tool : "?";   // a tool with no name is judged as one; its title, a label anyone may write, is shown and never matched
         var title = ask.Tool.Length == 0 && ask.Title.Length > 0 ? ask.Title : null;   // the agent's own label of a call it did not name: shown inside the ask, never as the tool
         var parts = (asked.Parts ?? []).Select(part => (Func<string, bool>)(pattern => asked.Matches(part, pattern))).ToList();   // none where it could not be lowered

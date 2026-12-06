@@ -32,6 +32,9 @@ public sealed class FactLog<T>
 
     public string Stream { get; }
 
+    /// <summary>Whether the stream holds a file yet: the one place that knows its name.</summary>
+    public bool Exists => File.Exists(path);
+
     /// <summary>Tells <paramref name="tell"/> each enveloped fact the log holds, then each one appended from now on, under the stream's lock: a fact
     /// whose journal line a kill lost is told again, and the journal keeps one line per fact.</summary>
     public void Journal(Action<long, Envelope> tell)
@@ -41,8 +44,8 @@ public sealed class FactLog<T>
         journal = tell;
     }
 
-    /// <summary>Written and flushed to disk before it returns; returns the fact's sequence, which starts at 1.</summary>
-    public long Append(T fact, Envelope? envelope = null)
+    /// <summary>Written and flushed to disk before it returns, stamped <paramref name="at"/> where the caller folds with that moment, else now; returns the fact's sequence, which starts at 1.</summary>
+    public long Append(T fact, Envelope? envelope = null, DateTimeOffset? at = null)
     {
         using var _ = locks.Lock(lockName, LockWait);
         using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
@@ -53,7 +56,7 @@ public sealed class FactLog<T>
             if (stream.ReadByte() != '\n') { stream.WriteByte((byte)'\n'); stream.Flush(); }
         }
         var seq = LastSeq(stream) + 1;
-        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, clock.Now, fact, envelope), Options) + "\n");
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, at ?? clock.Now, fact, envelope), Options) + "\n");
         stream.Seek(0, SeekOrigin.End);
         stream.Write(bytes);
         stream.Flush(true);

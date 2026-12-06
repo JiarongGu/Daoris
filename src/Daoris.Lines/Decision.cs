@@ -65,7 +65,7 @@ static class Decider
             if (line.StoppedTurn is not null)   // the line waits for root's next word; nobody else's starts it
                 return line.Open is not null ? new Decision.Wait()
                     : line.Woken || pending.Any(w => w.Level == Level.Now) ? new Decision.Reopen() : new Decision.Wait();
-            if (line.Open is null) return line.Parked && line.Landing is null ? new Decision.Reopen() : new Decision.Hold();   // a word wakes a parked line, unless its landing is seen
+            if (line.Open is null) return (line.Parked || line.Started.Standing && line.Parts.Count == 0) && line.Landing is null ? new Decision.Reopen() : new Decision.Hold();   // a word wakes a parked line, unless its landing is seen; a standing line with no part opens its first at a word
             if (!line.Running) return new Decision.Resume();
             return pending.Any(w => w.Level == Level.Now) ? new Decision.Interrupt() : new Decision.Wait();
         }

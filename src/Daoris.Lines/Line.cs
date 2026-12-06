@@ -161,7 +161,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         lock (folded)   // one step: whoever reads the fact never folds without it
         {
             var at = lines.Clock.Now;
-            log.Append(fact);
+            log.Append(fact, at: at);   // the log keeps the moment the fold has
             if (kept is { } k) kept = (k.Facts.Add((at, fact)), LineState.Step(k.State, at, fact)!);   // not yet read: the first read holds it
         }
         lines.Changed();
@@ -441,14 +441,14 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         new(reason, message, args.ToDictionary(a => a.Name, a => a.Value));
 
     /// <summary>A queued word, held for the end of the turn and not being said; with a caller, one that is its speaker's or one holding `interrupt`, as raising a word to now is.</summary>
-    void Queued(LineState state, int word, Actor? by = null)
+    void Queued(LineState state, int word, Actor? by = null, bool told = false)
     {
-        if (state.Queued.FirstOrDefault(w => w.Id == word) is not { } held) throw Refused("gone", "that word is no longer queued");
+        if ((told ? state.Queued.Concat(state.Told) : state.Queued).FirstOrDefault(w => w.Id == word) is not { } held) throw Refused("gone", "that word is no longer queued");
         if (by is not null && held.By != by.Id) Require(by, Acts.Interrupt);
     }
 
     /// <summary>Whoever said a queued word, or an actor holding `interrupt`, takes it back; it is never said.</summary>
-    public Task WithdrawAsync(int word, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Withdrawn(word)); return Task.CompletedTask; }, ct);
+    public Task WithdrawAsync(int word, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by, told: true); Append(new Withdrawn(word)); return Task.CompletedTask; }, ct);
 
     /// <summary>Whoever said a queued word, or an actor holding `interrupt`, changes what it says.</summary>
     public Task RewordAsync(int word, string words, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
@@ -580,9 +580,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     async Task ReopenAsync()
     {
         var state = State;
-        var last = state.Parts[^1];
-        var resume = last.Conversation.Length > 0 ? last.Conversation : null;
-        try { await OpenPartAsync("now", () => resume is null ? BriefedPrompt(state) : null, resume, resume is null ? Options.Accounts.PickedFor(Session) : new AccountId(last.AccountId), new AgentId(last.Agent), tell: true); }   // a conversation goes on in the account it lives in
+        var last = state.Parts.LastOrDefault();   // none: a standing line's first word opens its first part, briefed before that word
+        var resume = last is { Conversation.Length: > 0 } ? last.Conversation : null;
+        var account = last is null ? Options.Accounts.PickedFor(Session) ?? CastAccount() : resume is null ? Options.Accounts.PickedFor(Session) : new AccountId(last.AccountId);
+        try { await OpenPartAsync(last is null ? "start" : "now", () => resume is null ? BriefedPrompt(state) : null, resume, account, last is null ? AgentOf(state) : new AgentId(last.Agent), tell: true); }   // a conversation goes on in the account it lives in
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
@@ -795,7 +796,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
             var placed = await Asks.SupervisorAsync($"The next part of the line could not be opened: {state.FailedWhy}", $"place-{state.Asks.Count(a => a.Kind == "place")}", Life);
             Append(new Requested("place", placed?.Value, Request: placed?.Request));
         }
-        if (state.Parts.Count == 0) await OpenFirstHeldAsync();
+        if (state.Parts.Count == 0) { if (!Standing) await OpenFirstHeldAsync(); else if (state.Pending.Count > 0) await ReopenAsync(); }   // a standing line opens at its first word, never at a look
         else if ((state.Waits == PlaceWait || state.Parked) && state.Open is null) await PlaceHeldAsync();
         else if (state.StoppedTurn is not null && state.Open is null)   // a word that came for a stopped turn goes now, on the agent a hand-over names where one of its accounts is ready
             await ActAsync(state.HandingTo is not null && Decider.Decide(state, Trigger.HandOver, ReachOf(state)) is Decision.Move hand ? hand : Decider.Decide(state, Trigger.WordKept));
@@ -863,8 +864,8 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     internal Task TellAsync(string key, string words, CancellationToken ct) =>
         Keep(state => state.Over || state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", key), ct);
 
-    /// <summary>The newest word that is not Daoris's own.</summary>
-    internal (int Word, string Words)? LastWord() => State.Words.LastOrDefault(w => !LinesOptions.Own(w.By)) is { } word ? (word.Id, word.Words) : null;
+    /// <summary>The newest word that is not Daoris's own that was given to the part: one held for a turn, or taken back, was never put to it.</summary>
+    internal (int Word, string Words)? LastWord() => State.Words.LastOrDefault(w => !LinesOptions.Own(w.By) && w.Phase is Phase.Sending or Phase.Delivered) is { } word ? (word.Id, word.Words) : null;
 
     /// <summary>The look: finishes what a failure left undone.</summary>
     public Task LookAsync(CancellationToken ct)

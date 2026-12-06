@@ -206,22 +206,26 @@ public sealed class Lines : IDisposable
         return new SessionId(session.Value);
     }
 
-    /// <summary>Stands a conversation that has no delivery: new, it writes its first fact and opens its first part; found in its log (a restart), it resumes where it was. A line stood already is that line.
+    /// <summary>Stands a conversation that has no delivery: new, it writes its first fact and opens no part (its first word opens it, briefed: no turn is spent before anyone speaks); found in its log (a restart), it resumes where it was. A line stood already is that line.
     /// The owner gives the arguments each start (the line keeps none), so the line has no ledger session and no copy, and nothing in the ledger names it.</summary>
-    public async Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct)
+    public Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var line = new Line(this, spec.Id, new Daoris.Work.SessionWords(spec.Title, "", ""), null, new FactLog<LineFact>(Folder, spec.Id, Clock), spec);
-        lock (sync)   // one stand of an id writes its first fact
+        try
         {
-            if (lines.ContainsKey(spec.Id)) return new SessionId(spec.Id);
-            var facts = line.Facts();
-            if (facts.Count > 0 && facts[0] is not Started { Standing: true }) throw new InvalidOperationException($"{spec.Id} is not a standing line's log");
-            if (facts.Count == 0) line.Append(new Started("", "", "", "", Options.MachineSeat(spec.Role)?.Agent ?? Options.Builder.Value, "", Standing: true));
-            lines[spec.Id] = line;
-            if (facts.Count > 0) { line.Resume(); return new SessionId(spec.Id); }
+            lock (sync)   // one stand of an id writes its first fact
+            {
+                if (lines.ContainsKey(spec.Id)) return Task.FromResult(new SessionId(spec.Id));
+                var facts = line.Facts();
+                if (facts.Count > 0 && facts[0] is not Started { Standing: true }) throw new InvalidOperationException($"{spec.Id} is not a standing line's log");
+                lines[spec.Id] = line;   // held before its first fact: what reads the rows may fail, and the line is still there
+                if (facts.Count == 0) line.Append(new Started("", "", "", "", Options.MachineSeat(spec.Role)?.Agent ?? Options.Builder.Value, "", Standing: true));
+                else line.Resume();
+            }
+            return Task.FromResult(new SessionId(spec.Id));
         }
-        await line.OpenFirstPartAsync(ct);
-        return new SessionId(spec.Id);
+        catch (Exception e) when (e is not OperationCanceledException) { return Task.FromException<SessionId>(e); }   // a failure is the task's, as an opening one was: the host starts and says why
     }
 
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as root's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
@@ -240,7 +244,7 @@ public sealed class Lines : IDisposable
     }
 
     /// <summary>Whether this home has a log for the line: a standing line stood before is not new.</summary>
-    public bool Knows(string id) => File.Exists(Path.Combine(Folder, id + ".jsonl"));
+    public bool Knows(string id) => new FactLog<LineFact>(Folder, id, Clock).Exists;
 
     public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, by, ct);
 
