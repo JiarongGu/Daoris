@@ -53,8 +53,10 @@ export function EntryLine({ row, name, sub, sentence, slots = false }: { row: Ro
         {slots ? <><Slot ids={row.children} slot={1} /><Slot ids={row.children} slot={2} /></> : <Box className="entry-sentence"><Text tone="soft">{sentence ?? ""}</Text></Box>}
       </Box>
       <Box className="entry-standing">
-        {marked(row, "quiet") || marked(row, "stated") ? null : <StateWord state={row.state} />}
-        <MetaLine items={[row.deadline ? <Until iso={row.deadline} /> : null]} />
+        {slots && row.waitsOn ? <Text tone="soft">{show(row.waitsOn)}</Text> : <>
+          {marked(row, "quiet") || marked(row, "stated") ? null : <StateWord state={row.state} />}
+          <MetaLine items={[row.deadline ? <Until iso={row.deadline} /> : null]} />
+        </>}
       </Box>
       <Icon name="chevron" />
     </>

@@ -11,11 +11,11 @@
 .entry-sub { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 var(--space-2); min-width: 0; font-size: var(--text-caption); }
 .entry-sub > * + *::before { content: "·"; margin-right: var(--space-2); }
 .entry-glance { display: grid; align-content: center; min-width: 0; font-size: var(--text-small); }
-.entry-glance.slots { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; column-gap: var(--space-4); }   /* the five-hour slot and the weekly slot: two fixed columns, filled or not */
-.glance { display: grid; grid-template-columns: var(--size-glance-title) minmax(var(--size-glance-meter), 1fr) auto; align-items: center; gap: 0 var(--space-2); min-width: 0; white-space: nowrap; }
+.entry-glance.slots { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; column-gap: var(--space-4); }   /* the five-hour slot and the weekly slot: two fixed columns, filled or not */
+.glance { display: grid; grid-template-columns: var(--size-glance-title) minmax(var(--size-glance-meter), 1fr) auto; align-content: center; align-items: center; overflow: hidden; gap: 0 var(--space-2); min-width: 0; white-space: nowrap; }
 .glance .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .glance > .text:last-child:not(:nth-child(3)) { grid-column: 1 / -1; font-size: var(--text-caption); }   /* when it resets, under the bar */
-.glance.empty { display: block; }
+.glance.empty { display: grid; }   /* the same height as a filled one, its mark centred */
 .entry-sentence { min-width: 0; overflow-wrap: anywhere; }
 .entry-standing { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; font-size: var(--text-small); }
 .entry-standing .meta-line { font-size: var(--text-caption); }

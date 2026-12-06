@@ -7,7 +7,12 @@
 .account-card .phase-list { padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }
 .account-card .phase-list:not(:has(.phase)) { display: none; }
 /* The line: the name in one cell with its Next tag beside it, the standing on one line, every row the same height. */
-.account-card > .disclosure > summary { min-height: var(--size-account-row); }
+.account-card > .disclosure:not([open]) > summary { block-size: var(--size-account-row); overflow: hidden; }   /* one height for every closed line, whatever its cells hold */
+.account-card .entry-sub { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.account-card .entry-sub > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container entry (max-width: 45rem) {
+  .account-card > .disclosure:not([open]) > summary { block-size: auto; }   /* the narrow line takes two rows */
+}
 .entry-name > .entry-title { grid-column: 2; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .account-next { flex: none; font-size: var(--text-caption); }
 .account-card .entry-standing { flex-direction: row; align-items: center; gap: var(--space-2); white-space: nowrap; }

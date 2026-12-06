@@ -14,7 +14,7 @@ internal static class AccountWords
         DetailOff = "agents.account.detail.off", DetailNotInstalled = "agents.account.detail.not-installed";
     public const string Plan = "agents.account.plan", SignedInAs = "agents.account.signed-in-as", WindowFive = "agents.window.five-hour", WindowWeek = "agents.window.seven-day", WindowExtra = "agents.window.extra",
         WindowOther = "agents.window.other", WindowUsed = "agents.window.used", WindowLimit = "agents.window.limit", WindowFamily = "agents.window.family";
-    public const string WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
+    public const string WaitsLimitUntil = "agents.account.waits.limit-until", WaitsLimit = "agents.account.waits.limit", WaitsUnclear = "agents.account.waits.unclear",
         WaitsSignIn = "agents.account.waits.sign-in", WaitsExtra = "agents.account.waits.extra";
     public const string ActSwitchOn = "agents.account.act.switch-on", ActSwitchOff = "agents.account.act.switch-off",
         ActReadUsage = "agents.account.act.read-usage", ActAllowExtra = "agents.account.act.allow-extra",
@@ -388,7 +388,7 @@ public sealed class AccountRows : IRowSource
             var steps = PhaseRows(account).ToList();
             var under = Read(account, who, now, reading.ContainsKey(account.Id.Value), failed.GetValueOrDefault(account.Id.Value)).Concat(steps).ToList();
             var kind = KindOf(account);
-            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(kind) != false, agents.Known.FirstOrDefault(k => k.Id == kind)?.Package, OpenLink is not null && asks.ContainsKey(account.Id.Value), next.Contains(account.Id)) with { Children = [.. under.Select(s => s.Id)] });
+            current.Add(Build(account, now, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(kind) != false, agents.Known.FirstOrDefault(k => k.Id == kind)?.Package, OpenLink is not null && asks.ContainsKey(account.Id.Value), next.Contains(account.Id)) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
         }
         return current;
@@ -396,6 +396,9 @@ public sealed class AccountRows : IRowSource
 
     static Answer Refuse(string key, params (string, string)[] args) =>
         new(null, new Words(key, args.Length == 0 ? null : args.ToDictionary(a => a.Item1, a => a.Item2)));
+
+    // Where a limit holds the account: until its clock time, with the countdown, said in the catalogue (the unit words every time of its rows).
+    Words Until(DateTimeOffset? at, DateTimeOffset now) => new(AccountWords.WaitsLimitUntil, null, ResetWords.Of(at, now, Zone).Parts);
 
     static Words Say(string key, params (string, string)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Item1, a => a.Item2));
@@ -405,7 +408,7 @@ public sealed class AccountRows : IRowSource
     // The agent of an account as the fleet knows it (an account is kept under its kind's key, which is not always the agent's id).
     AgentId KindOf(AccountView a) => accounts.Adapters.FirstOrDefault(x => x.AccountKey == a.Agent.Value)?.Id ?? a.Agent;
 
-    static Row Build(AccountView a, Standing standing, bool installed, string? package, bool linked, bool next)
+    Row Build(AccountView a, DateTimeOffset now, Standing standing, bool installed, string? package, bool linked, bool next)
     {
         var agent = ("agent", a.Agent.Value);
         var (state, detail, waits) = a.State switch
@@ -442,7 +445,7 @@ public sealed class AccountRows : IRowSource
         var evidence = newest is null ? new Evidence("guessed", a.Added, null) : new Evidence(newest.Source == "readout" ? "read" : "said", newest.ObservedAt, null);
         if (a.SignedInAt is { } signed && signed > evidence.AsOf) evidence = new Evidence("read", signed, null);   // the agent said it is signed in, then
         return new Row(a.Id.Value, RowKind, 0, Text.Of(AccountWords.Title, new Dictionary<string, string> { ["tag"] = a.Tag }), new Text(detail, null), state,
-            waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
+            waits is null ? null : new Text(a.State == AccountState.Limited && a.LimitedUntil > now ? Until(a.LimitedUntil, now) : new Words(waits), null), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account,
             Class: state is RowState.NeedsYou or RowState.Working || standing == Standing.Failed ? "fold-open" : "fold",   // what needs the owner, signs in or failed arrives open; the owner's own press on a line stands until the class changes
             Figures: new Dictionary<string, long> { ["rank"] = !a.On ? 2 : a.SignedIn ? 0 : 1, ["used"] = (long)Math.Round(a.Used * 100), ["at"] = (a.SignedInAt ?? a.Added).ToUnixTimeMilliseconds() }
