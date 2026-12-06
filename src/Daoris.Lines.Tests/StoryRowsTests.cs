@@ -57,4 +57,14 @@ public class StoryRowsTests
         var turn = rows.Single(r => r.Shape == Shape.SaidAgent && r.Evidence.Tier is not null);   // what anyone but root said is an agent's entry, never a full row card
         Assert.Equal(("claude-code", "sonnet-4"), (turn.Detail!.Words!.Args!["agent"], turn.Evidence.Tier));
     }
+
+    [Fact]
+    public void A_message_of_her_line_counts_as_a_message_in_the_digest_and_a_turns_end_as_a_turn()
+    {
+        var facts = new List<(DateTimeOffset, LineFact)> { (At, new Started("", "", "", "", "stub", "", Standing: true)), (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new Spoke(1, "one")), (At, new Spoke(1, "two"))};
+        var builder = new List<(DateTimeOffset, LineFact)> { (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new TurnEnded(1, "done")) };
+
+        Assert.Equal(["message", "message"], StoryRows.Of("l", "T", facts, Who).Where(r => r.Shape == Shape.SaidAgent).Select(r => r.Class));
+        Assert.Equal(["turn"], StoryRows.Of("l", "T", builder, Who).Where(r => r.Shape == Shape.SaidAgent).Select(r => r.Class));
+    }
 }

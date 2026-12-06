@@ -1,5 +1,6 @@
 using Daoris.Access;
 using Daoris.Agents;
+using Daoris.Agents.Tests;
 using Daoris.Kernel;
 using Daoris.Work;
 using Daoris.Kernel.Rows;
@@ -123,17 +124,14 @@ public class StandingTests
     }
 
     [Fact]
-    public async Task Its_turn_waits_for_the_machines_place_and_says_why_then_runs_when_the_place_is_free()
+    public async Task Her_turn_opens_with_no_ask_of_the_machine_though_it_is_full_because_the_owners_own_words_never_queue()
     {
         using var world = new World();
-        var busy = await world.Busy();
+        await using var busy = await world.Busy();
         var line = await world.Begin("stub:say done");
-        var row = await world.Waiting(line);
 
-        Assert.Equal(RowState.Waiting, row.State);
-        Assert.Empty(world.Facts(line).OfType<PartOpened>());
-        await busy.DisposeAsync();
-        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn once the place was free");
+        await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the turn on a full machine");
+        Assert.Single(world.Facts(line).OfType<PartOpened>());
     }
 
     [Fact]
@@ -352,5 +350,46 @@ public class StandingTests
         facts.AddRange(Enumerable.Range(0, StoryRows.SpokeShown + 5).Select(n => (t, (LineFact)new Spoke(1, $"m{n}"))));
 
         Assert.Equal(3 + 5, StoryRows.Earlier(facts));
+    }
+
+    [Fact]
+    public async Task A_word_with_a_place_tells_her_where_root_is_looking_in_one_line_and_the_story_row_wears_the_place_in_the_catalogues_words()
+    {
+        using var world = new World();
+        var line = await world.Stand("stub:say hi");
+
+        await world.Lines.SayAsync(line, "set this repository up", Level.Ordinary, world.Actors.Root, Bound, "repository/r");
+        await world.Until(line, f => Parked(f), "the first turn");
+
+        var prompt = Assert.Single(world.Spy.Started).Prompt;
+        Assert.Contains("Root is looking at repository/r.\nset this repository up", prompt);
+        var said = Assert.Single(world.Facts(line).OfType<Said>());
+        var entry = StoryRows.Of("q", "T", [(DateTimeOffset.UnixEpoch, said)], StoryRowsTests.Who).Single();
+        Assert.Equal(("lines.story.said-at", "repository/r"), (entry.Detail!.Words!.Key, entry.Detail.Words.Args!["place"]));
+    }
+
+    [Fact]
+    public void A_builders_held_reply_has_no_word_row_and_only_a_standing_lines_ended_word_has_one()
+    {
+        var t = DateTimeOffset.UnixEpoch;
+        List<(DateTimeOffset, LineFact)> Facts(bool standing, string key) =>
+            [(t, new Started("", "", "", "", "stub", "", Standing: standing)), (t, new PartOpened(1, "stub", "a", "acc", "c", "start")), (t, new Said(1, "the part landed", Level.Ordinary, "lines", key))];
+
+        Assert.DoesNotContain(LineRows.Describe("q", "T", LineState.Of(Facts(false, LineState.HeardKey("part", "s-1")))), r => r.Kind == "word");
+        Assert.DoesNotContain(LineRows.Describe("q", "T", LineState.Of(Facts(false, LineState.HeardKey("root", "q0")))), r => r.Kind == "word");
+        Assert.Single(LineRows.Describe("q", "T", LineState.Of(Facts(true, "ended/s-1"))), r => r.Kind == "word");
+    }
+
+    [Fact]
+    public async Task A_hand_over_pressed_before_her_first_word_opens_the_first_part_on_the_agent_named()
+    {
+        using var world = new World(second: true);
+        var line = await world.Stand("stub:say hi");
+
+        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
+        await Say(world, line, "go");
+        await world.Until(line, f => Parked(f), "the first turn");
+
+        Assert.Equal("stub-second", world.Facts(line).OfType<PartOpened>().First().Agent);
     }
 }

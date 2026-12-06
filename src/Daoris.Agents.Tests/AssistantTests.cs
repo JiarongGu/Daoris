@@ -176,4 +176,20 @@ public sealed class AssistantTests : IDisposable
         assistant.Poke();   // her line changed: root has said words to her
         Assert.Equal(RowState.Done, (await Seen(r => r.Id == "start/5" && r.State == RowState.Done)).State);
     }
+
+    [Fact]
+    public async Task A_handout_card_stands_at_the_time_its_session_was_opened_whenever_it_is_read_even_after_a_restart()
+    {
+        var then = h.Clock.Now;
+        h.Clock.Now += TimeSpan.FromHours(3);
+        opened.AddRange([new Handout("s-1", "orchard", "builder", "First", "plan it", then), new Handout("s-2", "lantern", "builder", "Second", "plan it", then.AddMinutes(1))]);
+        var (restarted, watch) = Make(false);
+        using var _ = restarted;
+        restarted.Refresh();
+        Row? card = null;
+        while (card is null && await watch.MoveNextAsync().AsTask().WaitAsync(Harness.Guard))
+            if (watch.Current is Upserted { Row: var row } && row.Class?.Split(' ').Contains("handout") == true) card = row;
+
+        Assert.Equal(then, card!.Evidence.AsOf);
+    }
 }
