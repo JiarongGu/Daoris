@@ -66,9 +66,9 @@
         "src/Daoris.Lines.Tests/"
       ],
       "ceiling": {
-        "production": 3185,
-        "tests": 3728,
-        "ratio": 1.19
+        "production": 3262,
+        "tests": 3947,
+        "ratio": 1.21
       }
     },
     {
