@@ -55,4 +55,4 @@ tells her that place in the turn's prompt. "Set this repository up" said from a 
 6. A start opens on its output, context, servers and tokens (`RailFactsTests`).
 7. The panel stands beside the pane from 220 + 320 with or without the side panel and is a sheet below (`rail.test.ts`); a pane shows five rows; the edge keeps 220 and leaves 320 and a
    drag keeps its grab point; the kept tab falls back to the first pane (`pane.test.ts`).
-8. Her send carries the place, and the turn's prompt names it (`ViewServiceTests`, `DeskTests`).
+8. Her send carries the place, and the turn's prompt names it (`ViewServiceTests`, `AssistantTests`).

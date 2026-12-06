@@ -25,13 +25,13 @@ static class AssistantTools
         return steps.Any(s => s.Outcome == StepOutcome.Refused) ? $"apply of {repo} stopped, with what it did: {told}; the repository's set-up page says why" : $"done: {repo}'s plan is applied: {told}";
     }
 
-    /// <summary>Her id: what `assistant-state/session.json` of an earlier build named her (only that id: nothing else of the file is read, and nothing is written to it), else `assistant`. It is the name of her line's log, so the sessions
+    /// <summary>Her id: what `desk-state/session.json` of an earlier build named her (only that id: nothing else of the file is read, and nothing is written to it), else `assistant`. It is the name of her line's log, so the sessions
     /// the ledger records as opened by her are still hers.</summary>
     internal static string HerId(Home home)
     {
         try
         {
-            using var kept = JsonDocument.Parse(File.ReadAllText(Path.Combine(home.Sub("assistant-state"), "session.json")));
+            using var kept = JsonDocument.Parse(File.ReadAllText(Path.Combine(home.Sub("desk-state"), "session.json")));
             if (kept.RootElement.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } named && named.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) return named;
         }
         catch (Exception e) when (e is IOException or JsonException or InvalidOperationException) { }

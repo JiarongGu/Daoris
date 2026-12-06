@@ -277,7 +277,7 @@ Host grows because the assistant's tools live there, and that file is the next t
 - **No seed of her own.** The `ask.part` seed names `builder`, the role it was written for, so she is allowed by
   the rule every role starts under; her `configure` asks root the first time. Nothing in the starting rules or
   the code names her.
-- **Her session id lives with the assistant, not in Work's ledger.** The desk already owns her conversation; Work would
+- **Her session id lives with the assistant, not in Work's ledger.** `Assistant` already owns her conversation; Work would
   gain a session with no repository and no exit.
 - **Root's say carries no `From` and no request.** Root is the head of the thread, not a session that waits; a
   request nobody hears would time out weekly on a session still running.

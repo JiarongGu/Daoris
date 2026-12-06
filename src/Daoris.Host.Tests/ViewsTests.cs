@@ -637,8 +637,8 @@ public class ViewsTests
     public async Task Her_line_is_named_by_the_id_her_earlier_build_kept_so_the_sessions_she_opened_are_still_hers()
     {
         using var home = new Home();
-        Directory.CreateDirectory(Path.Combine(home.Folder, "assistant-state"));
-        File.WriteAllText(Path.Combine(home.Folder, "assistant-state", "session.json"), """{"id":"s-keep0001","agent":null,"account":null,"conversation":null}""");
+        Directory.CreateDirectory(Path.Combine(home.Folder, "desk-state"));
+        File.WriteAllText(Path.Combine(home.Folder, "desk-state", "session.json"), """{"id":"s-keep0001","agent":null,"account":null,"conversation":null}""");
         await using var page = new Page(home);
 
         Assert.Equal("s-keep0001", await Her(page));

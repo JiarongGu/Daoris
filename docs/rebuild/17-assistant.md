@@ -52,7 +52,7 @@ that role's rules, nothing passed down from her.
 
 The `propose_*` tools become tools that act when called, each through the owning writer with its own checks
 (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in, the set-up rows' press), and answer the agent with
-what was done or with the writer's refusal. The six that change configuration are decided for `configure` as her role (D401, below); a rule at the place lets one act, else root’s card the first time (once, a session, a time, always, or no), and a harness ask is the ruler's, below. The desk's proposal cards, with their yes, no and staleness, are gone.
+what was done or with the writer's refusal. The six that change configuration are decided for `configure` as her role (D401, below); a rule at the place lets one act, else root’s card the first time (once, a session, a time, always, or no), and a harness ask is the ruler's, below. The assistant's proposal cards, with their yes, no and staleness, are gone.
 
 | Tool | What it does |
 | --- | --- |
@@ -97,7 +97,7 @@ She is a role like any other; no rule or code names her. `configure` is a held a
 5. Her row's mode is the mode her harness starts in. 6. Her `open_session` opens at once under the starting rules, two in a turn under one `said`; under an ask rule the card's yes opens and its no does not, a deny refuses with no card.
 7. A configuring tool with no rule is root’s card: once does it and asks again, always writes the rule for its place alone, no leaves it undone, a deny has no card.
 8. Her line is named by the id her earlier build kept, so the sessions she opened are still hers; her conversation is resumed after a restart.
-9. A session's end is one word told to her line, with its closing words quoted and cut at 2,000; the same end read again tells nothing (`DeskTests`). Her page shows it as the word told her, once, after a restart too.
+9. A session's end is one word told to her line, with its closing words quoted and cut at 2,000; the same end read again tells nothing (`AssistantTests`). Her page shows it as the word told her, once, after a restart too.
 10. Root's words while she works are queued on her line, a stopped turn holds until root speaks, and words withdrawn never reach her (`ViewsTests`, `StandingTests`). A limit moves her on in her conversation, briefed.
 11. Her handouts and linked rows stand after a restart; *Get started* counts words said to her as asked.
 

@@ -154,7 +154,7 @@ public class PlacesTests
     }
 
     [Fact]
-    public void The_sessions_nested_under_her_follow_the_order_the_desk_states_whatever_order_the_rows_arrive_in()
+    public void The_sessions_nested_under_her_follow_the_order_the_assistant_states_whatever_order_the_rows_arrive_in()
     {
         var main = Of("line/m", "line", RowState.Working, 0, subject: "m") with { Class = "main" };
         Row Link(string id, long order) => Of("link/" + id, "link", RowState.Idle, 0, subject: id) with { Class = "linked", Figures = new Dictionary<string, long> { ["order"] = order } };
