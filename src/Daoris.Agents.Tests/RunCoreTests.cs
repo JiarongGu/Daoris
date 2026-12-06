@@ -45,7 +45,16 @@ public class RunCoreTests : IDisposable
         var heard = new List<RunFact>();
         await foreach (var fact in core.Reader.ReadAllAsync().WithCancellation(new CancellationTokenSource(Harness.Guard).Token)) heard.Add(fact);
         Assert.Equal(["Said", "Ended"], heard.Select(f => f.GetType().Name));
-        Assert.True(core.Ended);
+        Assert.True(core.EndedAtOpen);
+    }
+
+    [Fact]
+    public void A_run_that_ends_after_its_first_prompt_went_did_not_end_at_its_open_however_soon()
+    {
+        var core = Core();
+        core.BeginTurn();   // the prompt goes with the open: a limit that ends the run then is the turn's end
+        core.End(EndKind.Limit, "limit");
+        Assert.False(core.EndedAtOpen);
     }
 
     [Fact]
