@@ -10,7 +10,7 @@
   "agents.account.detail.not-installed": { "en": "Daoris talks to {agent} through an adapter, the package {package}, which is not installed here yet. Install it under Settings, Accounts, then sign in.", "zh": "Daoris 通过适配器（软件包 {package}）与 {agent} 通信，它尚未安装。请先在“设置”“账号”中安装，再登录。" },
   "agents.account.waits.limit": { "en": "Waiting for its limit to reset", "zh": "等待额度重置" },
   "agents.account.waits.limit-until": { "en": "Waiting until {at} · {in}", "zh": "等待至 {at} · {in}" },
-  "agents.account.waits.spend-cap": { "en": "Waiting for the workspace owner to raise the spend cap", "zh": "等待工作区所有者提高支出上限" },
+  "agents.account.waits.spend-cap": { "en": "Blocked: the workspace's spend cap is reached", "zh": "不可用：工作区的支出上限已达到" },
   "agents.account.waits.unclear": { "en": "Waiting to learn when it can run again", "zh": "等待确认何时恢复" },
   "agents.account.waits.sign-in": { "en": "Needs you to sign in", "zh": "需要你登录" },
   "agents.account.waits.extra": { "en": "Needs your word on extra paid usage", "zh": "需要你决定是否允许额外付费用量" },
