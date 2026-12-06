@@ -605,7 +605,7 @@ public class ViewsTests
             await page.OpenShowingAsync($"session/{session}", $"line/{session}");
             Assert.Null((await page.PressAsync($"line/{session}", "stop", new { }))["refusal"]);
             await page.OpenShowingAsync($"session/{sid}", "her note of the end", Note);
-            await page.OpenShowingAsync($"session/{sid}", "her answer to the note", r => (string?)r["class"] == "turn" && ((string?)r["title"]?["authored"])?.Contains("A session you opened has ended") == true);   // parked alone is true before the note wakes her
+            await page.OpenShowingAsync($"session/{sid}", "her answer to the note", r => (string?)r["class"] == "message" && ((string?)r["title"]?["authored"])?.Contains("A session you opened has ended") == true);   // parked alone is true before the note wakes her
             await page.OpenShowingAsync($"session/{sid}", "her hand-back answered", r => Parked(r, sid));
         }
 
@@ -614,7 +614,7 @@ public class ViewsTests
         var rows = (await again.OpenAsync($"session/{sid}"))["rows"]!.AsArray();
         Assert.Single(rows, Note);   // the note, once
         Assert.DoesNotContain(rows, r => ((string?)r!["title"]?["authored"])?.Contains("The part you asked for") == true);   // and no second telling: the line hears no part of its own
-        Assert.Contains(rows, r => (string?)r!["class"] == "turn");   // and what she said before
+        Assert.Contains(rows, r => (string?)r!["class"] == "message");   // and what she said before
     }
 
     static bool Note(JsonNode? r) => ((string?)r?["title"]?["authored"])?.StartsWith("A session you opened has ended", StringComparison.Ordinal) == true;
