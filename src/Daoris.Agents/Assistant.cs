@@ -23,7 +23,7 @@ internal static class AssistantWords
 }
 
 /// <summary>A session her tools opened: its id, the repository, the role it is cast as there, the title it was given and the words of the ask it comes of (`Said`: the sessions of one ask stand in one handout).</summary>
-public sealed record Handout(string Session, string Repository, string Role, string Title, string? Said = null);
+public sealed record Handout(string Session, string Repository, string Role, string Title, string? Said = null, DateTimeOffset Opened = default);
 
 /// <summary>How a session she opened ended, as the host reads it from Work's exit and Lines' end: its kind (landed, finished, stopped, refused, given-up, failed), where it landed (`Line` and the full `Tip`), the cause where there is one,
 /// and what the session's builder last said (`Closing`).</summary>
@@ -71,7 +71,6 @@ public sealed class Assistant : IRowSource, IDisposable
     readonly DateTimeOffset begun;
     readonly Dictionary<string, string> told = [];   // the sessions whose end her line was told, or that ended before it began, each with how it ended (its link wears that): an end is told once, whatever else is read
     bool retrying;   // a read is pending after a word her line did not take
-    readonly Dictionary<string, DateTimeOffset> seen = [];   // when each session of hers was first read: where its handout stands in her story
     Task tail = Task.CompletedTask;   // the words being told, one after another
     IReadOnlyList<Handout>? links;
     IReadOnlyList<Row>? started;   // the steps as last read: null until the feed's first build reads them, then again on a refresh, never on each word she says
@@ -125,12 +124,7 @@ public sealed class Assistant : IRowSource, IDisposable
     /// <summary>Ends once the words told so far have been taken by her line (a test waits on it).</summary>
     public Task Settled() { lock (gate) return tail; }
 
-    IReadOnlyList<Handout> Read()
-    {
-        var read = o.Opened();
-        foreach (var handout in read) seen.TryAdd(handout.Session, started is null ? begun : clock.Now);
-        return read;
-    }
+    IReadOnlyList<Handout> Read() => o.Opened();
 
     /// <summary>The end of a session of hers, told to her line under the session's key once her line takes it; a word it did not take is told again at the next read.</summary>
     void Tell(Ending end) => tail = tail.ContinueWith(async _ =>
@@ -186,10 +180,10 @@ public sealed class Assistant : IRowSource, IDisposable
         new($"{LinkKind}/{opened.Session}", LinkKind, 0, new Text(new Words(AssistantWords.Link, new Dictionary<string, string> { ["repository"] = opened.Repository }, new Dictionary<string, Words> { ["role"] = Wording.Role(opened.Role) }), null), Text.Written(opened.Title),
             told.TryGetValue(opened.Session, out var kind) ? kind switch { "landed" or "finished" => RowState.Done, "stopped" => RowState.Stopped, _ => RowState.Failed } : RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Line, opened.Session, Class: "linked", Figures: new Dictionary<string, long> { ["order"] = order });
 
-    /// <summary>The sessions of one ask stand in her story as one handout entry listing their link rows, at the time the first was read; no state word: each line inside has its own.</summary>
+    /// <summary>The sessions of one ask stand in her story as one handout entry listing their link rows, at the time the first was opened (the ledger's time); no state word: each line inside has its own.</summary>
     Row Handout(IGrouping<string?, Handout> ask)
     {
-        var at = ask.Min(h => seen[h.Session]);
+        var at = ask.Min(h => h.Opened);
         return new Row($"{StoryKind}/{id}/handout/{ask.First().Session}", StoryKind, 0, Text.Of(AssistantWords.Handout), null, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [.. ask.Select(h => $"{LinkKind}/{h.Session}")], Shape.Entry, id, Class: "handout fold-open quiet");
     }
 

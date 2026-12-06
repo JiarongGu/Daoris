@@ -112,7 +112,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public Task<bool> WithdrawAsync(Asked asked, Actor asker, CancellationToken ct) => inner.WithdrawAsync(asked, asker, ct);
     public Daoris.Access.Gate Access => inner.Access;
     public Task<PanelAnswer> PanelAsync(Question question, Actor asker, CancellationToken ct) => inner.PanelAsync(question, asker, ct);
-    public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => inner.PartsOf(from);
+    public IReadOnlyList<(SessionId Part, string Repo, string Title, DateTimeOffset Opened)> PartsOf(SessionId from) => inner.PartsOf(from);
     public (bool Exited, string? Landed, string? Reason) ExitOf(SessionId session) => inner.ExitOf(session);
     public event Action? Exited { add => inner.Exited += value; remove => inner.Exited -= value; }
     /// <summary>When set, the next part asked fails before it opens, as a write that throws does.</summary>

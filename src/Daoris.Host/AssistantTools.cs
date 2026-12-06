@@ -187,9 +187,9 @@ static class AssistantTools
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
         string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
         // How a session of hers ended, as Lines reads it from Work's exit (its words scrubbed of machine paths): what the word told her line, her next turn and read_sessions are made of; null while it runs.
-        Ending? EndingOf((SessionId Part, string Repo, string Title) p) => units.Lines.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
+        Ending? EndingOf((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p) => units.Lines.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
             end.Kind, end.Line, end.Tip, end.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : end.Cause, end.Closing is { } closing ? Scrubbed(closing) : null);
-        string Standing((SessionId Part, string Repo, string Title) p, bool open) =>
+        string Standing((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p, bool open) =>
             EndingOf(p) is { } end ? HandBacks.Said(end) : open && units.Work.ReplyOf(p.Part) is { } reply ? $"{reply.Outcome}: {Scrubbed(reply.Words)}" : "running";
         Tool[] Reads(Actor by) =>
         [
@@ -207,9 +207,9 @@ static class AssistantTools
 
         Action refresh = () => _ = Task.Run(() => front!.Refresh());   // never inside the caller's press or write
         Action poke = () => front!.Poke();   // her line moved: the assistant reads what follows root's speaking, once
-        IReadOnlyList<(SessionId Part, string Repo, string Title)> Opened() => units.Work.PartsOf(her);
+        IReadOnlyList<(SessionId Part, string Repo, string Title, DateTimeOffset Opened)> Opened() => units.Work.PartsOf(her);
         front = new Assistant(her.Value, units.Accounts, clock, new AssistantOptions(Read,
-            () => { var said = units.Work.WordsOfSessions(); return [.. Opened().Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title, said.GetValueOrDefault(p.Part.Value)?.Said))]; },
+            () => { var said = units.Work.WordsOfSessions(); return [.. Opened().Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title, said.GetValueOrDefault(p.Part.Value)?.Said, p.Opened))]; },
             wanted => [.. Opened().Where(p => wanted(p.Part.Value)).Select(EndingOf).OfType<Ending>()],   // only those the assistant asks about are read to the end
             (key, words, ct) => units.Lines.TellAsync(her, key, words, ct))
             {

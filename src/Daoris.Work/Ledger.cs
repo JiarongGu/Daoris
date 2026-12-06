@@ -10,7 +10,7 @@ sealed record LedgerFact(string Type, string? Id = null, string? Words = null, s
 sealed record SaidState(string Id, string Words, string By, long Version, DateTimeOffset Since);
 
 /// <summary>A session as the ledger folds it: open from `opened` until `exited`.</summary>
-sealed record SessionState(string Id, string Said, string Repo, string Title, string Brief, string? From, bool Exited, string? Landed, string? Reason, long Version, DateTimeOffset Since);
+sealed record SessionState(string Id, string Said, string Repo, string Title, string Brief, string? From, bool Exited, string? Landed, string? Reason, long Version, DateTimeOffset Since, DateTimeOffset Opened);
 
 /// <summary>What was said, the sessions opened for it and how each exited, as one fact log; every state is a fold. A write is read, judged and appended under the log's lock, so
 /// two writers (of any process) meet one answer.</summary>
@@ -119,7 +119,7 @@ sealed class Ledger
         {
             if (f is { Type: "said", Id: { } id } && saids.All(s => s.Id != id)) saids.Add(new SaidState(id, f.Words ?? "", f.By ?? "", seq, at));
             else if (f is { Type: "opened", Session: { } session, Said: { } said } && sessions.All(s => s.Id != session) && saids.Any(s => s.Id == said))
-                sessions.Add(new SessionState(session, said, f.Repo!, f.Title!, f.Brief ?? "", f.From, false, null, null, seq, at));
+                sessions.Add(new SessionState(session, said, f.Repo!, f.Title!, f.Brief ?? "", f.From, false, null, null, seq, at, at));
             else if (f is { Type: "exited", Session: { } exit } && sessions.FindIndex(s => s.Id == exit) is var i and >= 0 && !sessions[i].Exited)
                 sessions[i] = sessions[i] with { Exited = true, Landed = f.Landed, Reason = f.Reason, Version = seq, Since = at };
             else continue;

@@ -89,7 +89,7 @@ public interface IWork
     /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a line to start. A session is open until it exits, and nobody takes it.</summary>
     IReadOnlyList<(SessionId Session, RepoId Repo)> Open();
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
-    IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from);
+    IReadOnlyList<(SessionId Part, string Repo, string Title, DateTimeOffset Opened)> PartsOf(SessionId from);
     /// <summary>How a session exited, as the ledger holds it: whether it did, the landed `line@tip`, or the reason it was given up; neither where it had nothing to land.</summary>
     (bool Exited, string? Landed, string? Reason) ExitOf(SessionId session);
     /// <summary>Raised after the ledger wrote a session's exit and its request was ended: whoever asked how sessions end reads <c>ExitOf</c> again.</summary>

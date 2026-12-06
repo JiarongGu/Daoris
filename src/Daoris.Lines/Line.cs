@@ -279,7 +279,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, new ActorScope(Role, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);
         var started = await Options.Agents.StartAsync(request with { Tools = tools, AskPermission = (ask, _) => Asks.PermitAsync(ask, actor, Life), Admitted = place }, Life);
-        var open = !started.Ended;
+        var open = !started.EndedAtOpen;
         var part = new Part(state.Parts.Count + 1, started, Options.AccountTag(started.Account)) { Resumed = resume is not null, Sent = resume is null || !open ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields.Select(f => f.Name)))) }.Sent(prompt, root);   // published with the part, by its PartOpened below
         Append(new PartOpened(part.Id, agent.Value, part.Name, started.Account.Value, started.Conversation, why, actor.Id,
@@ -848,7 +848,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
     /// answered by its term is told once as no answer yet, and its landing, when it comes, is told as the reply.</summary>
     async Task HeardPartAsync(string part)
     {
-        var (_, repo, title) = Options.Work.PartsOf(Session).First(p => p.Part.Value == part);
+        var (_, repo, title, _) = Options.Work.PartsOf(Session).First(p => p.Part.Value == part);
         var asked = $"{repo}: {title}";
         var reply = await Options.Work.ReplyAsync(new SessionId(part), Life);
         while (reply.Outcome == Daoris.Kernel.Outcome.TimedOut)
@@ -909,7 +909,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, CopyLeas
         else if (state.HandingTo is not null) await WithGate(HandHeldAsync);   // a hand-over that waits for an account
         if (State is not { Over: false, Landing: null }) return;
         foreach (var asked in State.OpenSays) Hear(asked.Value, () => HeardAsync(asked));   // a say asked before a restart: its answer is waited on again
-        if (!Standing) foreach (var (part, _, _) in Options.Work.PartsOf(Session)) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
+        if (!Standing) foreach (var (part, _, _, _) in Options.Work.PartsOf(Session)) if (!State.Words.Any(w => w.Key == LineState.HeardKey("part", part.Value))) Hear(part.Value, () => HeardPartAsync(part.Value));   // a part asked before a restart: its reply is waited on again
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 

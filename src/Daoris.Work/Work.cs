@@ -133,7 +133,7 @@ public sealed class Work : IWork, IDisposable
 
     public IReadOnlyList<(SessionId Session, RepoId Repo)> Open() => [.. ledger.Sessions().Where(s => !s.Exited).Select(s => (new SessionId(s.Id), new RepoId(s.Repo)))];
 
-    public IReadOnlyList<(SessionId Part, string Repo, string Title)> PartsOf(SessionId from) => [.. ledger.Sessions().Where(s => s.From == from.Value).Select(s => (new SessionId(s.Id), s.Repo, s.Title))];
+    public IReadOnlyList<(SessionId Part, string Repo, string Title, DateTimeOffset Opened)> PartsOf(SessionId from) => [.. ledger.Sessions().Where(s => s.From == from.Value).Select(s => (new SessionId(s.Id), s.Repo, s.Title, s.Opened))];
 
     public IReadOnlyDictionary<string, SessionWords> WordsOfSessions() => Folded() switch { var (saids, sessions) => sessions.ToDictionary(s => s.Id, s => new SessionWords(s.Title, s.Brief, saids.First(a => a.Id == s.Said).Words)) };
 

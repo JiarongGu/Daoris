@@ -24,7 +24,7 @@ public class PartTests
 
         var part = await work.Part(asker, Beta, "the api", "add it");
         Assert.Equal(part, await work.Part(asker, Beta, " The API ", "again"));
-        Assert.Equal([(part, "beta", "the api")], work.PartsOf(asker));
+        Assert.Equal([(part, "beta", "the api")], work.PartsOf(asker).Select(p => (p.Part, p.Repo, p.Title)));
         Assert.Contains((part, Beta), work.Open());   // open from the write on: a start cut short is found at the next host
         var request = work.Bus.Find("part", part.Value)!;
         Assert.Null(request.End);

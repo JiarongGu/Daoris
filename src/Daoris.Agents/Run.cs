@@ -33,8 +33,8 @@ public sealed class Run
     public string Conversation { get; }
     /// <summary>The mode the agent reported running in once open (a later one is a <see cref="ModeChanged"/> fact); null where it named none or the open failed.</summary>
     public ModeRan? Mode { get; }
-    /// <summary>Whether the run has ended: read once the open returned, true where it ended at its open (a resume refused, an agent that would not start), so it took no prompt; a run that ends after its prompt went, however soon, is not.</summary>
-    public bool Ended => ended?.Invoke() ?? false;
+    /// <summary>Whether the run ended at its open (a resume refused, an agent that would not start), so it took no prompt: read once the open returned; a run that ends after its prompt went, however soon, is not.</summary>
+    public bool EndedAtOpen => ended?.Invoke() ?? false;
 
     public IAsyncEnumerable<RunFact> Facts =>
         Interlocked.Exchange(ref read, 1) == 0 ? facts.ReadAllAsync() : throw new InvalidOperationException("the facts of a run are read once");
