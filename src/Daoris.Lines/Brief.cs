@@ -37,7 +37,7 @@ static class Brief
         var share = bound / 4;   // what the ask, the session's brief and a red's findings may each weigh: the rest of the bound is the turns'
         var fixedPart = new StringBuilder();
         fixedPart.Append("This brief is not your memory. It is what Daoris kept of this line, written without a model; trust the repository over it.\n\n");
-        fixedPart.Append($"The ask, as written:\n{ClipWeight(session.Said, share)}\n\nThe session's brief:\n{ClipWeight(session.Brief, share)}\n");
+        if (!line.Started.Standing) fixedPart.Append($"The ask, as written:\n{ClipWeight(session.Said, share)}\n\nThe session's brief:\n{ClipWeight(session.Brief, share)}\n");   // a standing line has no ask: its owner's brief opens the prompt
         var red = line.Words.LastOrDefault(w => w.By == "delivery");
         var tail = new StringBuilder();
         if (red is not null) tail.Append($"\nThe last red's findings:\n{ClipWeight(red.Words, share)}\n");

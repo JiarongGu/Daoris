@@ -89,7 +89,7 @@ public sealed class Lines : IDisposable
         {
             var session = Path.GetFileNameWithoutExtension(file);
             var log = new FactLog<LineFact>(Folder, session, Clock);
-            if (log.Read().FirstOrDefault().Fact is not Started started) continue;
+            if (log.Read().FirstOrDefault().Fact is not Started started || started.Standing) continue;   // a standing line is stood again by its owner (StandAsync), with the arguments only the owner holds
             if (!known.TryGetValue(session, out var words)) continue;   // a log whose session the ledger does not hold has nothing to carry on
             lines[session] = new Line(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath), log) { Unheld = true };
         }
@@ -108,7 +108,7 @@ public sealed class Lines : IDisposable
         public Task RewordAsync(string line, int word, string words, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).RewordAsync(word, words, by, ct);
         public Task SendNowAsync(string line, int word, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).SendNowAsync(word, by, ct);
         public Task StopTurnAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).StopTurnAsync(by, ct);
-        public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).Delivery.FinishAsync(by, ct);
+        public Task FinishAsync(string line, Actor by, CancellationToken ct) => lines.Find(new SessionId(line)).Delivered.FinishAsync(by, ct);
 
         /// <summary>Goes on now where an account of the same agent is ready: a hand-over to the agent it is on, which root may make over any pick.</summary>
         public Task GoOnAsync(string line, Actor by, CancellationToken ct) =>
@@ -198,9 +198,25 @@ public sealed class Lines : IDisposable
         line.Append(new Started(repo.Value, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value, declared));   // the builder row covering the repository, else the default
         lock (sync) lines[session.Value] = line;   // found by a look only once its first fact is written
-        line.Delivery.Watch();
+        line.Delivered.Watch();
         await line.OpenFirstPartAsync(ct);
         return new SessionId(session.Value);
+    }
+
+    /// <summary>Stands a conversation that has no delivery: new, it writes its first fact and opens its first part; found in its log (a restart), it resumes where it was. A line stood already is that line.
+    /// The owner gives the arguments each start (the line keeps none), so the line has no ledger session and no copy, and nothing in the ledger names it.</summary>
+    public async Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct)
+    {
+        var line = new Line(this, spec.Id, new Daoris.Work.SessionWords(spec.Title, "", ""), null, new FactLog<LineFact>(Folder, spec.Id, Clock), spec);
+        lock (sync)
+        {
+            if (lines.ContainsKey(spec.Id)) return new SessionId(spec.Id);
+            if (line.Facts().Count > 0) { lines[spec.Id] = line; line.Resume(); return new SessionId(spec.Id); }
+        }
+        line.Append(new Started("", "", "", "", Options.Seats.Of(spec.Role, new RepoId(""))?.Agent ?? Options.Builder.Value, "", Standing: true));
+        lock (sync) lines[spec.Id] = line;
+        await line.OpenFirstPartAsync(ct);
+        return new SessionId(spec.Id);
     }
 
     /// <summary>A word to the line from <paramref name="by"/>: only an actor holding `interrupt` (root, or by a rule) carries a level, and root's word is recorded as root's; any other actor's is recorded under its role (else its id), and is an ordinary word unless it holds `interrupt`.</summary>
@@ -214,8 +230,8 @@ public sealed class Lines : IDisposable
     {
         var found = Find(line);
         found.Require(by, Acts.Close);
-        if (reason is not null) return found.Delivery.StopAsync(reason, ct, by);
-        return found.Delivery.StopAsync($"{by.Called} stopped this line.", ct, by,
+        if (reason is not null) return found.Delivered.StopAsync(reason, ct, by);
+        return found.Delivered.StopAsync($"{by.Called} stopped this line.", ct, by,
             new Words(LinesWords.StoppedBy, null, new Dictionary<string, Words> { ["by"] = Options.Actors.Describe(by.Id) }));
     }
 

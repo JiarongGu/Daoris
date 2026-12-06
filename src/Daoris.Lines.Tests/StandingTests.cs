@@ -93,7 +93,8 @@ public class StandingTests
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 3), "the turn after the move");
 
         var parts = world.Facts(line).OfType<PartOpened>().ToList();
-        Assert.Equal(("limit", world.B!.Value), (parts[2].Why, parts[2].AccountId));
+        Assert.Equal("limit", parts[2].Why);
+        Assert.NotEqual(parts[1].AccountId, parts[2].AccountId);   // the other account, which was ready
         var prompt = world.Spy.Started.Last().Prompt;
         Assert.Contains("stub:say ready", prompt);   // its own brief
         Assert.Contains("last message of a turn:\nready", prompt);   // and what it said before
@@ -144,12 +145,13 @@ public class StandingTests
 
         var facts = world.Facts(line);
         var spoke = facts.OfType<Spoke>().ToList();
-        Assert.Equal(["first", "second"], spoke.Select(s => s.Text));
-        Assert.All(spoke, s => Assert.Equal("stub-large", s.Tier));
-        var second = await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Authored == "second");
-        Assert.Equal("stub-large", second.Evidence.Tier);
+        Assert.Equal(2, spoke.Count);   // the stub says the rest of its prompt after the second cue, so the second message holds more than its word
+        Assert.Equal("first", spoke[0].Text);
+        Assert.StartsWith("second", spoke[1].Text);
+        foreach (var said in new[] { "first", "second" })   // each message's row names the tier its turn reported, though it was said before the report
+            Assert.Equal("stub-large", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Authored?.StartsWith(said) == true)).Evidence.Tier);
         var story = StoryRows.Of(line.Value, "T", [.. facts.Select(f => (DateTimeOffset.UnixEpoch, f))], StoryRowsTests.Who);
-        Assert.Single(story, r => r.Title.Authored == "second");   // the turn's end repeats its last message: no row for it
+        Assert.Single(story, r => r.Title.Authored?.StartsWith("second") == true);   // the turn's end repeats its last message: no row for it
     }
 
     [Fact]
@@ -157,7 +159,7 @@ public class StandingTests
     {
         var t = DateTimeOffset.UnixEpoch;
         var facts = new List<(DateTimeOffset, LineFact)> { (t, new Started("", "", "", "", "stub", "", Standing: true)), (t, new PartOpened(1, "stub", "a", "acc", "c", "start")) };
-        facts.AddRange(Enumerable.Range(0, StoryRows.SpokeShown + 5).Select(n => (t.AddSeconds(n), (LineFact)new Spoke(1, $"m{n}", null))));
+        facts.AddRange(Enumerable.Range(0, StoryRows.SpokeShown + 5).Select(n => (t.AddSeconds(n), (LineFact)new Spoke(1, $"m{n}"))));
         var state = LineState.Of(facts);
 
         var line = LineRows.Describe("q", "T", state).First();

@@ -23,6 +23,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(Finishing), "finishing")]
 [JsonDerivedType(typeof(TurnStopped), "turn-stopped")]
 [JsonDerivedType(typeof(TurnEnded), "turn-ended")]
+[JsonDerivedType(typeof(Spoke), "spoke")]
 [JsonDerivedType(typeof(Settled), "settled")]
 [JsonDerivedType(typeof(PartEnded), "part-ended")]
 [JsonDerivedType(typeof(Submitted), "submitted")]
@@ -41,9 +42,10 @@ namespace Daoris.Lines;
 public abstract record LineFact;
 
 /// <summary>The session as opened (its repository; its id and branch are the log's name, its title, brief and words are the ledger's) and the copy it took: its path goes to the
-/// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work; Line is the repository's line it took the copy on, which its tidy reads.</summary>
+/// builder, never to a row. Base is the commit the copy stood on, which is not the builder's work; Line is the repository's line it took the copy on, which its tidy reads. Standing
+/// is the one field of a line's kind: a conversation with no repository, copy, ledger session or landing, whose owner gives its role, folder, tools and brief each start (<see cref="StandingLine"/>); its other fields are empty.</summary>
 public sealed record Started(string Repo, string Base,
-    string CopyId, string CopyPath, string Agent, string Line) : LineFact;
+    string CopyId, string CopyPath, string Agent, string Line, bool Standing = false) : LineFact;
 /// <summary>Access is what the agent's asks came to in the mode it reported once open (asks, full, readonly, own, review; unreported where it named none or its open failed), Mode that mode's
 /// own id, and PreAllowed whether its own settings allow some acts without asking.</summary>
 public sealed record PartOpened(int Part, string Agent, string Account, string AccountId, string Conversation, string Why, string? Actor = null, string? Access = null,
@@ -76,6 +78,10 @@ public sealed record TurnStopped(int Part, string By) : LineFact;
 /// <summary>Written before anything else is done with the turn. Last is the part's last message of it, built from its chunks and bounded; Rest the file that
 /// keeps the whole where it was longer; Used what its agent reported the turn spent.</summary>
 public sealed record TurnEnded(int Part, string Last, Spent? Used = null, string? Rest = null) : LineFact;
+/// <summary>One whole message of a standing line's agent, written as it ends (a call or the turn's end closes it): Text bounded at the turn's last-message bound, Rest the file that keeps the
+/// whole where it was longer. The tier that ran is the part's (<see cref="PartTier"/>, which the agent reports at a turn's end, after the turn's messages): the rows read each message's from it.
+/// A builder's line keeps only each turn's last message (<see cref="TurnEnded"/>).</summary>
+public sealed record Spoke(int Part, string Text, string? Rest = null) : LineFact;
 /// <summary>The turn's end was dealt with: the head read, a new commit submitted, the decision acted on.</summary>
 public sealed record Settled(int Part) : LineFact;
 /// <summary>Words is what the agent said of a provider failure that passes, bounded: the next try is told it. Used is what a turn the part ended in
@@ -157,8 +163,10 @@ internal sealed record LineState(
     int Tries, DateTimeOffset? RetryAt, DateTimeOffset Since, int? StoppedTurn = null, bool Woken = false, DateTimeOffset StateSince = default,
     int Faults = 0, DateTimeOffset? FaultAt = null, int Calls = 0,
     bool Redded = false, LandedFiles? Work = null, IReadOnlyList<Asked>? Says = null, bool Tidied = false,
-    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null, string? FailedAgent = null)
+    string? UnchangedBy = null, bool SaidDone = false, IReadOnlyList<string>? Kept = null, string? StoppedBy = null, string? FailedAgent = null, int Spoken = 0)
 {
+    /// <summary>Whether a turn's end is owed a commit: a standing line owes none, and a builder owes none once it said its ask needs none. The one fact the decider reads for it.</summary>
+    public bool Owes => !SaidDone && !Started.Standing;
     public bool Changed => Work is not null;
     Ask? Last(string kind) => Asks.LastOrDefault(a => a.Kind == kind);
     /// <summary>Where the wait on the supervisor about a stall stands: `supervisor` while it is asked, `nobody` where none is seated.</summary>
@@ -240,6 +248,7 @@ internal sealed record LineState(
                     Running = false, Turns = [.. state.Turns, new TurnView(t.Part, t.Last, t.Rest)], Unsettled = t.Part, Tries = 0, RetryAt = null, Asks = [.. state.Asks.Select(x => x.Kind == "transient" ? x with { Open = false, Outcome = null } : x)],   // a turn that ended well ends the episode, an answer taken or not
                     Streak = state.Submitted is null || state.Redded ? state.Streak + 1 : state.Streak,
                 },
+                Daoris.Lines.Spoke => state with { Spoken = state.Spoken + 1 },
                 Settled => state with { Unsettled = null, Waits = null },
                 PartEnded e => state with { Running = false, Asks = Closing(state.Asks, "grant"), Parts = [.. state.Parts.Select(p => p.Id == e.Part ? p with { Ended = e.How, EndedAt = at, EndedWords = e.Words } : p)] },
                 Submitted s => state with { Submitted = s.Commit, Streak = 0, Asks = Closing(state.Asks, "stall"), Redded = false, SaidDone = false },   // work to deliver: its later idle turns are nudged as any

@@ -11,11 +11,20 @@ internal static class StoryRows
     public const string StoryKind = "story";
     /// <summary>The most characters of a saying a row holds; the fact keeps the whole. A last message stands as its turn kept it.</summary>
     public const int Cap = 2000;
+    /// <summary>How many of a standing line's messages stand as rows, the newest; its row counts those before them (a conversation has no end, so its story is not all drawn).</summary>
+    public const int SpokeShown = 200;
 
     public static IEnumerable<Row> Of(string line, string sessionTitle, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts, Func<string?, Words> who)
     {
         var agents = new Dictionary<int, string>();
         var tiers = new Dictionary<int, string>();
+        var standing = facts.Count > 0 && facts[0].Fact is Started { Standing: true };
+        var shown = facts.Select((f, n) => (f.Fact, n)).Where(f => f.Fact is Spoke).TakeLast(SpokeShown).Select(f => f.n).ToHashSet();
+        var next = new Dictionary<int, string>();   // a message's tier is the one its turn's end reported, which follows it
+        var ran = new string?[facts.Count];
+        for (var n = facts.Count - 1; n >= 0; n--)
+            if (facts[n].Fact is PartTier { Ran: not null } t) next[t.Part] = t.Ran;
+            else if (facts[n].Fact is Spoke s) ran[n] = next.GetValueOrDefault(s.Part);
         var newest = facts.Select((f, n) => (f.Fact, n)).LastOrDefault(f => f.Fact is TurnEnded).n;   // the turn root reads whole; the earlier ones are one line each
         // A word stands as it is now: taken back, it says so and never what it would have said; changed, it says what was told.
         var taken = facts.Select(f => f.Fact).OfType<Withdrawn>().Select(w => w.Word).ToHashSet();
@@ -24,6 +33,7 @@ internal static class StoryRows
         for (var i = 0; i < facts.Count; i++)
         {
             var (at, fact) = facts[i];
+            if (standing && fact is TurnEnded || fact is Spoke && !shown.Contains(i)) continue;   // a standing line's messages are its story: the turn's end only repeats the last
             if (fact is PartOpened opened) agents[opened.Part] = opened.Agent;
             else if (fact is PartTier { Ran: not null } tier) tiers[tier.Part] = tier.Ran;
             if (fact is Said said && taken.Contains(said.Word)) fact = new TakenBack();
@@ -32,7 +42,7 @@ internal static class StoryRows
             if (title is null) continue;
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; root's are root's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
-            var shape = fact switch { Said s0 => LinesOptions.Own(s0.By) ? Shape.SaidAgent : Shape.SaidTo, TurnEnded => Shape.SaidAgent, _ => Shape.Rule };
+            var shape = fact switch { Said s0 => LinesOptions.Own(s0.By) ? Shape.SaidAgent : Shape.SaidTo, TurnEnded or Spoke => Shape.SaidAgent, _ => Shape.Rule };
             if (fact is Said { By: "lines", Key: { } nudge })
             {
                 // Daoris's nudge is one line in the reader's language that says what it reminded the builder of, opening to the words it was told, as written.
@@ -41,9 +51,9 @@ internal static class StoryRows
                 yield return new Row(told, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [], Shape.SaidAgent);
                 continue;
             }
-            if (turn is not null && agents.TryGetValue(turn.Part, out var agent)) detail = Text.Of(LinesWords.PartName, new Dictionary<string, string> { ["agent"] = agent, ["part"] = turn.Part.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            if (((fact as TurnEnded)?.Part ?? (fact as Spoke)?.Part) is { } spoken && agents.TryGetValue(spoken, out var agent)) detail = Text.Of(LinesWords.PartName, new Dictionary<string, string> { ["agent"] = agent, ["part"] = spoken.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             var number = i.ToString("D6", CultureInfo.InvariantCulture);
-            var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : null);
+            var evidence = new Evidence("read", at, turn is not null ? tiers.GetValueOrDefault(turn.Part) : fact is Spoke spoke ? ran[i] ?? tiers.GetValueOrDefault(spoke.Part) : null);
             if (turn is not null && i != newest)
             {
                 // An ended turn is one line that opens to what the agent said; a failure, root's words, a closing word, an outside effect and a part's boundary are never folded.
@@ -106,6 +116,7 @@ internal static class StoryRows
         Stopped s => (s.Said is { } why ? new Text(new Words(LinesWords.StoryStopped, null, new Dictionary<string, Words> { ["why"] = why }), null) : Say(LinesWords.StoryStopped, ("why", s.Reason)), null),   // a landing's stop in its own words
         LandedOn l => (Say(LinesWords.StoryLanded, ("tip", Short(l.Tip))), Text.Written(l.Tip)),
         Closed c => (Say(LinesWords.StoryClosed, ("tip", Short(c.Tip))), Text.Written(c.Tip)),
+        Spoke s => (Text.Written(s.Rest is null ? s.Text : s.Text + "…"), Say(LinesWords.StoryTurn, ("part", s.Part.ToString(CultureInfo.InvariantCulture)))),
         TurnStopped => (Say(LinesWords.StoryTurnStopped), null),
         Finishing => (Say(LinesWords.StoryFinishing), null),
         TakenBack => (Say(LinesWords.StoryTakenBack), null),
@@ -126,7 +137,7 @@ internal static class StoryRows
     {
         Said s => LinesOptions.Own(s.By) ? "said" : "told",
         TurnStopped or Finishing or TakenBack => "told",
-        TurnEnded => "turn",
+        TurnEnded or Spoke => "turn",
         PartOpened or PartEnded { How: "Done" or "Cancelled" } => "part",
         PartEnded or Stopped => "failure",
         Submitted => "effect",

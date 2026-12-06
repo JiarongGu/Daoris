@@ -46,6 +46,7 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
     Task SayAsync(SessionId line, string words, Level level, string by, CancellationToken ct);
     Task HandOverAsync(SessionId line, AgentId agent, string by, CancellationToken ct);   // the next part on another agent, briefed
     Task StopAsync(SessionId line, string reason, CancellationToken ct);
+    Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct);   // a conversation with no delivery: opens it, or resumes it from its log (below)
     IRowSource Rows { get; }                                                       // kind `line`, its parts as children, and kind `fact` rows about it
 }
 ```
@@ -56,9 +57,19 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
   ask, the asks and answers of its builder, and the look and fault timer that repair what a failure left. `LineDelivery`, which the line holds, is the delivery of a builder's work: the copy (its
   take, retake and return), the head submitted to Delivery, the watch of the landing, the landed exit, the tidy, the stop and finish exits, and the tools that act on the copy (`done`, `OwnTools`). The line
   calls into its delivery (submit the head, hold the copy, release; the delivery returns the copy itself) and the delivery calls back into the line (a fact, a held word, the end of the part, a fault).
-  Every line still holds a delivery today; a line with a conversation and no delivery (the assistant's) is the next step.
+  A builder's line holds a delivery; a standing line holds none (`Line.Delivery` is null, and the three places that asked the delivery ask it through `CopyHeld`, `SubmitAsync` and `Delivered`).
+- **Standing lines.** A line with a conversation and no delivery (the assistant's, when she moves onto it): `Lines.StandAsync(StandingLine)`. It has no repository, copy, landing or Work ledger
+  session (D401 rejected a ledger session for her): it is named by the id its owner gives, which is its log's name (`sessions/<id>.jsonl`), and nothing but that log records it, so Work's ledger,
+  `Restore` (which skips a standing log) and `Exited` (never true for it) do not know it. Its owner gives, at every start, what the line does not store: its role (the seat that casts its
+  agent, model and effort, the scheduler's role, the actor's scope), its working folder, the tools each part is served (as that part's actor; a builder's `ask`, `ask_part`, `say`, `done`
+  and git tools are not served), and the brief a part with no memory of the line opens on. Its place is the machine. The kind is one field, `Started.Standing`, read where it matters: the decider
+  (`LineState.Owes`: no commit is owed, so a turn's end nudges and asks no one, and an idle part parks), `StandAsync` and `Restore`, the brief (no ask), and the rows (no *Finish* or *Stop*, no `repo` fact; *Stop turn*,
+  words queued, withdrawn, reworded and sent now, limits, moves, parking, resume and the scheduler's wait are the builder line's own pieces). A restart resumes it where a turn was cut when its owner stands it again.
+  Every message is kept as a `Spoke(part, text, rest)` fact, written as the message ends (a call, the turn's end, a stop or a limit cuts it), its text bounded as a turn's last message is (4,000, the whole in a file
+  beyond it); its tier is the part's `PartTier` that the agent reports at the turn's end, which each message's row reads (the first one after it). The turn's end writes no row of its own (it repeats the last
+  message); a long life shows the newest 200 messages as rows and the line's row counts the earlier (`spoke-earlier`); the fold carries a count of them, never their text, so a fold costs no more for what was said.
 
-- **Facts.** A fact log per line (the kernel's): `PartOpened(agent, account, conversation, why, access, mode, preAllowed)` (the mode the agent reported once open,
+- **Facts.** A fact log per line (the kernel's): `Started(…, standing)`, `Spoke(part, text, rest)` (a standing line's every message), `PartOpened(agent, account, conversation, why, access, mode, preAllowed)` (the mode the agent reported once open,
   and `PartMode(part, access, mode, preAllowed)` for one it reports later), `Said(words, level, by)`,
   `Delivered(said)`, `TurnEnded(part, used)` (its last message built from the message chunks of the turn's last message, bounded, the whole spilled to a file past
   the bound, which the brief names and a row shows as an ellipsis; a turn that says nothing has none), `SaidDone(why)` (the builder's `done`), `LandedFiles(commit, message, files)` (what the landing brought, read
@@ -225,6 +236,9 @@ public sealed class Lines : IDisposable   // the unit itself: there is no interf
    message and the red, and fits its bound.
 5. A word said while a turn runs waits for its end and is delivered once; a `now` word stops the turn first.
 6. A restart in the middle of a turn resumes the same conversation with a restart word; a restart while parked opens nothing.
+7. A standing line (a conversation with no copy, repository or ledger row) runs a turn in its folder with its own tools and owes no commit; a word said mid-turn is a queued word that can be withdrawn and is never said; *Stop turn* cancels the
+   turn and nothing restarts until root speaks, then what was kept is answered; at a limit it moves to another ready account briefed with its own brief and what it said; a restart resumes it; its turn waits for the
+   machine's place and says why; every message is a fact and a row naming the tier that ran.
 
 ## Follow-ups
 

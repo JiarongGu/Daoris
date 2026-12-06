@@ -11,7 +11,7 @@ namespace Daoris.Lines;
 internal sealed class LineRows : IRowSource
 {
     public const string HandOver = "hand-over:";   // the verb of handing a line to the agent after the colon
-    public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier", QuestionsEarlier = "questions-earlier";
+    public const string LineKind = "line", PartKind = "part", WordKind = "word", OutputKind = "output", CallsEarlier = "calls-earlier", QuestionsEarlier = "questions-earlier", SpokeEarlier = "spoke-earlier";
 
     readonly ILineDeeds deeds;
     readonly Func<string?, Words> who;
@@ -119,9 +119,11 @@ internal sealed class LineRows : IRowSource
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end, waking a parked one) and stopping its turn (while one runs) are presses of their own.
         Act[] goOn = limit?.Ready is { } ready ? [LinesWords.Do("go-on", LinesWords.ActGoOn, false, false, ("account", ready))] : [];
-        Act[] finish = state.Finishing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
+        var standing = state.Started.Standing;   // it has no landing to finish and no session to stop: only its turn stops
+        Act[] finish = state.Finishing || standing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
+        Act[] end = standing ? [] : [LinesWords.Do("stop", LinesWords.ActStop, true)];
         Act[] stopTurn = state.Running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
-        IReadOnlyList<Act> acts = state.Over ? [] : [.. (handTo ?? []).Select(agent => new Act(HandOver + agent, LinesWords.Say(LinesWords.ActHandTo, ("agent", agent)), false, false, LinesWords.Say(LinesWords.ActHandOverTip), LinesWords.Say(LinesWords.ActHandOver))), .. goOn, .. finish, .. stopTurn, LinesWords.Do("stop", LinesWords.ActStop, true)];
+        IReadOnlyList<Act> acts = state.Over ? [] : [.. (handTo ?? []).Select(agent => new Act(HandOver + agent, LinesWords.Say(LinesWords.ActHandTo, ("agent", agent)), false, false, LinesWords.Say(LinesWords.ActHandOverTip), LinesWords.Say(LinesWords.ActHandOver))), .. goOn, .. finish, .. stopTurn, .. end];
         // What root says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
@@ -131,6 +133,7 @@ internal sealed class LineRows : IRowSource
         var earlier = new Dictionary<string, long>();
         if (state.Calls > StoryRows.CallsShown) earlier[CallsEarlier] = state.Calls - StoryRows.CallsShown;
         if (questionsEarlier > 0) earlier[QuestionsEarlier] = questionsEarlier;
+        if (state.Spoken > StoryRows.SpokeShown) earlier[SpokeEarlier] = state.Spoken - StoryRows.SpokeShown;
         yield return new Row(id, LineKind, 0, Text.Written(title), Text.Written(state.Started.Repo), rowState, waits, state.StateSince, deadline,   // named by its repository, never its id
             acts, new Evidence("read", state.Since, null), [.. parts.Select(p => p.Id)], Subject: line, Form: form,
             Figures: earlier.Count == 0 ? null : earlier);
@@ -147,7 +150,7 @@ internal sealed class LineRows : IRowSource
         foreach (var word in state.Queued) yield return WordRow(line, word, state);
         // Where the line runs, for the panes: its repository, the access its builder has (from the part that last opened) and, once it has, where it landed.
         Row Fact(string name, string key, Text detail) => new($"fact/{line}/{name}", "fact", 0, Text.Of(key), detail, RowState.Idle, null, null, null, [], new Evidence("read", state.Since, null), [], Shape.Fact, line, Class: name);
-        yield return Fact("repo", LinesWords.FactRepo, Text.Written(state.Started.Repo));
+        if (!standing) yield return Fact("repo", LinesWords.FactRepo, Text.Written(state.Started.Repo));
         if (state.Parts.LastOrDefault(p => p.Access is not null) is { Access: { } access } opened)   // the mode the agent last reported, in words; its own id for it under it
         {
             var said = opened.Mode is { Length: > 0 } mode ? new Row($"fact/{line}/access/said", "fact", 0, Text.Written(mode), Text.Of(LinesWords.AccessSaid), RowState.Idle, null, null, null, [],

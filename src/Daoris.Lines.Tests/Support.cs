@@ -329,7 +329,7 @@ sealed class World : IDisposable
     public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Session(title, brief), Id, Bound);
 
     /// <summary>Where a standing line works: a folder of its own, no repository.</summary>
-    public string StandingHome => Scratch.Sub("standing-home");
+    public string StandingHome => Directory.CreateDirectory(Path.Combine(Scratch.Path, "standing-home")).FullName;
 
     /// <summary>A standing line (a role's conversation with no copy, repository or ledger row) whose brief is the words given, serving one tool, `note`; stood again after a restart it resumes.</summary>
     public Task<SessionId> Stand(string brief, string id = "assistant") =>

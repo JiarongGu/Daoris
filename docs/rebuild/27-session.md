@@ -150,7 +150,7 @@ gone, so the host's start restarts no session of an old home. `Lines.Restore` as
 home is emptied of in-flight lines first. The old files stay on disk for the developer to delete, and root says the words again.
 
 **Landing (b), as built, and the word clean-up after (c).** (b) left `started` carrying `title`, `brief` and `askWords`, and the lane, row and page ids with their old
-names (`lane/…`, `Shape.Lane`, row kind `quest`): only the words changed. The clean-up after (c) finished both. `Started` is `(Repo, Base, CopyId, CopyPath, Agent, Line)`:
+names (`lane/…`, `Shape.Lane`, row kind `quest`): only the words changed. The clean-up after (c) finished both. `Started` is `(Repo, Base, CopyId, CopyPath, Agent, Line, Standing)` (a session's line has `Standing` false; a standing line, which has no session, repository or copy, is `docs/rebuild/05-lines.md`'s):
 the ledger's `opened` and `said` hold the title, brief and words, and `Lines` reads them once into a `SessionWords` (`Work.SessionOf`) that the line is made with, at its
 start and at a restart (a log whose session the ledger does not hold is not read). The pure folds are handed them: `Brief.Standing(branch, title)`,
 `Brief.Of(state, words, bound)`, `LineRows.Describe(line, title, state, …)` and `StoryRows.Of(line, title, facts)`. The words `quest`, `run` (for a landing) and `lane`

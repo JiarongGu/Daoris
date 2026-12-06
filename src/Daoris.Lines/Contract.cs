@@ -80,3 +80,8 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     /// <summary>Told what went wrong that a unit went on past (a decline that could not be written).</summary>
     public Action<string> Log { get; init; } = _ => { };
 }
+
+/// <summary>A line with a conversation and no delivery, given by its owner at each start (nothing of it but the log is stored): its id (the log's name), title, the role it is cast to, the
+/// folder it works in, the tools each of its parts is served as that part's actor, and the brief a part with no memory of the line opens on. The line has no repository, copy or ledger
+/// session; its place is the machine, and nothing it says is owed a commit.</summary>
+public sealed record StandingLine(string Id, string Title, string Role, string Folder, Func<Actor, IReadOnlyList<Tool>> Tools, Func<string> Brief);
