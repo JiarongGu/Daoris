@@ -5,8 +5,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { join, resolve } from "node:path";
 import { census, format } from "./size-census.ts";
 import { copyCarried } from "./worktree-setup.mjs";
+import { checksVersion, findReceipt, treeOf } from "./receipt.ts";
 
-export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string };
+export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string; recheck?: boolean };
 
 // Which files are a unit's production, from the main checkout's tools/units.json; none declared → no check.
 function productionOf(main: string): ((file: string) => boolean) | null {
@@ -37,9 +38,9 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
 
   const listing = git(main, "worktree", "list", "--porcelain").out.split(/\r?\n\r?\n/);
   const block = listing.find((b) => b.split(/\r?\n/).includes(`branch refs/heads/${branch}`));
-  const tree = block?.match(/^worktree (.+)$/m)?.[1];
-  if (!tree) return refuse(`branch ${branch} has no worktree`);
-  if (git(tree, "status", "--porcelain").out !== "") return refuse(`the worktree ${tree} has uncommitted changes; the checks would judge files main never gets`);
+  const worktree = block?.match(/^worktree (.+)$/m)?.[1];
+  if (!worktree) return refuse(`branch ${branch} has no worktree`);
+  if (git(worktree, "status", "--porcelain").out !== "") return refuse(`the worktree ${worktree} has uncommitted changes; the checks would judge files main never gets`);
 
   const lock = join(main, "local", "land", "lock");
   try { writeFileSync(lock, `${process.pid} ${branch}\n`, { flag: "wx" }); } catch { return refuse(`another land holds ${lock}`); }
@@ -51,17 +52,21 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
     if (!git(main, "merge-base", "--is-ancestor", "origin/main", "main").ok) return refuse("origin/main has commits main lacks; bring main up to date first");
   }
 
-  const holdsMain = git(tree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
-  if (!holdsMain && !git(tree, "rebase", "main").ok) {
-    const files = git(tree, "diff", "--name-only", "--diff-filter=U").out.split(/\r?\n/).filter(Boolean);
-    git(tree, "rebase", "--abort");
+  const holdsMain = git(worktree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
+  // A fast-forward whose tree a builder's green run already judged, with this tool, needs no second run.
+  const receipt = holdsMain && !o.recheck ? findReceipt(worktree, treeOf(worktree), checksVersion(main)) : null;
+  if (!holdsMain && !git(worktree, "rebase", "main").ok) {
+    const files = git(worktree, "diff", "--name-only", "--diff-filter=U").out.split(/\r?\n/).filter(Boolean);
+    git(worktree, "rebase", "--abort");
     return refuse(`rebase onto main conflicts in: ${files.join(", ")}`);
   }
+  // What is judged is this sha, and what lands is this sha: a branch that moves during the checks lands nothing unchecked.
+  const tip = git(worktree, "rev-parse", "HEAD").out;
 
-  const commits = git(tree, "log", "main..HEAD", "--format=%H%x09%s").out.split(/\r?\n/).filter(Boolean);
+  const commits =git(worktree, "log", `main..${tip}`, "--format=%H%x09%s").out.split(/\r?\n/).filter(Boolean);
   for (const line of commits) {
     const [sha, subject] = line.split("\t");
-    if (!/^Co-Authored-By:/im.test(git(tree, "log", "-1", "--format=%B", sha).out))
+    if (!/^Co-Authored-By:/im.test(git(worktree, "log", "-1", "--format=%B", sha).out))
       return refuse(`commit ${sha.slice(0, 10)} (${subject}) has no Co-Authored-By line`);
   }
 
@@ -69,7 +74,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   const production = productionOf(main);
   if (production) {
     const order = commits.map((line) => line.split("\t")[0]).reverse();
-    const filesOf = (sha: string) => git(tree, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).out.split(/\r?\n/).filter(Boolean);
+    const filesOf = (sha: string) => git(worktree, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).out.split(/\r?\n/).filter(Boolean);
     const touches = order.some((sha) => filesOf(sha).some(production));
     const firstProduction = order.length > 0 ? filesOf(order[0]).filter(production) : [];
     if (touches && firstProduction.length > 0 && !o.waiveTestsFirst)
@@ -80,25 +85,27 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts")];
   const verdicts = join(main, "local", "land", "verdicts.jsonl");
   // The files git does not keep that the checks need (the private-name scan's list), as the repository declares them for every copy.
-  appendFileSync(logFile, copyCarried(main, tree) + "\n");
-  if (!run([...checks, "--dir", tree, "--verdicts", verdicts], main, 30 * 60_000).ok) return refuse(`checks are red; see ${logFile}`);
+  appendFileSync(logFile, copyCarried(main, worktree) + "\n");
+  const reused = receipt ? `checks: reused the receipt made ${receipt.madeAt} on ${receipt.branch}` : "";
+  appendFileSync(logFile, reused + "\n");
+  if (!receipt && !run([...checks, "--dir", worktree, "--verdicts", verdicts], main, 30 * 60_000).ok) return refuse(`checks are red; see ${logFile}`);
   // A leak in a commit message needs a history rewrite: the branch's messages go through the private-name scan as well.
-  const doctrine = join(tree, "src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
+  const doctrine = join(worktree, "src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
   if (!o.checks && existsSync(doctrine)) {
-    const messages = join(tree, "local", "land-messages.txt");
-    mkdirSync(join(tree, "local"), { recursive: true });
-    writeFileSync(messages, git(tree, "log", "--format=%B", "main..HEAD").out);
-    if (!run(["dotnet", doctrine, "check", "names", "--message", messages], tree, 120_000).ok) return refuse(`a commit message names something private; see ${logFile}`);
+    const messages = join(worktree, "local", "land-messages.txt");
+    mkdirSync(join(worktree, "local"), { recursive: true });
+    writeFileSync(messages, git(worktree, "log", "--format=%B", `main..${tip}`).out);
+    if (!run(["dotnet", doctrine, "check", "names", "--message", messages], worktree, 120_000).ok) return refuse(`a commit message names something private; see ${logFile}`);
   }
   if (o.dryRun) return { ok: true, message: "dry run: checks green, nothing landed" };
 
   const before = git(main, "rev-parse", "HEAD").out;
-  if (!git(main, "merge", "--ff-only", "--quiet", branch).ok) return refuse(`main would not fast-forward; see ${logFile}`);
+  if (!git(main, "merge", "--ff-only", "--quiet", tip).ok) return refuse(`main would not fast-forward; see ${logFile}`);
   if (o.push && !git(main, "push", "origin", "main").ok) return refuse(`landed locally, push failed; see ${logFile}`);
   const range = git(main, "log", "--oneline", `${before}..HEAD`).out;
   let rows = "(no census)";
   try { const c = census(main); rows = format(c.rows, c.total); } catch { /* a checkout without units.json */ }
-  return { ok: true, message: `landed:\n${range}\n${rows}` };
+  return { ok: true, message: `${reused ? reused + "\n" : ""}landed:\n${range}\n${rows}` };
   }
 }
 
@@ -107,9 +114,9 @@ if (import.meta.main) {
   const w = args.indexOf("--waive-tests-first");
   const waive = w >= 0 ? args[w + 1] : undefined;
   const branch = args.find((a, i) => !a.startsWith("--") && !(w >= 0 && i === w + 1));
-  if (!branch) { console.log("usage: node tools/land.ts <branch> [--dry-run] [--push] [--waive-tests-first \"<why>\"]"); process.exit(2); }
+  if (!branch) { console.log("usage: node tools/land.ts <branch> [--dry-run] [--push] [--recheck] [--waive-tests-first \"<why>\"]"); process.exit(2); }
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 30_000 }).stdout.trim();
-  const r = land(branch, { main: root || process.cwd(), dryRun: args.includes("--dry-run"), push: args.includes("--push"), waiveTestsFirst: waive });
+  const r = land(branch, { main: root || process.cwd(), dryRun: args.includes("--dry-run"), push: args.includes("--push"), recheck: args.includes("--recheck"), waiveTestsFirst: waive });
   console.log(r.message);
   process.exit(r.ok ? 0 : 1);
 }

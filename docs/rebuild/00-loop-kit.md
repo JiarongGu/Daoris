@@ -66,6 +66,19 @@ minutes:
 It takes `--dir <checkout>` (default the current one) and writes a one-line verdict to
 `local/land/verdicts.jsonl`: commit, steps, wall, green or the red step.
 
+Two full runs together slow each other more than twice over, so a run takes a lock first and a second waits for it
+(`tools/receipt.ts`; the lock is `daoris-checks/run.lock` in the repository's common git directory, holding pid and
+branch). The wait prints whose lock it is and is bounded by `DAORIS_CHECKS_WAIT_MS` (default 20 minutes), after which the
+run stops; a lock whose pid is gone is taken over, and so is a lock file that stays unreadable past 10 s (a waiter
+renames the stale file aside and checks it before removing it, so a fresh lock is never deleted). Windows may reuse a
+dead holder's pid for another program: that lock waits out its bound and then says so. A green run that began and ended
+on a clean worktree with the same tree also writes a receipt,
+`daoris-checks/receipts/<tree hash>.json` in the same place (shared by every worktree, never tracked, written whole and
+then renamed, an unreadable one counts as none): tree, version (a hash of the tool files and of the files the repository
+carries into a worktree, the private-name list, so a new private name forces a run), time, branch and each step's time. The
+land merges the sha it judged, not the branch name. Orca's index holds nothing for this (it locks its windows'
+profiles, it keeps no receipt of a check).
+
 ## `tools/land.ts <branch>`
 
 Lands one branch on `main` in the main checkout:
@@ -74,7 +87,9 @@ Lands one branch on `main` in the main checkout:
    `git worktree list --porcelain`).
 2. In the branch's worktree: `git rebase main`; on conflict, `git rebase --abort` and refuse, naming the files.
 3. Refuses a commit on the branch above `main` whose message lacks a `Co-Authored-By:` line, naming it.
-4. Runs `tools/rebuild-checks.ts --dir <worktree>`; red refuses with the step and its log path.
+4. Runs `tools/rebuild-checks.ts --dir <worktree>`; red refuses with the step and its log path. When the branch already
+   held `main` (a fast-forward) and its tree has a receipt of the same tool version, the run is skipped and the message
+   says when the receipt was made; main moved, a rebase, a changed tool or `--recheck` run the checks.
 5. In the main checkout: `git merge --ff-only <branch>`. With `--push`, `git push origin main`.
 6. Prints the landed range and the census rows.
 

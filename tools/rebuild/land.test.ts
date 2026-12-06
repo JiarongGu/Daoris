@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { land } from "../land.ts";
-import { check, steps } from "../rebuild-checks.ts";
+import { check, runWithReceipt, steps } from "../rebuild-checks.ts";
+import { checksVersion, findReceipt, treeOf, writeReceipt } from "../receipt.ts";
 
 Object.assign(process.env, {
   GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t",
@@ -140,4 +141,92 @@ test("the check set skips the dotnet build and test steps while the solution is 
   const names = steps(main).filter((s) => !s.when || s.when()).map((s) => s.name);
   assert.deepEqual(names, ["census", "references", "sleeps", "duplicates", "decisions", "kit-tests"]);
   assert.equal(typeof check, "function");
+});
+
+// A receipt is the builder's green run on a tree (tools/receipt.ts); the land reuses it only for that tree, on a fast-forward, from the same tool.
+const red = [process.execPath, "-e", "process.exit(1)", "--"];
+const made = (tree: string, version?: string) => writeReceipt(tree, [{ name: "build", ms: 1 }], version);
+
+test("a green receipt on a fast-forward tree is reused: the checks do not run, and the message says when it was made", () => {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  assert.ok(made(tree));
+  const r = land("rw/x", { main, checks: red });
+  assert.equal(r.ok, true, r.message);
+  assert.match(r.message, /reused the receipt made \d{4}-/);
+  assert.equal(git(main, "rev-parse", "HEAD"), git(tree, "rev-parse", "HEAD"));
+});
+
+test("--recheck runs the checks despite a receipt", () => {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  made(tree);
+  assert.match(land("rw/x", { main, checks: red, recheck: true }).message, /checks are red/);
+});
+
+test("a receipt is refused after main moved: the tree it judged is not the one that lands", () => {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  made(tree);
+  commit(main, "c.txt", "c\n", "main change" + trailer);
+  assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
+});
+
+test("a dirty tree gets no receipt", () => {
+  const { tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  writeFileSync(join(tree, "b.txt"), "dirty\n");
+  assert.equal(made(tree), null);
+});
+
+test("a receipt of another tool version is refused", () => {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  made(tree, "an-older-tool");
+  assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
+});
+
+test("a corrupt receipt is no receipt: the checks run", () => {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  writeFileSync(made(tree)!, '{"tree": ');
+  assert.equal(findReceipt(tree, treeOf(tree), checksVersion(tree)), null);
+  assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
+});
+
+test("the version holds the private-name list the checks read outside the tree", () => {
+  const { main } = scratch();
+  writeFileSync(join(main, "daoris.json"), JSON.stringify({ copies: { carry: ["local/names.txt"] } }));
+  mkdirSync(join(main, "local"), { recursive: true });
+  writeFileSync(join(main, "local", "names.txt"), "one\n");
+  const before = checksVersion(main);
+  writeFileSync(join(main, "local", "names.txt"), "one\ntwo\n");
+  assert.notEqual(checksVersion(main), before);
+});
+
+test("what lands is the sha the land judged: a branch that moves meanwhile does not land its late commit", () => {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const judged = git(tree, "rev-parse", "HEAD");
+  const moves = "const {spawnSync}=require('node:child_process');const d=process.argv[process.argv.indexOf('--dir')+1];"
+    + "require('node:fs').writeFileSync(d+'/c.txt','c');spawnSync('git',['add','-A'],{cwd:d});spawnSync('git',['commit','-m','late\\n\\nCo-Authored-By: S <s@e.com>'],{cwd:d});";
+  const r = land("rw/x", { main, checks: [process.execPath, "-e", moves, "--"] });
+  assert.equal(r.ok, true, r.message);
+  assert.equal(git(main, "rev-parse", "HEAD"), judged);
+});
+
+test("a red run, a run that began dirty and a run that changed the tree write no receipt", () => {
+  const { tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const result = (ok: boolean) => ({ ok, wall: 1, ran: ["build"], times: [{ name: "build", ms: 1 }] });
+  const none = () => assert.equal(findReceipt(tree, treeOf(tree), checksVersion(tree)), null);
+  runWithReceipt(tree, () => result(false));
+  none();
+  writeFileSync(join(tree, "d.txt"), "dirty\n");
+  runWithReceipt(tree, () => { rmSync(join(tree, "d.txt")); return result(true); });
+  none();
+  runWithReceipt(tree, () => { commit(tree, "e.txt", "e\n", "feat: e" + trailer); return result(true); });
+  none();
+  runWithReceipt(tree, () => result(true));
+  assert.ok(findReceipt(tree, treeOf(tree), checksVersion(tree)));
 });

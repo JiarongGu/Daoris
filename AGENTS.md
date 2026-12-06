@@ -84,7 +84,8 @@ Declared in `daoris.json`; look here before searching.
 - Node 26 and the .NET 10 SDK. A worktree starts with `node tools/worktree-setup.mjs`. A checkout builds the desktop only after `npm ci` in
   `src/Daoris.Page` (the setup tool does it in a worktree): the build runs the page's compiler.
 - While working: `dotnet build Daoris.Rebuild.slnx` and your unit's tests. Before done: `node tools/rebuild-checks.ts`,
-  which runs `daoris check` from the solution's build.
+  which runs `daoris check` from the solution's build, once at a time on the machine, and leaves a green receipt for the tree
+  that the land reuses when the branch is a fast-forward of main (`--recheck` runs the checks again).
 - The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D381). After a change to `canon/` or `daoris.json`, build,
   then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
   `.claude/skills/` and `daoris.lock` are written by it, never by hand.
