@@ -91,6 +91,7 @@ public sealed class AssistantTests : IDisposable
 
     [Theory]
     [InlineData("landed", RowState.Done)]
+    [InlineData("finished", RowState.Done)]
     [InlineData("stopped", RowState.Stopped)]
     [InlineData("refused", RowState.Failed)]
     public async Task A_link_wears_how_its_session_ended_where_its_line_is_not_there_to_say_it(string kind, RowState state)

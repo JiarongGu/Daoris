@@ -363,7 +363,18 @@ public class StandingTests
         Assert.Contains("Root is looking at repository/r.\nroot says: set this repository up", prompt);
         var said = Assert.Single(world.Facts(line).OfType<Said>());
         var entry = StoryRows.Of("q", "T", [(DateTimeOffset.UnixEpoch, said)], StoryRowsTests.Who).Single();
-        Assert.Equal(("lines.story.said-at", "repository/r"), (entry.Detail!.Words!.Key, entry.Detail.Words.Args!["place"]));
+        Assert.Equal(("lines.story.said-at", "views.place.repository", "r"), (entry.Detail!.Words!.Key, entry.Detail.Words.Parts!["place"].Key, entry.Detail.Words.Parts["place"].Args!["name"]));   // the place's name in the catalogues' words, never its route id
+    }
+
+    [Fact]
+    public async Task A_say_with_a_place_to_a_builders_line_keeps_none_so_it_is_told_nowhere_and_shown_nowhere()
+    {
+        using var world = new World();
+        var line = await world.Start("Think", "Only think about it.");
+
+        await world.Lines.SayAsync(line, "stub:say hi", Level.Ordinary, world.Actors.Root, Bound, "repository/r");
+
+        Assert.All(world.Facts(line).OfType<Said>(), s => Assert.Null(s.Place));
     }
 
     [Fact]
@@ -388,6 +399,8 @@ public class StandingTests
         await Say(world, line, "go");
         await world.Until(line, f => Parked(f), "the first turn");
 
-        Assert.Equal("stub-second", world.Facts(line).OfType<PartOpened>().First().Agent);
+        var first = world.Facts(line).OfType<PartOpened>().First();
+        Assert.Equal("stub-second", first.Agent);
+        Assert.Contains(first.AccountId, world.Accounts.Of(TestAgents.StubSecond).Select(a => a.Id.Value));   // an account of the agent named, never the line's own
     }
 }

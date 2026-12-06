@@ -17,6 +17,22 @@ public class PartTests
     }
 
     [Fact]
+    public async Task A_parts_opened_time_is_the_opened_facts_still_after_the_session_exits()
+    {
+        using var s = new Scratch();
+        var clock = new FakeClock();
+        var work = s.Work(clock);
+        var asker = await work.Opened(await work.SayAsync("Make the thing", work.Actors.Root, Ct), Alpha, "the thing", "build it");
+        var part = await work.Part(asker, Beta, "the api", "add it");
+        var opened = clock.Now;
+
+        clock.Now += TimeSpan.FromHours(2);
+        await work.ExitAsync(part, "main@abc123", null, work.Actors.Root, Ct);
+
+        Assert.Equal(opened, work.PartsOf(asker).Single().Opened);
+    }
+
+    [Fact]
     public async Task A_part_is_a_session_of_the_askers_ask_with_one_open_request_of_its_own_kind_asked_again_it_is_the_same_and_its_close_is_the_reply_with_the_landed_reference_or_the_reason()
     {
         using var s = new Scratch();
