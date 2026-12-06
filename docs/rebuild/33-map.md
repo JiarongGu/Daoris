@@ -1,4 +1,4 @@
-# Map: which repository depends on which, with evidence (design 40, slice 1a)
+# Map: which repository depends on which, with evidence (design 40, slices 1a and 1b)
 
 Purpose: the workspace's repositories rely on one another (a web app on an API's client package, a game on an engine's
 asset format, a compose file on an image). Today the owner holds that by hand. The Map unit knows it, says on what
@@ -68,9 +68,9 @@ repository's line at its declared name (`main` where none is declared).
 - A **check** (`CheckAsync`, and the first step of a refresh) notices that the line moved: the files whose blob differs from the one read, or
   that are gone, are marked stale in the snapshot, which says a refresh is due. A **query asks git for nothing**: it works out the
   edges from the kept halves, marks the stale ones and says the line moved. Edges are never stored.
-- **Triggers**: the Host's start, a repository's registration, a session's end in Work (a landing comes before it) and `daoris map refresh
-  [repository]`; not every fact of a line. They are coalesced: one refresh runs at a time and at most one waits behind it, so a burst of
-  triggers is one pass or two. No daemon, no watcher.
+- **Triggers** are the Host's start, registration, a session's end in Work, `daoris map refresh [repository]`, and the
+  repository's *Refresh* button. One batch runs at a time and at most one waits behind it. The waiting batch merges
+  requests by repository or reads the whole workspace when a trigger asks for it. The refresh runs in the desktop process.
 - A repository that cannot be read (its folder gone, no main line, git refusing) is recorded in its coverage with the reason, scrubbed of machine
   paths, and every other repository is read all the same; `map refresh` lists it as not read. A background failure is shown, never dropped.
 - The kept state is one snapshot per repository in the home's `map` folder and in memory. It holds the halves each file gave,
@@ -87,13 +87,27 @@ why; the fold per edge is its last act. A rebuild of the snapshot never touches 
 ## Queries and the tool
 
 `Uses(repo)`, `UsedBy(repo)`, `Between(consumer, provider)` (the edge's page: both halves' evidence), `Coverage(repo)`,
-`Consumers(surface)` and `Unmatched(repo)`. The assistant is served `read_dependencies` beside her other read tools: one
-repository's uses and users with evidence and rung, its unmatched consumes and its coverage; it changes nothing. The
-window's rows (slice 1b) come from the same queries.
+`Consumers(surface)`, `Unmatched(repo)` and `Ambiguous(repo)`. The assistant's `read_dependencies` gives her a
+repository's uses and users with evidence and rung, unmatched and ambiguous consumes, and coverage. The report and
+the window's `MapRows` read the same match and overlay.
 
-## What is in this slice, what is not
+## Dependencies in the window
 
-In: the unit, the model, the four readers and the declared one, freshness by blob, the corrections, the queries, the tool,
-the Copies port, the Host's wiring, two worked fixtures (a web stack of three repositories, a game of two).
-Later, in order: the window's rows (1b); cross-repository ordering (slice 2); file-grain import reads and the context pack
-(3); impact at review (4); command probes and observed edges.
+From Settings, Repositories, open a repository to see its *Dependencies* section. *Uses* and *Used by* name the other
+repository, the surface kind and key, the rung and freshness. Unmatched and ambiguous consumes have their own rows.
+An ambiguous row names the candidate providers. Coverage gives the commit, when it was read, the readers and their
+counts, skipped and unread files, and the reason for a failed read. A repository that has yet to be analysed says so.
+
+An edge opens in place on both halves and its correction history. Each half names its repository, relative file path,
+line, commit, source and freshness. *Add a dependency* takes another registered repository, a workspace kind, a key
+and a reason. Open an edge to pin, suppress or restore it where the overlay allows the act. Each correction requires
+a reason and answers with what it did. A suppressed edge that analysis still finds remains visible, labelled
+*Suppressed, still found*. *Refresh* reads the repository again and reports the outcome.
+
+Views brings the Map's rows into the repository's main pane. The page uses its section, disclosure and composer to draw
+them. The Map chooses the rows and judges every correction. English and Chinese catalogues word the chrome.
+
+## Later slices
+
+The list is the first repository map surface. Graph drawing comes later, along with cross-repository ordering (slice 2),
+file-grain import reads and the context pack (3), impact at review (4), command probes and observed edges.

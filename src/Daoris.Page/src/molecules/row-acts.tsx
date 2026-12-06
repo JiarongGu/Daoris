@@ -3,6 +3,7 @@ import type { Act, PressReply, Row } from "../gen/contract.ts";
 import { say, ui } from "../core/translate.ts";
 import { go } from "../core/router.ts";
 import { revealMade } from "../core/shown.ts";
+import { toastNotice } from "../core/toasts.ts";
 import type { Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { ActButton } from "./act-button.tsx";
@@ -17,6 +18,7 @@ export async function sendAct(row: Row, press: Press, verb: string, payload: Rec
     const reply = await press(row.id, verb, row.version, payload);
     said(reply.refusal ? ui("page.refused", { words: say(reply.refusal) }) : "");
     if (reply.refusal) return null;
+    if (reply.notice) toastNotice(reply.notice);
     revealMade(reply);   // what the act just made is opened, brought into view and marked: the one rule for every act that makes a row
     return reply;
   } catch {

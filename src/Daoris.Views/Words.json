@@ -47,7 +47,7 @@
   "views.setting.history": { "en": "History", "zh": "记录" },
   "list.separator": { "en": ", ", "zh": "、" },
   "views.setting.roles": { "en": "Roles", "zh": "角色" },
-  "views.place.repository": { "en": "Set up {name}", "zh": "配置 {name}" },
+  "views.place.repository": { "en": "Repository {name}", "zh": "仓库 {name}" },
   "views.repository.choices": { "en": "Choices", "zh": "选项" },
   "views.repository.plan": { "en": "The plan", "zh": "计划" },
   "views.repository.stops": { "en": "What stops it", "zh": "阻止它的原因" },

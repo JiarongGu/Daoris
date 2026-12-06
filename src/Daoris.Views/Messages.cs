@@ -17,8 +17,8 @@ public sealed record ShutRequest(string Place);
 /// <summary>Request `PRESS`: a press on a row's act, with the version shown.</summary>
 public sealed record PressRequest(string Row, string Verb, JsonElement? Payload, long? Version);
 
-/// <summary>The answer to `PRESS`: the row as it now stands, or the words of the refusal; `Made` names the row the act made, which the window opens, brings into view and marks.</summary>
-public sealed record PressReply(Row? Row, Words? Refusal, string? Made = null);
+/// <summary>The answer to `PRESS`: the row as it now stands, or the refusal's words. `Made` names the row the window brings into view. `Notice` says what the press did.</summary>
+public sealed record PressReply(Row? Row, Words? Refusal, string? Made = null, PressNotice? Notice = null);
 
 /// <summary>A place whole, flat by id, each row naming its children.</summary>
 public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows);
@@ -45,6 +45,6 @@ public static class Messages
     /// <summary>What the page may send and what it may receive: the type generator's whole input, beside the kernel's rows.</summary>
     public static readonly IReadOnlyList<Type> ToHost = [typeof(OpenRequest), typeof(ShutRequest), typeof(PressRequest), typeof(FaultRequest)];
     public static readonly IReadOnlyList<Type> FromHost = [typeof(SnapshotMsg), typeof(ChangeMsg), typeof(PressReply), typeof(GotoMsg)];
-    public static readonly IReadOnlyList<Type> Parts = [typeof(Words), typeof(Text), typeof(Act), typeof(Evidence), typeof(FormSpec), typeof(Row), typeof(Gone)];
+    public static readonly IReadOnlyList<Type> Parts = [typeof(Words), typeof(Text), typeof(Act), typeof(Evidence), typeof(FormSpec), typeof(FormField), typeof(PressNotice), typeof(Row), typeof(Gone)];
     public static readonly IReadOnlyList<Type> Enums = [typeof(RowState), typeof(Shape)];
 }

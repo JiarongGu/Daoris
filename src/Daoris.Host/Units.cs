@@ -32,8 +32,9 @@ sealed class Units : IDisposable
     public readonly Slots Copies;
     public readonly WorkUnit Work;
     public readonly DeliveryUnit Delivery;
-    /// <summary>Which repository depends on which (design 40): read at registration, at start and when a line moves; the assistant is served its report.</summary>
+    /// <summary>Which repository depends on which (design 40): the assistant's report and the window's dependency rows read the same map.</summary>
     public readonly RepositoryMap Map;
+    readonly MapRows mapRows;
     /// <summary>Text with the machine's paths (the repositories, the copies, the home, the user's) taken out: what any message that leaves for an agent or a row is passed through.</summary>
     public readonly Func<string, string> Scrubbed;
     readonly Scheduler machine;
@@ -51,6 +52,7 @@ sealed class Units : IDisposable
     public readonly IReadOnlyList<IRowSource> Sources;
     /// <summary>Asks the map to read the registered repositories again in the background: only the files whose blob moved. Called at start, at registration and at a session's end.</summary>
     public readonly Action RefreshMap;
+    public readonly Func<RepoId?, Task> RequestMap;
 
     /// <summary>What may hold a role cast at the machine: each agent this home knows that the window can add an account of (a kind signed in by a key is not offered until it can be), on any account or on one of its own.</summary>
     IReadOnlyList<(string Agent, string Account, string? Name)> Offers() => [.. Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { (a.Id.Value, "any", (string?)null) }.Concat(Accounts.Of(a.Id).Select(x => (a.Id.Value, x.Id.Value, (string?)x.Tag))))];
@@ -109,7 +111,9 @@ sealed class Units : IDisposable
             Line = repo => { try { return Delivery.LineOf(repo); } catch (Exception e) when (e is DeclarationRefused or System.Text.Json.JsonException or ArgumentException) { return "main"; } },
             Scrub = Scrubbed,   // a declaration that cannot be read leaves the line as Delivery defaults it
         });
-        RefreshMap = () => _ = Map.Request(log, life);   // one refresh at a time and at most one behind it, however many triggers
+        RequestMap = repo => Map.Request(log, life, repo);   // one refresh at a time and at most one behind it, however many triggers
+        RefreshMap = () => _ = RequestMap(null);
+        mapRows = new MapRows(Map, clock, repo => RequestMap(repo));
         Work.Exited += RefreshMap;   // a session's end (a landing moves a line before it): the map reads again where a tip moved
         RefreshMap();
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
@@ -118,12 +122,13 @@ sealed class Units : IDisposable
         AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed, OpenLink = openLink };
         Jobs.Changed += () => _ = Task.Run(AccountRows.Refresh);   // an adapter installed or removed changes what a card offers
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock), new MachineRows(machine, clock, id => Work.WordsOfSessions().GetValueOrDefault(id)?.Title)];   // the last: each subject the bus stalled
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, mapRows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock), new MachineRows(machine, clock, id => Work.WordsOfSessions().GetValueOrDefault(id)?.Title)];
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
     public void Dispose()
     {
+        mapRows.Dispose();
         Lines.Dispose();
         Delivery.Dispose();
         Plugins.DisposeAsync().AsTask().GetAwaiter().GetResult();   // ends the plugins' processes

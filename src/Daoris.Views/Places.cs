@@ -25,7 +25,7 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Reg
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
 /// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
-/// line's transcript), the six sections of `settings` and `repository/&lt;name&gt;` (a repository's set-up, a place of Settings'). Home and a line's transcript list the conversations in their side (the lines by where each stands); Settings'
+/// line's transcript), the six sections of `settings` and `repository/&lt;name&gt;` (a repository's set-up and dependencies, a place of Settings'). Home and a line's transcript list the conversations in their side (the lines by where each stands); Settings'
 /// side links to its sections, with no count.</summary>
 public static class Places
 {
@@ -160,15 +160,15 @@ public static class Places
     {
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
         var chosen = HomePlace.Select(rows, seen);
-        Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null) =>
-            new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
+        Layout Place(string name, string title, IReadOnlyList<Section> main, IReadOnlyList<string> composer, string? greeting = null, IReadOnlyList<Section>? pinned = null, Region? rail = null, IReadOnlyList<Row>? extra = null, Region? side = null, IReadOnlyDictionary<string, string>? opens = null, string? belongs = null, IReadOnlyList<string>? mainOwn = null) =>
+            new($"place/{name}", title, [side ?? SideOf(chosen, rows), new Region(Main, main, mainOwn ?? []), new Region(Composer, pinned ?? [], composer), .. rail is null ? [] : new[] { rail }],
                 chosen.Owed, chosen.Moving.Count, OfKind(rows, "account").Count(), opens ?? chosen.Opens, belongs ?? (name.StartsWith(SessionPrefix, StringComparison.Ordinal) ? "home" : name), greeting) { Extra = [.. extra ?? [], .. side is null ? chosen.Made ?? [] : []], Oldest = chosen.OldestOpens };
         var accounts = Cards(OfKind(rows, "account")).ToList();
         var repositories = ByTitle(OfKind(rows, "repository")).ToList();
         if (DomainOf(place) is { } domain)
         {
             var (settingsSide, settingsMain) = SettingsPlace(domain, rows, place.StartsWith(AuditOf, StringComparison.Ordinal) ? place[AuditOf.Length..] : null);
-            return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings", opens: domain == "repositories" ? repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}") : null);   // a repository's line opens its set-up
+            return Place(place, "views.place.settings", settingsMain, [], side: settingsSide, belongs: "settings", opens: domain == "repositories" ? repositories.ToDictionary(r => r.Id, r => $"{RepositoryPrefix}{r.Id["repository/".Length..]}") : null);   // a repository's line opens its own page
         }
         if (place.StartsWith(RepositoryPrefix, StringComparison.Ordinal))
         {
@@ -186,7 +186,7 @@ public static class Places
                 .. stops.Count > 0 ? [new Section("section/setup-stops", "views.repository.stops", stops, State: RowState.Failed)] : Array.Empty<Section>(),
                 .. accepts.Count > 0 ? [new Section("section/setup-accepts", "views.repository.accepts", accepts)] : Array.Empty<Section>(),
                 .. steps.Count > 0 ? [new Section("section/setup-steps", "views.repository.steps", steps)] : Array.Empty<Section>(),
-            ], [], side: SettingsSide(), belongs: "settings") with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
+            ], [], side: SettingsSide(), belongs: "settings", mainOwn: Own($"map/{name}")) with { TitleArgs = new Dictionary<string, string> { ["name"] = name } };
         }
         // Get started: the steps the assistant judged, in their order, while one is still to do; the empty assistant offers those left as its starters.
         var started = chosen.Steps ?? [];

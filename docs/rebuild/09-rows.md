@@ -47,9 +47,9 @@ public interface IRowSource
   or the source's order for top-level rows of a kind.
 - **Versions only rise.** The page replaces a row when a higher version arrives and ignores a lower one. A source keeps the
   highest version each id has had, a removal's included, so a row that comes back is above all of them.
-- **One feed publishes.** Every row source publishes through the kernel's `RowFeed`, the twelve of eight units: Agents'
-  accounts and front desk, Copies' copies, Delivery's runs, Lines' lines, Work's kinds (one source class), the Host's
-  composers, set-up and stalled subjects, Views' preferences, and the plugins' rows and served rows. The references census
+- **One feed publishes.** Agents' accounts and front desk, Copies' copies, Delivery's runs, Lines' lines, Work's kinds,
+  the Host's composers, set-up and stalled subjects, Views' preferences, the plugins' own and served rows, and the Map's
+  dependencies all publish through the kernel's `RowFeed`. The references census
   is red on a row change made or channelled anywhere else in the units' production code. A source builds its rows and answers
   its presses, and the feed does the rest, once for every unit: the watchers (a snapshot, then each change), the refresh
   that compares each built row with the one last sent by its content (its version aside) and sends it again only where
@@ -72,6 +72,8 @@ public interface IRowSource
   part of a plugin row's press payload into a row (D390). A field marked confidential is never shown back.
 - **A form says how it is drawn.** `FormSpec` carries what the page needs, never the page reading a row's kind: `Confidential` masks the field, and
   `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
+  `Fields` gives a composer any additional named inputs in order. Each has its label, and a pick names its choices as child row IDs.
+  An accepted press may carry a `Notice` with the words of its outcome.
 - **An act says how it is drawn.** An act with a `Menu` is an item of one menu button so labelled, which the row's acts of the same menu (by its key)
   share in their order; a `Form` of the row is
   drawn, labelled, at the head of each menu of a card; an act with an `Opens` is a link to that place (its menu item goes there; the palette never offers one as a press); the page never reads a row's kind or a verb's name to decide it. Choosing an item from the opened menu is its press, a held act's

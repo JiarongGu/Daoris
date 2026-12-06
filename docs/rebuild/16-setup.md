@@ -7,7 +7,9 @@ weight stays behind (workspaces, driving, adoption quests, presets, receipts, ac
 
 ## The choices
 
-A repository's line in Settings, Repositories opens its set-up (`repository/<name>`, a place of Settings'), one setting row per value:
+A repository's line in Settings, Repositories opens its page (`repository/<name>`). Its main pane holds its set-up and
+its *Dependencies* section (`33-map.md`). Set-up has one row per value.
+
 - **How work lands**: the line (`delivery.line`, default `main`) and whether to push it (`delivery.push`, default no).
 - **The checks**: the commands of `checks`, one `name: command` a line; none by default. The checks that are a role's reading stay as they are.
 - **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to root (nothing passes unread). No is the default.

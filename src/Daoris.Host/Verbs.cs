@@ -108,8 +108,10 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> RefreshedMapAsync(string[] only, CancellationToken ct)
     {
         if (only.Length == 1 && !home.Repositories().ContainsKey(only[0])) throw new Refusal($"no repository named {only[0]}");
-        var failed = await units.Map.RefreshAllAsync(ct, [.. only.Select(name => new RepoId(name))]);
-        return failed.Count == 0 ? "map refreshed" : $"map refreshed; not read: {string.Join("; ", failed)}";
+        await units.RequestMap(only.Length == 1 ? new RepoId(only[0]) : null).WaitAsync(ct);
+        IEnumerable<string> repos = only.Length == 1 ? only : home.Repositories().Keys.Order(StringComparer.Ordinal);
+        var failed = repos.Select(name => (Name: name, Why: units.Map.Coverage(new RepoId(name))?.Failure)).Where(r => r.Why is not null).Select(r => $"{r.Name}: {r.Why}").ToArray();
+        return failed.Length == 0 ? "map refreshed" : $"map refreshed; not read: {string.Join("; ", failed)}";
     }
 
     internal string AddRepository(string name, string path)
