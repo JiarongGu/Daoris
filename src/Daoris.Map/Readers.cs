@@ -27,7 +27,7 @@ internal static partial class Readers
     static readonly string[] NpmSections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
     /// <summary>Each reader's version: a change re-reads that reader's files though their blobs match, and tries again the files it could not read.</summary>
-    public static readonly IReadOnlyDictionary<string, int> Versions = new Dictionary<string, int> { ["npm"] = 1, ["dotnet"] = 1, ["compose"] = 1, ["openapi"] = 1, ["declared"] = 1 };
+    public static readonly IReadOnlyDictionary<string, int> Versions = new Dictionary<string, int> { ["npm"] = 1, ["dotnet"] = 1, ["compose"] = 1, ["openapi"] = 1, ["declared"] = 2 };
 
     /// <summary>Paths no reader looks into unless the repository's declaration says otherwise: what is fetched, built, fixed for tests or shown as an example. A name with a `/` is a folder path from the root or below any folder.</summary>
     static readonly string[] Excluded = ["node_modules", "vendor", "bin", "obj", "_fixtures", "test/fixtures", "examples"];
@@ -44,18 +44,17 @@ internal static partial class Readers
             if (MapOf(document.RootElement) is not { } map) return MapDeclaration.Empty;
             var excluded = map.TryGetProperty("exclude", out var list) && list.ValueKind == JsonValueKind.Array
                 ? list.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length > 0).ToArray() : [];
-            return new MapDeclaration(excluded, KindsOf(map));
+            return new MapDeclaration(excluded, KindsOf(map) ?? []);
         }
-        catch (Exception e) when (e is JsonException or Unreadable) { return MapDeclaration.Empty; }
+        catch (JsonException) { return MapDeclaration.Empty; }
     }
 
     static JsonElement? MapOf(JsonElement root) => root.ValueKind == JsonValueKind.Object && root.TryGetProperty("map", out var map) && map.ValueKind == JsonValueKind.Object ? map : null;
 
-    static IReadOnlyList<string> KindsOf(JsonElement map)
+    static IReadOnlyList<string>? KindsOf(JsonElement map)
     {
         if (!map.TryGetProperty("kinds", out var list)) return [];
-        if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString())))
-            throw new Unreadable("map.kinds must list nonempty kind names");
+        if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString()))) return null;
         return [.. list.EnumerateArray().Select(x => x.GetString()!)];
     }
 
@@ -103,7 +102,6 @@ internal static partial class Readers
     {
         using var document = JsonDocument.Parse(text, Lenient);
         var root = Root(document);
-        if (MapOf(root) is { } map) _ = KindsOf(map);
         var found = new List<Found>();
         if (root.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String && name.GetString() is { Length: > 0 } provided)
             found.Add(Make(Side.Provides, "package", "npm/" + provided, Find(text, "\"name\"").Line));
@@ -165,6 +163,7 @@ internal static partial class Readers
     {
         using var document = JsonDocument.Parse(text, Lenient);
         var root = Root(document);
+        if (MapOf(root) is { } map && KindsOf(map) is null) throw new Unreadable("map.kinds must list nonempty kind names");
         var found = new List<Found>();
         foreach (var (section, side) in new[] { ("provides", Side.Provides), ("consumes", Side.Consumes) })
         {

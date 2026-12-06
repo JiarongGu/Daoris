@@ -137,7 +137,8 @@ public sealed class RepositoryMap
         var was = before?.Files.FirstOrDefault(f => f.Path == "daoris.json");
         var blob = files is null ? was?.Blob : files.FirstOrDefault(f => f.Path == "daoris.json")?.Blob;
         if (blob is null) return new Scan(tip, files, MapDeclaration.Empty);
-        if (was is { Failed: null } && was.Blob == blob) return new Scan(tip, files, before!.Declaration);
+        if (was is { Failed: null } && was.Blob == blob && before!.Versions.GetValueOrDefault(was.Reader) == o.Versions.GetValueOrDefault(was.Reader))
+            return new Scan(tip, files, before.Declaration);
         try
         {
             var text = await o.Snapshots.TextAsync(repo, blob, ct);

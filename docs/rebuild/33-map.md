@@ -50,8 +50,9 @@ A repository declares what no reader can see in its own `daoris.json`, so it tra
 ```
 
 The Map takes the union of `map.kinds` from the committed declarations before it reads `provides` and `consumes`. A kind
-one repository adds is available to every registered repository. The Map reports the reason in coverage when a surface
-has no key or names a kind outside that union and the starter set. Delivery and the doctrine ignore these keys.
+one repository adds is available to every registered repository. The Map reports an invalid kind list in coverage and
+still applies that declaration's exclusions. A surface also needs a key and a kind from the workspace's list. Delivery
+and the doctrine ignore these keys.
 `map.exclude` adds folder paths to the default exclusions `node_modules`, `vendor`, `bin`,
 `obj`, `_fixtures`, `test/fixtures` and `examples`, each at any depth; the files under them are counted in coverage, not read.
 

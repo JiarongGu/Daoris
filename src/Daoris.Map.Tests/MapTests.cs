@@ -121,6 +121,19 @@ public class MapTests
     }
 
     [Fact]
+    public async Task An_invalid_kind_list_reports_its_reason_and_keeps_the_declarations_exclusions()
+    {
+        using var space = new Workspace();
+        space.Add("game", ("daoris.json", """{"map":{"kinds":42,"exclude":["samples"]}}"""), ("samples/package.json", "{}"));
+        var map = space.Open();
+        await map.RefreshAllAsync(Bound);
+
+        var coverage = map.Coverage(Id("game"))!;
+        Assert.Contains("map.kinds", Assert.Single(coverage.Unreadable).Why);
+        Assert.Equal(1, coverage.Excluded);
+    }
+
+    [Fact]
     public async Task A_changed_blob_marks_its_halves_stale_when_the_line_is_checked_until_a_refresh_reads_only_the_changed_file()
     {
         var (space, map) = await WebStack();
