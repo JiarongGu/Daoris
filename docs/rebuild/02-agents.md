@@ -214,9 +214,11 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   A read that gets nothing says why, carried by the read itself (`UsageRead.Why`; `IAgents.WhyNoUsage` is the last one): no probe, at its limit until a time, backing off until a time after n failures with the last reason, the agent could
   not start, it exited with a code and its last error line (`Redaction.Line`: userinfo, token-shaped strings and machine paths, a path's rest of the line with it, masked; 200 characters), its answer held no usage, no answer within the bound, the
   machine account's expiring token, or a dead login; the card's refusal and `<id>/read-failed` show it, and each failed read writes one line of it to the host log (the key and its arguments, never a token or a path).
-  The rows judge a window past its reset as free since it (a `window` row reading "reset at {at}; not read since", share 0, from `AccountJudge.Lapsed`; nothing stored is rewritten),
-  say each reading's age (`agents.window.age.*`), show a read in flight as `<id>/reading` and a read that gave nothing as `<id>/read-failed` beside the last reading, and tag the account
-  `Accounts.Choose` would move to as `<id>/next` (only where a kind has two accounts that are on and signed in). The cards stand by the least `used` within a rank. The read many callers wait on runs under the fleet's own token and each caller
+  The rows judge a window past its reset as free since it (a `window` row reading "Free", reset {at}, share 0, from `AccountJudge.Lapsed`; nothing stored is rewritten),
+  say when each window resets (`ResetWords`: a countdown in floored units and the clock in the machine's zone, the time alone today, else the weekday or date, in the row's `WaitsOn`; the page redraws
+  it as the 30-second beat changes the words, which is at a minute, or past a day an hour), say the reading's age once for the account (`<id>/age`, `agents.window.age.*`, beside the plan), show a read in flight as
+  `<id>/reading` and a read that gave nothing as `<id>/read-failed` beside the last reading, and mark the account `Accounts.Choose` would move to with the figure `next` on its row, which the line draws as a tag
+  (only where a kind has two accounts that are on and signed in). The cards stand by the least `used` within a rank. The read many callers wait on runs under the fleet's own token and each caller
   waits with its own, so one caller's cancel never fails another's.
 - **Who an account is signed in as** is read, for a signed-in account, from the profile the agent's own sign-in keeps beside its credential (`AgentAdapter.Identity`):
   Claude's `.claude.json` in the account's home (and, for the machine's own sign-in, the one beside its folder in the user's profile, the newer wins), its

@@ -61,12 +61,17 @@ export function useRow(id: string): Row | undefined {
   return useSyncExternalStore((listener) => store.subscribe(id, listener), () => store.row(id));
 }
 
-/// The first of the given rows that is of a kind (the card's name, its plan), redrawn when any of them changes.
-export function useKind(ids: string[], kind: string): Row | undefined {
+/// The first of the given rows that the test accepts (a card's window in a slot of its line), redrawn when any of them changes.
+export function useFind(ids: string[], accepts: (row: Row) => boolean): Row | undefined {
   const store = useStore();
   return useSyncExternalStore(
     (listener) => { const stops = ids.map((id) => store.subscribe(id, listener)); return () => stops.forEach((stop) => stop()); },
-    () => { for (const id of ids) { const row = store.row(id); if (row?.kind === kind) return row; } return undefined; });
+    () => { for (const id of ids) { const row = store.row(id); if (row && accepts(row)) return row; } return undefined; });
+}
+
+/// The first of the given rows that is of a kind (the card's name, its plan), redrawn when any of them changes.
+export function useKind(ids: string[], kind: string): Row | undefined {
+  return useFind(ids, (row) => row.kind === kind);
 }
 
 export type Press = (row: string, verb: string, version: number, payload?: Record<string, string>) => Promise<PressReply>;

@@ -756,7 +756,7 @@ public class AccountRowsTests : IDisposable
         (agents.Reads, agents.Plan) = ([new WindowUse("family:a", 0.1, clock.Now + Min(30)), new WindowUse("family:b", 0.5, clock.Now + Min(30)), new WindowUse("extra", 0.8, clock.Now + Min(30))], null);
         await rows.PressAsync(Press(await RowOf(other), "read-usage"), Guard());
         var second = await Whole(rows, 3);
-        Assert.Equal(["window/extra", "window/family:b"], second.Values.Where(r => r.Class is "glance" or "glance-late" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
+        Assert.Equal(["age", "window/extra", "window/family:b"], second.Values.Where(r => r.Class is "glance" or "glance-late" && r.Id.StartsWith(other.Value + "/", StringComparison.Ordinal)).Select(r => r.Id.Replace(other.Value + "/", "")).Order());
         Assert.Equal(("glance", "glance-late"), (second[other.Value + "/window/extra"].Class, second[other.Value + "/window/family:b"].Class));   // two of no known kind take the two slots, the fuller first
 
         // Two weekly windows and no five-hour one never share a slot.
@@ -822,19 +822,6 @@ public class AccountRowsTests : IDisposable
         Assert.Equal("agents.window.reset-unknown", shown[$"{id.Value}/window/seven_day"].WaitsOn!.Words!.Key);
         Assert.Single(shown.Values, r => r.Kind == "age");
         Assert.Equal(("agents.window.age.now", "glance"), (shown[$"{id.Value}/age"].Title.Words!.Key, shown[$"{id.Value}/age"].Class!));
-    }
-
-    [Fact]
-    public async Task The_account_a_limit_moves_to_carries_the_Next_mark_on_its_own_row_and_no_other_does()
-    {
-        var full = Ready("full");
-        var roomy = Ready("roomy");
-        Use(full, "five_hour", 0.9, Min(60));
-        Use(roomy, "five_hour", 0.1, Min(60));
-        var shown = await Whole(rows, 2);
-        Assert.Equal((1L, null), (shown[roomy.Value].Figures!["next"], shown[full.Value].Figures!.GetValueOrDefault("next", -1) == 1 ? 1L : (long?)null));
-        Assert.DoesNotContain(shown.Keys, k => k.EndsWith("/next", StringComparison.Ordinal));
-        Assert.Equal(AccountWords.Next, "agents.account.next");
     }
 
     [Fact]
@@ -964,7 +951,8 @@ public class AccountRowsTests : IDisposable
         var shown = await Whole(rows, 4);
         Assert.Equal([80L, 10L, 50L], new[] { full, roomy, mid }.Select(x => shown[x.Value].Figures!["used"]));
         Assert.Equal(roomy, accounts.Choose(AgentId.ClaudeCode, null));
-        Assert.Equal([$"{roomy.Value}/next"], shown.Keys.Where(k => k.EndsWith("/next", StringComparison.Ordinal)));   // the one of its kind that is alone has nowhere to move
+        Assert.Equal([roomy.Value], shown.Values.Where(r => r.Kind == AccountRows.RowKind && r.Figures!.ContainsKey("next")).Select(r => r.Id));   // the mark is on the account row, which the line draws as a tag; the one of its kind that is alone has nowhere to move
+        Assert.DoesNotContain(shown.Keys, k => k.EndsWith("/next", StringComparison.Ordinal));
     }
 
     sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents

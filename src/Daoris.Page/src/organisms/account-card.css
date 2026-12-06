@@ -1,8 +1,14 @@
 /* An account is an entry (the closed line is the entry line's); what is its own is the body it opens to: the usage read, the steps of a sign-in and its acts. Opened, its name stands whole on the line, as every entry's does (entry-line.css). */
 .account-detail { display: none; }
-.account-card .disclosure:has(.glance) .account-detail { display: block; }
+.account-card .disclosure:has(.glance:not(.empty)) .account-detail { display: block; }
 .account-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--size-facts), 1fr)); gap: 0 var(--space-5); }
 .account-read .fact:not(:has(.meter)) { grid-column: 1 / -1; }
 .account-read:empty { display: none; }
 .account-card .phase-list { padding: var(--space-2) 0; border-top: 1px solid var(--line-subtle); }
 .account-card .phase-list:not(:has(.phase)) { display: none; }
+/* The line: the name in one cell with its Next tag beside it, the standing on one line, every row the same height. */
+.account-card > .disclosure > summary { min-height: var(--size-account-row); }
+.entry-name > .entry-title { grid-column: 2; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.account-next { flex: none; font-size: var(--text-caption); }
+.account-card .entry-standing { flex-direction: row; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.account-card .entry-standing > *, .account-card .entry-standing .meta-line > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

@@ -10,18 +10,18 @@
 .entry-card > .disclosure[open] > summary .entry-name .heading { white-space: pre-line; overflow-wrap: anywhere; }   /* opened, the words stand whole on the line, said once */
 .entry-sub { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 var(--space-2); min-width: 0; font-size: var(--text-caption); }
 .entry-sub > * + *::before { content: "·"; margin-right: var(--space-2); }
-.entry-glance { display: grid; grid-template-rows: repeat(2, minmax(var(--size-glance-row), auto)); align-content: center; align-items: center; row-gap: var(--space-1); min-width: 0; font-size: var(--text-small); }
-.glance { grid-row: 1; display: grid; grid-template-columns: var(--size-glance-title) var(--size-glance-meter) auto; justify-content: start; align-items: center; gap: var(--space-2); min-width: 0; white-space: nowrap; }
-.glance.late { grid-row: 2; }
-.glance .text:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.entry-glance:has(.glance) .entry-sentence { display: none; }
-.entry-sentence { grid-row: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.entry-glance { display: grid; align-content: center; min-width: 0; font-size: var(--text-small); }
+.entry-glance.slots { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; column-gap: var(--space-4); }   /* the five-hour slot and the weekly slot: two fixed columns, filled or not */
+.glance { display: grid; grid-template-columns: var(--size-glance-title) minmax(var(--size-glance-meter), 1fr) auto; align-items: center; gap: 0 var(--space-2); min-width: 0; white-space: nowrap; }
+.glance .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.glance > .text:last-child:not(:nth-child(3)) { grid-column: 1 / -1; font-size: var(--text-caption); }   /* when it resets, under the bar */
+.glance.empty { display: block; }
+.entry-sentence { min-width: 0; overflow-wrap: anywhere; }
 .entry-standing { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; font-size: var(--text-small); }
 .entry-standing .meta-line { font-size: var(--text-caption); }
 .entry-card .disclosed { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3) var(--space-4); }
 @container entry (max-width: 45rem) {
   .entry-card > .disclosure > summary { grid-template-columns: minmax(0, 1fr) minmax(0, var(--size-account-standing)) var(--size-icon); row-gap: var(--space-1); }
-  .entry-glance { grid-column: 1 / -1; grid-row: 2; grid-template-rows: none; }
-  .entry-glance > .glance { grid-row: auto; }   /* a card stands alone: its windows follow on, with no empty slot to keep aligned */
-  .entry-glance:not(:has(.glance)):has(.entry-sentence:empty) { display: none; }
+  .entry-glance { grid-column: 1 / -1; grid-row: 2; }
+  .entry-glance:not(.slots):has(.entry-sentence:empty) { display: none; }
 }

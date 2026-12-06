@@ -34,10 +34,14 @@ internal static class AccountWords
         ProviderCodexAbout = "agents.provider.codex-acp.about", ProviderOther = "agents.provider.other", ProviderOtherAbout = "agents.provider.other.about",
         ProviderVersion = "agents.provider.version", ProviderMissing = "agents.provider.missing", ProviderInstalling = "agents.provider.installing", ProviderUpdating = "agents.provider.updating",
         AdapterFailed = "agents.provider.failed";
-    public const string ActReadAll = "agents.account.act.read-all", Reading = "agents.account.reading", ReadFailed = "agents.account.read-failed", Next = "agents.account.next",
-        WindowReset = "agents.window.reset", AgeNow = "agents.window.age.now", AgeMinutes = "agents.window.age.minutes", AgeHours = "agents.window.age.hours", AgeDays = "agents.window.age.days";
+    public const string ActReadAll = "agents.account.act.read-all", Reading = "agents.account.reading", ReadFailed = "agents.account.read-failed",
+        WindowFree = "agents.window.free", AgeNow = "agents.window.age.now", AgeMinutes = "agents.window.age.minutes", AgeHours = "agents.window.age.hours", AgeDays = "agents.window.age.days";
     public const string ReadNoProbe = "agents.read.no-probe", ReadDead = "agents.read.dead-login", ReadMachineExpiring = "agents.read.machine-expiring", ReadLimited = "agents.read.limited", ReadExpiring = "agents.read.expiring", ReadBackoff = "agents.read.backoff",
         ReadNotStarted = "agents.read.not-started", ReadExited = "agents.read.exited", ReadExitedBare = "agents.read.exited-bare", ReadEmpty = "agents.read.empty", ReadTimeout = "agents.read.timeout";
+    public const string WindowResets = "agents.window.resets", WindowReset = "agents.window.reset", WindowResetUnknown = "agents.window.reset-unknown",
+        InSoon = "agents.reset.in.soon", InMinutes = "agents.reset.in.minutes", InHours = "agents.reset.in.hours", InHoursMinutes = "agents.reset.in.hours-minutes",
+        InDays = "agents.reset.in.days", InDaysHours = "agents.reset.in.days-hours", AtToday = "agents.reset.today", AtWeekday = "agents.reset.weekday", AtDate = "agents.reset.date",
+        Sun = "agents.weekday.sun", Mon = "agents.weekday.mon", Tue = "agents.weekday.tue", Wed = "agents.weekday.wed", Thu = "agents.weekday.thu", Fri = "agents.weekday.fri", Sat = "agents.weekday.sat";
     public const string RefusedNotInstalled = "agents.account.refused.not-installed", RefusedNotStarted = "agents.account.refused.not-started";
 }
 
@@ -101,6 +105,9 @@ public sealed class AccountRows : IRowSource
 
     /// <summary>Opens an address of the agent's own sign-in in root's browser, where the desktop gives a way to; unset, the card offers none and shows the address in its step.</summary>
     public Action<string>? OpenLink { get; init; }
+
+    /// <summary>The zone reset times are said in: the machine's own.</summary>
+    internal TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
 
     /// <summary>How often a lapsed limit is looked for while someone watches; the clock changes a row with no write.</summary>
     internal TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(30);
@@ -379,9 +386,9 @@ public sealed class AccountRows : IRowSource
         foreach (var (account, who) in shown)
         {
             var steps = PhaseRows(account).ToList();
-            var under = Read(account, who, now, reading.ContainsKey(account.Id.Value), failed.GetValueOrDefault(account.Id.Value), next.Contains(account.Id)).Concat(steps).ToList();
+            var under = Read(account, who, now, reading.ContainsKey(account.Id.Value), failed.GetValueOrDefault(account.Id.Value)).Concat(steps).ToList();
             var kind = KindOf(account);
-            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(kind) != false, agents.Known.FirstOrDefault(k => k.Id == kind)?.Package, OpenLink is not null && asks.ContainsKey(account.Id.Value)) with { Children = [.. under.Select(s => s.Id)] });
+            current.Add(Build(account, signingIn.Contains(account.Id.Value) ? Standing.InFlight : steps.Any(s => s.State == RowState.Failed) ? Standing.Failed : Standing.None, Installed?.Invoke(kind) != false, agents.Known.FirstOrDefault(k => k.Id == kind)?.Package, OpenLink is not null && asks.ContainsKey(account.Id.Value), next.Contains(account.Id)) with { Children = [.. under.Select(s => s.Id)] });
             current.AddRange(under);
         }
         return current;
@@ -398,7 +405,7 @@ public sealed class AccountRows : IRowSource
     // The agent of an account as the fleet knows it (an account is kept under its kind's key, which is not always the agent's id).
     AgentId KindOf(AccountView a) => accounts.Adapters.FirstOrDefault(x => x.AccountKey == a.Agent.Value)?.Id ?? a.Agent;
 
-    static Row Build(AccountView a, Standing standing, bool installed, string? package, bool linked)
+    static Row Build(AccountView a, Standing standing, bool installed, string? package, bool linked, bool next)
     {
         var agent = ("agent", a.Agent.Value);
         var (state, detail, waits) = a.State switch
@@ -438,15 +445,16 @@ public sealed class AccountRows : IRowSource
             waits is null ? null : Text.Of(waits), waiting ? newest?.ObservedAt : null,
             a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account,
             Class: state is RowState.NeedsYou or RowState.Working || standing == Standing.Failed ? "fold-open" : "fold",   // what needs the owner, signs in or failed arrives open; the owner's own press on a line stands until the class changes
-            Figures: new Dictionary<string, long> { ["rank"] = !a.On ? 2 : a.SignedIn ? 0 : 1, ["used"] = (long)Math.Round(a.Used * 100), ["at"] = (a.SignedInAt ?? a.Added).ToUnixTimeMilliseconds() });   // where the window stands the card: signed in, then not, then off; within a rank the least used first (a window past its reset counts as free), then newest first
+            Figures: new Dictionary<string, long> { ["rank"] = !a.On ? 2 : a.SignedIn ? 0 : 1, ["used"] = (long)Math.Round(a.Used * 100), ["at"] = (a.SignedInAt ?? a.Added).ToUnixTimeMilliseconds() }
+                .Concat(next ? [KeyValuePair.Create("next", 1L)] : []).ToDictionary());   // where the window stands the card: signed in, then not, then off; within a rank the least used first (a window past its reset counts as free), then newest first
     }
 
     /// <summary>What was last read of an account, under its card: its name (the owner's label, else the display name or address of who it is signed in as), then who it is signed in as whole, where its agent's profile says (in the detail alone, authored, with no
     /// Subject: the command line's rows print titles and the session rail reads the account's facts by Subject, so the address stays on the card), the plan its
     /// usage probe names, then each window that holds now with its share and reset (a limit the agent said is one too, worded as a limit), rows of the account,
-    /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is a row that reads free, since its reset. Each says how long ago it was read; a read in flight,
-    /// a read that failed and the account a limit moves to are rows of their own.</summary>
-    static IEnumerable<Row> Read(AccountView a, AccountIdentity? who, DateTimeOffset now, bool reading, Words? failed, bool next)
+    /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is a row that reads free, since its reset. Each says when it resets in its WaitsOn (a countdown and the clock in the machine's zone, worded by `ResetWords`), and the account says once how long ago it was read (the `age` row); a read in flight,
+    /// a read that failed is a row of its own; the account a limit moves to carries a `next` figure on its row.</summary>
+    IEnumerable<Row> Read(AccountView a, AccountIdentity? who, DateTimeOffset now, bool reading, Words? failed)
     {
         // The name the card shows: the owner's label, else the display name (else the address) of who the agent's profile says it is signed in as (a private reading: only on the card, whose title is the provider's alone).
         if ((a.Label ?? who?.Label) is { } name)
@@ -458,10 +466,12 @@ public sealed class AccountRows : IRowSource
         if (a.Plan is { } plan)
             yield return new Row($"{a.Id.Value}/plan", "plan", 0, new Text(Say(AccountWords.Plan, ("plan", plan)), null), null, RowState.Idle, null, null, null, [],
                 new Evidence("read", a.Windows.Count == 0 ? a.Added : a.Windows.Max(w => w.ObservedAt), null), [], Shape.Fact, a.Id.Value, Class: "glance");
+        // How long ago the account was read, said once for its windows (they come from one reading) and drawn beside the plan.
+        if (a.ReadAt is { } read)
+            yield return new Row($"{a.Id.Value}/age", "age", 0, new Text(Age(read, now), null), null, RowState.Idle, null, null, null, [], new Evidence("read", read, null), [], Shape.Fact, a.Id.Value, Class: "glance");
         // What the account's reading is doing now: being made, failed (the last one stands, marked stale, with the reason) or the one a limit moves to.
         if (reading) yield return Status(a, "reading", AccountWords.Reading, null, RowState.Working, now);
         else if (failed is not null) yield return Status(a, "read-failed", AccountWords.ReadFailed, failed, RowState.Idle, now);
-        if (next) yield return Status(a, "next", AccountWords.Next, null, RowState.Idle, now);
         // A window past its reset is free since then, whatever was read; its row says when it reset and that nothing has been read since.
         var windows = a.Windows.Select(w => (Fact: w, Lapsed: false)).Concat((a.Lapsed ?? []).Select(w => (Fact: w with { UsedShare = 0 }, Lapsed: true))).ToList();
         var glance = AccountJudge.Glanced(windows.Select(w => w.Fact));
@@ -474,11 +484,9 @@ public sealed class AccountRows : IRowSource
                 _ when w.Window.StartsWith(AccountJudge.FamilyPrefix, StringComparison.Ordinal) => Say(AccountWords.WindowFamily, ("family", w.Window[AccountJudge.FamilyPrefix.Length..])),
                 _ => Say(AccountWords.WindowOther, ("name", w.Window)),
             };
-            var age = new Dictionary<string, Words> { ["age"] = Age(w.ObservedAt, now) };
-            var said = lapsed ? new Words(AccountWords.WindowReset, null, age, new Dictionary<string, DateTimeOffset> { ["at"] = w.ResetsAt!.Value })
-                : new Words(AccountWords.WindowUsed, new Dictionary<string, string> { ["share"] = share.ToString(CultureInfo.InvariantCulture) }, age);
+            var said = lapsed ? Say(AccountWords.WindowFree) : Say(AccountWords.WindowUsed, ("share", share.ToString(CultureInfo.InvariantCulture)));
             yield return new Row($"{a.Id.Value}/window/{w.Window}", "window", 0, new Text(title, null), new Text(said, null),
-                share >= 100 ? RowState.Waiting : RowState.Idle, null, null, lapsed ? null : w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
+                share >= 100 ? RowState.Waiting : RowState.Idle, new Text(ResetWords.Of(w.ResetsAt, now, Zone), null), null, lapsed ? null : w.ResetsAt, [], new Evidence(w.Source == "readout" ? "read" : "said", w.ObservedAt, null), [], Shape.Fact, a.Id.Value,
                 Class: AccountJudge.GlanceClass(glance, w.Window), Figures: new Dictionary<string, long> { ["share"] = share });
         }
     }

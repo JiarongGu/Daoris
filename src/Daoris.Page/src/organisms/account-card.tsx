@@ -1,10 +1,11 @@
 import { useContext, useState } from "react";
 import type { Act, Row } from "../gen/contract.ts";
-import { AccountFilter, accountKept } from "../core/accounts.ts";
+import { AccountFilter, accountKept, isNext } from "../core/accounts.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useKind, useRow, type Press } from "../core/views.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
+import { Chip } from "../atoms/chip.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Disclosure } from "../atoms/disclosure.tsx";
 import { Heading } from "../atoms/text.tsx";
@@ -20,10 +21,10 @@ import { FactRow } from "./fact-row.tsx";
 import "./account-card.css";
 
 /// What the account's usage read last said, under its name: who it is signed in as (where the owner's own name stands over it), the plan, then each window with its share
-/// and reset (a fact the unit names among its children). The name row is the heading's, not a line here.
+/// and reset (a fact the unit names among its children); how long ago it was read stands on the line and is not drawn again. The name row is the heading's, not a line here.
 function Read({ id, press }: { id: string; press: Press }) {
   const row = useRow(id);
-  return row?.shape === "Fact" && row.kind !== "name" ? <FactRow row={row} press={press} /> : null;
+  return row?.shape === "Fact" && row.kind !== "name" && row.kind !== "age" ? <FactRow row={row} press={press} /> : null;
 }
 
 /// The name the card shows: the unit's name row (the owner's label, else who the account is signed in as), else the title, which is the provider's own words.
@@ -78,7 +79,7 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
   if (!accountKept({ name, provider: show(row.title), plan: plan ? show(plan.title) : "" }, query)) return null;
   return (
     <Card as="section" className="entry-card account-card" label={name} state={row.state} data={row.id}>
-      <Disclosure open={row.class === "fold-open"} summary={<EntryLine row={row} name={<Heading level={3} title={name}>{name}</Heading>} sub={show(row.title)} sentence={row.detail ? show(row.detail) : ""} />}>
+      <Disclosure open={row.class === "fold-open"} summary={<EntryLine row={row} name={<Box className="entry-title"><Heading level={3} title={name}>{name}</Heading>{isNext(row) ? <Box className="account-next" title={ui("account.next-tip")}><Chip>{ui("account.next")}</Chip></Box> : null}</Box>} sub={show(row.title)} slots />}>
       <Box className="account-detail"><MetaLine items={[row.detail ? show(row.detail) : null, row.waitsOn ? show(row.waitsOn) : null]} /></Box>
       <Box className="account-read">{row.children.map((id) => <Read key={id} id={id} press={press} />)}</Box>
       <PhaseList ids={row.children} label={ui("account.signing-in", { name })} />
