@@ -1,7 +1,10 @@
+using Daoris.Access;
 using Daoris.Agents;
 using Daoris.Kernel;
+using Daoris.Work;
 using Daoris.Kernel.Rows;
 using Xunit;
+using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Lines.Tests;
 
@@ -168,5 +171,64 @@ public class StandingTests
         var story = StoryRows.Of("q", "T", facts, StoryRowsTests.Who).Where(r => r.Shape == Shape.SaidAgent).ToList();
         Assert.Equal(StoryRows.SpokeShown, story.Count);
         Assert.Equal("m5", story[0].Title.Authored);
+    }
+
+    [Fact]
+    public async Task A_standing_lines_permission_asks_are_judged_at_the_machine_for_its_role_a_rule_for_it_answers_one_for_another_role_does_not_and_root_is_asked_at_the_machine()
+    {
+        using var world = new World();
+        var line = await world.Stand("stub:say hi");
+        await world.Until(line, f => Parked(f), "the first turn settled");
+        var ask = world.Spy.Started.Last().AskPermission;
+        Task<PermissionVerdict> Ask(string command) => ask(new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""), Bound);
+        await world.Work.Access.SetAsync(new Rule("assistant", Call.Run, "npm test *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, Bound);
+        await world.Work.Access.SetAsync(new Rule("builder", Call.Run, "git *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, Bound);
+
+        Assert.Equal(VerdictKind.AllowOnce, (await Ask("npm test x").WaitAsync(World.Patience)).Kind);   // its role's rule at the machine answers: nobody is asked
+        var asking = Ask("git status");   // the builder's rule is not its role's
+        var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
+        Assert.Equal("always-machine", card.Form!.Send.Verb);   // put at the machine, not at a repository of no name
+        await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, Bound);
+        Assert.Equal(VerdictKind.Deny, (await asking.WaitAsync(World.Patience)).Kind);
+    }
+
+    [Fact]
+    public void A_message_cut_before_its_turn_reported_a_tier_names_none_not_an_earlier_turns()
+    {
+        var t = DateTimeOffset.UnixEpoch;
+        LineFact[] facts = [new Started("", "", "", "", "stub", "", Standing: true), new PartOpened(1, "stub", "a", "acc", "c", "start"), new Spoke(1, "whole"), new PartTier(1, "stub-large"),
+            new TurnEnded(1, "whole"), new Spoke(1, "cut mid-message"), new PartEnded(1, "Cancelled")];
+
+        var rows = StoryRows.Of("q", "T", [.. facts.Select(f => (t, f))], StoryRowsTests.Who).Where(r => r.Shape == Shape.SaidAgent).ToList();
+
+        Assert.Equal(["stub-large", null], rows.Select(r => r.Evidence.Tier));
+    }
+
+    [Fact]
+    public async Task Only_a_standing_log_is_stood_and_two_stands_of_one_id_start_one_line()
+    {
+        using var world = new World();
+        new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), "s-builder", world.Clock).Append(new Started("r", "b", "c", "p", "stub", "main"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Stand("stub:say hi", "s-builder"));   // a builder's log is not resumed as a conversation with no delivery
+
+        await Task.WhenAll(world.Stand("stub:say hi"), world.Stand("stub:say hi"));
+        await world.Until(new SessionId("assistant"), f => Parked(f), "the turn");
+        Assert.Single(world.Facts(new SessionId("assistant")).OfType<Started>());
+        Assert.Single(world.Facts(new SessionId("assistant")).OfType<PartOpened>());
+    }
+
+    [Fact]
+    public async Task A_message_over_the_bound_is_cut_in_its_fact_and_row_and_the_whole_is_in_a_file_the_fact_names_relative_to_the_lines_folder()
+    {
+        using var world = new World();
+        var line = await world.Stand("stub:say " + new string('x', 4_500));
+        await world.Until(line, f => f.OfType<Spoke>().Any(), "the message");
+
+        var spoke = world.Facts(line).OfType<Spoke>().Single();
+        Assert.Equal(4_000, spoke.Text.Length);
+        Assert.False(Path.IsPathRooted(spoke.Rest!));   // no machine path in a fact
+        Assert.Equal(4_500, File.ReadAllText(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", spoke.Rest!)).Length);
+        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Authored?.StartsWith("xxx") == true);
+        Assert.EndsWith("…", row.Title.Authored);
     }
 }
