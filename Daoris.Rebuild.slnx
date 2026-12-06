@@ -17,6 +17,8 @@
     <Project Path="src/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
     <Project Path="src/Daoris.Lines/Daoris.Lines.csproj" />
     <Project Path="src/Daoris.Lines.Tests/Daoris.Lines.Tests.csproj" />
+    <Project Path="src/Daoris.Map/Daoris.Map.csproj" />
+    <Project Path="src/Daoris.Map.Tests/Daoris.Map.Tests.csproj" />
     <Project Path="src/Daoris.Views/Daoris.Views.csproj" />
     <Project Path="src/Daoris.Views.Tests/Daoris.Views.Tests.csproj" />
     <Project Path="src/Daoris.Host/Daoris.Host.csproj" />

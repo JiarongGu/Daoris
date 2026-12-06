@@ -693,6 +693,33 @@ public class ViewsTests
     }
 
     [Fact]
+    public async Task The_assistant_reads_what_a_repository_uses_and_who_uses_it_with_evidence_and_coverage_after_the_map_is_refreshed_and_a_name_that_is_no_repository_is_not_read()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var (lib, app) = (home.NewRepo("lib"), home.NewRepo("app"));
+        File.WriteAllText(Path.Combine(lib.Folder, "package.json"), "{\n  \"name\": \"shared-lib\"\n}\n");
+        File.WriteAllText(Path.Combine(app.Folder, "package.json"), "{\n  \"name\": \"app\",\n  \"dependencies\": { \"shared-lib\": \"1\", \"left-pad\": \"1\" }\n}\n");
+        foreach (var repo in new[] { lib, app }) { repo.Git("add", "-A"); repo.Git("commit", "-q", "-m", "manifest"); }
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "lib", lib.Folder], ["repo", "add", "app", app.Folder], ["map", "refresh"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        await Her(page);
+
+        var told = await AssistantCall(page, "read_dependencies", new { repository = "app" });
+
+        Assert.All(new[] { "app uses lib: package npm/shared-lib (resolved)", "consumed at package.json:3", "provided at package.json:2", "unmatched: package npm/left-pad (package.json:3)", "npm 1; not understood: .txt 1" }, said => Assert.Contains(said, told));
+        Assert.Contains("lib is used by app: package npm/shared-lib (resolved)", await AssistantCall(page, "read_dependencies", new { repository = "lib" }));
+        Assert.Contains("not read: no repository named nowhere", await AssistantCall(page, "read_dependencies", new { repository = "nowhere" }));
+
+        var trunk = home.NewRepo("trunk");   // no `main`: the map says it could not read it, and goes on
+        trunk.Git("branch", "-m", "main", "trunk");
+        await page.Runtime.PressAsync(["repo", "add", "trunk", trunk.Folder], page.Runtime.Seat.Root, Bounded.Token);
+        var refreshed = await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.Seat.Root, Bounded.Token);
+        Assert.Contains("not read: trunk: ", refreshed);
+        Assert.DoesNotContain(home.Folder, refreshed);
+        Assert.Contains("app uses lib", await AssistantCall(page, "read_dependencies", new { repository = "app" }));
+    }
+
+    [Fact]
     public async Task A_host_started_while_the_accounts_file_is_held_comes_up_says_the_accounts_part_failed_and_shows_its_rows_once_the_hold_is_let_go()
     {
         using var home = new Home();

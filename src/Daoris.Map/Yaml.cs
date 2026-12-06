@@ -1,0 +1,112 @@
+namespace Daoris.Map;
+
+/// <summary>The smallest YAML the two files that need it hold (a compose file's services, a spec's title): block mappings by indent, plain or quoted scalars, `#` comments, list items and
+/// literal blocks skipped. What it cannot read it refuses (a tab, an anchor, an alias, a merge key, a service written in flow style), so a file is never read as having nothing.</summary>
+internal static class Yaml
+{
+    sealed record Entry(int Indent, string Key, string Value, int Line);
+
+    static IReadOnlyList<Entry> Entries(string text)
+    {
+        var entries = new List<Entry>();
+        var skipBelow = -1;   // inside a literal block (`|` or `>`): deeper lines are text
+        var lines = text.Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].TrimEnd('\r');
+            var body = line.TrimStart(' ');
+            if (body.Length == 0 || body[0] == '#' || body is "---" or "...") continue;
+            var indent = line.Length - body.Length;
+            if (indent <= skipBelow) skipBelow = -1;
+            if (skipBelow >= 0) continue;
+            if (body[0] == '\t' || line[..indent].Contains('\t')) throw new Unreadable($"line {i + 1} is indented with a tab");
+            if (body[0] is '-' && (body.Length == 1 || body[1] == ' ')) continue;   // a list item: nothing needed lives in one
+            if (body[0] is '&' or '*') throw new Unreadable($"line {i + 1} uses an anchor or an alias");
+            var colon = KeyEnd(body);
+            if (colon < 0) continue;
+            var (key, value) = (Unquote(body[..colon]), body[(colon + 1)..].Trim());
+            if (key == "<<" || value.StartsWith('&') || value.StartsWith('*')) throw new Unreadable($"line {i + 1} uses an anchor, an alias or a merge key");
+            if (value.Length > 0 && value[0] is '|' or '>') skipBelow = indent;
+            entries.Add(new Entry(indent, key, Unquote(value), i + 1));
+        }
+        return entries;
+    }
+
+    /// <summary>Where a key's colon is: the first one followed by a space or the end, outside quotes.</summary>
+    static int KeyEnd(string body)
+    {
+        var quote = '\0';
+        for (var i = 0; i < body.Length; i++)
+        {
+            if (quote != '\0') { if (body[i] == quote) quote = '\0'; }
+            else if (body[i] is '"' or '\'') quote = body[i];
+            else if (body[i] == ':' && (i == body.Length - 1 || body[i + 1] == ' ')) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>A scalar without its quotes, or without a trailing comment where it is plain.</summary>
+    static string Unquote(string value)
+    {
+        value = value.Trim();
+        if (value.Length > 0 && value[0] is '"' or '\'')
+        {
+            var end = value.IndexOf(value[0], 1);
+            return end > 0 ? value[1..end] : value[1..];
+        }
+        var comment = value.IndexOf(" #", StringComparison.Ordinal);
+        return (comment >= 0 ? value[..comment] : value).Trim();
+    }
+
+    /// <summary>The entries one level below the entry at `at`: those at the first deeper indent, up to the next entry that is not deeper.</summary>
+    static IReadOnlyList<(Entry Entry, IReadOnlyList<Entry> Below)> Children(IReadOnlyList<Entry> all, int at)
+    {
+        var below = all.Skip(at + 1).TakeWhile(e => e.Indent > all[at].Indent).ToList();
+        if (below.Count == 0) return [];
+        var indent = below[0].Indent;
+        var children = new List<(Entry, IReadOnlyList<Entry>)>();
+        for (var i = 0; i < below.Count; i++)
+            if (below[i].Indent == indent) children.Add((below[i], below.Skip(i + 1).TakeWhile(e => e.Indent > indent).ToList()));
+        return children;
+    }
+
+    public static IReadOnlyList<Found> Spec(string text)
+    {
+        var all = Entries(text);
+        var info = all.ToList().FindIndex(e => e is { Indent: 0, Key: "info" });
+        var title = info < 0 ? null : Children(all, info).Select(c => c.Entry).FirstOrDefault(e => e.Key == "title");
+        return title is null || title.Value.Length == 0 ? throw new Unreadable("it has no info.title") : [new Found(Side.Provides, new Surface("api", title.Value), title.Line)];
+    }
+
+    /// <summary>A service that builds provides the image it names (else its own name); one that only runs an image consumes it, its tag and digest cut. A name is joined to another by the same text only.</summary>
+    public static IReadOnlyList<Found> Compose(string text, List<string> notes)
+    {
+        var all = Entries(text);
+        var services = all.ToList().FindIndex(e => e is { Indent: 0, Key: "services" });
+        if (services < 0) return [];
+        if (all[services].Value.Length > 0) throw new Unreadable($"line {all[services].Line}: services are written in flow style");
+        var found = new List<Found>();
+        foreach (var (service, below) in Children(all, services))
+        {
+            if (service.Value.Length > 0) throw new Unreadable($"line {service.Line}: the service {service.Key} is written in flow style");
+            var props = Children([service, .. below], 0).Select(c => c.Entry).ToList();
+            var image = props.FirstOrDefault(p => p.Key == "image" && p.Value.Length > 0);
+            if (image is not null && image.Value.Contains('$'))
+            {
+                notes.Add($"line {image.Line}: the image of {service.Key} is written with a variable, so its name is not known");   // said, never read as a key
+                image = null;
+            }
+            var builds = props.Any(p => p.Key == "build");
+            if (builds) found.Add(new Found(Side.Provides, new Surface("infra", "image/" + (image is null ? service.Key : ImageName(image.Value))), (image ?? service).Line));
+            else if (image is not null) found.Add(new Found(Side.Consumes, new Surface("infra", "image/" + ImageName(image.Value)), image.Line));
+        }
+        return found;
+    }
+
+    static string ImageName(string image)
+    {
+        var name = image.Split('@')[0];
+        var colon = name.IndexOf(':', name.LastIndexOf('/') + 1);
+        return colon < 0 ? name : name[..colon];
+    }
+}

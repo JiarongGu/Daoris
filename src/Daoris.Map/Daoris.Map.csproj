@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Rebuild.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Map.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
+  </ItemGroup>
+</Project>

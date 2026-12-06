@@ -4,6 +4,7 @@ using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Lines;
+using Daoris.Map;
 using Daoris.Work;
 
 namespace Daoris.Host;
@@ -183,9 +184,10 @@ static class AssistantTools
                 $"checks: {(declared.Checks.Count == 0 ? "none" : string.Join("; ", declared.Checks.Select(c => c.Run is { } run ? $"{c.Name} ({run})" : $"{c.Name} (read by the role {c.Role})")))}",
                 "Who holds each role here, as this machine's casting says:", .. CastRoles.All.Select(role => Held(role, new RepoId(name)))]);
         }
+        static async Task<string> AnswerAsync(Func<Task<string>> read) { try { return await read(); } catch (ArgumentException e) { return "not read: " + e.Message; } }
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
-        string Scrubbed(string text) => home.Repositories().Values.Append(home.Sub("copies")).Aggregate(text, (said, root) => Daoris.Copies.CopyPaths.Scrubbed(said, root));   // a repository, the copies and the user's home read as relative or `~`
+        string Scrubbed(string text) => units.Scrubbed(text);   // a repository, the copies and the user's home read as relative or `~`
         // How a session of hers ended, as Lines reads it from Work's exit (its words scrubbed of machine paths): what the word told her line, her next turn and read_sessions are made of; null while it runs.
         Ending? EndingOf((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p) => units.Lines.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
             end.Kind, end.Line, end.Tip, end.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : end.Cause, end.Closing is { } closing ? Scrubbed(closing) : null);
@@ -195,6 +197,8 @@ static class AssistantTools
         [
             new("read_setup", $"Read how a repository is set up now, by its name: what its daoris.json declares (line, push, checks) and who holds each role there ({roles}) with its account, model and mode. Changes nothing.",
                 ["repository"], (f, _) => Answer(() => SetUp(f["repository"]))),
+            new("read_dependencies", "Read what a registered repository uses and what uses it, by its name: each dependency with its rung (pinned, declared, resolved, inferred), the evidence of both halves (file, line, commit), whether it is stale, what the repository consumes that nothing provides, and what was read of it (the readers that ran, the files they could not read and the file types none understands). A repository not yet read says so. Changes nothing.",
+                ["repository"], (f, ct) => AnswerAsync(() => units.Map.ReportAsync(new RepoId(Registered(f)), ct))),
             new("read_sessions", "Read the sessions you opened: each with its repository and title, running or ended, and the reply of its request once it ended (what landed, or why it was given up). Changes nothing.", [], (_, _) => Answer(() =>
             {
                 var running = units.Work.Open().Select(o => o.Session).ToHashSet();
