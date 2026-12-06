@@ -9,8 +9,8 @@ ours. The old product's rule is kept (an edge stands on evidence, never on a poi
 
 ## The model
 
-- **Surface**: a kind and a key. The kinds are an open list the workspace extends (`MapOptions.Kinds`); the starter set is
-  `package`, `api`, `schema`, `config`, `infra`. A game adds `asset`, `save`. A key is plain text (`npm/shop-client`,
+- **Surface**: a kind and a key. The workspace starts with `package`, `api`, `schema`, `config`, `infra` and adds the kinds
+  its registered repositories declare. A game can add `asset` and `save`. A key is plain text (`npm/shop-client`,
   `nuget/Shop.Client`, `image/shop-api`); a package's key begins with its ecosystem so two ecosystems never collide; keys compare ignoring case.
 - **Half**: a repository provides a surface or consumes one. A reader reports only halves. Each carries its **evidence**:
   the repository, the file's path, the line, the commit read, the file's blob id, and the source (`declared`, or the
@@ -21,7 +21,7 @@ ours. The old product's rule is kept (an edge stands on evidence, never on a poi
   comes from a repository's own declaration), `resolved` (both halves read from files, the same key), `inferred` (a looser rule a later reader may add; no starter reader makes one, since similar names never make an edge). Suggested and observed rungs come with the agents'
   findings and the landing history.
 - **Unmatched consume**: a consume no provider answers is kept and shown, since it is an outside dependency or a missed edge. A consume that several other repositories provide is shown as ambiguous, with its candidates, and joined to none.
-- **Coverage**, per repository: the commit read and when, which readers ran and how many files each read, the files a
+- **Coverage**, per repository: the commit read and when, which readers ran and how many files each read successfully (including zero), the files a
   reader claimed and could not read, the file types no reader understands (a count
   each), the files skipped under excluded paths, what a reader saw and could not turn into a key (a note), and whether the last refresh could not read the repository, and why. "Not analysed" never looks
   like "none".
@@ -44,13 +44,15 @@ uses more is reported unreadable in coverage, never half-read as "none".
 A repository declares what no reader can see in its own `daoris.json`, so it travels and versions with the code (D349):
 
 ```json
+"map": { "kinds": ["asset", "save"] },
 "provides": [{ "kind": "asset", "key": "terrain-bundle" }],
 "consumes": [{ "kind": "schema", "key": "save-format" }]
 ```
 
-Delivery's declaration and the doctrine's both ignore keys they do not know, so neither changed; the Map reads and refuses
-its own keys (an entry with no key, or of a kind the workspace has not listed, makes the file unreadable in coverage, with the
-reason). `map.exclude` (a list of folder paths) adds to the paths no reader looks into: by default `node_modules`, `vendor`, `bin`,
+The Map takes the union of `map.kinds` from the committed declarations before it reads `provides` and `consumes`. A kind
+one repository adds is available to every registered repository. The Map reports the reason in coverage when a surface
+has no key or names a kind outside that union and the starter set. Delivery and the doctrine ignore these keys.
+`map.exclude` adds folder paths to the default exclusions `node_modules`, `vendor`, `bin`,
 `obj`, `_fixtures`, `test/fixtures` and `examples`, each at any depth; the files under them are counted in coverage, not read.
 
 ## Freshness
@@ -61,7 +63,8 @@ repository's line at its declared name (`main` where none is declared).
 
 - A **refresh** opens the repository, reads the line's tip, lists its files with blob ids and reads only the files a reader claims whose blob
   differs from the one kept, whose reader's version changed, or that could not be read before (all of them where the workspace's kinds
-  changed); a file gone is dropped and a new one is read. It lists a whole tree, so it is not free, and it runs on few triggers.
+  changed). It drops deleted files and reads new ones. A refresh of one repository also revisits the others if its declaration changes the
+  workspace's kinds. It lists a whole tree where needed, so it runs on few triggers.
 - A **check** (`CheckAsync`, and the first step of a refresh) notices that the line moved: the files whose blob differs from the one read, or
   that are gone, are marked stale in the snapshot, which says a refresh is due. A **query asks git for nothing**: it works out the
   edges from the kept halves, marks the stale ones and says the line moved. Edges are never stored.
@@ -70,8 +73,9 @@ repository's line at its declared name (`main` where none is declared).
   triggers is one pass or two. No daemon, no watcher.
 - A repository that cannot be read (its folder gone, no main line, git refusing) is recorded in its coverage with the reason, scrubbed of machine
   paths, and every other repository is read all the same; `map refresh` lists it as not read. A background failure is shown, never dropped.
-- The kept state is one snapshot per repository in the home's `map` folder and in memory: the halves each file gave, the readers' versions and
-  the kinds it was read under. Deleting it loses nothing: the next refresh reads it again.
+- The kept state is one snapshot per repository in the home's `map` folder and in memory. It holds the halves each file gave,
+  the readers' versions, the repository's map options, and the kinds used to read it. Refresh rebuilds snapshots that lack the map
+  options. Older builds over a rebuilt snapshot are unsupported.
 
 ## The owner's corrections
 
@@ -91,6 +95,5 @@ window's rows (slice 1b) come from the same queries.
 
 In: the unit, the model, the four readers and the declared one, freshness by blob, the corrections, the queries, the tool,
 the Copies port, the Host's wiring, two worked fixtures (a web stack of three repositories, a game of two).
-The workspace's own kinds are an option of the unit (`MapOptions.Kinds`); the Host passes the starter set until the settings row of slice 1b lets the owner add kinds.
 Later, in order: the window's rows (1b); cross-repository ordering (slice 2); file-grain import reads and the context pack
 (3); impact at review (4); command probes and observed edges.
