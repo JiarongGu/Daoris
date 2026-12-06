@@ -825,6 +825,16 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_limited_account_says_in_its_own_words_until_when_it_waits_the_clock_and_the_countdown()
+    {
+        var id = Ready("a");
+        accounts.Record(id, new Limited(clock.Now, null, clock.Now + Min(90), "x"));
+        var waits = (await Whole(rows, 1))[id.Value].WaitsOn!.Words!;
+        Assert.Equal(("agents.account.waits.limit-until", "agents.reset.in.hours-minutes"), (waits.Key, waits.Parts!["in"].Key));
+        Assert.Contains("at", waits.Parts.Keys);
+    }
+
+    [Fact]
     public async Task Opening_the_page_reads_the_signed_in_accounts_whose_reading_is_stale_and_skips_the_fresh_ones_and_those_off_or_signed_out()
     {
         var stale = Ready("stale");
