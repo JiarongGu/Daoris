@@ -2,7 +2,7 @@
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the session's own copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
-hand it to another agent, and pick it up after a restart. Ceiling: see `tools/units.json` (3,330 / 4,076 lines at the last measure), the tests raised by the measured 68 over the 2,100 the M1 pass set,
+hand it to another agent, and pick it up after a restart. Ceiling: see `tools/units.json` (3,341 / 4,089 lines at the last measure), the tests raised by the measured 68 over the 2,100 the M1 pass set,
 for the one ruler's recogniser (D391): each way past it a review found is a case that must reach root; and by the measured 39
 of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
 the review's (a part that reports a read-only mode may not write). Tests at most 1.23
