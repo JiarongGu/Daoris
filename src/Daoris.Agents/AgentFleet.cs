@@ -256,7 +256,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
-        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));
+        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter), Log: o.Log);
 
     // A kind that ships as a package runs the install the record names, and without one there is nothing to start.
     string? ProgramOf(AgentAdapter adapter) => o.Toolchain?.Program(adapter.Id) ?? (adapter.Package is null ? null

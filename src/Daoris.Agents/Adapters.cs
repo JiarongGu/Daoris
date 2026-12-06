@@ -232,7 +232,13 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     ], UsageSource.AppServer, UsageReads.Codex) { Who = UsageReads.CodexWho };
     public override IReadOnlyList<string> Arguments => [];
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
-    public override void Prepared(LaunchInput input) => CodexTrust.Mark(input.Home, input.WorkingDirectory);   // the account's home trusts the folder, or Codex runs read-only there
+    // The account's home trusts the folder, or Codex runs read-only there; the machine account's own home is the owner's file and is never written. What was not written is said, and the start goes on.
+    public override void Prepared(LaunchInput input)
+    {
+        var why = string.Equals(Path.GetFullPath(input.Home).TrimEnd('\\', '/'), Path.GetFullPath(MachineHome!), StringComparison.OrdinalIgnoreCase)
+            ? "it is the machine account's own home" : CodexTrust.Mark(input.Home, input.WorkingDirectory);
+        if (why is not null) input.Log?.Invoke($"the account's config was not marked trusted for a start: {why}");
+    }
 
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
     {

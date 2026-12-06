@@ -63,11 +63,11 @@ public class CodexTrustTests : IDisposable
     }
 
     [Fact]
-    public void An_untrusted_table_for_the_folder_is_made_trusted_in_place()
+    public void An_unreadable_trust_level_in_the_folder_s_table_is_made_trusted_in_place()
     {
         Directory.CreateDirectory(Home);
         var folder = dir.Sub("work");
-        File.WriteAllText(Config, Header(folder) + "\ntrust_level = \"untrusted\"\nother = 1\n");
+        File.WriteAllText(Config, Header(folder) + "\ntrust_level = \"bogus\"\nother = 1\n");
         Start(folder);
         Assert.Equal(Header(folder) + "\ntrust_level = \"trusted\"\nother = 1\n", File.ReadAllText(Config).Replace("\r\n", "\n"));
     }
@@ -77,7 +77,7 @@ public class CodexTrustTests : IDisposable
     {
         Directory.CreateDirectory(Home);
         var folder = dir.Sub("work");
-        File.WriteAllText(Config, Header(folder) + "\ntrust_level = \"untrusted\"\n\n[other]\na = 1\n\n" + Header(folder) + "\ntrust_level = \"trusted\"\n");
+        File.WriteAllText(Config, Header(folder) + "\nkeep = 2\n\n[other]\na = 1\n\n" + Header(folder) + "\ntrust_level = \"trusted\"\n");
         Start(folder);
         var text = File.ReadAllText(Config);
         Assert.Equal(1, Count(text, Header(folder)));
