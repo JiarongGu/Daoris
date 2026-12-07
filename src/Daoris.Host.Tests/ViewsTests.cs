@@ -255,9 +255,8 @@ public partial class ViewsTests
         var studio = await page.OpenShowingAsync("settings/accounts", "provider/claude-code");
         var list = Row(studio, "composer/account")!;
         Assert.Equal("Providers", (string?)list["shape"]);
-        Assert.Equal(["provider/claude-code", "provider/codex-acp"], list["children"]!.AsArray().Select(c => (string?)c).Order());   // its key is not something the window takes
+        Assert.Equal(["provider/claude-code", "provider/codex-acp"], list["children"]!.AsArray().Select(c => (string?)c).Order());  
         Assert.Equal(["sign-in", "use-machine", "update"], Row(studio, "provider/claude-code")!["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
-        Assert.Null(Row(studio, "provider/openai-compatible"));
 
         var own = await page.PressAsync("provider/claude-code", "sign-in", new { });
         var machine = await page.PressAsync("provider/claude-code", "use-machine", new { });
@@ -270,8 +269,6 @@ public partial class ViewsTests
         var folders = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(home.Folder, "accounts.json", SearchOption.AllDirectories).Single()))!["accounts"]!.AsArray().Select(a => (string)a!["folder"]!).ToList();
         Assert.Equal(1, folders.Count(f => f.StartsWith(home.Folder, StringComparison.Ordinal)));
         Assert.Contains(Path.Combine(Page.Profile(home), ".claude"), folders);   // the scratch profile's, not the user's own
-        var refused = await page.PressAsync("provider/openai-compatible", "sign-in", new { });
-        Assert.Equal("views.refused.place", (string?)refused["refusal"]!["key"]);   // no such row is on the place
     }
 
     // What leaves the window carries a provider and a number and never who the account is signed in as nor the label the owner gave it: the console's rows, the assistant's

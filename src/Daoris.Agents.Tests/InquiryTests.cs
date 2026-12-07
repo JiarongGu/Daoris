@@ -58,9 +58,9 @@ public class InquiryTests : IDisposable
     [Fact]
     public async Task An_agent_with_no_read_only_mode_is_refused_naming_it()
     {
-        var answer = await Inquiries.AskAsync(h.Fleet, Ask("x") with { Agent = AgentId.OpenAiCompatible }, CancellationToken.None);
+        var answer = await Inquiries.AskAsync(h.Fleet, Ask("x") with { Agent = TestAgents.StubNoModes }, CancellationToken.None);
         Assert.Equal(Outcome.Refused, answer.Outcome);
-        Assert.Contains("openai-compatible", answer.Raw);
+        Assert.Contains("stub-no-modes", answer.Raw);
     }
 
     [Fact]

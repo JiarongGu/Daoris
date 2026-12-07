@@ -1003,7 +1003,6 @@ public class AccountRowsTests : IDisposable
         await rows.Look(false);
         await rows.Look(true);
         Assert.Equal(1, agents.ReadCount);
-        Assert.DoesNotContain(agents.Asked, id => accounts.List().Single(a => a.Id.Value == id).Agent.Value == "openai-compatible");
     }
 
     [Fact]

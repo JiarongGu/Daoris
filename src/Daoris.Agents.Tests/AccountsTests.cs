@@ -220,7 +220,7 @@ public class AccountsTests : IDisposable
     public void An_unknown_agent_or_account_is_refused_naming_what_exists()
     {
         var error = Assert.Throws<ArgumentException>(() => accounts.Add(new AgentId("nope"), dir.Sub("a")));
-        Assert.Contains("openai-compatible", error.Message);
+        Assert.Contains("claude-code", error.Message);
         Assert.Throws<ArgumentException>(() => accounts.Choose(new AgentId("nope"), null));
         Assert.Throws<KeyNotFoundException>(() => accounts.Switch(new AccountId("acct-none"), true));
     }

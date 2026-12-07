@@ -28,16 +28,15 @@ sealed class Harness : IDisposable
 
     public static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
 
-    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null, Func<string, IReadOnlyList<AgentAdapter>>? adapters = null)
+    public Harness(TimeSpan? readTimeout = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null, Func<string, IReadOnlyList<AgentAdapter>>? adapters = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, adapters?.Invoke(Dir.Path) ?? TestAgents.All);
         Scheduler = new Scheduler(machine ?? new TestMachine(), Clock, new FileStore(Dir.Sub("costs")));
         var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
-            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-second", "stub-replay", "stub-codex", AgentId.CodexAcp.Value),
+            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-second", "stub-replay", "stub-codex", "stub-no-modes", AgentId.CodexAcp.Value),
             Zone = TimeZoneInfo.Utc,
-            EndpointOf = endpointOf ?? (_ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1")),
             ReadTimeout = readTimeout ?? Guard,
             OpenTimeout = Guard,
             StatusWait = TimeSpan.FromSeconds(1),

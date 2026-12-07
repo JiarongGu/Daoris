@@ -13,7 +13,10 @@ static class TestAgents
     /// <summary>The stub whose usage read is Codex's: the app-server's account and rate-limit reads, by the shipped Codex's own lines and readers.</summary>
     public static readonly AgentId StubCodex = new("stub-codex");
 
-    public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub), new StubAdapter(StubSecond), new StubAdapter(StubReplay, models: false), new StubAdapter(StubCodex, codexRead: true)];
+    /// <summary>The stub that has none of the agent's own modes, so a start in a mode is refused naming it.</summary>
+    public static readonly AgentId StubNoModes = new("stub-no-modes");
+
+    public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub), new StubAdapter(StubSecond), new StubAdapter(StubReplay, models: false), new StubAdapter(StubCodex, codexRead: true), new StubAdapter(StubNoModes, modes: false)];
 
     /// <summary>A toolchain whose record names the program as each of the kinds: how the tests point a kind at a program.</summary>
     public static Toolchain Pointing(string home, string program, params string[] kinds)
@@ -31,7 +34,7 @@ static class TestAgents
     }
 }
 
-sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false, string? machine = null) : AgentAdapter
+sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false, string? machine = null, bool modes = true) : AgentAdapter
 {
     public override string? MachineHome => machine;
     readonly ClaudeAdapter words = new(Path.GetTempPath());   // only its failure words are read
@@ -42,13 +45,12 @@ sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false,
     public override string? HomeVariable => "DAORIS_STUB_HOME";
     public override string Program => "daoris-stub-agent";
     public override string? CredentialFile => ".credentials.json";
-    public override string? ReadModeId => "read";
-    public override string? FullModeId => "bypassPermissions";
-    public override string? AskModeId => "default";   // Claude's, so a recorded Claude session plays back as it ran
+    public override string? ReadModeId => modes ? "read" : null;
+    public override string? FullModeId => modes ? "bypassPermissions" : null;
+    public override string? AskModeId => modes ? "default" : null;   // Claude's, so a recorded Claude session plays back as it ran
     public override IEnumerable<string> SettingsFiles(string home, string cwd) => words.SettingsFiles(home, cwd);
     public override IReadOnlyList<string> Arguments => ["acp"];
-    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>
-        input.Endpoint is { } e ? new Dictionary<string, string> { [OpenAiAdapter.KeyVariable] = e.Key } : new Dictionary<string, string>();
+    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
     public override UsageProbe Usage => codexRead
         ? AgentAdapter.For(AgentId.CodexAcp)!.Usage! with { Command = new Command(Program, ["app-server"]) }
         : new(new Command(Program, ["usage"]), [], UsageSource.Cli, TestAgents.ReadStubUsage);

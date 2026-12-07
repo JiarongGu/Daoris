@@ -27,19 +27,16 @@ public class HostTests
     static bool SessionDone(string rows) => Regex.IsMatch(rows, @"^\s*ask/[^\t]+\task\tDone\t", RegexOptions.Multiline);   // the said row is Done when every session opened for it is over
 
     [Fact]
-    public async Task An_account_of_the_machines_own_sign_in_keeps_the_agents_own_folder_and_a_kind_with_a_key_is_refused()
+    public async Task An_account_of_the_machines_own_sign_in_keeps_the_agents_own_folder_and_a_second_on_it_is_refused()
     {
         using var home = new Home();
         await home.ServeAsync();
 
         await home.OkAsync("account", "add", "claude-code", "--machine");
-        var refused = await home.SeatAsync("account", "add", "openai-compatible", "--machine");
         var twice = await home.SeatAsync("account", "add", "claude-code", "--machine");   // one sign-in is one account
 
         var stored = File.ReadAllText(Path.Combine(home.Folder, "agents", "accounts", "accounts.json"));
         Assert.Contains(JsonSerializer.Serialize(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude")).Trim('"'), stored);
-        Assert.False(refused["ok"]!.GetValue<bool>());
-        Assert.Contains("no sign-in of the machine's own", refused["text"]!.GetValue<string>());
         Assert.False(twice["ok"]!.GetValue<bool>());
         Assert.Contains("already keeps its sign-in", twice["text"]!.GetValue<string>());
     }

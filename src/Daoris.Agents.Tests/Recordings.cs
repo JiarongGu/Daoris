@@ -9,9 +9,10 @@ namespace Daoris.Agents.Tests;
 /// from a sentence a test author made up.</summary>
 sealed class Recording(JsonObject root)
 {
-    public static readonly string[] Adapters = ["claude-acp", "codex-acp"];
+    public static TheoryData<string> Each => new("claude-acp");
 
-    public static TheoryData<string> Each => new(Adapters);
+    /// <summary>The recordings that hold a usage answer: Claude's, and Codex's `account/rateLimits/read` (Codex is driven over its app-server, its ACP adapter no longer is).</summary>
+    public static TheoryData<string> Usages => new("claude-acp", "codex-usage");
 
     public JsonObject Root { get; } = root;
 

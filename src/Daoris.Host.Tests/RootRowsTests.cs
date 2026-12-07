@@ -111,10 +111,7 @@ public class RootRowsTests
         Assert.Equal((true, false), (seen["composer/ask"].Form!.Required, seen["composer/repository"].Form!.Required));   // a repository's name may be left to the folder's
         Assert.Equal((Shape.Providers, null), (seen["composer/account"].Shape, seen["composer/account"].Form));   // no name is asked: the add is the provider and its sign-in
         Assert.Equal(["provider/claude-code", "provider/codex-acp"], seen["composer/account"].Children.Order());
-        Assert.DoesNotContain("provider/openai-compatible", seen.Keys);   // a kind signed in by a key is not one the window can add
         Assert.All(new[] { "provider/claude-code", "provider/codex-acp" }, id => Assert.Equal(["install"], seen[id].Acts.Select(a => a.Verb)));   // not installed: install first, then sign in (its sign-in is not offered until the adapter is here)
-        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/openai-compatible", "sign-in", null, null, units.Actors.Root), Bounded.Token);
-        Assert.Equal("host.refused.row", refused.Refusal!.Key);
         var early = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/claude-code", "sign-in", null, null, units.Actors.Root), Bounded.Token);
         Assert.Equal(("host.refused.verb", 0), (early.Refusal!.Key, units.Accounts.List().Count));   // no sign-in before the install, and no account was added for it
     }
