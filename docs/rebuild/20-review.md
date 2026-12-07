@@ -12,7 +12,7 @@ that made the work. Even the same model in a fresh session reaches its own concl
 
 - `Actor.Session` is the Daoris session an actor serves (renamed from `Family`). An actor is minted with a session of its own, or with the id of the session it serves in its scope: a part handed over to another agent, a resume, a part after a restart, and any helper a part starts (the session's agent may start
   sub-agents, senior and junior workers, now or later) keep the session. A checker or a holder starts its own.
-- `Separation.Allows(checker, session)` is true when the checker's session is not the session that made the work. It applies on every check and every review; root
+- `Separation.Allows(checker, session)` is true when the checker's session is not the session that made the work. Work applies it to every review; Delivery does not, since it mints each reader as a session of its own and never hands its inquirer an actor, so no reader could share the maker's; root
   is root, never a maker, and bypasses it; an anonymous caller shares no session.
 - **The session that made a run's work is the asking session**: a run, a line and a session have one id, and Delivery's asker, a line's builder and its supervisor are
   all minted with it, so `Questions.AnswerAsync` compares the answerer's session with the asker's and no list of makers is kept.
@@ -35,7 +35,7 @@ Delivery's readings follow the seat of the role the repository's declared `role`
 
 1. A check is never answered from a session that made the work; a hand-over part and a helper keep the session, a fresh session of the same model answers.
 2. A check of a run is asked in the run's session, wired as production wires it (a Host test), and a hand-over keeps the session (a Lines test).
-3. A check is never answered from the worker's session, a hand-over and a helper included (a Work test); a reader is a session of its own (a Delivery test).
+3. A check is never answered from the worker's session, a hand-over and a helper included (a Work test); a reader is minted as a session of its own (Delivery's mint, no guard after it).
 4. An ask of a resolver on `land` (D396) adds its role as a requirement, folded when a declared one has its name.
 
 ## Rejected

@@ -14,7 +14,7 @@ its *Dependencies* section (`33-map.md`). Set-up has one row per value.
 - **The checks**: the commands of `checks`, one `name: command` a line; none by default. The checks that are a role's reading stay as they are.
 - **Changes are read before they land**: yes or no; yes writes the `reader` check (`{ "name": "reader", "role": "reader" }`), no removes it. Who reads is the reader's seat under *Who drives*; a yes with nobody seated is a warning in the plan, and each reading then goes to root (nothing passes unread). No is the default.
 - **Rollout**: rewrite a repository only once the desktop running on it is this build; an older build reads no checks from the new form.
-- **A declaration in the old form** (`gates`, `delivery.readers`) is not an error here: the plan shows its rewrite into one `checks` list (the readers become the `reader` check, keeping its minutes; every other key stays) as a change, and Apply writes it with the other changes. One that holds both forms stops the plan.
+- **A declaration in the old form** (`gates`, `delivery.readers`) is a stop here, with the declaration's own sentence naming `daoris apply`, the one rewrite (the doctrine command's); the plan writes nothing over it.
 - **Generated paths**: `delivery.generated`, one glob a line.
 - **Daoris's doctrine**: whether to run `daoris apply`; yes where the repository holds a `daoris.lock`, and then fixed:
   nothing un-adopts it, so neither *No* nor *Clear* is offered.

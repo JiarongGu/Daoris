@@ -562,22 +562,6 @@ public class ProveTests
         Assert.Equal((Step.Prove, "requirement:second"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
     }
 
-    [Fact]
-    public async Task A_reading_from_the_runs_own_session_is_never_a_pass()
-    {
-        using var rig = new Rig(Reader, reader: "stub-second", files: Brief("PASS"));
-        await rig.SignIn("a");
-        rig.WrapActors = actors => new SameSession(actors, rig.Maker);   // the reader answers from the session that made the work
-        rig.Open();
-        var (session, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound);
-
-        Assert.Single(rig.Spy.Started);
-        Assert.DoesNotContain(rig.Requests(session), r => r.State.End?.Outcome == Outcome.Pass);
-        Assert.Equal(["root"], rig.Reviews.Asked);   // not given: root's
-        Assert.Equal((Step.Prove, "requirement:reader"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
-    }
-
     // The builder's `run_check`: a gate the line declares at the main checkout's committed head, session by name in the session's copy with that command (the copy's own
     // `daoris.json` changes nothing), keeping no log a session's row would show as its gate's; a name it does not declare is refused, naming those it does.
     [Fact]

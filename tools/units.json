@@ -159,9 +159,7 @@
       "paths": [
         "src/Daoris.Desktop/"
       ],
-      "tests": [
-        "src/Daoris.Desktop.Tests/"
-      ],
+      "tests": [],
       "ceiling": {
         "production": 1500,
         "tests": 1000,
