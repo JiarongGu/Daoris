@@ -115,9 +115,6 @@ public sealed class AccountRows : IRowSource
     /// <summary>How often a lapsed limit is looked for while someone watches; the clock changes a row with no write.</summary>
     internal TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>Where the refresh ticks come from while someone watches: the beat of <see cref="Poll"/> unless a test gives its own.</summary>
-    internal Func<CancellationToken, IAsyncEnumerable<bool>>? Ticks { get; init; }
-
     /// <summary>Where a refresh that failed is said; the next refresh and the timer go on.</summary>
     internal Action<Exception> Log { get; init; } = e => Trace.TraceError(e.ToString());
 
@@ -136,8 +133,9 @@ public sealed class AccountRows : IRowSource
     {
         try
         {
-            await foreach (var _ in Ticks?.Invoke(ct) ?? Beat(Poll, ct))
+            while (true)
             {
+                await Task.Delay(Poll, clock, ct);   // on the units' clock, and the next beat waited for once this one's work is done
                 RefreshSafe();
                 SweepIfDue();
             }
@@ -215,12 +213,6 @@ public sealed class AccountRows : IRowSource
     }
 
     static bool CanRead(AccountState state) => state is not (AccountState.Off or AccountState.SignedOut);
-
-    static async IAsyncEnumerable<bool> Beat(TimeSpan every, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        using var timer = new PeriodicTimer(every);
-        while (await timer.WaitForNextTickAsync(ct)) yield return true;
-    }
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
