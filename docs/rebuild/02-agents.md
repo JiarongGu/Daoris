@@ -23,7 +23,7 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 
 public sealed class FileStore            // one JSON document per file, written whole
 {
-    public FileStore(string root);
+    public FileStore(string root, bool spares = true);    // without spares (secrets'), no previous file is kept or read
     public T? Read<T>(string name);                       // the file, else its spare, else null
     public void Write<T>(string name, T value);           // temp + flush + rename; the previous file kept as the spare
     public IDisposable Lock(string name, TimeSpan wait);  // an exclusive lock file; throws naming the holder past `wait`
@@ -139,10 +139,11 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   0.72.1 (`AgentAdapter.Pin`: an update takes it, another version named is refused before anything installs), run under Node as
   `gemini --acp`. **Its key**: pasted on the provider's row (a confidential field; the row's one Sign in is the form's send) with the model
   to check it with, or again on a keyed account's card (the card's form: a key given replaces the account's, left empty the one it has is
-  checked again); `Accounts.GiveKey` seals it in Daoris's own store (`Kernel/SecretStore`: one document a key through `FileStore`, in a
-  folder beside the accounts' records under no home, holding only the bytes the kernel's `IProtection` port sealed; the Host wires Windows's
-  DPAPI for the current user, `Host/Dpapi.cs`, design 49 moves it to the system layer, and with none wired it keeps nothing and says so; a
-  file it cannot read is passed over with a fault traced, the others held), the model among the records; a second gift replaces the first,
+  checked again); `Accounts.GiveKey` seals it in Daoris's own store (`Kernel/SecretStore`: one document a key through a `FileStore` that
+  keeps no spare, so a replaced key never survives on disk nor is read back, in a folder beside the accounts' records under no home,
+  holding only the bytes the kernel's `IProtection` port sealed; the Host wires Windows's DPAPI for the current user, `Host/Dpapi.cs`,
+  design 49 moves it to the system layer, and with none wired it keeps nothing and says so; a file it cannot read is passed over with a
+  fault traced and tried again at its next use, only what was read kept), the model among the records; a second gift replaces the first,
   *Remove* deletes it. DPAPI stops a plain read of the file, not a process of the same user, which can ask Windows to open it as Daoris
   does: the boundary against that is design 46's gate on reads of Daoris's home. Only the door reads the key (`DoorStart.Key`), into ACP
   `authenticate` `_meta["api-key"]`; never an environment, a file, an argument, a log, a row or a fact. Gemini keeps it there in memory

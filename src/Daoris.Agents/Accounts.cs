@@ -50,7 +50,7 @@ public sealed class Accounts
         this.store = store;
         this.clock = clock;
         Adapters = adapters;
-        Secrets = new SecretStore(new FileStore(Path.Combine(store.Folder, "sealed")), protection);
+        Secrets = new SecretStore(Path.Combine(store.Folder, "sealed"), protection);
     }
 
     /// <summary>The agents these accounts serve: the shipped ones, and any a test registers.</summary>

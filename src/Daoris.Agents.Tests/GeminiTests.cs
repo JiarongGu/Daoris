@@ -128,7 +128,7 @@ public class GeminiTests
         }
         h.Accounts.Remove(account);
         Assert.Null(h.Accounts.Key(account));
-        Assert.Empty(Directory.GetFiles(Path.Combine(h.Dir.Sub("store"), "sealed")));   // its sealed file and the spare of it
+        Assert.Empty(Directory.GetFiles(Path.Combine(h.Dir.Sub("store"), "sealed")));   // its sealed file, which no spare outlives
     }
 
     static bool Contains(byte[] bytes, byte[] part) => bytes.AsSpan().IndexOf(part) >= 0;

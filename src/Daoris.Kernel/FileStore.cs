@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 
 namespace Daoris.Kernel;
 
-/// <summary>One JSON document per file, written whole. The previous file stays beside it as the spare.</summary>
+/// <summary>One JSON document per file, written whole. The previous file stays beside it as the spare, read where the file cannot be; a store without spares (of secrets:
+/// a replaced value must not survive on disk) keeps none and reads none.</summary>
 public sealed class FileStore
 {
     static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
@@ -14,19 +15,21 @@ public sealed class FileStore
     };
 
     readonly string root;
+    readonly bool spares;
 
     /// <summary>The folder the store's files are in.</summary>
     public string Folder => root;
 
-    public FileStore(string root)
+    public FileStore(string root, bool spares = true)
     {
         this.root = root;
+        this.spares = spares;
         Directory.CreateDirectory(root);
     }
 
     public T? Read<T>(string name)
     {
-        foreach (var path in new[] { PathOf(name), PathOf(name) + ".spare" })
+        foreach (var path in spares ? new[] { PathOf(name), PathOf(name) + ".spare" } : [PathOf(name)])
         {
             try
             {
@@ -50,8 +53,8 @@ public sealed class FileStore
                 JsonSerializer.Serialize(stream, value, Options);
                 stream.Flush(true);
             }
-            if (File.Exists(path)) File.Replace(temp, path, path + ".spare");
-            else File.Move(temp, path);
+            if (spares && File.Exists(path)) File.Replace(temp, path, path + ".spare");
+            else File.Move(temp, path, overwrite: true);
         }
         catch
         {
