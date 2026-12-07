@@ -80,12 +80,12 @@ public class CodexDoorTests : IDisposable
         Assert.Equal(new Tokens(35831 - 27648, 27648, 224), turn.OfType<TurnTokens>().Single().Turn);   // new input, read from the cache, output
     }
 
-    // The recorded open's reply with the sandbox, approvals and reviewer the thread says it opened with; `asked` makes the stub answer with those of the open it was sent.
+    // The recorded open's reply with the sandbox (as the reply gives it, JSON), approvals and reviewer the thread says it opened with; `asked` makes the stub answer with those of the open it was sent.
     static JsonObject Opened(string sandbox, string approvals, string reviewer)
     {
         var frame = Recorded[5].DeepClone().AsObject();
         var result = frame["msg"]!["result"]!;
-        (result["sandbox"], result["approvalPolicy"], result["approvalsReviewer"]) = (new JsonObject { ["type"] = sandbox, ["networkAccess"] = false }, approvals, reviewer);
+        (result["sandbox"], result["approvalPolicy"], result["approvalsReviewer"]) = (JsonNode.Parse(sandbox), approvals, reviewer);
         return frame;
     }
 
@@ -115,26 +115,47 @@ public class CodexDoorTests : IDisposable
         Assert.Equal(new ModeRan($"{sandbox}, {approvals}, {reviewer}", asking, false), run.Mode);
     }
 
-    // Wider is more the thread may do unasked than the mode asked, or a reviewer that is not the gate: such a thread is never run. The start stops, naming what was asked and what the thread
-    // opened with, and no turn is sent.
+    // Wider is more the thread may do unasked than the mode asked: a wider sandbox, a field of it the reply leaves out, a root beyond the copy, the network, or a reviewer that is not the gate.
+    // Such a thread is never run: the start stops, naming what was asked and what the thread opened with, and no turn is sent.
     [Theory]
-    [InlineData("workspaceWrite", "on-request", "user")]
-    [InlineData("readOnly", "on-request", "auto_review")]
-    public async Task A_thread_that_opens_wider_than_asked_stops_the_start_and_says_what_was_asked_and_what_it_opened_with(string sandbox, string approvals, string reviewer)
+    [InlineData(RunMode.Ask, """{"type":"workspaceWrite","writableRoots":[],"networkAccess":false,"excludeTmpdirEnvVar":false,"excludeSlashTmp":false}""", "user")]
+    [InlineData(RunMode.Ask, """{"type":"readOnly","networkAccess":false}""", "auto_review")]
+    [InlineData(RunMode.Ask, """{"type":"readOnly"}""", "user")]
+    [InlineData(RunMode.Own, """{"type":"workspaceWrite","writableRoots":["C:\\elsewhere"],"networkAccess":false,"excludeTmpdirEnvVar":false,"excludeSlashTmp":false}""", "auto_review")]
+    [InlineData(RunMode.Own, """{"type":"workspaceWrite","writableRoots":[],"networkAccess":true,"excludeTmpdirEnvVar":false,"excludeSlashTmp":false}""", "auto_review")]
+    public async Task A_thread_that_opens_wider_than_asked_stops_the_start_and_says_what_was_asked_and_what_it_opened_with(RunMode mode, string sandbox, string reviewer)
     {
-        var (_, facts) = await Play([.. Opening[..5], Opened(sandbox, approvals, reviewer), Out()]);   // Ask asks read-only, on request, by the user (the gate)
+        var (_, facts) = await Play([.. Opening[..5], Opened(sandbox, "on-request", reviewer), Out()], r => r with { Mode = mode });
         var end = (await facts.ThroughEnd()).OfType<Ended>().Single();
         Assert.Equal(EndKind.Fatal, end.Kind);
-        Assert.Contains("read-only, on-request, user", end.Raw);
-        Assert.Contains(reviewer == "user" ? "workspace-write" : "auto_review", end.Raw);
+        Assert.Contains(mode == RunMode.Ask ? "read-only, on-request, user" : "workspace-write, on-request, auto_review", end.Raw);
+        Assert.Contains(JsonNode.Parse(sandbox)!.ToJsonString(), end.Raw);   // what it opened with, as it said it
         Assert.DoesNotContain(Received(), m => m["method"]?.GetValue<string>() == "turn/start");
+    }
+
+    // What Codex would otherwise take from the account's home or the folder is stated for the session at the open: the copy's folders untrusted (so Codex marks none of them trusted in the home,
+    // and their own config adds nothing), workspace-write's sandbox in full (no root beyond the copy, no network), and git's variables in the shell's own set (an account whose shell keeps only
+    // its core variables still passes them on).
+    [Fact]
+    public async Task A_run_states_at_the_open_its_folder_untrusted_its_whole_sandbox_and_gits_variables_for_the_shell()
+    {
+        Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".git"));   // the folder is a repository of its own (a copy, a worktree, names its main repository too: LaunchEnvironmentTests)
+        var (_, facts) = await Play([.. Opening[..5], AsAsked(), .. Opening[6..], Completed], r => r with { Mode = RunMode.Own });
+        await facts.ThroughTurn();
+        var config = Received().Single(m => m["method"]?.GetValue<string>() == "thread/start")["params"]!["config"]!.AsObject();
+        Assert.Equal("untrusted", config["projects"]![h.Dir.Path]!["trust_level"]!.GetValue<string>());
+        Assert.Equal("""{"writable_roots":[],"network_access":false,"exclude_tmpdir_env_var":false,"exclude_slash_tmp":false}""", config["sandbox_workspace_write"]!.ToJsonString());
+        const string set = "shell_environment_policy.set.";
+        var shell = config.Where(e => e.Key.StartsWith(set + "GIT_CONFIG_", StringComparison.Ordinal)).ToDictionary(e => e.Key[set.Length..], e => e.Value!.GetValue<string>());
+        var safe = shell.Where(e => e.Key.StartsWith("GIT_CONFIG_VALUE_", StringComparison.Ordinal) && shell.GetValueOrDefault("GIT_CONFIG_KEY_" + e.Key["GIT_CONFIG_VALUE_".Length..]) == "safe.directory").Select(e => e.Value);
+        Assert.Equal(OperatingSystem.IsWindows() ? [h.Dir.Path.TrimEnd('\\', '/').Replace('\\', '/')] : [], safe);
     }
 
     // Narrower (a machine's own requirements can hold a thread there) runs, and is said: the mode the run reports is the one the thread opened with.
     [Fact]
     public async Task A_thread_that_opens_narrower_than_asked_runs_and_reports_the_policy_it_opened_with()
     {
-        var (run, facts) = await Play([.. Opening[..5], Opened("readOnly", "never", "user"), .. Opening[6..], Completed], r => r with { Mode = RunMode.Full });
+        var (run, facts) = await Play([.. Opening[..5], Opened("""{"type":"readOnly","networkAccess":false}""", "never", "user"), .. Opening[6..], Completed], r => r with { Mode = RunMode.Full });
         Assert.Contains(await facts.ThroughTurn(), f => f is TurnEnded);
         Assert.Equal(new ModeRan("read-only, never, user", Asking.ReadOnly, false), run.Mode);
     }

@@ -90,7 +90,8 @@ public class LaunchEnvironmentTests : IDisposable
         var copy = Directory.CreateDirectory(dir.Sub("k-1")).FullName;
         File.WriteAllText(Path.Combine(copy, ".git"), $"gitdir: {entry}\n");
         var inherited = new Dictionary<string, string>(Inherited, StringComparer.OrdinalIgnoreCase) { ["GIT_CONFIG_COUNT"] = "1", ["GIT_CONFIG_KEY_0"] = "core.longpaths", ["GIT_CONFIG_VALUE_0"] = "true" };
-        IReadOnlyDictionary<string, string?> Launched(AgentId agent) => LaunchEnvironment.Prepare(AgentAdapter.For(agent)!, new LaunchInput(dir.Sub("home"), copy, inherited)).Environment;
+        var inside = Directory.CreateDirectory(Path.Combine(copy, "src", "deep")).FullName;   // a session started in a folder inside the copy names the copy's top
+        IReadOnlyDictionary<string, string?> Launched(AgentId agent) => LaunchEnvironment.Prepare(AgentAdapter.For(agent)!, new LaunchInput(dir.Sub("home"), inside, inherited)).Environment;
 
         var codex = Launched(AgentId.CodexAcp);
         string[] safe = OperatingSystem.IsWindows() ? [copy.Replace('\\', '/'), main.Replace('\\', '/')] : [];

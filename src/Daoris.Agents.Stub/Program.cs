@@ -107,7 +107,12 @@ static class Script
         var msg = frame["msg"]!.DeepClone();
         if (frame["asked"] is null || JsonNode.Parse(asked ?? "{}")?["params"] is not JsonObject p) return msg;
         var sandbox = p["sandbox"]?.GetValue<string>() ?? "";
-        msg["result"]!["sandbox"] = new JsonObject { ["type"] = Sandboxes.GetValueOrDefault(sandbox, sandbox), ["networkAccess"] = false };
+        var box = new JsonObject { ["type"] = Sandboxes.GetValueOrDefault(sandbox, sandbox) };
+        var stated = p["config"]?["sandbox_workspace_write"];   // workspace-write's fields as the open stated them, else Codex's own defaults
+        if (sandbox == "workspace-write")
+            (box["writableRoots"], box["excludeTmpdirEnvVar"], box["excludeSlashTmp"]) = (stated?["writable_roots"]?.DeepClone() ?? new JsonArray(), stated?["exclude_tmpdir_env_var"]?.DeepClone() ?? false, stated?["exclude_slash_tmp"]?.DeepClone() ?? false);
+        if (sandbox != "danger-full-access") box["networkAccess"] = stated?["network_access"]?.DeepClone() ?? false;
+        msg["result"]!["sandbox"] = box;
         msg["result"]!["approvalPolicy"] = p["approvalPolicy"]?.DeepClone();
         msg["result"]!["approvalsReviewer"] = p["approvalsReviewer"]?.DeepClone();
         return msg;

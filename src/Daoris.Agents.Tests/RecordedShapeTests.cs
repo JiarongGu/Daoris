@@ -85,17 +85,15 @@ public class RecordedShapeTests : IDisposable
     // AskPermission, the judge's door. A call of a tool the run serves (Claude asks for it too) is Daoris's own: the door allows it and the judge never hears
     // it, on Claude where the ask says the session was given the server (`source: dynamic`), on Codex by `rawInput {server, tool}` (as its recorded MCP call
     // names one); a server of that name the agent configured itself, or a tool the run does not serve, still reaches the judge. Every mode set is offered.
-    [Theory]
-    [MemberData(nameof(Recording.Each), MemberType = typeof(Recording))]
-    public async Task An_ask_start_runs_in_the_harness_ask_mode_it_reports_the_recorded_rm_reaches_the_judge_and_a_served_tool_asks_as_any_tool_does(string adapter)
+    // (Codex is driven over its app-server, which has no modes of ACP's: what its thread opened with is read back, CodexDoorTests.)
+    [Fact]
+    public async Task An_ask_start_runs_in_the_harness_ask_mode_it_reports_the_recorded_rm_reaches_the_judge_and_a_served_tool_asks_as_any_tool_does()
     {
-        var r = Recording.Load(adapter);
-        var shipped = AgentAdapter.For(adapter == "claude-acp" ? AgentId.ClaudeCode : AgentId.CodexAcp)!;
+        var r = Recording.Load("claude-acp");
+        var shipped = AgentAdapter.For(AgentId.ClaudeCode)!;
         var offered = r.At("signedIn.sessionNew.result.modes.availableModes").AsArray().Select(m => m!["id"]!.GetValue<string>()).ToList();
         Assert.All(new[] { shipped.AskModeId, shipped.FullModeId, shipped.ReadModeId }, mode => Assert.Contains(mode, offered));
-        var own = shipped.Ran(r.Text("signedIn.sessionNew.result.modes.currentModeId"), h.Dir.Path, h.Dir.Path).Asking;   // the mode a session opens in: Claude's `auto` decides alone,
-        Assert.Equal(adapter == "codex-acp" ? Asking.Review : Asking.Own, own);                                          // Codex's `agent` asks only what its own review finds unsafe
-        if (r.Root["askMode"] is null) return;   // recorded of Claude only
+        Assert.Equal(Asking.Own, shipped.Ran(r.Text("signedIn.sessionNew.result.modes.currentModeId"), h.Dir.Path, h.Dir.Path).Asking);   // the mode a session opens in: Claude's `auto` decides alone
         var account = await SignedIn(r);
         JsonObject Served(Action<JsonObject> change) { var turn = r.At("askMode.served").DeepClone().AsObject(); change(turn["updates"]!.AsArray().Single(u => u!["ask"] is not null)!["ask"]!["toolCall"]!.AsObject()); return turn; }
         Replay(h.Home("a"), SignedState(r, "signedIn").With("session/new", Ok(r.At("askMode.sessionNew.result"))).With("session/set_mode", r.At("askMode.setMode").DeepClone().AsObject())
@@ -120,13 +118,6 @@ public class RecordedShapeTests : IDisposable
         Assert.Equal("Edit notes.txt", asks[^1].Title);   // a call with no name carries its title, for display only
         Assert.Equal(Enumerable.Repeat("allow-once", 8), File.ReadAllLines(Path.Combine(h.Home("a"), "answers")));
         await run.CancelAsync();
-    }
-
-    [Fact]
-    public void Codexs_ask_mode_is_the_one_its_adapter_describes_as_needing_approval_to_edit_files_and_reach_the_network()
-    {
-        var offered = Recording.Load("codex-acp").At("signedIn.sessionNew.result.modes.availableModes").AsArray().Single(m => m!["id"]!.GetValue<string>() == AgentAdapter.For(AgentId.CodexAcp)!.AskModeId)!;
-        Assert.Equal(("read-only", "Requires approval to edit files and access the internet."), (offered["id"]!.GetValue<string>(), offered["description"]!.GetValue<string>()));
     }
 
     // The mode a session runs in is the one set where the agent answers it and no update says otherwise (Codex opens in `agent` and was not seen to send one), and
