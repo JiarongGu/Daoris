@@ -80,8 +80,8 @@
         "src/Daoris.Map.Tests/"
       ],
       "ceiling": {
-        "production": 929,
-        "tests": 623,
+        "production": 908,
+        "tests": 640,
         "ratio": 0.89
       }
     },
