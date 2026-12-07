@@ -19,7 +19,7 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 ## Kernel, slice 1
 
 ```csharp
-public interface IClock { DateTimeOffset Now { get; } }
+// The clock is the BCL's TimeProvider (TimeProvider.System in the host; a test's FakeClock it moves); Clocks.UntilAsync waits for a time on it.
 
 public sealed class FileStore            // one JSON document per file, written whole
 {
@@ -58,7 +58,7 @@ and wait still reaps the tree; one record per process.
 ## Agents: the contract
 
 ```csharp
-public sealed record AgentId(string Value);              // claude-code (Claude's ACP adapter), codex-acp, openai-compatible; the tests add a stub
+public sealed record AgentId(string Value);              // claude-code (Claude's ACP adapter), codex-acp; the tests add a stub
 public sealed record AccountId(string Value);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
@@ -68,7 +68,7 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
 // Own (the default) sets no mode: the agent runs its own default (Claude's `auto`, Codex's workspace-write with its own review). Each other is put as the agent's own mode before
 // the prompt (ACP's `session/set_mode`; Codex's thread is opened with a sandbox and approvals): Ask its ask mode (Claude's `default`, Codex's read-only sandbox asking on request, so each change reaches AskPermission; Codex's `workspace-write` edits and runs in the copy unasked), whose asks reach AskPermission; Full its full access
 // (Claude's `bypassPermissions`, Codex's `danger-full-access`); Read its read-only mode (Claude's `plan`, Codex's read-only sandbox never asking). An agent with no such mode
-// (the API kind has none) refuses the start, naming itself. A mode that cannot be set fails the start; the permission callback is a second guard for Read.
+// refuses the start, naming itself. A mode that cannot be set fails the start; the permission callback is a second guard for Read.
 // `Run.Mode` is the mode the agent reported once open (`ModeRan`: its id, what its asks come to, and whether its own settings allow some acts unasked),
 // never the one asked for: a set mode the agent answered, unless an update it sent since says otherwise (Codex's: the policy its thread's open reply gives,
 // a wider one failing the start); none where the open failed.
@@ -130,45 +130,10 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   prompt; prompt; cancel). `claude-code` runs as Claude's ACP adapter (`claude-code-acp`), whose permission asks the door
   answers through `StartRequest.AskPermission`. Claude's native pipe (`claude -p`, stream-json) is kept only for the usage
   read (`get_usage`); it has no run path. Each agent is a configuration of the door plus its adapter.
-- **Four kinds of agent** (anything else is a plugin, later): Claude through `claude-code-acp`; Codex through
-  its own CLI (`codex app-server`, its sign-in included; until the native install, the `codex-acp` package is still what is installed and updated, its ACP handshake checking an install, and where the CLI comes from); and an OpenAI-compatible API, an ACP harness program (`openai-acp`) configured by a base URL, a model and an
-  API key, each handed in its own variable (`DAORIS_API_BASE_URL`, `DAORIS_API_MODEL`, `DAORIS_API_KEY`; the key sealed and
-  only there). `AgentFleetOptions.EndpointOf` says an account's endpoint. DeepSeek is the first configuration of the third
-  kind; its words are all unrecorded and marked so. And Gemini CLI (`gemini-cli`), the first provider built as one driver
-  (design 44): everything of it is in `src/Daoris.Agents/Providers/Gemini/` (its adapter, its ACP dialect, its key check, its
-  words), and nothing outside names it but the registration line in `AgentAdapter` and the catalogues. It is the npm
-  package `@google/gemini-cli` pinned at 0.72.1 (`AgentAdapter.Pin`; it has no native program, so it runs under Node),
-  started as `gemini --acp`. Google's newer CLI, Antigravity's `agy` (native, installed by Google's script, closed source),
-  was weighed and not taken: it takes a key only from `GEMINI_API_KEY` in its environment, where its commands would see it,
-  and nothing shows that every act it takes can be made an ask. **Its key**: the owner pastes a Gemini API key on the
-  provider's row (a confidential field: masked, never shown back, emptied) and picks the model to check it with;
-  `Accounts.GiveKey` keeps the key and that model in the account's own folder alone (D390: the holder keeps what it was
-  given; *Remove* deletes it with the folder), in no record, row, log or fact; the key reaches Gemini only in ACP
-  `authenticate` `_meta["api-key"]` after `initialize` and before any session, never in its environment, a file or an
-  argument (the agent's shell inherits Gemini's environment, and Gemini's own redaction is off). The sign-in checks the
-  key and the model once, by Daoris's own request (`generateContent` of one token, the key in `x-goog-api-key`), and says
-  which refused (`SignInWhy`): the key (400, 401, 403), the key's tier for the model (a 429 whose body says `limit: 0`, as a
-  free key's refusal of a paid model comes), a rate limit now (another 429), the model (404). **Takeover and mediation**:
-  its home is the account's folder (`GEMINI_CLI_HOME`, holding no credential of Gemini's); the folder is untrusted
-  (`GEMINI_CLI_TRUST_WORKSPACE=false`: no project settings, hooks, stdio MCP servers, `.env` or GEMINI.md of the
-  repository's load); `--approval-mode default`; an admin policy that asks about every tool call (and refuses
-  `save_memory`) by `--admin-policy`, and system settings that close its updater, extensions, skills, hooks, sub-agents,
-  the folder's `.env` and usage statistics by `GEMINI_CLI_SYSTEM_SETTINGS_PATH`, both written to Daoris's own folder for
-  launches (`AgentFleetOptions.Scratch`), never the home or the copy; `--allowed-mcp-server-names daoris` closes its own
-  MCP servers; `GEMINI_CLI_NO_RELAUNCH=true`. Every act then asks Daoris, and its ask names no tool: the dialect lowers
-  it to the gate's act from its kind and places (a read or search is `Read`, an edit, delete or move `Edit`, an MCP
-  call `mcp__server__tool`, any other its kind), and the run's mode answers it where the mode decides (Full allows each act
-  once, Read allows reads alone, Ask hands it to the gate). The mode read back is `default` in every run mode. **Models
-  and usage**: `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` are passed through by name (`-m`); 0.72.1
-  knows none of them, so it runs them with its older prompt and no thinking level. The model acknowledged is the open's
-  `models.currentModelId`; the model that ran is the one of `_meta.quota.model_usage` that used the most; a turn's
-  tokens come from its snake_case usage (the cached tokens said apart from the input, which counts them; thinking is
-  output); a retry's first chunk (`_meta.reset`) drops the words before it. Its 429 is the fixed "Rate limit exceeded.
-  Try again later.", a limit with the unknown wait (no reset is said); "API key not valid" and a missing key are a sign-out.
-  **Declared absent**: Daoris's served tools (Gemini takes no `acp` MCP server; a loopback HTTP endpoint is a later
-  slice), a resume across accounts, a read of the remaining quota (limits are a Google project's, shown only in AI
-  Studio), a reset time, a thinking level, and a run without Node. Unproven until the owner's first run: that read tools
-  under the ask-all rule reach ACP as asks, the policy's rule format and the settings keys (read from source, never run).
+- **Three kinds of agent shipped**: Claude through `claude-code-acp`; Codex through its own CLI (`codex app-server`, its sign-in included; until the native
+  install, the `codex-acp` package is still what is installed and updated, its ACP handshake checking an install, and where the CLI comes from); and
+  Gemini CLI, the first provider built as one driver (design 44), signed in by a key the owner pastes (its paragraph below). The OpenAI-compatible
+  kind (DeepSeek) is not shipped: it returns as a driver born from a recording.
 - **Sign-in is read through the kind's door** (`IDoor.SignInAsync`, the program and home a run of the account has). Through ACP, `initialize` says whether the agent offers `auth/status` (`agentCapabilities.auth.status`);
   `{state: "authenticated" | "unauthenticated"}` is the answer (an adapter that says `"unknown"` for its first
   moments after `initialize` is asked again every 100 ms, for the status wait (10 s), and past it the agent could not be asked, null,
@@ -189,10 +154,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   card says to close what holds the browser sign-in and press *Sign in again*. Every Codex browser login takes one localhost port, and a second login cancels the first, so Codex signs in
   one account at a time on the machine (`AgentAdapter.OneSignInAtATime`; Orca serializes its account logins): a second stops at once as `Busy`, its card saying so. The card's browser
   step carries the words and offers *Open the sign-in page* (the host opens the address the agent gave; no press names one). A `SignedOut` fact and the account's state follow, in a run and in
-  `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone). The OpenAI-compatible kind has no agent to
-  ask first: its key is checked by `GET {base}/models` (200 accepted, 401 refused, anything else no reading: 403 and a redirect, which is never followed, so the key goes to the endpoint alone), a refused one
-  recorded as `SignedOut` without the key in its words and stopped as `SignInStopped` (`KeyRefused`, the card saying the key was refused) before any process starts;
-  a kind that names its API itself checks its own way (`AgentAdapter.CheckKeyAsync`; Gemini's below).
+  `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone).
 - **The stored sign-in is guarded** (CREDRACE1, SIGNOUTRACE1, SIGNOUTSHARED1, SIGNOUTSEEN1). Claude's refresh token is single-use, so
   sessions started together on one account each refresh it and the refused ones empty the file (`.credentials.json`, a silent
   sign-out). The file is read for its shape alone (each token there or not, the expiry; never a value), and both tokens empty reads as
@@ -208,15 +170,14 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   whole by the lock, since no other program shares it; only a `--machine` account shares its folder with programs outside Daoris, the
  root’s own Claude Code, which may still renew the token meanwhile (the re-read before the move is the whole defence there). A
   renewal's own refresh has no restore, so a refresh the agent is refused leaves the file cleared and the account signed out.
-- **Adapters, one per agent** (the three kinds; the tests register a stub): its launch (program, arguments, home
+- **Adapters, one per agent** (the two kinds; the tests register a stub): its launch (program, arguments, home
   variable, the variables it needs), its failure table (limit, access, transient, fatal by recorded words; unread is
   fatal), its usage read. Each table is tested on recorded messages from the harvest sheet. The
-  shipped list holds only the three kinds; a fleet and its accounts take extra ones through an internal constructor.
+  shipped list holds only the two kinds; a fleet and its accounts take extra ones through an internal constructor.
 - **Reading a failure.** Transient and fatal words are read from error replies and process exits only. On a turn that
   ends normally, only the limit and sign-out tables are applied to the turn's last message, and only when the message
   begins with the recorded form (anchored); any other prose, "temporarily unavailable" or "overloaded" mid-sentence
-  included, is the agent's answer and the turn ends Done. the OpenAI-compatible kind's rows are not recorded and are marked
-  so by a comment in its table.
+  included, is the agent's answer and the turn ends Done.
 - **The Codex door** (D406; the frames are the recorded turn `Recordings/codex-app-server-0.172.0.jsonl` and the schema `codex app-server generate-json-schema --experimental` prints; Orca's `src/main/codex/` was read first).
   The process is `codex app-server` with the account's `CODEX_HOME`, and on Windows `-c windows.sandbox="unelevated"` before `app-server`; the server's frames carry no `jsonrpc` field, and its schema takes the one `LinePeer` writes. `initialize {clientInfo, capabilities: {experimentalApi: true}}`,
   `initialized`, then `thread/start {cwd, sandbox, approvalPolicy, approvalsReviewer, model?, dynamicTools?}` or `thread/resume {threadId, …}` (it has no `dynamicTools` field: a resumed thread keeps the tools it was started with, so a resume gives none and reports no `ServerGiven` for them; a call the thread makes is answered by this run's handler, or refused as unknown where this run has none of that name; a run that needs tools the thread lacks is a new thread, briefed, by the caller),
@@ -359,8 +320,7 @@ public sealed class Accounts                              // over FileStore, the
   seen by a running host's next start) and `AgentFleetOptions.Toolchain` is how a fleet finds each kind's program. A kind that ships as a
   package (`AgentAdapter.Package`: Claude's and Codex's adapters) with no record cannot start a run and says `agent update <kind>`; a sign-in of
   such a kind does not install it (`UnstartedKind.NotInstalled`, said on its card): the provider list does, through `AdapterJobs` (the toolchain's own update, one job per kind with its cancel, its
-  version, and its failure in catalogue words, whatever the installer threw being the host log's); the
-  OpenAI-compatible kind has no package. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
+  version, and its failure in catalogue words, whatever the installer threw being the host log's); a kind that has none starts its program as it is named. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
   of its SDK, Codex's CLI package, which the adapter depends on).
 - `ToolchainUpdater` over an `IToolInstaller` (`NpmInstaller`: `npm view <package> version` and `npm install --prefix <folder>
   <package>@<version> --ignore-scripts`, no shell, each bound by a timeout, every line to the host log; `FolderRegistry`, the tests' folder
@@ -395,7 +355,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the s
   name (`_meta.claudeCode.toolName`, else `name`). A call with neither is asked with no name, never by its title, a label anyone may write. A call of a tool the run serves, which Claude's ask mode asks
   about too, is Daoris's own: the door allows it and `AskPermission` never hears it. The ask must show the server is the one the session was given
   (`AcpShapes.Served`): on Claude `mcp__daoris__<tool>` with `_meta.claudeCode.mcpServer {name: "daoris", source: "dynamic"}`, so a server named
-  `daoris` the agent configured itself is asked; on Codex `rawInput {server, tool}`. A name the run does not serve is asked.
+  `daoris` the agent configured itself is asked. A name the run does not serve is asked.
 - What a turn reports as it runs (window slice 15): `ContextNow` from `usage_update`, `ToolCalled` as a call moves (one reading of its
   status, `AcpShapes.Call`, `Opener` names the call that started the helper which made it, for tracing only: a helper is the session, `32-helpers.md`), `ServerGiven`, and Claude's live windows as `Used`. A prompt result that holds
   usage is `TurnTokens` whatever its stop (a refusal, a limit, the agent's own cancel), and so is one that comes after another ending settled its turn;
@@ -404,12 +364,12 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the s
   its window out, said once, never thrown.
 - A program the toolchain records starts as it is named: a `.js` as node plus the script, an extensionless path as the `.cmd` (an npm
   shim, resolved to node plus its script) or the `.exe` beside it on Windows.
-- Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01; re-read on claude-agent-acp 0.113.0, unchanged, so its file is now `claude-acp-0.113.0.json`,
+- Recorded (claude-agent-acp 0.109.1 and codex-acp 2.12.1, 2026-12-01, the latter now kept only for its `account/rateLimits/read` answer in `codex-usage-2.12.1.json`: Codex is driven over its app-server; re-read on claude-agent-acp 0.113.0, unchanged, so its file is now `claude-acp-0.113.0.json`,
   whose `askMode` (the ask mode and a served tool's ask) was recorded on 0.114.0, 2026-12-02; the harvest sheet): `authMethods`, the auth-required
   error, the config ids, Claude's `get_usage` answer (the windows are under `rate_limits`) and Codex's
   `account/rateLimits/read` answer and the plan each names, the tier a turn reports, and (2026-12-02, under `turns`) what a turn reports as it runs: `usage_update` (the context; Claude's live windows), `tool_call` (MCP calls by server and tool) and the result's tokens. Not recorded, so guessed and tested against a scripted
-  stand-in only: every word of the OpenAI-compatible kind, the shape of the `sessionFailure` capability (a boolean under
-  `clientCapabilities`; the adapters ignore it), the words of a refusal on a turn. Models of the three kinds are not listed (empty means any); the stub offers two.
+  stand-in only: the shape of the `sessionFailure` capability (a boolean under
+  `clientCapabilities`; the adapters ignore it), the words of a refusal on a turn. Models of the two kinds are not listed (empty means any); the stub offers two.
 - The stub is not in the shipped adapter list: the tests register it (with a second stub agent and one that
   offers no model list and plays back a recording from `replay.json`).
 - On Windows a process starts suspended, joins its job and only then runs (`Child` in the kernel, from the old `HeldChild`), so no

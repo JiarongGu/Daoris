@@ -166,7 +166,7 @@ public sealed partial class Delivery
             if (declaration.Push) await options.Copies.PushAsync(repo, id, ct);
             Append(id, new Routed(route, commit, kind, Tip: proof.LineTip));
         }
-        var request = routes.Ask(kind, new RouteCall(route, repo.Value, id, landing.Land.Line, commit, key, remote), id, options.Self, clock.Now + RouteDeadline);
+        var request = routes.Ask(kind, new RouteCall(route, repo.Value, id, landing.Land.Line, commit, key, remote), id, options.Self, clock.GetUtcNow() + RouteDeadline);
         Append(id, new Routed(route, commit, kind, request, proof.LineTip));
         Block(id, new Blocked(Step.Land, "route", kind == RouteCall.Perform ? $"asked {route} to land it" : $"asked {route} what became of what it did under {key}", []));
         WakeAtEnd(id, request);

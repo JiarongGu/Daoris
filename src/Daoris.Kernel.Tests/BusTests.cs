@@ -242,14 +242,14 @@ public class BusTests
     }
 
     /// <summary>A clock whose waits never end by themselves, as a machine that slept: it says what time the waiter asked to wake at.</summary>
-    sealed class SleepingClock(DateTimeOffset now, TaskCompletionSource<DateTimeOffset> asked) : IClock
+    sealed class SleepingClock(DateTimeOffset now, TaskCompletionSource<DateTimeOffset> asked) : TimeProvider
     {
-        public DateTimeOffset Now => now;
+        public override DateTimeOffset GetUtcNow() => now;
 
-        public Task UntilAsync(DateTimeOffset at, CancellationToken ct)
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            asked.TrySetResult(at);
-            return Task.Delay(Timeout.Infinite, ct);
+            asked.TrySetResult(now + dueTime);
+            return System.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);   // it never fires
         }
     }
 
@@ -277,15 +277,21 @@ public class BusTests
         using var life = new CancellationTokenSource(Bound);
         var running = bus.RunAsync(life.Token);
         var opened = rig.Clock.Now;
-        var id = bus.Open(new Request("role:reader", rig.Clock.Now.AddMinutes(10), "q-1"), rig.Agent());
+        var deadline = opened.AddSeconds(30);   // within the waiter's minute (it never sleeps past one), so the timer it sets once it has read the request is the deadline's own
+        var id = bus.Open(new Request("role:reader", deadline, "q-1"), rig.Agent());
         var waited = bus.WaitAsync(new Wait(Request: id), life.Token);
 
-        rig.Clock.Now = rig.Clock.Now.AddMinutes(11);
+        await rig.Clock.UntilWaiting(deadline, life.Token);   // the waiter reads the request on its own task, after the open
+        rig.Clock.Now = deadline;   // to the deadline and no further: the waiter wakes on its own task and reads the clock there, so a move past it would race that reading
         await waited.WaitAsync(Bound);
 
         var end = bus.Request(id)!.End!;
-        Assert.Equal((Outcome.TimedOut, rig.Job.Id, opened, rig.Clock.Now), (end.Outcome, end.By, bus.Request(id)!.Opened, end.At));   // when it was asked and when it ended, which the window shows
+        Assert.Equal((Outcome.TimedOut, rig.Job.Id, opened, deadline), (end.Outcome, end.By, bus.Request(id)!.Opened, end.At));   // when it was asked and when it ended, its deadline, which the window shows
         Assert.False(bus.End(id, Outcome.Pass, "too late", rig.Agent()));
+
+        var overdue = bus.Open(new Request("role:reader", deadline.AddSeconds(-10), "q-2"), rig.Agent());   // already past its deadline when asked: a deadline before now ends it too, not only one equal to now
+        await bus.WaitAsync(new Wait(Request: overdue), life.Token).WaitAsync(Bound);
+        Assert.Equal((Outcome.TimedOut, rig.Clock.Now), (bus.Request(overdue)!.End!.Outcome, bus.Request(overdue)!.End!.At));
         life.Cancel();
         await running.WaitAsync(Bound);
     }

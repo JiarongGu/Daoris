@@ -13,9 +13,9 @@ sealed class MachineRows : IRowSource
 
     readonly RowFeed feed;
 
-    public MachineRows(Scheduler scheduler, IClock clock, Func<string, string?> titleOf)
+    public MachineRows(Scheduler scheduler, TimeProvider clock, Func<string, string?> titleOf)
     {
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var (items, reading) = scheduler.Items(); return [.. Describe(items, reading, clock.Now, titleOf)]; });
+        feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds(), () => { var (items, reading) = scheduler.Items(); return [.. Describe(items, reading, clock.GetUtcNow(), titleOf)]; });
         scheduler.Changed += feed.Refresh;
     }
 

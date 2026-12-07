@@ -33,12 +33,11 @@ public class AccountsTests : IDisposable
         accounts.Record(id, new Used(clock.Now, windows.Select(w => new WindowUse(w.Length, w.Share, w.Resets is { } r ? In(r) : null)).ToList(), UsageSource.Cli));
 
     [Fact]
-    public void The_machines_own_sign_in_of_an_agent_is_its_own_folder_and_a_kind_with_a_key_has_none()
+    public void The_machines_own_sign_in_of_an_agent_is_its_own_folder()
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Assert.Equal(Path.Combine(profile, ".claude"), accounts.MachineHomeOf(AgentId.ClaudeCode));
         Assert.Equal(Path.Combine(profile, ".codex"), accounts.MachineHomeOf(AgentId.CodexAcp));
-        Assert.Null(accounts.MachineHomeOf(AgentId.OpenAiCompatible));
     }
 
     [Fact]
@@ -67,6 +66,20 @@ public class AccountsTests : IDisposable
         Assert.Equal([a, b], accounts.List().Select(x => x.Id).Where(id => id == a || id == b));
         accounts.Rename(a, "Work");
         Assert.Equal(["Work", null], accounts.List().Where(x => x.Id == a || x.Id == b).Select(x => x.Label));
+    }
+
+    [Fact]
+    public void A_stored_account_of_a_kind_no_adapter_serves_is_read_as_absent_and_a_write_drops_it()
+    {
+        var a = accounts.Add(AgentId.ClaudeCode, dir.Sub("a"));
+        var file = store.Read<System.Text.Json.Nodes.JsonObject>("accounts")!;
+        file["accounts"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "acct-gone", ["agent"] = "openai-compatible", ["number"] = 1, ["folder"] = dir.Sub("gone"), ["added"] = clock.Now, ["on"] = true });
+        store.Write("accounts", file);
+
+        Assert.Equal([a], accounts.List().Select(x => x.Id));
+        Assert.Null(accounts.Find("acct-gone"));
+        accounts.Rename(a, "Work");
+        Assert.DoesNotContain("openai-compatible", File.ReadAllText(Path.Combine(dir.Path, "accounts.json")));
     }
 
     [Fact]
@@ -176,7 +189,6 @@ public class AccountsTests : IDisposable
         Assert.Equal(idle, accounts.Choose(AgentId.ClaudeCode, null));
         accounts.Switch(idle, false);
         Assert.Equal(busy, accounts.Choose(AgentId.ClaudeCode, null));
-        Assert.Null(accounts.Choose(AgentId.OpenAiCompatible, null));
 
         accounts.Record(busy, new Limited(clock.Now, "Opus", In(Min(60)), "raw"));   // a family limit holds that family only
         Assert.Equal(AccountState.Ready, StateOf(busy));
@@ -220,7 +232,7 @@ public class AccountsTests : IDisposable
     public void An_unknown_agent_or_account_is_refused_naming_what_exists()
     {
         var error = Assert.Throws<ArgumentException>(() => accounts.Add(new AgentId("nope"), dir.Sub("a")));
-        Assert.Contains("openai-compatible", error.Message);
+        Assert.Contains("claude-code", error.Message);
         Assert.Throws<ArgumentException>(() => accounts.Choose(new AgentId("nope"), null));
         Assert.Throws<KeyNotFoundException>(() => accounts.Switch(new AccountId("acct-none"), true));
     }

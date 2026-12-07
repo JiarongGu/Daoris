@@ -157,7 +157,7 @@ public class UsageAndSignInTests : IDisposable
         Assert.Equal(("agents.read.backoff", "1", "agents.read.empty"), (backoff.Key, backoff.Args!["n"], backoff.Parts!["last"].Key));
         Assert.True(backoff.Times!["until"] > h.Clock.Now);
 
-        var keyed = h.Accounts.Add(AgentId.OpenAiCompatible, h.Home("k"));
+        var keyed = h.Accounts.Add(TestAgents.StubNoModes, h.Home("k"));
         Assert.Null(await h.Fleet.ReadUsageAsync(keyed, CancellationToken.None));
         Assert.Equal("agents.read.no-probe", h.Fleet.WhyNoUsage(keyed)!.Words.Key);
     }
@@ -175,7 +175,7 @@ public class UsageAndSignInTests : IDisposable
         Assert.DoesNotContain("sk-ant", died.Args["last"]);
         Assert.DoesNotContain("pw@", died.Args["last"]);
 
-        using var slow = new Harness(readTimeout: TimeSpan.Zero);
+        using var slow = new Harness(with: o => o with { ReadTimeout = TimeSpan.Zero });
         var late = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
         Assert.Null(await slow.Fleet.ReadUsageAsync(late, CancellationToken.None));
         Assert.Equal("agents.read.timeout", slow.Fleet.WhyNoUsage(late)!.Words.Key);
@@ -295,13 +295,19 @@ public class UsageAndSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task A_read_that_runs_out_of_time_keeps_the_old_value_and_does_not_throw()
+    public async Task A_read_that_runs_past_its_deadline_on_the_fleet_s_clock_keeps_the_old_value_and_does_not_throw()
     {
-        using var slow = new Harness(readTimeout: TimeSpan.Zero);
-        var account = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
-        slow.Accounts.Record(account, new Used(slow.Clock.Now, [new WindowUse(WindowUse.FiveHours, 0.3, null)], UsageSource.Cli));
-        Assert.Null(await slow.Fleet.ReadUsageAsync(account, CancellationToken.None));
-        Assert.Equal(0.3, slow.Accounts.List().Single().Windows.Single().Window.UsedShare);
+        var account = h.Accounts.Add(TestAgents.Stub, h.Home("a"));
+        h.Accounts.Record(account, new Used(h.Clock.Now, [new WindowUse(WindowUse.FiveHours, 0.3, null)], UsageSource.Cli));
+        Directory.CreateDirectory(h.Home("a"));
+        File.WriteAllText(Path.Combine(h.Home("a"), "usage-hold"), "");   // the agent's read never answers
+        var reading = h.Fleet.ReadUsageAsync(account, CancellationToken.None);
+        var limit = new AgentFleetOptions().ReadTimeout;
+        await h.Clock.UntilWaiting(h.Clock.Now + limit, Patience.Token);   // the read's deadline is set, on the fleet's clock and not the wall's
+        h.Clock.Now += limit;
+        Assert.Null(await reading.WaitAsync(Harness.Guard));
+        Assert.Equal(0.3, h.Accounts.List().Single().Windows.Single().Window.UsedShare);
+        Assert.Equal("agents.read.timeout", h.Fleet.WhyNoUsage(account)!.Words.Key);
     }
 
     [Fact]

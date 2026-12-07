@@ -143,7 +143,6 @@ public class PaletteTests
         Assert.Equal(["command/entry/line/b"], Ids(Palette.Find(rows, DateTimeOffset.MinValue, "wea", "en", true, Noon, Words)));   // no places, no settings, no ask row
     }
 
-    sealed class Clock(DateTimeOffset now) : IClock { public DateTimeOffset Now { get; set; } = now; }
 
     /// <summary>A unit that holds one question and, once the test lets it, the same question as it later stands.</summary>
     sealed class Questions(Row question, Row? later = null) : IRowSource
@@ -169,7 +168,7 @@ public class PaletteTests
     }
 
     /// <summary>A service over the unit whose palette has been asked until it lists `offered`.</summary>
-    static async Task<ViewService> Serving(Questions unit, Clock clock, string offered, CancellationToken ct)
+    static async Task<ViewService> Serving(Questions unit, FakeClock clock, string offered, CancellationToken ct)
     {
         var service = new ViewService(new FakePermits(), [unit], Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock, _ => { }, Words);
         while (true)
@@ -180,13 +179,13 @@ public class PaletteTests
         }
     }
 
-    static Actor Root(Clock clock) => new Actors(Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock).Root;
+    static Actor Root(FakeClock clock) => new Actors(Path.Combine(Root(), "_fixtures", "views-palette", Guid.NewGuid().ToString("N")[..8]), clock).Root;
 
     [Fact]
     public async Task A_press_on_an_act_row_of_the_palette_goes_to_the_row_it_is_about_as_root_with_the_version_listed_and_a_verb_the_row_does_not_offer_is_refused()
     {
         var unit = new Questions(Question("question/1", "a", Yes, No));
-        var clock = new Clock(Noon);
+        var clock = new FakeClock { Now = Noon };
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
 
@@ -204,7 +203,7 @@ public class PaletteTests
     {
         var question = Question("question/1", "a", Yes, No);
         var unit = new Questions(question, question with { Version = 2, Acts = [Yes] });
-        var clock = new Clock(Noon);
+        var clock = new FakeClock { Now = Noon };
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         using var service = await Serving(unit, clock, "command/act/question/1/no", deadline.Token);
         var root = Root(clock);
@@ -229,7 +228,7 @@ public class PaletteTests
     {
         var unit = new Questions(Question("question/1", "a", Yes, No));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        using var service = await Serving(unit, new Clock(Noon), "command/act/question/1/no", deadline.Token);
+        using var service = await Serving(unit, new FakeClock { Now = Noon }, "command/act/question/1/no", deadline.Token);
 
         var none = service.Compose("palette", DateTimeOffset.MinValue, 50, "zzzz", "en")["palette"];
         var some = service.Compose("palette", DateTimeOffset.MinValue, 50, "merge", "en")["palette"];

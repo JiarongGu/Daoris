@@ -39,17 +39,17 @@ sealed class DoctrineCommand(HeldProcesses held, string? program = null) : IDoct
 /// then each change, what stops it and what root accepts, each by its `Class`) and what Apply did (kind `step`). Every row names its repository by
 /// `Subject`. Root's choices are a draft held here until Apply; nothing is written before. One reading at a time: a refresh and an Apply never overlap,
 /// and a repository's plan is read again only where its draft, its checkout or its casting moved.</summary>
-sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log) : IRowSource
+sealed class SetupRows(Home home, Units units, TimeProvider clock, Action<string> log) : IRowSource
 {
     public const string SetupKind = "setup";
     static readonly string[] Picked = ["push", "reader", "doctrine"];
 
     readonly SemaphoreSlim reading = new(1, 1);
-    readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds());   // given the rows read outside its lock: a plan is read from git
+    readonly RowFeed feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds());   // given the rows read outside its lock: a plan is read from git
     readonly Dictionary<string, Dictionary<string, string?>> drafts = [];
     readonly Dictionary<string, (string Read, SetupPlan Plan)> plans = [];
     readonly Dictionary<string, IReadOnlyList<SetupStep>> outcomes = [];
-    readonly DateTimeOffset start = clock.Now;
+    readonly DateTimeOffset start = clock.GetUtcNow();
 
     public string Kind => SetupKind;
 
@@ -271,7 +271,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// <summary>Who a role may be cast to: each agent the window can sign in, with any of its accounts or one of them.</summary>
     List<Row> CastOptions(string id, string repo)
     {
-        return [.. units.Fleet.Known.Where(a => !a.KeySigned || a.TakesKey).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
+        return [.. units.Fleet.Known.SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
             .Concat(units.Accounts.Of(a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Tag))))))];
     }
 

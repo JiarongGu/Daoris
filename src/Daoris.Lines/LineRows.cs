@@ -17,13 +17,13 @@ internal sealed class LineRows : IRowSource
     readonly Func<string?, Words> who;
     readonly RowFeed feed;
 
-    public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures, (string Name, Words Why, DateTimeOffset Until)? Machine, string? Asked)>> states, ILineDeeds deeds, IClock clock, Func<string?, Words> who,
+    public LineRows(Func<IReadOnlyList<(string Id, string Title, LineState State, IReadOnlyList<(DateTimeOffset At, LineFact Fact)> Facts, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed, IReadOnlyDictionary<int, PartFigures> Figures, (string Name, Words Why, DateTimeOffset Until)? Machine, string? Asked)>> states, ILineDeeds deeds, TimeProvider clock, Func<string?, Words> who,
         Func<IReadOnlySet<string>> stands, Func<string, long>? questionsEarlier = null)
     {
         this.who = who;
         earlier = questionsEarlier;
         this.deeds = deeds;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => { var standing = stands(); var ready = deeds.ReadyAgents(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, [.. ready.Where(agent => agent != s.State.Parts.LastOrDefault()?.Agent)], StoryRows.Earlier(s.Facts))
+        feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds(), () => { var standing = stands(); var ready = deeds.ReadyAgents(); return [.. states().SelectMany(s => Describe(s.Id, s.Title, s.State, deeds.Limit(s.Id, s.State), s.Figures, who, earlier?.Invoke(s.Id) ?? 0, s.Machine, s.Asked, [.. ready.Where(agent => agent != s.State.Parts.LastOrDefault()?.Agent)], StoryRows.Earlier(s.Facts))
             .Concat(StoryRows.Of(s.Id, s.Title, s.Facts, who, s.State.Parts)).Concat(StoryRows.Calls(s.Id, s.Facts, who, s.Allowed, standing)))]; });
     }
 

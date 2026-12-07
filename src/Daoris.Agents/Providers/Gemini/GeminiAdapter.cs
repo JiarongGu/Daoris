@@ -18,7 +18,6 @@ internal sealed class GeminiAdapter(string api = GeminiAdapter.Google) : AgentAd
     public override AgentId Id { get; } = new("gemini-cli");
     public override string AccountKey => "gemini-cli";
     public override string? HomeVariable => "GEMINI_CLI_HOME";
-    public override bool ChecksKey => true;
     public override string? ApiBase => api;
     public override string Program => "gemini";
     public override string Package => "@google/gemini-cli";
@@ -31,7 +30,7 @@ internal sealed class GeminiAdapter(string api = GeminiAdapter.Google) : AgentAd
     public override string? FullModeId => Ask;
     public override string? AskModeId => Ask;
     internal override AcpDialect Dialect => GeminiDialect.Instance;
-    internal override Task<SignInWhy?> CheckKeyAsync(ApiEndpoint endpoint, CancellationToken ct) => GeminiKeyCheck.RefusalAsync(endpoint, ct);
+    internal override Task<SignInWhy?> CheckKeyAsync(string model, string key, CancellationToken ct) => GeminiKeyCheck.RefusalAsync(api, model, key, ct);
 
     public override IReadOnlyList<string> Arguments(LaunchInput input) =>
         ["--acp", "--approval-mode", Ask, "--admin-policy", GeminiTakeover.Policy(input.Own), "--allowed-mcp-server-names", ServedTools.Name, .. input.Model is { } model ? new[] { "-m", model } : []];

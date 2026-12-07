@@ -21,7 +21,7 @@ sealed class Ledger
     readonly FileStore locks;
     readonly FactLog<LedgerFact> log;
 
-    public Ledger(string home, IClock clock)
+    public Ledger(string home, TimeProvider clock)
     {
         locks = new FileStore(home);
         log = new FactLog<LedgerFact>(home, "ledger", clock);

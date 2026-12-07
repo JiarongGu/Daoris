@@ -114,7 +114,7 @@ public class LandTests
         for (var i = 0; i < 3; i++)
         {
             await rig.Delivery.LandAsync(session, Rig.Id, i == 0 ? commit : rig.Commit("work", "a.txt", "theirs " + i + "\n"), Bound);
-            await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(60));   // no look awaits the decision
+            await rig.Delivery.LookAsync(Bound).WaitAsync(Patience.Span);   // no look awaits the decision
         }
         return (session, edit);
     }

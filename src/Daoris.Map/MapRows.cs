@@ -14,12 +14,14 @@ public sealed class MapRows : IRowSource, IDisposable
     readonly Func<RepoId, Task> refresh;
     readonly RowFeed feed;
     readonly RowEvidence asOf;
+    readonly IPermits permits;
+    readonly IActors actors;
     readonly Dictionary<string, EdgeKey> corrections = [];
 
-    public MapRows(RepositoryMap map, IClock clock, Func<RepoId, Task> refresh)
+    public MapRows(RepositoryMap map, TimeProvider clock, Func<RepoId, Task> refresh, IPermits permits, IActors actors)
     {
-        (this.map, this.refresh) = (map, refresh);
-        asOf = new RowEvidence("measured", clock.Now, null);
+        (this.map, this.refresh, this.permits, this.actors) = (map, refresh, permits, actors);
+        asOf = new RowEvidence("measured", clock.GetUtcNow(), null);
         feed = new RowFeed(asOf.AsOf.ToUnixTimeMilliseconds(), Build);
         map.Changed += feed.Refresh;
     }
@@ -30,7 +32,7 @@ public sealed class MapRows : IRowSource, IDisposable
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        if (press.By is not { Kind: ActorKind.Root } by) return Refuse("owner");
+        if (press.By is not { } by || !permits.Holds(by, Acts.Configure)) return Refuse("permission");
         ct.ThrowIfCancellationRequested();
         if (press.Verb == "refresh")
         {
@@ -66,7 +68,7 @@ public sealed class MapRows : IRowSource, IDisposable
             }
             else if (!corrections.TryGetValue(row.Id, out edge!)) return Refuse("act");
 
-            map.Correct(Enum.Parse<Act>(press.Verb, ignoreCase: true), edge, reason, by.Called);
+            map.Correct(Enum.Parse<Act>(press.Verb, ignoreCase: true), edge, reason, by.Id);
             var changed = feed.Find(EdgeId(repo, edge));
             return new Answer(changed ?? feed.Find(Pane(repo))!, null)
             {
@@ -166,8 +168,7 @@ public sealed class MapRows : IRowSource, IDisposable
         List<string> children = [EvidenceGroup("consumes", edge.Consumed), EvidenceGroup("provides", edge.Provided)];
         var historyRows = history.Select((c, n) =>
         {
-            var actor = c.By == "root" ? new Words("actor.root") : WordsOf("history.actor", ("name", c.By));
-            var title = new Words($"map.history.{c.Act.ToString().ToLowerInvariant()}", Parts: new Dictionary<string, Words> { ["by"] = actor });
+            var title = new Words($"map.history.{c.Act.ToString().ToLowerInvariant()}", Parts: new Dictionary<string, Words> { ["by"] = actors.Describe(c.By) });
             return hold(RowOf($"{id}/history/{n}", repo, new Text(title, null), detail: Text.Written(c.Reason)));
         });
         children.Add(Group("history", [.. historyRows]));
@@ -188,9 +189,12 @@ public sealed class MapRows : IRowSource, IDisposable
             ["rung"] = WordsOf($"rung.{edge.Rung.ToString().ToLowerInvariant()}"),
             ["freshness"] = edge.Evidenced ? Freshness(edge.Consumed.Concat(edge.Provided).Any(e => e.Stale)) : WordsOf("freshness.no-evidence"),
         };
-        if (edge.Status != EdgeStatus.Found) words["status"] = WordsOf(edge.Status == EdgeStatus.PinnedNoEvidence ? "status.pinned-no-evidence" : $"status.{edge.Status.ToString().ToLowerInvariant()}");
+        var by = edge.Status is EdgeStatus.Added or EdgeStatus.Pinned;
+        if (by) words["by"] = actors.Describe(history.Last().By);
+        else if (edge.Status != EdgeStatus.Found) words["status"] = WordsOf($"status.{(edge.Status == EdgeStatus.PinnedNoEvidence ? "pinned-no-evidence" : "suppressed")}");
         var args = new Dictionary<string, string> { ["kind"] = surface.Kind, ["key"] = surface.Key };
-        return RowOf(id, repo, Text.Written(Other(repo, edge.Key).Value), Shape.Entry, new Text(new Words(words.ContainsKey("status") ? "map.edge.corrected" : "map.edge.detail", args, words), null),
+        var key = by ? $"map.edge.{edge.Status.ToString().ToLowerInvariant()}" : words.ContainsKey("status") ? "map.edge.corrected" : "map.edge.detail";
+        return RowOf(id, repo, Text.Written(Other(repo, edge.Key).Value), Shape.Entry, new Text(new Words(key, args, words), null),
             children, style: "stated");
     }
 

@@ -136,21 +136,24 @@ public class CodexSignInTests : IDisposable
     [InlineData(true)]
     public async Task A_sign_in_the_owner_cancels_or_nobody_finishes_in_time_cancels_the_login_on_the_server_and_ends_the_server(bool late)
     {
-        using var timed = new Harness(with: o => o with { SignInTimeout = late ? TimeSpan.FromSeconds(5) : TimeSpan.FromMinutes(5) });   // long enough for the login to start on a loaded machine
-        var id = SignedOut(timed, "login-hold");
+        var id = SignedOut(h, "login-hold");
         using var cancel = new CancellationTokenSource();
         var asked = new TaskCompletionSource<SignInAsk>();
-        var signing = timed.Fleet.SignInAsync(id, cancel.Token, null, a => asked.TrySetResult(a));
-        await asked.Task.WaitAsync(Harness.Guard);   // the login is under way
+        var signing = h.Fleet.SignInAsync(id, cancel.Token, null, a => asked.TrySetResult(a));
+        await asked.Task.WaitAsync(Harness.Guard);   // the login is under way, its deadline set
 
-        if (late) Assert.Equal(SignInWhy.Timeout, (await Assert.ThrowsAsync<SignInStopped>(() => signing.WaitAsync(Harness.Guard))).Why);
+        if (late)
+        {
+            h.Clock.Now += new AgentFleetOptions().SignInTimeout;   // the fleet's own limit passes, on its clock
+            Assert.Equal(SignInWhy.Timeout, (await Assert.ThrowsAsync<SignInStopped>(() => signing.WaitAsync(Harness.Guard))).Why);
+        }
         else
         {
             cancel.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signing.WaitAsync(Harness.Guard));
         }
 
-        var home = timed.Home("a");
+        var home = h.Home("a");
         Assert.Equal("login-browser", File.ReadAllText(Path.Combine(home, "login-cancelled")));
         Assert.True(Ended(int.Parse(File.ReadAllText(Path.Combine(home, "login-pid")))));
     }

@@ -38,12 +38,12 @@ public sealed class Accounts
     const string FileName = "accounts", ConversationsFileName = "conversations";
 
     readonly FileStore store;
-    readonly IClock clock;
+    readonly TimeProvider clock;
 
     /// <summary>`profile` is where the machine's own sign-ins are kept (the user's profile folder when none is given).</summary>
-    public Accounts(FileStore store, IClock clock, string? profile = null) : this(store, clock, profile is null ? AgentAdapter.Shipped : AgentAdapter.ShippedIn(profile)) { }
+    public Accounts(FileStore store, TimeProvider clock, string? profile = null) : this(store, clock, profile is null ? AgentAdapter.Shipped : AgentAdapter.ShippedIn(profile)) { }
 
-    internal Accounts(FileStore store, IClock clock, IReadOnlyList<AgentAdapter> adapters)
+    internal Accounts(FileStore store, TimeProvider clock, IReadOnlyList<AgentAdapter> adapters)
     {
         this.store = store;
         this.clock = clock;
@@ -71,7 +71,7 @@ public sealed class Accounts
 
     static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
 
-    /// <summary>Where the agent keeps the machine's own sign-in, for an account that uses it; null for a kind signed in by a key.</summary>
+    /// <summary>Where the agent keeps the machine's own sign-in, for an account that uses it; null for a kind that keeps none.</summary>
     public string? MachineHomeOf(AgentId agent) => (Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent))).MachineHome;
 
     /// <summary>Adds an account of an agent in a folder it owns, which no other account holds: two accounts on one folder are one sign-in and one
@@ -87,7 +87,7 @@ public sealed class Accounts
                 throw new ArgumentException($"account {holder.Id} ({AdapterOf(holder).Id.Value} #{holder.Number}) already keeps its sign-in in that folder");
             var number = Math.Max(list.Where(a => a.Agent == adapter.AccountKey).Select(a => a.Number).DefaultIfEmpty().Max(), issued.GetValueOrDefault(adapter.AccountKey)) + 1;
             issued[adapter.AccountKey] = number;
-            list.Add(new AccountFact(id, adapter.AccountKey, null, number, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
+            list.Add(new AccountFact(id, adapter.AccountKey, null, number, folder, clock.GetUtcNow(), On: true, SignedIn: false, AllowExtra: false,
             FailCount: 0, RetryAt: null, Note: null));
         });
         return new AccountId(id);
@@ -107,15 +107,18 @@ public sealed class Accounts
         File.Move(temp, Path.Combine(fact.Folder, KeyFile), overwrite: true);
     }
 
-    /// <summary>The API an account given its key is held by: its kind's address, the key and the model kept in its folder; null where none was given.</summary>
-    internal ApiEndpoint? Endpoint(AccountId account)
+    /// <summary>The key the owner gave an account of a kind signed in by a key; null where none was given.</summary>
+    internal string? Key(AccountId account) => Kept(account) is { } kept ? Json.Str(kept["key"]) is { Length: > 0 } key ? key : null : null;
+
+    /// <summary>The model the account's key is checked against; null where none was given.</summary>
+    internal string? CheckedModel(AccountId account) => Kept(account) is { } kept ? Json.Str(kept["model"]) : null;
+
+    System.Text.Json.Nodes.JsonNode? Kept(AccountId account)
     {
         if (List().All(a => a.Id != account)) return null;
         var fact = Fact(account);
         var file = Path.Combine(fact.Folder, KeyFile);
-        if (AdapterOf(fact).ApiBase is not { } api || !File.Exists(file)) return null;
-        var kept = Json.Parse(File.ReadAllText(file));
-        return Json.Str(kept?["key"]) is { Length: > 0 } key ? new ApiEndpoint(api, Json.Str(kept?["model"]) ?? "", key) : null;
+        return AdapterOf(fact).ApiBase is null || !File.Exists(file) ? null : Json.Parse(File.ReadAllText(file));
     }
 
     /// <summary>Removes an account: its record, and the folder that holds Daoris's copy of its sign-in. An account that uses the agent's own sign-in on this machine (its folder is the agent's) loses
@@ -160,7 +163,7 @@ public sealed class Accounts
 
     public IReadOnlyList<AccountView> List()
     {
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         return [.. Load().Select(a => View(a, now))];
     }
 
@@ -178,7 +181,7 @@ public sealed class Accounts
     /// account rows alone, so no other reader of the accounts holds it.</summary>
     internal IReadOnlyList<(AccountView View, AccountIdentity? Who)> Shown()
     {
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         return [.. Load().Select(a => (View(a, now), a.SignedIn ? Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Identity(a.Folder) ?? told.GetValueOrDefault(a.Id) : null))];
     }
 
@@ -195,7 +198,7 @@ public sealed class Accounts
     public AccountId? Choose(AgentId agent, string? family)
     {
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
-        return AccountJudge.Choose(Load(), adapter.AccountKey, family, clock.Now) is { } chosen ? new AccountId(chosen.Id) : null;
+        return AccountJudge.Choose(Load(), adapter.AccountKey, family, clock.GetUtcNow()) is { } chosen ? new AccountId(chosen.Id) : null;
     }
 
     /// <summary>Off tears nothing down. On clears the stored wait and failures, so the account is choosable at once.</summary>
@@ -265,8 +268,9 @@ public sealed class Accounts
         return Read().Accounts;
     }
 
+    // A record of a kind no adapter serves (one an earlier build wrote) is absent: never listed, never offered a sign-in, dropped by the next write.
     (List<AccountFact> Accounts, Dictionary<string, int> Issued) Read() =>
-        store.Read<AccountsFile>(FileName) is { } file ? ([.. file.Accounts], new(file.Issued ?? new Dictionary<string, int>())) : ([], []);
+        store.Read<AccountsFile>(FileName) is { } file ? ([.. file.Accounts.Where(a => Adapters.Any(x => x.AccountKey == a.Agent))], new(file.Issued ?? new Dictionary<string, int>())) : ([], []);
 
     void Update(AccountId account, Func<AccountFact, AccountFact> change) =>
         Change(list =>

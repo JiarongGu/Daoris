@@ -29,9 +29,6 @@ public class FailureTableTests
         // codex-acp
         { "codex-acp", "Not logged in", EndKind.Access, null, "" },
         { "codex-acp", "Selected model is at capacity right now", EndKind.Transient, null, "" },
-        // openai-compatible: no sentence of this kind is recorded yet, so only its guessed rows are held
-        { "openai-compatible", "no key", EndKind.Access, null, "" },
-        { "openai-compatible", "unrecorded words", EndKind.Fatal, null, "" },
     };
 
     [Theory]
@@ -53,7 +50,6 @@ public class FailureTableTests
     [InlineData("claude-code", "  You’ve hit your weekly limit · resets Dec 5, 4pm (UTC)\n", EndKind.Limit)]
     [InlineData("claude-code", "authentication required", EndKind.Access)]
     [InlineData("codex-acp", "Not logged in", EndKind.Access)]
-    [InlineData("openai-compatible", "no key", EndKind.Access)]
     public void A_turn_s_last_message_that_begins_with_a_recorded_limit_or_sign_out_is_that_failure(string agent, string message, EndKind kind) =>
         Assert.Equal(kind, AgentAdapter.For(new AgentId(agent))!.ReadFinal(message, Now, TimeZoneInfo.Utc)?.Kind);
 
@@ -65,7 +61,6 @@ public class FailureTableTests
     [InlineData("claude-code", "API Error: 529 overloaded_error")]
     [InlineData("codex-acp", "Selected model is at capacity right now")]
     [InlineData("codex-acp", "I told them: Not logged in")]
-    [InlineData("openai-compatible", "there was no key in the file")]
     public void Anything_else_in_a_turn_s_last_message_is_the_agent_s_answer_and_not_a_failure(string agent, string message) =>
         Assert.Null(AgentAdapter.For(new AgentId(agent))!.ReadFinal(message, Now, TimeZoneInfo.Utc));
 

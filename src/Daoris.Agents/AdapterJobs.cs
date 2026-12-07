@@ -8,7 +8,7 @@ public sealed record AdapterJob(AgentId Kind, bool Update, DateTimeOffset Began,
 
 /// <summary>The installs and updates of the agents' adapters that the provider list presses: the toolchain's own update of one kind (the very one the console's `agent update` runs),
 /// at most one for a kind at a time, each with its cancel. A sign-in never installs; this does, from the provider list, before anyone signs in.</summary>
-public sealed class AdapterJobs(ToolchainUpdater updater, Toolchain toolchain, IClock clock, Action<string>? log = null)
+public sealed class AdapterJobs(ToolchainUpdater updater, Toolchain toolchain, TimeProvider clock, Action<string>? log = null)
 {
     readonly object gate = new();
     readonly Dictionary<string, (AdapterJob Job, Task Task, CancellationTokenSource Cancel)> running = [];
@@ -26,16 +26,16 @@ public sealed class AdapterJobs(ToolchainUpdater updater, Toolchain toolchain, I
     /// <summary>The version of the adapter installed for a kind; null where none is.</summary>
     public string? VersionOf(AgentId kind) => toolchain.Entry(kind)?.Version;
 
-    /// <summary>Starts the install (or the update, when `update`) of a kind to its latest version, and returns the job's task, which never throws; one already running is that same task. A kind that ships as no package is refused.</summary>
+    /// <summary>Starts the install (or the update, when `update`) of a kind to its latest version, and returns the job's task, which never throws; one already running is that same task. A kind that is no shipped agent is refused.</summary>
     public Task Start(AgentId kind, bool update)
     {
-        if (!AgentAdapter.Shipped.Any(a => a.Id == kind && a.Package is not null)) throw new ArgumentException($"'{kind.Value}' ships as no package, so there is nothing to install", nameof(kind));
+        if (!AgentAdapter.Shipped.Any(a => a.Id == kind)) throw new ArgumentException($"'{kind.Value}' is not an agent of this build", nameof(kind));
         Task task;
         lock (gate)
         {
             if (running.TryGetValue(kind.Value, out var existing)) return existing.Task;
             var cancel = new CancellationTokenSource();
-            var job = new AdapterJob(kind, update, clock.Now);
+            var job = new AdapterJob(kind, update, clock.GetUtcNow());
             task = Task.Run(() => RunAsync(job, cancel));
             running[kind.Value] = (job, task, cancel);
             failed.Remove(kind.Value);

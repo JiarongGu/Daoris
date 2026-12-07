@@ -5,7 +5,7 @@ namespace Daoris.Agents;
 
 /// <summary>What a launch is worked out from. Model is the one the run asked for; Scratch the folder Daoris owns for a launch's own files, neither the home nor the copy.</summary>
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
-    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null, (string Name, string Email)? CommitAs = null, string? Model = null, string? Scratch = null)
+    string? Cli = null, string? Program = null, (string Name, string Email)? CommitAs = null, string? Model = null, string? Scratch = null)
 {
     public static readonly string DefaultScratch = Path.Combine(Path.GetTempPath(), "daoris-launch");
     public string Own => Scratch ?? DefaultScratch;

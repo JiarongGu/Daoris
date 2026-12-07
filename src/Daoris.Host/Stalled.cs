@@ -10,9 +10,9 @@ sealed class StalledRows : IRowSource
 {
     readonly RowFeed feed;
 
-    public StalledRows(Bus bus, IClock clock)
+    public StalledRows(Bus bus, TimeProvider clock)
     {
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), () => [.. bus.Stalled.Select(Describe)]);
+        feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds(), () => [.. bus.Stalled.Select(Describe)]);
         bus.StalledChanged += feed.Refresh;
     }
 

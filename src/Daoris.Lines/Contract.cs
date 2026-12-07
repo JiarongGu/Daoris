@@ -62,7 +62,7 @@ public sealed record LinesOptions(IWork Work, IDelivery Delivery, ICopies Copies
     /// <summary>Whether a word is Daoris's own note (its units `lines` and `delivery`), untagged in a brief; every other speaker is tagged alike.</summary>
     public static bool Own(string by) => by is "lines" or "delivery";
 
-    public IClock? Clock { get; init; }
+    public TimeProvider? Clock { get; init; }
     public ILineAccounts Accounts { get; init; } = new NoAccounts();
     /// <summary>The scheduler a line's next part is queued with (through the agents' door, `IAgents.Admit`): a change of it wakes the lines that asked it.</summary>
     public required Scheduler Scheduler { get; init; }

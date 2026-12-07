@@ -10,5 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
+    <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

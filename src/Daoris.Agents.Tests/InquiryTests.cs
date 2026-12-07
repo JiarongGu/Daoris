@@ -58,9 +58,9 @@ public class InquiryTests : IDisposable
     [Fact]
     public async Task An_agent_with_no_read_only_mode_is_refused_naming_it()
     {
-        var answer = await Inquiries.AskAsync(h.Fleet, Ask("x") with { Agent = AgentId.OpenAiCompatible }, CancellationToken.None);
+        var answer = await Inquiries.AskAsync(h.Fleet, Ask("x") with { Agent = TestAgents.StubNoModes }, CancellationToken.None);
         Assert.Equal(Outcome.Refused, answer.Outcome);
-        Assert.Contains("openai-compatible", answer.Raw);
+        Assert.Contains("stub-no-modes", answer.Raw);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class InquiryTests : IDisposable
 
     sealed class OneRun(Run run) : IAgents
     {
-        public Ticket Admit(StartRequest request, Seating seat) => new Scheduler(new Daoris.Kernel.Tests.TestMachine(), new SystemClock()).Queue(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, seat.Session, seat.Role, seat.Patience));
+        public Ticket Admit(StartRequest request, Seating seat) => new Scheduler(new Daoris.Kernel.Tests.TestMachine(), TimeProvider.System).Queue(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, seat.Session, seat.Role, seat.Patience));
         public IReadOnlyList<AgentInfo> Known => [];
         public Task<Run> StartAsync(StartRequest request, CancellationToken ct) => Task.FromResult(run);
         public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) => throw new NotSupportedException();

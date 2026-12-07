@@ -7,7 +7,7 @@ namespace Daoris.Host;
 
 /// <summary>Root's three composers and what they pick from, as rows: `composer/ask` (children: the door `choice/assistant` first, which Views hears and puts to her session, then the registered repositories, kind `repository`, which this
 /// source also publishes from `repositories.json`), `composer/repository` and `composer/account`, the provider list (shape Providers; children: a `provider/<agent>` row for each agent the window
-/// can add (not a kind signed in by a key), with its name, what it is, where its adapter stands (not installed, installing, installed with its version, updating) and its acts: *Install* until it is
+/// can add with its name, what it is, where its adapter stands (not installed, installing, installed with its version, updating) and its acts: *Install* until it is
 /// installed, then *Sign in* and, where the agent keeps one, *Use this machine's own sign-in*, and *Update*; while a job runs, *Cancel*; no name is asked).
 /// A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`open`, `repo add`, `account add --machine`) through
 /// <see cref="Verbs"/> as root, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that
@@ -23,9 +23,9 @@ sealed class RootRows : IRowSource
     readonly DateTimeOffset start;
     readonly RowFeed feed;
 
-    public RootRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock, Action<string>? openFolder = null)
+    public RootRows(Home home, Units units, Verbs verbs, TimeProvider clock, Action<string>? openFolder = null)
     {
-        (this.home, this.units, this.verbs, this.openFolder, start) = (home, units, verbs, openFolder, clock.Now);
+        (this.home, this.units, this.verbs, this.openFolder, start) = (home, units, verbs, openFolder, clock.GetUtcNow());
         feed = new(start.ToUnixTimeMilliseconds(), Build);
         units.Jobs.Changed += Refresh;   // an install or update started, ended or failed
     }
@@ -113,7 +113,7 @@ sealed class RootRows : IRowSource
     {
         var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
             new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), null, RowState.Idle, null, null, null, openFolder is null ? [] : [new Act(OpenFolder, new Words("host.act.open-folder"), false)], Seen("read"), [])).ToList();
-        var providers = units.Fleet.Known.Where(a => !a.KeySigned || a.TakesKey).Select(a => ProviderRow(a)).ToList();
+        var providers = units.Fleet.Known.Select(a => ProviderRow(a)).ToList();
         // A provider whose key the owner pastes picks the model the key is checked against among choices of its own.
         var models = units.Fleet.Known.Where(a => a.TakesKey).SelectMany(a => a.Models.Select(m =>
             new Row($"provider/{a.Id.Value}/model/{m}", "choice", 0, Text.Written(m), null, RowState.Idle, null, null, null, [], Seen("read"), []))).ToList();

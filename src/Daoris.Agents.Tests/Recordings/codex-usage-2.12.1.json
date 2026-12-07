@@ -1,0 +1,19 @@
+{
+  "adapter": "codex-app-server",
+  "version": "0.172.0",
+  "recorded": "2026-12-01",
+  "usage": {
+    "line": "{\"id\":2,\"result\":{\"ordinaryUsageAllowed\":true,\"rateLimits\":{\"limitId\":\"codex\",\"limitName\":null,\"normalModelSlug\":null,\"primary\":{\"usedPercent\":1,\"windowDurationMins\":300,\"resetsAt\":1796097052},\"secondary\":{\"usedPercent\":76,\"windowDurationMins\":10080,\"resetsAt\":1796485888},\"credits\":{\"hasCredits\":true,\"unlimited\":false,\"balance\":null},\"individualLimit\":{\"limit\":\"0\",\"used\":\"0.0\",\"remainingPercent\":0,\"resetsAt\":1796083201},\"spendControlReached\":true,\"planType\":\"team\",\"rateLimitReachedType\":null}}}",
+    "plan": "team",
+    "expected": [
+      {
+        "lengthMinutes": 300,
+        "share": 0.01
+      },
+      {
+        "lengthMinutes": 10080,
+        "share": 0.76
+      }
+    ]
+  }
+}

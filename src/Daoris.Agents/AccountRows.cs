@@ -79,7 +79,7 @@ public sealed class AccountRows : IRowSource
 
     readonly Accounts accounts;
     readonly IAgents agents;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly RowFeed feed;
     readonly object gate;   // the feed's, so a build reads the sign-ins and a press is judged and done at one moment
     readonly HashSet<string> signingIn = [];
@@ -93,12 +93,12 @@ public sealed class AccountRows : IRowSource
     bool looking;   // the owner has the accounts page in front
     DateTimeOffset swept;   // when the page last looked for stale readings
 
-    public AccountRows(Accounts accounts, IAgents agents, IClock clock)
+    public AccountRows(Accounts accounts, IAgents agents, TimeProvider clock)
     {
         this.accounts = accounts;
         this.agents = agents;
         this.clock = clock;
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), Current);
+        feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds(), Current);
         gate = feed.Gate;
         accounts.Changed += () => _ = Task.Run(RefreshSafe);   // never inside the writer's call
     }
@@ -116,9 +116,6 @@ public sealed class AccountRows : IRowSource
 
     /// <summary>How often a lapsed limit is looked for while someone watches; the clock changes a row with no write.</summary>
     internal TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(30);
-
-    /// <summary>Where the refresh ticks come from while someone watches: the beat of <see cref="Poll"/> unless a test gives its own.</summary>
-    internal Func<CancellationToken, IAsyncEnumerable<bool>>? Ticks { get; init; }
 
     /// <summary>Where a refresh that failed is said; the next refresh and the timer go on.</summary>
     internal Action<Exception> Log { get; init; } = e => Trace.TraceError(e.ToString());
@@ -138,7 +135,8 @@ public sealed class AccountRows : IRowSource
     {
         try
         {
-            await foreach (var _ in Ticks?.Invoke(ct) ?? Beat(Poll, ct))
+            using var timer = new PeriodicTimer(Poll, clock);   // on the units' clock, keeping its cadence: a refresh that runs past a beat is followed by it at once
+            while (await timer.WaitForNextTickAsync(ct))
             {
                 RefreshSafe();
                 SweepIfDue();
@@ -176,15 +174,15 @@ public sealed class AccountRows : IRowSource
     Task LookSweep()
     {
         if (sweeping is { IsCompleted: false } running) return running;
-        if (clock.Now - swept < SweepEvery) return Task.CompletedTask;
-        swept = clock.Now;
+        if (clock.GetUtcNow() - swept < SweepEvery) return Task.CompletedTask;
+        swept = clock.GetUtcNow();
         return sweeping = Task.Run(() => SweepAsync(onlyStale: true));
     }
 
     // Reads the accounts that can be read, a few at a time; stale ones only, or all. A read that threw is logged and leaves the others to go on.
     async Task SweepAsync(bool onlyStale)
     {
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         // The owner's *Read all* reads the limited too; an automatic sweep leaves them (the fleet would refuse).
         // A kind with no usage probe has nothing to read, so no sweep asks it.
         var due = accounts.List().Where(a => CanRead(a.State) && a.Provider is { } kind && accounts.Adapter(new AgentId(kind))?.Usage is not null
@@ -217,12 +215,6 @@ public sealed class AccountRows : IRowSource
     }
 
     static bool CanRead(AccountState state) => state is not (AccountState.Off or AccountState.SignedOut);
-
-    static async IAsyncEnumerable<bool> Beat(TimeSpan every, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        using var timer = new PeriodicTimer(every);
-        while (await timer.WaitForNextTickAsync(ct)) yield return true;
-    }
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
@@ -321,7 +313,7 @@ public sealed class AccountRows : IRowSource
         {
             if (!signingIn.Add(id.Value)) return new(false, Say(AccountWords.RefusedSignInBusy, who), Busy: true);
             running[id.Value] = (done.Task, own);
-            phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Todo, clock.Now))];
+            phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Todo, clock.GetUtcNow()))];
             Refresh();
         }
         var verdict = new SignInVerdict(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
@@ -386,7 +378,7 @@ public sealed class AccountRows : IRowSource
     {
         var current = new List<Row>();
         var shown = accounts.Shown();
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         // Where a limit would move to: the one choice the starts use, among the accounts of a kind that has more than one to move between.
         var next = shown.GroupBy(s => s.View.Agent).Where(g => g.Count(s => s.View.On && s.View.SignedIn) > 1)
             .Select(g => accounts.Choose(KindOf(g.First().View), null)).OfType<AccountId>().ToHashSet();
@@ -591,8 +583,8 @@ public sealed class AccountRows : IRowSource
         {
             if (!phases.TryGetValue(id.Value, out var list)) return;
             if (reached == SignInPhase.Checking) asks.Remove(id.Value);
-            phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.Now, Detail = f.Phase == SignInPhase.Browser ? null : f.Detail }   // what the agent asked of root is done with when its login is
-                : f.Phase == reached && f.State is RowState.Todo ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.Now }
+            phases[id.Value] = [.. list.Select(f => f.Phase < reached && f.State != RowState.Done ? f with { State = RowState.Done, At = clock.GetUtcNow(), Detail = f.Phase == SignInPhase.Browser ? null : f.Detail }   // what the agent asked of root is done with when its login is
+                : f.Phase == reached && f.State is RowState.Todo ? f with { State = reached == SignInPhase.Browser ? RowState.NeedsYou : RowState.Working, At = clock.GetUtcNow() }
                 : f.Phase > reached && f.State == RowState.Working ? f with { State = RowState.Todo } : f)];
             Refresh();
         }
@@ -620,7 +612,7 @@ public sealed class AccountRows : IRowSource
             asks.Remove(id.Value);
             running.Remove(id.Value);
             if (verdict.SignedIn || cancelled || !phases.TryGetValue(id.Value, out var list)) phases.Remove(id.Value);
-            else phases[id.Value] = [.. list.Select(f => f.State is RowState.Working or RowState.NeedsYou ? f with { State = RowState.Failed, At = clock.Now, Detail = verdict.Words } : f)];
+            else phases[id.Value] = [.. list.Select(f => f.State is RowState.Working or RowState.NeedsYou ? f with { State = RowState.Failed, At = clock.GetUtcNow(), Detail = verdict.Words } : f)];
             Refresh();
         }
     }

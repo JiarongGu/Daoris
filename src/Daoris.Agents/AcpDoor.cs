@@ -165,7 +165,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     // A kind handed its key over the protocol gets it here, in `authenticate` alone, before any session: never in its environment, a file or an argument.
     async Task Authenticate(CancellationToken ct)
     {
-        if (Dialect.Authenticate(s.Secret) is { } given) await Request("authenticate", given, ct);
+        if (s.Key?.Invoke() is { } key && Dialect.Authenticate(key) is { } given) await Request("authenticate", given, ct);
     }
 
     async Task Open(CancellationToken ct)

@@ -49,12 +49,14 @@ public class GeminiTests
         },
     };
 
-    static Harness Fleet(Scratch record, string? api = null) => new(endpointOf: _ => new ApiEndpoint(api ?? "http://127.0.0.1:9", Model, Key),
+    // Gemini registered over the API a test names (none answers at the default), beside the stand-ins.
+    static Harness Fleet(Scratch record, string? api = null) => new(adapters: _ => [.. TestAgents.All.Where(a => a.Id != Gemini), new GeminiAdapter(api ?? "http://127.0.0.1:9")],
         with: o => o with { Inherited = new Dictionary<string, string> { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "", ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot") ?? "", ["STUB_RECORD"] = record.Path } });
 
     static AccountId Account(Harness h, JsonObject replay)
     {
         var id = h.Accounts.Add(Gemini, h.Home("g"));
+        h.Accounts.GiveKey(id, Key, Model);
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(h.Home("g")).FullName, "replay.json"), replay.ToJsonString());
         return id;
     }
@@ -173,12 +175,12 @@ public class GeminiTests
     [Fact]
     public void A_pasted_key_is_kept_in_the_account_s_own_folder_alone_and_leaves_with_it()
     {
-        using var h = new Harness(endpointOf: _ => null);
+        using var h = new Harness();
         var account = h.Accounts.Add(Gemini, h.Home("g"));
 
         h.Accounts.GiveKey(account, Key, Model);
 
-        Assert.Equal((Key, Model), (h.Accounts.Endpoint(account)!.Key, h.Accounts.Endpoint(account)!.Model));
+        Assert.Equal((Key, Model), (h.Accounts.Key(account), h.Accounts.CheckedModel(account)));
         Assert.DoesNotContain(Directory.GetFiles(h.Dir.Path, "*", SearchOption.AllDirectories).Where(f => !f.StartsWith(h.Home("g"), StringComparison.OrdinalIgnoreCase)),
             f => File.ReadAllText(f).Contains(Key, StringComparison.Ordinal));   // in no record of the accounts
         h.Accounts.Remove(account);

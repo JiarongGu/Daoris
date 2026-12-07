@@ -10,20 +10,20 @@ namespace Daoris.Work;
 /// review a landing (root, or a role), judged at that place. Each question has one bus request, opened with it and ended with its answer (who answered, the tier), whose id the port returns; the
 /// request ended first withdraws the question. The asking session is the landing's session, so no actor of it answers. A session's landing questions are asked as the session's own actor
 /// (a job scoped to Delivery and carrying the session, minted once per session in this process), each about one candidate and what is asked of it (its subject is `session/commit/requirement`, or `/land` for a decision).</summary>
-public sealed class Reviews(Work work, ISeats seats, IClock? clock = null) : IReviews
+public sealed class Reviews(Work work, ISeats seats, TimeProvider? clock = null) : IReviews
 {
     /// <summary>The act of landing a session's candidate on its line; root's card for it decides on the repository and the commit, as its evidence. A requirement
     /// passed up (a reader's, a declared check's) is a check of that commit: yes passes the check, no sends the change back to its builder.</summary>
     public const string Check = "change.check";
 
-    readonly IClock time = clock ?? new SystemClock();
+    readonly TimeProvider time = clock ?? TimeProvider.System;
     readonly ConcurrentDictionary<string, Actor> askers = new();
 
     Actor Asker(SessionId session) => askers.GetOrAdd(session.Value, s => work.Actors.Mint(ActorKind.Job, null, new ActorScope("delivery", s)));
 
     public async Task<string> AskAsync(SessionId session, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, string? requirement = null)
     {
-        var (place, deadline, subject) = (seats.PlaceOf(repo), work.PastVacancy(time.Now), $"{session.Value}/{commit}/{(kind == IReviews.Land ? "land" : requirement ?? role)}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches root
+        var (place, deadline, subject) = (seats.PlaceOf(repo), work.PastVacancy(time.GetUtcNow()), $"{session.Value}/{commit}/{(kind == IReviews.Land ? "land" : requirement ?? role)}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches root
         var notGiven = role == IReviews.Root && requirement is not null && requirement != role && kind != IReviews.Land;   // root as the role of a check not given (named by its check), not as who the policy made decide
         var question = role == IReviews.Root && !notGiven   // the policy made landing these paths root's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{session.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",

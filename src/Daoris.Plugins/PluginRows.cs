@@ -8,9 +8,9 @@ namespace Daoris.Plugins;
 
 /// <summary>Kind `plugin`, a row of Settings, Plugins: one per installed plugin, its id as written, its version, whether it is off, on and resting, or running,
 /// and its one switch as its act (root's press; any other is refused). Words in `Words.json`.</summary>
-sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
+sealed class PluginRows(Plugins plugins, TimeProvider clock) : IRowSource
 {
-    readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds());
+    readonly RowFeed feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds());
 
     public string Kind => "plugin";
 
@@ -43,7 +43,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
     {
         lock (feed.Gate)
         {
-            var read = clock.Now;
+            var read = clock.GetUtcNow();
             var listed = plugins.List();
             var granted = listed.ToDictionary(p => "plugin/" + p.Id, p => p.Granted);
             feed.Apply([.. listed.Select(p =>
@@ -81,7 +81,7 @@ sealed class PluginRows(Plugins plugins, IClock clock) : IRowSource
 /// prompt, confidential }`): one field root fills under the row's title (`Titled`), its words as written, `confidential` (true or false, or the answer is refused) drawing it masked and never shown back. An answer is bounded: at
 /// most 50 rows, 3 acts a row and 200 characters a title. A press on an act or a form's send, at the version the presser read, returns to the plugin with what it
 /// carried (its payload, whatever it is), which this unit relays and never keeps, logs or journals (D390).</summary>
-sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, IClock clock) : IRowSource
+sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, TimeProvider clock) : IRowSource
 {
     const int MostRows = 50, MostActs = 3, MostTitle = 200;
     static readonly Shape[] Drawn = [Shape.Line, Shape.Item, Shape.Well];
@@ -89,7 +89,7 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, IClock c
 
     sealed record Entry(Row Row, IReadOnlyList<(Row Row, string Own)> Rows);
 
-    readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds());
+    readonly RowFeed feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds());
     readonly Dictionary<(string Plugin, string Entry), Entry> held = [];   // each entry's rows as its last answer gave them, under the feed's lock
 
     public string Kind => "plugin-row";

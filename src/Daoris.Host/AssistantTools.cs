@@ -27,7 +27,7 @@ static class AssistantTools
     }
 
     /// <summary>The assistant, and the task that stands her line (it ends once her first part opened, or at once where her line was stood before).</summary>
-    public static (Assistant Assistant, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string> log, CancellationToken life)
+    public static (Assistant Assistant, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, TimeProvider clock, Action<string> log, CancellationToken life)
     {
         ISeats seats = new Seats(units.Work);
         var her = new SessionId("assistant");
@@ -62,8 +62,6 @@ static class AssistantTools
         // `account add`'s own checks, and an agent the window signs in.
         Task<string> Account(string agent)
         {
-            var signable = units.Fleet.Known.Where(a => !a.KeySigned).Select(a => a.Id.Value).ToList();
-            Check(signable.Contains(agent) ? null : $"{agent} is not an agent the window signs in; those are {string.Join(", ", signable)}");
             var added = units.Accounts.Find(verbs.AddAccount(agent, false))!;
             verbs.Pressed();
             return Task.FromResult($"done: account {added.Tag} is added; sign it in next");

@@ -104,7 +104,7 @@ public sealed partial class Plugins
     string OpenRows(string id, string entry, string kind, JsonObject body, Actor asker)
     {
         var subject = "plugin/" + id;
-        var request = options.Bus.Open(new Request(Answerer + id, options.Clock.Now + RowsDeadline, subject), asker);
+        var request = options.Bus.Open(new Request(Answerer + id, options.Clock.GetUtcNow() + RowsDeadline, subject), asker);
         string[] asked;
         lock (gate) asked = [.. rowsAsked.Keys];
         var ended = asked.Where(a => options.Bus.Request(a)?.End is not null).ToList();   // one the bus ended unanswered (its deadline, the plugin's end) is let go
@@ -187,7 +187,7 @@ public sealed partial class Plugins
             options.Actors.End(actor, "did not start");
             throw;
         }
-        var r = new Running(id, actor, process, options.Queue, options.Clock.Now);
+        var r = new Running(id, actor, process, options.Queue, options.Clock.GetUtcNow());
         r.Peer = new LinePeer(process, (method, message) => Heard(r, method, message), options.Log);
         r.Done = r.Peer.Ended.ContinueWith(read => EndedAsync(r, read), TaskScheduler.Default).Unwrap();
         _ = Task.Run(() => WriteAsync(r));
@@ -213,7 +213,7 @@ public sealed partial class Plugins
         {
             var write = Task.Run(() => r.Peer!.Send(frame));
             using var bound = new CancellationTokenSource();
-            var finished = await Task.WhenAny(write, options.Clock.UntilAsync(options.Clock.Now + options.WriteBound, bound.Token));
+            var finished = await Task.WhenAny(write, options.Clock.UntilAsync(options.Clock.GetUtcNow() + options.WriteBound, bound.Token));
             bound.Cancel();
             _ = write.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             if (finished != write) Break(r, $"it read nothing it was sent for {options.WriteBound.TotalSeconds:0} seconds");
@@ -226,7 +226,7 @@ public sealed partial class Plugins
     {
         lock (gate)
         {
-            var now = options.Clock.Now;
+            var now = options.Clock.GetUtcNow();
             if (now - second.At >= TimeSpan.FromSeconds(1)) second = (now, 0);
             return ++second.Count <= options.Rate;
         }
@@ -248,7 +248,7 @@ public sealed partial class Plugins
                 if (!rowsAsked.Remove(request, out asked)) asked = default;
             }
             // The rows it answered with stand before its request ends, so whoever waits on the request reads them; an answer the bounds refuse changes nothing.
-            if (open && asked is { Id: { } plugin, Entry: { } entry } && plugin == r.Id && p?["rows"] is JsonArray given && served.Take(plugin, entry, given, r.Actor, options.Bus.Request(request)?.Opened ?? options.Clock.Now) is { } refused)
+            if (open && asked is { Id: { } plugin, Entry: { } entry } && plugin == r.Id && p?["rows"] is JsonArray given && served.Take(plugin, entry, given, r.Actor, options.Bus.Request(request)?.Opened ?? options.Clock.GetUtcNow()) is { } refused)
                 options.Log($"plugin {r.Id}: refused its rows for {entry}: {refused}");
             var outcome = Enum.TryParse<Outcome>(LinePeer.Text(p?["outcome"]), out var o) && Enum.IsDefined(o) ? o : Outcome.Broken;
             if (open) options.Bus.End(request, outcome, LinePeer.Text(p?["words"]) ?? "", r.Actor);
@@ -281,7 +281,7 @@ public sealed partial class Plugins
             r.Rest.Cancel();
             rest = r.Rest = new CancellationTokenSource();
         }
-        _ = options.Clock.UntilAsync(options.Clock.Now + options.Idle, rest.Token).ContinueWith(t =>
+        _ = options.Clock.UntilAsync(options.Clock.GetUtcNow() + options.Idle, rest.Token).ContinueWith(t =>
         {
             bool idle;
             lock (gate) idle = t.IsCompletedSuccessfully && r.Rest == rest && r.Open.Count == 0;

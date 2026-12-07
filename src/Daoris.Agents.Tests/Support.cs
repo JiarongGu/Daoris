@@ -2,11 +2,6 @@ using Daoris.Kernel;
 
 namespace Daoris.Agents.Tests;
 
-sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-}
-
 sealed class Scratch : IDisposable
 {
     public string Path { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "scratch", Guid.NewGuid().ToString("N"));

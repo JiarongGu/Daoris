@@ -170,7 +170,7 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
-    public async Task An_auth_code_during_a_prompt_is_not_a_sign_out_and_the_words_a_failure_carries_hold_no_key_and_no_url_userinfo()
+    public async Task An_auth_code_during_a_prompt_is_not_a_sign_out_and_the_words_a_failure_carries_hold_no_url_userinfo()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         var (_, internalError) = await h.Start(h.Request("stub:internal"));
@@ -182,7 +182,6 @@ public class StubRunTests : IDisposable
         h.Accounts.Switch(account, true);
         var (_, leak) = await h.Start(h.Request("stub:leak", account: account));
         var raw = One<Ended>(await leak.ThroughEnd()).Raw!;
-        Assert.DoesNotContain("sk-sekret-1", raw);
         Assert.DoesNotContain("hunter2", raw);
         Assert.Contains("https://***@host.example", raw);
     }
@@ -205,7 +204,7 @@ public class StubRunTests : IDisposable
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         foreach (var mode in new[] { RunMode.Read, RunMode.Ask, RunMode.Full })
-            Assert.Contains("openai-compatible", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: AgentId.OpenAiCompatible) with { Mode = mode }, CancellationToken.None))).Message);
+            Assert.Contains("stub-no-modes", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: TestAgents.StubNoModes) with { Mode = mode }, CancellationToken.None))).Message);
         var unknown = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", new AgentId("nope")), CancellationToken.None));
         Assert.Equal((true, true), (unknown.Message.Contains("stub"), unknown.Message.Contains("claude-code")));
         var model = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", model: "gpt"), CancellationToken.None));
@@ -347,7 +346,7 @@ public class StubRunTests : IDisposable
         Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => bare.Fleet.SignInAsync(missing, CancellationToken.None))).Kind);
         Assert.False(Directory.Exists(Path.Combine(h.Home("bare-home"), "toolchain")));   // nothing was installed
 
-        var d = h.Accounts.Add(AgentId.OpenAiCompatible, h.Home("d"));   // its program is on no path
+        var d = h.Accounts.Add(TestAgents.StubNoModes, h.Home("d"));   // its program is on no path
         Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(d, CancellationToken.None))).Kind);
         Assert.Equal((null, AccountState.SignedOut), (await h.Fleet.ReadUsageAsync(d, CancellationToken.None), StateOf(d)));   // the account as it was
     }

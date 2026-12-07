@@ -11,7 +11,7 @@ public sealed class ViewService : IDisposable
 {
     readonly IReadOnlyList<IRowSource> sources;
     readonly FactLog<string> seen;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly Lexicon words;
     readonly Announcer announcer;
     readonly Queue<string> goes = [];   // the places a click on a notice asked the window to open
@@ -31,7 +31,7 @@ public sealed class ViewService : IDisposable
 
     readonly IPermits permits;
 
-    public ViewService(IPermits permits, IReadOnlyList<IRowSource> sources, string folder, IClock clock, Action<string> log, Lexicon words, Func<int, CancellationToken, Task>? pause = null)
+    public ViewService(IPermits permits, IReadOnlyList<IRowSource> sources, string folder, TimeProvider clock, Action<string> log, Lexicon words, Func<int, CancellationToken, Task>? pause = null)
     {
         this.pause = pause ?? Retry;
         this.permits = permits;
@@ -165,15 +165,15 @@ public sealed class ViewService : IDisposable
         {
             if (Palette.Is(place))   // the palette: the commands the query finds, and where a press on each goes
             {
-                var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.Now, words);
+                var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.GetUtcNow(), words);
                 routes[place] = found.Routes;
                 var commands = found.Rows.ToDictionary(r => r.Id);
                 // A query that finds nothing (but the line that asks the assistant) is said by the root's detail, so the page decides nothing from an empty list.
                 var nothing = found.Rows.All(r => r.Id == Palette.Ask) && query.Trim().Length > 0 ? Text.Of("views.palette.nothing", new Dictionary<string, string> { ["query"] = query.Trim() }) : null;
-                commands[place] = new Row(place, "place", 1, Text.Of("views.region"), nothing, RowState.Idle, null, null, null, [], new Evidence("measured", clock.Now, null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
+                commands[place] = new Row(place, "place", 1, Text.Of("views.region"), nothing, RowState.Idle, null, null, null, [], new Evidence("measured", clock.GetUtcNow(), null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
                 return commands;
             }
-            var layout = Places.Of(place, known.Values, since, tail, clock.Now);
+            var layout = Places.Of(place, known.Values, since, tail, clock.GetUtcNow());
             var rows = new Dictionary<string, Row>();
             void Take(string id)
             {
@@ -186,7 +186,7 @@ public sealed class ViewService : IDisposable
                 var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject, @class, deadline, figures });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
                 made[id] = (signature, version);
-                return new Row(id, kind, version, title, detail, state, null, null, deadline, acts ?? [], new Evidence("measured", clock.Now, null), children, shape, subject, opens, Class: @class, Figures: figures);
+                return new Row(id, kind, version, title, detail, state, null, null, deadline, acts ?? [], new Evidence("measured", clock.GetUtcNow(), null), children, shape, subject, opens, Class: @class, Figures: figures);
             }
             // What the place makes itself (a session's digest) takes a version that rises when what it holds changes, as the rows Views makes do.
             foreach (var extra in layout.Extra)
@@ -225,7 +225,7 @@ public sealed class ViewService : IDisposable
                 }
                 foreach (var own in region.Own) { Take(own); children.Add(own); }
                 // Home's main region is titled with its greeting for the hour of the day; no other region's title is read.
-                var title = region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.Now, TimeZoneInfo.Local.GetUtcOffset(clock.Now)) : "views.region";
+                var title = region.Id == Places.Main && layout.Greeting is not null ? Places.Greeting(clock.GetUtcNow(), TimeZoneInfo.Local.GetUtcOffset(clock.GetUtcNow())) : "views.region";
                 rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
                 regions.Add(region.Id);
             }
@@ -363,7 +363,7 @@ public sealed class ViewService : IDisposable
     /// <summary>The window closed: the seen mark moves to now.</summary>
     public void MarkLeft()
     {
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         seen.Append("left");
         lock (gate) left = now > left ? now : left;
     }

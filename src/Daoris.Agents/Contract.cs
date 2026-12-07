@@ -5,7 +5,6 @@ public sealed record AgentId(string Value)
 {
     public static readonly AgentId ClaudeCode = new("claude-code");
     public static readonly AgentId CodexAcp = new("codex-acp");
-    public static readonly AgentId OpenAiCompatible = new("openai-compatible");
 }
 
 public sealed record AccountId(string Value);
@@ -66,15 +65,8 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
 /// squeezed. A start nobody admitted first (the assistant's turn: the owner's own words never queue) is not asked about.</summary>
 public sealed record Seating(string Session, string Repo, string Role, TimeSpan Patience);
 
-/// <summary>An OpenAI-compatible API an account is held by. The key is sealed: it is handed only in its own variable and never printed.</summary>
-public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
-{
-    public override string ToString() => $"ApiEndpoint({BaseUrl}, {Model})";
-}
-
-/// <summary>`KeySigned` is true for a kind signed in by a key, which no sign-in of the agent's own completes; `TakesKey` for one whose key the owner gives in the window (<see cref="Accounts.GiveKey"/>),
-/// where the kind names its API itself.</summary>
-public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models, bool KeySigned = false, string? Package = null, bool OwnSignIn = false, bool TakesKey = false);
+/// <summary>`TakesKey` is true for a kind signed in by a key the owner pastes in the window (<see cref="Accounts.GiveKey"/>), which no sign-in of the agent's own completes.</summary>
+public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models, string? Package = null, bool OwnSignIn = false, bool TakesKey = false);
 
 public interface IAgents
 {

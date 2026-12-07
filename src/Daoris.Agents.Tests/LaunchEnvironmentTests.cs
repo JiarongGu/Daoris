@@ -18,13 +18,12 @@ public class LaunchEnvironmentTests : IDisposable
         ["ANTHROPIC_MODEL"] = "host-model", ["ENABLE_TOOL_SEARCH"] = "true",
     };
 
-    ProcessSpec Prepare(AgentId agent, string? cli = null, ApiEndpoint? endpoint = null) =>
-        LaunchEnvironment.Prepare(AgentAdapter.For(agent)!, new LaunchInput(dir.Sub("home"), dir.Path, Inherited, cli, endpoint));
+    ProcessSpec Prepare(AgentId agent, string? cli = null) =>
+        LaunchEnvironment.Prepare(AgentAdapter.For(agent)!, new LaunchInput(dir.Sub("home"), dir.Path, Inherited, cli));
 
     [Theory]
     [InlineData("claude-code")]
     [InlineData("codex-acp")]
-    [InlineData("openai-compatible")]
     public void Every_launch_is_complete_drops_other_credentials_keys_and_the_host_s_own_variables_and_keeps_the_rest(string agent)
     {
         var spec = Prepare(new AgentId(agent));
@@ -100,17 +99,6 @@ public class LaunchEnvironmentTests : IDisposable
         Assert.Equal(("core.longpaths", "true"), (codex["GIT_CONFIG_KEY_0"], codex["GIT_CONFIG_VALUE_0"]));
         Assert.Equal(safe.Select(p => ("safe.directory", (string?)p)), Enumerable.Range(1, safe.Length).Select(i => (codex[$"GIT_CONFIG_KEY_{i}"]!, codex[$"GIT_CONFIG_VALUE_{i}"])));
         Assert.Equal("1", Launched(AgentId.ClaudeCode)["GIT_CONFIG_COUNT"]);
-    }
-
-    [Fact]
-    public void An_openai_compatible_account_is_given_its_base_url_model_and_key_each_in_its_own_variable_and_none_without_them()
-    {
-        var env = Prepare(AgentId.OpenAiCompatible, endpoint: new ApiEndpoint("https://api.example/v1", "chat-1", "sk-account")).Environment;
-        Assert.Equal(("https://api.example/v1", "chat-1", "sk-account"), (env["DAORIS_API_BASE_URL"], env["DAORIS_API_MODEL"], env["DAORIS_API_KEY"]));
-        Assert.DoesNotContain("sk-account", env.Where(e => e.Key != "DAORIS_API_KEY").Select(e => e.Value));
-        Assert.DoesNotContain("sk-account", new ApiEndpoint("u", "m", "sk-account").ToString());
-        Assert.DoesNotContain(Prepare(AgentId.OpenAiCompatible).Environment.Keys, k => k.StartsWith("DAORIS_API", StringComparison.Ordinal));
-        Assert.DoesNotContain(Prepare(AgentId.CodexAcp, endpoint: new ApiEndpoint("u", "m", "k")).Environment.Keys, k => k.StartsWith("DAORIS_API", StringComparison.Ordinal));
     }
 
     [Fact]

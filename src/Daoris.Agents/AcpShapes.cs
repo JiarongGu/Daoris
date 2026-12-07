@@ -6,10 +6,9 @@ namespace Daoris.Agents;
 /// <summary>One way the agent offers to sign in: its id, and for a terminal method the command the client runs (null where the agent gave none).</summary>
 internal sealed record LoginMethod(string Id, Command? Command, bool Terminal);
 
-/// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from the two adapters (claude-agent-acp 0.109.1, 0.113.0 and, for
-/// its ask mode and a served tool's ask, 0.114.0; codex-acp 2.9.0 and 2.12.1; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session
-/// runs in, the served tool an ask is about, the model that ran, and what a turn reports as it runs (its context, its tool calls, Claude's live windows and the
-/// result's tokens).</summary>
+/// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from claude-agent-acp (0.109.1, 0.113.0 and, for its ask mode and a
+/// served tool's ask, 0.114.0; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session runs in, the served tool an ask is about, the model
+/// that ran, and what a turn reports as it runs (its context, its tool calls, Claude's live windows and the result's tokens). Codex is not driven over ACP (D406).</summary>
 internal static class AcpShapes
 {
     public const string ModelCategory = "model", EffortCategory = "thought_level";
@@ -39,7 +38,7 @@ internal static class AcpShapes
     public static bool OffersAuthStatus(JsonNode? initialized) => initialized?["agentCapabilities"]?["auth"]?["status"] is not null;
 
     /// <summary>`auth/status` answers `{state: "authenticated" | "unauthenticated" | "unknown", accounts?}`: true or false for the first two, null for
-    /// anything else. Codex 2.12.1 says "unknown" for the first moments after `initialize` and then the account's own state.</summary>
+    /// anything else. An agent may say "unknown" for the first moments after `initialize` and then the account's own state.</summary>
     public static bool? Authenticated(JsonNode? status) => Str(status?["state"]) switch { "authenticated" => true, "unauthenticated" => false, _ => null };
 
     /// <summary>The config id of the option a session offered for a category (`model`, `thought_level`), or null where it offered none.</summary>
@@ -66,11 +65,11 @@ internal static class AcpShapes
         (options as JsonArray)?.OfType<JsonObject>().FirstOrDefault(o => Str(o["category"]) == "mode") is { } mode ? Str(mode["currentValue"]) : null;
 
     /// <summary>The tool of the server a session was given that a permission ask is about: Claude's `mcp__&lt;server&gt;__&lt;tool&gt;` only where its
-    /// `_meta.claudeCode.mcpServer` names that server as given in the session (`source: "dynamic"`, 0.114.0; one the agent configured itself has another source),
-    /// else Codex's `rawInput {server, tool}` (as its MCP calls name them, 2.12.1); null for any other ask.</summary>
+    /// `_meta.claudeCode.mcpServer` names that server as given in the session (`source: "dynamic"`, 0.114.0; one the agent configured itself has another source);
+    /// null for any other ask.</summary>
     public static string? Served(JsonObject? call, string server)
     {
-        if (call?["_meta"]?["claudeCode"] is not JsonObject claude) return Str(call?["rawInput"]?["server"]) == server ? Str(call?["rawInput"]?["tool"]) : null;
+        if (call?["_meta"]?["claudeCode"] is not JsonObject claude) return null;
         var prefix = $"mcp__{server}__";
         return claude["mcpServer"] is { } given && Str(given["name"]) == server && Str(given["source"]) == "dynamic"
             && (Str(claude["toolName"]) ?? Str(call["name"])) is { } name && name.StartsWith(prefix, StringComparison.Ordinal) ? name[prefix.Length..] : null;
@@ -88,18 +87,18 @@ internal static class AcpShapes
         Str(update["sessionUpdate"]) == "usage_update" && Number(update["used"]) is { } used && Number(update["size"]) is { } size ? ((long)used, (long)size) : null;
 
     /// <summary>The account's windows Claude's `usage_update` carries after a model call, read by the probe's rule (<see cref="UsageReads.Live"/>), or null
-    /// where it carries none (Codex never does).</summary>
+    /// where it carries none.</summary>
     public static IReadOnlyList<WindowUse>? LiveWindows(JsonObject update, DateTimeOffset now) => UsageReads.Live(update["_meta"]?["_claude/rateLimit"], now);
 
     /// <summary>A turn's tokens from its prompt result: `usage` for the turn (Claude's leaves its side calls out) and `_meta.quota.model_usage` by model,
-    /// whose cache-write key differs (Claude `cachedWriteTokens`, Codex `cacheWriteInputTokens`); null where the result holds no usage.</summary>
+    /// (Claude's `cachedWriteTokens`); null where the result holds no usage.</summary>
     public static (Tokens Turn, IReadOnlyDictionary<string, Tokens> ByModel)? TurnUsage(JsonNode? prompted)
     {
         if (prompted?["usage"] is not JsonObject usage) return null;
         static long N(JsonNode? node) => (long)(Number(node) ?? 0);
         var byModel = (prompted["_meta"]?["quota"]?["model_usage"] as JsonArray)?.OfType<JsonObject>().Where(m => Str(m["model"]) is not null)
             .GroupBy(m => Str(m["model"])!).ToDictionary(g => g.Key, g => g.Select(m => m["token_count"]).Aggregate(new Tokens(0, 0, 0), (sum, c) =>
-                sum.Plus(new Tokens(N(c?["inputTokens"]) + N(c?["cachedWriteTokens"] ?? c?["cacheWriteInputTokens"]), N(c?["cachedInputTokens"]), N(c?["outputTokens"])))));
+                sum.Plus(new Tokens(N(c?["inputTokens"]) + N(c?["cachedWriteTokens"]), N(c?["cachedInputTokens"]), N(c?["outputTokens"])))));
         return (new Tokens(N(usage["inputTokens"]) + N(usage["cachedWriteTokens"]), N(usage["cachedReadTokens"]), N(usage["outputTokens"])), byModel ?? []);
     }
 
@@ -108,8 +107,7 @@ internal static class AcpShapes
     public static string? Opener(JsonNode? node) => Str(node?["_meta"]?["claudeCode"]?["parentToolUseId"]);
 
     /// <summary>The one reading of a tool call as it moves: a `tool_call` (pending where it names no status, as the protocol says) or a `tool_call_update`
-    /// with a status, as its id, state, and for a call through an MCP server its server and tool (Claude names it `mcp__&lt;server&gt;__&lt;tool&gt;`, Codex in
-    /// `rawInput {server, tool}` with `_meta.is_mcp_tool_call`). An update with no status (Claude's `_meta`-only one) changes nothing and is null.</summary>
+    /// with a status, as its id, state, and for a call through an MCP server its server and tool (Claude names it `mcp__&lt;server&gt;__&lt;tool&gt;`). An update with no status (Claude's `_meta`-only one) changes nothing and is null.</summary>
     public static (string Id, CallState State, string? Server, string? Tool)? Call(JsonObject update)
     {
         if (Str(update["sessionUpdate"]) is not ({ } kind and ("tool_call" or "tool_call_update")) || Str(update["toolCallId"]) is not { } id) return null;
@@ -121,8 +119,6 @@ internal static class AcpShapes
         var name = Str(update["name"]) ?? Str(update["_meta"]?["claudeCode"]?["toolName"]);
         if (name is { } n && n.StartsWith("mcp__", StringComparison.Ordinal) && n[5..].IndexOf("__", StringComparison.Ordinal) is var cut and > 0)
             return (id, state.Value, n[5..(5 + cut)], n[(7 + cut)..]);
-        if (update["_meta"]?["is_mcp_tool_call"] is JsonValue flag && flag.TryGetValue<bool>(out var mcp) && mcp && Str(update["rawInput"]?["server"]) is { } server)
-            return (id, state.Value, server, Str(update["rawInput"]?["tool"]));
         return (id, state.Value, null, null);
     }
 

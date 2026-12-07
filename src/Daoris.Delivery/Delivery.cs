@@ -7,7 +7,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Delivery;
 
 /// <summary>Where landings keep their facts and how their repositories are found. The scheduler is the machine's one queue: a landing's turn on its line is a key of it, and each command check is a place it admits from what the machine reads.</summary>
-public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Scheduler Scheduler, IClock? Clock = null)
+public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Scheduler Scheduler, TimeProvider? Clock = null)
 {
     /// <summary>Starts the checks; null keeps one under State.</summary>
     public HeldProcesses? Held { get; init; }
@@ -48,7 +48,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     }
 
     readonly DeliveryOptions options;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly HeldProcesses held;
     readonly string folder;
     readonly DeliveryRows rows;
@@ -65,7 +65,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     public Delivery(DeliveryOptions options)
     {
         this.options = options;
-        clock = options.Clock ?? new SystemClock();
+        clock = options.Clock ?? TimeProvider.System;
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
         folder = Path.Combine(options.State, "landings");
         rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Land.Repo))), clock);
@@ -108,7 +108,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         Append(id, new Submitted(candidate, paths));
         Withdraw(id);   // what the landing asked about the candidate before is no longer wanted
         lock (sync) rechecks.Remove(id);
-        Due(id, clock.Now);   // the candidate wakes its landing
+        Due(id, clock.GetUtcNow());   // the candidate wakes its landing
     }
 
     public async Task StopAsync(SessionId session, string reason, CancellationToken ct)
@@ -261,7 +261,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         if (options.Bus.Pending(WakeKind, id).Count > 0) return;
         int n;
         lock (sync) n = rechecks[id] = rechecks.GetValueOrDefault(id) + 1;
-        Due(id, clock.Now + Judgement.Delays[Math.Min(n, Judgement.Delays.Length) - 1]);
+        Due(id, clock.GetUtcNow() + Judgement.Delays[Math.Min(n, Judgement.Delays.Length) - 1]);
     }
 
     /// <summary>The land key for a line, the repository and the line told apart. Each part
@@ -356,7 +356,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             LandingState landing;
             try { landing = Fold(id); }
             catch (InvalidOperationException) { continue; }   // a log with no Land is not a landing
-            if ((landing.Landed is not null || landing.Stopped is not null) && clock.Now - (landing.Stopped is null ? landing.LandedAt : landing.StoppedAt) > Finished && left.Add(id)) continue;
+            if ((landing.Landed is not null || landing.Stopped is not null) && clock.GetUtcNow() - (landing.Stopped is null ? landing.LandedAt : landing.StoppedAt) > Finished && left.Add(id)) continue;
             var queue = options.Scheduler.Of(LandKind(landing.Land.Repo, landing.Land.Line));
             var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
             var requirements = Requirements(landing);

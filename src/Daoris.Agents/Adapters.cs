@@ -24,7 +24,7 @@ internal abstract class AgentAdapter
     /// <summary>The shipped agents with the machine's own sign-ins kept under `profile` (the user's profile folder), so a test can keep them under its scratch.</summary>
     public static IReadOnlyList<AgentAdapter> ShippedIn(string profile) => In(profile);
 
-    static AgentAdapter[] In(string profile) => [new ClaudeAdapter(profile), new CodexAdapter(profile), new OpenAiAdapter(), new GeminiAdapter()];
+    static AgentAdapter[] In(string profile) => [new ClaudeAdapter(profile), new CodexAdapter(profile), new GeminiAdapter()];
 
     /// <summary>The agents Daoris ships. A fleet and its accounts may be given more (the tests register their stand-in).</summary>
     public static IReadOnlyList<AgentAdapter> Shipped => All;
@@ -52,19 +52,18 @@ internal abstract class AgentAdapter
     /// <summary>The accounts this agent runs under.</summary>
     public abstract string AccountKey { get; }
     public abstract string? HomeVariable { get; }
-    /// <summary>The folder the agent keeps its own sign-in in on this machine when no account home is named; none for a kind signed in by a key.</summary>
+    /// <summary>The folder the agent keeps its own sign-in in on this machine when no account home is named; none for a kind that keeps none.</summary>
     public virtual string? MachineHome => null;
     /// <summary>The file in the account's home that holds the agent's stored sign-in, where its refresh token is single-use (so a start and a read
     /// are guarded, <see cref="SignInGuard"/>); null for an agent that has none.</summary>
     public virtual string? CredentialFile => null;
     /// <summary>True for a kind whose sign-ins run one at a time on the machine (Codex's browser login takes one localhost port, and a second login cancels the first).</summary>
     public virtual bool OneSignInAtATime => false;
-    /// <summary>True for a kind signed in by a key, which sign-in checks against the endpoint before any agent starts (<see cref="CheckKeyAsync"/>).</summary>
-    public virtual bool ChecksKey => false;
-    /// <summary>The address of the API a kind signed in by a key is held by, where the kind names one itself; null where the endpoint is configured (the OpenAI-compatible kind's).</summary>
+    /// <summary>The address of the API a kind signed in by a key the owner pastes is held by (<see cref="Accounts.GiveKey"/>); null for a kind that signs in on its own.</summary>
     public virtual string? ApiBase => null;
-    /// <summary>Why the endpoint refuses the key (and, where the kind checks one, its model), by a check of Daoris's own before any agent starts; null where it accepts or gave no reading.</summary>
-    internal virtual async Task<SignInWhy?> CheckKeyAsync(ApiEndpoint endpoint, CancellationToken ct) => await KeyCheck.AcceptedAsync(endpoint, ct) == false ? SignInWhy.KeyRefused : null;
+    /// <summary>Why the API refuses the key for the model, by a check of Daoris's own before any agent starts; null where it accepts or gave no reading. A kind with no
+    /// <see cref="ApiBase"/> is never asked.</summary>
+    internal virtual Task<SignInWhy?> CheckKeyAsync(string model, string key, CancellationToken ct) => Task.FromResult<SignInWhy?>(null);
     /// <summary>How the agent's ACP answers and asks differ from the shape Claude's and Codex's adapters share.</summary>
     internal virtual AcpDialect Dialect => AcpDialect.Standard;
     /// <summary>Who the agent's own sign-in says the account in `home` is signed in as, from the profile it keeps there beside its credential (never the credential
@@ -234,7 +233,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     // The adapter depends on the Codex CLI package, which installs beside it.
     public override string? FindCli(string install) =>
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
-    // Its modes as its ACP adapter named them, so a start of each is taken; the door states each as a sandbox and approvals (`CodexShapes.PolicyOf`) and reports what the thread opened with.
+    // A start in a mode is taken where the agent names the mode; the door never sends these ids: it states each as a sandbox and approvals (`CodexShapes.PolicyOf`) and reports what the thread opened with.
     public override string? ReadModeId => "read-only";
     public override string? FullModeId => "agent-full-access";
     public override string? AskModeId => "read-only";   // read-only with approvals on request: every change or network act reaches the gate
@@ -256,33 +255,4 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         return new(EndKind.Fatal, null, null, message);
     }
 
-}
-
-/// <summary>Any OpenAI-compatible API, held by a base URL, a model and a key: an ACP harness program is given the three, each in its own
-/// variable, the key only there. DeepSeek is the first configuration of this kind. With no key the harness says so.</summary>
-internal sealed class OpenAiAdapter : AgentAdapter
-{
-    public const string BaseUrlVariable = "DAORIS_API_BASE_URL", ModelVariable = "DAORIS_API_MODEL", KeyVariable = "DAORIS_API_KEY";
-
-    public override AgentId Id => AgentId.OpenAiCompatible;
-    public override string AccountKey => "openai-compatible";
-    public override string? HomeVariable => null;
-    public override bool ChecksKey => true;
-    public override string Program => "openai-acp";
-    protected override IReadOnlyList<string> Openings => ["no key"];
-
-    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>
-        input.Endpoint is { } e
-            ? new Dictionary<string, string> { [BaseUrlVariable] = e.BaseUrl, [ModelVariable] = e.Model, [KeyVariable] = e.Key }
-            : new Dictionary<string, string>();
-
-    public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        if (Matches(@"\bno key\b", message)) return new(EndKind.Access, null, null, message);
-        // Not recorded: no sentence of this kind is recorded yet. Each row below is a guess ("no key" first, then the status codes a
-        // provider returns), until a recorded message replaces it.
-        if (Matches(@"\b429\b|rate limit", message)) return Limit(message, null, null, now, zone);
-        if (Matches(@"overloaded|\b50[23]\b|timed? ?out|ECONNRESET", message)) return new(EndKind.Transient, null, null, message);
-        return new(EndKind.Fatal, null, null, message);
-    }
 }

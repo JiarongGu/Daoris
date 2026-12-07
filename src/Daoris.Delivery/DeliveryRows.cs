@@ -6,11 +6,11 @@ namespace Daoris.Delivery;
 
 /// <summary>The landings as rows (kind "landing"): one per open landing and one per landing finished in the last day, judged from the landing's facts and published through the
 /// kernel's <see cref="RowFeed"/>.</summary>
-internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, Actor, CancellationToken, Task> stop, Func<string, Actor, bool> mayStop, IClock clock) : IRowSource
+internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, Actor, CancellationToken, Task> stop, Func<string, Actor, bool> mayStop, TimeProvider clock) : IRowSource
 {
     public const string RowKind = "landing", RequirementKind = "requirement";
 
-    readonly RowFeed feed = new(clock.Now.ToUnixTimeMilliseconds(), build);
+    readonly RowFeed feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds(), build);
 
     public string Kind => RowKind;
 

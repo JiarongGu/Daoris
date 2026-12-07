@@ -63,40 +63,6 @@ public class SignInGuardTests : IDisposable
     }
 
     [Fact]
-    public async Task A_refused_key_is_refused_at_sign_in_before_any_agent_starts_and_its_words_never_carry_the_key()
-    {
-        using var api = new FakeApi(HttpStatusCode.Unauthorized);
-        using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-wrong-key"));
-        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, keyed.Home("k"));
-
-        var phases = new List<SignInPhase>();
-        Assert.Equal(SignInWhy.KeyRefused, (await Assert.ThrowsAsync<SignInStopped>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None, phases.Add))).Why);   // said plainly: the key
-
-        Assert.Equal([SignInPhase.Starting, SignInPhase.Checking], phases);   // the refusal is reported at a step, so the window's list shows where it stopped
-        Assert.Equal(["GET /models Bearer sk-wrong-key"], api.Seen);
-        var view = keyed.Accounts.List().Single();
-        Assert.Equal(AccountState.SignedOut, view.State);
-        Assert.DoesNotContain("sk-wrong-key", view.Note);
-    }
-
-    // A forbidden answer, one the endpoint could not judge, and a redirect (never followed, so the key goes to the endpoint alone) are no reading of the key:
-    // nothing says it is wrong, so the agent is asked, which here is on no path.
-    [Theory]
-    [InlineData(HttpStatusCode.Forbidden)]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.Redirect)]
-    public async Task An_answer_that_is_no_reading_of_the_key_is_no_refusal_and_a_redirect_never_sends_the_key_on(HttpStatusCode status)
-    {
-        using var target = new FakeApi(HttpStatusCode.OK);
-        using var api = new FakeApi(status, status == HttpStatusCode.Redirect ? target.Url + "/models" : null);
-        using var keyed = new Harness(endpointOf: _ => new ApiEndpoint(api.Url, "m", "sk-any"));
-        var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, keyed.Home("k"));
-
-        Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None))).Kind);
-        Assert.Equal((null, 0), (keyed.Accounts.List().Single().Note, target.Seen.Count));   // no words of a refusal were recorded
-    }
-
-    [Fact]
     public async Task A_file_with_no_stored_sign_in_that_held_none_before_is_no_sign_out()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");

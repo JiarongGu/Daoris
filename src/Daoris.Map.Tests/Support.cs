@@ -5,11 +5,6 @@ using Slots = Daoris.Copies.Copies;
 
 namespace Daoris.Map.Tests;
 
-sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 12, 6, 9, 0, 0, TimeSpan.Zero);
-}
-
 /// <summary>Registered repositories made with the plain git command line, one real Copies over them, and the folders a map keeps its snapshot and corrections in.
 /// <see cref="Open"/> makes a map as a host start would: a new one over the same folders.</summary>
 sealed class Workspace : IDisposable
@@ -91,10 +86,11 @@ sealed class Workspace : IDisposable
 sealed class CountingSnapshots(ISnapshots inner) : ISnapshots
 {
     public int Tips, Files, Texts;
+    public Action? OnText;
     public int All => Tips + Files + Texts;
     public Task<string?> TipAsync(RepoId repo, string line, CancellationToken ct) { Interlocked.Increment(ref Tips); return inner.TipAsync(repo, line, ct); }
     public Task<IReadOnlyList<SnapshotFile>> FilesAsync(RepoId repo, string commit, CancellationToken ct) { Interlocked.Increment(ref Files); return inner.FilesAsync(repo, commit, ct); }
-    public Task<string> TextAsync(RepoId repo, string blob, CancellationToken ct) { Interlocked.Increment(ref Texts); return inner.TextAsync(repo, blob, ct); }
+    public Task<string> TextAsync(RepoId repo, string blob, CancellationToken ct) { Interlocked.Increment(ref Texts); OnText?.Invoke(); return inner.TextAsync(repo, blob, ct); }
 }
 
 /// <summary>The two worked cases, all names generic: a web stack of three repositories and a game of two.</summary>

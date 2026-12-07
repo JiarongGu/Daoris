@@ -75,13 +75,13 @@ static class GeminiKeyCheck
 {
     static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
 
-    public static async Task<SignInWhy?> RefusalAsync(ApiEndpoint endpoint, CancellationToken ct)
+    public static async Task<SignInWhy?> RefusalAsync(string api, string model, string key, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{endpoint.BaseUrl.TrimEnd('/')}/v1beta/models/{Uri.EscapeDataString(endpoint.Model)}:generateContent")
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{api.TrimEnd('/')}/v1beta/models/{Uri.EscapeDataString(model)}:generateContent")
         {
             Content = new StringContent("""{"contents":[{"parts":[{"text":"ok"}]}],"generationConfig":{"maxOutputTokens":1}}""", Encoding.UTF8, "application/json"),
         };
-        request.Headers.Add("x-goog-api-key", endpoint.Key);
+        request.Headers.Add("x-goog-api-key", key);
         try
         {
             using var response = await Client.SendAsync(request, ct);

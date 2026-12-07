@@ -129,7 +129,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     internal string AddAccount(string agent, bool machine)
     {
         var folder = !machine ? home.Sub($"agents/homes/{Guid.NewGuid().ToString("N")[..8]}")
-            : units.Accounts.MachineHomeOf(new AgentId(agent)) ?? throw new Refusal($"{agent} has no sign-in of the machine's own: add it without --machine and give it its key");
+            : units.Accounts.MachineHomeOf(new AgentId(agent))!;
         return units.Accounts.Add(new AgentId(agent), folder).Value;
     }
 

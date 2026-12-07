@@ -160,7 +160,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
         if (Life.IsCancellationRequested) return;   // the host is ending: what a dead process cannot write is not written
         lock (folded)   // one step: whoever reads the fact never folds without it
         {
-            var at = lines.Clock.Now;
+            var at = lines.Clock.GetUtcNow();
             log.Append(fact, at: at);   // the log keeps the moment the fold has
             if (kept is { } k) kept = (k.Facts.Add((at, fact)), LineState.Step(k.State, at, fact)!);   // not yet read: the first read holds it
         }
@@ -404,7 +404,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
     void Stalled()
     {
         if (State is not { Asked: "supervisor", AskedUntil: { } until, Over: false, Waits: null, Running: false }) return;
-        if (lines.Clock.Now >= until) Append(new Waits(StallWait));
+        if (lines.Clock.GetUtcNow() >= until) Append(new Waits(StallWait));
         else lines.Due(id, until);
     }
 
@@ -556,7 +556,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
                 break;
             case Decision.Ask:   // the landing waits on the builder, the builder on its supervisor: once the holder's turn is out, root is told
                 var supervised = await Asks.SupervisorAsync(AskedOfSupervisor, $"stall-{State.Asks.Count(a => a.Kind == "stall")}", Life);
-                Append(new Requested("stall", supervised?.Value, supervised is null ? null : lines.Clock.Now + Options.Turn(), supervised?.Request));
+                Append(new Requested("stall", supervised?.Value, supervised is null ? null : lines.Clock.GetUtcNow() + Options.Turn(), supervised?.Request));
                 break;
         }
     }
@@ -639,7 +639,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
         if (state.Over || state.TransientEnd is not { } end || state.RetryAt is not null) return;
         if (Decider.RetryDelay(state.Tries) is { } delay)
         {
-            var at = lines.Clock.Now + delay;   // one reading of the clock: the fact's time and the timer's are the same
+            var at = lines.Clock.GetUtcNow() + delay;   // one reading of the clock: the fact's time and the timer's are the same
             Append(new Retrying(end.Id, state.Tries + 1, at));
             lines.Due(id, at);
         }
@@ -682,8 +682,8 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
             await TransientHeldAsync();   // a yes writes the next round's first try
             return;
         }
-        if (state.RetryAt is { } due && due > lines.Clock.Now) lines.Due(id, due);   // the bus kept the timer across a restart: this finds it
-        if (state.RetryAt is { } at ? at > lines.Clock.Now : state.Pending.Count == 0) return;
+        if (state.RetryAt is { } due && due > lines.Clock.GetUtcNow()) lines.Due(id, due);   // the bus kept the timer across a restart: this finds it
+        if (state.RetryAt is { } at ? at > lines.Clock.GetUtcNow() : state.Pending.Count == 0) return;
         if (state.HandingTo is not null) { await PlaceHeldAsync(); return; }   // a hand-over asked for during the wait goes first, as anywhere the line is placed
         try
         {
@@ -791,7 +791,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
         }
         state = State;
         if (state.Over || state.Landing is not null) return;
-        if (state.FailedAt is { } failed && lines.Clock.Now < failed + Backoff(state.Failures) && !(state.FailedAgent is { } waited && Options.Accounts.Of(new AgentId(waited)).Any(a => a.Ready)))   // an account of the agent it waited for is ready now: that wait is over, whatever its retry says
+        if (state.FailedAt is { } failed && lines.Clock.GetUtcNow() < failed + Backoff(state.Failures) && !(state.FailedAgent is { } waited && Options.Accounts.Of(new AgentId(waited)).Any(a => a.Ready)))   // an account of the agent it waited for is ready now: that wait is over, whatever its retry says
         {
             lines.Due(id, failed + Backoff(state.Failures));
             return;

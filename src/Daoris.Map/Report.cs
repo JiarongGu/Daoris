@@ -41,7 +41,7 @@ public static class MapReport
         var notes = new List<string> { e.Rung.ToString().ToLowerInvariant() };
         if (e.Status == EdgeStatus.Suppressed) notes.Add(e.Evidenced ? "suppressed, still found" : "suppressed");
         if (e.Status == EdgeStatus.PinnedNoEvidence) notes.Add("no evidence now");
-        if (e.Status == EdgeStatus.Added) notes.Add("added by the owner");
+        if (e.Status == EdgeStatus.Added) notes.Add("added by a correction");
         if (e.Reason is not null && e.Status != EdgeStatus.Found) notes.Add(e.Reason);
         if (stale.Count > 0) notes.Add($"stale: {string.Join(" and ", stale)} changed since it was read");
         yield return $"{head}: {e.Key.Surface.Kind} {e.Key.Surface.Key} ({string.Join(", ", notes)})";

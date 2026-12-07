@@ -10,7 +10,7 @@ tests that are needed). Builders read this note and `03-copies-harvest.md`; neve
 ```csharp
 public sealed class FactLog<T>                          // one append-only JSON-lines file per stream, in the store's folder
 {
-    public FactLog(string folder, string stream, IClock clock);
+    public FactLog(string folder, string stream, TimeProvider clock);
     public long Append(T fact);                          // written and flushed before it returns; returns its sequence
     public IReadOnlyList<(long Seq, DateTimeOffset At, T Fact)> Read(long after = 0);
     public TState Fold<TState>(TState seed, Func<TState, T, TState> step);   // a state is always a fold, never stored
@@ -18,7 +18,7 @@ public sealed class FactLog<T>                          // one append-only JSON-
 
 public sealed class Scheduler                          // the machine's one in-memory queue (`30-scheduler.md`): what may run now
 {
-    public Scheduler(IMachine machine, IClock clock, FileStore? costs = null);
+    public Scheduler(IMachine machine, TimeProvider clock, FileStore? costs = null);
     public Task<Place> TakeAsync(Ask ask, CancellationToken ct);   // a check or a copy by the measure, or a key: one holder at a time, first asked first served
     public IReadOnlyList<Standing> Of(string key);      // under a key: the holder and those waiting, each with since and place
 }

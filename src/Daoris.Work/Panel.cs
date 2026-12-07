@@ -14,7 +14,7 @@ public sealed record PanelAnswer(Outcome Outcome, string Words, string? Said, st
 /// maker, groups, ranks and marks the hard to reverse unverified. A holder whose list does not read answers its question `Broken` in its own words; one
 /// that answered nothing usable is left out, counted and its reason said to the asker; with nobody to synthesise, the asker reads the numbered list. A
 /// round its asker gives up withdraws the questions it left open.</summary>
-sealed partial class Panel(Work work, Casting casting, IClock clock)
+sealed partial class Panel(Work work, Casting casting, TimeProvider clock)
 {
     public const string Role = "panel";
     const int Most = 8;
@@ -57,7 +57,7 @@ sealed partial class Panel(Work work, Casting casting, IClock clock)
         var table = casting.Read();
         var holders = table.All(Role, place);
         if (holders.Count == 0) return new(Outcome.Refused, "no panel is cast here: nothing was asked", null, null, null, []);
-        var (turn, round) = (clock.Now + TimeSpan.FromMinutes(table.TurnMinutes), clock.Now + (asked.Deadline - clock.Now) * 2 / 3);   // the synthesis keeps the last third
+        var (turn, round) = (clock.GetUtcNow() + TimeSpan.FromMinutes(table.TurnMinutes), clock.GetUtcNow() + (asked.Deadline - clock.GetUtcNow()) * 2 / 3);   // the synthesis keeps the last third
         var ids = new List<Asked>();
         try
         {
