@@ -48,9 +48,10 @@ public class LaunchEnvironmentTests : IDisposable
         {
             ["CLAUDECODE"] = "1", ["CLAUDE_CODE_ENTRYPOINT"] = "cli", ["CLAUDE_CODE_SSE_PORT"] = "5000", ["ANTHROPIC_BASE_URL"] = "https://proxy.test",
             ["CODEX_THREAD_ID"] = "t", ["CODEX_SANDBOX"] = "seatbelt", ["OPENAI_BASE_URL"] = "https://proxy.test", ["DEEPSEEK_BASE_URL"] = "https://x.test",
+            ["GEMINI_API_KEY"] = "AIza-owner", ["GEMINI_SYSTEM_MD"] = "true", ["GOOGLE_API_KEY"] = "AIza-owner", ["GOOGLE_CLOUD_PROJECT"] = "p",
         };
         var spec = LaunchEnvironment.Prepare(AgentAdapter.For(new AgentId(agent))!, new LaunchInput(dir.Sub("home"), dir.Path, inherited));
-        string[] makers = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK"];
+        string[] makers = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK", "GEMINI", "GOOGLE"];
         var named = spec.Environment.Keys.Where(k => makers.Any(m => k.StartsWith(m, StringComparison.OrdinalIgnoreCase))).Order();
         Assert.Equal(agent == "claude-code" ? ["CLAUDE_CONFIG_DIR"] : ["CODEX_HOME"], named);   // only the account's home, which the adapter itself sets
         Assert.Equal("C:\\tools", spec.Environment["PATH"]);
