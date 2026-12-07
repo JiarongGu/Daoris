@@ -33,6 +33,11 @@ test("counts production and tests apart, skipping other files and folders that d
   assert.deepEqual([rows[0].production, rows[0].tests, rows[0].over], [4, 3, false]);
 });
 
+test("the total counts src, tests and tools", () => {
+  const { total } = census(tree(sized(), { "src/A/a.cs": 4, "tests/t.cs": 3, "tools/x.ts": 2 }));
+  assert.equal(total, 9);
+});
+
 test("an untracked file never counts, whether source or build output, and the total follows", () => {
   const files = { "src/A/a.cs": 4, "src/A/new.cs": 50, "src/A/obj/gen.cs": 99, "src/A.Tests/t.cs": 2, "tools/x.ts": 3 };
   const { rows, total } = census(tree(sized(), files, ["src/A/new.cs", "src/A/obj"]));
