@@ -128,15 +128,6 @@
       }
     },
     {
-      "id": "exchange",
-      "paths": [],
-      "tests": [],
-      "ceiling": {
-        "production": 2500,
-        "tests": 1750
-      }
-    },
-    {
       "id": "host",
       "paths": [
         "src/Daoris.Host/"
@@ -221,8 +212,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 1030,
-        "tests": 788,
+        "production": 1029,
+        "tests": 783,
         "ratio": 0.77
       }
     }
