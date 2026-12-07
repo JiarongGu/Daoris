@@ -233,8 +233,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             }
         }
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
-        var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
-            () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
+        var door = adapter.Door(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
+            () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), adapter.Native), Owner(adapter, account), fact.Folder, null, null, null,
             (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait));
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);

@@ -118,7 +118,7 @@ Behaviours proved (tests first, `AccountRowsTests`, `UsageAndSignInTests`, `View
 5. The browser step says the address (and the code) the agent's own login gave, with *Open the sign-in page* (`SignInStepTests`).
 6. Cards are ordered by rank and recency, *Remove* deletes the record and the account's own folder and never the machine's, a number is not reused, a stopped sign-in offers *Sign in again* and *Remove*, and switching off during a sign-in ends it (`AccountRowsTests`, `AccountLifeTests`, `PlacesTests`).
 7. A sign-in is unavailable until the adapter is installed, and *Install* and *Update* run the toolchain's update of that kind with progress and *Cancel* (`AdapterJobsTests`, `RootRowsTests`).
-8. Each way Codex's device-code sign-in can stop without the agent saying so says why on the card (`AccountLifeTests`).
+8. Each way an agent's own login can stop without the agent saying so says why on the card (`AccountLifeTests`; Codex's app-server login, `CodexSignInTests`).
 6. A signed-in account shows who it is signed in as from its agent's profile and nothing else the file holds; a signed-out one, one whose home keeps no profile or an unreadable one, and a Codex account show none, with no error.
 
 ## Slice 6: the palette, the keys and the side search

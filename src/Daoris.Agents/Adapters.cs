@@ -193,8 +193,8 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
 }
 
 /// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
-/// snapshot), so only what a process that exited wrote to its error stream is read from words here. Its sign-in still goes through the codex-acp program until the sign-in moves over
-/// app-server too.</summary>
+/// snapshot), so only what a process that exited wrote to its error stream is read from words here. It signs in over app-server too (<see cref="CodexDoor.SignInAsync"/>); the codex-acp
+/// package is only where its CLI is installed from, until the native install.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter
 {
     /// <summary>The mode ids a run reports: Codex's own names for the sandbox and approvals a run's mode means (`CodexShapes.Policy`).</summary>

@@ -17,6 +17,8 @@ internal interface IDoor
     /// <summary>Asks the agent to stop its turn, and waits for it to say it has (a bounded wait, where the agent answers one).</summary>
     Task InterruptAsync();
     Task ReapAsync();
+    /// <summary>Starts the agent to sign its account in by the agent's own login, and ends it (<see cref="IAgents.SignInAsync"/>); nothing reaches the run's core.</summary>
+    Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct);
     /// <summary>The mode the agent reported running in once the open succeeded (an open that failed reports none); null where it named none.</summary>
     ModeRan? Mode { get; }
 }

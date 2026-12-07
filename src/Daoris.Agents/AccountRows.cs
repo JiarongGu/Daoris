@@ -30,8 +30,8 @@ internal static class AccountWords
     public const string ActSignIn = "agents.account.act.sign-in", ActSignInAgain = "agents.account.act.sign-in-again", ActRemove = "agents.account.act.remove",
         AskRemove = "agents.account.ask.remove", AskRemoveMachine = "agents.account.ask.remove-machine", RefusedRemove = "agents.account.refused.remove", RefusedSignInCancelled = "agents.account.refused.sign-in-cancelled", DetailSigningIn = "agents.account.detail.signing-in", DetailSignInFailed = "agents.account.detail.sign-in-failed";
     public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check";
-    public const string StepLink = "agents.signin.step.link", StepCode = "agents.signin.step.code", StepSaid = "agents.signin.step.said", ActOpenLink = "agents.account.act.open-link";
-    public const string StoppedNoMethod = "agents.account.stopped.no-method", StoppedNoAddress = "agents.account.stopped.no-address", StoppedLogin = "agents.account.stopped.login",
+    public const string StepLink = "agents.signin.step.link", StepCode = "agents.signin.step.code", ActOpenLink = "agents.account.act.open-link";
+    public const string StoppedNoMethod = "agents.account.stopped.no-method", StoppedDeviceOff = "agents.account.stopped.device-off", StoppedLogin = "agents.account.stopped.login",
         StoppedEnded = "agents.account.stopped.ended", StoppedTimeout = "agents.account.stopped.timeout";
     public const string Title = "agents.account.title", NameRow = "agents.account.name", ActRename = "agents.account.act.rename",
         RefusedLabel = "agents.account.refused.label", RefusedLabelEmpty = "agents.account.refused.label-empty";
@@ -345,7 +345,7 @@ public sealed class AccountRows : IRowSource
         {
             verdict = new(false, Say(e.Why switch
             {
-                SignInWhy.NoMethod => AccountWords.StoppedNoMethod, SignInWhy.NoAddress => AccountWords.StoppedNoAddress, SignInWhy.LoginFailed => AccountWords.StoppedLogin,
+                SignInWhy.NoMethod => AccountWords.StoppedNoMethod, SignInWhy.DeviceCodeOff => AccountWords.StoppedDeviceOff, SignInWhy.LoginFailed => AccountWords.StoppedLogin,
                 SignInWhy.Ended => AccountWords.StoppedEnded, _ => AccountWords.StoppedTimeout,
             }, who, ("agent", e.Agent.Value), ("minutes", Math.Max(1, (int)Math.Round((e.Limit ?? TimeSpan.Zero).TotalMinutes)).ToString())));
         }
@@ -601,8 +601,7 @@ public sealed class AccountRows : IRowSource
         {
             if (!signingIn.Contains(id.Value) || !phases.TryGetValue(id.Value, out var list)) return;
             asks[id.Value] = ask;
-            var (key, args) = ask.Code is not null ? (AccountWords.StepCode, new[] { ("url", ask.Url), ("code", ask.Code) })
-                : ask.Said is not null ? (AccountWords.StepSaid, [("url", ask.Url), ("said", ask.Said)]) : (AccountWords.StepLink, [("url", ask.Url)]);   // the agent's own message where it names no code: never an address alone
+            var (key, args) = ask.Code is not null ? (AccountWords.StepCode, new[] { ("url", ask.Url), ("code", ask.Code) }) : (AccountWords.StepLink, [("url", ask.Url)]);
             phases[id.Value] = [.. list.Select(f => f.Phase == SignInPhase.Browser ? f with { Detail = Say(key, args) } : f)];
             Refresh();
         }

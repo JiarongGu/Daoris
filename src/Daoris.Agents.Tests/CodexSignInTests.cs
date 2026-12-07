@@ -72,7 +72,7 @@ public class CodexSignInTests : IDisposable
         var verdict = await new AccountRows(h.Accounts, h.Fleet, h.Clock).SignInAsync(id, CancellationToken.None).WaitAsync(Harness.Guard);
 
         Assert.False(verdict.SignedIn);
-        Assert.Equal("agents.account.stopped.device-off", verdict.Words.Key);
+        Assert.Equal(AccountWords.StoppedDeviceOff, verdict.Words.Key);
     }
 
     // The owner's cancel (a switch-off or a remove ends the sign-in's token) and the fleet's time limit end the same way: the login is cancelled on the server by its id, and the server ends.

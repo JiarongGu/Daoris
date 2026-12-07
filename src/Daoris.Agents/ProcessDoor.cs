@@ -34,6 +34,7 @@ internal abstract class ProcessDoor : IDoor
     public abstract Task<string> OpenAsync(string prompt, CancellationToken ct);
     public abstract void Say(string words);
     public abstract Task InterruptAsync();
+    public abstract Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct);
     public ModeRan? Mode { get; protected set; }
 
     /// <summary>Starts the process and reads its lines into <paramref name="incoming"/>; the exception where it could not start.</summary>

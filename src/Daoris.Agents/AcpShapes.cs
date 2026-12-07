@@ -15,16 +15,16 @@ internal static class AcpShapes
     public const string ModelCategory = "model", EffortCategory = "thought_level";
 
     /// <summary>The auth method to sign in by: one that is not an API key (its `_meta` holds an `api-key`: a pay-per-use sign-in, which no session bills) nor another login that bills
-    /// by use, preferring one Daoris can show the owner (a terminal command whose words are read, a device code). Null where the agent offers none (Claude's lists none to a client that
+    /// by use, preferring one Daoris can show the owner (a terminal command whose words are read). Null where the agent offers none (Claude's lists none to a client that
     /// declares no terminal login).</summary>
     public static LoginMethod? OwnerMethod(JsonNode? initialized)
     {
         var owners = (initialized?["authMethods"] as JsonArray)?.OfType<JsonObject>()
             .Where(m => m["_meta"]?["api-key"] is null && Str(m["id"]) is { } id && !PayPerUse.Contains(id))
             .Select(m => new LoginMethod(Str(m["id"])!, TerminalCommand(m), Str(m["type"]) == "terminal")).ToList() ?? [];
-        // A terminal method the agent gave no command for cannot be run by anyone; of the rest, the one that runs a login Daoris shows (a command whose words are read, a device
-        // code asked of the client) is preferred to one that opens a browser unseen.
-        return owners.Where(m => !m.Terminal || m.Command is not null).OrderBy(m => m.Command is not null ? 0 : m.Id == "chat-gpt-device-code" ? 1 : 2).FirstOrDefault();
+        // A terminal method the agent gave no command for cannot be run by anyone; of the rest, one that runs a login Daoris shows (a command whose words are read) is preferred to
+        // one that opens a browser unseen.
+        return owners.Where(m => !m.Terminal || m.Command is not null).OrderBy(m => m.Command is not null ? 0 : 1).FirstOrDefault();
     }
 
     // Kinds of login that bill by use (an API console, a model gateway): never the owner's own sign-in, whichever order the agent lists them in.

@@ -313,7 +313,6 @@ static class Acp
             case "authenticate":
                 // Test-only: the owner's browser, which a capture holds open to show the sign-in's phases. It lets go after a minute whatever the file says, so no stub outlives its run.
                 if (File.Exists(Path.Combine(home, "login-die"))) throw new Exit(3);   // the agent ends mid sign-in
-                foreach (var shape in new[] { "login-elicit", "login-elicit-bare", "login-elicit-form" }) if (File.Exists(Path.Combine(home, shape))) Elicit(shape);   // Codex's device-code login: the address and the one-time code are asked of the client to show (bare: no code in its words; form: no address)
                 for (var held = System.Diagnostics.Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && held.Elapsed < TimeSpan.FromMinutes(1);) Thread.Sleep(20);
                 if (File.Exists(Path.Combine(home, "login-refused"))) throw new Refusal(-32000, "login not completed");
                 if (File.Exists(Path.Combine(home, "login-crashed"))) throw new Refusal(-32603, "browser flow cancelled");
@@ -546,21 +545,6 @@ static class Acp
     }
 
     // One permission request to the client; the option it chose, or "cancelled".
-    static void Elicit(string shape)
-    {
-        var asked = new JsonObject { ["mode"] = "url", ["url"] = "https://login.test/device", ["message"] = "Sign in to ChatGPT and enter this code: ABCD-1234", ["elicitationId"] = "e1" };
-        if (shape == "login-elicit-bare") asked["message"] = "Open the page and press continue";
-        if (shape == "login-elicit-form") { asked["mode"] = "form"; asked.Remove("url"); }
-        Send(new JsonObject { ["id"] = 9100, ["method"] = "elicitation/create", ["params"] = asked });
-        while (Console.In.ReadLine() is { } line)
-            if (JsonNode.Parse(line) is JsonObject m && m["id"]?.GetValue<int>() == 9100)
-            {
-                Shared.Write(Path.Combine(home, "elicit-answer"), m["result"]?["action"]?.GetValue<string>() ?? "none");
-                return;
-            }
-        throw new Exit(0);
-    }
-
     static string Permission(JsonObject ask)
     {
         ask["sessionId"] = conversation;
