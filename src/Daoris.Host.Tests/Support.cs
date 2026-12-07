@@ -81,7 +81,7 @@ sealed class Home : IDisposable
     public Home()
     {
         Directory.CreateDirectory(Folder);
-        var copies = System.IO.Path.Combine(Folder, "copies") + System.IO.Path.DirectorySeparatorChar;   // the copies' git trees, which a read of the rows writes too
+        var copies = System.IO.Path.Combine(Folder, "copies", "slots") + System.IO.Path.DirectorySeparatorChar;   // the copies' git trees, which a read of the rows writes too
         watcher = new FileSystemWatcher(Folder) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size };
         FileSystemEventHandler told = (_, e) => { if (!e.FullPath.StartsWith(copies, StringComparison.OrdinalIgnoreCase)) Wrote.Tell(); };
         watcher.Changed += told;
