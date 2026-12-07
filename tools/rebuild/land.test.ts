@@ -72,6 +72,20 @@ test("a slice whose first commit holds its tests alone lands", () => {
   assert.equal(r.ok, true, r.message);
 });
 
+// The land lock is the checks' lock by another name: a holder whose pid is gone is taken over, a live one is named in the refusal.
+const landLock = (main: string) => join(main, ".git", "daoris-checks", "land.lock");
+
+test("a land lock whose holder is gone is taken over, and one held by a live land refuses naming it", () => {
+  const { main } = scratch();
+  mkdirSync(join(main, ".git", "daoris-checks"), { recursive: true });
+  writeFileSync(landLock(main), JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" }));
+  assert.equal(land("rw/x", { main, checks: ok }).ok, true);
+  writeFileSync(landLock(main), JSON.stringify({ pid: process.pid, branch: "rw/other" }));
+  const r = land("rw/x", { main, checks: ok });
+  assert.equal(r.ok, false);
+  assert.match(r.message, /land lock.*rw\/other/);
+});
+
 test("a dirty main checkout refuses", () => {
   const { main } = scratch();
   writeFileSync(join(main, "a.txt"), "dirty\n");

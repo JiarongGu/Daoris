@@ -8,7 +8,7 @@ import { acquireLock, breakStale } from "../receipt.ts";
 const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
 // A scratch repository: its .git is the common git directory the lock lives in.
 const common = () => { mkdirSync(fixtures, { recursive: true }); const d = mkdtempSync(join(fixtures, "lock-")); spawnSync("git", ["init", "-q"], { cwd: d }); return d; };
-const lockFile = (dir: string) => join(dir, ".git", "daoris-checks", "run.lock");
+const lockFile = (dir: string) => join(dir, ".git", "daoris-checks", "checks.lock");
 
 // A clock the test drives: each sleep moves it, and may run what the holder does meanwhile.
 function clock(onSleep: () => void = () => {}) {

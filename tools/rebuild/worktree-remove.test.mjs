@@ -1,7 +1,7 @@
 /**
  * A worktree removed without reaching through its links:
  *
- *   node --test tools/worktree-remove.test.mjs
+ *   node --test tools/rebuild/
  *
  * Scratch repositories live in a gitignored folder of this one. Each worktree holds a junction (a directory
  * symlink off Windows) to a scratch folder that stands for the main checkout's `node_modules`.
@@ -12,10 +12,10 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, wri
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { removeWorktree } from './worktree-remove.mjs';
+import { removeWorktree } from '../worktree-remove.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scratch = join(here, '..', '_fixtures', 'worktree-remove-test');
+const scratch = join(here, '..', '..', '_fixtures', 'worktree-remove-test');
 rmSync(scratch, { recursive: true, force: true });
 mkdirSync(scratch, { recursive: true });
 after(() => rmSync(scratch, { recursive: true, force: true }));
