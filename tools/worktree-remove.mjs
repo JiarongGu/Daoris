@@ -11,7 +11,7 @@
  */
 import { existsSync, lstatSync, readdirSync, readlinkSync, rmdirSync, unlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { isMain, spawnGit } from './fsx.mjs';
+import { spawnSync } from 'node:child_process';
 
 /** The links under `root`, found without following any and without entering `.git`. */
 export function findLinks(root) {
@@ -83,7 +83,7 @@ function sweep(path) {
 
 function git(cwd, args) {
   args = ['-c', 'core.longpaths=true', ...args];
-  const run = spawnGit(args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const run = spawnSync('git', args, { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return { status: run.status, out: (run.stdout ?? '').trim(), err: (run.stderr ?? run.error?.message ?? '').trim() };
 }
 
@@ -184,7 +184,7 @@ function main(argv) {
   return 0;
 }
 
-if (isMain(import.meta.url)) {
+if (import.meta.main) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {

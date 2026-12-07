@@ -1,23 +1,14 @@
 // Lands one branch on main in the main checkout. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
 import { spawnTimed } from "./timed.mjs";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { census, format } from "./size-census.ts";
+import { census, format, isProductionFile, loadConfig } from "./size-census.ts";
 import { copyCarried } from "./worktree-setup.mjs";
-import { checksVersion, findReceipt, treeOf } from "./receipt.ts";
+import { acquireLock, checksVersion, findReceipt, treeOf } from "./receipt.ts";
+import { doctrineDll } from "./rebuild-checks.ts";
 
 export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string; recheck?: boolean };
-
-// Which files are a unit's production, from the main checkout's tools/units.json; none declared → no check.
-function productionOf(main: string): ((file: string) => boolean) | null {
-  const path = join(main, "tools", "units.json");
-  if (!existsSync(path)) return null;
-  const units: { paths: string[]; tests: string[] }[] = JSON.parse(readFileSync(path, "utf8")).units ?? [];
-  const testFile = /\.test\.(ts|tsx|mjs)$/;
-  return (file) => units.some((u) => u.paths.some((p) => file.startsWith(p)))
-    && !units.some((u) => u.tests.some((t) => file.startsWith(t))) && !testFile.test(file);
-}
 
 export function land(branch: string, o: Options): { ok: boolean; message: string } {
   const main = resolve(o.main);
@@ -42,9 +33,10 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   if (!worktree) return refuse(`branch ${branch} has no worktree`);
   if (git(worktree, "status", "--porcelain").out !== "") return refuse(`the worktree ${worktree} has uncommitted changes; the checks would judge files main never gets`);
 
-  const lock = join(main, "local", "land", "lock");
-  try { writeFileSync(lock, `${process.pid} ${branch}\n`, { flag: "wx" }); } catch { return refuse(`another land holds ${lock}`); }
-  try { return landLocked(); } finally { rmSync(lock, { force: true }); }
+  // One land at a time: the checks' lock by another name, so a killed land's lock is taken over and a live one refuses at once.
+  let release: () => void;
+  try { release = acquireLock(main, { name: "land", branch, waitMs: 0 }); } catch (e) { return refuse((e as Error).message); }
+  try { return landLocked(); } finally { release(); }
 
   function landLocked() {
   if (o.push) {
@@ -71,7 +63,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   }
 
   // Tests first, by shape: a slice that changes production opens with a commit that touches none.
-  const production = productionOf(main);
+  const production = existsSync(join(main, "tools", "units.json")) ? isProductionFile(loadConfig(main)) : null;   // none declared: no check
   if (production) {
     const order = commits.map((line) => line.split("\t")[0]).reverse();
     const filesOf = (sha: string) => git(worktree, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).out.split(/\r?\n/).filter(Boolean);
@@ -90,7 +82,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   appendFileSync(logFile, reused + "\n");
   if (!receipt && !run([...checks, "--dir", worktree, "--verdicts", verdicts], main, 30 * 60_000).ok) return refuse(`checks are red; see ${logFile}`);
   // A leak in a commit message needs a history rewrite: the branch's messages go through the private-name scan as well.
-  const doctrine = join(worktree, "src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
+  const doctrine = join(worktree, doctrineDll);
   if (!o.checks && existsSync(doctrine)) {
     const messages = join(worktree, "local", "land-messages.txt");
     mkdirSync(join(worktree, "local"), { recursive: true });

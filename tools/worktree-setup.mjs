@@ -4,7 +4,7 @@
  *
  *   node tools/worktree-setup.mjs [--plan] [--build]
  *
- * - **Dependencies.** The root `node_modules` and the page's (`src/Daoris.Page`) are installed with `npm ci` where missing. A `node_modules` that is a link
+ * - **Dependencies.** The page's `node_modules` (`src/Daoris.Page`; the root has no dependencies) is installed with `npm ci` where missing. A `node_modules` that is a link
  *   is refused: git and an install follow a link and empty what it names.
  * - **Carried files.** The files the repository declares under `copies.carry` in `daoris.json` (the private-names list) are
  *   copied from the main checkout as files, by the rule the product's copies keep: inside the repository, through no link, ignored and
@@ -16,19 +16,17 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { isMain } from './fsx.mjs';
 
 const STEP_TIMEOUT_MS = 600_000;
 
-/** The commands the setup runs for a tree: an install where `node_modules` is missing, then the restore and, with `build`, the build. */
+/** The commands the setup runs for a tree: the page's install where its `node_modules` is missing, then the restore and, with `build`, the build. */
 export function setupCommands(tree, { build = false } = {}) {
-  const modules = join(tree, 'node_modules');
+  const modules = join(tree, 'src', 'Daoris.Page', 'node_modules');
   if (existsSync(modules) && lstatSync(modules).isSymbolicLink()) {
     throw new Error('node_modules is a link: remove the link (as a link, never its contents) and run the setup again');
   }
   const commands = [];
-  if (!existsSync(modules)) commands.push({ label: 'install', command: 'npm ci --no-audit --no-fund' });
-  if (!existsSync(join(tree, 'src', 'Daoris.Page', 'node_modules'))) commands.push({ label: 'install the page', command: 'npm ci --no-audit --no-fund --prefix src/Daoris.Page' });
+  if (!existsSync(modules)) commands.push({ label: 'install the page', command: 'npm ci --no-audit --no-fund --prefix src/Daoris.Page' });
   commands.push({ label: 'restore', command: 'dotnet restore Daoris.Rebuild.slnx' });
   if (build) commands.push({ label: 'build', command: 'dotnet build Daoris.Rebuild.slnx -nodeReuse:false' });
   return commands;
@@ -104,7 +102,7 @@ function main(argv) {
   return 0;
 }
 
-if (isMain(import.meta.url)) {
+if (import.meta.main) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {

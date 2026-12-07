@@ -1,22 +1,17 @@
 // Counts the sleeps and real timers in the units' test files against the ceiling in tools/units.json, which only falls.
 // A test waits on the event it means (a fact appended, a turn ended, a completion source), never on time; see ROADMAP.md, Flakes.
-import { existsSync, readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadConfig } from "./size-census.ts";
+import { loadConfig, tracked, under } from "./size-census.ts";
 
 // A wait for cancellation alone (`Task.Delay(Timeout.Infinite, ct)`) is not a sleep and is not counted.
 const waits = /\bTask\.Delay\s*\((?!\s*Timeout\.Infinite)|\bThread\.Sleep\s*\(|\bnew\s+PeriodicTimer\b|\bnew\s+(System\.Threading\.|System\.Timers\.)?Timer\s*\(/g;
 
-const under = (file: string, dir: string) => (dir.endsWith("/") ? file.startsWith(dir) : file === dir || file.startsWith(dir + "/"));
-
 export function count(root: string): number {
   const config = loadConfig(root);
-  const dirs = config.units.flatMap((u) => u.tests).map((d) => d.replaceAll("\\", "/"));
-  const r = spawnSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(`git ls-files failed in ${root}: ${r.stderr}`);
-  return r.stdout.split("\0")
-    .filter((f) => f.endsWith(".cs") && dirs.some((d) => under(f, d)) && existsSync(join(root, f)))
+  const dirs = config.units.flatMap((u) => u.tests);
+  return tracked(root, /\.cs$/)
+    .filter((f) => dirs.some((d) => under(f, d)))
     .reduce((n, f) => n + (readFileSync(join(root, f), "utf8").match(waits)?.length ?? 0), 0);
 }
 

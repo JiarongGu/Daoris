@@ -67,7 +67,7 @@ It takes `--dir <checkout>` (default the current one) and writes a one-line verd
 `local/land/verdicts.jsonl`: commit, steps, wall, green or the red step.
 
 Two full runs together slow each other more than twice over, so a run takes a lock first and a second waits for it
-(`tools/receipt.ts`; the lock is `daoris-checks/run.lock` in the repository's common git directory, holding pid and
+(`tools/receipt.ts`; the lock is `daoris-checks/checks.lock` in the repository's common git directory, holding pid and
 branch). The wait prints whose lock it is and is bounded by `DAORIS_CHECKS_WAIT_MS` (default 20 minutes), after which the
 run stops; a lock whose pid is gone is taken over, and so is a lock file that stays unreadable past 10 s (a waiter
 renames the stale file aside and checks it before removing it, so a fresh lock is never deleted). Windows may reuse a
@@ -83,7 +83,7 @@ profiles, it keeps no receipt of a check).
 
 Lands one branch on `main` in the main checkout:
 
-1. Refuses unless the main checkout is on `main` with nothing uncommitted, and the branch has a worktree (found by
+1. Refuses unless the main checkout is on `main` with nothing uncommitted, takes the same lock under the name `land` (`daoris-checks/land.lock`; a land already running refuses at once, a dead one's is taken over), and the branch has a worktree (found by
    `git worktree list --porcelain`).
 2. In the branch's worktree: `git rebase main`; on conflict, `git rebase --abort` and refuse, naming the files.
 3. Refuses a commit on the branch above `main` whose message lacks a `Co-Authored-By:` line, naming it.

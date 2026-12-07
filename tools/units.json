@@ -223,11 +223,8 @@
         "tools/decision-status.ts",
         "tools/worktree-setup.mjs",
         "tools/worktree-remove.mjs",
-        "tools/worktree-remove.test.mjs",
-        "tools/fsx.mjs",
-        "tools/fsx.test.mjs",
         "tools/timed.mjs",
-        "tools/timed.mjs",
+        "tools/shenora-version.ts",
         "tools/rebuild/"
       ],
       "tests": [],
