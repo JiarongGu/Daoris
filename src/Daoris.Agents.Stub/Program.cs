@@ -144,7 +144,7 @@ static class Login
 
     public static void Run(string home, string login) => new Thread(() =>
     {
-        for (var held = Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && !cancelled.IsSet && held.Elapsed < TimeSpan.FromMinutes(1);) Thread.Sleep(20);
+        for (var held = Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && held.Elapsed < TimeSpan.FromMinutes(1) && !cancelled.Wait(20);) { }   // the cancel ends the wait at once
         var done = !cancelled.IsSet && !File.Exists(Path.Combine(home, "login-refused"));
         if (done) File.Delete(Path.Combine(home, "signed-out"));
         Console.WriteLine(new JsonObject { ["method"] = "account/login/completed", ["params"] = new JsonObject { ["loginId"] = login, ["success"] = done, ["error"] = done ? null : "Login was not completed: access_denied" } }.ToJsonString());
