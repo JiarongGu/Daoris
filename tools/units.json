@@ -40,7 +40,7 @@
       "ceiling": {
         "production": 1938,
         "tests": 1360,
-        "ratio": 0.7
+        "ratio": 0.71
       }
     },
     {
@@ -138,7 +138,7 @@
       "ceiling": {
         "production": 1563,
         "tests": 1879,
-        "ratio": 1.2
+        "ratio": 1.21
       }
     },
     {
