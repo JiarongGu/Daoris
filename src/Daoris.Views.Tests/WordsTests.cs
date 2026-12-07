@@ -32,7 +32,7 @@ public class WordsTests
         foreach (var (key, text) in en) yield return ("Page", key, text, zh[key]);
     }
 
-    static readonly string[] Proper = ["Claude Code", "Claude", "Codex", "ChatGPT", "Anthropic", "OpenAI", "Git", "GitHub", "DeepSeek", "Daoris", "daoris.json", "Shenora", "Windows",
+    static readonly string[] Proper = ["Claude Code", "Claude", "Codex", "ChatGPT", "Anthropic", "OpenAI", "Git", "GitHub", "DeepSeek", "Gemini CLI", "Gemini", "Google", "AI Studio", "Daoris", "daoris.json", "Shenora", "Windows",
         "plugin.json", "policy.json", ".lock", "check managed", "apply --plan", "apply", "origin", "git", "TypeScript", "JavaScript", "Node", "daoris", "ID", "YES", "NO", "GB", "Shift", "Enter", "Esc", "Alt", "Left", "Right"];   // product, file, command and key names; never a plain English word
 
     [Fact]
