@@ -17,7 +17,7 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 ```json
 {
   "units": [
-    { "id": "kernel", "paths": ["src/Daoris.Kernel/"], "tests": ["src/Daoris.Kernel.Tests/"], "ceiling": { "production": 8000, "tests": 6000 } }
+    { "id": "kernel", "references": [], "paths": ["src/Daoris.Kernel/"], "tests": ["src/Daoris.Kernel.Tests/"], "ceiling": { "production": 8000, "tests": 6000 } }
   ],
   "cutOvers": [{ "unit": "agents", "at": "<commit>", "total": 1637000 }]
 }
@@ -26,8 +26,8 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 ## `tools/size-census.ts`
 
 Counts the lines of `.cs`, `.ts`, `.tsx` and `.mjs` files (every line, comments and blanks included) under each unit's
-paths, production and tests apart. Prints one row a unit (lines against ceiling) and the repository total over `src` and
-`tools`. Exit 1 when a unit is over either ceiling, or its tests over `ceiling.ratio` times its production (a cap set at the
+paths, production and tests apart. Prints one row a unit (lines against ceiling) and the repository total over `src`,
+`tests` and `tools`. Exit 1 when a unit is over either ceiling, or its tests over `ceiling.ratio` times its production (a cap set at the
 measure, 12-05: tests may grow with the code, never faster). With `--cut-over <unit>` it also fails when the repository total is
 not below the last recorded cut-over's total, and on success appends the new cut-over to `tools/units.json`.
 

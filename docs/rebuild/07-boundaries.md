@@ -15,9 +15,11 @@ authorises.
   (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Lines.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
   on any not in this table (the table lives in `tools/units.json`: each judged unit's `references`, and the top-level
-  `testStub` naming the stub agent; a unit without `references` is not judged, so a rename carries its own table):
-  Kernel → nothing; Agents → Kernel; Copies → Kernel; Work → Kernel; Delivery → Kernel, Agents,
-  Copies; Lines → Kernel, Agents, Copies, Delivery, Work; Plugins → Kernel; Host → any unit. A test project may also reference what its
+  `testStub` naming the stub agent; a unit that composes the others says `"any"`, and a unit without `references` fails, so a
+  field left out never skips a unit and a rename carries its own table):
+  Kernel → nothing; Agents → Kernel; Copies → Kernel; Access → Kernel; Work → Kernel, Access; Delivery → Kernel, Agents,
+  Copies; Lines → Kernel, Agents, Copies, Delivery, Work, Access; Map → Kernel, Copies; Plugins, Views → Kernel; Doctrine →
+  nothing; Host, Desktop, Page, Tools → any. A test project may also reference what its
   unit references and the stub agent. The same census holds one feed: a line of the units' production code that channels or makes a
   row change (`Channel<RowChange>`, `new Upserted(`, `new Removed(`) anywhere but the kernel's `RowFeed` fails, naming its file and line
   (`09-rows.md`).
