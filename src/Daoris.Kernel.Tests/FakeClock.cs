@@ -13,12 +13,13 @@ sealed class FakeClock : TimeProvider
     long set;   // how many timers have been set: the order two due at once fire in
     TaskCompletionSource armed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>The time; set forward, it fires each timer due by then as the summary says and ends at the time set. Set back, it only reads the earlier time.</summary>
+    /// <summary>The time; set, it fires each timer due by then as the summary says and ends at the time set, or later where a callback moved it on. It never runs back.</summary>
     public DateTimeOffset Now
     {
         get { lock (gate) return now; }
         set
         {
+            lock (gate) ArgumentOutOfRangeException.ThrowIfLessThan(value, now);
             while (true)
             {
                 FakeTimer? next = null;
@@ -26,7 +27,7 @@ sealed class FakeClock : TimeProvider
                 {
                     foreach (var t in timers)
                         if (t.Due <= value && (next is null || t.Due < next.Due || (t.Due == next.Due && t.Order < next.Order))) next = t;
-                    if (next is null) { now = value; break; }
+                    if (next is null) { if (value > now) now = value; break; }
                     var due = next.Due!.Value;
                     if (due > now) now = due;
                     if (next.Period is { } every) next.Due = due + every;
