@@ -165,7 +165,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   a message's end, the turn's, the run's or a cancel's, a value's first eight characters or more left unfinished masked; a value split
   across two messages is not a case it covers), its error stream's lines as they arrive, before the tail is cut (another stream of the same
   seal), and the words the door puts together (`DoorStart.Clean`: a last message, a refusal's words, a sign-in's words the fleet logs). An
-  ask whose request, serialized whole (its title, its arguments, a property's name), holds a value is refused by the door before the gate
+  ask whose request, serialized whole (its title, its arguments, a property's name; a value looked for as the writer escapes it), holds a value is refused by the door before the gate
   or the run's mode answers it ("this request carries a key Daoris holds"): no stage rewrites the act the gate decides on (design 46), and
   no agent needs its key in a command or a path. Every occurrence of every value is masked as one, so a short value inside a longer one
   unmasks none of it. An echo the agent encodes (base64 and the like) is not found: that is design 46's slice 6.
@@ -179,7 +179,8 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   the trust) and `.env` files. Its machine policy folder (`C:\ProgramData\gemini-cli\policies` and the like; no variable moves it) makes
   it drop `--admin-policy` when it holds a `.toml`, and its machine settings and defaults (`settings.json`, `system-defaults.json` beside
   it; their variables start `GEMINI_`) outrank or fill the home's: such a machine refuses a start and a sign-in in words naming the file. Each ask names no tool: the dialect lowers
-  it from its kind, places and title (a read or search `Read`, an edit, delete or move `Edit`, a shell call the shell's command, its title
+  it from its kind, places and title (a read or search over one place `Read`, an edit, delete or move over one `Edit`, one over several
+  keeping its kind and every place, so an allow for one cannot cover the rest; a shell call the shell's command, its title
   being the command, an MCP call `mcp__server__tool`); Full allows each once, Read reads alone, Ask hands it to the gate, and the mode
   read back (`default` for all three) is recorded as the run's mode asked it. A launch of any agent drops the union of the variables
   each driver declares of its maker (`AgentAdapter.MakersVariables`; Gemini's `GEMINI_` prefix and Google's keys, not

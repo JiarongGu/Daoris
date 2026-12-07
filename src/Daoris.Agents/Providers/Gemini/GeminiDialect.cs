@@ -52,8 +52,9 @@ sealed class GeminiDialect : AcpDialect
         var (tool, detail) = mcp is not null ? ($"mcp__{Str(mcp["server_name"])}__{Str(mcp["tool_name"])}", new JsonObject { ["title"] = title })
             : kind switch
             {
-                "read" or "search" => ("Read", Place(places)),
-                "edit" or "delete" or "move" => ("Edit", Place(places)),
+                // Lowered to one path only where there is one place: an ask over several (a move's two ends) keeps them all, so an allow for one cannot cover the rest.
+                "read" or "search" when places.Count <= 1 => ("Read", Place(places)),
+                "edit" or "delete" or "move" when places.Count <= 1 => ("Edit", Place(places)),
                 // A shell call's title is its command, as Gemini wrote it (`ShellToolInvocation.getDisplayTitle` returns `params.command`; `acpSession.ts` titles the ask with it), run
                 // by PowerShell on Windows and bash elsewhere (`shell-utils.ts`): the gate reads it as that shell's command, so a `run:` rule matches it.
                 "execute" => (OperatingSystem.IsWindows() ? "PowerShell" : "Bash", new JsonObject { ["command"] = title }),

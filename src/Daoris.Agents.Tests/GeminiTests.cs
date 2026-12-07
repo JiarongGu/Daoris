@@ -214,7 +214,9 @@ public class GeminiTests
         using var h = Fleet(record);
         var named = Ask("edit", "Writing to a.txt", "a.txt");
         named["ask"]!["toolCall"]!["rawInput"] = new JsonObject { [Key] = true };
-        var account = Account(h, Replay(Answer(Stop(), Ask("execute", $"echo {Key}", null), named, Ask("execute", "git status", null), Chunk("done"))));
+        const string Odd = @"AIza\odd""key";   // a held value JSON escapes (a backslash, a quote) is found as written
+        h.Accounts.GiveKey(h.Accounts.Add(Gemini, h.Home("odd")), Odd, Model);
+        var account = Account(h, Replay(Answer(Stop(), Ask("execute", $"echo {Key}", null), named, Ask("execute", $"type {Odd}", null), Ask("execute", "git status", null), Chunk("done"))));
         var asked = new List<PermissionAsk>();
 
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
@@ -224,7 +226,7 @@ public class GeminiTests
         }) with { Mode = mode });
         var turn = await facts.ThroughTurn();
 
-        Assert.Equal("cancel,cancel,proceed_once", string.Join(",", File.ReadAllLines(Path.Combine(h.Home("g"), "answers"))));
+        Assert.Equal("cancel,cancel,cancel,proceed_once", string.Join(",", File.ReadAllLines(Path.Combine(h.Home("g"), "answers"))));
         Assert.Equal(heard, string.Join(",", asked.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>())));
         Assert.DoesNotContain(turn, f => System.Text.Json.JsonSerializer.Serialize<object>(f).Contains(Key, StringComparison.Ordinal));
     }
@@ -368,6 +370,30 @@ public class GeminiTests
         Assert.All(asked.Take(2), a => Assert.Contains("a.txt", a.Detail));
         if (mode == RunMode.Ask) Assert.Equal("git status --short", JsonNode.Parse(asked[2].Detail)!["command"]!.GetValue<string>());   // the command, so a `run:` rule matches it
         Assert.Equal(("default", asking), (run.Mode!.Id, run.Mode.Asking));
+    }
+
+    // An ask over more than one place (a move's two ends, an edit of several files) is not lowered to its first path: the gate hears every place, so an allow for one place
+    // cannot cover the others.
+    [Fact]
+    public async Task An_ask_over_several_places_reaches_the_gate_with_every_place()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var move = Ask("move", "Moving a.txt to b.txt", Path.Combine(h.Dir.Path, "a.txt"));
+        move["ask"]!["toolCall"]!["locations"]!.AsArray().Add(new JsonObject { ["path"] = Path.Combine(h.Dir.Path, "b.txt") });
+        var account = Account(h, Replay(Answer(Stop(), move, Chunk("done"))));
+        var asked = new List<PermissionAsk>();
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
+        {
+            lock (asked) asked.Add(a);
+            return Task.FromResult(PermissionVerdict.Deny("no"));
+        }) with { Mode = RunMode.Ask });
+        await facts.ThroughTurn();
+
+        var heard = Assert.Single(asked);
+        Assert.NotEqual("Edit", heard.Tool);
+        Assert.All(new[] { "a.txt", "b.txt" }, place => Assert.Contains(place, heard.Detail));
     }
 
     // Its 429 reaches ACP as the prompt's error with one fixed sentence (`acpSession.ts`): the run ends at a limit whose reset is not said.

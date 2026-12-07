@@ -1,4 +1,7 @@
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Daoris.Agents;
 
@@ -30,8 +33,17 @@ internal sealed class Seal
     /// <summary>Words with every value held masked.</summary>
     public string Clean(string words) => Clean(words, Values());
 
-    /// <summary>Whether the text holds any value held.</summary>
-    public bool Finds(string text) => Values().Any(v => text.Contains(v, StringComparison.Ordinal));
+    // A request is written as it is, not escaped (`+`, `<` and the like stand as themselves), and each value is looked for as the same writer writes it, so a value holding a
+    // quote or a backslash is found too.
+    static readonly JavaScriptEncoder AsWritten = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+    static readonly JsonSerializerOptions Writing = new() { Encoder = AsWritten };
+
+    /// <summary>Whether a request holds any value held, anywhere in its serialized text (a string, a property's name).</summary>
+    public bool Finds(JsonNode? request)
+    {
+        var text = request?.ToJsonString(Writing) ?? "";
+        return Values().Any(v => text.Contains(JsonEncodedText.Encode(v, AsWritten).Value, StringComparison.Ordinal));
+    }
 
     static string Clean(string words, IReadOnlyList<string> all)
     {
