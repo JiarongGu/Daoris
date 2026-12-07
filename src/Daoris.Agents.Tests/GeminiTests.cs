@@ -447,6 +447,23 @@ public class GeminiTests
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
     }
 
+    // A keyed account whose key Daoris does not hold (one it could not read) never opens a session: Gemini would sign in with a key its own sign-in saved on the machine
+    // instead (0.72.1 `contentGenerator.ts` createContentGeneratorConfig reads the system keychain where no key is handed). The run ends signed out.
+    [Fact]
+    public async Task A_run_of_a_keyed_account_with_no_key_held_opens_no_session_and_is_signed_out()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay(), keyed: false);
+        h.Accounts.Record(account, new SignedIn(h.Clock.Now));
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
+        var turn = await facts.ThroughTurn();
+
+        Assert.Equal(EndKind.Access, Assert.IsType<Ended>(turn[^1]).Kind);
+        Assert.DoesNotContain(Requests(h), r => r["method"]!.GetValue<string>() == "session/new");
+    }
+
     [Fact]
     public async Task An_account_with_no_key_says_paste_the_key_and_starts_no_agent()
     {
