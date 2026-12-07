@@ -25,7 +25,7 @@ public class CodexSignInTests : IDisposable
     [Fact]
     public async Task The_browser_login_hands_its_address_to_the_card_and_signs_in_in_the_account_s_own_home_once_the_server_says_it_completed()
     {
-        var id = SignedOut(h, "login-hold");
+        var id = SignedOut(h, "login-hold", "login-stray");   // another login's end comes first, and is not this one's
         var phases = new List<SignInPhase>();
         var asked = new TaskCompletionSource<SignInAsk>();
         var signing = h.Fleet.SignInAsync(id, CancellationToken.None, phases.Add, a => asked.TrySetResult(a));
@@ -39,6 +39,61 @@ public class CodexSignInTests : IDisposable
         Assert.Equal([SignInPhase.Starting, SignInPhase.Browser, SignInPhase.Checking], phases);
         Assert.Equal(AccountState.Ready, h.Accounts.List().Single().State);
         Assert.Equal("chatgpt\n", Kept("login-started"));   // the browser login, run where the account's home is CODEX_HOME
+    }
+
+    // The owner's sign-in of an account in a home of Daoris's own always logs in, since the server still names an account whose stored sign-in was revoked; an account on the
+    // machine's own sign-in is read, and logs in only where the server names none (`account add --machine`).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_sign_in_logs_in_though_the_server_names_an_account_unless_the_account_is_the_machine_s_own(bool machine)
+    {
+        using var at = new Harness(adapters: dir => AgentAdapter.ShippedIn(Path.Combine(dir, "profile")));
+        var home = machine ? Path.Combine(at.Dir.Path, "profile", ".codex") : at.Home("a");
+
+        Assert.True(await at.Fleet.SignInAsync(at.Accounts.Add(AgentId.CodexAcp, home), CancellationToken.None).WaitAsync(Harness.Guard));
+        Assert.Equal(!machine, File.Exists(Path.Combine(home, "login-started")));
+    }
+
+    [Fact]
+    public async Task A_login_the_server_says_completed_is_signed_in_though_the_read_of_who_signed_in_fails()
+    {
+        Assert.True(await h.Fleet.SignInAsync(SignedOut(h, "account-read-fails"), CancellationToken.None).WaitAsync(Harness.Guard));
+    }
+
+    [Fact]
+    public async Task A_server_that_ends_mid_login_stops_the_sign_in_as_ended()
+    {
+        var id = SignedOut(h, "login-die");
+        Assert.Equal(SignInWhy.Ended, (await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(id, CancellationToken.None).WaitAsync(Harness.Guard))).Why);
+    }
+
+    // Every Codex app-server's browser login takes one port of the machine, and a second login cancels the first: one Codex sign-in runs at a time.
+    [Fact]
+    public async Task While_one_Codex_account_signs_in_another_s_sign_in_is_refused_with_words_and_runs_no_login()
+    {
+        var first = SignedOut(h, "login-hold");
+        var asked = new TaskCompletionSource<SignInAsk>();
+        var signing = h.Fleet.SignInAsync(first, CancellationToken.None, null, a => asked.TrySetResult(a));
+        await asked.Task.WaitAsync(Harness.Guard);
+
+        var second = await new AccountRows(h.Accounts, h.Fleet, h.Clock).SignInAsync(h.Accounts.Add(AgentId.CodexAcp, h.Home("b")), CancellationToken.None).WaitAsync(Harness.Guard);
+
+        Assert.Equal("agents.account.stopped.busy", second.Words.Key);
+        Assert.False(File.Exists(Path.Combine(h.Home("b"), "login-started")));
+        File.Delete(Path.Combine(h.Home("a"), "login-hold"));
+        Assert.True(await signing.WaitAsync(Harness.Guard));
+    }
+
+    // What the card does with a step can fail; the agent the sign-in started ends all the same.
+    [Theory]
+    [InlineData("codex-acp")]
+    [InlineData("stub")]
+    public async Task A_sign_in_whose_first_step_fails_on_the_card_still_ends_the_agent_it_started(string kind)
+    {
+        var id = h.Accounts.Add(new AgentId(kind), h.Home("a"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.SignInAsync(id, CancellationToken.None, p => throw new InvalidOperationException("the card broke")));
+        Assert.Empty(new Daoris.Kernel.HeldProcesses(h.Dir.Sub("records")).LivePrograms());
     }
 
     [Fact]
@@ -65,7 +120,7 @@ public class CodexSignInTests : IDisposable
     }
 
     [Fact]
-    public async Task Where_the_browser_login_cannot_start_and_the_account_has_device_code_sign_in_off_the_card_says_to_turn_it_on_or_sign_in_again_by_the_browser()
+    public async Task Where_the_browser_login_cannot_start_and_the_server_has_no_device_code_login_the_card_says_so_and_offers_the_browser_again()
     {
         var id = SignedOut(h, "browser-refused", "device-off");
 
