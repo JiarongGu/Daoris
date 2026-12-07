@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
-using Daoris.Agents;
-using Daoris.Agents.Tests;
+using Daoris.Drivers;
+using Daoris.Drivers.Tests;
 using Channel = System.Threading.Channels.Channel;
 using Daoris.Copies;
 using Daoris.Delivery;
@@ -139,8 +139,8 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
     public int Fail;
     public Ticket Admit(StartRequest request, Seating seat) => inner().Admit(request, seat);
     public IReadOnlyList<AgentInfo> Known => inner().Known;
-    public Task<Daoris.Agents.Run> StartAsync(StartRequest request, CancellationToken ct) =>
-        Fail > 0 ? Task.FromException<Daoris.Agents.Run>(new IOException("the agent would not start", Fail--)) : inner().StartAsync(request, ct);
+    public Task<Daoris.Drivers.Run> StartAsync(StartRequest request, CancellationToken ct) =>
+        Fail > 0 ? Task.FromException<Daoris.Drivers.Run>(new IOException("the agent would not start", Fail--)) : inner().StartAsync(request, ct);
     public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner().ReadUsageAsync(account, ct);
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) => inner().SignInAsync(account, ct, phase, asked);
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
@@ -241,7 +241,7 @@ sealed class World : IDisposable
     {
         Scheduler = new Scheduler(Machine, Clock);
         Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
-        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Drivers.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),

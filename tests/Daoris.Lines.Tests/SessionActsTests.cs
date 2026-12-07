@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Daoris.Agents.Tests;
+using Daoris.Drivers.Tests;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
@@ -126,14 +126,14 @@ public class SessionActsTests
     public async Task A_line_whose_move_waits_for_an_accounts_reset_after_its_ask_queued_holds_no_place_and_no_ask()
     {
         using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new(TimeSpan.FromHours(5), 0.5, null)], Daoris.Agents.UsageSource.Cli));   // a has the room: the line starts there
+        world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(TimeSpan.FromHours(5), 0.5, null)], Daoris.Drivers.UsageSource.Cli));   // a has the room: the line starts there
         var line = await world.Start("Limited", "stub:say done");
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "the first turn");
         var busy = await world.Busy();
         await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // its account at its limit: the line moves to b, whose start waits for the machine
         await world.Waiting(line);
 
-        world.Accounts.Record(world.B!, new Daoris.Agents.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // b at its limit too: the line waits for the reset
+        world.Accounts.Record(world.B!, new Daoris.Drivers.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // b at its limit too: the line waits for the reset
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Waiting && r.WaitsOn?.Words?.Key != MachineWords.WaitsMemory);
         await busy.DisposeAsync();
         Assert.NotNull(world.Scheduler.Queue(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, "next", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }).Place);   // nothing of sessions held: admitted on the short reading
@@ -144,15 +144,15 @@ public class SessionActsTests
     public async Task A_parked_lines_reopen_that_waits_for_the_machine_gives_up_its_ask_when_every_account_turns_limited_and_waits_for_the_reset()
     {
         using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new(TimeSpan.FromHours(5), 0.5, null)], Daoris.Agents.UsageSource.Cli));   // a has the room
+        world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(TimeSpan.FromHours(5), 0.5, null)], Daoris.Drivers.UsageSource.Cli));   // a has the room
         var line = await world.Start("Parked", "stub:say done");
         await world.Until(line, f => f.OfType<PartEnded>().Any(e => e.How == "Parked"), "the idle part parked");   // a word now wakes a parked line: its reopen asks for a place
         var busy = await world.Busy();
         await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
         await world.Waiting(line);
 
-        world.Accounts.Record(world.A, new Daoris.Agents.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // every account of the agent at its limit while the ask queued
-        world.Accounts.Record(world.B!, new Daoris.Agents.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
+        world.Accounts.Record(world.A, new Daoris.Drivers.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // every account of the agent at its limit while the ask queued
+        world.Accounts.Record(world.B!, new Daoris.Drivers.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Waiting && r.WaitsOn?.Words?.Key != MachineWords.WaitsMemory);
         await busy.DisposeAsync();
         Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));

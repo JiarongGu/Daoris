@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Daoris.Agents;
+using Daoris.Drivers;
 
 namespace Daoris.Lines;
 
@@ -22,7 +22,7 @@ internal sealed record PartFigures
     public PartFigures Take(RunFact fact) => fact switch
     {
         ContextNow c => this with { Used = c.Used, Size = c.Size },
-        Agents.TurnEnded => this with { Open = [] },   // a turn's end closes whatever call it left open
+        Drivers.TurnEnded => this with { Open = [] },   // a turn's end closes whatever call it left open
         ServerGiven g => this with { Servers = Servers.SetItem(g.Name, Servers.GetValueOrDefault(g.Name) is { } had ? had with { Connected = had.Connected || g.Connected } : new ServerFigures(g.Connected)) },
         ToolCalled t => this with
         {

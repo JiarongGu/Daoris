@@ -30,8 +30,8 @@ src/Daoris.Access*/bin/
 src/Daoris.Access*/obj/
 src/Daoris.Kernel*/bin/
 src/Daoris.Kernel*/obj/
-src/Daoris.Agents*/bin/
-src/Daoris.Agents*/obj/
+src/Daoris.Drivers*/bin/
+src/Daoris.Drivers*/obj/
 src/Daoris.Copies*/bin/
 src/Daoris.Copies*/obj/
 src/Daoris.Delivery*/bin/

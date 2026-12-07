@@ -125,7 +125,7 @@ public class RootRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
-        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["gemini-cli"] = new("@google/gemini-cli", "0.72.1", Path.Combine(scratch.Sub("p"), "gemini")) });
+        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Drivers.ToolEntry> { ["gemini-cli"] = new("@google/gemini-cli", "0.72.1", Path.Combine(scratch.Sub("p"), "gemini")) });
         rows.Refresh();
         var seen = new Dictionary<string, Row>();
         await foreach (var change in rows.Watch(Patience.Token))
@@ -169,7 +169,7 @@ public class RootRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
-        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent-that-is-not-there")) });
+        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Drivers.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent-that-is-not-there")) });
         rows.Refresh();
         await foreach (var change in rows.Watch(Patience.Token))
             if (change is Upserted { Row: { Id: "provider/codex-acp" } row } && row.Acts.Any(a => a.Verb == "sign-in")) break;
@@ -190,7 +190,7 @@ public class RootRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
-        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent")) });
+        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Drivers.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent")) });
         rows.Refresh();
         var seen = new Dictionary<string, Row>();
         await foreach (var change in rows.Watch(Patience.Token))

@@ -1,4 +1,4 @@
-using Daoris.Agents;
+using Daoris.Drivers;
 using Daoris.Kernel.Rows;
 using Xunit;
 
@@ -48,7 +48,7 @@ public class RailFactsTests
         Assert.Equal(["output/q/1", "context/q/1", "mcp/q/1", "usage/q/1"], during["part/q/1"].Children);   // a start opens on what it said and what its agent reports
         Assert.Equal(["server/q/1/daoris", "server/q/1/files"], during["mcp/q/1"].Children);   // a server Daoris did not give is the agent's own
         Assert.Equal(("lines.server.connected", 0L), (during["server/q/1/daoris"].Detail!.Words!.Key, during["server/q/1/daoris"].Figures!["calls"]));
-        Assert.False(calling.Take(new Daoris.Agents.TurnEnded(at)).InTool);   // a turn's end closes the calls it left open
+        Assert.False(calling.Take(new Daoris.Drivers.TurnEnded(at)).InTool);   // a turn's end closes the calls it left open
 
         // Calls count by call id; Daoris's own server is never red for a tool's own error, a server given is failed once every call through it failed.
         var ended = new RunFact[] { new ToolCalled(at, "c1", "daoris", "ask", CallState.Failed), new ToolCalled(at, "c1", "daoris", "ask", CallState.Failed), new ToolCalled(at, "c3", "files", "x", CallState.Failed) };

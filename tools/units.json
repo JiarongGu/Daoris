@@ -1,5 +1,5 @@
 {
-  "testStub": "Daoris.Agents.Stub",
+  "testStub": "Daoris.Drivers.Stub",
   "units": [
     {
       "id": "kernel",
@@ -17,16 +17,16 @@
       }
     },
     {
-      "id": "agents",
+      "id": "drivers",
       "references": [
         "kernel"
       ],
       "paths": [
-        "src/Daoris.Agents/"
+        "src/Daoris.Drivers/"
       ],
       "tests": [
-        "tests/Daoris.Agents.Tests/",
-        "tests/Daoris.Agents.Stub/"
+        "tests/Daoris.Drivers.Tests/",
+        "tests/Daoris.Drivers.Stub/"
       ],
       "ceiling": {
         "production": 5409,
@@ -55,7 +55,7 @@
       "id": "delivery",
       "references": [
         "kernel",
-        "agents",
+        "drivers",
         "copies"
       ],
       "paths": [
@@ -74,7 +74,7 @@
       "id": "lines",
       "references": [
         "kernel",
-        "agents",
+        "drivers",
         "copies",
         "delivery",
         "work",

@@ -11,7 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The stand-in agent, the scratch repository and the test clock are the Agents, Delivery and Kernel tests' own files, shared rather than copied. -->
-    <Compile Include="..\Daoris.Agents.Tests\TestAgents.cs" Link="TestAgents.cs" />
+    <Compile Include="..\Daoris.Drivers.Tests\TestAgents.cs" Link="TestAgents.cs" />
     <Compile Include="..\Daoris.Delivery.Tests\Support.cs" Link="DeliverySupport.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
@@ -20,6 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Lines\Daoris.Lines.csproj" />
-    <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
+    <ProjectReference Include="..\Daoris.Drivers.Stub\Daoris.Drivers.Stub.csproj" />
   </ItemGroup>
 </Project>

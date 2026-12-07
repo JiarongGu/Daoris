@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Daoris.Agents;
-using Daoris.Agents.Tests;
+using Daoris.Drivers;
+using Daoris.Drivers.Tests;
 using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
@@ -102,7 +102,7 @@ public class MovesTests
     public async Task A_part_that_ends_limited_opens_the_next_on_another_account_of_the_same_agent_briefed_with_the_ask_the_last_message_and_the_red()
     {
         using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));   // a has the room: the line starts there
+        world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));   // a has the room: the line starts there
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
@@ -199,7 +199,7 @@ public class MovesTests
     public async Task A_stopped_turn_whose_conversation_is_gone_reopens_briefed_on_a_ready_account_while_its_own_is_limited()
     {
         using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));   // a has the room: the line starts there
+        world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));   // a has the room: the line starts there
         var line = await world.Start("Add w", "stub:hold");
         var first = world.Facts(line).OfType<PartOpened>().Single();
         Assert.Null((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "stop-turn", null), Bound)).Refusal);
@@ -281,7 +281,7 @@ public class MovesTests
     public async Task A_hand_over_asked_while_a_turn_runs_is_honoured_when_a_limit_ends_that_turn()
     {
         using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Agents.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));
+        world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         await world.Lines.SayAsync(line, "stub:hold stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // a turn that ends limited, once released

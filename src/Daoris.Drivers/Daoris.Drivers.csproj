@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Rebuild.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Drivers.Tests" />
+    <InternalsVisibleTo Include="Daoris.Delivery.Tests" />
+    <InternalsVisibleTo Include="Daoris.Lines.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Words.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+  </ItemGroup>
+</Project>

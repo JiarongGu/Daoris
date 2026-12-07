@@ -10,11 +10,11 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 ## Projects
 
 - `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock.
-- `src/Daoris.Agents/` and `tests/Daoris.Agents.Tests/`; `tests/Daoris.Agents.Stub/`, a small console agent speaking ACP
+- `src/Daoris.Drivers/` and `tests/Daoris.Drivers.Tests/`; `tests/Daoris.Drivers.Stub/`, a small console agent speaking ACP
   that the tests (and later M1) drive; it counts as Agents test lines.
 - `Daoris.Rebuild.slnx` at the root holds them. `net10.0`, nullable on, warnings as errors, no package beyond the SDK
   and the test framework the old tests use (xunit).
-- A unit's public types are its contract; everything else is `internal`. Agents references Kernel only.
+- A unit's public types are its contract; everything else is `internal`. Drivers references Kernel only.
 
 ## Kernel, slice 1
 
@@ -134,7 +134,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   install, the `codex-acp` package is still what is installed and updated, its ACP handshake checking an install, and where the CLI comes from); and
   Gemini CLI, the first provider built as one driver (design 44), signed in by a key the owner pastes. The OpenAI-compatible
   kind (DeepSeek) is not shipped: it returns as a driver born from a recording.
-- **Gemini CLI** (`gemini-cli`): everything of it is in `src/Daoris.Agents/Providers/Gemini/` (adapter, ACP dialect, key check, takeover);
+- **Gemini CLI** (`gemini-cli`): everything of it is in `src/Daoris.Drivers/Providers/Gemini/` (adapter, ACP dialect, key check, takeover);
   nothing outside names it but the registration line in `AgentAdapter` and the catalogues. The npm package `@google/gemini-cli` pinned at
   0.72.1 (`AgentAdapter.Pin`: an update takes it, another version named is refused before anything installs), run under Node as
   `gemini --acp`. **Its key**: pasted on the provider's row (a confidential field; the row's one Sign in is the form's send) with the model
@@ -400,7 +400,7 @@ public sealed class Accounts                              // over FileStore, the
    file-level, no agent process.
 2. The doors, the stub, runs, usage reads, resume; the real smoke.
 
-Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the served tools are `ServedTools`, which every door uses and none duplicates):
+Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Drivers.Stub`; the served tools are `ServedTools`, which every door uses and none duplicates):
 
 - A run ends when its agent fails (the failure's facts, then `Ended`), when the caller cancels (`Cancelled`) or finishes
   (`FinishAsync`, `Done`); a clean turn is `TurnEnded` and the run waits for `SayAsync`. `TurnEnded` is emitted first;

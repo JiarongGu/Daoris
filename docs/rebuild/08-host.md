@@ -21,7 +21,7 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 
 ## Serving
 
-`daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Agents, Copies, Work, Delivery and
+`daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Drivers, Copies, Work, Delivery and
 Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
 reopens its lines and looks at each once, Delivery judges each open run once, and each session opened and not exited whose line never began, a
 start a host's end cut short, is started), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;

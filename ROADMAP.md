@@ -17,7 +17,7 @@ their later amendments.
   the defect: old design beside new, about 380 production files copying a rule kept elsewhere, two landing engines, and
   tests pinning all of it. It is rebuilt unit by unit from each unit's purpose, the window with it (D379), outside the
   product's own delivery: the steward builds with subagents in worktrees and lands through a small land tool.
-- The pilot (Agents) is cut over at about one new line for thirty old. The whole old product then left the repository for
+- The pilot (Drivers) is cut over at about one new line for thirty old. The whole old product then left the repository for
   a reference area outside it; the repository holds about 31 thousand lines (`node tools/size-census.ts`).
 - The history was truncated on 2026-12-01: the root is the first tree that holds no old code, and the 21,000-odd commits,
   branches and tags before it are kept in an archive bundle outside the repository. A commit named in a record from before
@@ -45,7 +45,7 @@ account design does in about 1,400 lines what 21,000 do today.
 | # | Unit | Purpose and contract | Replaces | Today | Ceiling |
 |---|---|---|---|---|---|
 | 1 | Kernel | The store (atomic files, record locks), the append-only fact log and its folds, held processes, the machine's scheduler (D403), the local pipe, the clock. No domain words. | Driver Store, Bus, Events, Platform, Instance; Modules Platform; Contracts, Ports, Adapters; Driver.Host | ~61k | 8k / 6k |
-| 2 | Agents | Run another maker's agent as a process under one of the owner's accounts and say which tier ran: `Start(request)`, a run's facts (said, used, limited, ended). | Driver Agents; the account parts of Settings | ~50k | 7k / 5k |
+| 2 | Drivers | Run another maker's agent as a process under one of the owner's accounts and say which tier ran: `Start(request)`, a run's facts (said, used, limited, ended). | Driver Agents; the account parts of Settings | ~50k | 7k / 5k |
 | 3 | Copies | Bounded working copies under one keeper and every git act: `Take`, `Return`, `IsOn(candidate, line)`; the only caller of git. | Driver Workplace (less landing); GitDoor | ~80k | 9k / 7k |
 | 4 | Delivery | One piece of work from taken to on the line: Build, Prove, Land, Return; a fact log per run, one pure judge, requirement rows, checks, the second reading, the one landing engine. | Driver Workflows, Review, Departments; Workplace's landing; the merge tool | ~108k | 12k / 9k |
 | 5 | Lines | A line of work across parts: start, go on, move, hand over, what a new part is told; the one look and the course. | Driver Loop, Course, Participants, Context | ~64k | 10k / 8k |
@@ -61,7 +61,7 @@ account design does in about 1,400 lines what 21,000 do today.
 **Recomputed at M1.** The first ceilings were drawn from old sizes at about one line for seven; the units came out at one
 for thirty to one for a hundred, so a ceiling eight times the measure could never trip the stop rule. A finished unit now
 gets about twice its measure; a unit with open slices its measure plus those slices at the observed rate (300 to 600
-production lines a slice), times one and a half; test ceilings sit at 0.7 of production (Agents 0.8, since the stub counts
+production lines a slice), times one and a half; test ceilings sit at 0.7 of production (Drivers 0.8, since the stub counts
 there). The ratio is a signal, not a cut: a unit past it gets its tests read for any that repeat a table's row, test wording
 or a private member, and keeps every test that holds a distinct behaviour.
 Three units split: the headless **Host** (composition, the bus, the pipe, the owner's commands) comes out of Shell and
@@ -71,7 +71,7 @@ network process with its own trust rule.
 | Unit | At M1 | Ceiling |
 |---|---|---|
 | Kernel | 751 | 2,123 / 1,400 (the one row feed, `09-rows.md`; the one bounded process run, `05-lines.md`; the builder role's one name and its modes, `06-work.md`) |
-| Agents | 1,640 | 3,500 / 2,810 (a served tool's typed fields, `02-agents.md`) |
+| Drivers | 1,640 | 3,500 / 2,810 (a served tool's typed fields, `02-agents.md`) |
 | Copies | 1,241 | 2,500 / 1,750 |
 | Delivery | 1,029 | 3,000 / 2,100 |
 | Lines | 1,228 | 3,000 / 2,319 (Daoris's own tools; the second M2 run's flow, `05-lines.md`) |
@@ -124,7 +124,7 @@ than an agent's own harness. Its pieces, after the waves above, in this order:
   no network unless the owner opens it; a launch that cannot start its container is refused, never run loose. The ruler
   still holds inside it: neither layer excuses the other.
 
-The pilot is Agents: a clear boundary (a start request in, a run of facts out), the account design already drawn, a stub
+The pilot is Drivers (first built as Agents): a clear boundary (a start request in, a run of facts out), the account design already drawn, a stub
 provider that keeps its tests cheap, every later unit needs it, and it tests the worst case honestly, since provider words
 and process quirks are hard-won facts a rebuild can lose. At most three units are open at once, never two sharing a
 contract still being drawn. At the pilot's cut-over the whole old product left the repository for a reference area

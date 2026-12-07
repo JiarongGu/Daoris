@@ -1,0 +1,364 @@
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace Daoris.Drivers.Tests;
+
+[Trait("Category", "Process")]
+public class StubRunTests : IDisposable
+{
+    readonly Harness h = new();
+
+    public void Dispose() => h.Dispose();
+
+    AccountState StateOf(AccountId id) => h.Accounts.List().Single(a => a.Id == id).State;
+
+    static T One<T>(IEnumerable<RunFact> facts) where T : RunFact => facts.OfType<T>().Single();
+
+    static Tool Ask(List<string> calls) => new("ask", "Ask a role a question.", ["role", "words"], (arguments, _) =>
+    {
+        calls.Add(arguments["role"] + "/" + arguments["words"]);
+        return Task.FromResult("YES " + arguments["words"]);
+    });
+
+    // A mode the agent reports after the open (here as the turn begins) is a fact of the run, beside the one it opened in.
+    [Fact]
+    public async Task A_tool_is_served_over_the_runs_own_connection_a_call_that_names_a_field_it_has_not_is_refused_and_a_later_mode_is_a_fact()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var calls = new List<string>();
+        var (run, facts) = await h.Start(h.Request("stub:mode default\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}") with { Tools = [Ask(calls)], Mode = RunMode.Full });
+        var turn = await facts.ThroughTurn();
+        Assert.Equal((new ModeRan("bypassPermissions", Asking.Full, false), new ModeRan("default", Asking.Asks, false)), (run.Mode, One<ModeChanged>(turn).Mode));
+        Assert.Equal("tools [ask] discover ok: YES may I", One<Said>(turn).Text);
+        Assert.Equal(["reviewer/may I"], calls);
+        Assert.Equal([false, true], turn.OfType<ServerGiven>().Where(s => s.Name == "daoris").Select(s => s.Connected));   // given at the open, connected once reached
+
+        var handed = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(h.Dir.Path, "mcp-servers", SearchOption.AllDirectories).Single()))!.AsArray();
+        Assert.Equal("acp", handed.Single()!["type"]!.GetValue<string>());   // no program of ours is started for it
+        Assert.Equal("bypassPermissions", File.ReadAllText(Directory.GetFiles(h.Dir.Path, "mode", SearchOption.AllDirectories).Single()));
+
+        var (_, again) = await h.Start(h.Request("stub:tool ask {\"role\":\"r\",\"words\":\"w\",\"line\":\"other\"}") with { Tools = [Ask(calls)] });
+        Assert.StartsWith("tools [ask] discover ok: error ", One<Said>(await again.ThroughTurn()).Text);
+        Assert.Single(calls);   // the handler never ran
+    }
+
+    // A field may be a flag, a number or a list, and may be left out: the handler reads each given one as its JSON, and a value of another kind is refused.
+    [Fact]
+    public async Task A_tools_typed_fields_may_be_left_out_reach_the_handler_as_their_json_and_one_of_another_kind_is_refused()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var given = new List<string>();
+        var log = new Tool("log", "Read the log.", [new Field("count", FieldKind.Number, true), new Field("paths", FieldKind.List, true), new Field("staged", FieldKind.Flag, true)],
+            (a, _) => { given.Add(string.Join(";", a.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"))); return Task.FromResult("ok"); });
+        foreach (var (call, said) in new[] { ("""{"count":3,"paths":["a.txt"],"staged":true}""", "ok"), ("{}", "ok"), ("""{"count":"3"}""", "error ") })
+            Assert.StartsWith("tools [log] discover ok: " + said, One<Said>(await (await h.Start(h.Request("stub:tool log " + call) with { Tools = [log] })).Facts.ThroughTurn()).Text);
+        Assert.Equal(["count=3;paths=[\"a.txt\"];staged=true", ""], given);   // the third never ran
+    }
+
+    // A helper the session started (Claude's Task tool) is the session; its updates come in the session's own stream, stamped with the call that opened it (docs/rebuild/32-helpers.md).
+    [Fact]
+    public async Task A_helpers_words_are_not_the_sessions_and_its_calls_do_not_break_the_sessions_message_the_record_names_the_opener()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (_, facts) = await h.Start(h.Request("stub:helper own first |own second"));
+        var turn = await facts.ThroughTurn();
+        Assert.Equal(["own first ", "own second"], turn.OfType<Said>().Select(s => s.Text));   // the helper's words before, between and after are not the session's
+        Assert.DoesNotContain(turn, f => f is MessageEnded);   // the helper's call between the two did not end the session's message
+        Assert.Equal([("task1", (string?)null), ("h1", "task1"), ("h1", "task1")], turn.OfType<ToolCalled>().Select(t => (t.Id, t.Opener)));   // the session's own call names none
+    }
+
+    // The same ask, judged by the same hand, whoever opened the call; the ask says who did.
+    [Fact]
+    public async Task A_helpers_permission_ask_reaches_the_same_judge_as_the_sessions_and_names_its_opener()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var heard = new List<PermissionAsk>();
+        var (_, facts) = await h.Start(h.Request("stub:helperask Bash {\"command\":\"ls\"}\nstub:ask Bash {\"command\":\"ls\"}", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+        await facts.ThroughTurn();
+        Assert.Equal([("Bash", "task1"), ("Bash", null)], heard.Select(a => (a.Tool, a.Opener)));
+        Assert.Equal(heard[0] with { Opener = null }, heard[1]);
+    }
+
+    // Followup 51: a cue whose raw input is not JSON (`stub:ask Bash ls`) threw in the stub and ended its part as fatal, so a permission card could not be reached by it.
+    [Fact]
+    public async Task A_stub_ask_whose_raw_input_is_not_json_still_asks_with_the_input_as_a_string()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var heard = new List<PermissionAsk>();
+        var (_, facts) = await h.Start(h.Request("stub:ask Bash ls -la", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+        await facts.ThroughTurn();
+        Assert.Equal("Bash", Assert.Single(heard).Tool);
+    }
+
+    [Fact]
+    public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("hello", model: "stub-large"));
+        Assert.Equal(account, run.Account);
+        Assert.Equal((new ModeRan("auto", Asking.Own, false), false), (run.Mode, File.Exists(Path.Combine(h.Home("a"), "mode"))));   // no mode is set: the agent's own, as it reports
+        Assert.Throws<InvalidOperationException>(() => run.Facts);   // the starter read them once
+        Assert.StartsWith("stub-", run.Conversation);
+
+        var turn = await facts.ThroughTurn();
+        Assert.Equal(["Said", "TierRan", "TurnEnded"], turn.Select(f => f.GetType().Name));
+        Assert.Equal("answer 1: hello", One<Said>(turn).Text);
+        var tier = One<TierRan>(turn);
+        Assert.Equal(("stub-large", "stub-large", "stub-large"), (tier.Asked, tier.Acknowledged, tier.Ran));
+        var used = One<Used>(await facts.Until(f => f is Used));
+        Assert.Equal(WindowUse.FiveHours, used.Windows.Single().Length);
+        Assert.Equal(0.25, h.Accounts.List().Single().Windows.Single(w => w.Window.Length == WindowUse.FiveHours).Window.UsedShare);
+
+        await run.FinishAsync();
+        Assert.Equal(EndKind.Done, Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd())).Kind);
+        Assert.Equal(AccountState.Ready, StateOf(account));
+    }
+
+    [Fact]
+    public async Task The_next_turn_continues_the_same_conversation_and_may_not_start_while_one_runs()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("stub:wait"));
+        await facts.Until(f => f is Said);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run.SayAsync("too soon", CancellationToken.None));
+        await run.CancelAsync();
+        await facts.ThroughEnd();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run.SayAsync("after the end", CancellationToken.None));
+
+        var (second, secondFacts) = await h.Start(h.Request("one"));
+        await secondFacts.ThroughTurn();
+        await second.SayAsync("two", CancellationToken.None);
+        Assert.Equal("answer 2: two", One<Said>(await secondFacts.ThroughTurn()).Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_resume_continues_the_conversation_and_discards_a_replay(bool onlyLoad)
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        var (first, firstFacts) = await h.Start(h.Request("one"));
+        await firstFacts.ThroughTurn();
+        await first.FinishAsync();
+        if (onlyLoad) File.WriteAllText(Path.Combine(h.Home("a"), "load-only"), "");
+
+        var (second, facts) = await h.Start(h.Request("two", account: account, resume: first.Conversation));
+        var turn = await facts.ThroughTurn();
+        Assert.Equal("answer 2: two", One<Said>(turn).Text);
+        Assert.Equal(first.Conversation, second.Conversation);
+        Assert.True(JsonNode.Parse(File.ReadAllText(Path.Combine(h.Home("a"), "initialize.json")))!["clientCapabilities"]!["sessionFailure"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("stub:limit", EndKind.Limit, "session limit", AccountState.Limited)]
+    [InlineData("stub:signout", EndKind.Access, "authentication required", AccountState.SignedOut)]
+    [InlineData("hello", EndKind.Access, "Authentication required", AccountState.SignedOut)]   // refused a session, with the stub signed out
+    [InlineData("stub:refuse", EndKind.Fatal, "refusal", AccountState.Limited)]
+    [InlineData("stub:crash", EndKind.Fatal, "stub crashed", AccountState.Limited)]
+    public async Task A_failing_agent_ends_the_run_with_its_kind_and_words_and_the_account_shows_it(string prompt, EndKind kind, string words, AccountState state)
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        if (prompt == "hello") File.WriteAllText(Path.Combine(h.Home("a"), "signed-out"), "");
+        var (_, facts) = await h.Start(h.Request(prompt));
+        var read = await facts.ThroughEnd();
+        Assert.Equal(kind, One<Ended>(read).Kind);
+        Assert.Contains(words, One<Ended>(read).Raw);
+        Assert.Equal(state, StateOf(account));
+        Assert.Equal(kind == EndKind.Access, read.Any(f => f is SignedOut));
+        Assert.Equal(kind == EndKind.Limit, read.Any(f => f is Limited { ResetsAt: { } r } && r == new DateTimeOffset(2026, 12, 2, 7, 2, 0, TimeSpan.Zero)));
+        Assert.Equal(kind == EndKind.Fatal ? h.Clock.Now.AddMinutes(1) : null, h.Accounts.List().Single().RetryAt);
+    }
+
+    [Fact]
+    public async Task An_auth_code_during_a_prompt_is_not_a_sign_out_and_the_words_a_failure_carries_hold_no_url_userinfo()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        var (_, internalError) = await h.Start(h.Request("stub:internal"));
+        var read = await internalError.ThroughEnd();
+        Assert.DoesNotContain(read, f => f is SignedOut);
+        Assert.Equal(EndKind.Fatal, One<Ended>(read).Kind);
+        Assert.NotEqual(AccountState.SignedOut, StateOf(account));
+
+        h.Accounts.Switch(account, true);
+        var (_, leak) = await h.Start(h.Request("stub:leak", account: account));
+        var raw = One<Ended>(await leak.ThroughEnd()).Raw!;
+        Assert.DoesNotContain("hunter2", raw);
+        Assert.Contains("https://***@host.example", raw);
+    }
+
+    [Fact]
+    public async Task A_cancel_reaps_the_agent_and_what_it_started_and_ends_cancelled()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("stub:spawn"));
+        var held = One<Said>(await facts.Until(f => f is Said)).Text["child holds ".Length..];
+        Assert.Throws<IOException>(() => File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+
+        await run.CancelAsync();
+        Assert.True(SpinWait.SpinUntil(() => { try { File.Open(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); return true; } catch (IOException) { return false; } }, Harness.Guard));
+        Assert.Equal(EndKind.Cancelled, One<Ended>(await facts.ThroughEnd()).Kind);
+    }
+
+    [Fact]
+    public async Task An_unknown_agent_a_model_not_offered_a_foreign_account_an_off_account_and_a_start_in_a_mode_the_agent_has_not_are_refused_by_name()
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        foreach (var mode in new[] { RunMode.Read, RunMode.Ask, RunMode.Full })
+            Assert.Contains("stub-no-modes", (await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", agent: TestAgents.StubNoModes) with { Mode = mode }, CancellationToken.None))).Message);
+        var unknown = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", new AgentId("nope")), CancellationToken.None));
+        Assert.Equal((true, true), (unknown.Message.Contains("stub"), unknown.Message.Contains("claude-code")));
+        var model = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", model: "gpt"), CancellationToken.None));
+        Assert.Contains("stub-small", model.Message);
+        var other = h.Accounts.Add(AgentId.ClaudeCode, h.Home("c"));
+        await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("x", account: other), CancellationToken.None));
+        h.Accounts.Switch(account, false);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.StartAsync(h.Request("x", account: account), CancellationToken.None));
+        h.Accounts.Switch(account, false);
+        await Assert.ThrowsAsync<NoAccountReady>(() => h.Fleet.StartAsync(h.Request("x"), CancellationToken.None));
+        Assert.Contains(h.Fleet.Known, a => a.Id == TestAgents.Stub && a.Models.Contains("stub-large"));
+    }
+
+    static string[] Names(IEnumerable<RunFact> facts) => [.. facts.Select(f => f.GetType().Name)];
+
+    [Theory]
+    [InlineData("The service was temporarily unavailable earlier and the queue overloaded, but here is the result.")]
+    [InlineData("The log said API Error: 529 overloaded_error, which I ignored, and the answer is 4.")]
+    public async Task A_final_answer_that_only_mentions_a_failure_mid_sentence_ends_its_turn_and_the_run_ends_done(string answer)
+    {
+        var account = await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("stub:say " + answer));
+        var turn = await facts.ThroughTurn();
+        Assert.Equal(answer, One<Said>(turn).Text);
+        Assert.IsType<TurnEnded>(turn.Last());
+
+        await run.FinishAsync();
+        var end = (Ended)(await facts.ThroughEnd()).Last();
+        Assert.Equal(EndKind.Done, end.Kind);
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single(a => a.Id == account).State);
+    }
+
+    [Fact]
+    public async Task A_resume_under_another_account_is_refused_naming_both_and_without_one_goes_to_the_conversation_s_own()
+    {
+        var a = await h.SignedIn(TestAgents.Stub, "alpha");
+        var b = await h.SignedIn(TestAgents.Stub, "beta");
+        var (first, firstFacts) = await h.Start(h.Request("one", account: a));
+        await firstFacts.ThroughTurn();
+        await first.FinishAsync();
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => h.Fleet.StartAsync(h.Request("two", account: b, resume: first.Conversation), CancellationToken.None));
+        Assert.Contains("'stub 1'", refused.Message);
+        Assert.Contains("'stub 2'", refused.Message);
+        Assert.Contains("home", refused.Message);
+
+        h.Accounts.Record(a, new Used(h.Clock.Now, [new(WindowUse.FiveHours, 0.8, h.Clock.Now.AddHours(2))], UsageSource.Cli));
+        Assert.Equal(b, h.Accounts.Choose(TestAgents.Stub, null));
+        var (second, facts) = await h.Start(h.Request("two", resume: first.Conversation));
+        Assert.Equal(a, second.Account);
+        Assert.Equal("answer 2: two", One<Said>(await facts.ThroughTurn()).Text);
+    }
+
+    [Fact]
+    public async Task Finishing_in_the_middle_of_a_turn_waits_for_the_turn_to_end_and_then_ends_done()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("stub:hold"));
+        var finish = run.FinishAsync();
+        Assert.False(finish.IsCompleted);
+
+        File.WriteAllText(Path.Combine(h.Home("a"), "release"), "");
+        await finish.WaitAsync(Harness.Guard);
+        var read = await facts.ThroughEnd();
+        Assert.Contains(read, f => f is TurnEnded);
+        Assert.Equal(EndKind.Done, ((Ended)read.Last()).Kind);
+    }
+
+    [Fact]
+    public async Task A_model_the_agent_refuses_to_set_lets_the_open_go_on_with_the_tier_asked_and_not_acknowledged()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        File.WriteAllText(Path.Combine(h.Home("a"), "reject-model"), "");
+        var (_, facts) = await h.Start(h.Request("hello", model: "stub-large"));
+        var turn = await facts.ThroughTurn();
+        var tier = One<TierRan>(turn);
+        Assert.Equal(("stub-large", null, "stub-small"), (tier.Asked, tier.Acknowledged, tier.Ran));
+        Assert.IsType<TurnEnded>(turn.Last());
+    }
+
+    [Fact]
+    public async Task A_permission_ask_goes_to_the_caller_for_each_call_whose_verdict_the_agent_is_told_and_allow_once_never_picks_an_always_option()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var asked = new List<PermissionAsk>();
+        Task<PermissionVerdict> Ask(PermissionAsk ask, CancellationToken _)
+        {
+            asked.Add(ask);
+            return Task.FromResult(PermissionVerdict.AllowOnce);
+        }
+        var (_, facts) = await h.Start(h.Request("stub:allowkeys", ask: Ask));
+        Assert.Equal("answers: yes yes yes", One<Said>(await facts.ThroughTurn()).Text);
+        Assert.Equal(3, asked.Count);   // every call is asked
+
+        var (_, denied) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.Deny("not here"))));
+        Assert.Equal("answers: no no no", One<Said>(await denied.ThroughTurn()).Text);
+        File.WriteAllText(Path.Combine(h.Home("a"), "always-only"), "");
+        var (_, once) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.AllowOnce)));
+        Assert.Equal("answers: no no no", One<Said>(await once.ThroughTurn()).Text);   // where the agent offers only an always option, the one left to select is the reject
+    }
+
+    [Fact]
+    public async Task Usage_follows_a_turn_after_it_and_at_most_once_in_five_minutes_for_an_account()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var (run, facts) = await h.Start(h.Request("one"));
+        var read = await facts.Until(f => f is Used);
+        await run.SayAsync("two", CancellationToken.None);
+        read.AddRange(await facts.ThroughTurn());
+        h.Clock.Now += TimeSpan.FromMinutes(5);
+        await run.SayAsync("three", CancellationToken.None);
+        read.AddRange(await facts.Until(f => f is Used));
+
+        Assert.Equal(["Said", "TierRan", "TurnEnded", "Used", "Said", "TierRan", "TurnEnded", "Said", "TierRan", "TurnEnded", "Used"], Names(read));
+    }
+
+    [Fact]
+    public async Task A_build_cue_writes_the_named_file_and_commits_it_on_the_current_branch_then_ends_its_turn()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var copy = Directory.CreateDirectory(h.Dir.Sub("copy")).FullName;   // a folder of its own: the scratch root holds the harness's store and records, written all the while, and `git add -A` there reads them
+        foreach (var args in new string[][] { ["init", "-q", "-b", "work"], ["config", "user.name", "t"], ["config", "user.email", "t@example.invalid"] })
+            Git(copy, args);
+        var (_, facts) = await h.Start(h.Request("make it\nstub:build out.txt hello there\nthanks") with { WorkingDirectory = copy });
+        var turn = await facts.ThroughTurn();
+
+        Assert.IsType<TurnEnded>(turn[^1]);
+        Assert.Equal("hello there", Git(copy, "show", "HEAD:out.txt").Trim());
+        Assert.Equal("work 1", Git(copy, "rev-parse", "--abbrev-ref", "HEAD").Trim() + " " + Git(copy, "rev-list", "--count", "HEAD").Trim());
+    }
+
+    // A sign-in never installs: the adapter is installed first (Settings, Accounts), and a kind whose adapter is not here or whose program does not start is said so.
+    [Fact]
+    public async Task A_sign_in_of_a_kind_with_no_installed_adapter_installs_nothing_and_says_so_and_one_whose_program_does_not_start_says_that()
+    {
+        var log = new List<string>();
+        using var bare = new Harness(with: o => o with { Toolchain = new Toolchain(h.Home("bare-home")), Log = line => { lock (log) log.Add(line); } });
+        var missing = bare.Accounts.Add(AgentId.ClaudeCode, bare.Home("a"));
+        Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => bare.Fleet.SignInAsync(missing, CancellationToken.None))).Kind);
+        Assert.False(Directory.Exists(Path.Combine(h.Home("bare-home"), "toolchain")));   // nothing was installed
+
+        var d = h.Accounts.Add(TestAgents.StubNoModes, h.Home("d"));   // its program is on no path
+        Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(d, CancellationToken.None))).Kind);
+        Assert.Equal((null, AccountState.SignedOut), (await h.Fleet.ReadUsageAsync(d, CancellationToken.None), StateOf(d)));   // the account as it was
+    }
+
+    static string Git(string folder, params string[] args)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        using var process = System.Diagnostics.Process.Start(info)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
+        return process.ExitCode == 0 ? output : throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
+    }
+}

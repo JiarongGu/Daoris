@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using Daoris.Agents;
-using Daoris.Agents.Tests;
+using Daoris.Drivers;
+using Daoris.Drivers.Tests;
 using Daoris.Copies;
 using Xunit;
 using Daoris.Kernel;
@@ -154,7 +154,7 @@ sealed class Rig : IDisposable
         Scheduler = new Scheduler(Machine, Clock);
         Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
-        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Drivers.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records")), Clock, new AgentFleetOptions
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),

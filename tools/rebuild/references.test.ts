@@ -19,26 +19,26 @@ function tree(projects: Record<string, string[]>) {
   return root;
 }
 
-const stub = "Daoris.Agents.Stub";
+const stub = "Daoris.Drivers.Stub";
 const units = [
   { id: "kernel", references: [], paths: ["src/Daoris.Kernel/"], tests: ["tests/Daoris.Kernel.Tests/"] },
-  { id: "agents", references: ["kernel"], paths: ["src/Daoris.Agents/"], tests: ["tests/Daoris.Agents.Tests/"] },
+  { id: "drivers", references: ["kernel"], paths: ["src/Daoris.Drivers/"], tests: ["tests/Daoris.Drivers.Tests/"] },
   { id: "copies", references: ["kernel"], paths: ["src/Daoris.Copies/"], tests: ["tests/Daoris.Copies.Tests/"] },
-  { id: "delivery", references: ["kernel","agents","copies"], paths: ["src/Daoris.Delivery/"], tests: ["tests/Daoris.Delivery.Tests/"] },
+  { id: "delivery", references: ["kernel","drivers","copies"], paths: ["src/Daoris.Delivery/"], tests: ["tests/Daoris.Delivery.Tests/"] },
   { id: "work", references: ["kernel"], paths: ["src/Daoris.Work/"], tests: ["tests/Daoris.Work.Tests/"] },
-  { id: "lines", references: ["kernel","agents","copies","delivery","work"], paths: ["src/Daoris.Lines/"], tests: ["tests/Daoris.Lines.Tests/"] },
+  { id: "lines", references: ["kernel","drivers","copies","delivery","work"], paths: ["src/Daoris.Lines/"], tests: ["tests/Daoris.Lines.Tests/"] },
   { id: "host", references: "any" as const, paths: ["src/Daoris.Host/"], tests: ["tests/Daoris.Host.Tests/"] },
 ];
 
 test("the allowed table passes", () => {
   const root = tree({
     "Daoris.Kernel": [],
-    "Daoris.Agents": ["Daoris.Kernel"],
+    "Daoris.Drivers": ["Daoris.Kernel"],
     "Daoris.Copies": ["Daoris.Kernel"],
     "Daoris.Work": ["Daoris.Kernel"],
-    "Daoris.Delivery": ["Daoris.Kernel", "Daoris.Agents", "Daoris.Copies"],
-    "Daoris.Lines": ["Daoris.Kernel", "Daoris.Agents", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work"],
-    "Daoris.Host": ["Daoris.Kernel", "Daoris.Agents", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work", "Daoris.Lines"],
+    "Daoris.Delivery": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies"],
+    "Daoris.Lines": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work"],
+    "Daoris.Host": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work", "Daoris.Lines"],
   });
   assert.deepEqual(violations(root, { units, testStub: stub }), []);
 });
@@ -53,9 +53,9 @@ test("a planted reference from Work to Delivery fails, naming both", () => {
 
 test("a test project may reference its own unit, what that unit references and the stub agent, and nothing more", () => {
   const ok = tree({
-    "Daoris.Kernel": [], "Daoris.Agents": ["Daoris.Kernel"], "Daoris.Agents.Stub": [], "Daoris.Copies": ["Daoris.Kernel"],
-    "Daoris.Delivery": ["Daoris.Kernel", "Daoris.Agents", "Daoris.Copies"],
-    "Daoris.Delivery.Tests": ["Daoris.Delivery", "Daoris.Kernel", "Daoris.Agents", "Daoris.Copies", "Daoris.Agents.Stub"],
+    "Daoris.Kernel": [], "Daoris.Drivers": ["Daoris.Kernel"], "Daoris.Drivers.Stub": [], "Daoris.Copies": ["Daoris.Kernel"],
+    "Daoris.Delivery": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies"],
+    "Daoris.Delivery.Tests": ["Daoris.Delivery", "Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies", "Daoris.Drivers.Stub"],
   });
   assert.deepEqual(violations(ok, { units, testStub: stub }), []);
   const planted = tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel"], "Daoris.Copies": ["Daoris.Kernel"], "Daoris.Copies.Tests": ["Daoris.Copies", "Daoris.Work"] });
