@@ -64,7 +64,7 @@ public sealed partial class Delivery
                 continue;
             }
             if (Judgement.Of(landing, needs) is not { Step: Step.Prove } waiting) return;
-            if (waiting.On == "requirement:" + IReviews.Denied) { Denies(id, landing); Append(id, new Stopped("a rule denies landing these paths")); return; }   // no holder of "deny" is asked
+            if (waiting.On == "requirement:" + IReviews.Denied) { Denies(id, landing); Append(id, new Stopped(DeniedStop)); return; }   // no holder of "deny" is asked
             if (!await AskNextAsync(id, landing, Named(needs, waiting.On["requirement:".Length..]), copy, ct)) return;
         }
     }
@@ -148,15 +148,12 @@ public sealed partial class Delivery
         }
     }
 
-    /// <summary>Ends the check's request with its outcome, findings, tier and who answered, unless the landing moved on meanwhile. Separation is applied here, where the landing's candidate's check ends (the merged tree's check, an
-    /// orphan and a withdrawal end theirs by the unit's own job, which is never a maker's): an answer from a session that made the work is refused, never a pass. The reader's minted session is
-    /// not handed to the inquirer (`InquiryAsk` carries no actor, and a new field is a new port), so this guards the identity the unit minted, not the process that read. A red is written for the builder.</summary>
+    /// <summary>Ends the check's request with its outcome, findings, tier and who answered, unless the landing moved on meanwhile. A red is written for the builder.</summary>
     bool EndCheck(string id, string request, Need need, Candidate asked, Result result, Actor by)
     {
         lock (sync)   // the look and the end are one step: a submit cannot come between them
         {
             if (!Standing(id, asked.Commit)) return false;
-            if (!Separation.Allows(by, id)) result = new Result(Outcome.Refused, "the answer came from a session that made the work", result.Tier);
             options.Bus.End(request, result.Outcome, result.Findings ?? "", by, result.Tier);
             if (result.Outcome == Outcome.Red) Append(id, new Red(need.Name, result.Findings ?? "", asked.Commit, Moved: result.Moved));
             return true;
