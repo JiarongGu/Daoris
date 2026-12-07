@@ -7,7 +7,7 @@ namespace Daoris.Agents;
 /// <summary>What a run's door reports into. Facts are handed on in the order they happen, those that change the account after they are recorded into it; once the
 /// run is closing or ended nothing more is taken, and Ended is the last. It also holds whether a turn runs, so a say, a finish and a
 /// door agree on it.</summary>
-internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn, Place? place = null)
+internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn, Place? place = null)
 {
     readonly Channel<RunFact> channel = Channel.CreateUnbounded<RunFact>(new UnboundedChannelOptions { SingleReader = true });
     readonly object gate = new();
@@ -17,7 +17,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, IClock clock
     bool closing, ended, running, turned;
 
     public ChannelReader<RunFact> Reader => channel.Reader;
-    public DateTimeOffset Now => clock.Now;
+    public DateTimeOffset Now => clock.GetUtcNow();
     public bool EndedAtOpen { get { lock (gate) return ended && !turned; } }
 
     /// <summary>Completes once the turn running now has ended (its TurnEnded handed on), or the run has. It is complete when no turn runs.</summary>

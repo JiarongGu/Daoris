@@ -53,7 +53,7 @@ public sealed class Gate : IPermits
     readonly FileStore home;
     readonly FactLog<PolicyFact> journal, ledger;   // the rules' own changes, and the decisions apart from them, which grow with every ask
     readonly HashSet<string> told = [];
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly Func<string, bool> open;
     readonly Dictionary<string, (int Uses, DateTimeOffset Last)> uses = [];
     DateTimeOffset written = DateTimeOffset.MinValue;
@@ -66,7 +66,7 @@ public sealed class Gate : IPermits
     sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable);
 
     /// <summary>`open` says whether a session is open (Work's reader of its sessions), so a closed session's rules are never in force; a reader that fails says it is not.</summary>
-    public Gate(string folder, IClock clock, Func<string, bool> open)
+    public Gate(string folder, TimeProvider clock, Func<string, bool> open)
     {
         this.folder = folder;
         this.clock = clock;
@@ -86,7 +86,7 @@ public sealed class Gate : IPermits
         Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, Alive(RulesOf(file), by.Session)).Effect == Effect.Allow;
 
     /// <summary>Whether a rule's end is past: its time has come, or its session is not open (29-lifetimes). The one test of an end: what is decided on, shown and swept all leave out what it names.</summary>
-    bool Gone(Rule rule) => rule.Until is { } end && end <= clock.Now || rule.Session is { } session && !Open(session);
+    bool Gone(Rule rule) => rule.Until is { } end && end <= clock.GetUtcNow() || rule.Session is { } session && !Open(session);
 
     /// <summary>Whether the reader says the session is open; one that cannot say (its ledger fails to read) says no, so its rules match nothing and no other decision is touched.</summary>
     bool Open(string session)
@@ -204,7 +204,7 @@ public sealed class Gate : IPermits
     {
         var used = new List<Rule>();
         var counted = Walk(call, used, null, true);
-        return counted.Effect == Effect.Allow ? used.Append(counted.Rule!).Where(s => s.Until is { } end && end <= clock.Now).Max(s => s.Until) : null;
+        return counted.Effect == Effect.Allow ? used.Append(counted.Rule!).Where(s => s.Until is { } end && end <= clock.GetUtcNow()).Max(s => s.Until) : null;
     }
 
     /// <summary>The decision the call would get with these rules added (one of a key replaces the rule of it), written nowhere: what a card asks before it offers an allow, so none is offered that a stricter rule would leave without effect.</summary>
@@ -303,7 +303,7 @@ public sealed class Gate : IPermits
     }
 
     /// <summary>A write, at once: the rule replaces the one of its key, made now by `by`, its uses afresh.</summary>
-    public Task SetAsync(Rule rule, Actor by, CancellationToken ct, bool granted = false) => ChangeAsync(null, _ => rule with { Made = clock.Now, By = by.Id, Used = null, Uses = 0 }, by, ct, granted);
+    public Task SetAsync(Rule rule, Actor by, CancellationToken ct, bool granted = false) => ChangeAsync(null, _ => rule with { Made = clock.GetUtcNow(), By = by.Id, Used = null, Uses = 0 }, by, ct, granted);
 
     /// <summary>The removal of the rule of that key, with its uses.</summary>
     public Task RemoveAsync(string role, string act, string? pattern, string place, IReadOnlyList<string>? paths, Actor by, CancellationToken ct, bool granted = false) =>
@@ -347,7 +347,7 @@ public sealed class Gate : IPermits
     void Used(Rule rule)
     {
         bool due;
-        lock (uses) (uses[Key(rule)], due) = ((uses.GetValueOrDefault(Key(rule)).Uses + 1, clock.Now), clock.Now - written >= UsesWithin);
+        lock (uses) (uses[Key(rule)], due) = ((uses.GetValueOrDefault(Key(rule)).Uses + 1, clock.GetUtcNow()), clock.GetUtcNow() - written >= UsesWithin);
         if (!due) return;
         try { using var _ = home.Lock(Writing, TimeSpan.Zero); if (Load() is (var file, true)) Store(file); else return; }
         catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException) { return; }
@@ -365,7 +365,7 @@ public sealed class Gate : IPermits
     void Store(PolicyFile file)
     {
         lock (uses)
-            try { home.Write(Record, file with { Rules = Counted(RulesOf(file)) }); uses.Clear(); written = clock.Now; }
+            try { home.Write(Record, file with { Rules = Counted(RulesOf(file)) }); uses.Clear(); written = clock.GetUtcNow(); }
             finally { Interlocked.Increment(ref writes); }
     }
 

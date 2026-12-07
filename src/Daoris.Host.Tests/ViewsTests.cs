@@ -20,7 +20,7 @@ public partial class ViewsTests
         /// <summary>The folders the desktop was asked to open.</summary>
         public readonly List<string> Opened = [];
         readonly IDisposable subscription;
-        TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly Signal arrived = new();
         int n;
 
         public Page(Home home)
@@ -30,14 +30,8 @@ public partial class ViewsTests
             var bus = new EventBus();
             subscription = bus.SubscribeToModule(ViewsModule.Name, message =>
             {
-                TaskCompletionSource done;
-                lock (changes)
-                {
-                    changes.Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
-                    done = arrived;
-                    arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                }
-                done.SetResult();
+                lock (changes) changes.Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
+                arrived.Tell();
                 return Task.CompletedTask;
             });
             Module = new ViewsModule(Runtime.Seat, bus);
@@ -86,15 +80,10 @@ public partial class ViewsTests
         /// <summary>The first pushed change after the first `from` ones that the test accepts; a wait that never ends fails with what arrived.</summary>
         public async Task<JsonNode> ChangeAsync(string what, Func<JsonNode, bool> accept, int from = 0)
         {
-            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
-            while (true)
-            {
-                Task next;
-                lock (changes) next = arrived.Task;   // taken before the look, so a change that arrives during it is not missed
-                if (Changes.Skip(from).FirstOrDefault(accept) is { } found) return found;
-                try { await next.WaitAsync(stop.Token); }
-                catch (OperationCanceledException) { throw new TimeoutException("the page never saw: " + what + "; it saw: " + string.Join("\n", Changes.Select(c => c.ToJsonString()))); }
-            }
+            JsonNode? found = null;
+            await arrived.UntilAsync(() => Task.FromResult((found = Changes.Skip(from).FirstOrDefault(accept)) is not null),
+                () => "the page never saw: " + what + "; it saw: " + string.Join("\n", Changes.Select(c => c.ToJsonString())));
+            return found!;
         }
 
         public async ValueTask DisposeAsync()
@@ -117,7 +106,7 @@ public partial class ViewsTests
             ["repo", "add", "r", repo.Folder], ["account", "add", "claude-code"], ["account", "sign-in", "claude-code #1"],
             ["open", "r", "Needs a review\nstub:tool ask {\"role\":\"reviewer\",\"words\":\"may I\"}"],
         ];
-        foreach (var step in steps) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in steps) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Patience.Token);
         var opened = await page.OpenAsync();
         if (WaitingQuestion(opened) is null)   // not asked yet: the module pushes the question's row to the open place when it arrives
             await page.ChangeAsync("a question that needs root", c => c["upsert"]!.AsArray().Any(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou"));
@@ -170,7 +159,7 @@ public partial class ViewsTests
         var version = (long)question["version"]!;
 
         var stale = await page.PressAsync(id, "yes", version - 1);
-        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press(id, "yes", null, version), Bounded.Token);
+        var anonymous = await page.Runtime.Seat.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press(id, "yes", null, version), Patience.Token);
         await page.OpenAsync("settings/repositories");
         var elsewhere = await page.PressAsync(id, "yes", version);
 
@@ -286,18 +275,17 @@ public partial class ViewsTests
         var repo = home.NewRepo();
         Directory.CreateDirectory(Page.Profile(home));
         File.WriteAllText(Path.Combine(Page.Profile(home), ".claude.json"), "{\"oauthAccount\":{\"displayName\":\"Owner\",\"emailAddress\":\"" + Who + "\"}}");
-        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "--machine"], ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code", "--machine"], ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Patience.Token);
         var card = Row(await page.OpenShowingAsync("settings/accounts", "the account", r => Is(r, "account")), r => Is(r, "account"))!;
         Assert.Null((await page.PressAsync((string)card["id"]!, "rename", new { label = Label }))["refusal"]);
         await Her(page);
-        await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Bounded.Token);   // a session under the account: its facts and bus records
+        await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Patience.Token);   // a session under the account: its facts and bus records
         string Kept(string f) { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } }
-        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!(await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token)).Contains("	part	", StringComparison.Ordinal)) { guard.Token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the part starts on its own task: its row, and so its facts, exist before they are looked in
+        await home.Wrote.UntilAsync(async () => (await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Patience.Token)).Contains("	part	", StringComparison.Ordinal), () => "the session's part never showed");   // the part starts on its own task: its row, and so its facts, exist before they are looked in
 
         var out_ = path switch
         {
-            "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token),
+            "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Patience.Token),
             "the assistant's read_accounts" => await AssistantCall(page, "read_accounts", new { }),
             "the assistant's brief" => await AssistantHeard(page, await AssistantSay(page, "stub:echo")),   // her first turn is briefed, and the stub says its prompt back
             _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("accounts.json", StringComparison.Ordinal)).Select(Kept)),
@@ -315,7 +303,7 @@ public partial class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "codex-acp"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "codex-acp"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Patience.Token);
         await page.OpenShowingAsync("repository/r", "a Codex account among the choices", r => ((string?)r["id"])?.Contains("/codex-acp/acct-", StringComparison.Ordinal) == true);
     }
 
@@ -327,7 +315,7 @@ public partial class ViewsTests
         var repo = home.NewRepo();
         await page.OpenShowingAsync("home", "composer/ask");
         foreach (var step in new[] { new[] { "repo", "add", "r", repo.Folder }, ["account", "add", "claude-code"], ["account", "sign-in", "claude-code #1"] })
-            await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+            await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Patience.Token);
         await page.ChangeAsync("the repository among the composer's choices", c => c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == "composer/ask" && r["children"]!.AsArray().Any(k => (string?)k == "repository/r")));
         var from = page.Changes.Count;
 
@@ -398,7 +386,7 @@ public partial class ViewsTests
         using var home = new Home();
         await using var page = new Page(home);
         var repo = home.NewRepo();
-        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Patience.Token);
         await Her(page);
         await Root(page, "policy", "set", "--role", "assistant", "configure", "machine", "allow");   // her configuring tools are decided: a rule, here the machine's, lets them act
         Task<string> Call(string tool, object fields) => AssistantCall(page, tool, fields);
@@ -484,7 +472,7 @@ public partial class ViewsTests
         return card;
     }
 
-    static async Task Root(Page page, params string[] words) => await page.Runtime.PressAsync(words, page.Runtime.Seat.Root, Bounded.Token);
+    static async Task Root(Page page, params string[] words) => await page.Runtime.PressAsync(words, page.Runtime.Seat.Root, Patience.Token);
 
     [Fact]
     public async Task Her_session_tools_and_configuring_tools_are_wired_through_the_gate_two_sessions_of_a_turn_share_one_said_a_card_gates_the_first_change_and_a_checks_change_asks_for_a_landing_though_configure_is_allowed()
@@ -667,7 +655,7 @@ public partial class ViewsTests
         File.WriteAllText(Path.Combine(repo.Folder, "daoris.json"), """{"checks":[{"name":"syntax","run":"node --check a.js"},{"name":"reader","role":"reader"}]}""");
         repo.Git("add", "-A");
         repo.Git("commit", "-q", "-m", "declare");
-        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "r", repo.Folder] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Patience.Token);
         await Her(page);
 
         // Read-only tools: what a set-up question needs, read now, and no card is made.
@@ -698,7 +686,7 @@ public partial class ViewsTests
         File.WriteAllText(Path.Combine(lib.Folder, "package.json"), "{\n  \"name\": \"shared-lib\"\n}\n");
         File.WriteAllText(Path.Combine(app.Folder, "package.json"), "{\n  \"name\": \"app\",\n  \"dependencies\": { \"shared-lib\": \"1\", \"left-pad\": \"1\" }\n}\n");
         foreach (var repo in new[] { lib, app }) { repo.Git("add", "-A"); repo.Git("commit", "-q", "-m", "manifest"); }
-        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "lib", lib.Folder], ["repo", "add", "app", app.Folder], ["map", "refresh"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Bounded.Token);
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"], ["repo", "add", "lib", lib.Folder], ["repo", "add", "app", app.Folder], ["map", "refresh"] }) await page.Runtime.PressAsync(step, page.Runtime.Seat.Root, Patience.Token);
         await Her(page);
 
         var told = await AssistantCall(page, "read_dependencies", new { repository = "app" });
@@ -709,8 +697,8 @@ public partial class ViewsTests
 
         var trunk = home.NewRepo("trunk");   // no `main`: the map says it could not read it, and goes on
         trunk.Git("branch", "-m", "main", "trunk");
-        await page.Runtime.PressAsync(["repo", "add", "trunk", trunk.Folder], page.Runtime.Seat.Root, Bounded.Token);
-        var refreshed = await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.Seat.Root, Bounded.Token);
+        await page.Runtime.PressAsync(["repo", "add", "trunk", trunk.Folder], page.Runtime.Seat.Root, Patience.Token);
+        var refreshed = await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.Seat.Root, Patience.Token);
         Assert.Contains("not read: trunk: ", refreshed);
         Assert.DoesNotContain(home.Folder, refreshed);
         Assert.Contains("app uses lib", await AssistantCall(page, "read_dependencies", new { repository = "app" }));

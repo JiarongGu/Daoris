@@ -19,7 +19,7 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 ## Kernel, slice 1
 
 ```csharp
-public interface IClock { DateTimeOffset Now { get; } }
+// The clock is the BCL's TimeProvider (TimeProvider.System in the host; a test's FakeClock it moves); Clocks.UntilAsync waits for a time on it.
 
 public sealed class FileStore            // one JSON document per file, written whole
 {

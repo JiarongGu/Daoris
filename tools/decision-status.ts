@@ -1,15 +1,12 @@
 // Writes docs/decisions/README.md: each decision's state from what the current documents cite. With --check it writes nothing and
 // fails when the table on disk differs. A decision is superseded when its own file says so under its title (`**Superseded by Dn.**`).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import { basename, join } from "node:path";
+import { tracked } from "./size-census.ts";
 
 // The documents that state the current truth; a harvest sheet only lists where facts came from, so it does not count.
 function currentDocuments(root: string): string[] {
-  const r = spawnSync("git", ["ls-files", "-z", "--", "docs/rebuild", "docs/areas", "canon", "ROADMAP.md", "TASKS.md", "AGENTS.md"],
-    { cwd: root, encoding: "utf8", timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(`git ls-files failed in ${root}: ${r.stderr}`);
-  return r.stdout.split("\0").filter((f) => f.endsWith(".md") && !f.endsWith("-harvest.md") && existsSync(join(root, f)));
+  return tracked(root, /\.md$/, ["docs/rebuild", "docs/areas", "canon", "ROADMAP.md", "TASKS.md", "AGENTS.md"]).filter((f) => !f.endsWith("-harvest.md"));
 }
 
 const shortName = (file: string) => file.replace(/^docs\//, "").replace(/\.md$/, "");

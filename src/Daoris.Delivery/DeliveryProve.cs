@@ -81,7 +81,7 @@ public sealed partial class Delivery
         var mine = landing.History.Where(h => h.Requirement == requirement && h.Check).ToList();
         if (Judgement.RetryAt(mine) is { } at)
         {
-            if (clock.Now < at)
+            if (clock.GetUtcNow() < at)
             {
                 Due(id, at);
                 return false;
@@ -142,7 +142,7 @@ public sealed partial class Delivery
         lock (sync)   // the look and the open are one step: a submit cannot come between them
         {
             if (Fold(id) is not { Stopped: null, Red: null } now || now.Candidate?.Commit != commit) return null;
-            var request = options.Bus.Open(new Request(answerer, clock.Now + span + CheckGrace, $"{now.Land.Repo}/{requirement}@{key}", CheckKind), options.Self);
+            var request = options.Bus.Open(new Request(answerer, clock.GetUtcNow() + span + CheckGrace, $"{now.Land.Repo}/{requirement}@{key}", CheckKind), options.Self);
             Append(id, new Requested(requirement, request, commit));
             return request;
         }

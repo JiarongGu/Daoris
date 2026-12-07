@@ -49,7 +49,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
         {
             if (acted.Outcome == Outcome.Pass)
             {
-                lock (allowed) allowed[lowered.Tool] = (allowed.GetValueOrDefault(lowered.Tool).Count + 1, lines.Clock.Now);
+                lock (allowed) allowed[lowered.Tool] = (allowed.GetValueOrDefault(lowered.Tool).Count + 1, lines.Clock.GetUtcNow());
                 lines.Changed();
             }
             else append(new Called(lowered.Tool, lowered.Act.Places!, Outcome.Refused, Reason: LinesWords.RefusedDenied, Opener: ask.Opener));   // nobody is asked
@@ -145,7 +145,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
     {
         var asker = $"session:{line}:ask-{Guid.NewGuid().ToString("N")[..8]}";   // each ask is its own question
         return new Question(asker, Agent, role, false, words, "the builder goes on with it", "the builder is refused and goes on without it",
-            $"line/{line}", "the builder asked through its agent's own door", lines.Clock.Now + RoleAsk.Within, line)
+            $"line/{line}", "the builder asked through its agent's own door", lines.Clock.GetUtcNow() + RoleAsk.Within, line)
         { Place = place, Principal = CastRoles.Builder };
     }
 
@@ -157,7 +157,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
     public async Task<Asked?> SupervisorAsync(string words, string about, CancellationToken ct)
     {
         if (kind.Seat("supervisor") is null) return null;
-        var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", lines.Clock.Now + TimeSpan.FromDays(1), $"{line}/{about}")
+        var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "", "", "", "", lines.Clock.GetUtcNow() + TimeSpan.FromDays(1), $"{line}/{about}")
         { Place = kind.Place() };
         return await Options.Work.AskAsync(question, Supervisor, ct);
     }
@@ -167,7 +167,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
     public Task<Asked> TellAsync(string words, CancellationToken ct)
     {
         var question = new Question($"session:{line}", "none", "supervisor", false, $"{CastRoles.Builder}: {words}", "the builder is told you agree and goes on",
-            "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", lines.Clock.Now + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
+            "the builder is told you do not, and waits for your word in its line", $"line/{line}", "", lines.Clock.GetUtcNow() + TimeSpan.FromDays(1), $"{line}/say-{Guid.NewGuid().ToString("N")[..8]}")
         { Place = kind.Place(), ActKind = Question.Say, Evidence = words };
         return Options.Work.AskAsync(question, Supervisor, ct);
     }

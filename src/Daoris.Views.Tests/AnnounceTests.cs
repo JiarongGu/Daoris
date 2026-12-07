@@ -14,7 +14,6 @@ public class AnnounceTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    sealed class Clock : IClock { public DateTimeOffset Now => Noon; }
 
     /// <summary>A unit whose rows the test publishes, one by one.</summary>
     sealed class Live : IRowSource
@@ -69,7 +68,7 @@ public class AnnounceTests
     {
         var unit = new Live();
         var outside = new Outside();
-        var service = new ViewService(new FakePermits(), [unit], folder ?? Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly])) { Outside = outside };
+        var service = new ViewService(new FakePermits(), [unit], folder ?? Scratch(), new FakeClock { Now = Noon }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly])) { Outside = outside };
         if (front is { } said) service.Front(said);
         service.Viewing("settings");   // not Home, where every wait is shown
         unit.Put(Line());
@@ -253,7 +252,7 @@ public class AnnounceTests
     public async Task A_fault_the_page_catches_is_written_to_the_hosts_log_for_an_agent_to_read()
     {
         var log = new List<string>();
-        using var service = new ViewService(new FakePermits(), [new Live()], Scratch(), new Clock(), log.Add, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var service = new ViewService(new FakePermits(), [new Live()], Scratch(), new FakeClock { Now = Noon }, log.Add, Lexicon.Of([typeof(ViewService).Assembly]));
         using var module = new ViewsModule(new Seat(service, new Actor("root", ActorKind.Root, null, "root", null, null, "e")), new EventBus());
 
         var answer = await module.HandleMessageAsync(new IpcRequest { Id = "1", Module = ViewsModule.Name, Type = "FAULT", Payload = JsonSerializer.SerializeToElement(new { message = "Maximum update depth exceeded.", stack = "at Frame" }) });

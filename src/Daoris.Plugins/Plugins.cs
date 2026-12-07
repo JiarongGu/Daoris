@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Plugins;
 
 /// <summary>Where a home keeps its plugins, the bus and actors they act through, and how long one that speaks stays started with nothing to do.</summary>
-public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, IClock Clock, IPermits Permits)
+public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, TimeProvider Clock, IPermits Permits)
 {
     public TimeSpan Idle { get; init; } = TimeSpan.FromMinutes(5);
     /// <summary>Told what a plugin did that was refused or could not be acted on, and what it wrote to its error stream.</summary>

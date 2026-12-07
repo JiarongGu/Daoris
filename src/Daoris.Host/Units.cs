@@ -59,7 +59,7 @@ sealed class Units : IDisposable
 
     public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null, Action<string>? openLink = null)
     {
-        var clock = new SystemClock();
+        var clock = TimeProvider.System;
         var toolchain = new Toolchain(home.Folder);
         var tools = new HeldProcesses(home.Sub("agents/held"), log);   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
@@ -113,7 +113,7 @@ sealed class Units : IDisposable
         });
         RequestMap = repo => Map.Request(log, life, repo);   // one refresh at a time and at most one behind it, however many triggers
         RefreshMap = () => _ = RequestMap(null);
-        mapRows = new MapRows(Map, clock, repo => RequestMap(repo));
+        mapRows = new MapRows(Map, clock, repo => RequestMap(repo), Work.Access, Actors);
         Work.Exited += RefreshMap;   // a session's end (a landing moves a line before it): the map reads again where a tip moved
         RefreshMap();
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>

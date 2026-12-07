@@ -221,7 +221,7 @@ public class ProveTests
         using var rig = new Rig(Gates(), files: Files);
         rig.Reviews.Role = "supervisor";
         var (session, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
+        await rig.Delivery.LookAsync(Bound).WaitAsync(Patience.Span);
         Assert.Equal((Step.Prove, "requirement:supervisor"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));   // after the gate, the role's holder is asked
         Assert.Equal(["supervisor"], rig.Reviews.Asked);
 
@@ -245,7 +245,7 @@ public class ProveTests
         using var rig = new Rig(Gates(), files: Files);
         rig.Reviews.Role = IReviews.Denied;
         var (session, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
+        await rig.Delivery.LookAsync(Bound).WaitAsync(Patience.Span);
         Assert.Equal(Step.Stopped, rig.Delivery.Judge(session).Step);
         Assert.Empty(rig.Reviews.Asked);   // a deny is no card
         Assert.Equal(1, rig.Reviews.Recorded);
@@ -258,7 +258,7 @@ public class ProveTests
         using var rig = new Rig(Gates(), files: Files);
         (rig.Reviews.Root, rig.Reviews.Then) = (true, IReviews.Denied);   // the act starts on "root"; the rule is a deny by the time the gates have session
         var (session, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));
+        await rig.Delivery.LookAsync(Bound).WaitAsync(Patience.Span);
         Assert.Equal(Step.Stopped, rig.Delivery.Judge(session).Step);
         Assert.Empty(rig.All(session).OfType<Landed>());
         Assert.DoesNotContain(IReviews.Denied, rig.Reviews.Asked);   // no holder of "deny" is asked
@@ -455,7 +455,7 @@ public class ProveTests
         using var rig = new Rig();
         rig.Reviews.Root = true;
         var (session, _) = await Submitted(rig);
-        await rig.Delivery.LookAsync(Bound).WaitAsync(TimeSpan.FromSeconds(30));   // no look awaits a holder
+        await rig.Delivery.LookAsync(Bound).WaitAsync(Patience.Span);   // no look awaits a holder
         Assert.Equal((Step.Prove, "requirement:root"), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
         Assert.Equal(RowState.NeedsYou, Assert.Single(await rig.Rows(2), r => r.Kind == "landing").State);
         Assert.Equal(["b.txt"], rig.Reviews.RootPaths);

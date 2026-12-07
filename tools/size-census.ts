@@ -3,9 +3,8 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
-// enforced: false marks a unit whose old code still stands; its ceiling binds from its cut-over.
 // ceiling.ratio, where set, caps the unit's tests against its production: tests may grow with the code, never faster (owner 12-05).
-export type Unit = { id: string; enforced?: boolean; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
+export type Unit = { id: string; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
 export type CutOver = { unit: string; at: string; total: number };
 export type Config = { units: Unit[]; cutOvers: CutOver[]; sleeps?: number };
 export type Row = { id: string; production: number; tests: number; over: boolean; unit: Unit };
@@ -13,14 +12,14 @@ export type Row = { id: string; production: number; tests: number; over: boolean
 const codeFile = /\.(cs|ts|tsx|mjs)$/;
 const testFile = /\.test\.(ts|tsx|mjs)$/;
 
-// Only files git tracks count: untracked files and build output never do.
-function tracked(root: string): string[] {
-  const r = spawnSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024 });
+// Only files git tracks count: untracked files and build output never do. The one listing the tools share: `keep` picks files by name, `paths` limits git's search.
+export function tracked(root: string, keep: RegExp = codeFile, paths: string[] = []): string[] {
+  const r = spawnSync("git", ["ls-files", "-z", ...(paths.length ? ["--", ...paths] : [])], { cwd: root, encoding: "utf8", timeout: 60000, maxBuffer: 256 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(`git ls-files failed in ${root}: ${r.stderr}`);
-  return r.stdout.split("\0").filter((f) => codeFile.test(f) && existsSync(join(root, f)));
+  return r.stdout.split("\0").filter((f) => keep.test(f) && existsSync(join(root, f)));
 }
 
-const under = (file: string, dir: string) => {
+export const under = (file: string, dir: string) => {
   const d = dir.replaceAll("\\", "/");
   return d.endsWith("/") ? file.startsWith(d) : file === d || file.startsWith(d + "/");
 };
@@ -33,11 +32,12 @@ function lines(file: string): number {
 const sum = (list: string[], dirs: string[], root: string, keep: (f: string) => boolean = () => true) =>
   list.reduce((n, f) => (dirs.some((d) => under(f, d)) && keep(f) ? n + lines(join(root, f)) : n), 0);
 
-const isProduction = (f: string) => !testFile.test(f);
+// Whether a file is a unit's production, as the rows count it and the land's tests-first rule reads it.
+export const isProductionFile = (config: Config) => (f: string) =>
+  !testFile.test(f) && config.units.some((u) => u.paths.some((d) => under(f, d))) && !config.units.some((u) => u.tests.some((d) => under(f, d)));
 
-// The production files of every unit, as the rows count them; the duplicates census reads these.
-export const production = (root: string, config: Config = loadConfig(root)) =>
-  tracked(root).filter((f) => isProduction(f) && config.units.some((u) => u.paths.some((d) => under(f, d))));
+// The production files of every unit; the duplicates census reads these.
+export const production = (root: string, config: Config = loadConfig(root)) => tracked(root).filter(isProductionFile(config));
 
 export function loadConfig(root: string): Config {
   return JSON.parse(readFileSync(join(root, "tools", "units.json"), "utf8"));
@@ -45,11 +45,12 @@ export function loadConfig(root: string): Config {
 
 export function census(root: string, config: Config = loadConfig(root)) {
   const list = tracked(root);
+  const isProduction = isProductionFile(config);
   const rows: Row[] = config.units.map((unit) => {
     const production = sum(list, unit.paths, root, isProduction);
     const tests = sum(list, unit.paths, root, (f) => testFile.test(f)) + sum(list, unit.tests, root);
     const outgrown = unit.ceiling.ratio !== undefined && production > 0 && tests / production > unit.ceiling.ratio;
-    return { id: unit.id, production, tests, unit, over: unit.enforced !== false && (production > unit.ceiling.production || tests > unit.ceiling.tests || outgrown) };
+    return { id: unit.id, production, tests, unit, over: production > unit.ceiling.production || tests > unit.ceiling.tests || outgrown };
   });
   return { rows, total: sum(list, ["src", "tools"], root) };
 }

@@ -9,9 +9,9 @@
         "src/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 2582,
-        "tests": 1491,
-        "ratio": 0.59
+        "production": 2576,
+        "tests": 1629,
+        "ratio": 0.64
       }
     },
     {
@@ -24,8 +24,8 @@
         "src/Daoris.Agents.Stub/"
       ],
       "ceiling": {
-        "production": 4849,
-        "tests": 5486,
+        "production": 4930,
+        "tests": 5608,
         "ratio": 1.14
       }
     },
@@ -38,9 +38,9 @@
         "src/Daoris.Copies.Tests/"
       ],
       "ceiling": {
-        "production": 1936,
-        "tests": 1341,
-        "ratio": 0.7
+        "production": 1938,
+        "tests": 1360,
+        "ratio": 0.71
       }
     },
     {
@@ -53,7 +53,7 @@
       ],
       "ceiling": {
         "production": 1986,
-        "tests": 2450,
+        "tests": 2454,
         "ratio": 1.25
       }
     },
@@ -80,9 +80,9 @@
         "src/Daoris.Map.Tests/"
       ],
       "ceiling": {
-        "production": 969,
-        "tests": 623,
-        "ratio": 0.89
+        "production": 930,
+        "tests": 672,
+        "ratio": 0.73
       }
     },
     {
@@ -123,21 +123,8 @@
       ],
       "ceiling": {
         "production": 833,
-        "tests": 781,
+        "tests": 783,
         "ratio": 0.94
-      }
-    },
-    {
-      "id": "exchange",
-      "paths": [
-        "src/Daoris.Exchange/"
-      ],
-      "tests": [
-        "src/Daoris.Exchange.Tests/"
-      ],
-      "ceiling": {
-        "production": 2500,
-        "tests": 1750
       }
     },
     {
@@ -150,8 +137,8 @@
       ],
       "ceiling": {
         "production": 1563,
-        "tests": 1857,
-        "ratio": 1.19
+        "tests": 1880,
+        "ratio": 1.21
       }
     },
     {
@@ -176,7 +163,7 @@
       ],
       "ceiling": {
         "production": 1428,
-        "tests": 1924,
+        "tests": 1920,
         "ratio": 1.35
       }
     },
@@ -185,9 +172,7 @@
       "paths": [
         "src/Daoris.Page/"
       ],
-      "tests": [
-        "src/Daoris.Page.Tests/"
-      ],
+      "tests": [],
       "ceiling": {
         "production": 8000,
         "tests": 3000,
@@ -221,22 +206,19 @@
         "tools/decision-status.ts",
         "tools/worktree-setup.mjs",
         "tools/worktree-remove.mjs",
-        "tools/worktree-remove.test.mjs",
-        "tools/fsx.mjs",
-        "tools/fsx.test.mjs",
         "tools/timed.mjs",
-        "tools/timed.mjs",
+        "tools/shenora-version.ts",
         "tools/rebuild/"
       ],
       "tests": [],
       "ceiling": {
-        "production": 1214,
-        "tests": 1031,
-        "ratio": 0.85
+        "production": 1029,
+        "tests": 783,
+        "ratio": 0.77
       }
     }
   ],
-  "sleeps": 19,
+  "sleeps": 16,
   "cutOvers": [
     {
       "unit": "baseline",

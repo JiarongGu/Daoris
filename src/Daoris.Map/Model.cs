@@ -21,7 +21,7 @@ public sealed record Evidence(RepoId Repo, string Path, int Line, string Commit,
 /// <summary>One side of a dependency, reported alone by a reader.</summary>
 public sealed record Half(Side Side, Surface Surface, Evidence Evidence);
 
-/// <summary>The kind of evidence behind an edge, strongest first: the owner's, a repository's own declaration, two halves read from files. `Inferred` is for a looser rule a later reader may add; no starter reader makes one.</summary>
+/// <summary>The kind of evidence behind an edge, strongest first: a correction's, a repository's own declaration, two halves read from files. `Inferred` is for a looser rule a later reader may add; no starter reader makes one.</summary>
 public enum Rung { Pinned, Declared, Resolved, Inferred }
 
 public enum EdgeStatus { Found, Suppressed, Pinned, PinnedNoEvidence, Added }
@@ -29,7 +29,7 @@ public enum EdgeStatus { Found, Suppressed, Pinned, PinnedNoEvidence, Added }
 /// <summary>Consumer to provider through the provider's surface.</summary>
 public sealed record EdgeKey(RepoId Consumer, RepoId Provider, Surface Surface);
 
-/// <summary>An edge as it stands: found by analysis, or only the owner's (no evidence). Reason is the owner's last word on it.</summary>
+/// <summary>An edge as it stands: found by analysis, or only a correction's (no evidence). Reason is the last correction's reason.</summary>
 public sealed record Edge(EdgeKey Key, Rung Rung, EdgeStatus Status, IReadOnlyList<Evidence> Consumed, IReadOnlyList<Evidence> Provided, string? Reason)
 {
     public bool Evidenced => Consumed.Count > 0 && Provided.Count > 0;
@@ -40,7 +40,7 @@ public sealed record Ambiguity(Half Consume, IReadOnlyList<RepoId> Candidates);
 
 public enum Act { Add, Suppress, Pin, Restore }
 
-/// <summary>The owner's correction of an edge, kept as a fact with who and why; never an edit of what analysis found.</summary>
+/// <summary>A correction of an edge, kept as a fact with who and why; never an edit of what analysis found.</summary>
 public sealed record Correction(Act Act, EdgeKey Edge, string Reason, string By);
 
 /// <summary>A file a reader claimed and could not read (or a thing it saw and could not use), and why.</summary>

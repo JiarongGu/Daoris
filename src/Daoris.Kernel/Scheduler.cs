@@ -143,7 +143,7 @@ public sealed class Scheduler : IDisposable
     enum Verdict { Wait, Admit, Squeeze, Refuse }
 
     readonly IMachine machine;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly FileStore? store;
     readonly object sync = new(), writing = new();
     readonly List<Item> waiting = [];
@@ -152,7 +152,7 @@ public sealed class Scheduler : IDisposable
     CancellationTokenSource? beating;
     long seq;
 
-    public Scheduler(IMachine machine, IClock clock, FileStore? costs = null)
+    public Scheduler(IMachine machine, TimeProvider clock, FileStore? costs = null)
     {
         this.machine = machine;
         this.clock = clock;
@@ -162,7 +162,7 @@ public sealed class Scheduler : IDisposable
     /// <summary>Told after each ask, release and look that may have moved a place or a reason.</summary>
     public event Action? Changed;
 
-    internal DateTimeOffset Now => clock.Now;
+    internal DateTimeOffset Now => clock.GetUtcNow();
 
     /// <summary>The place at once if the ask may start, else when it may; cancelled, it leaves the queue. A disk that stayed short past the patience refuses (<see cref="Refused"/>).</summary>
     public Task<Place> TakeAsync(Ask ask, CancellationToken ct) => ct.IsCancellationRequested ? Task.FromCanceled<Place>(ct) : Queue(ask).GrantedAsync(ct);
@@ -171,7 +171,7 @@ public sealed class Scheduler : IDisposable
     public Ticket Queue(Ask ask)
     {
         Item item;
-        lock (sync) waiting.Add(item = new Item(ask, ++seq, clock.Now));
+        lock (sync) waiting.Add(item = new Item(ask, ++seq, clock.GetUtcNow()));
         Look();
         return new Ticket(this, item);
     }
@@ -222,7 +222,7 @@ public sealed class Scheduler : IDisposable
     void LookLocked()
     {
         var reading = machine.Read();
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         for (var admitted = true; admitted;)
         {
             admitted = false;
@@ -325,7 +325,7 @@ public sealed class Scheduler : IDisposable
             while (true)
             {
                 DateTimeOffset next;
-                lock (sync) next = waiting.Where(w => !w.Exclusive).Select(w => w.Bound).Where(at => at > clock.Now).Append(clock.Now + Beat).Min();   // the beat, or an ask's bound
+                lock (sync) next = waiting.Where(w => !w.Exclusive).Select(w => w.Bound).Where(at => at > clock.GetUtcNow()).Append(clock.GetUtcNow() + Beat).Min();   // the beat, or an ask's bound
                 await clock.UntilAsync(next, own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 Look();

@@ -150,10 +150,10 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 sealed class World : IDisposable
 {
     public static readonly RepoId Id = new("r");
-    public static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(180)).Token;
+    public static CancellationToken Bound => Daoris.Kernel.Tests.Patience.Token;
     /// <summary>How long a wait in a test may take before it fails: a hang guard, not a speed check. Another project's suites on the same machine
     /// can make a step several times slower without anything being wrong, so it is long; a wait that is met returns at once.</summary>
-    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
+    public static readonly TimeSpan Patience = Daoris.Kernel.Tests.Patience.Span;
 
     public readonly Scratch Scratch = new();
     readonly Scratch otherScratch = new();
@@ -246,7 +246,7 @@ sealed class World : IDisposable
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),
             Zone = TimeZoneInfo.Utc,
-            OpenTimeout = TimeSpan.FromSeconds(60),
+            OpenTimeout = Timeout.InfiniteTimeSpan, ReadTimeout = Timeout.InfiniteTimeSpan,   // the fleet's deadlines are on the clock the tests move for the lines' own timers: none ends an agent's open or read
             Scheduler = Scheduler,
         });
         Spy = new SpyAgents(Fleet);

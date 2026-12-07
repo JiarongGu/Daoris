@@ -37,13 +37,13 @@ sealed class Questions
 
     readonly FileStore locks;
     readonly FactLog<QuestionFact> log;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly IActors actors;
     readonly Bus bus;
     readonly Actor self;
     readonly IPermits permits;
 
-    public Questions(string home, IClock clock, IActors actors, Bus bus, Actor self, IPermits permits)
+    public Questions(string home, TimeProvider clock, IActors actors, Bus bus, Actor self, IPermits permits)
     {
         this.permits = permits;
         this.actors = actors;
@@ -60,7 +60,7 @@ sealed class Questions
 
     /// <summary>A vacancy past its deadline is the final exit: read from the clock, so it holds across a restart with no write.</summary>
     public IReadOnlyList<QuestionState> States() =>
-        [.. Fold().Select(q => q.Held == "vacant" && q.VacantUntil <= clock.Now ? q with { Held = "exit", Version = q.Version | ExitVersion } : q)];
+        [.. Fold().Select(q => q.Held == "vacant" && q.VacantUntil <= clock.GetUtcNow() ? q with { Held = "exit", Version = q.Version | ExitVersion } : q)];
 
     /// <summary>Marks the version of a row that became the exit by the clock alone, so it differs from every version a fact gives.</summary>
     const long ExitVersion = 1L << 40;
@@ -125,7 +125,7 @@ sealed class Questions
         var id = "n-" + Guid.NewGuid().ToString("N")[..8];
         question = (question with { Place = place, AskerActor = by.Id }).Bounded();
         var table = question.ToRoot ? null : Cast();
-        if (question.ActKind == Question.Say && table is not null) question = question with { Deadline = clock.Now + TimeSpan.FromHours(table.VacancyHours) + TimeSpan.FromDays(1) };   // a say's exit comes first, with a day to answer it
+        if (question.ActKind == Question.Say && table is not null) question = question with { Deadline = clock.GetUtcNow() + TimeSpan.FromHours(table.VacancyHours) + TimeSpan.FromDays(1) };   // a say's exit comes first, with a day to answer it
         var root = question.Role == IReviews.Root;   // root's card for a check not given: root's at once, no holder walked to and no vacancy waited out
         var (holder, tried) = root ? ((Seat?)null, (IReadOnlyList<Tried>)[]) : question.NoChecker ? ((Seat?)null, (IReadOnlyList<Tried>)[new Tried(question.Role!, place, "separation")]) : table?.Walk(question.Role!, place, question.Agent) ?? (null, []);
         var cause = Cite(Append(new QuestionFact("asked", id, key, question, table is null ? "root" : root ? "exit" : holder is null ? "vacant" : "role", holder, tried), by));
@@ -142,11 +142,11 @@ sealed class Questions
     {
         if (holder is not null)
         {
-            var turn = clock.Now + TimeSpan.FromMinutes(table.TurnMinutes);
+            var turn = clock.GetUtcNow() + TimeSpan.FromMinutes(table.TurnMinutes);
             return (bus.Open(new Daoris.Kernel.Request($"role:{holder.Role}@{holder.Place}", turn < asked.Deadline ? turn : asked.Deadline, id), by, cause), vacantUntil);
         }
         if (vacantUntil is { } kept) return (null, kept);
-        var until = Min(clock.Now + TimeSpan.FromHours(table.VacancyHours), asked.Deadline);
+        var until = Min(clock.GetUtcNow() + TimeSpan.FromHours(table.VacancyHours), asked.Deadline);
         bus.Set(VacancyKind, id, until, self, cause);
         return (null, until);
     }
@@ -202,7 +202,7 @@ sealed class Questions
         using var _ = await locks.LockAsync("questions", Wait, ct);
         var table = Cast();
         var changed = false;
-        foreach (var q in Fold().Where(q => q is { Answer: null, Withdrawn: false } && !q.Asked.NoChecker && (q.Held == "exit" || q is { Held: "vacant" } && q.VacantUntil > clock.Now)))
+        foreach (var q in Fold().Where(q => q is { Answer: null, Withdrawn: false } && !q.Asked.NoChecker && (q.Held == "exit" || q is { Held: "vacant" } && q.VacantUntil > clock.GetUtcNow())))
         {
             var failed = q.Tried.Where(t => t.Reason is not ("unset" or "unreadable")).ToList();   // a holder that failed is not the one it is asked again; another agent cast there is
             bool Failed(Seat h) => failed.Any(t => t.Role == h.Role && t.Place == h.Place && t.Agent == h.Agent);
@@ -236,7 +236,7 @@ sealed class Questions
             var ended = q.Review is { } review ? bus.Request(review)?.End : null;
             if (ended is { Outcome: not Outcome.TimedOut }) await WithdrawAsync(new QuestionId(q.Id), self, ct);   // its asker ended the request first: it wants no answer
             else if (ended is not null) await ExpireAsync(q.Id, ct, cause);   // its term came: the question's deadline
-            else if (q is { Held: "role", Request: { } r } && bus.Request(r)?.End?.Outcome == Outcome.TimedOut && q.Asked.Deadline > clock.Now)
+            else if (q is { Held: "role", Request: { } r } && bus.Request(r)?.End?.Outcome == Outcome.TimedOut && q.Asked.Deadline > clock.GetUtcNow())
                 await FailedAsync(new QuestionId(q.Id), q.Holder!, "no answer came within its turn", ct, cause, "turn");
         }
         catch (WorkRefusedException) { }   // answered, or moved on, meanwhile
@@ -298,7 +298,7 @@ sealed class Questions
     async Task ExpireAsync(string id, CancellationToken ct, string[]? cause = null)
     {
         using var _ = await locks.LockAsync("questions", Wait, ct);
-        if (States().FirstOrDefault(s => s.Id == id) is { Answer: null, Withdrawn: false } q && q.Asked.Deadline <= clock.Now)
+        if (States().FirstOrDefault(s => s.Id == id) is { Answer: null, Withdrawn: false } q && q.Asked.Deadline <= clock.GetUtcNow())
             Settle(q, Outcome.TimedOut, "no answer came by its deadline", self, null, cause ?? Cite(q.Last), "deadline");
     }
 

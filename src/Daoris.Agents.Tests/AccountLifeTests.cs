@@ -65,16 +65,22 @@ public class AccountLifeTests : IDisposable
     [InlineData("login-hold", AccountWords.StoppedTimeout)]     // the owner never finished, or the adapter never said: once "could not be asked", ten minutes later
     public async Task Each_way_an_agent_s_own_login_can_stop_without_the_agent_saying_so_says_why_on_the_card(string how, string words)
     {
-        using var short_ = new Harness(with: o => o with { SignInTimeout = how == "login-hold" ? TimeSpan.FromMilliseconds(400) : TimeSpan.FromMinutes(5) });   // short only where the timeout is what is looked at: on a loaded machine a start can take longer
-        var home = short_.Home("a");
+        var home = h.Home("a");
         Directory.CreateDirectory(home);
         var methods = how == "none" ? [new JsonObject { ["id"] = "console-login", ["name"] = "Console" }] : new[] { OwnLogin };
         File.WriteAllText(Path.Combine(home, "replay.json"), new JsonObject { ["initialize"] = Initialized(methods) }.ToJsonString());
         foreach (var file in (how == "none" ? "" : how).Split(',', StringSplitOptions.RemoveEmptyEntries).Append("signed-out")) File.WriteAllText(Path.Combine(home, file), "");
-        var id = short_.Accounts.Add(TestAgents.StubReplay, home);
-        var rows = new AccountRows(short_.Accounts, short_.Fleet, short_.Clock);
+        var id = h.Accounts.Add(TestAgents.StubReplay, home);
+        var rows = new AccountRows(h.Accounts, h.Fleet, h.Clock);
 
-        var verdict = await rows.SignInAsync(id, CancellationToken.None).WaitAsync(Harness.Guard);
+        var signing = rows.SignInAsync(id, CancellationToken.None);
+        if (how == "login-hold")   // nobody finishes: once the sign-in's deadline is set, the fleet's own limit passes on its clock
+        {
+            var limit = new AgentFleetOptions().SignInTimeout;
+            await h.Clock.UntilWaiting(h.Clock.Now + limit, Patience.Token);
+            h.Clock.Now += limit;
+        }
+        var verdict = await signing.WaitAsync(Harness.Guard);
 
         Assert.False(verdict.SignedIn);
         Assert.Equal(words, Say(verdict));

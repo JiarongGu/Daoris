@@ -41,7 +41,7 @@ public partial class ViewsTests
 
     static async Task<JsonNode> DependenciesAsync(Page page, string repository)
     {
-        await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.Seat.Root, Bounded.Token);
+        await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.Seat.Root, Patience.Token);
         return await page.OpenShowingAsync($"repository/{repository}", "coverage once read", r => IdOf(r) == $"map/{repository}/coverage" && DetailOf(r)["args"] is not null);
     }
 
@@ -146,7 +146,7 @@ public partial class ViewsTests
 
         Assert.Null(reply["refusal"]);
         Assert.Equal("map.done.add", (string?)reply["notice"]!["words"]!["key"]);
-        Assert.Equal("map.status.added", (string?)DetailOf(reply["row"]!)["parts"]!["status"]!["key"]);
+        Assert.Equal(("map.edge.added", "actor.root"), ((string?)DetailOf(reply["row"]!)["key"], (string?)DetailOf(reply["row"]!)["parts"]!["by"]!["key"]));
         var withEdge = await page.OpenShowingAsync("repository/app", (string)reply["made"]!);
         var history = Assert.Single(Members(withEdge, $"{reply["made"]}/history"));
         Assert.Equal("read at start", (string?)history["detail"]!["authored"]);
@@ -154,7 +154,7 @@ public partial class ViewsTests
 
     [Theory]
     [InlineData("suppress", "map.status.suppressed", "map.rung.resolved")]
-    [InlineData("pin", "map.status.pinned", "map.rung.pinned")]
+    [InlineData("pin", null, "map.rung.pinned")]
     [InlineData("restore", null, "map.rung.resolved")]
     public async Task Pressing_a_correction_answers_and_preserves_the_owners_history(string act, string? status, string rung)
     {
@@ -172,6 +172,7 @@ public partial class ViewsTests
         Assert.Equal($"map.done.{act}", (string?)reply["notice"]!["words"]!["key"]);
         var detail = DetailOf(reply["row"]!);
         Assert.Equal(status, (string?)detail["parts"]!["status"]?["key"]);
+        Assert.Equal(act == "pin" ? "map.edge.pinned" : status is null ? "map.edge.detail" : "map.edge.corrected", (string?)detail["key"]);
         Assert.Equal(rung, (string?)detail["parts"]!["rung"]!["key"]);
         var corrected = await page.OpenShowingAsync("repository/app", "correction history", r => IdOf(r).StartsWith($"{id}/history/", StringComparison.Ordinal) && (string?)r["detail"]?["authored"] == "owner's correction");
         var history = Members(corrected, $"{id}/history").ToList();

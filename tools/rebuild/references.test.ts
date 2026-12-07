@@ -76,6 +76,14 @@ test("a row change made or channelled anywhere in the units' production code but
   assert.deepEqual(feeds(root, units).map((f) => f.split(" ")[0]), ["src/Daoris.Host/Stalled.cs:2", "src/Daoris.Host/Stalled.cs:3"]);
 });
 
+test("Views may reference the kernel alone, and Doctrine nothing", () => {
+  const more = [...units, { id: "views", paths: ["src/Daoris.Views/"], tests: ["src/Daoris.Views.Tests/"] }, { id: "doctrine", paths: ["src/Daoris.Doctrine/"], tests: ["src/Daoris.Doctrine.Tests/"] }];
+  const ok = tree({ "Daoris.Kernel": [], "Daoris.Views": ["Daoris.Kernel"], "Daoris.Views.Tests": ["Daoris.Views"], "Daoris.Doctrine": [], "Daoris.Doctrine.Tests": ["Daoris.Doctrine"] });
+  assert.deepEqual(violations(ok, more), []);
+  const planted = tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel"], "Daoris.Views": ["Daoris.Kernel", "Daoris.Work"], "Daoris.Doctrine": ["Daoris.Kernel"] });
+  assert.match(violations(planted, more).join("\n"), /Daoris\.Views references Daoris\.Work[\s\S]*Daoris\.Doctrine references Daoris\.Kernel/);
+});
+
 test("a project outside every unit is not judged, and the table names no reference for the kernel", () => {
   assert.deepEqual(allowed("kernel"), []);
   const root = tree({ "Daoris.Elsewhere": ["Daoris.Work"] });

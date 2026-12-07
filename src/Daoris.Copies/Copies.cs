@@ -7,7 +7,7 @@ namespace Daoris.Copies;
 public sealed class Copies : ICopies, ISnapshots, IDisposable
 {
     readonly CopiesOptions options;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly Scheduler scheduler;
     readonly object sync = new();
     readonly Dictionary<string, Keeper> keepers = [];
@@ -21,7 +21,7 @@ public sealed class Copies : ICopies, ISnapshots, IDisposable
     public Copies(CopiesOptions options)
     {
         this.options = options;
-        clock = options.Clock ?? new SystemClock();
+        clock = options.Clock ?? TimeProvider.System;
         scheduler = options.Scheduler;
         runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held")), scheduler, TimeSpan.FromMinutes(2)));
         scripts = new Lazy<HeldProcesses>(() => new HeldProcesses(Path.Combine(options.State, ".scripts", "held")));
@@ -45,13 +45,13 @@ public sealed class Copies : ICopies, ISnapshots, IDisposable
     }
 
     public Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) =>
-        Task.Run(() => LandingProof.Read(options.Locate(repo), candidate, line, generated ?? PathGlobs.None, clock.Now), ct);
+        Task.Run(() => LandingProof.Read(options.Locate(repo), candidate, line, generated ?? PathGlobs.None, clock.GetUtcNow()), ct);
 
     public Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) =>
-        Task.Run(() => LineMerge.Result(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.Now), ct);
+        Task.Run(() => LineMerge.Result(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.GetUtcNow()), ct);
 
     public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) =>
-        Task.Run(() => LineMerge.Merge(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.Now, onTip), ct);
+        Task.Run(() => LineMerge.Merge(Located(repo), candidate, line, generated ?? PathGlobs.None, clock.GetUtcNow(), onTip), ct);
 
     /// <summary>The network git, which the unit starts only here and in FetchLineAsync: the refspec names the branch in full, so a line is never read as an option.</summary>
     public Task PushAsync(RepoId repo, string line, CancellationToken ct) => NetworkAsync(repo, line, ["push", "origin", $"refs/heads/{line}:refs/heads/{line}"], ct);
@@ -115,7 +115,7 @@ public sealed class Copies : ICopies, ISnapshots, IDisposable
         Task.Run(() => SlotGit.Guard(() => CopyChanges.Landed(Located(repo), commit, from)), ct);
 
     public Task<IReadOnlyList<string>> TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, CancellationToken ct) =>
-        For(repo).TidyAsync(line, branches, spare, commit => LandingProof.Read(Located(repo), commit, line, PathGlobs.None, clock.Now).Answer == Landing.Landed, ct);
+        For(repo).TidyAsync(line, branches, spare, commit => LandingProof.Read(Located(repo), commit, line, PathGlobs.None, clock.GetUtcNow()).Answer == Landing.Landed, ct);
 
     string Located(RepoId repo) =>
         Valid(repo.Value) ? options.Locate(repo) : throw CopyWords.Refuse($"'{repo.Value}' is not usable as a repository name", CopyWords.RefusedName, ("name", repo.Value));
@@ -135,7 +135,7 @@ public sealed class Copies : ICopies, ISnapshots, IDisposable
         For(copy.Repo).OnHeldAsync(copy, path => BuilderTools.Log(path, count, paths), ct);
 
     public Task<string> CommitAsync(CopyLease copy, string message, CancellationToken ct) =>
-        For(copy.Repo).OnHeldAsync(copy, path => SlotGit.Commit(path, copy.Branch, message, clock.Now), ct);
+        For(copy.Repo).OnHeldAsync(copy, path => SlotGit.Commit(path, copy.Branch, message, clock.GetUtcNow()), ct);
 
     /// <summary>The copy is checked as held under the keeper's gate, and the script runs outside it: a run of minutes never holds the repository's other acts.</summary>
     public async Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) =>
