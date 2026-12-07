@@ -1,5 +1,4 @@
-/* A card around requirements (the run card, the rail's) may set --requirement-pad-block and --requirement-pad-inline: the part's own padding follows them. */
-.requirement { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: start; padding: var(--requirement-pad-block, var(--space-2)) var(--requirement-pad-inline, var(--space-4)); font-size: var(--text-small); }
+.requirement { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: start; padding: var(--space-2) var(--space-4); font-size: var(--text-small); }
 .requirement + .requirement { border-top: 1px solid var(--line-subtle); }
 .requirement .state-mark { margin-top: var(--space-0); }
 .requirement-words { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); min-width: 0; }

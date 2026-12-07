@@ -1,5 +1,6 @@
-// The page's stylesheet check: only `tokens.css` holds a value (a colour, a face, a size, a length, a line height, a radius, a duration); every other stylesheet names a role.
-// A length outside it may be 0, a one-pixel hairline or a percentage.
+// The page's stylesheet check: only `tokens.css` holds a value (a colour, a face, a size, a weight, a length, a line height, a radius, a duration); every other stylesheet names a role.
+// A length outside it may be 0, a one-pixel hairline or a percentage. A role is named alone (a `var()` has no fallback, which would hold a value or hide a missing role), and
+// only a role that is defined: in tokens.css, or in the sheet that reads it.
 // `node src/Daoris.Page/check-css.ts` prints each violation and exits 1; the page's tests run it over the page as it stands.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -8,6 +9,7 @@ const rules: [RegExp, string][] = [
   [/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|hwb|oklch|oklab)\(/, "a colour"],
   [/^font-family:(?!\s*var\()/, "a font face"],
   [/^font-size:(?!\s*(?:var\(|inherit|100%))/, "a font size"],
+  [/^font-weight:(?!\s*var\()/, "a font weight"],
   [/^border(?:-[a-z]+)*-radius:(?!(?:\s*(?:var\([^)]*\)|0|50%))+\s*$)/, "a radius"],
   [/^(?:transition|animation)(?:-duration)?:[^;]*(?<![\w-])\d*\.?\d+m?s\b/, "a duration"],
   [/^line-height:(?!\s*(?:var\(|inherit|normal|initial|unset))/, "a line height"],
@@ -24,18 +26,29 @@ function sheets(dir: string): string[] {
     .map((e) => join(e.parentPath, e.name));
 }
 
+const uncommented = (file: string) => readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+// The custom properties a sheet defines, and each `var()` it reads: the name, and the comma of a fallback where one follows.
+const defined = (text: string) => new Set([...text.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+const reads = /var\(\s*(--[\w-]+)\s*(,)?/g;
+
 export function violations(src: string): string[] {
   const found: string[] = [];
+  const tokens = defined(uncommented(join(src, "tokens.css")));
   for (const file of sheets(src)) {
     const name = relative(src, file).replaceAll("\\", "/");
     if (name === "tokens.css") continue;
-    const text = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const text = uncommented(file);
+    const own = defined(text);
     for (const raw of text.split(/[;{}]/)) {
       const declaration = raw.trim().replace(/\s+/g, " ");
       const stripped = declaration.replace(/var\([^)]*\)/g, "var()");
       const broken = rules.filter(([pattern]) => pattern.test(pattern.source.startsWith("#") ? declaration : stripped));
       for (const [, what] of broken) found.push(`${name} holds ${what} (${declaration}): only tokens.css holds a value`);
       if (broken.length === 0 && holdsLength(stripped)) found.push(`${name} holds a length (${declaration}): only tokens.css holds a value`);
+      const named = [...declaration.matchAll(reads)];
+      if (named.some((m) => m[2])) found.push(`${name} gives a var() a fallback (${declaration}): a role is named alone`);
+      for (const role of new Set(named.map((m) => m[1]).filter((p) => !tokens.has(p) && !own.has(p))))
+        found.push(`${name} names ${role}, which neither tokens.css nor this sheet defines (${declaration})`);
     }
   }
   return found;

@@ -1,6 +1,6 @@
 /* The list a menu button opens, in the top layer: it is placed by the molecule beside its button, never past the window's edge. */
 .menu-list { position: fixed; inset: auto; margin: 0; padding: var(--space-1) 0; min-width: var(--size-menu); max-width: min(var(--size-menu-max), calc(100vw - 2 * var(--space-2)));
-  max-height: min(var(--size-menu-height), calc(100vh - 2 * var(--space-2))); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--raised);
+  max-height: min(var(--size-menu-height), calc(100vh - 2 * var(--space-2))); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--overlay);
   color: var(--ink); box-shadow: var(--shadow-popover); }
 .menu-list:not(:popover-open) { display: none; }
 .menu-list:focus-visible { outline-offset: calc(-1 * var(--size-edge)); }
