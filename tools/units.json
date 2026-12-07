@@ -164,6 +164,7 @@
     },
     {
       "id": "host",
+      "references": "any",
       "paths": [
         "src/Daoris.Host/"
       ],
@@ -178,6 +179,7 @@
     },
     {
       "id": "desktop",
+      "references": "any",
       "paths": [
         "src/Daoris.Desktop/"
       ],
@@ -207,6 +209,7 @@
     },
     {
       "id": "page",
+      "references": "any",
       "paths": [
         "src/Daoris.Page/"
       ],
@@ -234,6 +237,7 @@
     },
     {
       "id": "tools",
+      "references": "any",
       "paths": [
         "tools/land.ts",
         "tools/receipt.ts",

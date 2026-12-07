@@ -41,13 +41,18 @@ const referencesOf = (file: string) =>
   [...readFileSync(file, "utf8").matchAll(/<ProjectReference\s+Include="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, ""));
 
 // Each reference a project of a unit holds that the unit may not: one line each, naming both projects. The table is the units' own
-// `references` in tools/units.json: a unit without the field is not judged (the host composes every unit).
+// `references` in tools/units.json: "any" for a unit that composes the others (the host), and a unit without the field fails, so a
+// field left out never skips a unit.
 export function violations(root: string, config: { units: Scope[]; testStub?: string }): string[] {
   const { units, testStub } = config;
   const named = new Map(units.map((u) => [projectOf(u.paths[0]), u.id]));
   const found: string[] = [];
   for (const unit of units) {
-    if (!unit.references) continue;
+    if (unit.references === "any") continue;
+    if (!unit.references) {
+      found.push(`the ${unit.id} unit declares no references in tools/units.json: list the units it may reference, or "any" for one that composes the others`);
+      continue;
+    }
     const mine = projectOf(unit.paths[0]);
     const may = new Set(unit.references.flatMap((id) => [...named].filter(([, n]) => n === id).map(([p]) => p)));
     for (const [dir, isTest] of [...unit.paths.map((p) => [p, false] as const), ...unit.tests.map((p) => [p, true] as const)]) {
