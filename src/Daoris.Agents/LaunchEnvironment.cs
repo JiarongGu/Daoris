@@ -7,8 +7,7 @@ namespace Daoris.Agents;
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
     string? Cli = null, string? Program = null, (string Name, string Email)? CommitAs = null, string? Model = null, string? Scratch = null)
 {
-    public static readonly string DefaultScratch = Path.Combine(Path.GetTempPath(), "daoris-launch");
-    public string Own => Scratch ?? DefaultScratch;
+    public string Own => Scratch ?? throw new InvalidOperationException("this launch was given no folder of Daoris's own for its files");
 }
 
 /// <summary>The one place a launch is worked out: what a started agent inherits, what it is given, where it is created. A session
@@ -17,9 +16,11 @@ internal static class LaunchEnvironment
 {
     public const string HostTokenPrefix = "DAORIS_";
 
-    // Whatever a session of these agents or their makers sets for its children (its flag, entry point, port, thread, a proxy it was pointed at) is no list's to name: the prefix is left behind, and the adapter sets its own below.
-    // An owner's own key under any of these names would otherwise reach every agent's shell (and a maker's switch, such as one loading a repository's own system prompt, its agent).
-    static readonly string[] MakersPrefixes = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK", "GEMINI", "GOOGLE"];
+    // Whatever a session of these agents or their makers sets for its children (its flag, entry point, port, thread, a proxy it was pointed at) is no list's to name: each driver
+    // declares its maker's prefixes (and single names where a maker's plain settings share a prefix with its keys), every launch leaves the union behind, and the adapter sets its
+    // own below. An owner's own key under any of them would otherwise reach every agent's shell. DeepSeek's prefix stays though no driver serves it yet (its kind returns as one).
+    static readonly string[] MakersPrefixes = ["DEEPSEEK", .. AgentAdapter.Shipped.SelectMany(a => a.MakersVariables.Prefixes)];
+    static readonly string[] MakersNames = [.. AgentAdapter.Shipped.SelectMany(a => a.MakersVariables.Names)];
 
     static readonly string[] Dropped =
     [
@@ -37,7 +38,7 @@ internal static class LaunchEnvironment
         foreach (var (name, value) in input.Inherited)
         {
             if (name.StartsWith(HostTokenPrefix, StringComparison.OrdinalIgnoreCase) || MakersPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))
-                || Dropped.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+                || Dropped.Contains(name, StringComparer.OrdinalIgnoreCase) || MakersNames.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
             environment[name] = value;
         }
         if (adapter.HomeVariable is { } home) environment[home] = input.Home;

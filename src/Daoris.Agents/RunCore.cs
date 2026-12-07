@@ -26,9 +26,29 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// <summary>The process this run's place is for, so its peak is what the place has taken.</summary>
     public void Watch(HeldProcess process) => place?.Watch(process);
 
-    public void Said(string text) => Emit(new Said(Now, text));
+    // What the agent says passes the seal before a fact holds it: a confidential value Daoris holds is masked, found whole across the chunks it comes in.
+    readonly Seal seal = new(() => accounts.Secrets.Values());
 
-    public void MessageEnded() => Emit(new MessageEnded(Now), record: false);
+    public void Said(string text)
+    {
+        string open;
+        lock (gate) open = seal.Take(text);
+        if (open.Length > 0) Emit(new Said(Now, open));
+    }
+
+    // The words the seal still holds back end the message they belong to.
+    void Flush()
+    {
+        string rest;
+        lock (gate) rest = seal.Flush();
+        if (rest.Length > 0) Emit(new Said(Now, rest));
+    }
+
+    public void MessageEnded()
+    {
+        Flush();
+        Emit(new MessageEnded(Now), record: false);
+    }
 
     /// <summary>Hands on what the agent reported during a turn; recorded into the account only where it says something of it (a live window).</summary>
     public void Report(RunFact fact, bool record = false) => Emit(fact, record);
@@ -54,6 +74,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// path, and handed on as Used if the run is still open then.</summary>
     public void TurnEnded()
     {
+        Flush();
         lock (gate)
         {
             running = false;
@@ -89,9 +110,11 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
 
     public void End(EndKind kind, string? raw)
     {
+        Flush();
         lock (gate)
         {
             if (ended) return;
+            raw = raw is null ? null : seal.Clean(raw);   // an agent's last words pass the seal as its message does
             ended = true;
             running = false;
             var done = settled;

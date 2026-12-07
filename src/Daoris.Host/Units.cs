@@ -68,7 +68,7 @@ sealed class Units : IDisposable
         // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door.
         machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")));
         // A sign-in never installs: the adapter is installed first, from the provider list (the toolchain's own update).
-        Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Log = log, Scheduler = machine });
+        Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Log = log, Scheduler = machine, Scratch = home.Sub("agents/launch") });   // a launch's own files: no home's, no copy's
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
         Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder, Scheduler = machine });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted

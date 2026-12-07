@@ -136,6 +136,7 @@ public class RootRowsTests
 
         var gemini = seen["provider/gemini-cli"];
         Assert.Equal(("sign-in", "key", true, "model"), (gemini.Form!.Send.Verb, gemini.Form.Field, gemini.Form.Confidential, gemini.Form.Pick));   // the key is drawn masked and never shown back
+        Assert.Equal(["update"], gemini.Acts.Select(a => a.Verb));   // one Sign in: the form's send, never an act of the row beside it
         Assert.Equal(["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen"], gemini.Children.Select(id => id[(id.LastIndexOf('/') + 1)..]));
         var model = JsonSerializer.SerializeToElement(new { model = gemini.Children[0] });
         var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/gemini-cli", "sign-in", model, null, units.Actors.Root), Patience.Token);

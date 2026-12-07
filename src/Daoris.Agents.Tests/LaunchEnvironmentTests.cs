@@ -52,7 +52,8 @@ public class LaunchEnvironmentTests : IDisposable
         var spec = LaunchEnvironment.Prepare(AgentAdapter.For(new AgentId(agent))!, new LaunchInput(dir.Sub("home"), dir.Path, inherited));
         string[] makers = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK", "GEMINI", "GOOGLE"];
         var named = spec.Environment.Keys.Where(k => makers.Any(m => k.StartsWith(m, StringComparison.OrdinalIgnoreCase))).Order();
-        Assert.Equal(agent == "claude-code" ? ["CLAUDE_CONFIG_DIR"] : ["CODEX_HOME"], named);   // only the account's home, which the adapter itself sets
+        // only the account's home, which the adapter itself sets, and a maker's setting that is no secret (Gemini declares Google's keys, not every Google variable)
+        Assert.Equal(agent == "claude-code" ? ["CLAUDE_CONFIG_DIR", "GOOGLE_CLOUD_PROJECT"] : ["CODEX_HOME", "GOOGLE_CLOUD_PROJECT"], named);
         Assert.Equal("C:\\tools", spec.Environment["PATH"]);
     }
 

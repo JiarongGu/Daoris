@@ -75,6 +75,9 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var kind = adapter.Id.Value;
         var package = adapter.Package!;
         var began = clock.GetUtcNow();
+        // A driver built for one version runs that one alone: another named is refused before anything installs.
+        if (adapter.Pin is { } pin && version is not null && version != pin)
+            throw new InvalidOperationException($"{kind} runs only {package} {pin}, the version its driver is built for; {version} is not installed");
         try { version ??= adapter.Pin ?? await installer.LatestAsync(package, ct); }
         catch (InvalidOperationException e) { throw new InvalidOperationException($"{kind}: the latest version of {package} could not be found: {e.Message}"); }
         Check(version);
@@ -131,7 +134,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var program = toolchain.Full(entry.Path);
         var cli = entry.Cli is null ? null : toolchain.Full(entry.Cli);
         var home = Path.Combine(toolchain.Folder, ".check", adapter.Id.Value);
-        var spec = LaunchEnvironment.Prepare(adapter, new LaunchInput(home, folder, LaunchEnvironment.Own(), cli, program));
+        var spec = LaunchEnvironment.Prepare(adapter, new LaunchInput(home, folder, LaunchEnvironment.Own(), cli, program, Scratch: home + "-launch"));   // a launch's own files beside its check home
         HeldProcess process;
         try { process = held.Start(spec, $"toolchain:{adapter.Id.Value}"); }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { return $"it could not be started: {e.Message}"; }

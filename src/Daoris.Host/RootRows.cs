@@ -132,14 +132,15 @@ sealed class RootRows : IRowSource
         var installed = units.Fleet.Installed(a.Id);
         var working = job is { Failed: null };
         Act Offer(string verb, string? tip = null) => new(verb, new Words($"host.act.provider.{verb}"), false, Tip: tip is null ? null : new Words(tip));
-        List<Act> acts = working ? [Offer("cancel-install")] : !installed ? [Offer("install")]
-            : [Offer("sign-in"), .. a.OwnSignIn ? [Offer("use-machine", "host.tip.provider.use-machine")] : Array.Empty<Act>(), Offer("update")];
-        // Installed, a kind whose key the owner pastes signs in through a form: the key, confidential (masked, never shown back, emptied however the send ends), and the model it is checked against.
+        // Installed, a kind whose key the owner pastes signs in through a form: the key, confidential (masked, never shown back, emptied however the send ends), and the model it is
+        // checked against. Its send is its one Sign in: the row's acts beside the form are drawn as buttons too, so they hold no second.
         var keyed = a.TakesKey && installed && !working;
+        List<Act> acts = working ? [Offer("cancel-install")] : !installed ? [Offer("install")]
+            : [.. keyed ? Array.Empty<Act>() : [Offer("sign-in")], .. a.OwnSignIn ? [Offer("use-machine", "host.tip.provider.use-machine")] : Array.Empty<Act>(), Offer("update")];
         return new Row($"provider/{a.Id.Value}", "provider", 0, new Text(Providers.Name(a.Id), null), new Text(Providers.About(a.Id), null),
             working ? RowState.Working : job?.Failed is not null ? RowState.Failed : RowState.Idle, new Text(Providers.State(units.Jobs.VersionOf(a.Id), job), null), working ? job!.Began : null, null, acts, Seen("read"),
             keyed ? [.. a.Models.Select(m => $"provider/{a.Id.Value}/model/{m}")] : [],
-            Form: keyed ? new FormSpec(acts[0], "key", new Words("host.form.key"), 1, "model", new Words("host.form.pick.model"), Confidential: true, Required: true) : null);
+            Form: keyed ? new FormSpec(Offer("sign-in"), "key", new Words("host.form.key"), 1, "model", new Words("host.form.pick.model"), Confidential: true, Required: true) : null);
     }
 
     Evidence Seen(string how) => new(how, start, null);

@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Daoris.Agents;
 
 /// <summary>Where an ACP agent's answers and asks differ from the shape Claude's and Codex's adapters share (<see cref="AcpShapes"/>), which the standard dialect reads. A driver
-/// whose agent writes otherwise (Gemini CLI: `Providers/Gemini/`) overrides what differs, and the door asks its adapter's dialect at each point.</summary>
+/// whose agent writes otherwise (each in its own `Providers/<Name>/` folder) overrides what differs, and the door asks its adapter's dialect at each point.</summary>
 internal class AcpDialect
 {
     public static readonly AcpDialect Standard = new();

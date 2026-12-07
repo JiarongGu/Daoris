@@ -54,6 +54,9 @@ sealed class GeminiDialect : AcpDialect
             {
                 "read" or "search" => ("Read", Place(places)),
                 "edit" or "delete" or "move" => ("Edit", Place(places)),
+                // A shell call's title is its command, as Gemini wrote it (`ShellToolInvocation.getDisplayTitle` returns `params.command`; `acpSession.ts` titles the ask with it), run
+                // by PowerShell on Windows and bash elsewhere (`shell-utils.ts`): the gate reads it as that shell's command, so a `run:` rule matches it.
+                "execute" => (OperatingSystem.IsWindows() ? "PowerShell" : "Bash", new JsonObject { ["command"] = title }),
                 _ => (kind, new JsonObject { ["title"] = title, ["locations"] = new JsonArray([.. places.Select(p => (JsonNode)p)]) }),
             };
         var ask = new PermissionAsk(tool, detail.ToJsonString(), title);
@@ -70,7 +73,8 @@ sealed class GeminiDialect : AcpDialect
 
 /// <summary>Whether Google takes a key for a model, by one request of Daoris's own before any agent starts: `generateContent` of one output token, the key in `x-goog-api-key`
 /// (never in the address, and a redirect is never followed). A free key's refusal of a model past its tier arrives as a 429 like any rate limit, so the body says which: `limit: 0` is
-/// the tier; another 429 a rate limit now; 400, 401 and 403 the key; 404 the model. An accepted check spends that one token; anything else, or no answer in time, is no reading.</summary>
+/// the tier; another 429 a rate limit now; 401 and 403 the key; 404 the model. A 400 is read by its body: the key (`API_KEY_INVALID`, "API key not valid"), a region Google does not
+/// serve ("location is not supported"), else a bad request, which says nothing of the key. An accepted check spends that one token; anything else, or no answer in time, is no reading.</summary>
 static class GeminiKeyCheck
 {
     static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
@@ -85,11 +89,14 @@ static class GeminiKeyCheck
         try
         {
             using var response = await Client.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            bool Says(string words) => body.Contains(words, StringComparison.OrdinalIgnoreCase);
             return response.StatusCode switch
             {
-                HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => SignInWhy.KeyRefused,
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => SignInWhy.KeyRefused,
+                HttpStatusCode.BadRequest => Says("API_KEY_INVALID") || Says("API key not valid") ? SignInWhy.KeyRefused : Says("location is not supported") ? SignInWhy.RegionRefused : null,
                 HttpStatusCode.NotFound => SignInWhy.ModelUnknown,
-                HttpStatusCode.TooManyRequests => (await response.Content.ReadAsStringAsync(ct)).Contains("limit: 0", StringComparison.OrdinalIgnoreCase) ? SignInWhy.ModelOutOfTier : SignInWhy.KeyLimited,
+                HttpStatusCode.TooManyRequests => Says("limit: 0") ? SignInWhy.ModelOutOfTier : SignInWhy.KeyLimited,
                 _ => null,
             };
         }

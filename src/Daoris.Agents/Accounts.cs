@@ -93,32 +93,35 @@ public sealed class Accounts
         return new AccountId(id);
     }
 
-    const string KeyFile = "key.json";
+    const string CheckedFileName = "checked-models";
 
-    /// <summary>Keeps the key the owner gave an account of a kind signed in by a key, and the model it is checked against, in the account's own folder alone (D390: the holder keeps
-    /// what it was given; Remove deletes it with the folder). No record, row, log or fact holds it; it reaches the agent only as the kind's driver hands it.</summary>
+    /// <summary>Daoris's own store of the keys accounts were given, beside the accounts' records and under no account's home: no folder an agent is handed holds a key.</summary>
+    internal SecretStore Secrets => secrets ??= new SecretStore(Path.Combine(store.Folder, "sealed"));
+    SecretStore? secrets;
+
+    /// <summary>Keeps the key the owner gave an account of a kind signed in by a key (a second gift replaces the first), sealed in <see cref="Secrets"/>, and the model it is
+    /// checked against among the accounts' records. No home, record, row, log or fact holds the key; it reaches the agent only as the kind's driver hands it (Gemini's: in
+    /// ACP `authenticate`), and <see cref="Remove"/> deletes it.</summary>
     public void GiveKey(AccountId account, string key, string model)
     {
         var fact = Fact(account);
         if (AdapterOf(fact).ApiBase is null) throw new ArgumentException($"{AdapterOf(fact).Id.Value} is not signed in by a key it holds itself");
-        Directory.CreateDirectory(fact.Folder);
-        var temp = Path.Combine(fact.Folder, KeyFile + ".tmp");
-        File.WriteAllText(temp, new System.Text.Json.Nodes.JsonObject { ["key"] = key.Trim(), ["model"] = model }.ToJsonString());
-        File.Move(temp, Path.Combine(fact.Folder, KeyFile), overwrite: true);
+        Secrets.Put(account.Value, key.Trim());
+        Checked(models => models[account.Value] = model);
     }
 
     /// <summary>The key the owner gave an account of a kind signed in by a key; null where none was given.</summary>
-    internal string? Key(AccountId account) => Kept(account) is { } kept ? Json.Str(kept["key"]) is { Length: > 0 } key ? key : null : null;
+    internal string? Key(AccountId account) => List().Any(a => a.Id == account) ? Secrets.Get(account.Value) : null;
 
     /// <summary>The model the account's key is checked against; null where none was given.</summary>
-    internal string? CheckedModel(AccountId account) => Kept(account) is { } kept ? Json.Str(kept["model"]) : null;
+    internal string? CheckedModel(AccountId account) => store.Read<Dictionary<string, string>>(CheckedFileName)?.GetValueOrDefault(account.Value);
 
-    System.Text.Json.Nodes.JsonNode? Kept(AccountId account)
+    void Checked(Action<Dictionary<string, string>> change)
     {
-        if (List().All(a => a.Id != account)) return null;
-        var fact = Fact(account);
-        var file = Path.Combine(fact.Folder, KeyFile);
-        return AdapterOf(fact).ApiBase is null || !File.Exists(file) ? null : Json.Parse(File.ReadAllText(file));
+        using var _ = store.Lock(CheckedFileName, LockWait);
+        var models = store.Read<Dictionary<string, string>>(CheckedFileName) ?? [];
+        change(models);
+        store.Write(CheckedFileName, models);
     }
 
     /// <summary>Removes an account: its record, and the folder that holds Daoris's copy of its sign-in. An account that uses the agent's own sign-in on this machine (its folder is the agent's) loses
@@ -134,6 +137,8 @@ public sealed class Accounts
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"the sign-in folder of {AdapterOf(list[at]).Id.Value} #{list[at].Number} could not be deleted, so the account stays, though part of its sign-in may be gone: {e.Message}"); }
             }
             list.RemoveAt(at);
+            Secrets.Remove(account.Value);   // its key, where it was given one, leaves with it
+            Checked(models => models.Remove(account.Value));
         });
 
     // The agent's own folder (the machine's sign-in), or one that holds it, or a drive's root: never Daoris's to delete.

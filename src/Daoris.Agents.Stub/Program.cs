@@ -270,7 +270,11 @@ static class Acp
             if (JsonNode.Parse(line) is not JsonObject message || message["method"]?.GetValue<string>() is not { } method) continue;
             var id = message["id"];
             var p = message["params"] as JsonObject ?? new JsonObject();
-            Shared.Append(Path.Combine(home, "requests.jsonl"), message.ToJsonString() + "\n");
+            // A key handed over the protocol is recorded only as the fact that it arrived (its hash), never the key: no file a test leaves holds it.
+            var kept = message.DeepClone().AsObject();
+            if (kept["params"]?["_meta"]?["api-key"] is JsonValue given && given.TryGetValue<string>(out var key))
+                kept["params"]!["_meta"]!["api-key"] = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+            Shared.Append(Path.Combine(home, "requests.jsonl"), kept.ToJsonString() + "\n");
             try
             {
                 if (Replayed(method, p) is { } replayed)

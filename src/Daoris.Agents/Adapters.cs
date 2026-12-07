@@ -43,7 +43,10 @@ internal abstract class AgentAdapter
     public virtual IEnumerable<string> SettingsFiles(string home, string cwd) => [];
 
     /// <summary>What a mode an ACP agent reports means for the run's asks, and whether the agent's own settings allow some acts without asking.</summary>
-    public ModeRan Ran(string mode, string home, string cwd) => new(mode, mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
+    /// Where the agent has one mode for several of Daoris's (Gemini's `default` for all three, the door answering Read and Full), the run's mode asked says which it is.
+    public ModeRan Ran(string mode, string home, string cwd, RunMode asked = RunMode.Own) => new(mode,
+        asked == RunMode.Read && mode == ReadModeId ? Asking.ReadOnly : asked == RunMode.Full && mode == FullModeId ? Asking.Full : asked == RunMode.Ask && mode == AskModeId ? Asking.Asks
+        : mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
         : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
     /// <summary>The door a run of this agent is driven through: the ACP door, unless the agent is driven natively.</summary>
     internal virtual IDoor Door(DoorStart start) => new AcpDoor(start);
@@ -64,6 +67,11 @@ internal abstract class AgentAdapter
     /// <summary>Why the API refuses the key for the model, by a check of Daoris's own before any agent starts; null where it accepts or gave no reading. A kind with no
     /// <see cref="ApiBase"/> is never asked.</summary>
     internal virtual Task<SignInWhy?> CheckKeyAsync(string model, string key, CancellationToken ct) => Task.FromResult<SignInWhy?>(null);
+    /// <summary>Why this machine's own settings refuse a start Daoris takes over (they would undo what the launch states), in words that say where; null where none does.</summary>
+    public virtual string? MachineRefusal() => null;
+    /// <summary>The variables of this agent's maker that a launch of any agent leaves behind: every name under a prefix (what a session of the maker's sets for its children,
+    /// a key included), and single names of a maker whose plain settings share a prefix with its secrets.</summary>
+    public virtual (IReadOnlyList<string> Prefixes, IReadOnlyList<string> Names) MakersVariables => ([], []);
     /// <summary>How the agent's ACP answers and asks differ from the shape Claude's and Codex's adapters share.</summary>
     internal virtual AcpDialect Dialect => AcpDialect.Standard;
     /// <summary>Who the agent's own sign-in says the account in `home` is signed in as, from the profile it keeps there beside its credential (never the credential
@@ -148,6 +156,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     public override string? ReadModeId => "plan";
     public override string? FullModeId => "bypassPermissions";
     public override string? AskModeId => "default";   // with none set it starts in `auto`, which asks nothing (recorded 2026-12-02)
+    public override (IReadOnlyList<string> Prefixes, IReadOnlyList<string> Names) MakersVariables => (["CLAUDE", "ANTHROPIC"], []);
     // Where the adapter reads settings (claude-agent-acp's `settings.js`): the account's own, the working directory's project and local ones, and the managed policy.
     public override IEnumerable<string> SettingsFiles(string home, string cwd) =>
     [
@@ -237,6 +246,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     public override string? ReadModeId => "read-only";
     public override string? FullModeId => "agent-full-access";
     public override string? AskModeId => "read-only";   // read-only with approvals on request: every change or network act reaches the gate
+    public override (IReadOnlyList<string> Prefixes, IReadOnlyList<string> Names) MakersVariables => (["CODEX", "OPENAI"], []);
     protected override IReadOnlyList<string> Openings => ["not logged in"];
 
     public override UsageProbe Usage => new(AppServer,

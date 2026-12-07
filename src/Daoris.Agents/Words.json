@@ -142,6 +142,8 @@
   "agents.account.stopped.model-out-of-tier": { "en": "{account}: this key's tier cannot use {model} (a free key cannot reach it). Use a key of a paid project, or pick another model.", "zh": "{account}：这个密钥所在的层级用不了 {model}（免费密钥用不了它）。请换用付费项目的密钥，或换一个模型。" },
   "agents.account.stopped.key-limited": { "en": "{account}: the key is at Google's rate limit right now, and Google says no reset time. Try again later.", "zh": "{account}：这个密钥此刻达到了 Google 的速率限制，Google 没有给出恢复时间。请稍后再试。" },
   "agents.account.stopped.model-unknown": { "en": "{account}: Google does not know the model {model} for this key.", "zh": "{account}：对这个密钥，Google 不认识模型 {model}。" },
+  "agents.account.stopped.no-key": { "en": "{account}: no API key was pasted for it. Remove it, and add it again from the provider list with its key.", "zh": "{account}：还没有为它粘贴密钥。请移除它，再从提供方列表带上密钥重新添加。" },
+  "agents.account.stopped.region": { "en": "{account}: Google does not serve its API from where this machine is.", "zh": "{account}：Google 不在这台机器所在的地区提供这个接口。" },
   "agents.account.stopped.busy": { "en": "{account}: another {agent} account is signing in, and {agent} signs in one account at a time on this computer. Finish or stop that sign-in, then press Sign in again.", "zh": "{account}：另一个 {agent} 账号正在登录，而 {agent} 在这台电脑上一次只能登录一个账号。请完成或停止那次登录，然后按“重新登录”。" },
   "agents.account.stopped.login": { "en": "{account}: {agent}’s own login failed before it finished; Daoris’s log says why. Try Sign in again.", "zh": "{account}：{agent} 自己的登录在完成前失败了，原因见 Daoris 的日志。请再试“重新登录”。" },
   "agents.account.stopped.ended": { "en": "{account}: {agent} ended while you were signing in; Daoris’s log says why. Try Sign in again.", "zh": "{account}：你登录时 {agent} 退出了，原因见 Daoris 的日志。请再试“重新登录”。" },

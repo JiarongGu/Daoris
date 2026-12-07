@@ -34,7 +34,7 @@ internal static class AccountWords
     public const string StoppedNoMethod = "agents.account.stopped.no-method", StoppedDeviceOff = "agents.account.stopped.device-off", StoppedLogin = "agents.account.stopped.login",
         StoppedEnded = "agents.account.stopped.ended", StoppedTimeout = "agents.account.stopped.timeout", StoppedBusy = "agents.account.stopped.busy",
         StoppedKeyRefused = "agents.account.stopped.key-refused", StoppedModelOutOfTier = "agents.account.stopped.model-out-of-tier", StoppedKeyLimited = "agents.account.stopped.key-limited",
-        StoppedModelUnknown = "agents.account.stopped.model-unknown";
+        StoppedModelUnknown = "agents.account.stopped.model-unknown", StoppedNoKey = "agents.account.stopped.no-key", StoppedRegion = "agents.account.stopped.region";
     public const string Title = "agents.account.title", NameRow = "agents.account.name", ActRename = "agents.account.act.rename",
         RefusedLabel = "agents.account.refused.label", RefusedLabelEmpty = "agents.account.refused.label-empty";
     public const string ProviderClaude = "agents.provider.claude-code", ProviderClaudeAbout = "agents.provider.claude-code.about", ProviderCodex = "agents.provider.codex-acp",
@@ -342,6 +342,7 @@ public sealed class AccountRows : IRowSource
                 SignInWhy.NoMethod => AccountWords.StoppedNoMethod, SignInWhy.DeviceCodeOff => AccountWords.StoppedDeviceOff, SignInWhy.LoginFailed => AccountWords.StoppedLogin,
                 SignInWhy.Ended => AccountWords.StoppedEnded, SignInWhy.Busy => AccountWords.StoppedBusy, SignInWhy.KeyRefused => AccountWords.StoppedKeyRefused,
                 SignInWhy.ModelOutOfTier => AccountWords.StoppedModelOutOfTier, SignInWhy.KeyLimited => AccountWords.StoppedKeyLimited, SignInWhy.ModelUnknown => AccountWords.StoppedModelUnknown,
+                SignInWhy.NoKey => AccountWords.StoppedNoKey, SignInWhy.RegionRefused => AccountWords.StoppedRegion,
                 _ => AccountWords.StoppedTimeout,
             }, who, ("agent", e.Agent.Value), ("model", e.Model ?? ""), ("minutes", Math.Max(1, (int)Math.Round((e.Limit ?? TimeSpan.Zero).TotalMinutes)).ToString())));
         }

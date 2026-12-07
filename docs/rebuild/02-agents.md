@@ -132,8 +132,39 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   read (`get_usage`); it has no run path. Each agent is a configuration of the door plus its adapter.
 - **Three kinds of agent shipped**: Claude through `claude-code-acp`; Codex through its own CLI (`codex app-server`, its sign-in included; until the native
   install, the `codex-acp` package is still what is installed and updated, its ACP handshake checking an install, and where the CLI comes from); and
-  Gemini CLI, the first provider built as one driver (design 44), signed in by a key the owner pastes (its paragraph below). The OpenAI-compatible
+  Gemini CLI, the first provider built as one driver (design 44), signed in by a key the owner pastes. The OpenAI-compatible
   kind (DeepSeek) is not shipped: it returns as a driver born from a recording.
+- **Gemini CLI** (`gemini-cli`): everything of it is in `src/Daoris.Agents/Providers/Gemini/` (adapter, ACP dialect, key check, takeover);
+  nothing outside names it but the registration line in `AgentAdapter` and the catalogues. The npm package `@google/gemini-cli` pinned at
+  0.72.1 (`AgentAdapter.Pin`: an update takes it, another version named is refused before anything installs), run under Node as
+  `gemini --acp`. **Its key**: pasted on the provider's row (a confidential field; the row's one Sign in is the form's send) with the model
+  to check it with; `Accounts.GiveKey` seals it in Daoris's own store (`Kernel/SecretStore`: one file a key beside the accounts' records,
+  under no home, its bytes sealed to the user by Windows's DPAPI; elsewhere it keeps nothing and says so until the system layer's keychain),
+  the model among the records; a second gift replaces the first, *Remove* deletes it. Only the door reads it (`DoorStart.Key`), into ACP
+  `authenticate` `_meta["api-key"]`; never an environment, a file, an argument, a log, a row or a fact. The sign-in checks key and model
+  by Daoris's own `generateContent` of one token and says which refused (`SignInWhy`): the key (401, 403, a 400 whose body names the key),
+  the region (a 400 "location is not supported"), the key's tier for the model (a 429 with `limit: 0`), a rate limit now (another 429),
+  the model (404); a 400 for anything else is no reading. Only a refused key signs the account out; an account with no key says so
+  (`NoKey`) and starts no agent. **The seal's first form** (design 46): `RunCore` masks every value the store holds in what an agent says,
+  across chunks (a tail as long as the longest value is held back until the message ends), and in its last words, before a fact holds them.
+  **Takeover**: home `GEMINI_CLI_HOME` (the account's folder); folder untrusted (`GEMINI_CLI_TRUST_WORKSPACE=false`); `--approval-mode
+  default`; an ask-all admin policy (refusing `save_memory`) by `--admin-policy` from the fleet's run area (`AgentFleetOptions.Scratch`,
+  the Host's `agents/launch`; a launch without one is refused), never the home or the copy; `--allowed-mcp-server-names daoris`;
+  `GEMINI_CLI_NO_RELAUNCH=true`. Gemini skips a system settings file its user owns (0.72.1 `settings.ts` loadSystemFile, `security.ts`),
+  so what closes its own loading (updater, extensions, skills, hooks, sub-agents, `.env` by `advanced.ignoreLocalEnv`, usage statistics)
+  is the home's user settings, rewritten at each launch; the launch also removes the home's `GEMINI.md` (global memory loads whatever
+  the trust) and `.env` files. Its machine policy folder (`C:\ProgramData\gemini-cli\policies` and the like; no variable moves it) makes
+  it drop `--admin-policy` when it holds a `.toml`: such a machine refuses the start in words. Each ask names no tool: the dialect lowers
+  it from its kind, places and title (a read or search `Read`, an edit, delete or move `Edit`, a shell call the shell's command, its title
+  being the command, an MCP call `mcp__server__tool`); Full allows each once, Read reads alone, Ask hands it to the gate, and the mode
+  read back (`default` for all three) is recorded as the run's mode asked it. A launch of any agent drops the union of the variables
+  each driver declares of its maker (`AgentAdapter.MakersVariables`; Gemini's `GEMINI_` prefix and Google's keys, not
+  `GOOGLE_CLOUD_PROJECT`). **Models and usage**: `gemini-4-neon`, `-carbon`, `-hydrogen` passed by name (`-m`); the model acknowledged is
+  `models.currentModelId`, the one that ran the `_meta.quota.model_usage` entry that used the most; snake_case usage (cached said apart,
+  thinking as output); a retry's `_meta.reset` drops the words before it; its 429 is "Rate limit exceeded. Try again later.", a limit with
+  no reset. **Declared absent**: Daoris's served tools (no `acp` MCP server; a loopback HTTP one is later), a resume across accounts, the
+  remaining quota, a reset time, a thinking level, a run without Node. Unproven until the owner's first run: the policy and settings keys
+  (read from source, never run).
 - **Sign-in is read through the kind's door** (`IDoor.SignInAsync`, the program and home a run of the account has). Through ACP, `initialize` says whether the agent offers `auth/status` (`agentCapabilities.auth.status`);
   `{state: "authenticated" | "unauthenticated"}` is the answer (an adapter that says `"unknown"` for its first
   moments after `initialize` is asked again every 100 ms, for the status wait (10 s), and past it the agent could not be asked, null,

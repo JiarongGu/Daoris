@@ -10,7 +10,8 @@ public sealed record AgentFleetOptions
     /// <summary>The variables a launch may inherit; null is this process's own.</summary>
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
     /// <summary>A folder Daoris owns, neither an account's home nor a copy, where a launch's own files are written (a policy or settings a driver hands its agent by flag or variable).</summary>
-    public string Scratch { get; init; } = LaunchInput.DefaultScratch;
+    /// A driver that writes one refuses a launch without it (the Host gives its home's run area; a test, its scratch).
+    public string? Scratch { get; init; }
     /// <summary>What admits a session (the machine's headroom); `Admit` refuses without one.</summary>
     public Scheduler? Scheduler { get; init; }
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
@@ -105,6 +106,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         var fact = accounts.Fact(account);
 
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
+        if (adapter.MachineRefusal() is { } walled) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotStarted, walled);   // the machine's own settings would undo the takeover
         var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token), place);
         var door = Door(adapter, request, fact, core);
         using var deadline = new CancellationTokenSource(o.OpenTimeout, clock);   // on the units' clock, as every deadline of the fleet
@@ -225,14 +227,18 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
 
     async Task<bool?> SignInOnceAsync(AccountId account, AccountFact fact, AgentAdapter adapter, Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
-        if (adapter.ApiBase is not null && accounts.Key(account) is { } key)
+        if (adapter.MachineRefusal() is { } walled) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotStarted, walled);
+        if (adapter.ApiBase is not null)
         {
+            // A kind signed in by a key has no other sign-in: with none pasted it says so, and no agent starts (Gemini's would offer Google's own login).
+            if (accounts.Key(account) is not { } key) throw new SignInStopped(adapter.Id, SignInWhy.NoKey);
             phase?.Invoke(SignInPhase.Starting);   // the key is checked before any agent starts, so the check is reported as the step this kind has
             phase?.Invoke(SignInPhase.Checking);
             var model = accounts.CheckedModel(account) ?? adapter.Models.FirstOrDefault() ?? "";
-            if (await adapter.CheckKeyAsync(model, key, ct) is { } refused)   // said plainly on the card: the key, the key's tier for the model, its rate limit, or the model
+            if (await adapter.CheckKeyAsync(model, key, ct) is { } refused)   // said plainly on the card: the key, the key's tier for the model, its rate limit, the model or the region
             {
-                accounts.Record(account, new SignedOut(clock.GetUtcNow(), $"the endpoint refused the key ({refused})"));
+                // Only a refused key signs the account out: a rate limit now, a model past the key's tier, unknown or not served there leaves a working key as it was.
+                if (refused == SignInWhy.KeyRefused) accounts.Record(account, new SignedOut(clock.GetUtcNow(), "the API refused the key"));
                 throw new SignInStopped(adapter.Id, refused, model: model);
             }
         }
@@ -257,7 +263,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs, Model = request.Model }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
             ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
-            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory), request.Mode, QuietWait: o.QuietWait, Key: () => accounts.Key(new AccountId(fact.Id))));
+            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory, request.Mode), request.Mode, QuietWait: o.QuietWait, Key: () => accounts.Key(new AccountId(fact.Id))));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };

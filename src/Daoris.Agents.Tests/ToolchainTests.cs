@@ -57,6 +57,19 @@ public class ToolchainTests : IDisposable
 
     string Installed(string kind, string version) => Path.Combine(dir.Sub("home"), "toolchain", kind, version);
 
+    // A driver built for one version runs only that one: an update takes the pin, and another version named is refused before anything installs.
+    [Fact]
+    public async Task A_pinned_kind_refuses_another_version_with_words_and_installs_nothing()
+    {
+        var gemini = new AgentId("gemini-cli");
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Updater().UpdateAsync(gemini, "0.73.0", CancellationToken.None));
+
+        Assert.Contains("0.72.1", refused.Message);
+        Assert.Null(toolchain.Entry(gemini));
+        Assert.False(Directory.Exists(Installed("gemini-cli", "0.73.0")));
+    }
+
     [Fact]
     public async Task An_update_installs_the_latest_into_the_kinds_version_folder_checks_it_by_handshake_and_records_it()
     {

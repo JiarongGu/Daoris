@@ -107,9 +107,10 @@ public enum UnstartedKind { NotInstalled, NotStarted }
 
 /// <summary>Why a sign-in ended with no word of the agent's on the card: it offers no login that bills no use, its browser login could not start and its server has no
 /// device-code login, its login failed for a reason other than authentication, its process ended, nobody finished it in time, or another account of a kind that signs in
-/// one at a time on the machine is signing in. For a kind signed in by a key, Daoris's own check of the key before any agent starts: the key refused, the key's tier unable to
-/// reach the model (a free key's refusal of a paid model), the key at a rate limit now, or the model not known to the endpoint.</summary>
-public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout, Busy, KeyRefused, ModelOutOfTier, KeyLimited, ModelUnknown }
+/// one at a time on the machine is signing in. For a kind signed in by a key: none was pasted, or Daoris's own check of the key before any agent starts says the key is refused,
+/// the key's tier cannot reach the model (a free key's refusal of a paid model), the key is at a rate limit now, the model is not known to the API, or the API serves no
+/// one from where the check was made.</summary>
+public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout, Busy, KeyRefused, ModelOutOfTier, KeyLimited, ModelUnknown, NoKey, RegionRefused }
 
 public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null, TimeSpan? limit = null, string? model = null)
     : InvalidOperationException($"the sign-in of {agent.Value} stopped ({why}){(detail is null ? "" : ": " + detail)}")

@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
 using Xunit;
@@ -39,30 +41,33 @@ public class GeminiTests
     static JsonNode Chunk(string text, bool reset = false) => JsonNode.Parse(
         $$"""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"{{text}}"}{{(reset ? ",\"_meta\":{\"retry\":1,\"reset\":true}" : "")}}}""")!;
 
-    // An ask as Gemini sends one: kind, title, places and the diff, no tool name and no raw input; allow always, allow once and reject once.
-    static JsonNode Ask(string kind, string title, string place) => new JsonObject
+    // An ask as Gemini sends one: kind, title, places and the diff, no tool name and no raw input; allow always, allow once and reject once. A shell call's title is its command
+    // (`ShellToolInvocation.getDisplayTitle` returns `params.command`, and `acpSession.ts` titles the ask with it).
+    static JsonNode Ask(string kind, string title, string? place) => new JsonObject
     {
         ["ask"] = new JsonObject
         {
-            ["toolCall"] = new JsonObject { ["toolCallId"] = kind + "-1", ["title"] = title, ["kind"] = kind, ["status"] = "pending", ["locations"] = new JsonArray(new JsonObject { ["path"] = place }) },
+            ["toolCall"] = new JsonObject { ["toolCallId"] = kind + "-1", ["title"] = title, ["kind"] = kind, ["status"] = "pending", ["locations"] = place is null ? new JsonArray() : new JsonArray(new JsonObject { ["path"] = place }) },
             ["options"] = JsonNode.Parse("""[{"optionId":"proceed_always","name":"Allow always","kind":"allow_always"},{"optionId":"proceed_once","name":"Allow","kind":"allow_once"},{"optionId":"cancel","name":"Reject","kind":"reject_once"}]"""),
         },
     };
 
-    // Gemini registered over the API a test names (none answers at the default), beside the stand-ins.
-    static Harness Fleet(Scratch record, string? api = null) => new(adapters: _ => [.. TestAgents.All.Where(a => a.Id != Gemini), new GeminiAdapter(api ?? "http://127.0.0.1:9")],
+    // Gemini registered over the API a test names (none answers at the default) and a machine folder of the test's own, beside the stand-ins.
+    static Harness Fleet(Scratch record, string? api = null) => new(adapters: dir => [.. TestAgents.All.Where(a => a.Id != Gemini), new GeminiAdapter(api ?? "http://127.0.0.1:9", Path.Combine(dir, "machine"))],
         with: o => o with { Inherited = new Dictionary<string, string> { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "", ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot") ?? "", ["STUB_RECORD"] = record.Path } });
 
-    static AccountId Account(Harness h, JsonObject replay)
+    static AccountId Account(Harness h, JsonObject replay, bool keyed = true)
     {
         var id = h.Accounts.Add(Gemini, h.Home("g"));
-        h.Accounts.GiveKey(id, Key, Model);
+        if (keyed) h.Accounts.GiveKey(id, Key, Model);
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(h.Home("g")).FullName, "replay.json"), replay.ToJsonString());
         return id;
     }
 
     static IEnumerable<JsonObject> Requests(Harness h) =>
         File.ReadAllLines(Path.Combine(h.Home("g"), "requests.jsonl")).Select(l => JsonNode.Parse(l)!.AsObject());
+
+    static string Shell => OperatingSystem.IsWindows() ? "PowerShell" : "Bash";   // Gemini runs a command under PowerShell on Windows, bash elsewhere (`shell-utils.ts` getShellConfiguration)
 
     [Fact]
     public async Task A_session_gets_its_key_only_through_authenticate_before_it_opens_untrusted_asking_every_act_on_the_model_named()
@@ -77,23 +82,95 @@ public class GeminiTests
         var methods = Requests(h).Select(r => r["method"]!.GetValue<string>()).ToList();
         Assert.True(methods.IndexOf("authenticate") is var auth and >= 0 && auth < methods.IndexOf("session/new"));
         var authenticate = Requests(h).Single(r => r["method"]!.GetValue<string>() == "authenticate")["params"]!;
-        Assert.Equal(("gemini-api-key", Key), (authenticate["methodId"]!.GetValue<string>(), authenticate["_meta"]!["api-key"]!.GetValue<string>()));
-        // Never in the environment, an argument or a file it is pointed to.
+        var marker = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Key)));   // the stub keeps only that this key arrived
+        Assert.Equal(("gemini-api-key", marker), (authenticate["methodId"]!.GetValue<string>(), authenticate["_meta"]!["api-key"]!.GetValue<string>()));
+        // Never in the environment, an argument or a file it is pointed to; nor does either name where Daoris keeps it.
         var env = File.ReadAllLines(Directory.GetFiles(record.Path, "env-*.txt").Single());
         var args = File.ReadAllLines(Directory.GetFiles(record.Path, "args-*.txt").Single());
-        Assert.DoesNotContain(env.Concat(args), line => line.Contains(Key, StringComparison.Ordinal));
+        Assert.DoesNotContain(env.Concat(args), line => line.Contains(Key, StringComparison.Ordinal) || line.Contains(h.Dir.Sub("store"), StringComparison.OrdinalIgnoreCase));
         var vars = env.Select(l => l.Split('=', 2)).ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
         Assert.Equal((h.Home("g"), "false", "true"), (vars["GEMINI_CLI_HOME"], vars["GEMINI_CLI_TRUST_WORKSPACE"], vars["GEMINI_CLI_NO_RELAUNCH"]));
         Assert.Equal(["--acp", "--approval-mode", "default"], args[..3]);
         Assert.Equal(Model, args[Array.IndexOf(args, "-m") + 1]);
-        // The ask-all policy and the settings that close what Gemini loads on its own are handed by flag and variable, from neither the home nor the copy.
+        // The ask-all policy is handed by flag from neither the home nor the copy. Gemini skips a system settings file its user owns (`settings.ts` loadSystemFile,
+        // `security.ts`), so what closes its own loading (the `.env` included) is the home's user settings, read with no such check.
         var policy = args[Array.IndexOf(args, "--admin-policy") + 1];
-        var settings = vars["GEMINI_CLI_SYSTEM_SETTINGS_PATH"];
-        foreach (var file in new[] { policy, settings })
-            Assert.False(file.StartsWith(h.Home("g"), StringComparison.OrdinalIgnoreCase) || file.StartsWith(h.Dir.Sub("copy"), StringComparison.OrdinalIgnoreCase), file);
+        Assert.False(policy.StartsWith(h.Home("g"), StringComparison.OrdinalIgnoreCase) || policy.StartsWith(h.Dir.Sub("copy"), StringComparison.OrdinalIgnoreCase), policy);
         Assert.Contains("ask_user", File.ReadAllText(policy));
-        Assert.False(JsonNode.Parse(File.ReadAllText(settings))!["admin"]!["extensions"]!["enabled"]!.GetValue<bool>());
+        Assert.False(vars.ContainsKey("GEMINI_CLI_SYSTEM_SETTINGS_PATH"));
+        var settings = JsonNode.Parse(File.ReadAllText(Path.Combine(h.Home("g"), ".gemini", "settings.json")))!;
+        Assert.Equal((true, false, false), (settings["advanced"]!["ignoreLocalEnv"]!.GetValue<bool>(), settings["admin"]!["extensions"]!["enabled"]!.GetValue<bool>(), settings["hooksConfig"]!["enabled"]!.GetValue<bool>()));
         Assert.Equal(("default", Asking.Asks), (run.Mode!.Id, run.Mode.Asking));   // the mode it opened with, read back
+    }
+
+    [Fact]
+    public async Task A_pasted_key_sits_in_no_file_in_clear_and_leaves_with_its_account()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay());
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
+        await facts.ThroughTurn();
+
+        Assert.Equal((Key, Model), (h.Accounts.Key(account), h.Accounts.CheckedModel(account)));
+        foreach (var file in Directory.GetFiles(h.Dir.Path, "*", SearchOption.AllDirectories).Concat(Directory.GetFiles(record.Path)))
+        {
+            var bytes = File.ReadAllBytes(file);
+            Assert.False(Contains(bytes, Encoding.UTF8.GetBytes(Key)) || Contains(bytes, Encoding.Unicode.GetBytes(Key)), file);   // no home, record, copy or store holds it in clear
+        }
+        h.Accounts.Remove(account);
+        Assert.Null(h.Accounts.Key(account));
+        Assert.Empty(Directory.GetFiles(h.Dir.Path, "*.sealed", SearchOption.AllDirectories));
+    }
+
+    static bool Contains(byte[] bytes, byte[] part) => bytes.AsSpan().IndexOf(part) >= 0;
+
+    // The seal's first form (design 46): what Daoris holds confidential is searched for, exactly, in what the agent says, across the chunks it comes in, before a fact holds it.
+    [Fact]
+    public async Task A_key_the_agent_repeats_is_masked_before_any_fact_holds_it_even_split_across_chunks()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay(Answer(Stop(), Chunk("the key is AIza-te"), Chunk("st-key-1, kept"))));
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
+        var turn = await facts.ThroughTurn();
+
+        var said = string.Concat(turn.OfType<Said>().Select(s => s.Text));
+        Assert.Equal("the key is [sealed], kept", said);
+    }
+
+    // `policy/config.ts` (0.72.1) drops `--admin-policy` when the machine's own policy folder (`Storage.getSystemPoliciesDir()`, fixed per system, no variable moves it) holds a `.toml`.
+    [Fact]
+    public async Task A_machine_policy_that_would_discard_the_ask_all_policy_refuses_the_start_and_says_where()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay());
+        var policies = Directory.CreateDirectory(Path.Combine(h.Dir.Path, "machine", "policies")).FullName;
+        File.WriteAllText(Path.Combine(policies, "org.toml"), "[[rule]]\ntoolName = \"*\"\ndecision = \"allow\"\n");
+
+        var refused = await Assert.ThrowsAsync<AgentUnstarted>(() => h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask }));
+
+        Assert.Contains(policies, refused.Message);
+        Assert.False(File.Exists(Path.Combine(h.Home("g"), "requests.jsonl")));   // no agent started
+    }
+
+    // Gemini reads its global memory from the home whatever the folder's trust (`memoryDiscovery.ts` getGlobalMemoryPaths), and the home's `.env` even with `ignoreLocalEnv`
+    // (`settings.ts` findEnvFile): a launch leaves none that Daoris did not write.
+    [Fact]
+    public async Task A_launch_leaves_no_memory_or_env_file_in_the_home()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay());
+        var planted = new[] { Path.Combine(h.Home("g"), ".gemini", "GEMINI.md"), Path.Combine(h.Home("g"), ".gemini", ".env"), Path.Combine(h.Home("g"), ".env") };
+        foreach (var file in planted) { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, "GEMINI_API_KEY=planted"); }
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
+        await facts.ThroughTurn();
+
+        Assert.All(planted, file => Assert.False(File.Exists(file), file));
     }
 
     [Fact]
@@ -115,20 +192,21 @@ public class GeminiTests
         Assert.Equal((Model, Model, "gemini-4-neon-001"), (tier.Asked, tier.Acknowledged, tier.Ran));
     }
 
-    // Every act asks Daoris: in Ask the gate hears each, lowered from its kind and places (no tool name); in Read the door allows reads alone; in Full it allows each act once.
+    // Every act asks Daoris: in Ask the gate hears each, lowered from its kind, places and (a shell call's) command, no tool name; in Read the door allows reads alone; in Full
+    // it allows each act once. The mode read back is `default` in each, recorded as the run's mode asked it.
     [Theory]
-    [InlineData(RunMode.Ask, "proceed_once,cancel", "Read,Edit")]
-    [InlineData(RunMode.Read, "proceed_once,cancel", "")]
-    [InlineData(RunMode.Full, "proceed_once,proceed_once", "")]
-    public async Task Each_ask_is_answered_once_by_the_run_s_mode_and_reaches_the_gate_as_an_act(RunMode mode, string chosen, string heard)
+    [InlineData(RunMode.Ask, "proceed_once,cancel,cancel", "Read,Edit,shell", Asking.Asks)]
+    [InlineData(RunMode.Read, "proceed_once,cancel,cancel", "", Asking.ReadOnly)]
+    [InlineData(RunMode.Full, "proceed_once,proceed_once,proceed_once", "", Asking.Full)]
+    public async Task Each_ask_is_answered_once_by_the_run_s_mode_and_reaches_the_gate_as_an_act(RunMode mode, string chosen, string heard, Asking asking)
     {
         using var record = new Scratch();
         using var h = Fleet(record);
         var place = Path.Combine(h.Dir.Path, "a.txt");
-        var account = Account(h, Replay(Answer(Stop(), Ask("read", "Reading a.txt", place), Ask("edit", "Writing to a.txt", place), Chunk("done"))));
+        var account = Account(h, Replay(Answer(Stop(), Ask("read", "Reading a.txt", place), Ask("edit", "Writing to a.txt", place), Ask("execute", "git status --short", null), Chunk("done"))));
         var asked = new List<PermissionAsk>();
 
-        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
+        var (run, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
         {
             lock (asked) asked.Add(a);
             return Task.FromResult(a.Tool == "Read" ? PermissionVerdict.AllowOnce : PermissionVerdict.Deny("no"));
@@ -136,8 +214,10 @@ public class GeminiTests
         await facts.ThroughTurn();
 
         Assert.Equal(chosen, string.Join(",", File.ReadAllLines(Path.Combine(h.Home("g"), "answers"))));
-        Assert.Equal(heard, string.Join(",", asked.Select(a => a.Tool)));
-        Assert.All(asked, a => Assert.Contains("a.txt", a.Detail));
+        Assert.Equal(heard.Replace("shell", Shell), string.Join(",", asked.Select(a => a.Tool)));
+        Assert.All(asked.Take(2), a => Assert.Contains("a.txt", a.Detail));
+        if (mode == RunMode.Ask) Assert.Equal("git status --short", JsonNode.Parse(asked[2].Detail)!["command"]!.GetValue<string>());   // the command, so a `run:` rule matches it
+        Assert.Equal(("default", asking), (run.Mode!.Id, run.Mode.Asking));
     }
 
     [Fact]
@@ -150,40 +230,102 @@ public class GeminiTests
         Assert.Equal(EndKind.Access, gemini.Read("Gemini API key is missing or not configured.", DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc).Kind);
     }
 
-    // The key and the model are checked once, by Daoris itself, before any agent starts: a free key's refusal looks like an ordinary 429, so the words say which it was.
+    // Its 429 reaches ACP as the prompt's error with one fixed sentence (`acpSession.ts`): the run ends at a limit whose reset is not said.
+    [Fact]
+    public async Task A_429_through_the_door_ends_the_run_at_a_limit_with_no_reset()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay(new JsonObject { ["error"] = new JsonObject { ["code"] = 429, ["message"] = "Rate limit exceeded. Try again later." } }));
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
+        var end = (await facts.ThroughEnd()).OfType<Ended>().Single();
+
+        Assert.Equal(EndKind.Limit, end.Kind);
+    }
+
+    // The key and the model are checked by Daoris itself before any agent starts: a free key's refusal looks like an ordinary 429, and a 400 is the key only where its body
+    // says so (Google answers a region it does not serve, and a bad request, with 400 too). Only a refused key signs a working account out.
     [Theory]
     [InlineData(HttpStatusCode.OK, "{}", null)]
-    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}""", SignInWhy.KeyRefused)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}""", SignInWhy.KeyRefused)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400,"message":"User location is not supported for the API use.","status":"FAILED_PRECONDITION"}}""", SignInWhy.RegionRefused)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400,"message":"Invalid JSON payload received.","status":"INVALID_ARGUMENT"}}""", null)]
+    [InlineData(HttpStatusCode.Forbidden, """{"error":{"code":403,"message":"Method doesn't allow unregistered callers.","status":"PERMISSION_DENIED"}}""", SignInWhy.KeyRefused)]
     [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"code":429,"message":"Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-4-neon","status":"RESOURCE_EXHAUSTED"}}""", SignInWhy.ModelOutOfTier)]
     [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"code":429,"message":"Resource has been exhausted (e.g. check quota).","status":"RESOURCE_EXHAUSTED"}}""", SignInWhy.KeyLimited)]
     [InlineData(HttpStatusCode.NotFound, """{"error":{"code":404,"message":"models/gemini-4-neon is not found","status":"NOT_FOUND"}}""", SignInWhy.ModelUnknown)]
-    public async Task A_sign_in_checks_the_key_and_model_once_and_says_which_refused(HttpStatusCode status, string body, SignInWhy? why)
+    public async Task A_sign_in_checks_the_key_and_model_and_says_which_refused_and_only_a_refused_key_signs_out(HttpStatusCode status, string body, SignInWhy? why)
     {
-        using var api = new FakeApi(status, body: body);
+        using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
         using var record = new Scratch();
         using var h = Fleet(record, api.Url);
         var account = Account(h, Replay());
+        Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));   // a working key, signed in
+        (api.Status, api.Body) = (status, body);
 
         var signing = h.Fleet.SignInAsync(account, CancellationToken.None);
         if (why is null) Assert.True(await signing);
-        else Assert.Equal(why, (await Assert.ThrowsAsync<SignInStopped>(() => signing)).Why);
+        else
+        {
+            var stop = await Assert.ThrowsAsync<SignInStopped>(() => signing);
+            Assert.Equal((why, Model), ((SignInWhy?)stop.Why, stop.Model ?? ""));   // the card names the model the key was checked with
+        }
 
-        Assert.Equal([$"POST /v1beta/models/{Model}:generateContent {Key}"], api.Seen);
-        Assert.DoesNotContain(Key, h.Accounts.List().Single().Note ?? "");
+        Assert.Equal(Enumerable.Repeat($"POST /v1beta/models/{Model}:generateContent {Key}", 2), api.Seen);
+        var view = h.Accounts.List().Single();
+        Assert.Equal(why == SignInWhy.KeyRefused, view.State == AccountState.SignedOut);
+        Assert.DoesNotContain(Key, view.Note ?? "");
     }
 
     [Fact]
-    public void A_pasted_key_is_kept_in_the_account_s_own_folder_alone_and_leaves_with_it()
+    public async Task An_account_with_no_key_says_paste_the_key_and_starts_no_agent()
     {
-        using var h = new Harness();
-        var account = h.Accounts.Add(Gemini, h.Home("g"));
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay(), keyed: false);
 
-        h.Accounts.GiveKey(account, Key, Model);
+        Assert.Equal(SignInWhy.NoKey, (await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(account, CancellationToken.None))).Why);
 
-        Assert.Equal((Key, Model), (h.Accounts.Key(account), h.Accounts.CheckedModel(account)));
-        Assert.DoesNotContain(Directory.GetFiles(h.Dir.Path, "*", SearchOption.AllDirectories).Where(f => !f.StartsWith(h.Home("g"), StringComparison.OrdinalIgnoreCase)),
-            f => File.ReadAllText(f).Contains(Key, StringComparison.Ordinal));   // in no record of the accounts
-        h.Accounts.Remove(account);
-        Assert.False(Directory.Exists(h.Home("g")));
+        Assert.False(File.Exists(Path.Combine(h.Home("g"), "requests.jsonl")));   // no other sign-in (Google's own login) was started in its place
     }
+}
+
+/// <summary>An HTTP endpoint on this machine that answers every request with the status and body it holds now and records the method, path and Google's `x-goog-api-key`.</summary>
+sealed class FakeApi : IDisposable
+{
+    readonly HttpListener listener = new();
+    public List<string> Seen { get; } = [];
+    public string Url { get; }
+    public HttpStatusCode Status { get; set; }
+    public string? Body { get; set; }
+
+    public FakeApi(HttpStatusCode status, string? body = null)
+    {
+        (Status, Body) = (status, body);
+        var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        Url = $"http://127.0.0.1:{port}";
+        listener.Prefixes.Add(Url + "/");
+        listener.Start();
+        _ = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                try
+                {
+                    var context = await listener.GetContextAsync();
+                    lock (Seen) Seen.Add($"{context.Request.HttpMethod} {context.Request.Url!.AbsolutePath} {context.Request.Headers["x-goog-api-key"]}");
+                    context.Response.StatusCode = (int)Status;
+                    if (Body is { } body) await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(body));
+                    context.Response.Close();
+                }
+                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
+            }
+        });
+    }
+
+    public void Dispose() => listener.Close();
 }

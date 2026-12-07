@@ -15,6 +15,9 @@ public sealed class FileStore
 
     readonly string root;
 
+    /// <summary>The folder the store's files are in.</summary>
+    public string Folder => root;
+
     public FileStore(string root)
     {
         this.root = root;
