@@ -40,6 +40,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, (int Fails, DateTimeOffset Until, UsageFailure Why)> failures = [];
     readonly Dictionary<string, UsageFailure> why = [];   // under the gate: why each account's last read gave nothing
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
+    readonly HashSet<string> signingIn = [];   // under `gate`: the kinds signing in one at a time whose sign-in runs now
 
     public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey, a.Package, a.MachineHome is not null))];
 
@@ -233,14 +234,16 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             }
         }
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
-        var door = new AcpDoor(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
-            () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder)), Owner(adapter, account), fact.Folder, null, null, null,
-            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait));
+        var door = adapter.Door(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
+            () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), adapter.Native), Owner(adapter, account), fact.Folder, null, null, null,
+            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait, MachineSignIn: accounts.IsMachine(fact)));
+        lock (gate) if (adapter.OneSignInAtATime && !signingIn.Add(adapter.Id.Value)) throw new SignInStopped(adapter.Id, SignInWhy.Busy);   // another account of the kind signs in now
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);
         bool? signedIn;
         try { signedIn = await door.SignInAsync(phase, asked, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout, limit: o.SignInTimeout); }   // nobody finished it in time; the door reaps its own process
+        finally { if (adapter.OneSignInAtATime) lock (gate) signingIn.Remove(adapter.Id.Value); }
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
         return signedIn;
     }

@@ -34,12 +34,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
         var policy = CodexShapes.PolicyOf(s.Mode);
         try
         {
-            await Request("initialize", new JsonObject
-            {
-                ["clientInfo"] = new JsonObject { ["name"] = "daoris", ["title"] = "Daoris", ["version"] = "0" },
-                ["capabilities"] = new JsonObject { ["experimentalApi"] = true },
-            }, ct);
-            Send(new JsonObject { ["method"] = "initialized" });
+            await Hello(ct);
             if (served.Any && s.Resume is null) s.Core.Report(new ServerGiven(s.Core.Now, ServedTools.Name, false));   // a resumed thread keeps the tools it was started with: none is given again
             var opened = await Request(s.Resume is null ? "thread/start" : "thread/resume", Thread(policy), ct);
             conversation = Str(opened?["thread"]?["id"]) ?? throw new PeerError("the thread was given no id");
@@ -57,6 +52,92 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
     }
 
     public override void Say(string words) => Turn(words);
+
+    // The handshake each connection opens with, the experimental API declared as a thread's fields need it.
+    async Task Hello(CancellationToken ct)
+    {
+        await Request("initialize", new JsonObject
+        {
+            ["clientInfo"] = new JsonObject { ["name"] = "daoris", ["title"] = "Daoris", ["version"] = "0" },
+            ["capabilities"] = new JsonObject { ["experimentalApi"] = true },
+        }, ct);
+        Send(new JsonObject { ["method"] = "initialized" });
+    }
+
+    // Each `account/login/completed` the server says, in order; complete once the server has ended.
+    readonly System.Threading.Channels.Channel<JsonObject> logins = System.Threading.Channels.Channel.CreateUnbounded<JsonObject>();
+
+    /// <summary>Signs the account in through the app-server's own login, in the account's home (`CODEX_HOME`). The owner asked, so it logs in, though the server may still name an
+    /// account whose stored sign-in was revoked; only the machine's own sign-in is read first (`account/read`), and logged in where it names none. The browser login
+    /// (`account/login/start {type: chatgpt}`: an address for the owner, which the server completes on its own localhost callback) or, where that cannot start (its port held), the
+    /// device code (`chatgptDeviceCode`: an address and a one-time code) is handed to `asked`; this login's `account/login/completed` ends it, and who signed in is the usage read's
+    /// that follows. A cancel, the owner's or the time limit's, before the login ended sends `account/login/cancel`; the server is ended on every path. True when signed in, false
+    /// when still not, null when the server could not be asked.</summary>
+    public override async Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
+    {
+        var (logging, login) = (false, (string?)null);
+        try
+        {
+            if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
+            _ = peer!.Ended.ContinueWith(_ => logins.Writer.TryComplete(), TaskScheduler.Default);
+            phase?.Invoke(SignInPhase.Starting);
+            await Hello(ct);
+            if (s.MachineSignIn && await Account(ct)) return true;
+            phase?.Invoke(SignInPhase.Browser);
+            logging = true;
+            var started = await StartLogin(ct);
+            login = Str(started?["loginId"]);
+            asked?.Invoke(new SignInAsk(s.Clean(Str(started?["authUrl"]) ?? Str(started?["verificationUrl"]) ?? ""), Str(started?["userCode"])));
+            await foreach (var done in logins.Reader.ReadAllAsync(ct))
+                if (Ends(done, login)) return LoggedIn(done, phase);
+            throw new PeerError("the agent ended", fromExit: true);
+        }
+        catch (OperationCanceledException) when (login is not null)
+        {
+            while (logins.Reader.TryRead(out var done)) if (Ends(done, login)) return LoggedIn(done, phase);   // the login ended as the cancel came: its end stands
+            using var grace = new CancellationTokenSource(StopGrace);
+            try { await Request("account/login/cancel", new JsonObject { ["loginId"] = login }, grace.Token); }
+            catch (Exception e) when (e is PeerError or IOException or OperationCanceledException) { }
+            throw;
+        }
+        catch (Exception e) when (e is PeerError or IOException)
+        {
+            // Before the login starts the server could not be asked (unknown); once it starts, why it stopped is said: the login failed in its own words, or the server ended.
+            if (!logging) return null;
+            throw new SignInStopped(s.Adapter.Id, e is PeerError { FromExit: false } ? SignInWhy.LoginFailed : SignInWhy.Ended, s.Clean(e.Message));
+        }
+        finally { await ReapAsync(); }
+    }
+
+    // A completion is this login's where it names this login, or none.
+    static bool Ends(JsonObject done, string? login) => Str(done["loginId"]) is not { } id || id == login;
+
+    // The login's end: signed in where the server says it succeeded, its error otherwise.
+    bool LoggedIn(JsonObject done, Action<SignInPhase>? phase)
+    {
+        if (done["success"] is not JsonValue success || !success.TryGetValue<bool>(out var yes) || !yes)
+            throw new SignInStopped(s.Adapter.Id, SignInWhy.LoginFailed, s.Clean(Str(done["error"]) ?? "the login did not complete"));
+        phase?.Invoke(SignInPhase.Checking);
+        return true;
+    }
+
+    // Someone is signed in where `account/read` names an account; `refreshToken: false`, so the read never renews the stored sign-in.
+    async Task<bool> Account(CancellationToken ct) => (await Request("account/read", new JsonObject { ["refreshToken"] = false }, ct))?["account"] is JsonObject;
+
+    // The browser login, else the device code. A server with no device-code login is told apart by the Codex binary's words, the only place it is said.
+    async Task<JsonNode?> StartLogin(CancellationToken ct)
+    {
+        try { return await Request("account/login/start", new JsonObject { ["type"] = "chatgpt" }, ct); }
+        catch (PeerError browser) when (!browser.FromExit)
+        {
+            try { return await Request("account/login/start", new JsonObject { ["type"] = "chatgptDeviceCode" }, ct); }
+            catch (PeerError device) when (!device.FromExit)
+            {
+                var off = device.Message.Contains("device code login is not enabled", StringComparison.OrdinalIgnoreCase);
+                throw new SignInStopped(s.Adapter.Id, off ? SignInWhy.DeviceCodeOff : SignInWhy.LoginFailed, s.Clean($"{browser.Message}; then {device.Message}"));
+            }
+        }
+    }
 
     /// <summary>The thread's place, sandbox and approvals; a new thread also gets the run's tools (a resume has no field for them: the thread keeps those it was started with).</summary>
     JsonObject Thread(CodexShapes.Policy policy)
@@ -119,6 +200,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
             return;
         }
         if (method == "account/rateLimits/updated") { Limits(p?["rateLimits"]); return; }
+        if (method == "account/login/completed") { logins.Writer.TryWrite(p ?? []); return; }
         if (Str(p?["threadId"]) != conversation) return;   // another thread's (a helper's) frames are traced nowhere here: a helper is the session
         switch (method)
         {

@@ -93,9 +93,9 @@ public interface IAgents
     }
     /// <summary>Why the account's last read gave nothing, in catalogue words (the agent's own text scrubbed of machine paths); null when it gave something or none was made.</summary>
     UsageFailure? WhyNoUsage(AccountId account) => null;
-    /// <summary>Signs the account in through the agent's own ACP door: true when the agent takes a session (signed in), false when it still
-    /// refuses one for want of authentication, null when it could not be asked. A refusal makes the agent's `authenticate` run with the method it
-    /// offers, which may open root's browser; root completes it there.</summary>
+    /// <summary>Signs the account in through the agent's own door: true when signed in, false when still not, null when the agent could not be asked. The agent's own
+    /// login runs (Codex's app-server login, always for a home of Daoris's own; an ACP agent's `authenticate` or terminal login where it says it is signed out), which
+    /// needs root's browser; root completes it there.</summary>
     /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A sign-in never installs: a kind whose adapter is not installed says so
     /// (<see cref="AgentUnstarted"/>), as it does where the program does not start; a sign-in that stops for a reason of its own says it (<see cref="SignInStopped"/>).
     /// <paramref name="asked"/> hears what the agent's own sign-in asks root to do (an address to open, a code to enter there), as the agent says it.
@@ -103,17 +103,18 @@ public interface IAgents
 }
 
 /// <summary>What the agent's own sign-in asks root to do: open an address (the agent's own page, where root types whatever it asks; Daoris never sees it) and, where the agent
-/// gave one, enter its one-time code there; `Said` is the agent's own message where it names no code, shown whole. Never a secret: the address, the code and the message are the agent's, shown to root.</summary>
-public sealed record SignInAsk(string Url, string? Code, string? Said = null);
+/// gave one, enter its one-time code there. Never a secret: the address and the code are the agent's, shown to root.</summary>
+public sealed record SignInAsk(string Url, string? Code);
 
 /// <summary>The steps of a sign-in root can see: the agent starting, root completing the agent's own authentication (a browser it opens), and the check of who signed in.</summary>
 public enum SignInPhase { Starting, Browser, Checking }
 
 public enum UnstartedKind { NotInstalled, NotStarted }
 
-/// <summary>Why a sign-in ended with no word from the agent: it offers no login that bills no use (a device code among them), asked to show something that is no address,
-/// its login failed for a reason other than authentication, its process ended, or nobody finished it in time.</summary>
-public enum SignInWhy { NoMethod, NoAddress, LoginFailed, Ended, Timeout }
+/// <summary>Why a sign-in ended with no word of the agent's on the card: it offers no login that bills no use, its browser login could not start and its server has no
+/// device-code login, its login failed for a reason other than authentication, its process ended, nobody finished it in time, or another account of a kind that signs in
+/// one at a time on the machine is signing in.</summary>
+public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout, Busy }
 
 public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null, TimeSpan? limit = null)
     : InvalidOperationException($"the sign-in of {agent.Value} stopped ({why}){(detail is null ? "" : ": " + detail)}")

@@ -17,6 +17,8 @@ internal interface IDoor
     /// <summary>Asks the agent to stop its turn, and waits for it to say it has (a bounded wait, where the agent answers one).</summary>
     Task InterruptAsync();
     Task ReapAsync();
+    /// <summary>Starts the agent to sign its account in by the agent's own login, and ends it (<see cref="IAgents.SignInAsync"/>); nothing reaches the run's core.</summary>
+    Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct);
     /// <summary>The mode the agent reported running in once the open succeeded (an open that failed reports none); null where it named none.</summary>
     ModeRan? Mode { get; }
 }
@@ -24,8 +26,9 @@ internal interface IDoor
 internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
     string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> Ask,
     string? Secret = null, string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
-    Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own)
+    Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own, bool MachineSignIn = false)
 {
+    // MachineSignIn: the account uses the agent's own sign-in on this machine, which a sign-in reads first and logs in only where it is signed out.
     /// <summary>Words an agent left, with the account's key as *** and a URL's userinfo cut, before they reach a fact or a row.</summary>
     public string Clean(string words) => Redaction.Clean(words, Secret);
     /// <summary>The words of an error reply or an exit.</summary>

@@ -52,14 +52,14 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     /// session while signed out, so a session says nothing), else whether it takes a session. Signed out, the agent's own login runs by the method it
     /// offered that bills no use (a terminal command run here, or its `authenticate`; the owner completes it where it says, and what it asks is handed to `asked`), and the question is asked again. True when signed
     /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
-    public async Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
+    public override async Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
-        if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
-        phase?.Invoke(SignInPhase.Starting);
         this.asked = asked;
         var authenticating = false;
         try
         {
+            if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
+            phase?.Invoke(SignInPhase.Starting);   // inside the guard: whatever the step's listener does, the agent started is ended
             var init = await Request("initialize", SignInHello(), ct);
             if (await SignedIn(init, ct)) return true;
             if (AcpShapes.OwnerMethod(init) is not { } method) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoMethod);
@@ -76,13 +76,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
                 phase?.Invoke(SignInPhase.Checking);
                 return await SignedIn(await Request("initialize", SignInHello(), ct), ct);
             }
-            var login2 = Request("authenticate", new JsonObject { ["methodId"] = method.Id }, ct);
-            _ = login2.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);   // read where the process is reaped under it
-            try
-            {
-                if (await Task.WhenAny(login2, unreadable.Task) == unreadable.Task) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoAddress);   // asked to show what cannot be shown: nobody could finish it
-                await login2;
-            }
+            try { await Request("authenticate", new JsonObject { ["methodId"] = method.Id }, ct); }
             catch (PeerError e) when (e.Code == AuthRequired) { return false; }
             authenticating = false;
             phase?.Invoke(SignInPhase.Checking);
@@ -98,7 +92,6 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     }
 
     Action<SignInAsk>? asked;
-    readonly TaskCompletionSource unreadable = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // The login program run as the agent is (its account's home and nothing else of the host's); the first https address it writes, on either stream, is the owner's to open.
     async Task RunLoginAsync(Command login, CancellationToken ct)
@@ -125,18 +118,6 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     // An address as a terminal prints it, a hyperlink escape round it or not: it ends at a space or at either escape's end.
     [System.Text.RegularExpressions.GeneratedRegex(@"https://[^\s\u0007\u001b]+")]
     private static partial System.Text.RegularExpressions.Regex Address();
-
-    // The device-code login of an agent that can ask its client to show an address: it says the address and the code to enter there, and waits for the login to finish.
-    void Offered(JsonObject? p)
-    {
-        if (Str(p?["mode"]) != "url" || Str(p?["url"]) is not { } url || !url.StartsWith("https://", StringComparison.Ordinal)) { unreadable.TrySetResult(); return; }
-        var message = Str(p?["message"]);
-        var code = message is not null && CodeAfter().Match(message) is { Success: true } found ? found.Groups[1].Value : null;
-        asked?.Invoke(new SignInAsk(s.Clean(url), code, code is null && !string.IsNullOrWhiteSpace(message) ? s.Clean(message) : null));   // a message that names no code is shown whole, so the owner is never left with an address alone
-    }
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"code:\s*(\S+)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
-    private static partial System.Text.RegularExpressions.Regex CodeAfter();
 
     // An agent that cannot say yet ("unknown") is asked again until it does, for at most the status wait; past it the agent could not be asked.
     async Task<bool> SignedIn(JsonNode? init, CancellationToken ct)
@@ -167,14 +148,13 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     /// <summary>The `initialize` this client sends: the door's, and the toolchain's handshake's.</summary>
     internal static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
 
-    /// <summary>The `initialize` of a sign-in: the door's, and what the adapters need to offer their own login (recorded 2026-12-04): terminal login (Claude lists none without it; the
-    /// method comes with the command to run, `_meta["terminal-auth"]`) and showing an address (Codex's device-code login). A run declares neither, since it answers no login.</summary>
+    /// <summary>The `initialize` of a sign-in: the door's, and the terminal login an adapter needs to offer its own (recorded 2026-12-04: Claude lists none without it; the
+    /// method comes with the command to run, `_meta["terminal-auth"]`). A run does not declare it, since it answers no login.</summary>
     internal static JsonObject SignInHello()
     {
         var hello = Hello();
         var capabilities = hello["clientCapabilities"]!.AsObject();
         capabilities["auth"] = new JsonObject { ["terminal"] = true };
-        capabilities["elicitation"] = new JsonObject { ["url"] = new JsonObject() };
         capabilities["_meta"] = new JsonObject { ["terminal-auth"] = true };
         return hello;
     }
@@ -298,10 +278,6 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
                 break;
             case "session/request_permission":
                 _ = Task.Run(() => Answer(message["id"]!.DeepClone(), p));
-                break;
-            case "elicitation/create" when message["id"] is { } shown && asked is not null:   // a sign-in's: shown to root, and taken, so the agent goes on to wait for the login
-                Send(new JsonObject { ["id"] = shown.DeepClone(), ["result"] = new JsonObject { ["action"] = "accept" } });
-                Offered(p);
                 break;
             case "mcp/message" when message["id"] is { } call:
                 _ = Task.Run(() => Serve(call.DeepClone(), p));

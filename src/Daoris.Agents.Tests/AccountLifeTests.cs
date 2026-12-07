@@ -46,15 +46,6 @@ public class AccountLifeTests : IDisposable
         Assert.DoesNotContain(h.Home("gone"), refusedRemoved.Message);
     }
 
-    AccountId SignedOutAccount(JsonObject initialize, params string[] files)
-    {
-        var home = h.Home("a");
-        Directory.CreateDirectory(home);
-        File.WriteAllText(Path.Combine(home, "replay.json"), new JsonObject { ["initialize"] = initialize }.ToJsonString());
-        foreach (var file in files.Append("signed-out")) File.WriteAllText(Path.Combine(home, file), "");
-        return h.Accounts.Add(TestAgents.StubReplay, home);
-    }
-
     static JsonObject Initialized(params JsonObject[] methods) => new()
     {
         ["result"] = new JsonObject
@@ -64,21 +55,20 @@ public class AccountLifeTests : IDisposable
         },
     };
 
-    static JsonObject DeviceCode => new() { ["id"] = "chat-gpt-device-code", ["name"] = "ChatGPT (device code)" };
+    static JsonObject OwnLogin => new() { ["id"] = "chat-gpt", ["name"] = "ChatGPT" };
 
-    // What Codex's device-code sign-in can come to without a word of its own, each now said on the card (read in AcpDoor: the method list, the elicitation, the login, the wait, the process).
+    // What an ACP agent's own login (`authenticate`) can come to without a word of its own, each said on the card (read in AcpDoor: the method list, the login, the wait, the process).
     [Theory]
-    [InlineData("none", AccountWords.StoppedNoMethod)]          // the adapter offers no login that bills no use (no device-code method): once a bare "signed out"
-    [InlineData("login-elicit-form,login-hold", AccountWords.StoppedNoAddress)]   // it asked to show something that is no https address: once a wait of ten minutes with nothing to open
+    [InlineData("none", AccountWords.StoppedNoMethod)]          // the adapter offers no login that bills no use: once a bare "signed out"
     [InlineData("login-die", AccountWords.StoppedEnded)]        // the adapter ended during the sign-in: once "could not be asked"
     [InlineData("login-crashed", AccountWords.StoppedLogin)]    // its login failed for a reason other than authentication: once "could not be asked"
     [InlineData("login-hold", AccountWords.StoppedTimeout)]     // the owner never finished, or the adapter never said: once "could not be asked", ten minutes later
-    public async Task Each_way_a_device_code_sign_in_can_stop_without_the_agent_saying_so_says_why_on_the_card(string how, string words)
+    public async Task Each_way_an_agent_s_own_login_can_stop_without_the_agent_saying_so_says_why_on_the_card(string how, string words)
     {
         using var short_ = new Harness(with: o => o with { SignInTimeout = how == "login-hold" ? TimeSpan.FromMilliseconds(400) : TimeSpan.FromMinutes(5) });   // short only where the timeout is what is looked at: on a loaded machine a start can take longer
         var home = short_.Home("a");
         Directory.CreateDirectory(home);
-        var methods = how == "none" ? [new JsonObject { ["id"] = "console-login", ["name"] = "Console" }] : new[] { DeviceCode };
+        var methods = how == "none" ? [new JsonObject { ["id"] = "console-login", ["name"] = "Console" }] : new[] { OwnLogin };
         File.WriteAllText(Path.Combine(home, "replay.json"), new JsonObject { ["initialize"] = Initialized(methods) }.ToJsonString());
         foreach (var file in (how == "none" ? "" : how).Split(',', StringSplitOptions.RemoveEmptyEntries).Append("signed-out")) File.WriteAllText(Path.Combine(home, file), "");
         var id = short_.Accounts.Add(TestAgents.StubReplay, home);
@@ -88,19 +78,5 @@ public class AccountLifeTests : IDisposable
 
         Assert.False(verdict.SignedIn);
         Assert.Equal(words, Say(verdict));
-    }
-
-    [Fact]
-    public async Task A_device_code_message_with_no_code_in_it_is_shown_whole_with_its_address_not_as_a_link_alone()
-    {
-        var account = SignedOutAccount(Initialized(DeviceCode), "login-elicit-bare", "login-hold");
-        var asked = new TaskCompletionSource<SignInAsk>();
-        var signing = h.Fleet.SignInAsync(account, CancellationToken.None, null, a => asked.TrySetResult(a));
-
-        var ask = await asked.Task.WaitAsync(Harness.Guard);
-
-        Assert.Equal(("https://login.test/device", null, "Open the page and press continue"), (ask.Url, ask.Code, ask.Said));
-        File.Delete(Path.Combine(h.Home("a"), "login-hold"));
-        Assert.True(await signing.WaitAsync(Harness.Guard));
     }
 }

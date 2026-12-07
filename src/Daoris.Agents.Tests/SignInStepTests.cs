@@ -3,9 +3,8 @@ using Xunit;
 
 namespace Daoris.Agents.Tests;
 
-/// <summary>What a sign-in needs from the client for each agent's own login (recorded 2026-12-04 on claude-agent-acp 0.114.0 and codex-acp 2.12.1): Claude lists a login
-/// method only for a client that declares terminal auth, and the method is a command the client runs (`_meta["terminal-auth"]`), which says where to sign in; Codex
-/// lists its device-code login only for a client that can show an address (`elicitation.url`) and asks the client to show the address and one-time code.</summary>
+/// <summary>What an ACP sign-in needs from the client for the agent's own login (recorded 2026-12-04 on claude-agent-acp 0.114.0): Claude lists a login method only for a
+/// client that declares terminal auth, and the method is a command the client runs (`_meta["terminal-auth"]`), which says where to sign in. Codex's is its app-server's (`CodexSignInTests`).</summary>
 [Trait("Category", "Process")]
 public class SignInStepTests : IDisposable
 {
@@ -39,20 +38,18 @@ public class SignInStepTests : IDisposable
     }
 
     [Fact]
-    public async Task A_sign_in_declares_terminal_login_and_address_showing_to_the_agent_and_a_run_declares_neither()
+    public async Task A_sign_in_declares_terminal_login_to_the_agent_and_a_run_does_not()
     {
         var account = h.Accounts.Add(TestAgents.Stub, h.Home("a"));
         Assert.True(await h.Fleet.SignInAsync(account, CancellationToken.None));
         var caps = JsonNode.Parse(File.ReadAllText(Path.Combine(h.Home("a"), "initialize.json")))!["clientCapabilities"]!;
         Assert.True(caps["auth"]!["terminal"]!.GetValue<bool>());
         Assert.True(caps["_meta"]!["terminal-auth"]!.GetValue<bool>());
-        Assert.NotNull(caps["elicitation"]!["url"]);
 
         var (_, facts) = await h.Start(h.Request("stub:say hi", account: account));   // a run answers nothing of a login, so it offers no way to ask one
         await facts.ThroughTurn();
         caps = JsonNode.Parse(File.ReadAllText(Path.Combine(h.Home("a"), "initialize.json")))!["clientCapabilities"]!;
         Assert.Null(caps["auth"]);
-        Assert.Null(caps["elicitation"]);
     }
 
     [Fact]
@@ -85,24 +82,5 @@ public class SignInStepTests : IDisposable
         File.WriteAllText(Path.Combine(h.Home("a"), "replay.json"), new JsonObject { ["initialize"] = Initialized(Terminal("console-login", "--console")) }.ToJsonString());
         Assert.Equal(SignInWhy.NoMethod, (await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(account, CancellationToken.None))).Why);
         Assert.False(File.Exists(Path.Combine(h.Home("a"), "login-args")));
-    }
-
-    [Fact]
-    public async Task A_device_code_login_asks_the_client_to_show_its_address_and_code_which_is_accepted_and_is_preferred_to_the_login_that_opens_a_browser_unseen()
-    {
-        var account = SignedOutAccount(Initialized(
-            new JsonObject { ["id"] = "api-key", ["name"] = "API Key", ["_meta"] = new JsonObject { ["api-key"] = new JsonObject { ["provider"] = "openai" } } },
-            new JsonObject { ["id"] = "chat-gpt", ["name"] = "ChatGPT" },
-            new JsonObject { ["id"] = "chat-gpt-device-code", ["name"] = "ChatGPT (device code)" }), "login-elicit", "login-hold");
-        var asked = new TaskCompletionSource<SignInAsk>();
-        var signing = h.Fleet.SignInAsync(account, CancellationToken.None, null, a => asked.TrySetResult(a));
-
-        var ask = await asked.Task.WaitAsync(Harness.Guard);
-        Assert.Equal(("https://login.test/device", "ABCD-1234"), (ask.Url, ask.Code));
-        File.Delete(Path.Combine(h.Home("a"), "login-hold"));
-
-        Assert.True(await signing.WaitAsync(Harness.Guard));
-        Assert.Equal("chat-gpt-device-code", File.ReadAllText(Path.Combine(h.Home("a"), "authenticated")));
-        Assert.Equal("accept", File.ReadAllText(Path.Combine(h.Home("a"), "elicit-answer")));
     }
 }

@@ -59,6 +59,8 @@ internal abstract class AgentAdapter
     /// <summary>The file in the account's home that holds the agent's stored sign-in, where its refresh token is single-use (so a start and a read
     /// are guarded, <see cref="SignInGuard"/>); null for an agent that has none.</summary>
     public virtual string? CredentialFile => null;
+    /// <summary>True for a kind whose sign-ins run one at a time on the machine (Codex's browser login takes one localhost port, and a second login cancels the first).</summary>
+    public virtual bool OneSignInAtATime => false;
     /// <summary>True for a kind signed in by a key, which sign-in checks against the endpoint before any agent starts (<see cref="KeyCheck"/>).</summary>
     public virtual bool ChecksKey => false;
     /// <summary>Who the agent's own sign-in says the account in `home` is signed in as, from the profile it keeps there beside its credential (never the credential
@@ -193,8 +195,8 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
 }
 
 /// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
-/// snapshot), so only what a process that exited wrote to its error stream is read from words here. Its sign-in still goes through the codex-acp program until the sign-in moves over
-/// app-server too.</summary>
+/// snapshot), so only what a process that exited wrote to its error stream is read from words here. It signs in over app-server too (<see cref="CodexDoor.SignInAsync"/>); until the native
+/// install, the codex-acp package is still what is installed and updated, and where the CLI comes from.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter
 {
     /// <summary>The mode ids a run reports: Codex's own names for the sandbox and approvals a run's mode means (`CodexShapes.Policy`).</summary>
@@ -204,6 +206,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
 
     internal override IDoor Door(DoorStart start) => new CodexDoor(start);
     public override Command? Native => AppServer;
+    public override bool OneSignInAtATime => true;
 
     public override AgentId Id => AgentId.CodexAcp;
     public override string AccountKey => "codex";
