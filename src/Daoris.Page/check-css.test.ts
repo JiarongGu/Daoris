@@ -47,14 +47,14 @@ test("a length or a line height outside tokens.css is a violation, and 0, a hair
 
 test("a literal font weight outside tokens.css is a violation, and a weight token is not", () => {
   const root = page({
-    "tokens.css": ":root { --weight-strong: 600; }\n",
-    "atoms/bad.css": ".a { font-weight: 600; } .b { font-weight: normal; }\n",
-    "atoms/good.css": ".a { font-weight: var(--weight-strong); }\n",
+    "tokens.css": ":root { --weight-strong: 600; --text-small: 0.8125rem; --font-ui: system-ui; }\n",
+    "atoms/bad.css": ".a { font-weight: 600; } .b { font-weight: normal; } .c { font: bold var(--text-small) var(--font-ui); }\n",
+    "atoms/good.css": ".a { font-weight: var(--weight-strong); } .b { font: inherit; }\n",
   });
 
   const found = violations(root);
 
-  assert.equal(found.length, 2, found.join("\n"));
+  assert.equal(found.length, 3, found.join("\n"));
   assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("weight")));
 });
 
@@ -78,6 +78,7 @@ test("a var() naming a property neither tokens.css nor its own sheet defines is 
     "organisms/palette.css": ".palette { --dialog-width: var(--space-2); }\n",
     "organisms/rail.css": ".r { transition: transform var(--duration-fast); }\n",
     "templates/shell.css": ":root { --panel-width: var(--space-2); }\n.s { width: var(--panel-width); }\n",
+    "atoms/spin.css": "@property --turn { syntax: \"<angle>\"; inherits: false; initial-value: 0deg; }\n.s { rotate: var(--turn); }\n",
   });
 
   const found = violations(root);
@@ -85,6 +86,17 @@ test("a var() naming a property neither tokens.css nor its own sheet defines is 
   assert.equal(found.length, 2, found.join("\n"));
   assert.ok(found.some((f) => f.includes("molecules/dialog.css") && f.includes("--dialog-width")));
   assert.ok(found.some((f) => f.includes("organisms/rail.css") && f.includes("--duration-fast")));
+});
+
+test("tokens.css too names a role alone and only one it defines, while it holds the values", () => {
+  const root = page({
+    "tokens.css": ":root { --space-2: 8px; --gap: var(--space-2); --pad: var(--space-2, 4px); --edge: var(--nowhere); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.some((f) => f.includes("fallback")) && found.some((f) => f.includes("--nowhere")));
 });
 
 test("each theme twin holds the same colours as the palette it copies", () => {

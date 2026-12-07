@@ -100,6 +100,40 @@ export const Box = 1;
   assert.ok(["molecules/card.tsx", "atoms/box.tsx"].every((f) => found.some((m) => m.startsWith(f) && m.includes("gallery"))));
 });
 
+test("a shipped file reaching the gallery without the extension, from the root or through a glob is a violation, and a glob that cannot reach it is not", () => {
+  const root = page({
+    "gallery/main.tsx": `export const ids = 1;
+`,
+    "atoms/button.fixture.tsx": `export const Fixture = 1;
+`,
+    "atoms/button.tsx": `import { Fixture } from "./button.fixture";
+`,
+    "molecules/menu.tsx": `import { ids } from "/gallery/main.tsx";
+`,
+    "organisms/all.tsx": `const all = import.meta.glob("../**/*.tsx");
+`,
+    "organisms/some.tsx": `const some = import.meta.glob(["../atoms/*.tsx", "!../atoms/*.fixture.tsx"]);
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 3, found.join("\n"));
+  assert.ok(["atoms/button.tsx", "molecules/menu.tsx", "organisms/all.tsx"].every((f) => found.some((m) => m.startsWith(f) && m.includes("gallery"))));
+});
+
+test("only core/clock.ts reads the clock: the rest of core tells time by it", () => {
+  const root = page({
+    "core/clock.ts": `export const now = () => Date.now();
+`,
+    "core/age.ts": `export const ago = (iso: string) => Date.now() - new Date(iso).getTime();
+`,
+    "core/today.ts": `export const today = () => new Date().toDateString();
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(["core/age.ts", "core/today.ts"].every((f) => found.some((m) => m.startsWith(f) && m.includes("clock"))));
+});
+
 test("the page as it stands has none", () => {
   assert.deepEqual(violations(join(import.meta.dirname, "src")), []);
 });
