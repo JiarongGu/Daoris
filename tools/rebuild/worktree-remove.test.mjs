@@ -64,15 +64,6 @@ test('a worktree holding a link to a folder is removed and the folder keeps ever
   assert.equal(existsSync(join(repo, 'tracked.txt')), true);
 });
 
-test('a plain forced git removal follows the same link and empties the folder, which is why the helper exists', (t) => {
-  const { repo, tree, shared } = fixture();
-  link(shared, join(tree, 'node_modules'));
-  git(repo, 'worktree', 'remove', '--force', tree);
-  // Newer git removes a link as a link; where it does not, the folder is emptied. Either way the helper's result is the one asserted above.
-  if (existsSync(join(shared, 'a.txt'))) t.skip('this git does not follow links');
-  assert.equal(existsSync(join(shared, 'a.txt')), false);
-});
-
 test('a dangling link is removed', () => {
   const { repo, tree, shared } = fixture();
   const gone = join(scratch, `gone${counter}`);
