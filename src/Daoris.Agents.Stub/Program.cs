@@ -21,6 +21,9 @@ Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(f
 Console.InputEncoding = new UTF8Encoding(false);
 var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetEnvironmentVariable("CODEX_HOME") ?? Directory.GetCurrentDirectory();
 Directory.CreateDirectory(Path.Combine(home, "conversations"));
+// The `-c key=value` settings before the command, as Codex's own CLI takes them; the door's app-server keeps them, one per line, in `app-server-settings`.
+var settings = new List<string>();
+for (; args.Length >= 2 && args[0] == "-c"; args = args[2..]) settings.Add(args[1]);
 
 if (args.FirstOrDefault() is null or "acp" or "usage") Credentials.Refresh(home);
 switch (args.FirstOrDefault() ?? "acp")
@@ -41,6 +44,7 @@ switch (args.FirstOrDefault() ?? "acp")
     case "app-server":
         if ((Environment.GetEnvironmentVariable("CODEX_HOME") ?? Environment.GetEnvironmentVariable("DAORIS_STUB_HOME")) is null) { Console.Error.WriteLine("no CODEX_HOME"); return 2; }   // never its working folder: a test sees which home it was given
         var first = Console.In.ReadLine();   // the door declares experimentalApi, the usage read does not: only the door takes the script
+        if (first?.Contains("experimentalApi") == true) Shared.Write(Path.Combine(home, "app-server-settings"), string.Join('\n', settings));
         if (first?.Contains("experimentalApi") == true && Script.Claim(home) is { } script) return Script.Play(home, script, first);
         string? late = null;   // an account read held back until the rate-limit read is answered, while `account-read-late` exists
         for (var line = first; line is not null; line = Console.In.ReadLine())
@@ -92,9 +96,23 @@ switch (args.FirstOrDefault() ?? "acp")
 
 // Test-only: the server's side of one `codex app-server` conversation, played from `app-server-script.jsonl` in the home (the shape of Recordings/codex-app-server-*.jsonl: a `{dir, msg}` per line).
 // The first app-server process to start takes the file (so the usage read that follows a turn answers as before); an `in` frame is sent as it is (a `stderr` one to the error stream, an `exit` one ends the process), and an `out` frame
-// waits for the client's next line, which is kept in `app-server-received.jsonl`. When the script ends the process keeps reading, and keeping, until its input does.
+// waits for the client's next line, which is kept in `app-server-received.jsonl`. When the script ends the process keeps reading, and keeping, until its input does. An `in` frame marked `asked`
+// answers a thread's open as a server that honours what it was asked does: its result's sandbox, approvals and reviewer are those of the open the client last sent, in the reply's own shapes.
 static class Script
 {
+    static readonly Dictionary<string, string> Sandboxes = new() { ["read-only"] = "readOnly", ["workspace-write"] = "workspaceWrite", ["danger-full-access"] = "dangerFullAccess" };
+
+    static JsonNode Answered(JsonNode frame, string? asked)
+    {
+        var msg = frame["msg"]!.DeepClone();
+        if (frame["asked"] is null || JsonNode.Parse(asked ?? "{}")?["params"] is not JsonObject p) return msg;
+        var sandbox = p["sandbox"]?.GetValue<string>() ?? "";
+        msg["result"]!["sandbox"] = new JsonObject { ["type"] = Sandboxes.GetValueOrDefault(sandbox, sandbox), ["networkAccess"] = false };
+        msg["result"]!["approvalPolicy"] = p["approvalPolicy"]?.DeepClone();
+        msg["result"]!["approvalsReviewer"] = p["approvalsReviewer"]?.DeepClone();
+        return msg;
+    }
+
     public static string[]? Claim(string home)
     {
         var file = Path.Combine(home, "app-server-script.jsonl");
@@ -106,6 +124,7 @@ static class Script
     public static int Play(string home, string[] frames, string? first)
     {
         var received = Path.Combine(home, "app-server-received.jsonl");
+        string? last = null;
         foreach (var frame in frames.Select(f => JsonNode.Parse(f)!))
             if (frame["dir"]!.GetValue<string>() != "in")
             {
@@ -113,10 +132,11 @@ static class Script
                 first = null;
                 if (line is null) return 0;
                 Shared.Append(received, line + "\n");
+                last = line;
             }
             else if (frame["msg"]!["stderr"] is { } words) Console.Error.Write(words.GetValue<string>());
             else if (frame["msg"]!["exit"] is not null) return 0;   // the server ends here, its client having heard what came before
-            else Console.WriteLine(frame["msg"]!.ToJsonString());
+            else Console.WriteLine(Answered(frame, last).ToJsonString());
         for (string? rest; (rest = Console.In.ReadLine()) is not null;) Shared.Append(received, rest + "\n");
         return 0;
     }

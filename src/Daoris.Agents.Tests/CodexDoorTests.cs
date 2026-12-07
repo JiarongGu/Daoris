@@ -80,23 +80,63 @@ public class CodexDoorTests : IDisposable
         Assert.Equal(new Tokens(35831 - 27648, 27648, 224), turn.OfType<TurnTokens>().Single().Turn);   // new input, read from the cache, output
     }
 
-    public static TheoryData<RunMode, string, string, string, string, Asking> Modes => new()
+    // The recorded open's reply with the sandbox, approvals and reviewer the thread says it opened with; `asked` makes the stub answer with those of the open it was sent.
+    static JsonObject Opened(string sandbox, string approvals, string reviewer)
     {
-        { RunMode.Ask, "read-only", "on-request", "user", "read-only", Asking.Asks },
-        { RunMode.Read, "read-only", "never", "user", "read-only", Asking.ReadOnly },
-        { RunMode.Full, "danger-full-access", "never", "user", "agent-full-access", Asking.Full },
-        { RunMode.Own, "workspace-write", "on-request", "auto_review", "agent", Asking.Review },
+        var frame = Recorded[5].DeepClone().AsObject();
+        var result = frame["msg"]!["result"]!;
+        (result["sandbox"], result["approvalPolicy"], result["approvalsReviewer"]) = (new JsonObject { ["type"] = sandbox, ["networkAccess"] = false }, approvals, reviewer);
+        return frame;
+    }
+
+    static JsonObject AsAsked() { var frame = Recorded[5].DeepClone().AsObject(); frame["asked"] = true; return frame; }
+
+    public static TheoryData<RunMode, string, string, string, Asking> Modes => new()
+    {
+        { RunMode.Ask, "read-only", "on-request", "user", Asking.Asks },
+        { RunMode.Read, "read-only", "never", "user", Asking.ReadOnly },
+        { RunMode.Full, "danger-full-access", "never", "user", Asking.Full },
+        { RunMode.Own, "workspace-write", "on-request", "auto_review", Asking.Review },
     };
 
+    // Every setting is stated for the session: the Windows sandbox on the command line before `app-server` (without it read-only and workspace-write refuse every command there), the sandbox and
+    // approvals at the open. Nothing is written into the account's home, so the folder stays untrusted and the repository's own Codex config never loads. The mode reported is the one the thread
+    // says it opened with, in Codex's words, never the one asked echoed.
     [Theory]
     [MemberData(nameof(Modes))]
-    public async Task A_run_opens_its_thread_in_the_sandbox_and_with_the_approvals_its_mode_means(RunMode mode, string sandbox, string approvals, string reviewer, string id, Asking asking)
+    public async Task A_run_states_its_sandbox_and_approvals_per_session_writes_nothing_into_the_home_and_reports_the_policy_the_thread_opened_with(RunMode mode, string sandbox, string approvals, string reviewer, Asking asking)
     {
-        var (run, facts) = await Play([.. Opening, Completed], r => r with { Mode = mode });
+        var (run, facts) = await Play([.. Opening[..5], AsAsked(), .. Opening[6..], Completed], r => r with { Mode = mode });
         await facts.ThroughTurn();
         var start = Received().Single(m => m["method"]?.GetValue<string>() == "thread/start")["params"]!;
         Assert.Equal((sandbox, approvals, reviewer, h.Dir.Path), (start["sandbox"]!.GetValue<string>(), start["approvalPolicy"]!.GetValue<string>(), start["approvalsReviewer"]!.GetValue<string>(), start["cwd"]!.GetValue<string>()));
-        Assert.Equal(new ModeRan(id, asking, false), run.Mode);
+        Assert.Equal(OperatingSystem.IsWindows() ? ["windows.sandbox=\"unelevated\""] : [], File.ReadAllLines(Path.Combine(h.Home("a"), "app-server-settings")));
+        Assert.False(File.Exists(Path.Combine(h.Home("a"), "config.toml")));
+        Assert.Equal(new ModeRan($"{sandbox}, {approvals}, {reviewer}", asking, false), run.Mode);
+    }
+
+    // Wider is more the thread may do unasked than the mode asked, or a reviewer that is not the gate: such a thread is never run. The start stops, naming what was asked and what the thread
+    // opened with, and no turn is sent.
+    [Theory]
+    [InlineData("workspaceWrite", "on-request", "user")]
+    [InlineData("readOnly", "on-request", "auto_review")]
+    public async Task A_thread_that_opens_wider_than_asked_stops_the_start_and_says_what_was_asked_and_what_it_opened_with(string sandbox, string approvals, string reviewer)
+    {
+        var (_, facts) = await Play([.. Opening[..5], Opened(sandbox, approvals, reviewer), Out()]);   // Ask asks read-only, on request, by the user (the gate)
+        var end = (await facts.ThroughEnd()).OfType<Ended>().Single();
+        Assert.Equal(EndKind.Fatal, end.Kind);
+        Assert.Contains("read-only, on-request, user", end.Raw);
+        Assert.Contains(reviewer == "user" ? "workspace-write" : "auto_review", end.Raw);
+        Assert.DoesNotContain(Received(), m => m["method"]?.GetValue<string>() == "turn/start");
+    }
+
+    // Narrower (a machine's own requirements can hold a thread there) runs, and is said: the mode the run reports is the one the thread opened with.
+    [Fact]
+    public async Task A_thread_that_opens_narrower_than_asked_runs_and_reports_the_policy_it_opened_with()
+    {
+        var (run, facts) = await Play([.. Opening[..5], Opened("readOnly", "never", "user"), .. Opening[6..], Completed], r => r with { Mode = RunMode.Full });
+        Assert.Contains(await facts.ThroughTurn(), f => f is TurnEnded);
+        Assert.Equal(new ModeRan("read-only, never, user", Asking.ReadOnly, false), run.Mode);
     }
 
     public static TheoryData<string, string, string, string, string, string> Asks => new()

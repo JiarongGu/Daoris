@@ -78,6 +78,28 @@ public class LaunchEnvironmentTests : IDisposable
         Assert.DoesNotContain(codex.Keys, k => k is "CLAUDE_CONFIG_DIR" or "DISABLE_UPDATES" or "ENABLE_TOOL_SEARCH");
     }
 
+    // Codex's Windows sandbox runs a command under a token that does not own the copy, and git refuses a repository whose owner is not the caller ("dubious ownership"). The launch names the copy
+    // and the repository it is a worktree of safe, each by its exact path, in git's own variables after any the host had: never a wildcard, never a file. Where no sandbox runs under another
+    // token, and for an agent with no such sandbox, nothing is added.
+    [Fact]
+    public void A_codex_launch_names_its_copy_and_main_repository_safe_to_git_by_exact_path_where_its_sandbox_runs_under_another_token()
+    {
+        var main = dir.Sub("main");
+        var entry = Directory.CreateDirectory(Path.Combine(main, ".git", "worktrees", "k-1")).FullName;
+        File.WriteAllText(Path.Combine(entry, "commondir"), "../..\n");
+        var copy = Directory.CreateDirectory(dir.Sub("k-1")).FullName;
+        File.WriteAllText(Path.Combine(copy, ".git"), $"gitdir: {entry}\n");
+        var inherited = new Dictionary<string, string>(Inherited, StringComparer.OrdinalIgnoreCase) { ["GIT_CONFIG_COUNT"] = "1", ["GIT_CONFIG_KEY_0"] = "core.longpaths", ["GIT_CONFIG_VALUE_0"] = "true" };
+        IReadOnlyDictionary<string, string?> Launched(AgentId agent) => LaunchEnvironment.Prepare(AgentAdapter.For(agent)!, new LaunchInput(dir.Sub("home"), copy, inherited)).Environment;
+
+        var codex = Launched(AgentId.CodexAcp);
+        string[] safe = OperatingSystem.IsWindows() ? [copy.Replace('\\', '/'), main.Replace('\\', '/')] : [];
+        Assert.Equal((1 + safe.Length).ToString(), codex["GIT_CONFIG_COUNT"]);
+        Assert.Equal(("core.longpaths", "true"), (codex["GIT_CONFIG_KEY_0"], codex["GIT_CONFIG_VALUE_0"]));
+        Assert.Equal(safe.Select(p => ("safe.directory", (string?)p)), Enumerable.Range(1, safe.Length).Select(i => (codex[$"GIT_CONFIG_KEY_{i}"]!, codex[$"GIT_CONFIG_VALUE_{i}"])));
+        Assert.Equal("1", Launched(AgentId.ClaudeCode)["GIT_CONFIG_COUNT"]);
+    }
+
     [Fact]
     public void An_openai_compatible_account_is_given_its_base_url_model_and_key_each_in_its_own_variable_and_none_without_them()
     {
