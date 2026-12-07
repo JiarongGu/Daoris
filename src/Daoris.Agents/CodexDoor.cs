@@ -52,10 +52,30 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
         Mode = new ModeRan(ran.Id, CodexShapes.AskingOf(ran), false);   // what the thread says it opened with, never the mode asked: a narrower one is said so
         s.Core.BeginTurn();
         Turn(prompt);
+        Interlocked.Exchange(ref shown, Environment.TickCount64);
+        if (ran.Sandbox == "workspace-write" && s.Adapter is CodexAdapter { Preparing: { } preparing }) _ = Task.Run(() => Quiet(preparing));
         return conversation;
     }
 
     public override void Say(string words) => Turn(words);
+
+    // When the last frame that showed root something came (a message's words, a call moving), and whether a command has started in this session.
+    long shown = Environment.TickCount64;
+    volatile bool commanded;
+
+    /// <summary>An aid, never a stop: while the first turn of a writable session runs and no command has started, once nothing has been shown for the quiet wait, root is told why (by
+    /// <paramref name="key"/>: Codex preparing its sandbox for the account) once.</summary>
+    async Task Quiet(string key)
+    {
+        for (; ; )
+        {
+            var still = s.QuietWait - TimeSpan.FromMilliseconds(Environment.TickCount64 - Interlocked.Read(ref shown));
+            if (still > TimeSpan.Zero) { await Task.Delay(still); continue; }
+            lock (turn) if (commanded || settled || turnId != 1) return;
+            s.Core.Report(new Notice(s.Core.Now, key));
+            return;
+        }
+    }
 
     // The handshake each connection opens with, the experimental API declared as a thread's fields need it.
     async Task Hello(CancellationToken ct)
@@ -215,10 +235,13 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
         switch (method)
         {
             case "item/agentMessage/delta" when Str(p?["delta"]) is { } text:
+                Interlocked.Exchange(ref shown, Environment.TickCount64);
                 lock (turn) said.Append(text);
                 s.Core.Said(text);
                 break;
             case "item/started" or "item/completed":
+                Interlocked.Exchange(ref shown, Environment.TickCount64);
+                if (Str(p?["item"]?["type"]) == "commandExecution") commanded = true;
                 Item(p?["item"] as JsonObject, method == "item/started");
                 break;
             case "thread/tokenUsage/updated":

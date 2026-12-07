@@ -104,6 +104,7 @@ public abstract record RunFact(DateTimeOffset At);
 public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
 public sealed record ModeChanged(DateTimeOffset At, ModeRan Mode) : RunFact(At);         // the agent says it runs in another mode after the open
+public sealed record Notice(DateTimeOffset At, string Key) : RunFact(At);               // a word the door has for root as the run goes, by its catalogue key, once
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows, UsageSource Source, string? Plan = null,
     ExtraUsageBalance? Extra = null, IReadOnlyList<PrepaidBalanceEntry>? Prepaid = null) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
@@ -203,7 +204,10 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
     in Codex's words (`read-only, on-request, user`), and what its asks come to follows from them (`CodexShapes.AskingOf`). Every field of the reply's sandbox is compared: a reply wider than asked
     (a wider sandbox, a field of it left out, a root beyond the copy, the network, asks where none were asked, or a reviewer that is not the user) stops the start with both named and sends no turn;
     a narrower one runs and is reported as what ran. Own's reviewer is Codex's: in the trial it let a write outside the copy, which the sandbox refused, run on its own approval, with nothing
-    asked of the gate. On Windows the first workspace-write command in a home was slow in the trial (one turn timed out at four minutes on 0.172, another took two on 0.174); later ones ran at once.
+    asked of the gate. On Windows the first workspace-write command in a home was slow in the trial (one turn timed out at four minutes on 0.172, another took two on 0.174, neither
+    showing a frame meanwhile); later ones ran at once. So, an aid and never a stop: when a workspace-write session's first turn has shown nothing (no words, no call) for
+    `AgentFleetOptions.QuietWait` (30 s) and no command has started, the door gives a `Notice` once, the Windows row's `agents.codex.sandbox-preparing` ("Codex is preparing its Windows
+    sandbox for this account. The first run can take a few minutes."), which the line's story shows (`PartNoted`).
   - **Asks** are server requests: `item/commandExecution/requestApproval` (`Bash`, detail the command), `item/fileChange/requestApproval` (`Edit`), `item/permissions/requestApproval` (`Permissions`) and the v1
     `execCommandApproval` and `applyPatchApproval`, each to `AskPermission` as ACP's `session/request_permission` is. An allow is once (`accept`, `approved`, the requested permissions for the turn), never `acceptForSession`;
     a deny is `decline`, `{denied: {rejection}}`, or no permissions. An ask of another thread (a helper's) names that thread as its opener. `item/tool/requestUserInput` and `mcpServer/elicitation/request` are refused as not supported.

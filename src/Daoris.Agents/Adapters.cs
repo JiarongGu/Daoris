@@ -196,11 +196,17 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
 /// environment, the thread's open): Daoris writes nothing into the account's home, and the open states the copy's folders untrusted, so Codex marks none of them trusted there itself.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter
 {
-    // What Codex is told on the system it runs on, keyed by the system: the settings given before `app-server`, and whether its sandbox runs a command under a token that does not own the
-    // copy, so git is told the copy is safe (LaunchEnvironment.SafeToGit). On Windows the sandbox is the unelevated one, a restricted token made from the user's own that needs no
-    // administrator's setup: without it read-only and workspace-write refuse every command there (trial of 2026-12-07, 0.172 and 0.174).
-    static readonly (OSPlatform System, string[] Settings, bool OtherToken)[] Systems = [(OSPlatform.Windows, ["-c", "windows.sandbox=\"unelevated\""], true)];
-    static readonly (string[] Settings, bool OtherToken) Here = Systems.Where(s => RuntimeInformation.IsOSPlatform(s.System)).Select(s => (s.Settings, s.OtherToken)).FirstOrDefault(([], false));
+    // What Codex is told on the system it runs on, keyed by the system: the settings given before `app-server`, whether its sandbox runs a command under a token that does not own the
+    // copy, so git is told the copy is safe (LaunchEnvironment.SafeToGit), and what root is told when a writable session's first turn shows nothing for a while. On Windows the sandbox is the
+    // unelevated one, a restricted token made from the user's own that needs no administrator's setup: without it read-only and workspace-write refuse every command there; and the first
+    // workspace-write command in an account's home sat for minutes with no frame while Codex prepared it (trial of 2026-12-07, 0.172 and 0.174).
+    static readonly (OSPlatform System, string[] Settings, bool OtherToken, string? Preparing)[] Systems =
+        [(OSPlatform.Windows, ["-c", "windows.sandbox=\"unelevated\""], true, AccountWords.CodexSandboxPreparing)];
+    static readonly (string[] Settings, bool OtherToken, string? Preparing) Here =
+        Systems.Where(s => RuntimeInformation.IsOSPlatform(s.System)).Select(s => (s.Settings, s.OtherToken, s.Preparing)).FirstOrDefault(([], false, null));
+
+    /// <summary>The catalogue key of what root is told when a writable session's first turn shows nothing for a while on this system; null where nothing is said.</summary>
+    public string? Preparing => Here.Preparing;
 
     static readonly Command AppServer = new("codex", ["app-server"]), Run = new("codex", [.. Here.Settings, "app-server"]);
 

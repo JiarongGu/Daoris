@@ -324,6 +324,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
                     case MessageEnded: Speak(part); part.Broke = true; break;
                     case TierRan tier: Speak(part); Append(new PartTier(part.Id, tier.Ran)); break;
                     case ModeChanged changed: Append(new PartMode(part.Id, Access(changed.Mode), changed.Mode.Id, changed.Mode.PreAllowed)); break;
+                    case Notice notice: Append(new PartNoted(part.Id, notice.Key)); break;
                     case TurnTokens tokens: part.Turn = part.Turn?.Plus(Spend(tokens)) ?? Spend(tokens); break;   // a late result's go with the next end
                     case AgentTurnEnded when !part.Superseded:
                         Speak(part);

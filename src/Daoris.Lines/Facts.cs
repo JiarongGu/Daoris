@@ -11,6 +11,7 @@ namespace Daoris.Lines;
 [JsonDerivedType(typeof(PartOpened), "part-opened")]
 [JsonDerivedType(typeof(PartTier), "part-tier")]
 [JsonDerivedType(typeof(PartMode), "part-mode")]
+[JsonDerivedType(typeof(PartNoted), "part-noted")]
 [JsonDerivedType(typeof(Handing), "handing")]
 [JsonDerivedType(typeof(MoveFailed), "move-failed")]
 [JsonDerivedType(typeof(Said), "said")]
@@ -58,6 +59,8 @@ public sealed record MoveFailed(string Why, string? NoAccountOf = null) : LineFa
 public sealed record PartTier(int Part, string? Ran) : LineFact;
 /// <summary>The mode the part's agent said it runs in after it opened, kept as <see cref="PartOpened"/> keeps the one it opened in.</summary>
 public sealed record PartMode(int Part, string Access, string Mode, bool PreAllowed) : LineFact;
+/// <summary>A word the part's agent door had for root as it ran (Codex preparing its Windows sandbox), by its catalogue key: a step of the story, changing nothing.</summary>
+public sealed record PartNoted(int Part, string Key) : LineFact;
 /// <summary>Key names where a word came from (a red's answer), so a replay of that source adds it once. Red is the requirement a word Delivery relays is about;
 /// Rest the file that keeps the whole of its findings past their bound, which the builder is told and no row shows; Commit the candidate it is about.</summary>
 public sealed record Said(int Word, string Words, Level Level, string By, string? Key, string? Red = null, string? Rest = null, string? Commit = null, string? Place = null) : LineFact;

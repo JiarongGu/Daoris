@@ -130,6 +130,7 @@ internal static class StoryRows
     {
         Started => (Say(LinesWords.StoryStarted, ("title", sessionTitle)), null),
         PartOpened p => (Say(LinesWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
+        PartNoted n => (Say(n.Key), null),   // the agent door's own catalogue word
         // A red Delivery relays: what is red in words (a check by its name, and that the line's declaration runs it where the candidate moved it), its output under it
         // as written; where the rest of it is in a file, an ellipsis (the file is the builder's alone).
         Said { By: "delivery", Red: Daoris.Delivery.Delivery.RootStop } => (Say(LinesWords.StoryRedStopped), null),   // root's own press: the catalogue's words, no English of Daoris's

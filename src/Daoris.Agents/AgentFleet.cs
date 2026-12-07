@@ -19,6 +19,8 @@ public sealed record AgentFleetOptions
     public TimeSpan SignInTimeout { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>How long an agent whose `auth/status` says "unknown" is asked again before it is taken as not able to say.</summary>
     public TimeSpan StatusWait { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long a session's first turn may show nothing before the door says why where it knows (Codex preparing its Windows sandbox).</summary>
+    public TimeSpan QuietWait { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>How far apart starts on one account go while its sign-in is near expiry and could not be renewed first.</summary>
     public TimeSpan RefreshStagger { get; init; } = TimeSpan.FromSeconds(10);
     public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
@@ -253,7 +255,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
             o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
-            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory), request.Mode));
+            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory), request.Mode, QuietWait: o.QuietWait));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };

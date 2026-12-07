@@ -38,7 +38,7 @@ internal static class AccountWords
     public const string ProviderClaude = "agents.provider.claude-code", ProviderClaudeAbout = "agents.provider.claude-code.about", ProviderCodex = "agents.provider.codex-acp",
         ProviderCodexAbout = "agents.provider.codex-acp.about", ProviderOther = "agents.provider.other", ProviderOtherAbout = "agents.provider.other.about",
         ProviderVersion = "agents.provider.version", ProviderMissing = "agents.provider.missing", ProviderInstalling = "agents.provider.installing", ProviderUpdating = "agents.provider.updating",
-        AdapterFailed = "agents.provider.failed";
+        AdapterFailed = "agents.provider.failed", CodexSandboxPreparing = "agents.codex.sandbox-preparing";
     public const string ActReadAll = "agents.account.act.read-all", Reading = "agents.account.reading", ReadFailed = "agents.account.read-failed",
         WindowFree = "agents.window.free", AgeNow = "agents.window.age.now", AgeMinutes = "agents.window.age.minutes", AgeHours = "agents.window.age.hours", AgeDays = "agents.window.age.days";
     public const string WindowResets = "agents.window.resets", WindowReset = "agents.window.reset", WindowResetUnknown = "agents.window.reset-unknown",

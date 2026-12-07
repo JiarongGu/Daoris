@@ -160,6 +160,8 @@ public sealed record ToolCalled(DateTimeOffset At, string Id, string? Server, st
 /// <summary>An MCP server Daoris gave the session: said at the open, and again Connected once the agent reaches it (Daoris's own served server, which it sees).</summary>
 public sealed record ServerGiven(DateTimeOffset At, string Name, bool Connected) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
+/// <summary>A word the door has for root as the run goes, by its catalogue key (Codex preparing its Windows sandbox while a first turn shows nothing): said once, never a failure.</summary>
+public sealed record Notice(DateTimeOffset At, string Key) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
 public sealed record SignedIn(DateTimeOffset At) : RunFact(At);
 /// <summary>A turn ended.</summary>

@@ -121,6 +121,7 @@
   "agents.provider.codex-acp.about": { "en": "OpenAI's coding agent, signed in with a ChatGPT account", "zh": "OpenAI 的编程智能体，用 ChatGPT 账号登录" },
   "agents.provider.other": { "en": "{agent}", "zh": "{agent}（智能体）" },
   "agents.provider.other.about": { "en": "A coding agent", "zh": "一个编程智能体" },
+  "agents.codex.sandbox-preparing": { "en": "Codex is preparing its Windows sandbox for this account. The first run can take a few minutes.", "zh": "Codex 正在为此账户准备 Windows 沙盒。首次运行可能需要几分钟。" },
   "agents.provider.missing": { "en": "Not installed yet: install it first, then sign in", "zh": "尚未安装：请先安装，再登录" },
   "agents.account.refused.label-empty": { "en": "That name is only control or direction marks, so it was not used", "zh": "该名称只含控制字符或方向标记，未被采用" },
   "agents.provider.version": { "en": "Installed, adapter version {version}", "zh": "已安装，适配器版本 {version}" },
