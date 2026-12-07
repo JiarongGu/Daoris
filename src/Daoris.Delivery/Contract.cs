@@ -13,7 +13,7 @@ public enum Step { Prove, Land, Red, Done, Stopped }
 
 /// <summary>What a landing waits on, since when and until when. On is a code: `requirement:&lt;name&gt;`, `code`, `lease`,
 /// `conflict`, `git`, `push`, `route` or `fault`.</summary>
-public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline, string? NextAct);
+public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline);
 
 public interface IDelivery
 {

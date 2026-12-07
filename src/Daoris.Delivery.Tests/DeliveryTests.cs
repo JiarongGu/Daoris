@@ -196,8 +196,8 @@ public class DeliveryTests
         var pass = requests.End(requests.Ask("checks", "abc", key: "tree"), Outcome.Pass, t.AddMinutes(2));
         Assert.Equal((Step.Prove, "requirement:reader", t.AddMinutes(2)), Tuple(Judge([new("checks"), new("reader", true)], At(0, taken), At(1, new Submitted(candidate)), At(2, pass))));
         var ask = requests.Ask("checks", "abc", key: "tree", deadline: t.AddMinutes(16));
-        Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16), "answer"), Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
-        Assert.Equal(new Waiting(Step.Red, "", t.AddMinutes(3), null, null),   // a red ends the act for that candidate; the next commit is judged in the same log
+        Assert.Equal(new Waiting(Step.Prove, "requirement:checks", t.AddMinutes(2), t.AddMinutes(16)), Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask)));
+        Assert.Equal(new Waiting(Step.Red, "", t.AddMinutes(3), null),   // a red ends the act for that candidate; the next commit is judged in the same log
             Judge([new("checks")], At(0, taken), At(1, new Submitted(candidate)), At(2, ask), At(3, new Red("checks", "why", "abc"))));
         Waiting Retry(int streak) => Judge([new("checks")], [At(0, taken), At(1, new Submitted(candidate)), .. Enumerable.Range(0, streak).Select(i => At(2 + 2 * i, requests.End(requests.Ask("checks", "abc", key: "tree"), Outcome.Broken, t.AddMinutes(3 + 2 * i))))]);
         Assert.Equal([1, 4, 16], new[] { 1, 2, 3 }.Select(s => (Retry(s).Deadline!.Value - Retry(s).Since).TotalMinutes));   // asked again after these minutes

@@ -28,7 +28,7 @@ did not settle; the session's next commit is the next candidate, judged in the s
 public sealed record Candidate(string Commit, string Tree, string Change);   // Change: the patch id against the line
 public enum Step { Prove, Land, Red, Done, Stopped }
 public enum Outcome { Pass, Red, Refused, TimedOut, Broken }
-public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline, string? NextAct);
+public sealed record Waiting(Step Step, string On, DateTimeOffset Since, DateTimeOffset? Deadline);
 
 public interface IDelivery
 {
