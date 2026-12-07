@@ -100,7 +100,6 @@ public class LaunchEnvironmentTests : IDisposable
         Assert.Equal("1", Launched(AgentId.ClaudeCode)["GIT_CONFIG_COUNT"]);
     }
 
-
     [Fact]
     public void An_agent_s_usage_command_runs_in_the_same_environment_and_claude_s_runs_its_configured_cli_where_one_is_set()
     {

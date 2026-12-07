@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 // A stand-in agent for tests. `acp` (the default, as an account of Claude launched in its place has no argument) speaks the agent side of the Agent Client Protocol; `usage` answers the way an
 // agent's usage read does; `app-server` answers Codex's (initialize, `account/read` with the body `account-read.json` holds, else someone signed in, and the rate-limit read on a plus plan; its login is `Login`), or plays a script of the server's side where `app-server-script.jsonl` is in the home (`Script`); `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
 // conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
-// records the method it was given in `authenticated`, and waits first while `login-hold` exists; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
+// records the method it was given in `authenticated`, and waits first while `login-hold` exists; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists; it dies with code 3 and a line naming a path on its error stream while `usage-fails` exists) and `load-only`
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. Each open reports the mode it runs in, as Claude does (`auto`
@@ -396,7 +396,7 @@ static class Acp
         if (text.Contains("stub:hold")) while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);
         if (text.Contains("stub:crash")) { Console.Error.WriteLine("stub crashed"); throw new Exit(3); }
         if (text.Contains("stub:internal")) throw new Refusal(-32000, "internal error");
-        if (text.Contains("stub:leak")) { Console.Error.WriteLine($"key {Environment.GetEnvironmentVariable("DAORIS_API_KEY")} at https://user:hunter2@host.example/v1"); throw new Exit(3); }
+        if (text.Contains("stub:leak")) { Console.Error.WriteLine($"at https://user:hunter2@host.example/v1"); throw new Exit(3); }
         // Test only (this program is referenced by test projects alone and never ships): the words a provider's overload error carries,
         // so a test can see a part end as transient and be retried.
         // While a file named `provider-down` is in the account home, every prompt meets it, so a retry (which carries no cue) meets it too.

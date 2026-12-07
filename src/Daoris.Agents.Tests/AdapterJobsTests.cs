@@ -104,6 +104,6 @@ public class AdapterJobsTests : IDisposable
         Assert.Same(first, second);
         await first.WaitAsync(Harness.Guard);
         Assert.Equal(("1.0.0", null), (jobs.VersionOf(Claude), jobs.Of(Claude)));
-        Assert.Throws<ArgumentException>(() => { _ = jobs.Start(TestAgents.Stub, update: false); });   // a kind that ships as no package has nothing to install
+        Assert.Throws<ArgumentException>(() => { _ = jobs.Start(TestAgents.Stub, update: false); });   // a kind that is no shipped agent has nothing to install
     }
 }

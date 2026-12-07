@@ -318,8 +318,7 @@ public sealed class Accounts                              // over FileStore, the
   seen by a running host's next start) and `AgentFleetOptions.Toolchain` is how a fleet finds each kind's program. A kind that ships as a
   package (`AgentAdapter.Package`: Claude's and Codex's adapters) with no record cannot start a run and says `agent update <kind>`; a sign-in of
   such a kind does not install it (`UnstartedKind.NotInstalled`, said on its card): the provider list does, through `AdapterJobs` (the toolchain's own update, one job per kind with its cancel, its
-  version, and its failure in catalogue words, whatever the installer threw being the host log's); the
-  a kind that has none starts its program as it is named. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
+  version, and its failure in catalogue words, whatever the installer threw being the host log's); a kind that has none starts its program as it is named. `cli` is the agent's own program found in the same install (`FindCli`: Claude's platform package
   of its SDK, Codex's CLI package, which the adapter depends on).
 - `ToolchainUpdater` over an `IToolInstaller` (`NpmInstaller`: `npm view <package> version` and `npm install --prefix <folder>
   <package>@<version> --ignore-scripts`, no shell, each bound by a timeout, every line to the host log; `FolderRegistry`, the tests' folder

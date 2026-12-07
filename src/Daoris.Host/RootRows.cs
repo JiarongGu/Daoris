@@ -7,7 +7,7 @@ namespace Daoris.Host;
 
 /// <summary>Root's three composers and what they pick from, as rows: `composer/ask` (children: the door `choice/assistant` first, which Views hears and puts to her session, then the registered repositories, kind `repository`, which this
 /// source also publishes from `repositories.json`), `composer/repository` and `composer/account`, the provider list (shape Providers; children: a `provider/<agent>` row for each agent the window
-/// can add (not a kind signed in by a key), with its name, what it is, where its adapter stands (not installed, installing, installed with its version, updating) and its acts: *Install* until it is
+/// can add with its name, what it is, where its adapter stands (not installed, installing, installed with its version, updating) and its acts: *Install* until it is
 /// installed, then *Sign in* and, where the agent keeps one, *Use this machine's own sign-in*, and *Update*; while a job runs, *Cancel*; no name is asked).
 /// A press with its words as payload (a pick as the id of the choice row) runs the very verb of the command line (`open`, `repo add`, `account add --machine`) through
 /// <see cref="Verbs"/> as root, so the host stays the one place each is judged; a refusal comes back as its words. Views has already refused any press that

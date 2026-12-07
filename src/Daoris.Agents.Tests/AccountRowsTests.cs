@@ -988,9 +988,10 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
-    public async Task Looks_within_the_interval_start_no_new_reads_and_one_sweep_is_in_flight_at_a_time()
+    public async Task Looks_within_the_interval_start_no_new_reads_one_sweep_is_in_flight_at_a_time_and_a_kind_with_no_probe_is_never_asked()
     {
         Ready("a");
+        Ready("keyed", TestAgents.StubNoModes);
         var release = new TaskCompletionSource();
         agents.Hold = () => release.Task;
         var first = rows.Look(true);
@@ -1002,6 +1003,7 @@ public class AccountRowsTests : IDisposable
         await rows.Look(false);
         await rows.Look(true);
         Assert.Equal(1, agents.ReadCount);
+        Assert.DoesNotContain(agents.Asked, id => accounts.List().Single(a => a.Id.Value == id).Agent.Value == "stub-no-modes");
     }
 
     [Fact]

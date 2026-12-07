@@ -54,7 +54,7 @@ sealed class Units : IDisposable
     public readonly Action RefreshMap;
     public readonly Func<RepoId?, Task> RequestMap;
 
-    /// <summary>What may hold a role cast at the machine: each agent this home knows that the window can add an account of (a kind signed in by a key is not offered until it can be), on any account or on one of its own.</summary>
+    /// <summary>What may hold a role cast at the machine: each agent this home knows that the window can add an account of, on any account or on one of its own.</summary>
     IReadOnlyList<(string Agent, string Account, string? Name)> Offers() => [.. Fleet.Known.SelectMany(a => new[] { (a.Id.Value, "any", (string?)null) }.Concat(Accounts.Of(a.Id).Select(x => (a.Id.Value, x.Id.Value, (string?)x.Tag))))];
 
     public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null, Action<string>? openLink = null)

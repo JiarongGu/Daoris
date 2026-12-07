@@ -170,7 +170,7 @@ public class StubRunTests : IDisposable
     }
 
     [Fact]
-    public async Task An_auth_code_during_a_prompt_is_not_a_sign_out_and_the_words_a_failure_carries_hold_no_key_and_no_url_userinfo()
+    public async Task An_auth_code_during_a_prompt_is_not_a_sign_out_and_the_words_a_failure_carries_hold_no_url_userinfo()
     {
         var account = await h.SignedIn(TestAgents.Stub, "a");
         var (_, internalError) = await h.Start(h.Request("stub:internal"));
@@ -182,7 +182,6 @@ public class StubRunTests : IDisposable
         h.Accounts.Switch(account, true);
         var (_, leak) = await h.Start(h.Request("stub:leak", account: account));
         var raw = One<Ended>(await leak.ThroughEnd()).Raw!;
-        Assert.DoesNotContain("sk-sekret-1", raw);
         Assert.DoesNotContain("hunter2", raw);
         Assert.Contains("https://***@host.example", raw);
     }

@@ -255,7 +255,7 @@ public partial class ViewsTests
         var studio = await page.OpenShowingAsync("settings/accounts", "provider/claude-code");
         var list = Row(studio, "composer/account")!;
         Assert.Equal("Providers", (string?)list["shape"]);
-        Assert.Equal(["provider/claude-code", "provider/codex-acp"], list["children"]!.AsArray().Select(c => (string?)c).Order());  
+        Assert.Equal(["provider/claude-code", "provider/codex-acp"], list["children"]!.AsArray().Select(c => (string?)c).Order());
         Assert.Equal(["sign-in", "use-machine", "update"], Row(studio, "provider/claude-code")!["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
 
         var own = await page.PressAsync("provider/claude-code", "sign-in", new { });

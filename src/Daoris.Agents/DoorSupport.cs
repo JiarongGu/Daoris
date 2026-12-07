@@ -29,7 +29,7 @@ internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter 
     Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own, bool MachineSignIn = false, TimeSpan QuietWait = default)
 {
     // MachineSignIn: the account uses the agent's own sign-in on this machine, which a sign-in reads first and logs in only where it is signed out.
-    /// <summary>Words an agent left, with the account's key as *** and a URL's userinfo cut, before they reach a fact or a row.</summary>
+    /// <summary>Words an agent left, with a URL's userinfo cut, before they reach a fact or a row.</summary>
     public string Clean(string words) => Redaction.Clean(words);
     /// <summary>The words of an error reply or an exit.</summary>
     public Failure Read(string words) => Adapter.Read(Clean(words), Core.Now, Zone);
