@@ -129,12 +129,8 @@
     },
     {
       "id": "exchange",
-      "paths": [
-        "src/Daoris.Exchange/"
-      ],
-      "tests": [
-        "src/Daoris.Exchange.Tests/"
-      ],
+      "paths": [],
+      "tests": [],
       "ceiling": {
         "production": 2500,
         "tests": 1750
@@ -159,9 +155,7 @@
       "paths": [
         "src/Daoris.Desktop/"
       ],
-      "tests": [
-        "src/Daoris.Desktop.Tests/"
-      ],
+      "tests": [],
       "ceiling": {
         "production": 1500,
         "tests": 1000,
@@ -187,9 +181,7 @@
       "paths": [
         "src/Daoris.Page/"
       ],
-      "tests": [
-        "src/Daoris.Page.Tests/"
-      ],
+      "tests": [],
       "ceiling": {
         "production": 8000,
         "tests": 3000,

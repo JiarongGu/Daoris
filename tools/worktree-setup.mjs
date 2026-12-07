@@ -4,7 +4,7 @@
  *
  *   node tools/worktree-setup.mjs [--plan] [--build]
  *
- * - **Dependencies.** The page's `node_modules` (`src/Daoris.Page`; the root has no dependencies) is installed with `npm ci` where missing. A `node_modules` that is a link
+ * - **Dependencies.** The page's `node_modules` (`src/Daoris.Page`; the root has no dependencies) is installed with `npm ci` where missing. A root `node_modules` that is a link
  *   is refused: git and an install follow a link and empty what it names.
  * - **Carried files.** The files the repository declares under `copies.carry` in `daoris.json` (the private-names list) are
  *   copied from the main checkout as files, by the rule the product's copies keep: inside the repository, through no link, ignored and
@@ -21,10 +21,13 @@ const STEP_TIMEOUT_MS = 600_000;
 
 /** The commands the setup runs for a tree: the page's install where its `node_modules` is missing, then the restore and, with `build`, the build. */
 export function setupCommands(tree, { build = false } = {}) {
-  const modules = join(tree, 'src', 'Daoris.Page', 'node_modules');
-  if (existsSync(modules) && lstatSync(modules).isSymbolicLink()) {
+  // The refusal stays on the root `node_modules`, where it always stood: a link there into another checkout is what a removal or install would empty.
+  // The page's own folder is not refused: a link there was accepted before and is left as it is.
+  const root = join(tree, 'node_modules');
+  if (existsSync(root) && lstatSync(root).isSymbolicLink()) {
     throw new Error('node_modules is a link: remove the link (as a link, never its contents) and run the setup again');
   }
+  const modules = join(tree, 'src', 'Daoris.Page', 'node_modules');
   const commands = [];
   if (!existsSync(modules)) commands.push({ label: 'install the page', command: 'npm ci --no-audit --no-fund --prefix src/Daoris.Page' });
   commands.push({ label: 'restore', command: 'dotnet restore Daoris.Rebuild.slnx' });

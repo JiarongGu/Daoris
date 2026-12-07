@@ -32,11 +32,9 @@ function lines(file: string): number {
 const sum = (list: string[], dirs: string[], root: string, keep: (f: string) => boolean = () => true) =>
   list.reduce((n, f) => (dirs.some((d) => under(f, d)) && keep(f) ? n + lines(join(root, f)) : n), 0);
 
-const isProduction = (f: string) => !testFile.test(f);
-
 // Whether a file is a unit's production, as the rows count it and the land's tests-first rule reads it.
 export const isProductionFile = (config: Config) => (f: string) =>
-  isProduction(f) && config.units.some((u) => u.paths.some((d) => under(f, d))) && !config.units.some((u) => u.tests.some((d) => under(f, d)));
+  !testFile.test(f) && config.units.some((u) => u.paths.some((d) => under(f, d))) && !config.units.some((u) => u.tests.some((d) => under(f, d)));
 
 // The production files of every unit; the duplicates census reads these.
 export const production = (root: string, config: Config = loadConfig(root)) => tracked(root).filter(isProductionFile(config));
@@ -47,6 +45,7 @@ export function loadConfig(root: string): Config {
 
 export function census(root: string, config: Config = loadConfig(root)) {
   const list = tracked(root);
+  const isProduction = isProductionFile(config);
   const rows: Row[] = config.units.map((unit) => {
     const production = sum(list, unit.paths, root, isProduction);
     const tests = sum(list, unit.paths, root, (f) => testFile.test(f)) + sum(list, unit.tests, root);

@@ -1,8 +1,8 @@
 # Wave 0: the loop kit
 
 The rebuild (D379, `ROADMAP.md`) lands outside the product's own delivery. This note is the first slice of unit 11: the
-few tools the steward and its builders land with. Everything here is TypeScript run by Node 26 as written
-(`node tools/x.ts`), with no package beyond Node's own modules.
+few tools the steward and its builders land with. Everything here is run by Node 26 as written (`node tools/x.ts`; the
+worktree helpers are `.mjs`), with no package beyond Node's own modules.
 
 ## Where new code grows
 
@@ -54,23 +54,26 @@ the units' row sources repeating one feed, left it when the feed moved into the 
 ## `tools/rebuild-checks.ts`
 
 The check set for one landing, in order, stopping at the first red, each step's wall time printed, the whole under five
-minutes:
+minutes (`steps` in the file is the list; a step whose input does not exist is skipped):
 
-1. `dotnet build Daoris.Rebuild.slnx -warnaserror` when the solution exists;
-2. `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project;
-3. `node tools/size-census.ts`, `node tools/references-census.ts`, `node tools/sleeps-census.ts` and
-   `node tools/duplicates-census.ts`;
-4. the private-name scan: `daoris check names`, the doctrine executable from the solution's build (D381); it passes only when it says so;
-5. `node --test tools/rebuild/` (the kit's own tests).
+1. `build`: `dotnet build Daoris.Rebuild.slnx -warnaserror`;
+2. `test`: `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project;
+3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;
+4. the censuses: `census` (size), `references`, `sleeps` and `duplicates`;
+5. `decisions`: `tools/decision-status.ts --check`;
+6. `doctrine`: `daoris check`, the doctrine executable from the solution's build (D381); it passes only when it says
+   `passed names:`;
+7. `kit-tests`: `node --test tools/rebuild/` (the kit's own tests).
 
 It takes `--dir <checkout>` (default the current one) and writes a one-line verdict to
 `local/land/verdicts.jsonl`: commit, steps, wall, green or the red step.
 
 Two full runs together slow each other more than twice over, so a run takes a lock first and a second waits for it
-(`tools/receipt.ts`; the lock is `daoris-checks/checks.lock` in the repository's common git directory, holding pid and
+(`tools/receipt.ts`; the lock is `daoris-checks/run.lock` in the repository's common git directory, holding pid and
 branch). The wait prints whose lock it is and is bounded by `DAORIS_CHECKS_WAIT_MS` (default 20 minutes), after which the
-run stops; a lock whose pid is gone is taken over, and so is a lock file that stays unreadable past 10 s (a waiter
-renames the stale file aside and checks it before removing it, so a fresh lock is never deleted). Windows may reuse a
+run stops; a lock whose pid is gone is taken over, and so is a lock file that stays unreadable past 10 s (one waiter at a time
+takes over under a guard file, reads the lock again inside it and removes it only if it is the stale one it judged, so a fresh lock is never deleted; a takeover
+that cannot be done waits out the deadline like a live holder). Windows may reuse a
 dead holder's pid for another program: that lock waits out its bound and then says so. A green run that began and ended
 on a clean worktree with the same tree also writes a receipt,
 `daoris-checks/receipts/<tree hash>.json` in the same place (shared by every worktree, never tracked, written whole and
@@ -83,7 +86,7 @@ profiles, it keeps no receipt of a check).
 
 Lands one branch on `main` in the main checkout:
 
-1. Refuses unless the main checkout is on `main` with nothing uncommitted, takes the same lock under the name `land` (`daoris-checks/land.lock`; a land already running refuses at once, a dead one's is taken over), and the branch has a worktree (found by
+1. Refuses unless the main checkout is on `main` with nothing uncommitted, takes the same lock mechanism under its own file (`daoris-checks/land.lock`; a land already running refuses at once, a dead one's is taken over; it does not wait for a builder's checks, which hold `run.lock`), and the branch has a worktree (found by
    `git worktree list --porcelain`).
 2. In the branch's worktree: `git rebase main`; on conflict, `git rebase --abort` and refuse, naming the files.
 3. Refuses a commit on the branch above `main` whose message lacks a `Co-Authored-By:` line, naming it.
@@ -97,7 +100,7 @@ Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-
 
 ## Tests
 
-`tools/rebuild/*.test.ts` with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
+`tools/rebuild/*.test.ts` and `*.test.mjs` (the worktree helpers') with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
 fails; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
 one gone fails), land's refusals (a dirty main, a commit without the line, a
 conflict) on a scratch repository made under `_fixtures/`. No test waits on time.
