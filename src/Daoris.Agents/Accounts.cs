@@ -71,7 +71,7 @@ public sealed class Accounts
 
     static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
 
-    /// <summary>Where the agent keeps the machine's own sign-in, for an account that uses it; null for a kind signed in by a key.</summary>
+    /// <summary>Where the agent keeps the machine's own sign-in, for an account that uses it; null for a kind that keeps none.</summary>
     public string? MachineHomeOf(AgentId agent) => (Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent))).MachineHome;
 
     /// <summary>Adds an account of an agent in a folder it owns, which no other account holds: two accounts on one folder are one sign-in and one
@@ -240,8 +240,9 @@ public sealed class Accounts
         return Read().Accounts;
     }
 
+    // A record of a kind no adapter serves (one an earlier build wrote) is absent: never listed, never offered a sign-in, dropped by the next write.
     (List<AccountFact> Accounts, Dictionary<string, int> Issued) Read() =>
-        store.Read<AccountsFile>(FileName) is { } file ? ([.. file.Accounts], new(file.Issued ?? new Dictionary<string, int>())) : ([], []);
+        store.Read<AccountsFile>(FileName) is { } file ? ([.. file.Accounts.Where(a => Adapters.Any(x => x.AccountKey == a.Agent))], new(file.Issued ?? new Dictionary<string, int>())) : ([], []);
 
     void Update(AccountId account, Func<AccountFact, AccountFact> change) =>
         Change(list =>

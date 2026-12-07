@@ -69,6 +69,20 @@ public class AccountsTests : IDisposable
     }
 
     [Fact]
+    public void A_stored_account_of_a_kind_no_adapter_serves_is_read_as_absent_and_a_write_drops_it()
+    {
+        var a = accounts.Add(AgentId.ClaudeCode, dir.Sub("a"));
+        var file = store.Read<System.Text.Json.Nodes.JsonObject>("accounts")!;
+        file["accounts"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["id"] = "acct-gone", ["agent"] = "openai-compatible", ["number"] = 1, ["folder"] = dir.Sub("gone"), ["added"] = clock.Now, ["on"] = true });
+        store.Write("accounts", file);
+
+        Assert.Equal([a], accounts.List().Select(x => x.Id));
+        Assert.Null(accounts.Find("acct-gone"));
+        accounts.Rename(a, "Work");
+        Assert.DoesNotContain("openai-compatible", File.ReadAllText(Path.Combine(dir.Path, "accounts.json")));
+    }
+
+    [Fact]
     public async Task Two_adds_at_once_on_one_folder_make_one_account_and_the_other_is_refused()
     {
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => { try { accounts.Add(AgentId.ClaudeCode, dir.Sub("one")); return true; } catch (ArgumentException) { return false; } })));
