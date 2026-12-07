@@ -9,9 +9,9 @@
         "src/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 2648,
-        "tests": 1629,
-        "ratio": 0.62
+        "production": 2665,
+        "tests": 1671,
+        "ratio": 0.63
       }
     },
     {
@@ -24,9 +24,9 @@
         "src/Daoris.Agents.Stub/"
       ],
       "ceiling": {
-        "production": 5412,
-        "tests": 6199,
-        "ratio": 1.15
+        "production": 5400,
+        "tests": 6235,
+        "ratio": 1.16
       }
     },
     {
