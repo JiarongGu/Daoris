@@ -271,7 +271,7 @@ sealed class SetupRows(Home home, Units units, IClock clock, Action<string> log)
     /// <summary>Who a role may be cast to: each agent the window can sign in, with any of its accounts or one of them.</summary>
     List<Row> CastOptions(string id, string repo)
     {
-        return [.. units.Fleet.Known.Where(a => !a.KeySigned).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
+        return [.. units.Fleet.Known.Where(a => !a.KeySigned || a.TakesKey).SelectMany(a => new[] { Make($"{id}/{a.Id.Value}/any", "choice", repo, Say("host.setup.option.any", ("agent", a.Id.Value))) }
             .Concat(units.Accounts.Of(a.Id).Select(c => Make($"{id}/{a.Id.Value}/{c.Id.Value}", "choice", repo, Say("host.setup.option.account", ("agent", a.Id.Value), ("name", c.Tag))))))];
     }
 

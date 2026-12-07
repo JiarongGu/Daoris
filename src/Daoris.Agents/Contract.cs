@@ -72,8 +72,9 @@ public sealed record ApiEndpoint(string BaseUrl, string Model, string Key)
     public override string ToString() => $"ApiEndpoint({BaseUrl}, {Model})";
 }
 
-/// <summary>`KeySigned` is true for a kind signed in by a key, which no sign-in of the agent's own completes.</summary>
-public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models, bool KeySigned = false, string? Package = null, bool OwnSignIn = false);
+/// <summary>`KeySigned` is true for a kind signed in by a key, which no sign-in of the agent's own completes; `TakesKey` for one whose key the owner gives in the window (<see cref="Accounts.GiveKey"/>),
+/// where the kind names its API itself.</summary>
+public sealed record AgentInfo(AgentId Id, IReadOnlyList<string> Models, bool KeySigned = false, string? Package = null, bool OwnSignIn = false, bool TakesKey = false);
 
 public interface IAgents
 {
@@ -114,16 +115,19 @@ public enum UnstartedKind { NotInstalled, NotStarted }
 
 /// <summary>Why a sign-in ended with no word of the agent's on the card: it offers no login that bills no use, its browser login could not start and its server has no
 /// device-code login, its login failed for a reason other than authentication, its process ended, nobody finished it in time, or another account of a kind that signs in
-/// one at a time on the machine is signing in.</summary>
-public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout, Busy }
+/// one at a time on the machine is signing in. For a kind signed in by a key, Daoris's own check of the key before any agent starts: the key refused, the key's tier unable to
+/// reach the model (a free key's refusal of a paid model), the key at a rate limit now, or the model not known to the endpoint.</summary>
+public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout, Busy, KeyRefused, ModelOutOfTier, KeyLimited, ModelUnknown }
 
-public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null, TimeSpan? limit = null)
+public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null, TimeSpan? limit = null, string? model = null)
     : InvalidOperationException($"the sign-in of {agent.Value} stopped ({why}){(detail is null ? "" : ": " + detail)}")
 {
     public AgentId Agent { get; } = agent;
     public SignInWhy Why { get; } = why;
     /// <summary>The time a sign-in was given, for <see cref="SignInWhy.Timeout"/>.</summary>
     public TimeSpan? Limit { get; } = limit;
+    /// <summary>The model a key was checked against, for the key check's refusals.</summary>
+    public string? Model { get; } = model;
 }
 
 /// <summary>Why a sign-in could not start its agent: no adapter is installed, or its program did not start (Why: the system's words).</summary>

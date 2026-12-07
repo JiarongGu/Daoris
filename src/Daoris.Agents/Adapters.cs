@@ -24,7 +24,7 @@ internal abstract class AgentAdapter
     /// <summary>The shipped agents with the machine's own sign-ins kept under `profile` (the user's profile folder), so a test can keep them under its scratch.</summary>
     public static IReadOnlyList<AgentAdapter> ShippedIn(string profile) => In(profile);
 
-    static AgentAdapter[] In(string profile) => [new ClaudeAdapter(profile), new CodexAdapter(profile), new OpenAiAdapter()];
+    static AgentAdapter[] In(string profile) => [new ClaudeAdapter(profile), new CodexAdapter(profile), new OpenAiAdapter(), new GeminiAdapter()];
 
     /// <summary>The agents Daoris ships. A fleet and its accounts may be given more (the tests register their stand-in).</summary>
     public static IReadOnlyList<AgentAdapter> Shipped => All;
@@ -59,14 +59,22 @@ internal abstract class AgentAdapter
     public virtual string? CredentialFile => null;
     /// <summary>True for a kind whose sign-ins run one at a time on the machine (Codex's browser login takes one localhost port, and a second login cancels the first).</summary>
     public virtual bool OneSignInAtATime => false;
-    /// <summary>True for a kind signed in by a key, which sign-in checks against the endpoint before any agent starts (<see cref="KeyCheck"/>).</summary>
+    /// <summary>True for a kind signed in by a key, which sign-in checks against the endpoint before any agent starts (<see cref="CheckKeyAsync"/>).</summary>
     public virtual bool ChecksKey => false;
+    /// <summary>The address of the API a kind signed in by a key is held by, where the kind names one itself; null where the endpoint is configured (the OpenAI-compatible kind's).</summary>
+    public virtual string? ApiBase => null;
+    /// <summary>Why the endpoint refuses the key (and, where the kind checks one, its model), by a check of Daoris's own before any agent starts; null where it accepts or gave no reading.</summary>
+    internal virtual async Task<SignInWhy?> CheckKeyAsync(ApiEndpoint endpoint, CancellationToken ct) => await KeyCheck.AcceptedAsync(endpoint, ct) == false ? SignInWhy.KeyRefused : null;
+    /// <summary>How the agent's ACP answers and asks differ from the shape Claude's and Codex's adapters share.</summary>
+    internal virtual AcpDialect Dialect => AcpDialect.Standard;
     /// <summary>Who the agent's own sign-in says the account in `home` is signed in as, from the profile it keeps there beside its credential (never the credential
     /// itself); null for an agent that keeps none (Codex's one record of who signed in is its credential, `auth.json`, so it says nothing here).</summary>
     public virtual AccountIdentity? Identity(string home) => null;
     public abstract string Program { get; }
     /// <summary>The npm package that is this agent's adapter, which Daoris installs and updates itself; null for an agent that has none.</summary>
     public virtual string? Package => null;
+    /// <summary>The version of the package an install and an update take, where the agent is pinned; null takes the newest.</summary>
+    public virtual string? Pin => null;
     /// <summary>The catalogue keys of the provider's name and of the line that says what it is; null for an agent with no words of its own.</summary>
     public virtual (string Name, string About)? ProviderWords => null;
     /// <summary>The name the window and an account's tag give the agent ("Claude Code"): a product's name, one word in both languages, the same as its `agents.provider.*` entry; an agent with none is its id.</summary>
@@ -75,7 +83,8 @@ internal abstract class AgentAdapter
     public virtual string? CliName => null;
     /// <summary>The agent's own command line program inside an install of its package, or null where the install holds none.</summary>
     public virtual string? FindCli(string install) => null;
-    public abstract IReadOnlyList<string> Arguments { get; }
+    /// <summary>The arguments of a launch, worked out for it (the model asked, the files of the launch's own folder).</summary>
+    public virtual IReadOnlyList<string> Arguments(LaunchInput input) => [];
     /// <summary>Variables this agent needs beyond the account's home.</summary>
     public abstract IReadOnlyDictionary<string, string> Needs(LaunchInput input);
 
@@ -147,7 +156,6 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
         OperatingSystem.IsWindows() ? @"C:\Program Files\ClaudeCode\managed-settings.json"
             : OperatingSystem.IsMacOS() ? "/Library/Application Support/ClaudeCode/managed-settings.json" : "/etc/claude-code/managed-settings.json",
     ];
-    public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["you(?:'|’)ve hit your ", "authentication required"];
 
     // Claude's own sign-in writes who signed in to `.claude.json` in its folder (`oauthAccount`; its tokens are in `.credentials.json`, never read here); the machine's own,
@@ -239,7 +247,6 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         "{\"id\":3,\"method\":\"account/read\",\"params\":{\"refreshToken\":false}}",
         "{\"id\":2,\"method\":\"account/rateLimits/read\"}",
     ], UsageSource.AppServer, UsageReads.Codex) { Who = UsageReads.CodexWho };
-    public override IReadOnlyList<string> Arguments => [];
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => Here.OtherToken ? LaunchEnvironment.SafeToGit(input) : new Dictionary<string, string>();
 
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
@@ -262,7 +269,6 @@ internal sealed class OpenAiAdapter : AgentAdapter
     public override string? HomeVariable => null;
     public override bool ChecksKey => true;
     public override string Program => "openai-acp";
-    public override IReadOnlyList<string> Arguments => [];
     protected override IReadOnlyList<string> Openings => ["no key"];
 
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>

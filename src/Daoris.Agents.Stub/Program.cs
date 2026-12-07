@@ -19,7 +19,8 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) => { Console.Error.WriteLin
 // One line is one write: the console's own writer cuts a long line into 256-character writes, and a reader taking a line the stub wrote in pieces has stalled on the later pieces until the stub ended.
 Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false), 1 << 16) { AutoFlush = true });
 Console.InputEncoding = new UTF8Encoding(false);
-var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetEnvironmentVariable("CODEX_HOME") ?? Directory.GetCurrentDirectory();
+var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetEnvironmentVariable("CODEX_HOME")
+    ?? Environment.GetEnvironmentVariable("GEMINI_CLI_HOME") ?? Directory.GetCurrentDirectory();
 Directory.CreateDirectory(Path.Combine(home, "conversations"));
 // The `-c key=value` settings before the command, as Codex's own CLI takes them; the door's app-server keeps them, one per line, in `app-server-settings`.
 var settings = new List<string>();
@@ -29,6 +30,7 @@ if (args.FirstOrDefault() is null or "acp" or "usage") Credentials.Refresh(home)
 switch (args.FirstOrDefault() ?? "acp")
 {
     case "acp": return Acp.Run(home);
+    case "--acp": return Acp.Run(home, args);   // started as Gemini CLI is: its answers are the `replay.json` a test writes in the home, shaped as Gemini CLI 0.72.1 answers
     case "usage":
         Shared.Append(Path.Combine(home, "usage-reads"), "read\n");
         while (File.Exists(Path.Combine(home, "usage-hold"))) Thread.Sleep(20);
@@ -254,12 +256,15 @@ static class Acp
     static string? toolServer;
     static int toolCalls;
 
-    public static int Run(string homeFolder)
+    public static int Run(string homeFolder, string[]? argv = null)
     {
         home = homeFolder;
         // Where a test names a folder in STUB_RECORD, each agent writes its environment there and appends every prompt it is given, so a test can look in both.
         if (Environment.GetEnvironmentVariable("STUB_RECORD") is { Length: > 0 } record)
+        {
             File.WriteAllLines(Path.Combine(record, $"env-{Environment.ProcessId}.txt"), Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().Select(v => $"{v.Key}={v.Value}"));
+            File.WriteAllLines(Path.Combine(record, $"args-{Environment.ProcessId}.txt"), argv ?? []);   // the arguments it was started with, one a line
+        }
         while (Console.In.ReadLine() is { } line)
         {
             if (JsonNode.Parse(line) is not JsonObject message || message["method"]?.GetValue<string>() is not { } method) continue;

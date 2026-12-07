@@ -3,8 +3,13 @@ using Daoris.Kernel;
 
 namespace Daoris.Agents;
 
+/// <summary>What a launch is worked out from. Model is the one the run asked for; Scratch the folder Daoris owns for a launch's own files, neither the home nor the copy.</summary>
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
-    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null, (string Name, string Email)? CommitAs = null);
+    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null, (string Name, string Email)? CommitAs = null, string? Model = null, string? Scratch = null)
+{
+    public static readonly string DefaultScratch = Path.Combine(Path.GetTempPath(), "daoris-launch");
+    public string Own => Scratch ?? DefaultScratch;
+}
 
 /// <summary>The one place a launch is worked out: what a started agent inherits, what it is given, where it is created. A session
 /// never inherits another agent's credentials or home, a pay-per-use key, or the host's own variables.</summary>
@@ -13,7 +18,7 @@ internal static class LaunchEnvironment
     public const string HostTokenPrefix = "DAORIS_";
 
     // Whatever a session of these agents or their makers sets for its children (its flag, entry point, port, thread, a proxy it was pointed at) is no list's to name: the prefix is left behind, and the adapter sets its own below.
-    // GEMINI and GOOGLE: an owner's own Gemini key would otherwise reach every agent's shell, and `GEMINI_SYSTEM_MD` would load a repository's own prompt into Gemini.
+    // An owner's own key under any of these names would otherwise reach every agent's shell (and a maker's switch, such as one loading a repository's own system prompt, its agent).
     static readonly string[] MakersPrefixes = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK", "GEMINI", "GOOGLE"];
 
     static readonly string[] Dropped =
@@ -40,7 +45,7 @@ internal static class LaunchEnvironment
         if (input.CommitAs is { } who)   // who a commit in the agent's own shell is by: the repository's identity, never the machine's global one; it limits nothing
             foreach (var role in new[] { "AUTHOR", "COMMITTER" }) (environment[$"GIT_{role}_NAME"], environment[$"GIT_{role}_EMAIL"]) = (who.Name, who.Email);
 
-        return new ProcessSpec(Started(input.Program ?? adapter.Program), adapter.Arguments, input.WorkingDirectory, environment,
+        return new ProcessSpec(Started(input.Program ?? adapter.Program), adapter.Arguments(input), input.WorkingDirectory, environment,
             ClearInherited: true, Stdin: null);
     }
 

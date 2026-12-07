@@ -130,11 +130,45 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   prompt; prompt; cancel). `claude-code` runs as Claude's ACP adapter (`claude-code-acp`), whose permission asks the door
   answers through `StartRequest.AskPermission`. Claude's native pipe (`claude -p`, stream-json) is kept only for the usage
   read (`get_usage`); it has no run path. Each agent is a configuration of the door plus its adapter.
-- **Three kinds of agent, no more** (anything else is a plugin, later): Claude through `claude-code-acp`; Codex through
+- **Four kinds of agent** (anything else is a plugin, later): Claude through `claude-code-acp`; Codex through
   its own CLI (`codex app-server`, its sign-in included; until the native install, the `codex-acp` package is still what is installed and updated, its ACP handshake checking an install, and where the CLI comes from); and an OpenAI-compatible API, an ACP harness program (`openai-acp`) configured by a base URL, a model and an
   API key, each handed in its own variable (`DAORIS_API_BASE_URL`, `DAORIS_API_MODEL`, `DAORIS_API_KEY`; the key sealed and
   only there). `AgentFleetOptions.EndpointOf` says an account's endpoint. DeepSeek is the first configuration of the third
-  kind; its words are all unrecorded and marked so.
+  kind; its words are all unrecorded and marked so. And Gemini CLI (`gemini-cli`), the first provider built as one driver
+  (design 44): everything of it is in `src/Daoris.Agents/Providers/Gemini/` (its adapter, its ACP dialect, its key check, its
+  words), and nothing outside names it but the registration line in `AgentAdapter` and the catalogues. It is the npm
+  package `@google/gemini-cli` pinned at 0.72.1 (`AgentAdapter.Pin`; it has no native program, so it runs under Node),
+  started as `gemini --acp`. Google's newer CLI, Antigravity's `agy` (native, installed by Google's script, closed source),
+  was weighed and not taken: it takes a key only from `GEMINI_API_KEY` in its environment, where its commands would see it,
+  and nothing shows that every act it takes can be made an ask. **Its key**: the owner pastes a Gemini API key on the
+  provider's row (a confidential field: masked, never shown back, emptied) and picks the model to check it with;
+  `Accounts.GiveKey` keeps the key and that model in the account's own folder alone (D390: the holder keeps what it was
+  given; *Remove* deletes it with the folder), in no record, row, log or fact; the key reaches Gemini only in ACP
+  `authenticate` `_meta["api-key"]` after `initialize` and before any session, never in its environment, a file or an
+  argument (the agent's shell inherits Gemini's environment, and Gemini's own redaction is off). The sign-in checks the
+  key and the model once, by Daoris's own request (`generateContent` of one token, the key in `x-goog-api-key`), and says
+  which refused (`SignInWhy`): the key (400, 401, 403), the key's tier for the model (a 429 whose body says `limit: 0`, as a
+  free key's refusal of a paid model comes), a rate limit now (another 429), the model (404). **Takeover and mediation**:
+  its home is the account's folder (`GEMINI_CLI_HOME`, holding no credential of Gemini's); the folder is untrusted
+  (`GEMINI_CLI_TRUST_WORKSPACE=false`: no project settings, hooks, stdio MCP servers, `.env` or GEMINI.md of the
+  repository's load); `--approval-mode default`; an admin policy that asks about every tool call (and refuses
+  `save_memory`) by `--admin-policy`, and system settings that close its updater, extensions, skills, hooks, sub-agents,
+  the folder's `.env` and usage statistics by `GEMINI_CLI_SYSTEM_SETTINGS_PATH`, both written to Daoris's own folder for
+  launches (`AgentFleetOptions.Scratch`), never the home or the copy; `--allowed-mcp-server-names daoris` closes its own
+  MCP servers; `GEMINI_CLI_NO_RELAUNCH=true`. Every act then asks Daoris, and its ask names no tool: the dialect lowers
+  it to the gate's act from its kind and places (a read or search is `Read`, an edit, delete or move `Edit`, an MCP
+  call `mcp__server__tool`, any other its kind), and the run's mode answers it where the mode decides (Full allows each act
+  once, Read allows reads alone, Ask hands it to the gate). The mode read back is `default` in every run mode. **Models
+  and usage**: `gemini-4-neon`, `gemini-4-carbon` and `gemini-4-hydrogen` are passed through by name (`-m`); 0.72.1
+  knows none of them, so it runs them with its older prompt and no thinking level. The model acknowledged is the open's
+  `models.currentModelId`; the model that ran is the one of `_meta.quota.model_usage` that used the most; a turn's
+  tokens come from its snake_case usage (the cached tokens said apart from the input, which counts them; thinking is
+  output); a retry's first chunk (`_meta.reset`) drops the words before it. Its 429 is the fixed "Rate limit exceeded.
+  Try again later.", a limit with the unknown wait (no reset is said); "API key not valid" and a missing key are a sign-out.
+  **Declared absent**: Daoris's served tools (Gemini takes no `acp` MCP server; a loopback HTTP endpoint is a later
+  slice), a resume across accounts, a read of the remaining quota (limits are a Google project's, shown only in AI
+  Studio), a reset time, a thinking level, and a run without Node. Unproven until the owner's first run: that read tools
+  under the ask-all rule reach ACP as asks, the policy's rule format and the settings keys (read from source, never run).
 - **Sign-in is read through the kind's door** (`IDoor.SignInAsync`, the program and home a run of the account has). Through ACP, `initialize` says whether the agent offers `auth/status` (`agentCapabilities.auth.status`);
   `{state: "authenticated" | "unauthenticated"}` is the answer (an adapter that says `"unknown"` for its first
   moments after `initialize` is asked again every 100 ms, for the status wait (10 s), and past it the agent could not be asked, null,
@@ -157,7 +191,8 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   step carries the words and offers *Open the sign-in page* (the host opens the address the agent gave; no press names one). A `SignedOut` fact and the account's state follow, in a run and in
   `SignInAsync`. No agent status command runs (`auth status`, `login status` are gone). The OpenAI-compatible kind has no agent to
   ask first: its key is checked by `GET {base}/models` (200 accepted, 401 refused, anything else no reading: 403 and a redirect, which is never followed, so the key goes to the endpoint alone), a refused one
-  recorded as `SignedOut` without the key in its words and returned false before any process starts.
+  recorded as `SignedOut` without the key in its words and stopped as `SignInStopped` (`KeyRefused`, the card saying the key was refused) before any process starts;
+  a kind that names its API itself checks its own way (`AgentAdapter.CheckKeyAsync`; Gemini's below).
 - **The stored sign-in is guarded** (CREDRACE1, SIGNOUTRACE1, SIGNOUTSHARED1, SIGNOUTSEEN1). Claude's refresh token is single-use, so
   sessions started together on one account each refresh it and the refused ones empty the file (`.credentials.json`, a silent
   sign-out). The file is read for its shape alone (each token there or not, the expiry; never a value), and both tokens empty reads as

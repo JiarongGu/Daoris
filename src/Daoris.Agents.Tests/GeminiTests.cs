@@ -1,0 +1,187 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Daoris.Kernel;
+using Xunit;
+
+namespace Daoris.Agents.Tests;
+
+/// <summary>Gemini CLI as one driver, against the stub started as Gemini CLI is (`--acp`), answering from a `replay.json` shaped as Gemini CLI 0.72.1 answers. Not recorded: no real
+/// Gemini ran; each shape is read from its source at v0.72.1 (`acpRpcDispatcher.ts`, `acpSessionManager.ts`, `acpSession.ts`, `acpUtils.ts`): auth methods with the API key's, a session's
+/// modes and models and no config options, an ask that names no tool, a retry's reset, snake_case usage, the fixed 429.</summary>
+public class GeminiTests
+{
+    static readonly AgentId Gemini = new("gemini-cli");
+    const string Key = "AIza-test-key-1", Model = "gemini-4-neon";
+
+    static JsonObject Answer(JsonNode result, params JsonNode[] updates) => new() { ["result"] = result, ["updates"] = new JsonArray(updates) };
+
+    static JsonObject Replay(JsonObject? prompt = null) => new()
+    {
+        ["initialize"] = Answer(JsonNode.Parse("""
+            {"protocolVersion":1,"agentInfo":{"name":"gemini-cli","version":"0.72.1"},"agentCapabilities":{"loadSession":true},
+             "authMethods":[{"id":"oauth-personal","name":"Log in with Google"},{"id":"gemini-api-key","name":"Use Gemini API key","_meta":{"api-key":{"provider":"google"}}},
+                            {"id":"vertex-ai","name":"Vertex AI"},{"id":"cloud-shell","name":"Cloud Shell"}]}
+            """)!),
+        ["authenticate"] = Answer(new JsonObject()),
+        ["session/new"] = Answer(JsonNode.Parse("""
+            {"sessionId":"g-1","modes":{"currentModeId":"default","availableModes":[{"id":"default","name":"Default"},{"id":"autoEdit","name":"Auto edit"},{"id":"yolo","name":"YOLO"},{"id":"plan","name":"Plan"}]},
+             "models":{"currentModelId":"gemini-4-neon","availableModels":[{"modelId":"auto","name":"Auto"},{"modelId":"gemini-4-neon","name":"gemini-4-neon"}]}}
+            """)!),
+        ["session/set_mode"] = Answer(new JsonObject()),
+        ["session/prompt"] = prompt ?? Answer(Stop()),
+    };
+
+    static JsonNode Stop() => JsonNode.Parse("""
+        {"stopReason":"end_turn","usage":{"inputTokens":120,"outputTokens":30,"cachedReadTokens":20,"thoughtTokens":5},
+         "_meta":{"quota":{"model_usage":[{"model":"gemini-4-neon-001","token_count":{"input_tokens":100,"output_tokens":30}},{"model":"gemini-3.8-flash-lite","token_count":{"input_tokens":20,"output_tokens":5}}]}}}
+        """)!;
+
+    static JsonNode Chunk(string text, bool reset = false) => JsonNode.Parse(
+        $$"""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"{{text}}"}{{(reset ? ",\"_meta\":{\"retry\":1,\"reset\":true}" : "")}}}""")!;
+
+    // An ask as Gemini sends one: kind, title, places and the diff, no tool name and no raw input; allow always, allow once and reject once.
+    static JsonNode Ask(string kind, string title, string place) => new JsonObject
+    {
+        ["ask"] = new JsonObject
+        {
+            ["toolCall"] = new JsonObject { ["toolCallId"] = kind + "-1", ["title"] = title, ["kind"] = kind, ["status"] = "pending", ["locations"] = new JsonArray(new JsonObject { ["path"] = place }) },
+            ["options"] = JsonNode.Parse("""[{"optionId":"proceed_always","name":"Allow always","kind":"allow_always"},{"optionId":"proceed_once","name":"Allow","kind":"allow_once"},{"optionId":"cancel","name":"Reject","kind":"reject_once"}]"""),
+        },
+    };
+
+    static Harness Fleet(Scratch record, string? api = null) => new(endpointOf: _ => new ApiEndpoint(api ?? "http://127.0.0.1:9", Model, Key),
+        with: o => o with { Inherited = new Dictionary<string, string> { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "", ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot") ?? "", ["STUB_RECORD"] = record.Path } });
+
+    static AccountId Account(Harness h, JsonObject replay)
+    {
+        var id = h.Accounts.Add(Gemini, h.Home("g"));
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(h.Home("g")).FullName, "replay.json"), replay.ToJsonString());
+        return id;
+    }
+
+    static IEnumerable<JsonObject> Requests(Harness h) =>
+        File.ReadAllLines(Path.Combine(h.Home("g"), "requests.jsonl")).Select(l => JsonNode.Parse(l)!.AsObject());
+
+    [Fact]
+    public async Task A_session_gets_its_key_only_through_authenticate_before_it_opens_untrusted_asking_every_act_on_the_model_named()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var account = Account(h, Replay());
+
+        var (run, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask, WorkingDirectory = Directory.CreateDirectory(h.Dir.Sub("copy")).FullName });
+        await facts.ThroughTurn();
+
+        var methods = Requests(h).Select(r => r["method"]!.GetValue<string>()).ToList();
+        Assert.True(methods.IndexOf("authenticate") is var auth and >= 0 && auth < methods.IndexOf("session/new"));
+        var authenticate = Requests(h).Single(r => r["method"]!.GetValue<string>() == "authenticate")["params"]!;
+        Assert.Equal(("gemini-api-key", Key), (authenticate["methodId"]!.GetValue<string>(), authenticate["_meta"]!["api-key"]!.GetValue<string>()));
+        // Never in the environment, an argument or a file it is pointed to.
+        var env = File.ReadAllLines(Directory.GetFiles(record.Path, "env-*.txt").Single());
+        var args = File.ReadAllLines(Directory.GetFiles(record.Path, "args-*.txt").Single());
+        Assert.DoesNotContain(env.Concat(args), line => line.Contains(Key, StringComparison.Ordinal));
+        var vars = env.Select(l => l.Split('=', 2)).ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
+        Assert.Equal((h.Home("g"), "false", "true"), (vars["GEMINI_CLI_HOME"], vars["GEMINI_CLI_TRUST_WORKSPACE"], vars["GEMINI_CLI_NO_RELAUNCH"]));
+        Assert.Equal(["--acp", "--approval-mode", "default"], args[..3]);
+        Assert.Equal(Model, args[Array.IndexOf(args, "-m") + 1]);
+        // The ask-all policy and the settings that close what Gemini loads on its own are handed by flag and variable, from neither the home nor the copy.
+        var policy = args[Array.IndexOf(args, "--admin-policy") + 1];
+        var settings = vars["GEMINI_CLI_SYSTEM_SETTINGS_PATH"];
+        foreach (var file in new[] { policy, settings })
+            Assert.False(file.StartsWith(h.Home("g"), StringComparison.OrdinalIgnoreCase) || file.StartsWith(h.Dir.Sub("copy"), StringComparison.OrdinalIgnoreCase), file);
+        Assert.Contains("ask_user", File.ReadAllText(policy));
+        Assert.False(JsonNode.Parse(File.ReadAllText(settings))!["admin"]!["extensions"]!["enabled"]!.GetValue<bool>());
+        Assert.Equal(("default", Asking.Asks), (run.Mode!.Id, run.Mode.Asking));   // the mode it opened with, read back
+    }
+
+    [Fact]
+    public async Task A_turn_says_its_tokens_from_snake_case_usage_and_the_model_that_ran_and_drops_what_a_retry_reset()
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        // A first try's words (a limit's, were they kept) are dropped when the retry's first chunk says reset.
+        var account = Account(h, Replay(Answer(Stop(), Chunk("Rate limit exceeded. Try again later."), Chunk("the answer", reset: true))));
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
+        var turn = await facts.ThroughTurn();
+
+        Assert.IsType<TurnEnded>(turn[^1]);
+        var tokens = turn.OfType<TurnTokens>().Single();
+        Assert.Equal(new Tokens(100, 20, 35), tokens.Turn);   // its input counts the cached tokens, which are said apart; thinking is output
+        Assert.Equal(new Tokens(100, 0, 30), tokens.ByModel["gemini-4-neon-001"]);
+        var tier = turn.OfType<TierRan>().Single();
+        Assert.Equal((Model, Model, "gemini-4-neon-001"), (tier.Asked, tier.Acknowledged, tier.Ran));
+    }
+
+    // Every act asks Daoris: in Ask the gate hears each, lowered from its kind and places (no tool name); in Read the door allows reads alone; in Full it allows each act once.
+    [Theory]
+    [InlineData(RunMode.Ask, "proceed_once,cancel", "Read,Edit")]
+    [InlineData(RunMode.Read, "proceed_once,cancel", "")]
+    [InlineData(RunMode.Full, "proceed_once,proceed_once", "")]
+    public async Task Each_ask_is_answered_once_by_the_run_s_mode_and_reaches_the_gate_as_an_act(RunMode mode, string chosen, string heard)
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var place = Path.Combine(h.Dir.Path, "a.txt");
+        var account = Account(h, Replay(Answer(Stop(), Ask("read", "Reading a.txt", place), Ask("edit", "Writing to a.txt", place), Chunk("done"))));
+        var asked = new List<PermissionAsk>();
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
+        {
+            lock (asked) asked.Add(a);
+            return Task.FromResult(a.Tool == "Read" ? PermissionVerdict.AllowOnce : PermissionVerdict.Deny("no"));
+        }) with { Mode = mode });
+        await facts.ThroughTurn();
+
+        Assert.Equal(chosen, string.Join(",", File.ReadAllLines(Path.Combine(h.Home("g"), "answers"))));
+        Assert.Equal(heard, string.Join(",", asked.Select(a => a.Tool)));
+        Assert.All(asked, a => Assert.Contains("a.txt", a.Detail));
+    }
+
+    [Fact]
+    public void A_429_is_a_limit_with_no_reset_and_a_missing_or_refused_key_is_a_sign_out()
+    {
+        var gemini = AgentAdapter.For(Gemini)!;
+        var limit = gemini.Read("Rate limit exceeded. Try again later.", DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc);
+        Assert.Equal((EndKind.Limit, ResetClause.LiftsAt(null, DateTimeOffset.UnixEpoch)), (limit.Kind, limit.ResetsAt));   // as any limit that names no reset
+        Assert.Equal(EndKind.Access, gemini.Read("API key not valid. Please pass a valid API key.", DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc).Kind);
+        Assert.Equal(EndKind.Access, gemini.Read("Gemini API key is missing or not configured.", DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc).Kind);
+    }
+
+    // The key and the model are checked once, by Daoris itself, before any agent starts: a free key's refusal looks like an ordinary 429, so the words say which it was.
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "{}", null)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}""", SignInWhy.KeyRefused)]
+    [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"code":429,"message":"Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-4-neon","status":"RESOURCE_EXHAUSTED"}}""", SignInWhy.ModelOutOfTier)]
+    [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"code":429,"message":"Resource has been exhausted (e.g. check quota).","status":"RESOURCE_EXHAUSTED"}}""", SignInWhy.KeyLimited)]
+    [InlineData(HttpStatusCode.NotFound, """{"error":{"code":404,"message":"models/gemini-4-neon is not found","status":"NOT_FOUND"}}""", SignInWhy.ModelUnknown)]
+    public async Task A_sign_in_checks_the_key_and_model_once_and_says_which_refused(HttpStatusCode status, string body, SignInWhy? why)
+    {
+        using var api = new FakeApi(status, body: body);
+        using var record = new Scratch();
+        using var h = Fleet(record, api.Url);
+        var account = Account(h, Replay());
+
+        var signing = h.Fleet.SignInAsync(account, CancellationToken.None);
+        if (why is null) Assert.True(await signing);
+        else Assert.Equal(why, (await Assert.ThrowsAsync<SignInStopped>(() => signing)).Why);
+
+        Assert.Equal([$"POST /v1beta/models/{Model}:generateContent {Key}"], api.Seen);
+        Assert.DoesNotContain(Key, h.Accounts.List().Single().Note ?? "");
+    }
+
+    [Fact]
+    public void A_pasted_key_is_kept_in_the_account_s_own_folder_alone_and_leaves_with_it()
+    {
+        using var h = new Harness(endpointOf: _ => null);
+        var account = h.Accounts.Add(Gemini, h.Home("g"));
+
+        h.Accounts.GiveKey(account, Key, Model);
+
+        Assert.Equal((Key, Model), (h.Accounts.Endpoint(account)!.Key, h.Accounts.Endpoint(account)!.Model));
+        Assert.DoesNotContain(Directory.GetFiles(h.Dir.Path, "*", SearchOption.AllDirectories).Where(f => !f.StartsWith(h.Home("g"), StringComparison.OrdinalIgnoreCase)),
+            f => File.ReadAllText(f).Contains(Key, StringComparison.Ordinal));   // in no record of the accounts
+        h.Accounts.Remove(account);
+        Assert.False(Directory.Exists(h.Home("g")));
+    }
+}

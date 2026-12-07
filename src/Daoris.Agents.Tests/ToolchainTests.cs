@@ -186,11 +186,14 @@ public class ToolchainTests : IDisposable
         Assert.Equal((true, true), (unknown.Message.Contains("claude-code"), unknown.Message.Contains("codex-acp")));
         registry.Version(Published.Claude, "0.5.0");
         registry.Version(Published.Codex, "3.0.0");
+        registry.Version("@google/gemini-cli", "0.72.1");
+        registry.Version("@google/gemini-cli", "0.73.0");
 
         await Updater().UpdateAsync(null, null, CancellationToken.None);
 
         Assert.Equal("0.5.0", toolchain.Entry(Claude)!.Version);
         Assert.Equal("3.0.0", toolchain.Entry(AgentId.CodexAcp)!.Version);
+        Assert.Equal("0.72.1", toolchain.Entry(new AgentId("gemini-cli"))!.Version);   // a pinned kind takes its pin, never the newest
         var many = await Assert.ThrowsAsync<ArgumentException>(() => Updater().UpdateAsync(null, "1.0.0", CancellationToken.None));
         Assert.Contains("one kind", many.Message);
     }

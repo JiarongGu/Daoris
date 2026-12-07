@@ -11,6 +11,8 @@ public sealed record AgentFleetOptions
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
     /// <summary>The API an account of the OpenAI-compatible kind is held by; null when none is configured.</summary>
     public Func<AccountId, ApiEndpoint?> EndpointOf { get; init; } = _ => null;
+    /// <summary>A folder Daoris owns, neither an account's home nor a copy, where a launch's own files are written (a policy or settings a driver hands its agent by flag or variable).</summary>
+    public string Scratch { get; init; } = LaunchInput.DefaultScratch;
     /// <summary>What admits a session (the machine's headroom); `Admit` refuses without one.</summary>
     public Scheduler? Scheduler { get; init; }
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
@@ -44,7 +46,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
     readonly HashSet<string> signingIn = [];   // under `gate`: the kinds signing in one at a time whose sign-in runs now
 
-    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey, a.Package, a.MachineHome is not null))];
+    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey, a.Package, a.MachineHome is not null, a.ApiBase is not null))];
 
     /// <summary>Whether the agent's program is here: a kind that ships as a package has its install in the toolchain, any other has nothing to install. A sign-in does not install a missing one: the provider list does.</summary>
     public bool Installed(AgentId id) => accounts.Adapters.FirstOrDefault(a => a.Id == id) is not { Package: not null } || o.Toolchain?.Program(id) is not null;
@@ -225,20 +227,20 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     async Task<bool?> SignInOnceAsync(AccountId account, AccountFact fact, AgentAdapter adapter, Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
-        if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint)
+        if (adapter.ChecksKey && Endpoint(account) is { } endpoint)
         {
             phase?.Invoke(SignInPhase.Starting);   // the key is checked before any agent starts, so the check is reported as the step this kind has
             phase?.Invoke(SignInPhase.Checking);
-            if (await KeyCheck.AcceptedAsync(endpoint, ct) == false)
+            if (await adapter.CheckKeyAsync(endpoint, ct) is { } refused)   // said plainly on the card: the key, the key's tier for the model, its rate limit, or the model
             {
-                accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
-                return false;
+                accounts.Record(account, new SignedOut(clock.Now, $"the endpoint refused the key ({refused})"));
+                throw new SignInStopped(adapter.Id, refused, model: endpoint.Model);
             }
         }
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
         var door = adapter.Door(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), adapter.Native), Owner(adapter, account), fact.Folder, null, null, null,
-            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait, MachineSignIn: accounts.IsMachine(fact)));
+            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), Endpoint(account)?.Key, StatusWait: o.StatusWait, MachineSignIn: accounts.IsMachine(fact)));
         lock (gate) if (adapter.OneSignInAtATime && !signingIn.Add(adapter.Id.Value)) throw new SignInStopped(adapter.Id, SignInWhy.Busy);   // another account of the kind signs in now
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(o.SignInTimeout);
@@ -252,16 +254,19 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     // The door the agent is driven through: its program is the one it names (Codex's own CLI) or the install the record names.
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
-        adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }, adapter.Native),
+        adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs, Model = request.Model }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
+            Endpoint(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
             mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory), request.Mode, QuietWait: o.QuietWait));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
-        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));
+        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), Endpoint(new AccountId(fact.Id)), ProgramOf(adapter), Scratch: o.Scratch);
+
+    // The API an account of a kind signed in by a key is held by: the one configured for it, else the key the owner gave it, kept in its own folder.
+    ApiEndpoint? Endpoint(AccountId account) => o.EndpointOf(account) ?? accounts.Endpoint(account);
 
     // A kind that ships as a package runs the install the record names, and without one there is nothing to start.
     string? ProgramOf(AgentAdapter adapter) => o.Toolchain?.Program(adapter.Id) ?? (adapter.Package is null ? null

@@ -75,7 +75,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var kind = adapter.Id.Value;
         var package = adapter.Package!;
         var began = clock.Now;
-        try { version ??= await installer.LatestAsync(package, ct); }
+        try { version ??= adapter.Pin ?? await installer.LatestAsync(package, ct); }
         catch (InvalidOperationException e) { throw new InvalidOperationException($"{kind}: the latest version of {package} could not be found: {e.Message}"); }
         Check(version);
         var current = toolchain.Entry(adapter.Id);

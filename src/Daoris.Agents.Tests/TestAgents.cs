@@ -46,7 +46,7 @@ sealed class StubAdapter(AgentId id, bool models = true, bool codexRead = false,
     public override string? FullModeId => "bypassPermissions";
     public override string? AskModeId => "default";   // Claude's, so a recorded Claude session plays back as it ran
     public override IEnumerable<string> SettingsFiles(string home, string cwd) => words.SettingsFiles(home, cwd);
-    public override IReadOnlyList<string> Arguments => ["acp"];
+    public override IReadOnlyList<string> Arguments(LaunchInput input) => ["acp"];
     public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) =>
         input.Endpoint is { } e ? new Dictionary<string, string> { [OpenAiAdapter.KeyVariable] = e.Key } : new Dictionary<string, string>();
     public override UsageProbe Usage => codexRead

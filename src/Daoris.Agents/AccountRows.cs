@@ -32,11 +32,13 @@ internal static class AccountWords
     public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check";
     public const string StepLink = "agents.signin.step.link", StepCode = "agents.signin.step.code", ActOpenLink = "agents.account.act.open-link";
     public const string StoppedNoMethod = "agents.account.stopped.no-method", StoppedDeviceOff = "agents.account.stopped.device-off", StoppedLogin = "agents.account.stopped.login",
-        StoppedEnded = "agents.account.stopped.ended", StoppedTimeout = "agents.account.stopped.timeout", StoppedBusy = "agents.account.stopped.busy";
+        StoppedEnded = "agents.account.stopped.ended", StoppedTimeout = "agents.account.stopped.timeout", StoppedBusy = "agents.account.stopped.busy",
+        StoppedKeyRefused = "agents.account.stopped.key-refused", StoppedModelOutOfTier = "agents.account.stopped.model-out-of-tier", StoppedKeyLimited = "agents.account.stopped.key-limited",
+        StoppedModelUnknown = "agents.account.stopped.model-unknown";
     public const string Title = "agents.account.title", NameRow = "agents.account.name", ActRename = "agents.account.act.rename",
         RefusedLabel = "agents.account.refused.label", RefusedLabelEmpty = "agents.account.refused.label-empty";
     public const string ProviderClaude = "agents.provider.claude-code", ProviderClaudeAbout = "agents.provider.claude-code.about", ProviderCodex = "agents.provider.codex-acp",
-        ProviderCodexAbout = "agents.provider.codex-acp.about", ProviderOther = "agents.provider.other", ProviderOtherAbout = "agents.provider.other.about",
+        ProviderCodexAbout = "agents.provider.codex-acp.about", ProviderGemini = "agents.provider.gemini-cli", ProviderGeminiAbout = "agents.provider.gemini-cli.about", ProviderOther = "agents.provider.other", ProviderOtherAbout = "agents.provider.other.about",
         ProviderVersion = "agents.provider.version", ProviderMissing = "agents.provider.missing", ProviderInstalling = "agents.provider.installing", ProviderUpdating = "agents.provider.updating",
         AdapterFailed = "agents.provider.failed", CodexSandboxPreparing = "agents.codex.sandbox-preparing";
     public const string ActReadAll = "agents.account.act.read-all", Reading = "agents.account.reading", ReadFailed = "agents.account.read-failed",
@@ -346,8 +348,10 @@ public sealed class AccountRows : IRowSource
             verdict = new(false, Say(e.Why switch
             {
                 SignInWhy.NoMethod => AccountWords.StoppedNoMethod, SignInWhy.DeviceCodeOff => AccountWords.StoppedDeviceOff, SignInWhy.LoginFailed => AccountWords.StoppedLogin,
-                SignInWhy.Ended => AccountWords.StoppedEnded, SignInWhy.Busy => AccountWords.StoppedBusy, _ => AccountWords.StoppedTimeout,
-            }, who, ("agent", e.Agent.Value), ("minutes", Math.Max(1, (int)Math.Round((e.Limit ?? TimeSpan.Zero).TotalMinutes)).ToString())));
+                SignInWhy.Ended => AccountWords.StoppedEnded, SignInWhy.Busy => AccountWords.StoppedBusy, SignInWhy.KeyRefused => AccountWords.StoppedKeyRefused,
+                SignInWhy.ModelOutOfTier => AccountWords.StoppedModelOutOfTier, SignInWhy.KeyLimited => AccountWords.StoppedKeyLimited, SignInWhy.ModelUnknown => AccountWords.StoppedModelUnknown,
+                _ => AccountWords.StoppedTimeout,
+            }, who, ("agent", e.Agent.Value), ("model", e.Model ?? ""), ("minutes", Math.Max(1, (int)Math.Round((e.Limit ?? TimeSpan.Zero).TotalMinutes)).ToString())));
         }
         finally { Settle(id, verdict, cancelled); done.TrySetResult(); }
         // Signed in, the plan and windows are read once, now, through the usage probe: the card shows them at the sign-in's end.

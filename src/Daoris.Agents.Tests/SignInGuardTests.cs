@@ -70,7 +70,7 @@ public class SignInGuardTests : IDisposable
         var account = keyed.Accounts.Add(AgentId.OpenAiCompatible, keyed.Home("k"));
 
         var phases = new List<SignInPhase>();
-        Assert.False(await keyed.Fleet.SignInAsync(account, CancellationToken.None, phases.Add));
+        Assert.Equal(SignInWhy.KeyRefused, (await Assert.ThrowsAsync<SignInStopped>(() => keyed.Fleet.SignInAsync(account, CancellationToken.None, phases.Add))).Why);   // said plainly: the key
 
         Assert.Equal([SignInPhase.Starting, SignInPhase.Checking], phases);   // the refusal is reported at a step, so the window's list shows where it stopped
         Assert.Equal(["GET /models Bearer sk-wrong-key"], api.Seen);
@@ -150,14 +150,14 @@ public class SignInGuardTests : IDisposable
     }
 }
 
-/// <summary>An HTTP endpoint on this machine that answers every request with one status and records the method, path and authorization.</summary>
+/// <summary>An HTTP endpoint on this machine that answers every request with one status (and a body, where given) and records the method, path and authorization (a bearer's, else Google's `x-goog-api-key`).</summary>
 sealed class FakeApi : IDisposable
 {
     readonly HttpListener listener = new();
     public List<string> Seen { get; } = [];
     public string Url { get; }
 
-    public FakeApi(HttpStatusCode status, string? location = null)
+    public FakeApi(HttpStatusCode status, string? location = null, string? body = null)
     {
         var probe = new TcpListener(IPAddress.Loopback, 0);
         probe.Start();
@@ -173,9 +173,10 @@ sealed class FakeApi : IDisposable
                 try
                 {
                     var context = await listener.GetContextAsync();
-                    lock (Seen) Seen.Add($"{context.Request.HttpMethod} {context.Request.Url!.AbsolutePath} {context.Request.Headers["Authorization"]}");
+                    lock (Seen) Seen.Add($"{context.Request.HttpMethod} {context.Request.Url!.AbsolutePath} {context.Request.Headers["Authorization"] ?? context.Request.Headers["x-goog-api-key"]}");
                     context.Response.StatusCode = (int)status;
                     if (location is not null) context.Response.RedirectLocation = location;
+                    if (body is not null) await context.Response.OutputStream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(body));
                     context.Response.Close();
                 }
                 catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }

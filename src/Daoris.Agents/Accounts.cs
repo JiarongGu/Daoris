@@ -93,6 +93,31 @@ public sealed class Accounts
         return new AccountId(id);
     }
 
+    const string KeyFile = "key.json";
+
+    /// <summary>Keeps the key the owner gave an account of a kind signed in by a key, and the model it is checked against, in the account's own folder alone (D390: the holder keeps
+    /// what it was given; Remove deletes it with the folder). No record, row, log or fact holds it; it reaches the agent only as the kind's driver hands it.</summary>
+    public void GiveKey(AccountId account, string key, string model)
+    {
+        var fact = Fact(account);
+        if (AdapterOf(fact).ApiBase is null) throw new ArgumentException($"{AdapterOf(fact).Id.Value} is not signed in by a key it holds itself");
+        Directory.CreateDirectory(fact.Folder);
+        var temp = Path.Combine(fact.Folder, KeyFile + ".tmp");
+        File.WriteAllText(temp, new System.Text.Json.Nodes.JsonObject { ["key"] = key.Trim(), ["model"] = model }.ToJsonString());
+        File.Move(temp, Path.Combine(fact.Folder, KeyFile), overwrite: true);
+    }
+
+    /// <summary>The API an account given its key is held by: its kind's address, the key and the model kept in its folder; null where none was given.</summary>
+    internal ApiEndpoint? Endpoint(AccountId account)
+    {
+        if (List().All(a => a.Id != account)) return null;
+        var fact = Fact(account);
+        var file = Path.Combine(fact.Folder, KeyFile);
+        if (AdapterOf(fact).ApiBase is not { } api || !File.Exists(file)) return null;
+        var kept = Json.Parse(File.ReadAllText(file));
+        return Json.Str(kept?["key"]) is { Length: > 0 } key ? new ApiEndpoint(api, Json.Str(kept?["model"]) ?? "", key) : null;
+    }
+
     /// <summary>Removes an account: its record, and the folder that holds Daoris's copy of its sign-in. An account that uses the agent's own sign-in on this machine (its folder is the agent's) loses
     /// its record only, never that folder. A folder that cannot be deleted (an agent still holds it) leaves the account listed, though part of its sign-in may already be gone. Its number is never given again. An account not known throws <see cref="KeyNotFoundException"/>.</summary>
     public void Remove(AccountId account) =>

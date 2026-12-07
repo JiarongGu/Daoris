@@ -7,10 +7,11 @@ import { Box } from "../atoms/box.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Heading, Text } from "../atoms/text.tsx";
 import { RowActs } from "../molecules/row-acts.tsx";
+import { Composer } from "./composer.tsx";
 import "./provider-list.css";
 
 /// One provider: its name, the line that says what it is, where its adapter stands (not installed, installing, its version, updating, or that a job failed) and its acts (*Install* first, then *Sign in*, and where the provider keeps one, *Use this
-/// machine's own sign-in*). It draws nothing where the filter does not match what it says.
+/// machine's own sign-in*), or, for a provider whose key the owner pastes, its form (the key, masked, and the model it is checked against). It draws nothing where the filter does not match what it says.
 function Provider({ id, query }: { id: string; query: string }) {
   const row = useRow(id);
   const press = usePress();
@@ -24,7 +25,7 @@ function Provider({ id, query }: { id: string; query: string }) {
         <Text tone="soft">{about}</Text>
         {row.waitsOn ? <Text tone="faint">{show(row.waitsOn)}</Text> : null}
       </Box>
-      <RowActs row={row} press={press} primary={false} />
+      {row.form ? <Composer id={row.id} /> : <RowActs row={row} press={press} primary={false} />}
     </Box>
   );
 }

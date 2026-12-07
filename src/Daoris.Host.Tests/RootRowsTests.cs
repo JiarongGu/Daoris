@@ -106,17 +106,41 @@ public class RootRowsTests
         await foreach (var change in rows.Watch(Bounded.Token))
         {
             if (change is Upserted { Row: var row }) seen[row.Id] = row;
-            if (seen.ContainsKey("composer/account") && seen.ContainsKey("provider/claude-code") && seen.ContainsKey("provider/codex-acp")) break;
+            if (seen.ContainsKey("composer/account") && seen.ContainsKey("provider/claude-code") && seen.ContainsKey("provider/codex-acp") && seen.ContainsKey("provider/gemini-cli")) break;
         }
         Assert.Equal((true, false), (seen["composer/ask"].Form!.Required, seen["composer/repository"].Form!.Required));   // a repository's name may be left to the folder's
         Assert.Equal((Shape.Providers, null), (seen["composer/account"].Shape, seen["composer/account"].Form));   // no name is asked: the add is the provider and its sign-in
-        Assert.Equal(["provider/claude-code", "provider/codex-acp"], seen["composer/account"].Children.Order());
-        Assert.DoesNotContain("provider/openai-compatible", seen.Keys);   // a kind signed in by a key is not one the window can add
-        Assert.All(new[] { "provider/claude-code", "provider/codex-acp" }, id => Assert.Equal(["install"], seen[id].Acts.Select(a => a.Verb)));   // not installed: install first, then sign in (its sign-in is not offered until the adapter is here)
+        Assert.Equal(["provider/claude-code", "provider/codex-acp", "provider/gemini-cli"], seen["composer/account"].Children.Order());
+        Assert.DoesNotContain("provider/openai-compatible", seen.Keys);   // a kind held by a key configured elsewhere is not one the window can add; one whose key the owner pastes is
+        Assert.All(new[] { "provider/claude-code", "provider/codex-acp", "provider/gemini-cli" }, id => Assert.Equal(["install"], seen[id].Acts.Select(a => a.Verb)));   // not installed: install first, then sign in (its sign-in is not offered until the adapter is here)
         var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/openai-compatible", "sign-in", null, null, units.Actors.Root), Bounded.Token);
         Assert.Equal("host.refused.row", refused.Refusal!.Key);
         var early = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/claude-code", "sign-in", null, null, units.Actors.Root), Bounded.Token);
         Assert.Equal(("host.refused.verb", 0), (early.Refusal!.Key, units.Accounts.List().Count));   // no sign-in before the install, and no account was added for it
+    }
+
+    [Fact]
+    public async Task An_installed_provider_signed_in_by_a_pasted_key_offers_a_masked_key_and_its_models_and_a_send_with_no_key_adds_nothing()
+    {
+        using var scratch = new Scratch();
+        var home = new Daoris.Host.Home(scratch.Sub("home"));
+        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["gemini-cli"] = new("@google/gemini-cli", "0.72.1", Path.Combine(scratch.Sub("p"), "gemini")) });
+        rows.Refresh();
+        var seen = new Dictionary<string, Row>();
+        await foreach (var change in rows.Watch(Bounded.Token))
+        {
+            if (change is Upserted { Row: var row }) seen[row.Id] = row;
+            if (seen.TryGetValue("provider/gemini-cli", out var g) && g.Form is not null && g.Children.All(seen.ContainsKey)) break;
+        }
+
+        var gemini = seen["provider/gemini-cli"];
+        Assert.Equal(("sign-in", "key", true, "model"), (gemini.Form!.Send.Verb, gemini.Form.Field, gemini.Form.Confidential, gemini.Form.Pick));   // the key is drawn masked and never shown back
+        Assert.Equal(["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen"], gemini.Children.Select(id => id[(id.LastIndexOf('/') + 1)..]));
+        var model = JsonSerializer.SerializeToElement(new { model = gemini.Children[0] });
+        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/gemini-cli", "sign-in", model, null, units.Actors.Root), Bounded.Token);
+        Assert.Equal(("host.refused.field.key", 0), (refused.Refusal!.Key, units.Accounts.List().Count));
     }
 
     [Fact]

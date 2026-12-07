@@ -61,6 +61,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
             phase?.Invoke(SignInPhase.Starting);   // inside the guard: whatever the step's listener does, the agent started is ended
             var init = await Request("initialize", SignInHello(), ct);
+            await Authenticate(ct);
             if (await SignedIn(init, ct)) return true;
             if (AcpShapes.OwnerMethod(init) is not { } method) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoMethod);
             authenticating = true;
@@ -159,9 +160,18 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         return hello;
     }
 
+    AcpDialect Dialect => s.Adapter.Dialect;
+
+    // A kind handed its key over the protocol gets it here, in `authenticate` alone, before any session: never in its environment, a file or an argument.
+    async Task Authenticate(CancellationToken ct)
+    {
+        if (Dialect.Authenticate(s.Secret) is { } given) await Request("authenticate", given, ct);
+    }
+
     async Task Open(CancellationToken ct)
     {
         var init = await Request("initialize", Hello(), ct);
+        await Authenticate(ct);
         var capabilities = init?["agentCapabilities"];
         var cwd = Cwd();
         foreach (var server in (cwd["mcpServers"] as JsonArray ?? []).Select(g => Str(g?["name"])).OfType<string>()) s.Core.Report(new ServerGiven(s.Core.Now, server, false));
@@ -182,6 +192,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             replaying = false;
         }
         mode = AcpShapes.Mode(opened);
+        acknowledged = Dialect.OpenedModel(opened);   // where the agent names its model at the open rather than in a config option, that is the model acknowledged
         // Not asked of a refusal: a reader that is not read-only must not start. The mode set is the one the agent runs once it answers, unless an update it sent
         // since says otherwise (Claude's comes before its answer; Codex was not seen to send one).
         if (s.ModeId is { } asked)
@@ -227,7 +238,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     // A prompt's result that holds usage says what the turn spent, however the turn ended; one that holds none adds nothing.
     void Spent(JsonNode? result)
     {
-        if (AcpShapes.TurnUsage(result) is { } used) s.Core.Report(new TurnTokens(s.Core.Now, used.Turn, used.ByModel));
+        if (Dialect.TurnUsage(result) is { } used) s.Core.Report(new TurnTokens(s.Core.Now, used.Turn, used.ByModel));
     }
 
     // The prompt's result says the turn's tokens, whatever its stop, and the model that ran.
@@ -240,7 +251,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         {
             case "end_turn":
                 if (last.Length > 0 && s.ReadFinal(last) is { } failure) { await Failed(failure); return; }
-                s.Core.Tier(s.Model, acknowledged, AcpShapes.ModelThatRan(result));
+                s.Core.Tier(s.Model, acknowledged, Dialect.ModelThatRan(result));
                 s.Core.TurnEnded();
                 return;
             case "cancelled":
@@ -325,6 +336,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             }
             else if (kind == "agent_message_chunk" && opener is null && Str(update["content"]?["text"]) is { } chunk)   // a helper's words are not the session's, nor its last message
             {
+                if (Dialect.Resets(update)) { broke = lastMessage.Length > 0; lastMessage.Clear(); }   // a retry dropped the words before it: they end, and are no part of the last message
                 lastMessage.Append(chunk);
                 text = chunk;
             }
@@ -344,8 +356,13 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     async Task Answer(JsonNode id, JsonObject? p)
     {
         var call = p?["toolCall"] as JsonObject;
-        var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
+        if (Dialect.Lowered(call, s.Mode) is { } lowered)   // an agent that names no tool: its ask lowered by its driver, and answered by the run's mode where the mode decides it
+        {
+            Choose(id, options, lowered.Answer ?? await Ask(lowered.Ask));
+            return;
+        }
+        var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
         // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it, unless the run is in the ask mode, where
         // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's (Codex's names none; see `ServedTools.Judged`).
         var (named, isServed) = served.Judged(tool, AcpShapes.Served(call, ServedTools.Name));
@@ -355,6 +372,11 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         {
             verdict = await Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)));
         }
+        Choose(id, options, verdict);
+    }
+
+    void Choose(JsonNode id, List<JsonObject> options, PermissionVerdict verdict)
+    {
         // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
         var wanted = verdict.Kind switch
         {
