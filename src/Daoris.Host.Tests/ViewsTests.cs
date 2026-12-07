@@ -20,7 +20,7 @@ public partial class ViewsTests
         /// <summary>The folders the desktop was asked to open.</summary>
         public readonly List<string> Opened = [];
         readonly IDisposable subscription;
-        TaskCompletionSource arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly Signal arrived = new();
         int n;
 
         public Page(Home home)
@@ -30,14 +30,8 @@ public partial class ViewsTests
             var bus = new EventBus();
             subscription = bus.SubscribeToModule(ViewsModule.Name, message =>
             {
-                TaskCompletionSource done;
-                lock (changes)
-                {
-                    changes.Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
-                    done = arrived;
-                    arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                }
-                done.SetResult();
+                lock (changes) changes.Add(JsonSerializer.SerializeToNode((JsonElement)message.Payload!)!);
+                arrived.Tell();
                 return Task.CompletedTask;
             });
             Module = new ViewsModule(Runtime.Seat, bus);
@@ -86,15 +80,10 @@ public partial class ViewsTests
         /// <summary>The first pushed change after the first `from` ones that the test accepts; a wait that never ends fails with what arrived.</summary>
         public async Task<JsonNode> ChangeAsync(string what, Func<JsonNode, bool> accept, int from = 0)
         {
-            using var stop = new CancellationTokenSource(Patience.Span);
-            while (true)
-            {
-                Task next;
-                lock (changes) next = arrived.Task;   // taken before the look, so a change that arrives during it is not missed
-                if (Changes.Skip(from).FirstOrDefault(accept) is { } found) return found;
-                try { await next.WaitAsync(stop.Token); }
-                catch (OperationCanceledException) { throw new TimeoutException("the page never saw: " + what + "; it saw: " + string.Join("\n", Changes.Select(c => c.ToJsonString()))); }
-            }
+            JsonNode? found = null;
+            await arrived.UntilAsync(() => Task.FromResult((found = Changes.Skip(from).FirstOrDefault(accept)) is not null),
+                () => "the page never saw: " + what + "; it saw: " + string.Join("\n", Changes.Select(c => c.ToJsonString())));
+            return found!;
         }
 
         public async ValueTask DisposeAsync()
@@ -295,8 +284,7 @@ public partial class ViewsTests
         await Her(page);
         await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Bounded.Token);   // a session under the account: its facts and bus records
         string Kept(string f) { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } }
-        using var guard = new CancellationTokenSource(Patience.Span);
-        while (!(await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token)).Contains("	part	", StringComparison.Ordinal)) { guard.Token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the part starts on its own task: its row, and so its facts, exist before they are looked in
+        await home.Wrote.UntilAsync(async () => (await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token)).Contains("	part	", StringComparison.Ordinal), () => "the session's part never showed");   // the part starts on its own task: its row, and so its facts, exist before they are looked in
 
         var out_ = path switch
         {
