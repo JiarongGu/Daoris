@@ -7,6 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- The page has a gallery for development (`docs/rebuild/14-window-design.md`): every atom and molecule drawn in its variants and states, light and dark, English and Chinese and narrow, at `/gallery.html` on the dev server, never in the build; `npm run capture` takes one picture of each in each frame with Microsoft Edge. The style check now fails a literal font weight, a `var()` fallback and an undefined property, and what it found is fixed: the right panel's chevron keeps still under reduced motion (it named a duration that did not exist), and a menu's list stands on the overlay ground as dialogs and toasts do.
 - A Codex account signed in through Daoris trusts the folders Daoris starts it in: its home's `config.toml` marks each as a trusted project, so Codex no longer runs read-only there and rejects its own commands.
 - Account usage supports arbitrary window lengths, grouped quotas, currency or credit balances, and prepaid balances. Reads name their source and give a translated failure reason. Window shares still determine headroom.
 - Repository pages opened from Settings, Repositories have a *Dependencies* section with uses, users, unmatched and ambiguous consumes, coverage, and evidence that opens in place. The owner can refresh the map or add, suppress, pin and restore an edge with a reason. Committed `map.kinds` extend the workspace's surface kinds.

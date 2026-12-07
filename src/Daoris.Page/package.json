@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "vite build"
+    "build": "vite build",
+    "dev": "vite",
+    "capture": "node capture.ts"
   },
   "dependencies": {
     "@shenora/react": "0.25.0",

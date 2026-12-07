@@ -238,7 +238,15 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
 - Replaced: `Icon`'s Lucide roster (a dependency; an in-house sprite keeps the names); `Pill.tsx`'s tone tables and
   `shownState`, `limitedOr`, `answeredPark` (the page deriving a state: the row's state is the state); `Tile`, `PageHeader`
   (no dashboards); `Menu` (the `menu` molecule, new: the acts that name one menu, on the browser's popover layer); the canvas, `RankedFlow` and flow files
-  (left out, §8); Storybook stories (a dependency; a state is proved by its row in a .NET test).
+  (left out, §8); Storybook stories (a dependency; a state is proved by its row in a .NET test), whose place the gallery takes.
+- The gallery: a dev-only fixture page, not Storybook and no dependency. A `<name>.fixture.tsx` beside each atom and molecule
+  draws its variants and states, its rows typed as the C# contract sends them and answered through Shenora's bridge
+  fallback, at fixed instants. `npm run dev` in `src/Daoris.Page` serves it at `/gallery.html`, the index of every
+  fixture; `?id=molecules/menu` opens one in five frames (light and dark, English and Chinese, and narrow). The build
+  reads `index.html` alone, so the gallery never reaches `dist/`, and the layer check fails a shipped file that imports
+  it. `npm run capture` starts the dev server, has Microsoft Edge (headless) take one picture of each fixture in each
+  frame into `_fixtures/gallery/captures/` (`-- --to before` names another set, to compare a slice's before and after),
+  and stops every process it started.
 
 **Molecules and organisms** (`src/work`, `src/person`, `src/agents`, `src/settings`, `src/help`, `src/app`)
 - Ported: `StoryStream`'s reading (root’s words on the sunken ground, the agent named with maker and model, a burst as
