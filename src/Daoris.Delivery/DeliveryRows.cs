@@ -59,7 +59,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 new Text(DeliveryWords.Waiting(on["requirement:".Length..]), null),
             _ => Text.Of(DeliveryWords.WaitsCode),
         };
-        IReadOnlyList<Act> acts = waiting.Step is Step.Prove or Step.Land ? [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)] : [];   // a candidate in hand: stopping sends it back to the session
+        IReadOnlyList<Act> acts = waiting.Step is Step.Prove or Step.Land ? Stops : [];   // a candidate in hand: stopping sends it back to the session
         // The landing is headed by its own words (which attempt, and the short commit it judges), names its session by Subject, and keeps in Since the moment its first
         // candidate was submitted (its Land, till there is one): what it waits on moves with each step, so where it stands in the line's story must not.
         var title = Text.Of(DeliveryWords.LandingTitle, new Dictionary<string, string> { ["attempt"] = Math.Max(1, landing.Attempts).ToString(CultureInfo.InvariantCulture) });

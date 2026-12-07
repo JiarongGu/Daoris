@@ -136,8 +136,6 @@ sealed class Rig : IDisposable
     public readonly FakePermits Permits = new();
     /// <summary>The session that made the session's work, which a reader minted with its id would share.</summary>
     public readonly Actor Maker;
-    /// <summary>What the unit mints its readers through: a test wraps it to make a reader that answers from the makers' session.</summary>
-    public Func<IActors, IActors> WrapActors { get; set; } = actors => actors;
     readonly AgentFleet fleet;
     public readonly TestMachine Machine = new();
     readonly TimeSpan minute;
@@ -214,7 +212,7 @@ sealed class Rig : IDisposable
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), Locate, Scratch.Sub("state"), Scheduler, Clock)
         {
             Reviews = Reviews, Permits = Permits, Seats = Seats, Minute = minute, Inquirer = new AgentInquirer(Spy),
-            Bus = Bus, Self = self, Actors = WrapActors(Actors), Routes = Routes,
+            Bus = Bus, Self = self, Actors = Actors, Routes = Routes,
         });
     }
 
@@ -395,19 +393,6 @@ sealed class SpyAgents(IAgents inner) : IAgents
     public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) => inner.SignInAsync(account, ct, phase, asked);
 }
 
-/// <summary>The actors, but every agent minted is a session of the maker's own: a reader that is not its own session.</summary>
-sealed class SameSession(IActors inner, Actor maker) : IActors
-{
-    public string Epoch => inner.Epoch;
-    public Actor Root => inner.Root;
-    public Actor Mint(ActorKind kind, Actor? startedBy, ActorScope scope) =>
-        inner.Mint(kind, startedBy, scope) is var minted && kind == ActorKind.Agent ? minted with { Session = maker.Session } : minted;
-    public void End(Actor actor, string why) => inner.End(actor, why);
-    public Actor? Get(string id) => inner.Get(id);
-    public Words Describe(string? id) => inner.Describe(id);
-}
-
-/// <summary>A seat of one role to one agent with a model and effort, wherever a repository sits.</summary>
 /// <summary>The permits a rig gives: root holds every act, an actor named in <see cref="Closers"/> holds `close`, no other holds any.</summary>
 sealed class FakePermits : IPermits
 {

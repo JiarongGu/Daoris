@@ -127,7 +127,7 @@ public sealed partial class Delivery
             await DecidedAsync(id, deciding);
             return;
         }
-        if (options is not { Routes: { } routes, Bus: { } bus, Self: { } self })
+        if (options.Routes is not { } routes)
         {
             Block(id, new Blocked(Step.Land, "route", $"nothing here serves the route '{route}'", []));
             return;
@@ -135,7 +135,7 @@ public sealed partial class Delivery
         var kind = RouteCall.Perform;
         if (landing.Routing is { } at)
         {
-            var asked = at.Request is { } open ? bus.Request(open) : null;
+            var asked = at.Request is { } open ? options.Bus.Request(open) : null;
             if (asked is { End: null })
             {
                 WakeAtEnd(id, asked.Id);
@@ -166,7 +166,7 @@ public sealed partial class Delivery
             if (declaration.Push) await options.Copies.PushAsync(repo, id, ct);
             Append(id, new Routed(route, commit, kind, Tip: proof.LineTip));
         }
-        var request = routes.Ask(kind, new RouteCall(route, repo.Value, id, landing.Land.Line, commit, key, remote), id, self, clock.Now + RouteDeadline);
+        var request = routes.Ask(kind, new RouteCall(route, repo.Value, id, landing.Land.Line, commit, key, remote), id, options.Self, clock.Now + RouteDeadline);
         Append(id, new Routed(route, commit, kind, request, proof.LineTip));
         Block(id, new Blocked(Step.Land, "route", kind == RouteCall.Perform ? $"asked {route} to land it" : $"asked {route} what became of what it did under {key}", []));
         WakeAtEnd(id, request);
@@ -176,7 +176,7 @@ public sealed partial class Delivery
     void WakeAtEnd(string id, string request)
     {
         lock (sync) if (!waiting.Add(request)) return;
-        _ = options.Bus!.WaitAsync(new Wait(Request: request), life.Token).ContinueWith(t =>
+        _ = options.Bus.WaitAsync(new Wait(Request: request), life.Token).ContinueWith(t =>
         {
             lock (sync) waiting.Remove(request);
             if (t.IsCompletedSuccessfully) Wake(id);

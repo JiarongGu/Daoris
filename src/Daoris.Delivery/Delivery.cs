@@ -211,13 +211,13 @@ public sealed partial class Delivery : IDelivery, IDisposable
                 try
                 {
                     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, stop.Token);
-                    if (Denies(id, state)) Append(id, new Stopped("a rule denies landing these paths"));
+                    if (Denies(id, state)) Append(id, new Stopped(DeniedStop));
                     else
                     {
                         await ProveAsync(id, linked.Token);
                         state = Fold(id);
                         step = Step.Land;
-                        if (state.Stopped is null && Denies(id, state)) Append(id, new Stopped("a rule denies landing these paths"));   // the rule may have changed during the proof
+                        if (state.Stopped is null && Denies(id, state)) Append(id, new Stopped(DeniedStop));   // the rule may have changed during the proof
                         else if (state.Stopped is null && Judgement.Of(state, Requirements(state)).Step == Step.Land) await LandCandidateAsync(id, state, linked.Token);
                     }
                 }
@@ -236,7 +236,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     // ---- what wakes a landing ----
 
-    /// <summary>A wake of the landing at a time, on the bus's timer: the landing's one, which a sooner one already set stands for; none without a bus.</summary>
+    /// <summary>A wake of the landing at a time, on the bus's timer: the landing's one, which a sooner one already set stands for.</summary>
     void Due(string id, DateTimeOffset at)
     {
         options.Bus.Wake(WakeKind, id, at, options.Self);
@@ -306,6 +306,9 @@ public sealed partial class Delivery : IDelivery, IDisposable
         catch (DeclarationRefused) { return [new Need(Declaration.File)]; }   // a declaration refused holds this landing alone: a requirement nothing meets, its sentence the block's
         return landing.Candidate is null || options.Reviews.Resolver(new RepoId(landing.Land.Repo), landing.Land.Line, landing.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
     }
+
+    /// <summary>Why a landing stops when a rule denies landing its paths.</summary>
+    const string DeniedStop = "a rule denies landing these paths";
 
     /// <summary>Whether a rule denies landing this landing's paths, asked with the landing and its candidate as the subject: the check writes one fact for each subject and rule, wherever it is first acted on.</summary>
     bool Denies(string id, LandingState landing) => options.Reviews.Resolver(new RepoId(landing.Land.Repo), landing.Land.Line, landing.Paths, once: $"{id}/{landing.Candidate!.Commit}") == IReviews.Denied;
