@@ -7,7 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
-- A Codex account can be signed in from its card again: the sign-in runs through Codex's own app-server login, showing the browser sign-in page to open, or a device code where the browser login cannot start; an account with device-code sign-in off is told to turn it on in ChatGPT's Security Settings or sign in again by the browser.
+- A Codex account can be signed in from its card again: the sign-in runs through Codex's own app-server login, showing the browser sign-in page to open, or a device code where the browser login cannot start; where the server offers no device code either, the card says so and offers the browser login again. Signing in always logs in (an account on the machine's own sign-in is read first), and Codex accounts sign in one at a time.
 - A Codex account signed in through Daoris trusts the folders Daoris starts it in: its home's `config.toml` marks each as a trusted project, so Codex no longer runs read-only there and rejects its own commands.
 - Account usage supports arbitrary window lengths, grouped quotas, currency or credit balances, and prepaid balances. Reads name their source and give a translated failure reason. Window shares still determine headroom.
 - Repository pages opened from Settings, Repositories have a *Dependencies* section with uses, users, unmatched and ambiguous consumes, coverage, and evidence that opens in place. The owner can refresh the map or add, suppress, pin and restore an edge with a reason. Committed `map.kinds` extend the workspace's surface kinds.

@@ -93,9 +93,9 @@ public interface IAgents
     }
     /// <summary>Why the account's last read gave nothing, in catalogue words (the agent's own text scrubbed of machine paths); null when it gave something or none was made.</summary>
     UsageFailure? WhyNoUsage(AccountId account) => null;
-    /// <summary>Signs the account in through the agent's own door: true when the agent says someone is signed in, false when it still does not, null when it
-    /// could not be asked. Signed out, the agent's own login runs (Codex's app-server login; an ACP agent's `authenticate` or terminal login), which needs root's
-    /// browser; root completes it there.</summary>
+    /// <summary>Signs the account in through the agent's own door: true when signed in, false when still not, null when the agent could not be asked. The agent's own
+    /// login runs (Codex's app-server login, always for a home of Daoris's own; an ACP agent's `authenticate` or terminal login where it says it is signed out), which
+    /// needs root's browser; root completes it there.</summary>
     /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A sign-in never installs: a kind whose adapter is not installed says so
     /// (<see cref="AgentUnstarted"/>), as it does where the program does not start; a sign-in that stops for a reason of its own says it (<see cref="SignInStopped"/>).
     /// <paramref name="asked"/> hears what the agent's own sign-in asks root to do (an address to open, a code to enter there), as the agent says it.
@@ -111,9 +111,10 @@ public enum SignInPhase { Starting, Browser, Checking }
 
 public enum UnstartedKind { NotInstalled, NotStarted }
 
-/// <summary>Why a sign-in ended with no word of the agent's on the card: it offers no login that bills no use, its browser login could not start and the account has
-/// device-code sign-in off, its login failed for a reason other than authentication, its process ended, or nobody finished it in time.</summary>
-public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout }
+/// <summary>Why a sign-in ended with no word of the agent's on the card: it offers no login that bills no use, its browser login could not start and its server has no
+/// device-code login, its login failed for a reason other than authentication, its process ended, nobody finished it in time, or another account of a kind that signs in
+/// one at a time on the machine is signing in.</summary>
+public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout, Busy }
 
 public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null, TimeSpan? limit = null)
     : InvalidOperationException($"the sign-in of {agent.Value} stopped ({why}){(detail is null ? "" : ": " + detail)}")

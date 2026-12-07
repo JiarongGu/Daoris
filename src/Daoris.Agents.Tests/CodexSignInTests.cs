@@ -79,7 +79,7 @@ public class CodexSignInTests : IDisposable
 
         var second = await new AccountRows(h.Accounts, h.Fleet, h.Clock).SignInAsync(h.Accounts.Add(AgentId.CodexAcp, h.Home("b")), CancellationToken.None).WaitAsync(Harness.Guard);
 
-        Assert.Equal("agents.account.stopped.busy", second.Words.Key);
+        Assert.Equal(AccountWords.StoppedBusy, second.Words.Key);
         Assert.False(File.Exists(Path.Combine(h.Home("b"), "login-started")));
         File.Delete(Path.Combine(h.Home("a"), "login-hold"));
         Assert.True(await signing.WaitAsync(Harness.Guard));

@@ -32,7 +32,7 @@ internal static class AccountWords
     public const string PhaseStart = "agents.signin.phase.start", PhaseBrowser = "agents.signin.phase.browser", PhaseCheck = "agents.signin.phase.check";
     public const string StepLink = "agents.signin.step.link", StepCode = "agents.signin.step.code", ActOpenLink = "agents.account.act.open-link";
     public const string StoppedNoMethod = "agents.account.stopped.no-method", StoppedDeviceOff = "agents.account.stopped.device-off", StoppedLogin = "agents.account.stopped.login",
-        StoppedEnded = "agents.account.stopped.ended", StoppedTimeout = "agents.account.stopped.timeout";
+        StoppedEnded = "agents.account.stopped.ended", StoppedTimeout = "agents.account.stopped.timeout", StoppedBusy = "agents.account.stopped.busy";
     public const string Title = "agents.account.title", NameRow = "agents.account.name", ActRename = "agents.account.act.rename",
         RefusedLabel = "agents.account.refused.label", RefusedLabelEmpty = "agents.account.refused.label-empty";
     public const string ProviderClaude = "agents.provider.claude-code", ProviderClaudeAbout = "agents.provider.claude-code.about", ProviderCodex = "agents.provider.codex-acp",
@@ -346,7 +346,7 @@ public sealed class AccountRows : IRowSource
             verdict = new(false, Say(e.Why switch
             {
                 SignInWhy.NoMethod => AccountWords.StoppedNoMethod, SignInWhy.DeviceCodeOff => AccountWords.StoppedDeviceOff, SignInWhy.LoginFailed => AccountWords.StoppedLogin,
-                SignInWhy.Ended => AccountWords.StoppedEnded, _ => AccountWords.StoppedTimeout,
+                SignInWhy.Ended => AccountWords.StoppedEnded, SignInWhy.Busy => AccountWords.StoppedBusy, _ => AccountWords.StoppedTimeout,
             }, who, ("agent", e.Agent.Value), ("minutes", Math.Max(1, (int)Math.Round((e.Limit ?? TimeSpan.Zero).TotalMinutes)).ToString())));
         }
         finally { Settle(id, verdict, cancelled); done.TrySetResult(); }

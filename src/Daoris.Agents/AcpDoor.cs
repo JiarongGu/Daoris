@@ -54,12 +54,12 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     /// in, false when still not, null when the agent could not be asked. Nothing reaches the run's core.</summary>
     public override async Task<bool?> SignInAsync(Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
-        if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
-        phase?.Invoke(SignInPhase.Starting);
         this.asked = asked;
         var authenticating = false;
         try
         {
+            if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
+            phase?.Invoke(SignInPhase.Starting);   // inside the guard: whatever the step's listener does, the agent started is ended
             var init = await Request("initialize", SignInHello(), ct);
             if (await SignedIn(init, ct)) return true;
             if (AcpShapes.OwnerMethod(init) is not { } method) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoMethod);
