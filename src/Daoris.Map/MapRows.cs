@@ -16,10 +16,10 @@ public sealed class MapRows : IRowSource, IDisposable
     readonly RowEvidence asOf;
     readonly Dictionary<string, EdgeKey> corrections = [];
 
-    public MapRows(RepositoryMap map, IClock clock, Func<RepoId, Task> refresh)
+    public MapRows(RepositoryMap map, TimeProvider clock, Func<RepoId, Task> refresh)
     {
         (this.map, this.refresh) = (map, refresh);
-        asOf = new RowEvidence("measured", clock.Now, null);
+        asOf = new RowEvidence("measured", clock.GetUtcNow(), null);
         feed = new RowFeed(asOf.AsOf.ToUnixTimeMilliseconds(), Build);
         map.Changed += feed.Refresh;
     }

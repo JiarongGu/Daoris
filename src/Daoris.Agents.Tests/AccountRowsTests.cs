@@ -1071,7 +1071,7 @@ public class AccountRowsTests : IDisposable
         Assert.DoesNotContain(shown.Keys, k => k.EndsWith("/next", StringComparison.Ordinal));
     }
 
-    sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
+    sealed class CountingAgents(Accounts accounts, TimeProvider clock) : IAgents
     {
         public Ticket Admit(StartRequest request, Seating seat) => throw new NotSupportedException();
         public int ReadCount;
@@ -1111,7 +1111,7 @@ public class AccountRowsTests : IDisposable
         {
             if (Hold is { } hold) await hold();
             if (Reads is null) return null;
-            var used = new Used(clock.Now, Reads, UsageSource.Cli, Plan);
+            var used = new Used(clock.GetUtcNow(), Reads, UsageSource.Cli, Plan);
             accounts.Record(account, used);   // throws for an account that has vanished
             return used;
         }

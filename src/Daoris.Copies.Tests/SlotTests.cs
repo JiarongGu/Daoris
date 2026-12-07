@@ -467,7 +467,7 @@ public class SlotTests
     public async Task A_restart_in_the_middle_of_a_take_a_save_and_a_removal_leaves_consistent_slots()
     {
         using var rig = new Rig();
-        var log = new FactLog<SlotFact>(Path.Combine(rig.State, "r"), "slots", new SystemClock());
+        var log = new FactLog<SlotFact>(Path.Combine(rig.State, "r"), "slots", TimeProvider.System);
         var folder = Path.Combine(rig.Root, "r", "k-1");
 
         // a take cut off after the slot was begun and half made

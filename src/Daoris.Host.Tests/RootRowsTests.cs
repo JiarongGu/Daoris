@@ -15,7 +15,7 @@ public class RootRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
-        var rows = new RootRows(home, units, verbs, new SystemClock());
+        var rows = new RootRows(home, units, verbs, TimeProvider.System);
         var payload = JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder });
         var anonymous = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, Actor.Anonymous), Bounded.Token);
         Assert.NotNull(anonymous.Refusal);
@@ -51,7 +51,7 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: "composer/ask" }) break;   // the rows are built
         var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press(row, verb, JsonDocument.Parse(payload).RootElement, null, units.Actors.Root), Bounded.Token);
         Assert.Equal(key, refused.Refusal!.Key);
@@ -65,7 +65,7 @@ public class RootRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
-        var rows = new RootRows(home, units, verbs, new SystemClock());
+        var rows = new RootRows(home, units, verbs, TimeProvider.System);
         var root = units.Actors.Root;
         Assert.Null((await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder }), null, root), Bounded.Token)).Refusal);
         await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: "repository/r" }) break;
@@ -101,7 +101,7 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         var seen = new Dictionary<string, Row>();
         await foreach (var change in rows.Watch(Bounded.Token))
         {
@@ -127,7 +127,7 @@ public class RootRowsTests
         var repo = new Repo(scratch.Sub("orchard")).Folder;
         home.AddRepository("orchard", repo);
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         var seen = new Dictionary<string, Row>();
         await foreach (var change in rows.Watch(Bounded.Token))
         {
@@ -144,7 +144,7 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent-that-is-not-there")) });
         rows.Refresh();
         await foreach (var change in rows.Watch(Bounded.Token))
@@ -165,7 +165,7 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent")) });
         rows.Refresh();
         var seen = new Dictionary<string, Row>();

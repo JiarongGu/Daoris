@@ -7,7 +7,7 @@ namespace Daoris.Agents;
 /// <summary>Updates the agents' programs: installs a version into `toolchain/<kind>/<version>/`, starts it for an ACP `initialize` handshake
 /// and nothing more (no session, no model turn), and only when the handshake passes switches the record, keeping the version it replaces
 /// for a rollback and removing every older one. A failure of the install or the handshake leaves the record as it was and says why.</summary>
-public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller installer, HeldProcesses held, IClock clock, TimeSpan? handshakeBound = null)
+public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller installer, HeldProcesses held, TimeProvider clock, TimeSpan? handshakeBound = null)
 {
     readonly TimeSpan bound = handshakeBound ?? TimeSpan.FromSeconds(30);
     // One change of a kind at a time (a console `agent update`, a sign-in's install, a rollback): the second waits, then reads the record the first left.
@@ -74,7 +74,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
     {
         var kind = adapter.Id.Value;
         var package = adapter.Package!;
-        var began = clock.Now;
+        var began = clock.GetUtcNow();
         try { version ??= await installer.LatestAsync(package, ct); }
         catch (InvalidOperationException e) { throw new InvalidOperationException($"{kind}: the latest version of {package} could not be found: {e.Message}"); }
         Check(version);
@@ -121,7 +121,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
 
         toolchain.Set(adapter.Id, entry with { Previous = current is null ? null : current with { Previous = null } });
         Prune(kind, [version, current?.Version]);
-        return $"{kind} {current?.Version ?? "(none)"} -> {version} (installed and checked in {(clock.Now - began).TotalSeconds:0.#} s)";
+        return $"{kind} {current?.Version ?? "(none)"} -> {version} (installed and checked in {(clock.GetUtcNow() - began).TotalSeconds:0.#} s)";
     }
 
     /// <summary>The ACP `initialize` handshake with the candidate program under the launch environment its agent gets, in a home of its own.

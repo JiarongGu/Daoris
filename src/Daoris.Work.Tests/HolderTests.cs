@@ -27,7 +27,7 @@ sealed class Running : IAsyncDisposable
     readonly CancellationTokenSource stop = new(TimeSpan.FromSeconds(60));
     readonly Task loop;
 
-    public Running(Work work, IInquirer inquirer, IClock clock) =>
+    public Running(Work work, IInquirer inquirer, TimeProvider clock) =>
         loop = Task.WhenAll(work.Bus.RunAsync(stop.Token), new HolderRunner(work, inquirer, clock, new HolderOptions(_ => Path.GetTempPath())).RunAsync(stop.Token));
 
     public async ValueTask DisposeAsync()

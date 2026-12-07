@@ -23,9 +23,9 @@ sealed class RootRows : IRowSource
     readonly DateTimeOffset start;
     readonly RowFeed feed;
 
-    public RootRows(Home home, Units units, Verbs verbs, Daoris.Kernel.IClock clock, Action<string>? openFolder = null)
+    public RootRows(Home home, Units units, Verbs verbs, TimeProvider clock, Action<string>? openFolder = null)
     {
-        (this.home, this.units, this.verbs, this.openFolder, start) = (home, units, verbs, openFolder, clock.Now);
+        (this.home, this.units, this.verbs, this.openFolder, start) = (home, units, verbs, openFolder, clock.GetUtcNow());
         feed = new(start.ToUnixTimeMilliseconds(), Build);
         units.Jobs.Changed += Refresh;   // an install or update started, ended or failed
     }

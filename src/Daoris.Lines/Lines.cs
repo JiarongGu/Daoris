@@ -15,7 +15,7 @@ public sealed record LineEnd(string Kind, string? Line = null, string? Tip = nul
 public sealed class Lines : IDisposable
 {
     internal readonly LinesOptions Options;
-    internal readonly IClock Clock;
+    internal readonly TimeProvider Clock;
     internal readonly CancellationTokenSource Life = new();
     internal readonly string Folder;
     readonly LineRows rows;
@@ -30,7 +30,7 @@ public sealed class Lines : IDisposable
     public Lines(LinesOptions options)
     {
         Options = options;
-        Clock = options.Clock ?? new SystemClock();
+        Clock = options.Clock ?? TimeProvider.System;
         Folder = Path.Combine(options.State, "sessions");
         rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures, l.Machine, l.AskedOf); })], new Deeds(this), Clock, options.Actors.Describe, StandingRules, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
         Self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));
@@ -157,7 +157,7 @@ public sealed class Lines : IDisposable
         Exception? last = null;
         for (var tries = 1; tries <= 4; tries++)   // the first try, then those at one, four and sixteen minutes
         {
-            var at = Clock.Now;
+            var at = Clock.GetUtcNow();
             try { await StartAsync(part, repo, Life.Token); return; }
             catch (OperationCanceledException) when (Life.IsCancellationRequested) { return; }
             catch (Exception e)
@@ -170,7 +170,7 @@ public sealed class Lines : IDisposable
         }
         for (var tries = 1; last is not null && tries <= 4; tries++)   // the decline is written on the same schedule, each failure logged
         {
-            var at = Clock.Now;
+            var at = Clock.GetUtcNow();
             try { await Options.Work.ExitAsync(part, null, $"its line did not start: {last.Message}", Self, CancellationToken.None); return; }
             catch (Exception e) when (e is not OperationCanceledException)
             {

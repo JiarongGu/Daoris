@@ -38,12 +38,12 @@ public sealed class Accounts
     const string FileName = "accounts", ConversationsFileName = "conversations";
 
     readonly FileStore store;
-    readonly IClock clock;
+    readonly TimeProvider clock;
 
     /// <summary>`profile` is where the machine's own sign-ins are kept (the user's profile folder when none is given).</summary>
-    public Accounts(FileStore store, IClock clock, string? profile = null) : this(store, clock, profile is null ? AgentAdapter.Shipped : AgentAdapter.ShippedIn(profile)) { }
+    public Accounts(FileStore store, TimeProvider clock, string? profile = null) : this(store, clock, profile is null ? AgentAdapter.Shipped : AgentAdapter.ShippedIn(profile)) { }
 
-    internal Accounts(FileStore store, IClock clock, IReadOnlyList<AgentAdapter> adapters)
+    internal Accounts(FileStore store, TimeProvider clock, IReadOnlyList<AgentAdapter> adapters)
     {
         this.store = store;
         this.clock = clock;
@@ -87,7 +87,7 @@ public sealed class Accounts
                 throw new ArgumentException($"account {holder.Id} ({AdapterOf(holder).Id.Value} #{holder.Number}) already keeps its sign-in in that folder");
             var number = Math.Max(list.Where(a => a.Agent == adapter.AccountKey).Select(a => a.Number).DefaultIfEmpty().Max(), issued.GetValueOrDefault(adapter.AccountKey)) + 1;
             issued[adapter.AccountKey] = number;
-            list.Add(new AccountFact(id, adapter.AccountKey, null, number, folder, clock.Now, On: true, SignedIn: false, AllowExtra: false,
+            list.Add(new AccountFact(id, adapter.AccountKey, null, number, folder, clock.GetUtcNow(), On: true, SignedIn: false, AllowExtra: false,
             FailCount: 0, RetryAt: null, Note: null));
         });
         return new AccountId(id);
@@ -135,7 +135,7 @@ public sealed class Accounts
 
     public IReadOnlyList<AccountView> List()
     {
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         return [.. Load().Select(a => View(a, now))];
     }
 
@@ -153,7 +153,7 @@ public sealed class Accounts
     /// account rows alone, so no other reader of the accounts holds it.</summary>
     internal IReadOnlyList<(AccountView View, AccountIdentity? Who)> Shown()
     {
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         return [.. Load().Select(a => (View(a, now), a.SignedIn ? Adapters.FirstOrDefault(x => x.AccountKey == a.Agent)?.Identity(a.Folder) ?? told.GetValueOrDefault(a.Id) : null))];
     }
 
@@ -170,7 +170,7 @@ public sealed class Accounts
     public AccountId? Choose(AgentId agent, string? family)
     {
         var adapter = Adapter(agent) ?? throw new ArgumentException($"unknown agent '{agent.Value}'; known: {Names()}", nameof(agent));
-        return AccountJudge.Choose(Load(), adapter.AccountKey, family, clock.Now) is { } chosen ? new AccountId(chosen.Id) : null;
+        return AccountJudge.Choose(Load(), adapter.AccountKey, family, clock.GetUtcNow()) is { } chosen ? new AccountId(chosen.Id) : null;
     }
 
     /// <summary>Off tears nothing down. On clears the stored wait and failures, so the account is choosable at once.</summary>

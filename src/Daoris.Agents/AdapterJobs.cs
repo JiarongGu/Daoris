@@ -8,7 +8,7 @@ public sealed record AdapterJob(AgentId Kind, bool Update, DateTimeOffset Began,
 
 /// <summary>The installs and updates of the agents' adapters that the provider list presses: the toolchain's own update of one kind (the very one the console's `agent update` runs),
 /// at most one for a kind at a time, each with its cancel. A sign-in never installs; this does, from the provider list, before anyone signs in.</summary>
-public sealed class AdapterJobs(ToolchainUpdater updater, Toolchain toolchain, IClock clock, Action<string>? log = null)
+public sealed class AdapterJobs(ToolchainUpdater updater, Toolchain toolchain, TimeProvider clock, Action<string>? log = null)
 {
     readonly object gate = new();
     readonly Dictionary<string, (AdapterJob Job, Task Task, CancellationTokenSource Cancel)> running = [];
@@ -35,7 +35,7 @@ public sealed class AdapterJobs(ToolchainUpdater updater, Toolchain toolchain, I
         {
             if (running.TryGetValue(kind.Value, out var existing)) return existing.Task;
             var cancel = new CancellationTokenSource();
-            var job = new AdapterJob(kind, update, clock.Now);
+            var job = new AdapterJob(kind, update, clock.GetUtcNow());
             task = Task.Run(() => RunAsync(job, cancel));
             running[kind.Value] = (job, task, cancel);
             failed.Remove(kind.Value);

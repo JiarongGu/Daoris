@@ -29,7 +29,7 @@ public sealed record AgentFleetOptions
 }
 
 /// <summary>The agents over the protocol door. It decides nothing about where a line goes next or whether a permission is granted.</summary>
-public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clock, AgentFleetOptions? options = null) : IAgents, IDisposable
+public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvider clock, AgentFleetOptions? options = null) : IAgents, IDisposable
 {
     static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5), RecordBound = TimeSpan.FromSeconds(15);   // RecordBound: what a run's end gives its last facts to reach the account
 
@@ -167,7 +167,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         // almost always expiring, and skipping it would leave every reading stale). A login that cannot be renewed is not retried: the account is signed out and says so.
         if (guard.Dead(adapter, fact))
         {
-            accounts.Record(account, new SignedOut(clock.Now, "the stored sign-in can no longer be renewed"));
+            accounts.Record(account, new SignedOut(clock.GetUtcNow(), "the stored sign-in can no longer be renewed"));
             return Nothing(fact, UsageFailure.Of(UsageFailureKind.StaleToken), source);
         }
         if (accounts.IsMachine(fact) && guard.Expiring(adapter, fact)) return Nothing(fact, UsageFailure.MachineExpiring, source);
@@ -178,7 +178,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     // Why an automatic read is not made now: the account is at its limit, or it is in the failure backoff. The owner's read is neither.
     UsageFailure? Skipped(AccountFact fact)
     {
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         if (AccountJudge.State(fact, now) == AccountState.Limited)
             return UsageFailure.Limited(AccountJudge.LimitedUntil(fact, now) ?? now);
         lock (gate)
@@ -205,7 +205,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     {
         lock (gate)
         {
-            var now = clock.Now;
+            var now = clock.GetUtcNow();
             if (afterTurn.TryGetValue(account.Value, out var last) && now - last < AfterTurnEvery) return Task.FromResult<Used?>(null);
             afterTurn[account.Value] = now;
         }
@@ -231,7 +231,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             phase?.Invoke(SignInPhase.Checking);
             if (await KeyCheck.AcceptedAsync(endpoint, ct) == false)
             {
-                accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
+                accounts.Record(account, new SignedOut(clock.GetUtcNow(), "the endpoint refused the key"));
                 return false;
             }
         }
@@ -246,7 +246,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         try { signedIn = await door.SignInAsync(phase, asked, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout, limit: o.SignInTimeout); }   // nobody finished it in time; the door reaps its own process
         finally { if (adapter.OneSignInAtATime) lock (gate) signingIn.Remove(adapter.Id.Value); }
-        if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.Now) : new SignedOut(clock.Now, "the agent asked for authentication"));
+        if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.GetUtcNow()) : new SignedOut(clock.GetUtcNow(), "the agent asked for authentication"));
         return signedIn;
     }
 
@@ -279,7 +279,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     {
         var ct = life.Token;
         var fact = accounts.Fact(account);
-        var now = clock.Now;
+        var now = clock.GetUtcNow();
         var adapter = accounts.AdapterOf(fact);
         if (adapter.Usage is not { } probe) return Nothing(fact, UsageFailure.NoProbe);
         if (!renewal && !owner && Skipped(fact) is { } skipped) return Nothing(fact, skipped, probe.Source, log: false);
@@ -305,7 +305,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         finally { restored = SignInGuard.Restore(adapter, fact, before); }
         // A file that holds no stored sign-in is a sign-out only where tokens were held before the read.
         if (held && adapter.CredentialFile is { } emptied && StoredSignIn.Read(fact.Folder, emptied) is { Cleared: true })
-            accounts.Record(account, new SignedOut(clock.Now, restored == PutResult.Refused
+            accounts.Record(account, new SignedOut(clock.GetUtcNow(), restored == PutResult.Refused
                 ? "the stored sign-in is empty, and its file is a link, so it was not put back" : "the stored sign-in is empty"));
 
         if (read.Who is { } told) accounts.Told(account, told.Who);
@@ -355,7 +355,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
             await foreach (var line in process.Lines.WithCancellation(ct))
             {
                 who ??= probe.Who?.Invoke(line);
-                used ??= probe.Read(line, clock.Now);
+                used ??= probe.Read(line, clock.GetUtcNow());
                 if (used is not null && (who is not null || probe.Who is null)) break;
             }
         }

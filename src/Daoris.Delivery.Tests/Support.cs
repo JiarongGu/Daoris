@@ -413,7 +413,7 @@ sealed record Said(Outcome Outcome, string? Findings);
 /// <summary>The work unit's part, scripted: what the role's holder answers at once (null: only when the test gives it, as a role nobody holds waits
 /// vacant), and whether root is asked. A review is one bus request, as Work opens it (kind `review`, its subject the question), about one candidate
 /// as Work's questions are; its answer is the request's end. Asked again about the same candidate it is the same request.</summary>
-sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
+sealed class FakeReviews(Bus bus, Actor self, TimeProvider clock) : IReviews
 {
     readonly Dictionary<string, string> requests = [];   // each question's request, by its subject: the candidate and what it is asked for, as Work keys them
     readonly Dictionary<string, string> last = [];   // each role's question asked last
@@ -438,7 +438,7 @@ sealed class FakeReviews(Bus bus, Actor self, IClock clock) : IReviews
         lock (requests)
         {
             last[role] = id;
-            if (!requests.TryGetValue(id, out request!)) requests[id] = request = bus.Open(new Request(role, clock.Now + TimeSpan.FromDays(30), id, "review"), self);
+            if (!requests.TryGetValue(id, out request!)) requests[id] = request = bus.Open(new Request(role, clock.GetUtcNow() + TimeSpan.FromDays(30), id, "review"), self);
         }
         var answer = Roles.TryGetValue(role, out var held) ? held : Answer;
         if (answer is not null) End(request, answer);

@@ -242,14 +242,14 @@ public class BusTests
     }
 
     /// <summary>A clock whose waits never end by themselves, as a machine that slept: it says what time the waiter asked to wake at.</summary>
-    sealed class SleepingClock(DateTimeOffset now, TaskCompletionSource<DateTimeOffset> asked) : IClock
+    sealed class SleepingClock(DateTimeOffset now, TaskCompletionSource<DateTimeOffset> asked) : TimeProvider
     {
-        public DateTimeOffset Now => now;
+        public override DateTimeOffset GetUtcNow() => now;
 
-        public Task UntilAsync(DateTimeOffset at, CancellationToken ct)
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            asked.TrySetResult(at);
-            return Task.Delay(Timeout.Infinite, ct);
+            asked.TrySetResult(now + dueTime);
+            return System.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);   // it never fires
         }
     }
 

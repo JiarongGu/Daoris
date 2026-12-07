@@ -16,7 +16,7 @@ public sealed record HolderOptions(Func<string, string> WorkingDirectoryOf)
 /// over the same home inquires again for each request still open: a session bound by a process that died answers nothing. An attempt names the
 /// holder it started for, so a late bind or a late failure never touches a question that has moved on; and its run is ended as soon as its request
 /// ends by any other way.</summary>
-public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock clock, HolderOptions options)
+public sealed partial class HolderRunner(Work work, IInquirer inquirer, TimeProvider clock, HolderOptions options)
 {
     [GeneratedRegex(@"^(?<word>YES|NO)(?![A-Za-z0-9_])[\s:,.;\-–—]*(?<rest>[\s\S]*)$")]
     private static partial Regex Verdict();
@@ -77,7 +77,7 @@ public sealed partial class HolderRunner(Work work, IInquirer inquirer, IClock c
     {
         var id = new QuestionId(q.Id);
         var holder = q.Holder!;
-        var left = (work.Bus.Request(request)?.Asked.Deadline ?? clock.Now) - clock.Now;
+        var left = (work.Bus.Request(request)?.Asked.Deadline ?? clock.GetUtcNow()) - clock.GetUtcNow();
         if (left <= TimeSpan.Zero) return;   // the request's own deadline ends it
 
         var fence = "====asker-" + Guid.NewGuid().ToString("N")[..12];

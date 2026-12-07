@@ -265,10 +265,10 @@ public class HostTests
     public async Task A_fact_its_subscriber_cannot_take_is_one_stalled_row_and_the_host_serves_on()
     {
         using var home = new Home();
-        var clock = new SystemClock();   // a timer an earlier host left, due now, for a line this home does not hold
+        var clock = TimeProvider.System;   // a timer an earlier host left, due now, for a line this home does not hold
         var actors = new Actors(Path.Combine(home.Folder, "actors"), clock);
         var job = actors.Mint(ActorKind.Job, null, new ActorScope("bus"));
-        new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.Now, job);
+        new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.GetUtcNow(), job);
         await home.ServeAsync();
 
         await home.LogUntilAsync("the subject stalled", t => t.Contains("stalled gone"));

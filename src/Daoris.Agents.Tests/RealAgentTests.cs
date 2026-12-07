@@ -53,7 +53,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     async Task<(List<RunFact> Facts, string Last)> OneTurn(AgentId agent, string home, string repo, string prompt,
         RunMode mode, PermissionVerdict verdict)
     {
-        var clock = new SystemClock();
+        var clock = TimeProvider.System;
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
         using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records")), clock, new AgentFleetOptions
         {
@@ -116,7 +116,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     [RealFact]
     public async Task Claude_usage_read_answers_with_the_windows_the_account_holds()
     {
-        var clock = new SystemClock();
+        var clock = TimeProvider.System;
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
         using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records")), clock, new AgentFleetOptions
         {
@@ -136,7 +136,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     async Task Flip6(AgentId agent, string home, string name, int defaultN)
     {
         var n = int.TryParse(Environment.GetEnvironmentVariable("DAORIS_FLIP6_N"), out var given) && given > 0 ? given : defaultN;
-        var clock = new SystemClock();
+        var clock = TimeProvider.System;
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
         using var fleet = new AgentFleet(accounts, new HeldProcesses(dir.Sub("records")), clock, new AgentFleetOptions { Toolchain = Installed(), OpenTimeout = Bound });
         var account = accounts.Add(agent, home);

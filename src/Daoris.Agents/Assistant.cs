@@ -63,7 +63,7 @@ public sealed class Assistant : IRowSource, IDisposable
 
     readonly string id;
     readonly Accounts accounts;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly AssistantOptions o;
     readonly RowFeed feed;
     readonly object gate;   // the feed's, so a build reads what a refresh leaves
@@ -76,10 +76,10 @@ public sealed class Assistant : IRowSource, IDisposable
     IReadOnlyList<Row>? started;   // the steps as last read: null until the feed's first build reads them, then again on a refresh, never on each word she says
     bool heard;
 
-    public Assistant(string id, Accounts accounts, IClock clock, AssistantOptions options)
+    public Assistant(string id, Accounts accounts, TimeProvider clock, AssistantOptions options)
     {
         (this.id, this.accounts, this.clock, o) = (id, accounts, clock, options);
-        begun = clock.Now;
+        begun = clock.GetUtcNow();
         if (o.Fresh) foreach (var end in o.Ended(_ => true)) told[end.Part.Session] = end.Kind;   // old work root saw: no note, no turn
         feed = new(begun.ToUnixTimeMilliseconds(), Rows);
         gate = feed.Gate;
@@ -191,7 +191,7 @@ public sealed class Assistant : IRowSource, IDisposable
     IEnumerable<Row> Started()
     {
         heard = o.Spoken?.Invoke() ?? false;
-        return GetStarted.Rows(o.Machine(), accounts.List().Any(a => a.On && a.State is not (AccountState.SignedOut or AccountState.Off)), heard, clock.Now);
+        return GetStarted.Rows(o.Machine(), accounts.List().Any(a => a.On && a.State is not (AccountState.SignedOut or AccountState.Off)), heard, clock.GetUtcNow());
     }
 
     /// <summary>Her links and handouts as last read and the steps as last read (the feed's build, under its lock).</summary>

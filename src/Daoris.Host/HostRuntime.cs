@@ -31,7 +31,7 @@ public sealed class HostRuntime : IAsyncDisposable
             units = new Units(home, log.Write, life.Token, profile, openFolder, openLink);   // opening the units is the recovery: each line is looked at once
             RootRows? root = null;
             Assistant? front = null;
-            var setup = new SetupRows(home, units, new SystemClock(), log.Write);
+            var setup = new SetupRows(home, units, TimeProvider.System, log.Write);
             verbs = new Verbs(home, units, () => { root?.Refresh(); _ = setup.RefreshAsync(life.Token); front?.Refresh(); });
             // Each long-running task says its own fault the moment it ends with one, not when the host stops.
             Task Said(string name, Task task) =>
@@ -39,11 +39,11 @@ public sealed class HostRuntime : IAsyncDisposable
             // Each open run is judged once at the start; from then on a fact, a holder's answer or a bus timer wakes a run or a line, never a period.
             starting = Said("delivery", units.Delivery.LookAsync(life.Token));
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
- root = new RootRows(home, units, verbs, new SystemClock(), openFolder);
-            (assistant, var standing) = AssistantTools.Open(home, units, verbs, setup, new SystemClock(), log.Write, life.Token);
+ root = new RootRows(home, units, verbs, TimeProvider.System, openFolder);
+            (assistant, var standing) = AssistantTools.Open(home, units, verbs, setup, TimeProvider.System, log.Write, life.Token);
             front = assistant;
             standingTask = Said("assistant", standing);
-            views = new ViewService(units.Work.Access, [.. units.Sources, root, setup, assistant], home.Sub("views"), new SystemClock(), log.Write, Catalogues());
+            views = new ViewService(units.Work.Access, [.. units.Sources, root, setup, assistant], home.Sub("views"), TimeProvider.System, log.Write, Catalogues());
             views.Looking += place => _ = units.AccountRows.Look(place == Views.Places.DomainPlace("accounts"));   // stale readings are read while the accounts page is in front, and not otherwise
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
             Seat = new Views.Seat(views, units.Actors.Root);

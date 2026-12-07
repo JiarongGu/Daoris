@@ -1,11 +1,9 @@
-using Daoris.Kernel;
-
 namespace Daoris.Kernel.Tests;
 
 /// <summary>Time a test sets: the BCL's clock (<see cref="TimeProvider"/>) standing still until the test moves it. Every timer made on it (a delay, a periodic beat, a
 /// token cancelled after a span) fires once when the clock is set at or past its due time, its callback on the thread pool as a real timer's, so nothing sleeps.
 /// One file, linked into each test project: the test projects reference no common project, and a file linked is what they already share (TestMachine).</summary>
-sealed class FakeClock : TimeProvider, IClock
+sealed class FakeClock : TimeProvider
 {
     readonly object gate = new();
     readonly List<Timer> timers = [];
@@ -44,12 +42,6 @@ sealed class FakeClock : TimeProvider, IClock
         var timer = new Timer(this, callback, state);
         timer.Change(dueTime, period);
         return timer;
-    }
-
-    Task IClock.UntilAsync(DateTimeOffset at, CancellationToken ct)
-    {
-        var left = at - Now;
-        return left <= TimeSpan.Zero ? Task.CompletedTask : Task.Delay(left < TimeSpan.FromDays(1) ? left : TimeSpan.FromDays(1), this, ct);
     }
 
     void Armed() => Interlocked.Exchange(ref armed, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();

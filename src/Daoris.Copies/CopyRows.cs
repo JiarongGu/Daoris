@@ -19,12 +19,12 @@ internal sealed class CopyRows : IRowSource
     /// <summary>How often a watched held copy is read again: its work changes in its folder with no word to the keeper.</summary>
     static readonly TimeSpan Poll = TimeSpan.FromSeconds(4);
 
-    public CopyRows(Func<Task<IReadOnlyList<Keeper>>> started, Func<IReadOnlyList<Keeper>> keepers, IClock clock, Action<string>? open = null)
+    public CopyRows(Func<Task<IReadOnlyList<Keeper>>> started, Func<IReadOnlyList<Keeper>> keepers, TimeProvider clock, Action<string>? open = null)
     {
         this.open = open;
         this.started = started;
         this.keepers = keepers;
-        feed = new(clock.Now.ToUnixTimeMilliseconds());
+        feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds());
     }
 
     public string Kind => RowKind;

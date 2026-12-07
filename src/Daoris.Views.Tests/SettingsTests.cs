@@ -10,7 +10,6 @@ public class SettingsTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    sealed class Clock : IClock { public DateTimeOffset Now => Noon; }
 
     static string Scratch()
     {
@@ -33,14 +32,14 @@ public class SettingsTests
     public async Task The_theme_chosen_applies_at_once_and_is_kept_by_the_next_start()
     {
         var folder = Scratch();
-        var first = new Preferences(folder, new Clock());
+        var first = new Preferences(folder, new FakeClock { Now = Noon });
         var theme = await Shown(first, "preference/theme");
         Assert.Equal(("system", "preference/theme/system"), (theme.Class, theme.Form!.Initial));
 
         var answer = await first.PressAsync(new Press(theme.Id, "set", Said("preference/theme/dark"), theme.Version), CancellationToken.None);
 
         Assert.Equal(("dark", "preference/theme/dark"), (answer.Row!.Class, answer.Row.Form!.Initial));
-        Assert.Equal("dark", (await Shown(new Preferences(folder, new Clock()), "preference/theme")).Class);   // a new start reads what was kept
+        Assert.Equal("dark", (await Shown(new Preferences(folder, new FakeClock { Now = Noon }), "preference/theme")).Class);   // a new start reads what was kept
         Assert.Equal("views.refused.payload", (await first.PressAsync(new Press(theme.Id, "set", Said("preference/theme/purple"), null), CancellationToken.None)).Refusal!.Key);
     }
 
@@ -48,7 +47,7 @@ public class SettingsTests
     public async Task The_panels_width_and_the_tab_of_each_kind_of_place_are_kept_by_the_next_start_and_a_width_or_a_pane_out_of_range_is_refused()
     {
         var folder = Scratch();
-        var first = new Preferences(folder, new Clock());
+        var first = new Preferences(folder, new FakeClock { Now = Noon });
         var panel = await Shown(first, "preference/panel");
         Assert.Equal((400L, "sessions", "changes", "machine"), (panel.Figures!["width"], (await Shown(first, "preference/panel/tab/main")).Class, (await Shown(first, "preference/panel/tab/session")).Class, (await Shown(first, "preference/panel/tab/home")).Class));   // the first pane of each, until one is picked
         JsonElement Both(string a, string b, string c = "value") => JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["kind"] = a, [c] = b });
@@ -56,7 +55,7 @@ public class SettingsTests
         await first.PressAsync(new Press(panel.Id, "width", Said("520"), panel.Version), CancellationToken.None);
         await first.PressAsync(new Press(panel.Id, "tab", Both("session", "checks"), null), CancellationToken.None);
 
-        var again = new Preferences(folder, new Clock());
+        var again = new Preferences(folder, new FakeClock { Now = Noon });
         Assert.Equal((520L, "checks", "sessions"), ((await Shown(again, "preference/panel")).Figures!["width"], (await Shown(again, "preference/panel/tab/session")).Class, (await Shown(again, "preference/panel/tab/main")).Class));
         Assert.Equal("views.refused.payload", (await first.PressAsync(new Press(panel.Id, "width", Said("100"), null), CancellationToken.None)).Refusal!.Key);
         Assert.Equal("views.refused.payload", (await first.PressAsync(new Press(panel.Id, "tab", Both("main", "checks"), null), CancellationToken.None)).Refusal!.Key);   // a pane another kind of place has
@@ -65,7 +64,7 @@ public class SettingsTests
     [Fact]
     public async Task The_language_switched_is_in_every_snapshot_and_the_settings_list_and_page_show_it()
     {
-        using var service = new ViewService(new FakePermits(), [], Scratch(), new Clock(), _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
+        using var service = new ViewService(new FakePermits(), [], Scratch(), new FakeClock { Now = Noon }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         Dictionary<string, Row> rows;
         while (true)
