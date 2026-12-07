@@ -28,7 +28,8 @@ internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter 
     string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
     Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own, bool MachineSignIn = false, TimeSpan QuietWait = default, Func<string?>? Key = null)
 {
-    // Key: the key the owner gave the account, read only where the door authenticates (a kind handed its key over the protocol); never carried in a field, the spec or a fact.
+    // Key: the key the owner gave the account, read only where the door authenticates (a kind handed its key over the protocol) and asked whether one is held before such a
+    // kind starts; never carried in a field, the spec or a fact.
     // MachineSignIn: the account uses the agent's own sign-in on this machine, which a sign-in reads first and logs in only where it is signed out.
     /// <summary>Words an agent left, or that the door put together of its messages, with a URL's userinfo cut and every value the seal holds masked, before they reach a fact,
     /// a row or a log.</summary>

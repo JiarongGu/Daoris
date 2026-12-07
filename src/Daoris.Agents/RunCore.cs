@@ -26,7 +26,8 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// <summary>The process this run's place is for, so its peak is what the place has taken.</summary>
     public void Watch(HeldProcess process) => place?.Watch(process);
 
-    /// <summary>The run's seal, over the values Daoris holds as it starts and since: the door seals each message as it reads it, and the words it puts together, with it.</summary>
+    /// <summary>The run's seal, over the values Daoris holds as it starts and since: the stream of the agent's words passes it here; the door seals the words it puts together
+    /// with it, passes its error stream through another stream of it, and refuses an ask it finds a value in.</summary>
     public Seal Seal { get; } = new(() => accounts.Secrets.Values());
 
     // The stream of what the agent says passes the seal, so a value split across the chunks of a message is found whole.

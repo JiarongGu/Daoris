@@ -168,8 +168,8 @@ public class GeminiTests
         Assert.Empty(env.Intersect(moved, StringComparer.OrdinalIgnoreCase));
     }
 
-    // The seal stands where an agent's words enter Daoris (each message as the door reads it, and the words the door puts together), so a key the agent says reaches no
-    // fact, no account's note, no gate and no log.
+    // The seal passes what Daoris writes of an agent's text (its words' stream, its error stream, and the words the door puts together), so a key the agent says reaches no
+    // fact, no account's note and no log.
     [Fact]
     public async Task A_key_in_an_error_the_agent_answers_reaches_no_fact_and_no_note()
     {

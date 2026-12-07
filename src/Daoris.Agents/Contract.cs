@@ -105,15 +105,15 @@ public enum SignInPhase { Starting, Browser, Checking }
 
 public enum UnstartedKind { NotInstalled, NotStarted }
 
+/// <summary>What Daoris's own check of a key read: the API took it, refused it (the sign-in says what refused it), or said nothing of it (no answer in time, or one that names
+/// neither the key nor the model), where no agent is started on it.</summary>
+internal enum KeyRead { Taken, Refused, Unread }
+
 /// <summary>Why a sign-in ended with no word of the agent's on the card: it offers no login that bills no use, its browser login could not start and its server has no
 /// device-code login, its login failed for a reason other than authentication, its process ended, nobody finished it in time, or another account of a kind that signs in
 /// one at a time on the machine is signing in. For a kind signed in by a key: none was pasted, or Daoris's own check of the key before any agent starts says the key is refused,
 /// the key's tier cannot reach the model (a free key's refusal of a paid model), the key is at a rate limit now, the model is not known to the API, or the API serves no
 /// one from where the check was made.</summary>
-/// <summary>What Daoris's own check of a key read: the API took it, refused it (the sign-in says what refused it), or said nothing of it (no answer in time, or one that names
-/// neither the key nor the model), where no agent is started on it.</summary>
-internal enum KeyRead { Taken, Refused, Unread }
-
 public enum SignInWhy { NoMethod, DeviceCodeOff, LoginFailed, Ended, Timeout, Busy, KeyRefused, ModelOutOfTier, KeyLimited, ModelUnknown, NoKey, RegionRefused }
 
 public sealed class SignInStopped(AgentId agent, SignInWhy why, string? detail = null, TimeSpan? limit = null, string? model = null)
