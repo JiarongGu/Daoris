@@ -108,7 +108,7 @@ sealed class Repo
         using var process = Process.Start(info)!;
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
-        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
+        if (!process.WaitForExit(Patience.Span)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
         if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
         return output;
     }
@@ -118,7 +118,7 @@ sealed class Repo
 sealed class Rig : IDisposable
 {
     public static readonly RepoId Id = new("r");
-    public static CancellationToken Bound => new CancellationTokenSource(Patience.Span).Token;
+    public static CancellationToken Bound => Patience.Token;
 
     public readonly Scratch Scratch = new();
     public readonly FakeClock Clock = new();

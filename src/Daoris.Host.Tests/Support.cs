@@ -54,7 +54,7 @@ sealed class Repo
         using var process = Process.Start(info)!;
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEndAsync();
-        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
+        if (!process.WaitForExit(Patience.Span)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
         if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.WaitAsync(Patience.Span).GetAwaiter().GetResult()}");
         return output.WaitAsync(Patience.Span).GetAwaiter().GetResult();
     }
@@ -238,6 +238,8 @@ sealed class Server
             Said.Tell();
         };
         process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (error) error.AppendLine(e.Data); Said.Tell(); };
+        process.Exited += (_, _) => Said.Tell();   // a child it left may hold its output open past its end
+        process.EnableRaisingEvents = true;
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
     }
@@ -262,10 +264,10 @@ sealed class Server
 
     public string Output { get { lock (output) return output.ToString(); } }
     public string Error { get { lock (error) return error.ToString(); } }
-    /// <summary>Told at each line the host says on either stream, and at the end of its output.</summary>
+    /// <summary>Told at each line the host says on either stream, at the end of its output, and at its exit.</summary>
     public Signal Said { get; } = new();
-    /// <summary>Its output has ended: the process is gone.</summary>
-    public bool Ended => ended;
+    /// <summary>The process is gone: its output has ended, or it has exited.</summary>
+    public bool Ended => ended || Process.HasExited;
     volatile bool ended;
     public int Pid => Process.Id;
 
@@ -278,14 +280,18 @@ sealed class Server
 }
 
 /// <summary>Told each time what a test waits on may have changed (a line said, a file written, a change pushed); a wait looks again at each telling, never on a
-/// timer, and only the hang guard ends one whose telling never comes.</summary>
+/// timer alone, and only the hang guard ends one whose telling never comes.</summary>
 sealed class Signal
 {
+    /// <summary>The least time between the end of one look and the start of the next: a busy host tells at every write, and a look may start a client process.</summary>
+    static readonly TimeSpan Gap = TimeSpan.FromMilliseconds(100);
+
     TaskCompletionSource next = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public void Tell() => Interlocked.Exchange(ref next, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
 
-    /// <summary>Until <paramref name="done"/> holds, looked at first and again at each telling; a wait the guard ends fails saying <paramref name="failure"/>.</summary>
+    /// <summary>Until <paramref name="done"/> holds, looked at first and again at each telling, a <see cref="Gap"/> at least after the last look; a wait the guard
+    /// ends fails saying <paramref name="failure"/>. The guard is read at every pass: a host that tells all the time never leaves a telling to wait for.</summary>
     public async Task UntilAsync(Func<Task<bool>> done, Func<string> failure)
     {
         using var guard = new CancellationTokenSource(Patience.Span);
@@ -293,7 +299,11 @@ sealed class Signal
         {
             var told = Volatile.Read(ref next).Task;   // taken before the look, so a telling during it is not missed
             if (await done()) return;
-            try { await told.WaitAsync(guard.Token); }
+            try
+            {
+                guard.Token.ThrowIfCancellationRequested();
+                await Task.WhenAll(told, Task.Delay(Gap, guard.Token)).WaitAsync(guard.Token);
+            }
             catch (OperationCanceledException) { throw new TimeoutException(failure()); }
         }
     }
