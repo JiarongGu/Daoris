@@ -89,3 +89,8 @@ test("a project outside every unit is not judged, and the table names no referen
   const root = tree({ "Daoris.Elsewhere": ["Daoris.Work"] });
   assert.deepEqual(violations(root, units), []);
 });
+
+test("a unit that has no project yet (a planned one) is left out, not a crash", () => {
+  const root = tree({ "Daoris.Kernel": [] });
+  assert.deepEqual(violations(root, [...units.slice(0, 1), { id: "exchange", paths: [], tests: [] }]), []);
+});

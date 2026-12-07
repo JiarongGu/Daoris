@@ -63,7 +63,8 @@ const referencesOf = (file: string) =>
 const stub = "Daoris.Agents.Stub";
 
 // Each reference a project of a unit holds that the unit may not: one line each, naming both projects.
-export function violations(root: string, units: Scope[]): string[] {
+export function violations(root: string, all: Scope[]): string[] {
+  const units = all.filter((u) => u.paths.length > 0);   // a planned unit has no project yet
   const named = new Map(units.map((u) => [projectOf(u.paths[0]), u.id]));
   const found: string[] = [];
   for (const unit of units) {
