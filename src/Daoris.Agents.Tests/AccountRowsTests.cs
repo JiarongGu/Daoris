@@ -780,9 +780,9 @@ public class AccountRowsTests : IDisposable
     // One beat of the page's timer, on the test's clock: the clock is set past the beat the timer waits for, and once the timer waits for the next the beat's work is done.
     async Task Beat(TimeSpan by)
     {
-        await clock.UntilWaiting(clock.Now + TimeSpan.FromTicks(1), Guard());
+        await clock.UntilWaiting(clock.Now + rows.Poll, Guard());
         clock.Now += by;
-        await clock.UntilWaiting(clock.Now + TimeSpan.FromTicks(1), Guard());
+        await clock.UntilWaiting(clock.Now + rows.Poll, Guard());
     }
 
     [Fact]

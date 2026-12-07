@@ -1,34 +1,40 @@
 namespace Daoris.Kernel.Tests;
 
-/// <summary>Time a test sets: the BCL's clock (<see cref="TimeProvider"/>) standing still until the test moves it. Every timer made on it (a delay, a periodic beat, a
-/// token cancelled after a span) fires once when the clock is set at or past its due time, its callback on the thread pool as a real timer's, so nothing sleeps.
+/// <summary>Time a test sets: the BCL's clock (<see cref="TimeProvider"/>) standing still until the test moves it. Moving it forward runs time as it passes, as a virtual-time
+/// scheduler does (Rx's <c>AdvanceTo</c>): each timer due by the new time fires in the order of its due time (two due at once in the order they were set), the clock
+/// reading that due time while its callback runs, each callback run to its end on the mover's thread before the next, a timer a callback sets within the span firing in
+/// it too, and a periodic one once for each period passed; so a deadline set before the work it bounds never beats work due first, and nothing sleeps.
 /// One file, linked into each test project: the test projects reference no common project, and a file linked is what they already share (TestMachine).</summary>
 sealed class FakeClock : TimeProvider
 {
     readonly object gate = new();
     readonly List<FakeTimer> timers = [];
     DateTimeOffset now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+    long set;   // how many timers have been set: the order two due at once fire in
     TaskCompletionSource armed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>The time; setting it fires each timer due by then, once (a periodic one is due again a period after the new time).</summary>
+    /// <summary>The time; set forward, it fires each timer due by then as the summary says and ends at the time set. Set back, it only reads the earlier time.</summary>
     public DateTimeOffset Now
     {
         get { lock (gate) return now; }
         set
         {
-            List<FakeTimer> due;
-            lock (gate)
+            while (true)
             {
-                now = value;
-                due = [.. timers.Where(t => t.Due <= value)];
-                foreach (var t in due)
+                FakeTimer? next = null;
+                lock (gate)
                 {
-                    if (t.Period is { } every) t.Due = value + every;
-                    else { t.Due = null; timers.Remove(t); }
+                    foreach (var t in timers)
+                        if (t.Due <= value && (next is null || t.Due < next.Due || (t.Due == next.Due && t.Order < next.Order))) next = t;
+                    if (next is null) { now = value; break; }
+                    var due = next.Due!.Value;
+                    if (due > now) now = due;
+                    if (next.Period is { } every) next.Due = due + every;
+                    else { next.Due = null; timers.Remove(next); }
                 }
+                Armed();
+                next.Fire();
             }
-            if (due.Count > 0) Armed();
-            foreach (var t in due) t.Queue();
         }
     }
 
@@ -46,8 +52,8 @@ sealed class FakeClock : TimeProvider
 
     void Armed() => Interlocked.Exchange(ref armed, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
 
-    /// <summary>Until a timer is due at <paramref name="at"/> or later: a test sets the clock past a wait only once the wait it means is there, and knows a loop
-    /// that waits again after its work has done that work.</summary>
+    /// <summary>Until a timer is due at exactly <paramref name="at"/>: a test names the wait it means by its due time and moves the clock past it only once it is set,
+    /// and knows a loop that sets its next wait after its work has done that work. A timer due at another time is not that wait.</summary>
     public async Task UntilWaiting(DateTimeOffset at, CancellationToken ct)
     {
         while (true)
@@ -55,7 +61,7 @@ sealed class FakeClock : TimeProvider
             Task next;
             lock (gate)
             {
-                if (timers.Any(t => t.Due >= at)) return;
+                if (timers.Any(t => t.Due == at)) return;
                 next = armed.Task;
             }
             await next.WaitAsync(ct);
@@ -68,9 +74,10 @@ sealed class FakeClock : TimeProvider
         readonly object? state = state;
         public DateTimeOffset? Due;
         public TimeSpan? Period;
+        public long Order;
         bool disposed;
 
-        public void Queue() => ThreadPool.UnsafeQueueUserWorkItem(static t => t.callback(t.state), this, preferLocal: false);
+        public void Fire() => callback(state);
 
         public bool Change(TimeSpan dueTime, TimeSpan period)
         {
@@ -80,12 +87,13 @@ sealed class FakeClock : TimeProvider
                 if (disposed) return false;
                 Period = period == Timeout.InfiniteTimeSpan || period == TimeSpan.Zero ? null : period;
                 clock.timers.Remove(this);
+                Order = ++clock.set;
                 Due = dueTime == Timeout.InfiniteTimeSpan ? null : clock.now + dueTime;
                 if (dueTime == TimeSpan.Zero) { now = true; Due = Period is { } every ? clock.now + every : null; }
                 if (Due is not null) clock.timers.Add(this);
             }
             clock.Armed();
-            if (now) Queue();
+            if (now) ThreadPool.UnsafeQueueUserWorkItem(static t => t.Fire(), this, preferLocal: false);   // due at once: fired off the setter's thread, as a real timer's
             return true;
         }
 
