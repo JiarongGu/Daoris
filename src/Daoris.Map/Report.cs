@@ -16,6 +16,7 @@ public static class MapReport
         var (uses, usedBy) = (view.Edges.Where(e => e.Key.Consumer == repo).ToList(), view.Edges.Where(e => e.Key.Provider == repo).ToList());
         var lines = new List<string>();
         if (covered.Failure is not null) lines.Add($"{repo.Value}: not read: {covered.Failure}");
+        if (covered.Moved) lines.Add($"{repo.Value}: the line moved since it was read; a refresh is due");
         lines.AddRange(uses.SelectMany(e => Edge($"{repo.Value} uses {e.Key.Provider.Value}", e)));
         if (uses.Count == 0) lines.Add($"{repo.Value} uses no repository found");
         lines.AddRange(usedBy.SelectMany(e => Edge($"{repo.Value} is used by {e.Key.Consumer.Value}", e)));
@@ -36,11 +37,13 @@ public static class MapReport
 
     static IEnumerable<string> Edge(string head, Edge e)
     {
+        var stale = e.Consumed.Concat(e.Provided).Where(x => x.Stale).Select(x => x.Path).Distinct().ToList();
         var notes = new List<string> { e.Rung.ToString().ToLowerInvariant() };
         if (e.Status == EdgeStatus.Suppressed) notes.Add(e.Evidenced ? "suppressed, still found" : "suppressed");
         if (e.Status == EdgeStatus.PinnedNoEvidence) notes.Add("no evidence now");
-        if (e.Status == EdgeStatus.Added) notes.Add("added by the owner");
+        if (e.Status == EdgeStatus.Added) notes.Add("added by a correction");
         if (e.Reason is not null && e.Status != EdgeStatus.Found) notes.Add(e.Reason);
+        if (stale.Count > 0) notes.Add($"stale: {string.Join(" and ", stale)} changed since it was read");
         yield return $"{head}: {e.Key.Surface.Kind} {e.Key.Surface.Key} ({string.Join(", ", notes)})";
         if (e.Evidenced) yield return $"  consumed at {Where(e.Consumed)}; provided at {Where(e.Provided)}";
     }

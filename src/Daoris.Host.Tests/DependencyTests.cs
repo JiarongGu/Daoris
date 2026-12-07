@@ -60,6 +60,7 @@ public partial class ViewsTests
         Assert.Equal(other, (string?)edge["title"]!["authored"]);
         Assert.Equal(("package", "npm/shared"), ((string?)detail["args"]!["kind"], (string?)detail["args"]!["key"]));
         Assert.Equal("map.rung.resolved", (string?)detail["parts"]!["rung"]!["key"]);
+        Assert.Equal("map.freshness.fresh", (string?)detail["parts"]!["freshness"]!["key"]);
     }
 
     [Fact]
@@ -123,6 +124,7 @@ public partial class ViewsTests
             Assert.Equal((path, "2"), ((string?)where["path"], (string?)where["line"]));
             Assert.Equal(repo.Git("rev-parse", "HEAD").Trim(), (string?)detail["args"]!["commit"]);
             Assert.Equal("npm", (string?)detail["parts"]!["source"]!["args"]!["reader"]);
+            Assert.Equal("map.freshness.fresh", (string?)detail["parts"]!["freshness"]!["key"]);
         }
         EvidenceAt("consumes", app, "package.json");
         EvidenceAt("provides", library, "lib/package.json");
@@ -144,7 +146,7 @@ public partial class ViewsTests
 
         Assert.Null(reply["refusal"]);
         Assert.Equal("map.done.add", (string?)reply["notice"]!["words"]!["key"]);
-        Assert.Equal("map.status.added", (string?)DetailOf(reply["row"]!)["parts"]!["status"]!["key"]);
+        Assert.Equal(("map.edge.added", "actor.root"), ((string?)DetailOf(reply["row"]!)["key"], (string?)DetailOf(reply["row"]!)["parts"]!["by"]!["key"]));
         var withEdge = await page.OpenShowingAsync("repository/app", (string)reply["made"]!);
         var history = Assert.Single(Members(withEdge, $"{reply["made"]}/history"));
         Assert.Equal("read at start", (string?)history["detail"]!["authored"]);
@@ -152,7 +154,7 @@ public partial class ViewsTests
 
     [Theory]
     [InlineData("suppress", "map.status.suppressed", "map.rung.resolved")]
-    [InlineData("pin", "map.status.pinned", "map.rung.pinned")]
+    [InlineData("pin", null, "map.rung.pinned")]
     [InlineData("restore", null, "map.rung.resolved")]
     public async Task Pressing_a_correction_answers_and_preserves_the_owners_history(string act, string? status, string rung)
     {
@@ -170,6 +172,7 @@ public partial class ViewsTests
         Assert.Equal($"map.done.{act}", (string?)reply["notice"]!["words"]!["key"]);
         var detail = DetailOf(reply["row"]!);
         Assert.Equal(status, (string?)detail["parts"]!["status"]?["key"]);
+        Assert.Equal(act == "pin" ? "map.edge.pinned" : status is null ? "map.edge.detail" : "map.edge.corrected", (string?)detail["key"]);
         Assert.Equal(rung, (string?)detail["parts"]!["rung"]!["key"]);
         var corrected = await page.OpenShowingAsync("repository/app", "correction history", r => IdOf(r).StartsWith($"{id}/history/", StringComparison.Ordinal) && (string?)r["detail"]?["authored"] == "owner's correction");
         var history = Members(corrected, $"{id}/history").ToList();

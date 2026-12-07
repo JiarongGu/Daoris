@@ -17,7 +17,7 @@ ours. The old product's rule is kept (an edge stands on evidence, never on a poi
   reader's name). Evidence holds locations, never contents; a configuration reader would report keys, never values.
 - **Edge**: one matcher joins halves by kind and key into consumer, provider and surface. Two repositories joined through
   two surfaces are two edges. A repository never depends on itself.
-- **Rung** (the kind of evidence, never a number), strongest first: `pinned` (the owner holds it), `declared` (a half
+- **Rung** (the kind of evidence, never a number), strongest first: `pinned` (a correction holds it), `declared` (a half
   comes from a repository's own declaration), `resolved` (both halves read from files, the same key), `inferred` (a looser rule a later reader may add; no starter reader makes one, since similar names never make an edge). Suggested and observed rungs come with the agents'
   findings and the landing history.
 - **Unmatched consume**: a consume no provider answers is kept and shown, since it is an outside dependency or a missed edge. A consume that several other repositories provide is shown as ambiguous, with its candidates, and joined to none.
@@ -56,7 +56,7 @@ and the doctrine ignore these keys.
 `map.exclude` adds folder paths to the default exclusions `node_modules`, `vendor`, `bin`,
 `obj`, `_fixtures`, `test/fixtures` and `examples`, each at any depth; the files under them are counted in coverage, not read.
 
-## Reading the repositories
+## Freshness
 
 Copies stays the one git caller. It gains one port, `ISnapshots`, read in-process by libgit2 through `SlotGit.OpenTrusted`, as the rest of
 Copies reads (no git process starts): the commit a line stands at, the files and blob ids at a commit, and a blob's text. The Map reads the
@@ -76,7 +76,7 @@ repository's line at its declared name (`main` where none is declared).
   the readers' versions, the repository's map options, and the kinds used to read it. Refresh rebuilds snapshots that lack the map
   options. Older builds over a rebuilt snapshot are unsupported.
 
-## The owner's corrections
+## Corrections
 
 Facts in a FactLog of the home (`map/corrections`), never edits to derived data: add an edge (a reason, no evidence
 needed), suppress one (it stays in the answer as "suppressed, still found"), pin one (it holds the `pinned` rung and says
@@ -92,16 +92,16 @@ The report and the window's `MapRows` read the same match and overlay.
 ## Dependencies in the window
 
 From Settings, Repositories, open a repository to see its *Dependencies* section. *Uses* and *Used by* name the other
-repository, the surface kind and key, the rung. Unmatched and ambiguous consumes have their own rows.
+repository, the surface kind and key, the rung and freshness. Unmatched and ambiguous consumes have their own rows.
 An ambiguous row names the candidate providers. Coverage gives the commit, when it was read, the readers and their
 counts, skipped and unread files, and the reason for a failed read. A repository that has yet to be analysed says so.
 
 An edge opens in place on both halves and its correction history. Each half names its repository, relative file path,
-line, commit and source. *Add a dependency* takes another registered repository, a workspace kind, a key
+line, commit, source and freshness. *Add a dependency* takes another registered repository, a workspace kind, a key
 and a reason. Open an edge to pin, suppress or restore it where the overlay allows the act. Each correction requires
 a reason and answers with what it did. A suppressed edge that analysis still finds remains visible, labelled
 *Suppressed, still found*. *Refresh* reads the repository again and reports the outcome.
-Root and whoever the policy gives `configure` may press any of these (the gate answers, as everywhere); anyone else is refused.
+The gate decides who may press these: the actor must hold `configure`, and whoever the policy gives it does. Today the window's presses carry root and the pipe's verbs are anonymous, so no granted role presses them yet.
 
 Views brings the Map's rows into the repository's main pane. The page uses its section, disclosure and composer to draw
 them. The Map chooses the rows and judges every correction. English and Chinese catalogues word the chrome.

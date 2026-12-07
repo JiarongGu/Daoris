@@ -30,6 +30,8 @@ public class MapTests
         return counted.Texts - before;
     }
 
+    const string Who = "actor-7";   // an actor id, as the rows pass it
+
     static string[] Say(IReadOnlyDictionary<string, int> counts) => [.. counts.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key} {c.Value}")];
 
     static EdgeKey Key(string consumer, string provider, string kind, string key) => new(Id(consumer), Id(provider), new Surface(kind, key));
@@ -44,7 +46,7 @@ public class MapTests
         Assert.Equal(["infra", "web", "web"], UsedBy(map, Id("api")).Select(e => e.Key.Consumer.Value).Order());
         var package = Assert.Single(Uses(map, Id("web")), e => e.Key.Provider == Id("api") && e.Key.Surface.Kind == "package");
         var (consumed, provided) = (Assert.Single(package.Consumed), Assert.Single(package.Provided));
-        Assert.Equal((Id("web"), "package.json", 4, space.Blob("web", "package.json"), "npm"), (consumed.Repo, consumed.Path, consumed.Line, consumed.Blob, consumed.Source));
+        Assert.Equal((Id("web"), "package.json", 4, space.Blob("web", "package.json"), "npm", false), (consumed.Repo, consumed.Path, consumed.Line, consumed.Blob, consumed.Source, consumed.Stale));
         Assert.Equal((Id("api"), "package.json", 2, space.Blob("api", "package.json"), "npm"), (provided.Repo, provided.Path, provided.Line, provided.Blob, provided.Source));
         Assert.Equal(40, consumed.Commit.Length);
     }
@@ -198,16 +200,42 @@ public class MapTests
         var next = new Dictionary<string, int>(Readers.Versions) { ["npm"] = Readers.Versions["npm"] + 1 };
         var counted = new CountingSnapshots(space.Copies);
         var again = space.Open(versions: next, snapshots: counted);
-        space.Commit("api", "rename", ("package.json", "{\n  \"name\": \"@shop/sdk\"\n}\n"), ("src/main.go", "package main\n// moved\n"));
 
         var api = await Read(again, counted, Id("api"));
         var broken = await Read(again, counted, Id("broken"));
         var web = await Read(again, counted, Id("web"));
 
-        Assert.Equal((1, 1, 1), (api, broken, web));
-        Assert.DoesNotContain(Uses(again, Id("web")), e => e.Key.Surface.Kind == "package");   // the renamed package no longer matches; only the changed file was read   // api: its package.json, not its spec or declaration; web: the manifest only
+        Assert.Equal((1, 1, 1), (api, broken, web));   // api: its package.json, not its spec or declaration; web: the manifest only
         Assert.Equal(0, await Read(again, counted, Id("api")));
         Assert.Equal("package.json", Assert.Single(again.Coverage(Id("broken"))!.Unreadable).Path);
+    }
+
+    [Fact]
+    public async Task A_changed_blob_shows_stale_from_the_moment_the_line_is_seen_until_a_refresh_reads_only_the_changed_file()
+    {
+        using var space = new Workspace();
+        Cases.WebStack(space);
+        var counted = new CountingSnapshots(space.Copies);
+        var map = space.Open(snapshots: counted);
+        await map.RefreshAllAsync(Bound);
+        space.Commit("api", "rename", ("package.json", "{\n  \"name\": \"@shop/sdk\"\n}\n"), ("src/main.go", "package main\n// moved\n"));
+        Edge? behind = null, untouched = null;
+        counted.OnText = () =>
+        {
+            if (behind is not null) return;
+            (behind, untouched) = (Assert.Single(Uses(map, Id("web")), e => e.Key.Surface.Kind == "package"), Assert.Single(Uses(map, Id("web")), e => e.Key.Surface.Kind == "api"));
+            Assert.True(map.Coverage(Id("api"))!.Moved);
+        };
+
+        Assert.Equal(1, await Read(map, counted, Id("api")));
+
+        Assert.True(Assert.Single(behind!.Provided).Stale);
+        Assert.False(Assert.Single(behind.Consumed).Stale);
+        Assert.All(untouched!.Provided, p => Assert.False(p.Stale));   // its file's blob is the one it was read at, though the line moved
+        Assert.DoesNotContain(Uses(map, Id("web")), e => e.Key.Surface.Kind == "package");
+        Assert.Contains(Unmatched(map, Id("web")), h => h.Surface.Key == "npm/@shop/client");
+        Assert.False(map.Coverage(Id("api"))!.Moved);
+        Assert.Equal(0, await Read(map, counted, Id("api")));
     }
 
     [Fact]
@@ -236,7 +264,7 @@ public class MapTests
         using var _ = space;
         var routes = Key("web", "infra", "config", "gateway-routes");
 
-        map.Correct(Act.Add, routes, "the web app reads the gateway's route table at start", "root");
+        map.Correct(Act.Add, routes, "the web app reads the gateway's route table at start", Who);
         Directory.Delete(space.Sub("map/snapshots"), true);
         var rebuilt = space.Open();
         await rebuilt.RefreshAllAsync(Bound);
@@ -245,7 +273,7 @@ public class MapTests
         Assert.Equal((EdgeStatus.Added, Rung.Pinned, "the web app reads the gateway's route table at start"), (added.Status, added.Rung, added.Reason));
         Assert.Empty(added.Consumed);
         var fact = Assert.Single(rebuilt.Viewed().History[routes]);
-        Assert.Equal((Act.Add, "root"), (fact.Act, fact.By));
+        Assert.Equal((Act.Add, Who), (fact.Act, fact.By));
     }
 
     [Fact]
@@ -255,11 +283,11 @@ public class MapTests
         using var _ = space;
         var package = Key("web", "api", "package", "npm/@shop/client");
 
-        map.Correct(Act.Suppress, package, "the client is bundled, never called", "root");
+        map.Correct(Act.Suppress, package, "the client is bundled, never called", Who);
         var rebuilt = space.Open();
         await rebuilt.RefreshAllAsync(Bound);
         var suppressed = Assert.Single(Uses(rebuilt, Id("web")), e => e.Key == package);
-        rebuilt.Correct(Act.Restore, package, "it is called after all", "root");
+        rebuilt.Correct(Act.Restore, package, "it is called after all", Who);
         var restored = Assert.Single(Uses(rebuilt, Id("web")), e => e.Key == package);
 
         Assert.Equal((EdgeStatus.Suppressed, Rung.Resolved), (suppressed.Status, suppressed.Rung));
@@ -276,12 +304,12 @@ public class MapTests
         var shouted = Key("web", "api", "package", "NPM/@SHOP/CLIENT");
         var routes = Key("web", "infra", "config", "gateway-routes");
 
-        map.Correct(Act.Suppress, shouted, "not called", "root");
+        map.Correct(Act.Suppress, shouted, "not called", Who);
         var suppressed = Assert.Single(Uses(map, Id("web")), e => e.Key.Surface.Kind == "package");
-        map.Correct(Act.Add, shouted, "called after all", "root");
+        map.Correct(Act.Add, shouted, "called after all", Who);
         var added = Assert.Single(Uses(map, Id("web")), e => e.Key.Surface.Kind == "package");
-        map.Correct(Act.Add, routes, "reads the routes", "root");
-        map.Correct(Act.Suppress, routes, "no longer", "root");
+        map.Correct(Act.Add, routes, "reads the routes", Who);
+        map.Correct(Act.Suppress, routes, "no longer", Who);
 
         Assert.Equal(EdgeStatus.Suppressed, suppressed.Status);
         Assert.Equal((EdgeStatus.Found, "called after all"), (added.Status, added.Reason));
@@ -295,7 +323,7 @@ public class MapTests
         using var _ = space;
         var image = Key("infra", "api", "infra", "image/shop-api");
 
-        map.Correct(Act.Pin, image, "the stack runs this image", "root");
+        map.Correct(Act.Pin, image, "the stack runs this image", Who);
         var pinned = Assert.Single(Uses(map, Id("infra")));
         space.Commit("api", "no declared image", ("daoris.json", "{}\n"));
         var rebuilt = space.Open();

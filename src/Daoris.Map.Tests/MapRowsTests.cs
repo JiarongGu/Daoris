@@ -31,6 +31,14 @@ public class MapRowsTests
         Assert.Empty(map.Viewed().History.SelectMany(g => g));
         Assert.NotNull((await rows.PressAsync(Add(agent), cancel.Token)).Row);
         Assert.Equal(agent.Id, Assert.Single(map.Viewed().History.SelectMany(g => g)).By);
+        var edge = new List<Row>();
+        await foreach (var change in rows.Watch(cancel.Token))
+        {
+            if (change is Upserted { Row.Detail.Words.Key: "map.edge.added" } up) edge.Add(up.Row);
+            if (change is Settled) break;
+        }
+        Assert.NotEmpty(edge);
+        Assert.All(edge, r => Assert.Equal(actors.Describe(agent.Id).Key, r.Detail!.Words!.Parts!["by"].Key));   // the wording follows the actor who corrected, never "you"
         Assert.NotNull((await rows.PressAsync(Add(actors.Root), cancel.Token)).Row);
     }
 }

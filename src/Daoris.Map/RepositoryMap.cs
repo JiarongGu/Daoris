@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using System.Text.Json.Serialization;
 using Daoris.Copies;
 using Daoris.Kernel;
@@ -16,16 +15,17 @@ public sealed record MapOptions(ISnapshots Snapshots, Func<IReadOnlyList<RepoId>
 }
 
 /// <summary>Which registered repository depends on which, with evidence (`docs/rebuild/33-map.md`). What is kept per repository is the halves its files gave, read from the main line's commit by blob id, and it is thrown away freely;
-/// edges are worked out from the kept halves at each query, never stored. The owner's corrections are facts in a log that a rebuild never touches. Nothing watches and a query asks git for nothing: only a refresh notices a line moved.</summary>
+/// edges are worked out from the kept halves at each query, never stored. The corrections of whoever holds `configure` are facts in a log that a rebuild never touches. Nothing watches and a query asks git for nothing: a refresh
+/// is what notices a line moved, and marks the halves of the files that changed stale until they are read again.</summary>
 public sealed class RepositoryMap
 {
     public static readonly IReadOnlyList<string> StarterKinds = ["package", "api", "schema", "config", "infra"];
 
     sealed record FileRead(string Path, string Blob, string Reader, IReadOnlyList<Half> Halves, string? Failed, IReadOnlyList<string> Notes);
     sealed record Snapshot(string Commit, DateTimeOffset At, IReadOnlyList<string> Kinds, IReadOnlyDictionary<string, int> Versions, [property: JsonRequired] MapDeclaration Declaration, IReadOnlyList<FileRead> Files,
-        IReadOnlyDictionary<string, int> Unread, int Excluded);
+        IReadOnlyDictionary<string, int> Unread, int Excluded, string Seen, IReadOnlyList<string> Stale);
     sealed record Scan(string Tip, IReadOnlyList<SnapshotFile>? Files, MapDeclaration Declaration, string? DeclarationText = null, string? DeclarationFailure = null);
-    internal sealed record View(IReadOnlyList<Edge> Edges, IReadOnlyList<Half> Halves, IReadOnlyList<Half> Unmatched, IReadOnlyList<Ambiguity> Ambiguous, ILookup<EdgeKey, Correction> History);
+    internal sealed record View(IReadOnlyList<Edge> Edges, IReadOnlyList<Half> Unmatched, IReadOnlyList<Ambiguity> Ambiguous, ILookup<EdgeKey, Correction> History);
 
     readonly MapOptions o;
     readonly FileStore store;
@@ -97,7 +97,18 @@ public sealed class RepositoryMap
         var line = o.Line(repo);
         var tip = await o.Snapshots.TipAsync(repo, line, ct) ?? throw new ArgumentException($"{repo.Value} has no branch {line}");
         var before = Load(repo);
-        return before is not null && before.Commit == tip ? (tip, null) : (tip, await o.Snapshots.FilesAsync(repo, tip, ct));
+        if (before is not null && before.Commit == tip)
+        {
+            if (before.Seen != tip) Keep(repo, before with { Seen = tip, Stale = [] });
+            return (tip, null);
+        }
+        var files = await o.Snapshots.FilesAsync(repo, tip, ct);
+        if (before is not null && before.Seen != tip)
+        {
+            var now = files.ToDictionary(f => f.Path, f => f.Blob);
+            Keep(repo, before with { Seen = tip, Stale = [.. before.Files.Where(f => !now.TryGetValue(f.Path, out var blob) || blob != f.Blob).Select(f => f.Path)] });
+        }
+        return (tip, files);
     }
 
     async Task<Scan> ScanAsync(RepoId repo, CancellationToken ct)
@@ -117,14 +128,14 @@ public sealed class RepositoryMap
         catch (CopyRefusedException e) { return new Scan(tip, files, MapDeclaration.Empty, DeclarationFailure: o.Scrub(e.Message)); }
     }
 
-    async Task<int> ReadScanAsync(RepoId repo, Scan scan, IReadOnlyList<string> kinds, CancellationToken ct)
+    async Task ReadScanAsync(RepoId repo, Scan scan, IReadOnlyList<string> kinds, CancellationToken ct)
     {
         var before = Load(repo);
         var sameKinds = before is not null && before.Kinds.SequenceEqual(kinds);
-        if (sameKinds && before!.Commit == scan.Tip && Same(before.Versions, o.Versions) && before.Files.All(f => f.Failed is null)) return 0;
+        if (sameKinds && before!.Commit == scan.Tip && Same(before.Versions, o.Versions) && before.Files.All(f => f.Failed is null)) return;
         var files = scan.Files ?? await o.Snapshots.FilesAsync(repo, scan.Tip, ct);
         var known = sameKinds ? before!.Files.ToDictionary(f => f.Path) : [];
-        var (read, excluded, reads, unread) = (0, 0, new List<FileRead>(), new Dictionary<string, int>());
+        var (excluded, reads, unread) = (0, new List<FileRead>(), new Dictionary<string, int>());
         foreach (var file in files)
         {
             if (Readers.IsExcluded(file.Path, scan.Declaration.Exclude)) excluded++;
@@ -134,10 +145,9 @@ public sealed class RepositoryMap
                 unread[type] = unread.GetValueOrDefault(type) + 1;
             }
             else if (known.TryGetValue(file.Path, out var was) && was.Blob == file.Blob && was.Failed is null && before!.Versions.GetValueOrDefault(reader) == o.Versions.GetValueOrDefault(reader)) reads.Add(was);
-            else { reads.Add(await ReadAsync(repo, file, reader, scan, kinds, ct)); read++; }
+            else reads.Add(await ReadAsync(repo, file, reader, scan, kinds, ct));
         }
-        Keep(repo, new Snapshot(scan.Tip, o.Clock.Now, kinds, o.Versions, scan.Declaration, reads, unread, excluded));
-        return read;
+        Keep(repo, new Snapshot(scan.Tip, o.Clock.Now, kinds, o.Versions, scan.Declaration, reads, unread, excluded, scan.Tip, []));
     }
 
     async Task<FileRead> ReadAsync(RepoId repo, SnapshotFile file, string reader, Scan scan, IReadOnlyList<string> kinds, CancellationToken ct)
@@ -157,21 +167,21 @@ public sealed class RepositoryMap
     public async Task<IReadOnlyList<string>> RefreshAllAsync(CancellationToken ct, IReadOnlyList<RepoId>? only = null)
     {
         var results = await RefreshBatchAsync(only, ct);
-        return [.. results.Where(r => r.Value.Error is not null).Select(r => $"{r.Key.Value}: {o.Scrub(r.Value.Error!.Message)}")];
+        return [.. results.Select(r => $"{r.Key.Value}: {o.Scrub(r.Value.Message)}")];
     }
 
-    async Task<Dictionary<RepoId, (int Read, Exception? Error)>> RefreshBatchAsync(IReadOnlyList<RepoId>? only, CancellationToken ct)
+    async Task<Dictionary<RepoId, Exception>> RefreshBatchAsync(IReadOnlyList<RepoId>? only, CancellationToken ct)
     {
         await gate.WaitAsync(ct);
         try
         {
             var registered = o.Repositories();
-            var results = new Dictionary<RepoId, (int Read, Exception? Error)>();
+            var results = new Dictionary<RepoId, Exception>();
             var scans = new Dictionary<RepoId, Scan>();
             void Failed(RepoId repo, Exception e)
             {
                 lock (failures) failures[repo.Value] = o.Scrub(e.Message);
-                results[repo] = (0, e);
+                results[repo] = e;
             }
             async Task ScanEach(IEnumerable<RepoId> repos)
             {
@@ -198,7 +208,7 @@ public sealed class RepositoryMap
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    results[repo] = (await ReadScanAsync(repo, scan, activeKinds, ct), null);
+                    await ReadScanAsync(repo, scan, activeKinds, ct);
                     lock (failures) failures.Remove(repo.Value);
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { Failed(repo, e); }
@@ -212,7 +222,7 @@ public sealed class RepositoryMap
     /// <summary>The edges, halves, unmatched and ambiguous consumes, worked out now from what is kept: no git is asked and nothing is stored.</summary>
     internal View Viewed()
     {
-        var halves = o.Repositories().SelectMany(r => Load(r) is { } s ? s.Files.SelectMany(f => f.Halves) : []).ToList();
+        var halves = o.Repositories().SelectMany(r => Load(r) is { } s ? s.Files.SelectMany(f => f.Halves).Select(h => s.Stale.Contains(h.Evidence.Path) ? h with { Evidence = h.Evidence with { Stale = true } } : h) : []).ToList();
         var (found, unmatched, ambiguous) = Matcher.Match(halves);
         var history = corrections.Read().ToLookup(c => c.Fact.Edge, c => c.Fact);
         var last = history.Select(h => h.Last()).Where(c => c.Act != Act.Restore).ToDictionary(c => c.Edge);
@@ -228,7 +238,7 @@ public sealed class RepositoryMap
             else if (owner is not null) edges.Add(Made(Rung.Pinned, EdgeStatus.Added));
         }
         return new View([.. edges.OrderBy(e => e.Key.Consumer.Value, StringComparer.Ordinal).ThenBy(e => e.Key.Provider.Value, StringComparer.Ordinal)
-            .ThenBy(e => e.Key.Surface.Kind, StringComparer.Ordinal).ThenBy(e => e.Key.Surface.Key, StringComparer.Ordinal)], halves, unmatched, ambiguous, history);
+            .ThenBy(e => e.Key.Surface.Kind, StringComparer.Ordinal).ThenBy(e => e.Key.Surface.Key, StringComparer.Ordinal)], unmatched, ambiguous, history);
     }
 
     /// <summary>What was read of the repository at its last refresh, and whether the last one failed; null where it was never read and nothing failed (not analysed, which is not "nothing found").</summary>
@@ -236,13 +246,13 @@ public sealed class RepositoryMap
     {
         string? failure;
         lock (failures) failure = failures.GetValueOrDefault(repo.Value);
-        if (Load(repo) is not { } s) return failure is null ? null : new Covered(repo, "", o.Clock.Now, new Dictionary<string, int>(), [], new Dictionary<string, int>(), 0, [], failure);
+        if (Load(repo) is not { } s) return failure is null ? null : new Covered(repo, "", o.Clock.Now, new Dictionary<string, int>(), [], new Dictionary<string, int>(), 0, [], false, failure);
         return new Covered(repo, s.Commit, s.At, s.Files.GroupBy(f => f.Reader).ToDictionary(g => g.Key, g => g.Count(f => f.Failed is null)),
             [.. s.Files.Where(f => f.Failed is not null).Select(f => new Refused(f.Path, f.Failed!))], s.Unread, s.Excluded,
-            [.. s.Files.SelectMany(f => f.Notes.Select(n => new Refused(f.Path, n)))], failure);
+            [.. s.Files.SelectMany(f => f.Notes.Select(n => new Refused(f.Path, n)))], s.Seen != s.Commit, failure);
     }
 
-    /// <summary>Records the owner's correction of an edge, with who and why; analysis is never edited.</summary>
+    /// <summary>Records a correction of an edge by the actor with id `by`, with why; analysis is never edited.</summary>
     public void Correct(Act act, EdgeKey edge, string reason, string by)
     {
         if (string.IsNullOrWhiteSpace(reason)) throw new ArgumentException("a correction gives its reason");
