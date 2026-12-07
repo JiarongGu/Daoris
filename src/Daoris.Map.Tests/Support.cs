@@ -5,11 +5,6 @@ using Slots = Daoris.Copies.Copies;
 
 namespace Daoris.Map.Tests;
 
-sealed class FakeClock : IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 12, 6, 9, 0, 0, TimeSpan.Zero);
-}
-
 /// <summary>Registered repositories made with the plain git command line, one real Copies over them, and the folders a map keeps its snapshot and corrections in.
 /// <see cref="Open"/> makes a map as a host start would: a new one over the same folders.</summary>
 sealed class Workspace : IDisposable
