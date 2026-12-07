@@ -44,7 +44,7 @@ public class MapTests
         Assert.Equal(["infra", "web", "web"], UsedBy(map, Id("api")).Select(e => e.Key.Consumer.Value).Order());
         var package = Assert.Single(Uses(map, Id("web")), e => e.Key.Provider == Id("api") && e.Key.Surface.Kind == "package");
         var (consumed, provided) = (Assert.Single(package.Consumed), Assert.Single(package.Provided));
-        Assert.Equal((Id("web"), "package.json", 4, space.Blob("web", "package.json"), "npm", false), (consumed.Repo, consumed.Path, consumed.Line, consumed.Blob, consumed.Source, consumed.Stale));
+        Assert.Equal((Id("web"), "package.json", 4, space.Blob("web", "package.json"), "npm"), (consumed.Repo, consumed.Path, consumed.Line, consumed.Blob, consumed.Source));
         Assert.Equal((Id("api"), "package.json", 2, space.Blob("api", "package.json"), "npm"), (provided.Repo, provided.Path, provided.Line, provided.Blob, provided.Source));
         Assert.Equal(40, consumed.Commit.Length);
     }
@@ -155,6 +155,22 @@ public class MapTests
         Assert.Contains(added, e => e.Key.Surface.Key == "npm/shop-tools" && e.Key.Consumer == Id("web"));
         Assert.DoesNotContain(UsedBy(map, Id("api")), e => e.Key.Surface.Key == "npm/shop-tools");
         Assert.Equal(["declared 1", "npm 1", "openapi 1"], Say(map.Coverage(Id("api"))!.Readers));
+    }
+
+    [Fact]
+    public async Task A_report_asks_git_for_nothing()
+    {
+        using var space = new Workspace();
+        Cases.WebStack(space);
+        var counted = new CountingSnapshots(space.Copies);
+        var map = space.Open(snapshots: counted);
+        await map.RefreshAllAsync(Bound);
+        var before = counted.All;
+
+        var report = await map.ReportAsync(Id("web"), Bound);
+
+        Assert.Equal(before, counted.All);
+        Assert.Contains("web uses api", report);
     }
 
     [Fact]

@@ -56,7 +56,7 @@ and the doctrine ignore these keys.
 `map.exclude` adds folder paths to the default exclusions `node_modules`, `vendor`, `bin`,
 `obj`, `_fixtures`, `test/fixtures` and `examples`, each at any depth; the files under them are counted in coverage, not read.
 
-## Freshness
+## Reading the repositories
 
 Copies stays the one git caller. It gains one port, `ISnapshots`, read in-process by libgit2 through `SlotGit.OpenTrusted`, as the rest of
 Copies reads (no git process starts): the commit a line stands at, the files and blob ids at a commit, and a blob's text. The Map reads the
@@ -92,12 +92,12 @@ The report and the window's `MapRows` read the same match and overlay.
 ## Dependencies in the window
 
 From Settings, Repositories, open a repository to see its *Dependencies* section. *Uses* and *Used by* name the other
-repository, the surface kind and key, the rung and freshness. Unmatched and ambiguous consumes have their own rows.
+repository, the surface kind and key, the rung. Unmatched and ambiguous consumes have their own rows.
 An ambiguous row names the candidate providers. Coverage gives the commit, when it was read, the readers and their
 counts, skipped and unread files, and the reason for a failed read. A repository that has yet to be analysed says so.
 
 An edge opens in place on both halves and its correction history. Each half names its repository, relative file path,
-line, commit, source and freshness. *Add a dependency* takes another registered repository, a workspace kind, a key
+line, commit and source. *Add a dependency* takes another registered repository, a workspace kind, a key
 and a reason. Open an edge to pin, suppress or restore it where the overlay allows the act. Each correction requires
 a reason and answers with what it did. A suppressed edge that analysis still finds remains visible, labelled
 *Suppressed, still found*. *Refresh* reads the repository again and reports the outcome.

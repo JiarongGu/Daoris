@@ -60,7 +60,6 @@ public partial class ViewsTests
         Assert.Equal(other, (string?)edge["title"]!["authored"]);
         Assert.Equal(("package", "npm/shared"), ((string?)detail["args"]!["kind"], (string?)detail["args"]!["key"]));
         Assert.Equal("map.rung.resolved", (string?)detail["parts"]!["rung"]!["key"]);
-        Assert.Equal("map.freshness.fresh", (string?)detail["parts"]!["freshness"]!["key"]);
     }
 
     [Fact]
@@ -124,7 +123,6 @@ public partial class ViewsTests
             Assert.Equal((path, "2"), ((string?)where["path"], (string?)where["line"]));
             Assert.Equal(repo.Git("rev-parse", "HEAD").Trim(), (string?)detail["args"]!["commit"]);
             Assert.Equal("npm", (string?)detail["parts"]!["source"]!["args"]!["reader"]);
-            Assert.Equal("map.freshness.fresh", (string?)detail["parts"]!["freshness"]!["key"]);
         }
         EvidenceAt("consumes", app, "package.json");
         EvidenceAt("provides", library, "lib/package.json");

@@ -11,12 +11,8 @@ public sealed record Surface(string Kind, string Key)
 
 public enum Side { Provides, Consumes }
 
-/// <summary>Where a half was read: the repository, the file's path and line, the commit read, the file's blob id and the source (`declared`, or the reader's name). Locations only, never contents.
-/// Stale: the file's blob at the line's tip is no longer the one read.</summary>
-public sealed record Evidence(RepoId Repo, string Path, int Line, string Commit, string Blob, string Source)
-{
-    public bool Stale { get; init; }
-}
+/// <summary>Where a half was read: the repository, the file's path and line, the commit read, the file's blob id and the source (`declared`, or the reader's name). Locations only, never contents.</summary>
+public sealed record Evidence(RepoId Repo, string Path, int Line, string Commit, string Blob, string Source);
 
 /// <summary>One side of a dependency, reported alone by a reader.</summary>
 public sealed record Half(Side Side, Surface Surface, Evidence Evidence);
@@ -47,6 +43,6 @@ public sealed record Correction(Act Act, EdgeKey Edge, string Reason, string By)
 public sealed record Refused(string Path, string Why);
 
 /// <summary>What was read of a repository: the commit and when, each reader and the files it read, the files it could not read, what a reader saw and could not use, the file types no reader understands (a count each) and
-/// the files skipped under excluded paths. Moved: the line stands elsewhere than where it was read, so a refresh is due. Failure: the last refresh could not read it, and why (scrubbed of machine paths).</summary>
+/// the files skipped under excluded paths. Failure: the last refresh could not read it, and why (scrubbed of machine paths).</summary>
 public sealed record Covered(RepoId Repo, string Commit, DateTimeOffset At, IReadOnlyDictionary<string, int> Readers, IReadOnlyList<Refused> Unreadable, IReadOnlyDictionary<string, int> Unread,
-    int Excluded, IReadOnlyList<Refused> Notes, bool Moved, string? Failure);
+    int Excluded, IReadOnlyList<Refused> Notes, string? Failure);

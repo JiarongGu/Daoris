@@ -93,7 +93,6 @@ public sealed class MapRows : IRowSource, IDisposable
     static Words WordsOf(string key, params (string Name, string Value)[] args) => new($"map.{key}", args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
     static Text Say(string key, params (string Name, string Value)[] args) => new(WordsOf(key, args), null);
     static Button ActFor(string verb, bool needs = false) => new(verb, WordsOf($"act.{verb}"), false, Needs: needs);
-    static Words Freshness(bool stale) => WordsOf(stale ? "freshness.stale" : "freshness.fresh");
     static Text SurfaceOf(Surface surface) => Say("surface", ("kind", surface.Kind), ("key", surface.Key));
 
     Row RowOf(string id, RepoId? repo, Text title, Shape shape = Shape.Item, Text? detail = null, IReadOnlyList<string>? children = null,
@@ -187,7 +186,6 @@ public sealed class MapRows : IRowSource, IDisposable
         var words = new Dictionary<string, Words>
         {
             ["rung"] = WordsOf($"rung.{edge.Rung.ToString().ToLowerInvariant()}"),
-            ["freshness"] = edge.Evidenced ? Freshness(edge.Consumed.Concat(edge.Provided).Any(e => e.Stale)) : WordsOf("freshness.no-evidence"),
         };
         if (edge.Status != EdgeStatus.Found) words["status"] = WordsOf(edge.Status == EdgeStatus.PinnedNoEvidence ? "status.pinned-no-evidence" : $"status.{edge.Status.ToString().ToLowerInvariant()}");
         var args = new Dictionary<string, string> { ["kind"] = surface.Kind, ["key"] = surface.Key };
@@ -199,7 +197,7 @@ public sealed class MapRows : IRowSource, IDisposable
     {
         var source = evidence.Source == "declared" ? WordsOf("source.declared") : WordsOf("source.reader", ("reader", evidence.Source));
         var detail = new Words("map.evidence.detail", new Dictionary<string, string> { ["commit"] = evidence.Commit },
-            new Dictionary<string, Words> { ["source"] = source, ["freshness"] = Freshness(evidence.Stale) });
+            new Dictionary<string, Words> { ["source"] = source });
         return RowOf(id, repo, Say("evidence.location", ("repo", evidence.Repo.Value), ("path", evidence.Path), ("line", Number(evidence.Line))), detail: new Text(detail, null));
     }
 
@@ -219,7 +217,7 @@ public sealed class MapRows : IRowSource, IDisposable
         facts.AddRange(covered.Notes.Select(n => Title("note", ("path", n.Path), ("why", n.Why))));
         var words = covered.Failure is { } why
             ? WordsOf("coverage.failed-after", ("commit", covered.Commit), ("why", why))
-            : WordsOf(covered.Moved ? "coverage.moved" : "coverage.read", ("commit", covered.Commit));
+            : WordsOf("coverage.read", ("commit", covered.Commit));
         words = words with { Times = new Dictionary<string, DateTimeOffset> { ["at"] = covered.At } };
         return RowOf(id, repo, Title("title"), Shape.Entry, new Text(words, null), [.. facts.Select((f, n) => hold(RowOf($"{id}/{n}", repo, f)))],
             state: covered.Failure is null ? RowState.Idle : RowState.Failed, style: "stated", read: covered.At);
