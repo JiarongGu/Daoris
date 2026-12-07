@@ -157,7 +157,7 @@ public class UsageAndSignInTests : IDisposable
         Assert.Equal(("agents.read.backoff", "1", "agents.read.empty"), (backoff.Key, backoff.Args!["n"], backoff.Parts!["last"].Key));
         Assert.True(backoff.Times!["until"] > h.Clock.Now);
 
-        var keyed = h.Accounts.Add(AgentId.OpenAiCompatible, h.Home("k"));
+        var keyed = h.Accounts.Add(TestAgents.StubNoModes, h.Home("k"));
         Assert.Null(await h.Fleet.ReadUsageAsync(keyed, CancellationToken.None));
         Assert.Equal("agents.read.no-probe", h.Fleet.WhyNoUsage(keyed)!.Words.Key);
     }

@@ -35,7 +35,7 @@ sealed class Harness : IDisposable
         var held = new HeldProcesses(Dir.Sub("records"));
         Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
-            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-second", "stub-replay", "stub-codex", "stub-no-modes", AgentId.CodexAcp.Value),
+            Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-second", "stub-replay", "stub-codex", AgentId.CodexAcp.Value),
             Zone = TimeZoneInfo.Utc,
             ReadTimeout = readTimeout ?? Guard,
             OpenTimeout = Guard,

@@ -488,12 +488,9 @@ public class PermissionTests
     }
 
     [Fact]
-    public async Task A_full_builder_starts_in_the_agents_no_ask_mode_and_no_ask_is_raised_or_judged_and_a_harness_with_no_such_mode_refuses_a_full_start_with_its_reason()
+    public async Task A_full_builder_starts_in_the_agents_no_ask_mode_and_no_ask_is_raised_or_judged()
     {
         using var world = new World();
-        var refused = await Assert.ThrowsAsync<ArgumentException>(() => world.Fleet.StartAsync(
-            new StartRequest(AgentId.OpenAiCompatible, null, world.Scratch.Sub("x"), "hi", null, null, null, [], (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Full), World.Bound));
-        Assert.Contains("no-ask mode", refused.Message);
         Cast(world, """{"role":"builder","place":"machine","agent":"stub","account":"any","mode":"full"}""");
         var line = await world.Start("Ask", "stub:allowkeys");
 

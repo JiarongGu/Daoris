@@ -33,12 +33,11 @@ public class AccountsTests : IDisposable
         accounts.Record(id, new Used(clock.Now, windows.Select(w => new WindowUse(w.Length, w.Share, w.Resets is { } r ? In(r) : null)).ToList(), UsageSource.Cli));
 
     [Fact]
-    public void The_machines_own_sign_in_of_an_agent_is_its_own_folder_and_a_kind_with_a_key_has_none()
+    public void The_machines_own_sign_in_of_an_agent_is_its_own_folder()
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Assert.Equal(Path.Combine(profile, ".claude"), accounts.MachineHomeOf(AgentId.ClaudeCode));
         Assert.Equal(Path.Combine(profile, ".codex"), accounts.MachineHomeOf(AgentId.CodexAcp));
-        Assert.Null(accounts.MachineHomeOf(AgentId.OpenAiCompatible));
     }
 
     [Fact]
@@ -176,7 +175,7 @@ public class AccountsTests : IDisposable
         Assert.Equal(idle, accounts.Choose(AgentId.ClaudeCode, null));
         accounts.Switch(idle, false);
         Assert.Equal(busy, accounts.Choose(AgentId.ClaudeCode, null));
-        Assert.Null(accounts.Choose(AgentId.OpenAiCompatible, null));
+        Assert.Null(accounts.Choose(AgentId.CodexAcp, null));
 
         accounts.Record(busy, new Limited(clock.Now, "Opus", In(Min(60)), "raw"));   // a family limit holds that family only
         Assert.Equal(AccountState.Ready, StateOf(busy));

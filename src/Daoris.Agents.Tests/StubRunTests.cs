@@ -347,7 +347,7 @@ public class StubRunTests : IDisposable
         Assert.Equal(UnstartedKind.NotInstalled, (await Assert.ThrowsAsync<AgentUnstarted>(() => bare.Fleet.SignInAsync(missing, CancellationToken.None))).Kind);
         Assert.False(Directory.Exists(Path.Combine(h.Home("bare-home"), "toolchain")));   // nothing was installed
 
-        var d = h.Accounts.Add(AgentId.OpenAiCompatible, h.Home("d"));   // its program is on no path
+        var d = h.Accounts.Add(TestAgents.StubNoModes, h.Home("d"));   // its program is on no path
         Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(d, CancellationToken.None))).Kind);
         Assert.Equal((null, AccountState.SignedOut), (await h.Fleet.ReadUsageAsync(d, CancellationToken.None), StateOf(d)));   // the account as it was
     }

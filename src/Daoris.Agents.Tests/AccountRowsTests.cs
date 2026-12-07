@@ -988,10 +988,9 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
-    public async Task Looks_within_the_interval_start_no_new_reads_one_sweep_is_in_flight_at_a_time_and_a_kind_with_no_probe_is_never_asked()
+    public async Task Looks_within_the_interval_start_no_new_reads_and_one_sweep_is_in_flight_at_a_time()
     {
         Ready("a");
-        Ready("keyed", AgentId.OpenAiCompatible);
         var release = new TaskCompletionSource();
         agents.Hold = () => release.Task;
         var first = rows.Look(true);
