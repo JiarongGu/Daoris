@@ -24,9 +24,9 @@
         "src/Daoris.Agents.Stub/"
       ],
       "ceiling": {
-        "production": 4848,
-        "tests": 5472,
-        "ratio": 1.13
+        "production": 4849,
+        "tests": 5486,
+        "ratio": 1.14
       }
     },
     {
