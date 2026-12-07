@@ -229,9 +229,9 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 1214,
-        "tests": 1031,
-        "ratio": 0.85
+        "production": 1024,
+        "tests": 741,
+        "ratio": 0.73
       }
     }
   ],
