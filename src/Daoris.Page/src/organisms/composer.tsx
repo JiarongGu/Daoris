@@ -22,8 +22,9 @@ import "./composer.css";
 /// send press, and any other act the row offers beside it (the account form's second home) sent with the same words through the same press and the same note. The row's unit judges every press; this only lays out where the owner's words are written. Enter sends and Shift+Enter breaks a line; a key pressed
 /// while a composition (an input method's) is open never sends. The first of the row's children is the pick until the owner picks another (the ask composer's first door is the assistant). A refusal is said under the box and the words stay; accepted, the box clears. A titled form
 /// (`titled`, which its unit sets) draws the row's title over the field, where the title is the one name of what the field is for. A confidential form's field is masked, starts empty, and is
-/// emptied however the send ends, so what the owner gave never stays on the page; the browser's own eye shows it to the owner typing.
-export function Composer({ id }: { id: string }) {
+/// emptied however the send ends, so what the owner gave never stays on the page; the browser's own eye shows it to the owner typing. Drawn `alone` (inside a card that draws
+/// the row's acts and detail itself: an account's key), it draws its field, its send and its refusal, and no other act of the row.
+export function Composer({ id, alone = false }: { id: string; alone?: boolean }) {
   const row = useRow(id);
   const press = usePress();
   const folders = useFolderPicker();
@@ -80,7 +81,7 @@ export function Composer({ id }: { id: string }) {
   ) : null;
   const send = (
     <Box className="composer-send">
-      {row.acts.map((act) => <ActButton key={act.verb} act={act} primary={false} press={() => submit(act)} />)}
+      {alone ? null : row.acts.map((act) => <ActButton key={act.verb} act={act} primary={false} press={() => submit(act)} />)}
       {form.urgent ? <ActButton act={form.urgent} primary={false} press={() => submit(form.urgent!)} /> : null}
       <ActButton act={form.send} primary press={() => submit(form.send)} />
     </Box>
@@ -102,7 +103,7 @@ export function Composer({ id }: { id: string }) {
           <Box className="composer-row">{pick ? <Text tone="faint">{say(form.pickLabel!)}</Text> : null}{pick}{choose}{send}</Box>
         </>
       )}
-      {row.detail ? <Text tone="faint">{show(row.detail)}</Text> : null}
+      {row.detail && !alone ? <Text tone="faint">{show(row.detail)}</Text> : null}
       <Note tone="fail">{refusal ? <>{refusal}{opens ? <> <Link href={addressOf(opens)}>{ui("composer.go", { place: opens === "settings/accounts" ? ui("place.accounts") : opens === "settings/repositories" ? ui("place.repositories") : opens })}</Link></> : null}</> : null}</Note>
     </Box>
   );

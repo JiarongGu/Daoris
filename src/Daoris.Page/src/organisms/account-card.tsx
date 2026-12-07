@@ -17,6 +17,7 @@ import { MetaLine } from "../molecules/meta-line.tsx";
 import { Note } from "../molecules/note.tsx";
 import { PhaseList } from "../molecules/phase-list.tsx";
 import { sendAct } from "../molecules/row-acts.tsx";
+import { Composer } from "./composer.tsx";
 import { FactRow } from "./fact-row.tsx";
 import "./account-card.css";
 
@@ -65,20 +66,6 @@ function Confirm({ row, act, press, done, tell }: { row: Row; act: Act; press: P
   );
 }
 
-/// The key of an account signed in by one, taken again on its card (its unit's form): masked, sent with the form's own act (the card's one Sign in), never shown back,
-/// starting empty and emptied however the send ends.
-function KeyForm({ row, press, tell }: { row: Row; press: Press; tell: (words: string) => void }) {
-  const form = row.form!;
-  const [key, setKey] = useState("");
-  const send = async () => { try { await sendAct(row, press, form.send.verb, { [form.field]: key }, tell); } finally { setKey(""); } };
-  return (
-    <Box className="account-key">
-      <Field confidential label={say(form.fieldLabel)} value={key} onChange={setKey} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} />
-      <ActButton act={form.send} primary press={send} />
-    </Box>
-  );
-}
-
 /// An account as its unit states it: its name (the owner's, else who it is signed in as, else its provider's), where it stands (ready, limited until a time, signed out,
 /// switched off, not installed with where to install it) with what it waits on, the steps of a sign-in while one runs
 /// or the one that failed, how it is known, and the acts it offers (sign in or sign in again, switch off or on, remove after its own confirm, rename). A signed-out account waits on the owner and is never
@@ -98,7 +85,8 @@ export function AccountCard({ row, press }: { row: Row; press: Press }) {
       <Box className="account-read">{row.children.map((id) => <Read key={id} id={id} press={press} />)}</Box>
       <PhaseList ids={row.children} label={ui("account.signing-in", { name })} />
       <EvidenceLine evidence={row.evidence} />
-      {row.form ? <KeyForm row={row} press={press} tell={tell} /> : null}
+      {/* The key of an account signed in by one, taken again on its card: the window's confidential form, whose send is the card's one Sign in. */}
+      {row.form ? <Composer id={row.id} alone /> : null}
       <Box className="row-acts">
         {row.acts.map((act) => act.needs
           ? <Button key={act.verb} size="sm" onClick={() => setRenaming(act)}>{say(act.label)}</Button>
