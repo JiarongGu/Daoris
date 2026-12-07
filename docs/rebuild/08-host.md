@@ -22,7 +22,7 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 ## Serving
 
 `daoris-host serve`: takes `host.lock` (refuses naming the holder if held), composes Drivers, Copies, Work, Delivery and
-Lines over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Lines
+Sessions over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Sessions
 reopens its lines and looks at each once, Delivery judges each open run once, and each session opened and not exited whose line never began, a
 start a host's end cut short, is started), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
 it limits nothing). There is no periodic look (D387): a fact, a holder's answer, an account's change or a bus timer wakes the run or the line it makes due. A
@@ -44,7 +44,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `agent update [kind] [--version v]` / `agent rollback [kind]` | installs the latest (or the named) version of an agent's adapter and switches to it after a handshake, or goes back to the previous one; the seat's only, root's own press and never evaluated |
 | `open <repo> "<words>"` | The words said, then one session in that repository by Work's one path (`PartAsync`), answered at once with its id; its line starts after the press returns and no question is asked; a repository not registered opens nothing |
 | `answer <question> yes|no "<words>"` | Work's answer as root’s actor (the seat's) |
-| `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Lines' |
+| `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Sessions' |
 | `map refresh [repository]` | the map (`33-map.md`) reads every registered repository (or the one named) again at its line's tip, only the files whose blob moved; what could not be read is said. Triggers are coalesced (one refresh at a time, at most one behind it) and also run at the host's start, when a repository is registered and at a session's end in Work; a repository that could not be read is listed as `not read: <name>: <why>`, scrubbed of machine paths |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
 | `policy set [--role r] <act> <place> allow, deny, root or ask:<role> [paths…]`, `policy remove …` | Root's direct write to the policy (Access, D394, D396) as root’s actor (the seat's), at once, each a `rule.*` fact; an act is `land`, `ask.part`, `*` or `run:<pattern>`, a harness pattern as one word |

@@ -3,7 +3,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Drivers.Tests" />
     <InternalsVisibleTo Include="Daoris.Delivery.Tests" />
-    <InternalsVisibleTo Include="Daoris.Lines.Tests" />
+    <InternalsVisibleTo Include="Daoris.Sessions.Tests" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Words.json" />

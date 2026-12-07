@@ -11,14 +11,14 @@ authorises.
 - Shared identities and ports move into `src/Daoris.Kernel` (namespace `Daoris.Kernel`, beside `Outcome` and the rows):
   `RepoId`;
   Delivery's `IReviews` port (a role's holder, whether a landing needs the owner); Lines' supervisor port.
-- Copies, Delivery, Lines and Work use the kernel's types; Work's project references only the kernel; the composition
-  (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Lines.
+- Copies, Delivery, Sessions and Work use the kernel's types; Work's project references only the kernel; the composition
+  (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Sessions.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
   on any not in this table (the table lives in `tools/units.json`: each judged unit's `references`, and the top-level
   `testStub` naming the stub agent; a unit that composes the others says `"any"`, and a unit without `references` fails, so a
   field left out never skips a unit and a rename carries its own table):
   Kernel → nothing; Drivers → Kernel; Copies → Kernel; Access → Kernel; Work → Kernel, Access; Delivery → Kernel, Drivers,
-  Copies; Lines → Kernel, Drivers, Copies, Delivery, Work, Access; Map → Kernel, Copies; Plugins, Views → Kernel; Doctrine →
+  Copies; Sessions → Kernel, Drivers, Copies, Delivery, Work, Access; Map → Kernel, Copies; Plugins, Views → Kernel; Doctrine →
   nothing; Host, Desktop, Page, Tools → any. A test project may also reference what its
   unit references and the stub agent. The same census holds one feed: a line of the units' production code that channels or makes a
   row change (`Channel<RowChange>`, `new Upserted(`, `new Removed(`) anywhere but the kernel's `RowFeed` fails, naming its file and line

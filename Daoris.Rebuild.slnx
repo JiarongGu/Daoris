@@ -15,8 +15,8 @@
     <Project Path="tests/Daoris.Plugins.Tests/Daoris.Plugins.Tests.csproj" />
     <Project Path="src/Daoris.Work/Daoris.Work.csproj" />
     <Project Path="tests/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
-    <Project Path="src/Daoris.Lines/Daoris.Lines.csproj" />
-    <Project Path="tests/Daoris.Lines.Tests/Daoris.Lines.Tests.csproj" />
+    <Project Path="src/Daoris.Sessions/Daoris.Sessions.csproj" />
+    <Project Path="tests/Daoris.Sessions.Tests/Daoris.Sessions.Tests.csproj" />
     <Project Path="src/Daoris.Map/Daoris.Map.csproj" />
     <Project Path="tests/Daoris.Map.Tests/Daoris.Map.Tests.csproj" />
     <Project Path="src/Daoris.Views/Daoris.Views.csproj" />

@@ -3,13 +3,13 @@ using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
-using Daoris.Lines;
+using Daoris.Sessions;
 using Daoris.Map;
 using Daoris.Plugins;
 using Daoris.Work;
 using Slots = Daoris.Copies.Copies;
 using DeliveryUnit = Daoris.Delivery.Delivery;
-using LinesUnit = Daoris.Lines.Lines;
+using LinesUnit = Daoris.Sessions.Lines;
 using PluginsUnit = Daoris.Plugins.Plugins;
 using WorkUnit = Daoris.Work.Work;
 

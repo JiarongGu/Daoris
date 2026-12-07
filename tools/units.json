@@ -71,7 +71,7 @@
       }
     },
     {
-      "id": "lines",
+      "id": "sessions",
       "references": [
         "kernel",
         "drivers",
@@ -81,10 +81,10 @@
         "access"
       ],
       "paths": [
-        "src/Daoris.Lines/"
+        "src/Daoris.Sessions/"
       ],
       "tests": [
-        "tests/Daoris.Lines.Tests/"
+        "tests/Daoris.Sessions.Tests/"
       ],
       "ceiling": {
         "production": 3369,

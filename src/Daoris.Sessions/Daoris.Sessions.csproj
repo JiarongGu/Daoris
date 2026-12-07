@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Rebuild.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Sessions.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Words.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Access\Daoris.Access.csproj" />
+    <ProjectReference Include="..\Daoris.Drivers\Daoris.Drivers.csproj" />
+    <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
+    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
+    <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
+  </ItemGroup>
+</Project>

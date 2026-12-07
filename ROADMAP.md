@@ -48,7 +48,7 @@ account design does in about 1,400 lines what 21,000 do today.
 | 2 | Drivers | Run another maker's agent as a process under one of the owner's accounts and say which tier ran: `Start(request)`, a run's facts (said, used, limited, ended). | Driver Agents; the account parts of Settings | ~50k | 7k / 5k |
 | 3 | Copies | Bounded working copies under one keeper and every git act: `Take`, `Return`, `IsOn(candidate, line)`; the only caller of git. | Driver Workplace (less landing); GitDoor | ~80k | 9k / 7k |
 | 4 | Delivery | One piece of work from taken to on the line: Build, Prove, Land, Return; a fact log per run, one pure judge, requirement rows, checks, the second reading, the one landing engine. | Driver Workflows, Review, Departments; Workplace's landing; the merge tool | ~108k | 12k / 9k |
-| 5 | Lines | A line of work across parts: start, go on, move, hand over, what a new part is told; the one look and the course. | Driver Loop, Course, Participants, Context | ~64k | 10k / 8k |
+| 5 | Sessions | A line of work across parts: start, go on, move, hand over, what a new part is told; the one look and the course. | Driver Loop, Course, Participants, Context | ~64k | 10k / 8k |
 | 6 | Work and authority | Asks, quests, channels, helpers and opinions as one ask with five outcomes; roles and the risk policy; the shared host that exchanges permitted records. | Driver WorkOrders, Roles, Service; Service.Core and Http | ~87k | 12k / 9k |
 | 7 | Knowledge | No code of its own (D385): the repository's documents in git, found by the agents' own search through the brief and area documents, kept true by the same-commit rule and the review; `daoris check` and the decisions index hold the mechanical part. | Driver Knowledge, Help; Service's knowledge and help; Service.Mcp; Assistant | ~38k | 0 |
 | 8 | Shell and install | The process, windows, the browser, home, publish and swap, one settings store, the plugin manifest and one door. | Desktop.App, Launcher, the small exes; Modules Browser, Update, Windows; Driver Install, Setup, Settings, Plugins | ~54k | 8k / 5k |
@@ -74,7 +74,7 @@ network process with its own trust rule.
 | Drivers | 1,640 | 3,500 / 2,810 (a served tool's typed fields, `02-agents.md`) |
 | Copies | 1,241 | 2,500 / 1,750 |
 | Delivery | 1,029 | 3,000 / 2,100 |
-| Lines | 1,228 | 3,000 / 2,319 (Daoris's own tools; the second M2 run's flow, `05-lines.md`) |
+| Sessions | 1,228 | 3,000 / 2,319 (Daoris's own tools; the second M2 run's flow, `05-lines.md`) |
 | Work | 877 | 2,387 / 1,768 (the policy leaves for Access, D394; the second M2 run's flow, `06-work.md`) |
 | Access (D394, D396) | 326 | 326 / 351 |
 | Plugins (D387) | 0 | 1,200 / 850 |
@@ -104,7 +104,7 @@ a deadline and a verdict from its last message) that Delivery's reader and the r
 | 3. Spine | 4, then 5; 6 beside 4 | M1: headless, one ask becomes a quest, a stub agent builds, checks and a reader pass, it lands, the copy returns, the run survives a restart |
 | 4a. Real, headless | Host slice 1 (one process composing the units, the look timer, recovery at start, a store lock); the owner's commands on the CLI door as presses over the pipe (set up a repository, add and sign in an account, ask, answer, list rows); Agents: a real build on a scratch repository and the recorded shapes, model and effort from casting; Lines: a builder's permission asks through Work's judge, a connector so a builder can ask; Work: the role-holder runner over the one read-run mechanism; then a hardening slice sized by what the first real runs break | M1.5: a real ask on this repository lands through the product, headless; the owner sees it run before any page is drawn |
 | 4b. Face | Views; Desktop slice 1 (the Shenora app, home, publish and swap); the page: Home with the decision card, the session panel, Company's accounts with sign-in, the ask composer for one repository; setting a repository up; the brief and area documents rewritten for the new tree | M2: on a real repository the owner signs an account in, asks in their own words, a real agent builds, the reader's seat reads, the checks run, it lands, and the owner saw and answered everything through the window |
-| 5. Rest | Knowledge; the remaining places; Delivery's pull request and release routes; Lines' conversation carry (a session's parking is built, the kernel route's slice 9, D404); Exchange; CANONPRUNE1; tools finished | Every unit is cut over |
+| 5. Rest | Knowledge; the remaining places; Delivery's pull request and release routes; Sessions' conversation carry (a session's parking is built, the kernel route's slice 9, D404); Exchange; CANONPRUNE1; tools finished | Every unit is cut over |
 
 ### Later: Daoris as the container (the owner, 2026-12-02)
 

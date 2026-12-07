@@ -26,7 +26,7 @@ const units = [
   { id: "copies", references: ["kernel"], paths: ["src/Daoris.Copies/"], tests: ["tests/Daoris.Copies.Tests/"] },
   { id: "delivery", references: ["kernel","drivers","copies"], paths: ["src/Daoris.Delivery/"], tests: ["tests/Daoris.Delivery.Tests/"] },
   { id: "work", references: ["kernel"], paths: ["src/Daoris.Work/"], tests: ["tests/Daoris.Work.Tests/"] },
-  { id: "lines", references: ["kernel","drivers","copies","delivery","work"], paths: ["src/Daoris.Lines/"], tests: ["tests/Daoris.Lines.Tests/"] },
+  { id: "sessions", references: ["kernel","drivers","copies","delivery","work"], paths: ["src/Daoris.Sessions/"], tests: ["tests/Daoris.Sessions.Tests/"] },
   { id: "host", references: "any" as const, paths: ["src/Daoris.Host/"], tests: ["tests/Daoris.Host.Tests/"] },
 ];
 
@@ -37,8 +37,8 @@ test("the allowed table passes", () => {
     "Daoris.Copies": ["Daoris.Kernel"],
     "Daoris.Work": ["Daoris.Kernel"],
     "Daoris.Delivery": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies"],
-    "Daoris.Lines": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work"],
-    "Daoris.Host": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work", "Daoris.Lines"],
+    "Daoris.Sessions": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work"],
+    "Daoris.Host": ["Daoris.Kernel", "Daoris.Drivers", "Daoris.Copies", "Daoris.Delivery", "Daoris.Work", "Daoris.Sessions"],
   });
   assert.deepEqual(violations(root, { units, testStub: stub }), []);
 });

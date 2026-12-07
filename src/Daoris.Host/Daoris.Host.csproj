@@ -17,7 +17,7 @@
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
     <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
     <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
-    <ProjectReference Include="..\Daoris.Lines\Daoris.Lines.csproj" />
+    <ProjectReference Include="..\Daoris.Sessions\Daoris.Sessions.csproj" />
     <ProjectReference Include="..\Daoris.Map\Daoris.Map.csproj" />
     <ProjectReference Include="..\Daoris.Plugins\Daoris.Plugins.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />

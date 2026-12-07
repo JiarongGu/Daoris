@@ -25,7 +25,7 @@
     file is a Process half (`dotnet test` passes the file as VSTestSetting). No dump is written: the run's log names the test it ended on.
     The rebuilt test projects that start git, node or stub processes set a longer bound in their own project file: eight whole-solution
     runs at once, as a landing's load looks, took a push case past a minute and the 60 s bound crashed the host each time. Doctrine, Map
-    and Plugins set two minutes. Drivers, Copies, Delivery, Lines and Host set five: their waits end at the tests' two-minute hang guard
+    and Plugins set two minutes. Drivers, Copies, Delivery, Sessions and Host set five: their waits end at the tests' two-minute hang guard
     (tests/Daoris.Kernel.Tests/Patience.cs), which says what it waited for, and the guard plus the rest of a case as slow as the 133 s one
     stays inside five minutes, so the guard speaks before the host is ended. A hang is still found well inside the checks' test step.
   -->
