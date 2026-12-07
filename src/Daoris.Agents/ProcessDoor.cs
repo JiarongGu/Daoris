@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
 
@@ -44,8 +45,8 @@ internal abstract class ProcessDoor : IDoor
     {
         try { process = Start.Held.Start(spec = Start.Spec(), Start.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
-        stderr = new Stderr(process);
-        peer = new LinePeer(process, incoming, read: Start.Core.Seal.Clean);   // every message passes the seal as it is read, before any field of it is acted on
+        stderr = new Stderr(process, Start.Core.Seal.Another());
+        peer = new LinePeer(process, incoming);
         Start.Core.Watch(process);
         return null;
     }
@@ -100,9 +101,16 @@ internal abstract class ProcessDoor : IDoor
         return Start.Read(words);
     }
 
-    /// <summary>One ask to the gate; an ask that fails is denied.</summary>
-    protected async Task<PermissionVerdict> Ask(PermissionAsk ask)
+    // Written as it is, not escaped (`+`, `<` and the like stand as themselves), so the seal finds a value wherever the request holds it.
+    static readonly JsonSerializerOptions AsWritten = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>The verdict on one ask of the agent's, <paramref name="request"/> as it sent it. One that carries a value Daoris holds, anywhere in its serialized text (its title, its
+    /// arguments, a property's name), is refused at once: the seal stops a disclosure and never rewrites the act the gate decides on (design 46), and no agent needs its key in a
+    /// command or a path. Else the run's mode answers it where its driver says the mode does (<paramref name="answer"/>), else the gate; an ask that fails is denied.</summary>
+    protected async Task<PermissionVerdict> Ask(JsonNode? request, PermissionAsk ask, PermissionVerdict? answer = null)
     {
+        if (Start.Core.Seal.Finds(request?.ToJsonString(AsWritten) ?? "")) return PermissionVerdict.Deny("this request carries a key Daoris holds");
+        if (answer is not null) return answer;
         try { return await Start.Ask(ask, CancellationToken.None); }
         catch (Exception) { return PermissionVerdict.Deny("the ask failed"); }
     }

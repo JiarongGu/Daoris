@@ -27,6 +27,13 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
 
     public override async Task<string> OpenAsync(string prompt, CancellationToken ct)
     {
+        // A kind handed its key never starts without one held, and its account is signed out: Gemini would sign in with a key its own sign-in saved on the machine instead
+        // (0.72.1 `contentGenerator.ts` createContentGeneratorConfig, `apiKey || GEMINI_API_KEY || loadApiKey()`, the system keychain).
+        if (s.Adapter.TakesKey && s.Key?.Invoke() is null)
+        {
+            s.Core.Fail(new Failure(EndKind.Access, null, null, "no key is held for this account"));
+            return conversation;
+        }
         if (!Started(Incoming)) return conversation;
         try
         {
@@ -61,15 +68,14 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
             phase?.Invoke(SignInPhase.Starting);   // inside the guard: whatever the step's listener does, the agent started is ended
             var init = await Request("initialize", SignInHello(), ct);
-            bool keyed;
-            try { keyed = await Authenticate(ct); }
-            catch (PeerError e) when (!e.FromExit)
+            if (s.Adapter.TakesKey)
             {
-                if (e.Code == AuthRequired) return false;   // the key refused
-                throw new SignInStopped(s.Adapter.Id, SignInWhy.LoginFailed, s.Clean(e.Message));   // anything else failed, said in its words
+                // Its key, then a session, and no other sign-in in its place (Gemini's would be Google's own login): a refused key signs it out, any other failure is said in its words.
+                try { await Authenticate(ct); return await SignedIn(init, ct); }
+                catch (PeerError e) when (SignsOut(e)) { return false; }
+                catch (PeerError e) when (!e.FromExit) { throw new SignInStopped(s.Adapter.Id, SignInWhy.LoginFailed, s.Clean(e.Message)); }
             }
             if (await SignedIn(init, ct)) return true;
-            if (keyed) return false;   // a key given and not taken: no other sign-in in its place (Gemini's would be Google's own login)
             if (AcpShapes.OwnerMethod(init) is not { } method) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoMethod);
             authenticating = true;
             phase?.Invoke(SignInPhase.Browser);
@@ -85,7 +91,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
                 return await SignedIn(await Request("initialize", SignInHello(), ct), ct);
             }
             try { await Request("authenticate", new JsonObject { ["methodId"] = method.Id }, ct); }
-            catch (PeerError e) when (e.Code == AuthRequired) { return false; }
+            catch (PeerError e) when (SignsOut(e)) { return false; }
             authenticating = false;
             phase?.Invoke(SignInPhase.Checking);
             return await SignedIn(init, ct);
@@ -143,7 +149,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
     async Task<bool> Takes(CancellationToken ct)
     {
         try { await Request("session/new", Cwd(), ct); return true; }
-        catch (PeerError e) when (e.Code == AuthRequired) { return false; }
+        catch (PeerError e) when (SignsOut(e)) { return false; }
     }
 
     /// <summary>The session's place and the one server the agent may call: the caller's tools, served here over this connection (`type: acp`).</summary>
@@ -169,27 +175,18 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
 
     AcpDialect Dialect => s.Adapter.Dialect;
 
-    // A kind handed its key over the protocol gets it here, in `authenticate` alone, before any session: never in its environment, a file or an argument. True where one was
-    // handed. Such a kind never opens without it: Gemini would take a key its own sign-in saved on the machine instead (0.72.1 `contentGenerator.ts` createContentGeneratorConfig,
-    // `apiKey || GEMINI_API_KEY || loadApiKey()`, the system keychain). Its `authenticate` answers -32000 for whatever refreshing its auth threw (`acpRpcDispatcher.ts`), so the
-    // code says a sign-out only where the words refuse the key; any other is a failure in its words.
-    async Task<bool> Authenticate(CancellationToken ct)
-    {
-        if (!s.Adapter.TakesKey) return false;
-        if (s.Key?.Invoke() is not { } key || Dialect.Authenticate(key) is not { } given) throw new PeerError("no key is held for this account", code: AuthRequired);
-        try { await Request("authenticate", given, ct); }
-        catch (PeerError e) when (e.Code == AuthRequired && s.Read(e.Message).Kind != EndKind.Access)
-        {
-            e.Code = null;
-            throw;
-        }
-        return true;
-    }
+    // A kind handed its key over the protocol gets it here, in `authenticate` alone, before any session: never in its environment, a file or an argument.
+    Task Authenticate(CancellationToken ct) => Request("authenticate", Dialect.Authenticate(s.Key?.Invoke()) ?? throw new PeerError("no key is held for this account"), ct);
+
+    // The one reading of the protocol's -32000 (wherever it keeps its code: `authenticate` and `session/new`, a run's opening and a sign-in's): a sign-out. A kind handed its key
+    // answers it for whatever its auth or its session's setup threw (Gemini 0.72.1: `acpRpcDispatcher.ts` authenticate, `acpSessionManager.ts` newSession), so there only words
+    // that refuse the key sign it out, and any other is a failure in its words.
+    bool SignsOut(Exception e) => e is PeerError { Code: AuthRequired } refused && (!s.Adapter.TakesKey || s.Read(refused.Message).Kind == EndKind.Access);
 
     async Task Open(CancellationToken ct)
     {
         var init = await Request("initialize", Hello(), ct);
-        await Authenticate(ct);
+        if (s.Adapter.TakesKey) await Authenticate(ct);
         var capabilities = init?["agentCapabilities"];
         var cwd = Cwd();
         foreach (var server in (cwd["mcpServers"] as JsonArray ?? []).Select(g => Str(g?["name"])).OfType<string>()) s.Core.Report(new ServerGiven(s.Core.Now, server, false));
@@ -281,9 +278,8 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         }
     }
 
-    // Refused for want of authentication is a sign-out whatever the words; anything else is read from them.
-    async Task<Failure> Reading(Exception e) =>
-        e is PeerError { Code: AuthRequired } ? new Failure(EndKind.Access, null, null, s.Clean(e.Message)) : await ReadAsync(e);
+    // A sign-out where the protocol's code says one (`SignsOut`); anything else is read from the words.
+    async Task<Failure> Reading(Exception e) => SignsOut(e) ? new Failure(EndKind.Access, null, null, s.Clean(e.Message)) : await ReadAsync(e);
 
     async Task<JsonNode?> Request(string method, JsonObject parameters, CancellationToken ct)
     {
@@ -377,20 +373,15 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
         if (Dialect.Lowered(call, s.Mode) is { } lowered)   // an agent that names no tool: its ask lowered by its driver, and answered by the run's mode where the mode decides it
         {
-            Choose(id, options, lowered.Answer ?? await Ask(lowered.Ask));
+            Choose(id, options, await Ask(p, lowered.Ask, lowered.Answer));
             return;
         }
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
         // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it, unless the run is in the ask mode, where
         // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's (Codex's names none; see `ServedTools.Judged`).
         var (named, isServed) = served.Judged(tool, AcpShapes.Served(call, ServedTools.Name));
-        tool = named;
-        PermissionVerdict? verdict = isServed && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null;
-        if (verdict is null)
-        {
-            verdict = await Ask(new PermissionAsk(tool, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)));
-        }
-        Choose(id, options, verdict);
+        Choose(id, options, await Ask(p, new PermissionAsk(named, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)),
+            isServed && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null));
     }
 
     void Choose(JsonNode id, List<JsonObject> options, PermissionVerdict verdict)

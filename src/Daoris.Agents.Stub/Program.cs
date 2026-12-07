@@ -282,6 +282,7 @@ static class Acp
                     // What a real adapter was recorded to answer: a result (a new conversation's id is kept), or an error, sent as it was.
                     if (id is null) continue;
                     if (replayed["error"] is JsonNode error) throw new Refusal(error["code"]!.GetValue<int>(), error["message"]!.GetValue<string>());
+                    if (replayed["exit"] is JsonValue exit) { Console.Error.Write(replayed["stderr"]?.GetValue<string>() ?? ""); return exit.GetValue<int>(); }   // dies there, saying why on its error stream
                     if (method == "session/new")
                     {
                         conversation = replayed["result"]?["sessionId"]?.GetValue<string>() ?? conversation;
@@ -308,7 +309,8 @@ static class Acp
         return 0;
     }
 
-    // `replay.json` maps a method (a config option's as `session/set_config_option:<id>`) to `{"result": ...}` (with the `updates` sent before it) or `{"error": {code, message}}`, or `{"sequence": [...]}` of those, one for each ask in turn.
+    // `replay.json` maps a method (a config option's as `session/set_config_option:<id>`) to `{"result": ...}` (with the `updates` sent before it), `{"error": {code, message}}` or
+    // `{"stderr": words, "exit": code}`, or `{"sequence": [...]}` of those, one for each ask in turn.
     static JsonObject? Replayed(string method, JsonObject p)
     {
         var file = Path.Combine(home, "replay.json");

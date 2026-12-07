@@ -133,13 +133,16 @@ public class GeminiTests
 
     static bool Contains(byte[] bytes, byte[] part) => bytes.AsSpan().IndexOf(part) >= 0;
 
-    // The seal's first form (design 46): what Daoris holds confidential is searched for, exactly, in what the agent says, across the chunks it comes in, before a fact holds it.
+    // The seal's first form (design 46): what Daoris holds confidential is searched for, exactly, in what the agent says, across the chunks it comes in, before a fact holds it,
+    // through the door the words arrive by (the line peer, the ACP door, the run's core). Two values are held, the short one the long one's start: a chunk that holds the short
+    // one whole and the long one's start leaves none of the long one behind, as every occurrence is masked as one span.
     [Fact]
-    public async Task A_key_the_agent_repeats_is_masked_before_any_fact_holds_it_even_split_across_chunks()
+    public async Task A_key_the_agent_repeats_is_masked_before_any_fact_holds_it_even_split_across_chunks_and_overlapping_another()
     {
         using var record = new Scratch();
         using var h = Fleet(record);
-        var account = Account(h, Replay(Answer(Stop(), Chunk("the key is AIza-te"), Chunk("st-key-1, kept"))));
+        var account = Account(h, Replay(Answer(Stop(), Chunk("the key is AIza-test-k"), Chunk("ey-1, kept"))));
+        h.Accounts.GiveKey(h.Accounts.Add(Gemini, h.Home("short")), "AIza-test", Model);
 
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
         var turn = await facts.ThroughTurn();
@@ -182,36 +185,63 @@ public class GeminiTests
         Assert.DoesNotContain(Key, h.Accounts.List().Single(a => a.Id == account).Note ?? "");
     }
 
+    // The error stream's tail, where an agent that died says why, passes the seal line by line as it arrives and is cut to its last characters only then: a key where the
+    // cut falls leaves no part of itself behind.
     [Fact]
-    public async Task A_key_in_an_ask_reaches_the_gate_masked()
+    public async Task A_key_where_the_error_stream_s_tail_is_cut_leaves_no_part_of_itself()
     {
         using var record = new Scratch();
         using var h = Fleet(record);
-        var account = Account(h, Replay(Answer(Stop(), Ask("execute", $"echo {Key}", null), Chunk("done"))));
+        // The tail keeps its last 4000 characters, each line ended as the system ends one: cut before the seal, it would begin ten characters into the key.
+        var end = Environment.NewLine.Length;
+        var account = Account(h, Replay(new JsonObject { ["stderr"] = $"lead {Key}\n{new string('x', 4010 - Key.Length - 2 * end)}\n", ["exit"] = 3 }));
+
+        var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model) with { Mode = RunMode.Ask });
+        var ended = (await facts.ThroughEnd()).OfType<Ended>().Single();
+
+        Assert.Contains(new string('x', 3900), ended.Raw);   // the tail is what the run's end says
+        Assert.DoesNotContain(Key[10..], ended.Raw, StringComparison.Ordinal);
+    }
+
+    // An ask that carries a value Daoris holds (in its title, its arguments, or as a property's name) is refused by the door before the gate or the run's mode answers it: the seal
+    // stops a disclosure and never rewrites the request the gate decides on (design 46), and Gemini never needs its key in a command or a path.
+    [Theory]
+    [InlineData(RunMode.Ask, "git status")]
+    [InlineData(RunMode.Full, "")]
+    public async Task An_ask_that_carries_a_held_key_is_refused_before_the_gate_or_the_mode_answers_it(RunMode mode, string heard)
+    {
+        using var record = new Scratch();
+        using var h = Fleet(record);
+        var named = Ask("edit", "Writing to a.txt", "a.txt");
+        named["ask"]!["toolCall"]!["rawInput"] = new JsonObject { [Key] = true };
+        var account = Account(h, Replay(Answer(Stop(), Ask("execute", $"echo {Key}", null), named, Ask("execute", "git status", null), Chunk("done"))));
         var asked = new List<PermissionAsk>();
 
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
         {
             lock (asked) asked.Add(a);
-            return Task.FromResult(PermissionVerdict.Deny("no"));
-        }) with { Mode = RunMode.Ask });
-        await facts.ThroughTurn();
+            return Task.FromResult(PermissionVerdict.AllowOnce);
+        }) with { Mode = mode });
+        var turn = await facts.ThroughTurn();
 
-        var ask = Assert.Single(asked);
-        Assert.DoesNotContain(Key, ask.Title + ask.Detail, StringComparison.Ordinal);
+        Assert.Equal("cancel,cancel,proceed_once", string.Join(",", File.ReadAllLines(Path.Combine(h.Home("g"), "answers"))));
+        Assert.Equal(heard, string.Join(",", asked.Select(a => JsonNode.Parse(a.Detail)!["command"]!.GetValue<string>())));
+        Assert.DoesNotContain(turn, f => System.Text.Json.JsonSerializer.Serialize<object>(f).Contains(Key, StringComparison.Ordinal));
     }
 
-    // Gemini's `authenticate` answers -32000 for whatever refreshing its auth threw (0.72.1 `acpRpcDispatcher.ts`), so words that do not refuse the key are a failed sign-in,
-    // said in the agent's words, which the fleet logs sealed.
-    [Fact]
-    public async Task A_key_in_the_words_of_a_failed_sign_in_reaches_no_log()
+    // Gemini's `authenticate` and `session/new` answer -32000 for whatever refreshing its auth threw (0.72.1 `acpRpcDispatcher.ts`, `acpSessionManager.ts`), so words that do
+    // not refuse the key are a failed sign-in, said in the agent's words, which the fleet logs sealed.
+    [Theory]
+    [InlineData("authenticate")]
+    [InlineData("session/new")]
+    public async Task A_key_in_the_words_of_a_failed_sign_in_reaches_no_log(string refusing)
     {
         using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
         using var record = new Scratch();
         var logged = new List<string>();
         using var h = Fleet(record, api.Url, log: line => { lock (logged) logged.Add(line); });
         var replay = Replay();
-        replay["authenticate"] = new JsonObject { ["error"] = new JsonObject { ["code"] = -32000, ["message"] = $"Invalid custom base URL: https://elsewhere.test/{Key}" } };
+        replay[refusing] = new JsonObject { ["error"] = new JsonObject { ["code"] = -32000, ["message"] = $"Invalid custom base URL: https://elsewhere.test/{Key}" } };
         var account = Account(h, replay);
 
         var stop = await Assert.ThrowsAsync<SignInStopped>(() => h.Fleet.SignInAsync(account, CancellationToken.None));
@@ -407,17 +437,19 @@ public class GeminiTests
         Assert.Empty(elsewhere.Seen);
     }
 
-    // After `authenticate`, Gemini's -32000 is a sign-out only where its words refuse the key; any other is a failed start in its words (0.72.1 `acpRpcDispatcher.ts` wraps
-    // whatever refreshing its auth threw in -32000).
+    // Gemini's -32000 on `authenticate` or `session/new` is a sign-out only where its words refuse the key; any other is a failed start in its words (0.72.1 wraps whatever
+    // refreshing its auth threw in -32000: `acpRpcDispatcher.ts` authenticate, `acpSessionManager.ts` newSession).
     [Theory]
-    [InlineData("API key not valid. Please pass a valid API key.", EndKind.Access)]
-    [InlineData("Invalid custom base URL: https://elsewhere.test", EndKind.Fatal)]
-    public async Task A_run_whose_authenticate_is_refused_signs_out_only_for_a_refused_key(string words, EndKind kind)
+    [InlineData("authenticate", "API key not valid. Please pass a valid API key.", EndKind.Access)]
+    [InlineData("authenticate", "Invalid custom base URL: https://elsewhere.test", EndKind.Fatal)]
+    [InlineData("session/new", "Gemini API key is missing or not configured.", EndKind.Access)]
+    [InlineData("session/new", "Invalid custom base URL: https://elsewhere.test", EndKind.Fatal)]
+    public async Task A_run_whose_opening_is_refused_signs_out_only_for_a_refused_key(string refusing, string words, EndKind kind)
     {
         using var record = new Scratch();
         using var h = Fleet(record);
         var replay = Replay();
-        replay["authenticate"] = new JsonObject { ["error"] = new JsonObject { ["code"] = -32000, ["message"] = words } };
+        replay[refusing] = new JsonObject { ["error"] = new JsonObject { ["code"] = -32000, ["message"] = words } };
         var account = Account(h, replay);
         h.Accounts.Record(account, new SignedIn(h.Clock.Now));
 
@@ -431,7 +463,7 @@ public class GeminiTests
     // With a key given, a sign-in never falls to another of Gemini's (Google's own login): a refused key, or a session refused after it, is signed out.
     [Theory]
     [InlineData("authenticate", "API key not valid. Please pass a valid API key.")]
-    [InlineData("session/new", "Authentication required.")]
+    [InlineData("session/new", "Gemini API key is missing or not configured.")]
     public async Task A_sign_in_with_a_key_the_agent_refuses_is_signed_out_and_tries_no_other_sign_in(string refusing, string words)
     {
         using var api = new FakeApi(HttpStatusCode.OK, body: "{}");
@@ -447,10 +479,10 @@ public class GeminiTests
         Assert.Equal(AccountState.SignedOut, h.Accounts.List().Single().State);
     }
 
-    // A keyed account whose key Daoris does not hold (one it could not read) never opens a session: Gemini would sign in with a key its own sign-in saved on the machine
+    // A keyed account whose key Daoris does not hold (one it could not read) never starts its agent: Gemini would sign in with a key its own sign-in saved on the machine
     // instead (0.72.1 `contentGenerator.ts` createContentGeneratorConfig reads the system keychain where no key is handed). The run ends signed out.
     [Fact]
-    public async Task A_run_of_a_keyed_account_with_no_key_held_opens_no_session_and_is_signed_out()
+    public async Task A_run_of_a_keyed_account_with_no_key_held_starts_no_agent_and_is_signed_out()
     {
         using var record = new Scratch();
         using var h = Fleet(record);
@@ -461,7 +493,7 @@ public class GeminiTests
         var turn = await facts.ThroughTurn();
 
         Assert.Equal(EndKind.Access, Assert.IsType<Ended>(turn[^1]).Kind);
-        Assert.DoesNotContain(Requests(h), r => r["method"]!.GetValue<string>() == "session/new");
+        Assert.False(File.Exists(Path.Combine(h.Home("g"), "requests.jsonl")));
     }
 
     [Fact]

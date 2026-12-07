@@ -1,13 +1,13 @@
 using System.Text;
-using System.Text.Json.Nodes;
 
 namespace Daoris.Agents;
 
-/// <summary>The seal's first form (design 46): an exact search for the confidential values Daoris holds (<see cref="Accounts.Secrets"/>) in what an agent says, before Daoris
-/// keeps or shows it; never a guess at what looks like a secret. It stands where an agent's words enter: each message as the door reads it (<see cref="Clean(JsonNode?)"/>, every
-/// string in it), the stream of its words across the chunks they come in (<see cref="Take"/>, held until a value split between chunks or messages is found whole), and the words
-/// the door puts together (a last message, its error stream's tail). A run keeps the values it started with, whatever is removed while it runs. Every occurrence of every value
-/// is masked as one, so a short value inside a longer one unmasks none of it. An echo the agent encodes (base64 and the like) is not found: that scanner is design 46's slice 6.</summary>
+/// <summary>The seal's first form (design 46): an exact search for the confidential values Daoris holds (<see cref="Accounts.Secrets"/>) in an agent's text, as Daoris writes what
+/// it keeps or shows; never a guess at what looks like a secret, and never an edit of what the agent asks (an ask that holds a value is refused whole, <see cref="Finds"/>). Text
+/// that comes as a stream passes it as it arrives (<see cref="Take"/>: the words in the run's core, the error stream's lines before its tail is cut; the end that may begin a value
+/// is held until it is found whole or the stream or its message ends), and the words the door puts together pass it whole (<see cref="Clean"/>). A run keeps the values it
+/// started with, whatever is removed while it runs. Every occurrence of every value is masked as one, so a short value inside a longer one unmasks none of it. An echo the agent
+/// encodes (base64 and the like) is not found: that scanner is design 46's slice 6.</summary>
 internal sealed class Seal
 {
     public const string Mask = "[sealed]";
@@ -18,42 +18,20 @@ internal sealed class Seal
     readonly IReadOnlyList<string> started;
     string held = "";
 
-    public Seal(Func<IReadOnlyList<string>> values)
-    {
-        now = values;
-        started = values();
-    }
+    public Seal(Func<IReadOnlyList<string>> values) : this(values, values()) { }
+
+    Seal(Func<IReadOnlyList<string>> now, IReadOnlyList<string> started) => (this.now, this.started) = (now, started);
+
+    /// <summary>A seal for another stream of the same run, over the same values.</summary>
+    public Seal Another() => new(now, started);
 
     IReadOnlyList<string> Values() => [.. started.Union(now()).Where(v => v.Length > 0)];
 
     /// <summary>Words with every value held masked.</summary>
     public string Clean(string words) => Clean(words, Values());
 
-    /// <summary>Every string of a message as read, masked in place.</summary>
-    public void Clean(JsonNode? message)
-    {
-        var all = Values();
-        if (all.Count > 0) Walk(message, all);
-    }
-
-    static void Walk(JsonNode? node, IReadOnlyList<string> all)
-    {
-        switch (node)
-        {
-            case JsonObject o:
-                foreach (var (name, value) in o.ToList())
-                    if (Text(value) is { } text) { if (Clean(text, all) is var clean && clean != text) o[name] = clean; }
-                    else Walk(value, all);
-                break;
-            case JsonArray a:
-                for (var i = 0; i < a.Count; i++)
-                    if (Text(a[i]) is { } text) { if (Clean(text, all) is var clean && clean != text) a[i] = clean; }
-                    else Walk(a[i], all);
-                break;
-        }
-    }
-
-    static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    /// <summary>Whether the text holds any value held.</summary>
+    public bool Finds(string text) => Values().Any(v => text.Contains(v, StringComparison.Ordinal));
 
     static string Clean(string words, IReadOnlyList<string> all)
     {
@@ -77,7 +55,7 @@ internal sealed class Seal
         return 0;
     }
 
-    /// <summary>The part of a stream, with its next chunk, that may be handed on now: all of it but the end that may begin a value, which is held, across a message's end too.</summary>
+    /// <summary>The part of a stream, with its next chunk, that may be handed on now: all of it but the end that may begin a value, which is held.</summary>
     public string Take(string chunk)
     {
         var all = Values();
@@ -95,7 +73,7 @@ internal sealed class Seal
         return Clean(text[..cut], all);
     }
 
-    /// <summary>What the stream still holds, at its end (the turn's or the run's): a value begun and left unfinished is masked from <see cref="Partial"/> characters on.</summary>
+    /// <summary>What the stream still holds, at its end or its message's: a value begun and left unfinished is masked from <see cref="Partial"/> characters on.</summary>
     public string Flush()
     {
         var all = Values();

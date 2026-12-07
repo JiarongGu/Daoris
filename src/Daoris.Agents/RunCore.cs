@@ -29,7 +29,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// <summary>The run's seal, over the values Daoris holds as it starts and since: the door seals each message as it reads it, and the words it puts together, with it.</summary>
     public Seal Seal { get; } = new(() => accounts.Secrets.Values());
 
-    // The stream of what the agent says passes the seal too, so a value split across chunks, or across a message's end within the turn, is found whole.
+    // The stream of what the agent says passes the seal, so a value split across the chunks of a message is found whole.
     public void Said(string text)
     {
         string open;
@@ -37,7 +37,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
         if (open.Length > 0) Emit(new Said(Now, open));
     }
 
-    // What the seal still holds back is handed on at the stream's end: the turn's, the run's, or a cancel's, before it stops taking facts.
+    // What the seal still holds back is handed on at the end of what it held it in: the message's, the turn's, the run's, or a cancel's, before it stops taking facts.
     void Flush()
     {
         string rest;
@@ -45,7 +45,11 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
         if (rest.Length > 0) Emit(new Said(Now, rest));
     }
 
-    public void MessageEnded() => Emit(new MessageEnded(Now), record: false);
+    public void MessageEnded()
+    {
+        Flush();
+        Emit(new MessageEnded(Now), record: false);
+    }
 
     /// <summary>Hands on what the agent reported during a turn; recorded into the account only where it says something of it (a live window).</summary>
     public void Report(RunFact fact, bool record = false) => Emit(fact, record);

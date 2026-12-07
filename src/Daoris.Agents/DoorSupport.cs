@@ -40,21 +40,26 @@ internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter 
     public Failure Fatal(string words) => new(EndKind.Fatal, null, null, Clean(words));
 }
 
-/// <summary>The tail of what a process wrote to its error stream, which is where an agent that dies says why.</summary>
+/// <summary>The tail of what a process wrote to its error stream, which is where an agent that dies says why. Each line passes the seal as it arrives (a stream of its own,
+/// <paramref name="seal"/>), and only then is the tail cut, so a value where the cut falls leaves no part of itself; a process no value reaches (a handshake in a home of its
+/// own) is given none.</summary>
 internal sealed class Stderr
 {
-    const int Keep = 4000;
+    const int Last = 4000;
     readonly StringBuilder text = new();
 
-    public Stderr(HeldProcess process) => Done = Task.Run(async () =>
+    public Stderr(HeldProcess process, Seal? seal = null) => Done = Task.Run(async () =>
     {
         await foreach (var line in process.ErrorLines)
-            lock (text)
-            {
-                text.AppendLine(line);
-                if (text.Length > Keep) text.Remove(0, text.Length - Keep);
-            }
+            lock (text) Keep(seal?.Take(line + Environment.NewLine) ?? line + Environment.NewLine);
+        lock (text) Keep(seal?.Flush() ?? "");
     });
+
+    void Keep(string words)
+    {
+        text.Append(words);
+        if (text.Length > Last) text.Remove(0, text.Length - Last);
+    }
 
     public Task Done { get; }
 

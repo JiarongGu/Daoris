@@ -82,18 +82,20 @@ public class RunCoreTests : IDisposable
             while (core.Reader.TryRead(out var fact))
             {
                 if (fact is Said s) said.Append(s.Text);
+                if (fact is MessageEnded) said.Append('¶');
                 if (fact is TurnEnded or Ended) return said.ToString();
             }
         return said.ToString();
     }
 
     // The seal (design 46): every value Daoris holds is masked in what an agent says before a fact holds it. `|` parts a chunk from the next and `¶` ends a message within
-    // the turn; two keys are held, the short one inside the long one.
+    // the turn (the facts say it where it ends); two keys are held, the short one inside the long one.
     [Theory]
-    [InlineData("key AIza-te¶st-key-1 ok", "key [sealed] ok")]   // found whole across a message's end
     [InlineData("AIza-test-k|ey-1", "[sealed]")]   // the short value inside the long one unmasks none of it
     [InlineData("ends AIza-tes", "ends [sealed]")]   // eight characters or more of a value, left at the turn's end
     [InlineData("ends AIz", "ends AIz")]   // fewer are words
+    [InlineData("see AIza¶next", "see AIza¶next")]   // a message's last characters stay in it: none is held past its end
+    [InlineData("ends AIza-tes¶next", "ends [sealed]¶next")]   // and at its end eight or more of a value are masked
     public async Task An_agent_s_words_reach_a_fact_with_every_held_value_masked(string chunks, string said)
     {
         Keyed("AIza-test", "AIza-test-key-1");

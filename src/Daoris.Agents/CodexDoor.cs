@@ -331,7 +331,7 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
     // The gate's own judge, by the name of the act, as for ACP; the verdict is the decision the method takes.
     async Task Answer(JsonNode id, string method, JsonObject p)
     {
-        var verdict = await Ask(CodexShapes.Ask(method, p, conversation));
+        var verdict = await Ask(p, CodexShapes.Ask(method, p, conversation));
         try { Send(new JsonObject { ["id"] = id, ["result"] = CodexShapes.Decision(method, verdict, p) }); }
         catch (IOException) { }
     }

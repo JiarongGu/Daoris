@@ -148,22 +148,26 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   `authenticate` `_meta["api-key"]`; never an environment, a file, an argument, a log, a row or a fact. Gemini keeps it there in memory
   alone: 0.72.1's `authenticate` (`acpRpcDispatcher.ts`) holds it in the dispatcher and passes it to `refreshAuth`, which saves nothing,
   and writes only `security.auth.selectedType` to the home's settings; `saveApiKey` (the system keychain's `gemini-cli-api-key`) is called
-  by its interactive dialog alone (`AppContainer.tsx`). A run of a keyed kind with no key held never opens: Gemini would read that keychain
+  by its interactive dialog alone (`AppContainer.tsx`). A run of a keyed kind with no key held never starts its agent and signs the account out: Gemini would read that keychain
   instead (`contentGenerator.ts` createContentGeneratorConfig, `apiKey || GEMINI_API_KEY || loadApiKey()`). The sign-in checks key and model
   by Daoris's own `generateContent` of one token (never following a redirect) and reads three ways (`KeyRead`): taken; refused, saying
   which (`SignInWhy`): the key (401, 403, a 400 whose body names the key), the region (a 400 "location is not supported"), the key's tier
   for the model (a 429 with `limit: 0`), a rate limit now (another 429), the model (404); or no reading (a 400 for anything else, any other
   answer, none in time), where the sign-in could not be asked and no agent starts. Only a refused key signs the account out; an account
-  with no key says so (`NoKey`) and starts no agent. After `authenticate`, Gemini's -32000 (which wraps whatever refreshing its auth threw)
-  is a sign-out only where its words refuse the key; any other is a failed start in its words; and with a key given the door never falls
-  to another sign-in of the agent's (Google's own login). **The seal's first form** (design 46), one `Seal` a run, over the values the
-  store holds as it starts and since (a key removed while it runs stays masked): it stands where an agent's words enter, each message as
-  the line peer reads it (`LinePeer`'s `read`, every string of it: words, errors, asks, tool calls and served tools' calls), the stream of
-  its words in `RunCore` (the end that may begin a value is held, across a message's end within the turn, and at the turn's end, the run's
-  or a cancel's handed on, a value's first eight characters or more left unfinished masked), and the words the door puts together
-  (`DoorStart.Clean`: a last message, its error stream's tail, a sign-in's words the fleet logs). Every occurrence of every value is
-  masked as one, so a short value inside a longer one unmasks none of it. An echo the agent encodes (base64 and the like) is not found:
-  that is design 46's slice 6.
+  with no key says so (`NoKey`) and starts no agent. Gemini's -32000 on `authenticate` or `session/new` (which wraps whatever its auth or
+  its session's setup threw: `acpRpcDispatcher.ts`, `acpSessionManager.ts` newSession) is read one way (`AcpDoor.SignsOut`, for a run's
+  opening and a sign-in alike): a sign-out only where its words refuse the key ("API key not valid", "Gemini API key is missing or not
+  configured"); any other is a failed start in its words; and with a key given the door never falls to another sign-in of the agent's
+  (Google's own login). **The seal's first form** (design 46), one `Seal` a run, over the values the store holds as it starts and since (a
+  key removed while it runs stays masked), searched for in an agent's text as Daoris writes what it keeps or shows, never by editing what
+  the agent asks: the stream of its words in `RunCore` (the end that may begin a value is held until it is found whole, and handed on at
+  a message's end, the turn's, the run's or a cancel's, a value's first eight characters or more left unfinished masked; a value split
+  across two messages is not a case it covers), its error stream's lines as they arrive, before the tail is cut (another stream of the same
+  seal), and the words the door puts together (`DoorStart.Clean`: a last message, a refusal's words, a sign-in's words the fleet logs). An
+  ask whose request, serialized whole (its title, its arguments, a property's name), holds a value is refused by the door before the gate
+  or the run's mode answers it ("this request carries a key Daoris holds"): no stage rewrites the act the gate decides on (design 46), and
+  no agent needs its key in a command or a path. Every occurrence of every value is masked as one, so a short value inside a longer one
+  unmasks none of it. An echo the agent encodes (base64 and the like) is not found: that is design 46's slice 6.
   **Takeover**: home `GEMINI_CLI_HOME` (the account's folder); folder untrusted (`GEMINI_CLI_TRUST_WORKSPACE=false`); `--approval-mode
   default`; an ask-all admin policy (refusing `save_memory`) by `--admin-policy` from the fleet's run area (`AgentFleetOptions.Scratch`,
   the Host's `agents/launch`; a launch without one is refused), never the home or the copy; `--allowed-mcp-server-names daoris`;
