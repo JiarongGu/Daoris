@@ -4,6 +4,9 @@ namespace Daoris.Kernel.Tests;
 /// scheduler does (Rx's <c>AdvanceTo</c>): each timer due by the new time fires in the order of its due time (two due at once in the order they were set), the clock
 /// reading that due time while its callback runs, each callback run to its end on the mover's thread before the next, a timer a callback sets within the span firing in
 /// it too, and a periodic one once for each period passed; so a deadline set before the work it bounds never beats work due first, and nothing sleeps.
+/// What a callback only releases (an await's continuation, which the test's synchronization context runs on another thread) goes on beside the move and reads the
+/// clock whenever it runs: a test that asserts the time such work read moves the clock only to the time that work waits on (<see cref="UntilWaiting"/>), never
+/// past it; a test that only waits for a state may move further, as long as nothing but the final time can produce that state.
 /// One file, linked into each test project: the test projects reference no common project, and a file linked is what they already share (TestMachine).</summary>
 sealed class FakeClock : TimeProvider
 {

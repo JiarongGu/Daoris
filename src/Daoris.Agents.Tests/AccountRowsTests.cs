@@ -168,7 +168,9 @@ public class AccountRowsTests : IDisposable
         Assert.Equal(100, limited.Values.Where(r => r.Kind == "window").Max(r => r.Figures!["share"]));
         clock.Now += Min(31);   // the limits and the five-hour window have reset
         rows.Refresh();
-        var lapsed = await mirror.Until(m => !m.ContainsKey($"{id.Value}/window/limit") && m.Values.Where(r => r.Kind == "window").All(r => m[id.Value].Children.Contains(r.Id)));   // each removal of the refresh heard
+        // The lapsed state itself, each removal of the refresh heard: the beat refreshes on its own task as the clock passes, and one that read it between the resets shows the window still full.
+        var lapsed = await mirror.Until(m => m.TryGetValue($"{id.Value}/window/five_hour", out var five) && five.Detail?.Words?.Key == AccountWords.WindowFree
+            && !m.ContainsKey($"{id.Value}/window/limit") && m.Values.Where(r => r.Kind == "window").All(r => m[id.Value].Children.Contains(r.Id)));
         Assert.Equal([0L, 40L], lapsed.Values.Where(r => r.Kind == "window").Select(r => r.Figures!["share"]).Order());
     }
 
