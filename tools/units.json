@@ -24,7 +24,7 @@
         "src/Daoris.Agents.Stub/"
       ],
       "ceiling": {
-        "production": 4893,
+        "production": 4938,
         "tests": 5599,
         "ratio": 1.15
       }
@@ -66,8 +66,8 @@
         "src/Daoris.Lines.Tests/"
       ],
       "ceiling": {
-        "production": 3364,
-        "tests": 4107,
+        "production": 3369,
+        "tests": 4115,
         "ratio": 1.23
       }
     },
