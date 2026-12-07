@@ -241,12 +241,14 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   (left out, §8); Storybook stories (a dependency; a state is proved by its row in a .NET test), whose place the gallery takes.
 - The gallery: a dev-only fixture page, not Storybook and no dependency. A `<name>.fixture.tsx` beside each atom and molecule
   draws its variants and states, its rows typed as the C# contract sends them and answered through Shenora's bridge
-  fallback, at fixed instants. `npm run dev` in `src/Daoris.Page` serves it at `/gallery.html`, the index of every
-  fixture; `?id=molecules/menu` opens one in five frames (light and dark, English and Chinese, and narrow). The build
-  reads `index.html` alone, so the gallery never reaches `dist/`, and the layer check fails a shipped file that imports
-  it. `npm run capture` starts the dev server, has Microsoft Edge (headless) take one picture of each fixture in each
-  frame into `_fixtures/gallery/captures/` (`-- --to before` names another set, to compare a slice's before and after),
-  and stops every process it started.
+  fallback, at fixed instants with the page's one clock (`core/clock.ts`) held at one, so a figure drawn from it is the
+  same on any day. `npm run dev` in `src/Daoris.Page` serves it at `/gallery.html`, the index of every fixture;
+  `?id=molecules/menu` opens one in five frames (light and dark, English and Chinese, and narrow). The build reads
+  `index.html` alone, so the gallery never reaches `dist/`, and the layer check fails a shipped file that reaches it.
+  `npm run capture` starts the dev server and one headless Microsoft Edge, opens each fixture in each frame, waits for the
+  page to say it is drawn (`data-fixture-state`), and takes its picture under reduced motion into
+  `_fixtures/gallery/captures/` (`-- --to before` names another set, to compare a slice's before and after); it stops
+  every process it started.
 
 **Molecules and organisms** (`src/work`, `src/person`, `src/agents`, `src/settings`, `src/help`, `src/app`)
 - Ported: `StoryStream`'s reading (root’s words on the sunken ground, the agent named with maker and model, a burst as

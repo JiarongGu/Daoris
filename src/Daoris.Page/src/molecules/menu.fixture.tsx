@@ -8,13 +8,7 @@ const none = () => {};
 
 /// A menu opened on arriving, with its head and three items (one with its tip), on the overlay ground.
 export function Fixture() {
-  useEffect(() => {
-    // A resize closes a menu, and a capture resizes the window as it takes its picture: here a resize stops before the menu hears it.
-    const hold = (event: Event) => event.stopImmediatePropagation();
-    window.addEventListener("resize", hold, true);
-    document.querySelector<HTMLElement>(".menu-list")?.showPopover();
-    return () => window.removeEventListener("resize", hold, true);
-  }, []);
+  useEffect(() => { document.querySelector<HTMLElement>(".menu-list")?.showPopover(); }, []);
   return (
     <Box className="gallery-row">
       <Menu label={ui("lines.act.hand-over")} head={<Text tone="faint">{ui("lines.act.hand-over.tip")}</Text>} items={[

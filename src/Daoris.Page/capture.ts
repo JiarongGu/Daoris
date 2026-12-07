@@ -1,33 +1,57 @@
-// The gallery's captures: starts the page's dev server on a free port, has Microsoft Edge (headless, from its standard install places) take one picture of each fixture in
-// each frame, and stops every process it started, by its PID, at the latest by its deadline. `node src/Daoris.Page/capture.ts [--to <name>] [id...]` writes
-// `_fixtures/gallery/<name>/<id>/<frame>.png` (`captures` unless named, so a slice can keep `before` beside `after`), every fixture unless ids are named.
+// The gallery's captures: starts the page's dev server on a free port and one Microsoft Edge (headless, from its standard install places, on a profile folder of this run's
+// own), opens each fixture in each frame at the frame's size, waits until the page says the fixture is drawn (`data-fixture-state`), and takes its picture over the DevTools
+// protocol, under reduced motion so a picture is the still end of every motion. Every process it started ends, each whole tree by its PID while its parent still runs.
+// `node src/Daoris.Page/capture.ts [--to <name>] [id...]` writes `_fixtures/gallery/<name>/<id>/<frame>.png` (`captures` unless named, so a slice can keep `before` beside
+// `after`), every fixture unless ids are named; a name that is not one folder, or an id the gallery does not hold, is refused.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { killTree } from "../../tools/timed.mjs";
-import { fixtureId, frameAddress, frames, height } from "./src/gallery/frames.ts";
+import { fixtureId, frameAddress, frames, height, type Frame } from "./src/gallery/frames.ts";
 
 const page = import.meta.dirname;
-const serverMs = 60_000;   // the dev server's deadline to say it is ready
-const shotMs = 60_000;     // one picture's deadline
-const together = 4;        // pictures taken at once, each by its own Edge with its own profile
+const scratch = join(page, "..", "..", "_fixtures", "gallery");
+const startMs = 60_000;   // the dev server's and Edge's deadline to say they are listening
+const shotMs = 60_000;    // one picture's deadline, from opening the frame to the picture written
+const together = 4;       // frames drawn at once, each in its own window of the one Edge
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { to: { type: "string", default: "captures" } } });
-const out = join(page, "..", "..", "_fixtures", "gallery", values.to);
-const profiles = join(page, "..", "..", "_fixtures", "gallery", ".edge");
+const known = readdirSync(join(page, "src"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".fixture.tsx")).map(fixtureId).sort();
+const unknown = positionals.filter((id) => !known.includes(id));
+if (!/^[\w-]+$/.test(values.to) || unknown.length > 0) {
+  console.log(unknown.length > 0 ? `no fixture is called ${unknown.join(", ")}; the gallery holds ${known.join(", ")}` : `--to names one folder under _fixtures/gallery (letters, digits, - and _)`);
+  process.exit(2);
+}
+const out = join(scratch, values.to);
+const ids = positionals.length > 0 ? positionals : known;
 
-const started = new Set<number>();
-function start(cmd: string, args: string[], piped = false): ChildProcess {
-  const child = spawn(cmd, args, { cwd: page, stdio: ["ignore", piped ? "pipe" : "ignore", "ignore"], windowsHide: true });
-  if (child.pid) started.add(child.pid);
+const started = new Set<ChildProcess>();
+function start(cmd: string, args: string[]): ChildProcess {
+  const child = spawn(cmd, args, { cwd: page, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  started.add(child);
   return child;
 }
 function stop(child: ChildProcess): void {
-  if (child.pid && started.delete(child.pid)) killTree(child.pid);
+  if (started.delete(child) && child.pid && child.exitCode === null && child.signalCode === null) killTree(child.pid);
 }
-process.on("SIGINT", () => { for (const pid of started) killTree(pid); process.exit(130); });
+process.on("SIGINT", () => { for (const child of [...started].reverse()) stop(child); process.exit(130); });
+
+/// What the child prints that matches, or nothing by the deadline or its end.
+const heard = (child: ChildProcess, pattern: RegExp, ms: number) => new Promise<RegExpMatchArray | undefined>((done) => {
+  let said = "";
+  const timer = setTimeout(() => done(undefined), ms);
+  const hear = (chunk: Buffer) => { said += chunk.toString(); const m = said.match(pattern); if (m) { clearTimeout(timer); done(m); } };
+  child.stdout?.on("data", hear);
+  child.stderr?.on("data", hear);
+  child.on("exit", () => { clearTimeout(timer); done(undefined); });
+});
+
+const within = <T>(ms: number, work: Promise<T>) => new Promise<T>((done, fail) => {
+  const timer = setTimeout(() => fail(new Error(`no picture within ${ms / 1000} s`)), ms);
+  work.then((value) => { clearTimeout(timer); done(value); }, (fault) => { clearTimeout(timer); fail(fault); });
+});
 
 function edge(): string {
   const places = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles, process.env.LOCALAPPDATA].flatMap((root) => (root ? [join(root, "Microsoft", "Edge", "Application", "msedge.exe")] : []));
@@ -40,46 +64,96 @@ const freePort = () => new Promise<number>((done, fail) => {
   const probe = createServer().on("error", fail).listen(0, "127.0.0.1", () => { const { port } = probe.address() as AddressInfo; probe.close(() => done(port)); });
 });
 
-/// Resolves when the child prints `ready`, or false at the deadline or its end.
-const ready = (child: ChildProcess, ms: number) => new Promise<boolean>((done) => {
-  const timer = setTimeout(() => done(false), ms);
-  child.stdout?.on("data", (chunk: Buffer) => { if (/ready in/i.test(chunk.toString())) { clearTimeout(timer); done(true); } });
-  child.on("exit", () => { clearTimeout(timer); done(false); });
-});
+type Message = { id?: number; result?: Record<string, any>; error?: { message: string }; method?: string; sessionId?: string };
 
-/// Runs a command to its end, or ends its tree at the deadline: whether it ended by itself with 0.
-const run = (cmd: string, args: string[], ms: number) => new Promise<boolean>((done) => {
-  const child = start(cmd, args);
-  const timer = setTimeout(() => { stop(child); done(false); }, ms);
-  child.on("exit", (code) => { clearTimeout(timer); stop(child); done(code === 0); });
-  child.on("error", () => { clearTimeout(timer); stop(child); done(false); });
-});
-
-const ids = positionals.length > 0 ? positionals
-  : readdirSync(join(page, "src"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".fixture.tsx")).map(fixtureId).sort();
-const browser = edge();
-const port = await freePort();
-const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"], true);
-const failed: string[] = [];
-try {
-  if (!(await ready(server, serverMs))) throw new Error(`the dev server did not say it was ready within ${serverMs / 1000} s`);
-  const shots = ids.flatMap((id) => frames.map((frame) => ({ id, frame, file: join(out, id, `${frame.name}.png`) })));
-  const take = async (slot: number) => {
-    for (let shot = shots.shift(); shot; shot = shots.shift()) {
-      mkdirSync(join(shot.file, ".."), { recursive: true });
-      rmSync(shot.file, { force: true });
-      const ok = await run(browser, ["--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-        "--force-device-scale-factor=1", `--user-data-dir=${join(profiles, String(slot))}`, `--window-size=${shot.frame.width},${height}`, "--virtual-time-budget=5000",
-        `--screenshot=${shot.file}`, `http://127.0.0.1:${port}/${frameAddress(shot.id, shot.frame)}`], shotMs);
-      if (!ok || !existsSync(shot.file)) failed.push(`${shot.id} ${shot.frame.name}`);
-    }
-  };
-  await Promise.all(Array.from({ length: together }, (_, slot) => take(slot)));
-} finally {
-  stop(server);
-  for (const pid of started) killTree(pid);
-  rmSync(profiles, { recursive: true, force: true, maxRetries: 5 });
+/// The DevTools protocol over the browser's socket: a command answered by its id, and the next event of a name in a window.
+function devtools(url: string) {
+  const socket = new WebSocket(url);
+  const waiting = new Map<number, (message: Message) => void>();
+  const listening = new Set<(message: Message) => void>();
+  let next = 0;
+  socket.addEventListener("message", (event) => {
+    const message: Message = JSON.parse(String(event.data));
+    if (message.id !== undefined) waiting.get(message.id)?.(message);
+    else for (const hear of [...listening]) hear(message);
+  });
+  const open = new Promise<void>((done, fail) => { socket.addEventListener("open", () => done()); socket.addEventListener("error", () => fail(new Error("the DevTools socket did not open"))); });
+  const send = (method: string, params: object = {}, sessionId?: string) => new Promise<Record<string, any>>((done, fail) => {
+    const id = ++next;
+    waiting.set(id, (reply) => { waiting.delete(id); if (reply.error) fail(new Error(`${method}: ${reply.error.message}`)); else done(reply.result ?? {}); });
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
+  });
+  const once = (method: string, sessionId: string) => new Promise<void>((done) => {
+    const hear = (message: Message) => { if (message.method === method && message.sessionId === sessionId) { listening.delete(hear); done(); } };
+    listening.add(hear);
+  });
+  return { open, send, once, close: () => socket.close() };
 }
-for (const shot of failed) console.log(`not captured: ${shot}`);
-console.log(`gallery: ${ids.length * frames.length - failed.length} of ${ids.length * frames.length} pictures in ${relative(process.cwd(), out) || "."}`);
-process.exit(failed.length === 0 ? 0 : 1);
+type Devtools = ReturnType<typeof devtools>;
+
+// Resolves with what the page says of its fixture, `ready` or `error`, as soon as it says it.
+const drawn = `new Promise((done) => {
+  const root = document.documentElement, said = () => root.dataset.fixtureState;
+  if (said()) return done(said());
+  new MutationObserver((_, watch) => { if (said()) { watch.disconnect(); done(said()); } }).observe(root, { attributes: true });
+})`;
+
+async function openWindow(browser: Devtools): Promise<string> {
+  const { targetId } = await browser.send("Target.createTarget", { url: "about:blank", newWindow: true });
+  const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
+  await browser.send("Page.enable", {}, sessionId);
+  await browser.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, sessionId);
+  return sessionId;
+}
+
+async function shoot(browser: Devtools, sessionId: string, url: string, frame: Frame, file: string): Promise<void> {
+  await browser.send("Emulation.setDeviceMetricsOverride", { width: frame.width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+  const loaded = browser.once("Page.loadEventFired", sessionId);
+  await browser.send("Page.navigate", { url }, sessionId);
+  await loaded;
+  const { result } = await browser.send("Runtime.evaluate", { expression: drawn, awaitPromise: true, returnByValue: true }, sessionId);
+  if (result.value !== "ready") throw new Error(`the page said ${result.value}`);
+  const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
+  writeFileSync(file, Buffer.from(data, "base64"));
+}
+
+const shots = ids.flatMap((id) => frames.map((frame) => ({ id, frame, file: join(out, id, `${frame.name}.png`) })));
+const taken: string[] = [];
+const missed: string[] = [];
+mkdirSync(scratch, { recursive: true });
+const profile = mkdtempSync(join(scratch, ".edge-"));
+try {
+  const port = await freePort();
+  const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"]);
+  if (!(await heard(server, /ready in/i, startMs))) throw new Error(`the dev server did not say it was ready within ${startMs / 1000} s`);
+  const browser = start(edge(), ["--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
+    "--force-device-scale-factor=1", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"]);
+  const socket = await heard(browser, /DevTools listening on (ws:\/\/\S+)/, startMs);
+  if (!socket) throw new Error(`Edge did not open its DevTools within ${startMs / 1000} s`);
+  const tools = devtools(socket[1]!);
+  await tools.open;
+  const queue = [...shots];
+  await Promise.all(Array.from({ length: together }, async () => {
+    const sessionId = await openWindow(tools);
+    for (let shot = queue.shift(); shot; shot = queue.shift()) {
+      const name = `${shot.id} ${shot.frame.name}`;
+      try {
+        mkdirSync(join(shot.file, ".."), { recursive: true });
+        rmSync(shot.file, { force: true });
+        await within(shotMs, shoot(tools, sessionId, `http://127.0.0.1:${port}/${frameAddress(shot.id, shot.frame)}`, shot.frame, shot.file));
+        taken.push(name);
+      } catch (fault) {
+        missed.push(`${name}: ${(fault as Error).message}`);
+      }
+    }
+  }));
+  tools.close();
+} catch (fault) {
+  missed.push(`the run: ${(fault as Error).message}`);
+} finally {
+  for (const child of [...started].reverse()) stop(child);   // Edge, then the dev server
+}
+try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch (fault) { console.log(`left the profile folder ${relative(process.cwd(), profile)}: ${(fault as Error).message}`); }
+for (const line of missed) console.log(`not captured: ${line}`);
+console.log(`gallery: ${taken.length} of ${shots.length} pictures in ${relative(process.cwd(), out) || "."}`);
+process.exit(taken.length === shots.length && missed.length === 0 ? 0 : 1);

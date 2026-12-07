@@ -1,6 +1,7 @@
 import { getBridge, useShenoraEvent } from "@shenora/react";
 import { useEffect, useState } from "react";
 import type { FaultRequest, GotoMsg } from "../gen/contract.ts";
+import { now } from "./clock.ts";
 import { go } from "./router.ts";
 import { Silence } from "./silence.ts";
 import { short } from "./translate.ts";
@@ -15,12 +16,12 @@ let asked = 0;
 /// A request to the Views module. A refusal is an answer (the host is there); only a call the bridge gave up on (`TIMEOUT`) is not.
 export function ask<Data, Payload>(type: string, payload: Payload): Promise<Data> {
   const id = ++asked;
-  silence.asked(id, Date.now());
+  silence.asked(id, now());
   return Promise.resolve().then(() => getBridge().invoke<Data, Payload>(module, type, { payload })).then(
-    (data) => { silence.answered(id, Date.now()); return data; },
+    (data) => { silence.answered(id, now()); return data; },
     (fault: unknown) => {
       if ((fault as { code?: unknown } | null)?.code === "TIMEOUT") silence.gaveUp(id);   // the bridge gave up: the request no longer waits
-      else silence.answered(id, Date.now());
+      else silence.answered(id, now());
       throw fault;
     },
   );
@@ -28,14 +29,14 @@ export function ask<Data, Payload>(type: string, payload: Payload): Promise<Data
 
 /// An event came from the host.
 export function heard(): void {
-  silence.heard(Date.now());
+  silence.heard(now());
 }
 
 export type Said = { silent: false } | { silent: true; when: string | undefined };
 
 function read(): Said {
-  const now = silence.state(Date.now());
-  return now.silent ? { silent: true, when: now.lastHeard === undefined ? undefined : short(new Date(now.lastHeard).toISOString()) } : { silent: false };
+  const state = silence.state(now());
+  return state.silent ? { silent: true, when: state.lastHeard === undefined ? undefined : short(new Date(state.lastHeard).toISOString()) } : { silent: false };
 }
 
 /// Whether the host is answering now, read each second; `when` is the time of the last thing it said, as the reader's language writes it.

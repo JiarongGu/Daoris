@@ -1,5 +1,5 @@
-/* The gallery (the dev server's alone): the index, one fixture's frames, and a frame, each scrolling inside the window as the page's own panes do. */
-.gallery, .gallery-frame { height: 100%; overflow: auto; }
+/* The gallery (the dev server's alone): the index, one fixture's frames, and a frame, each the window's height and scrolling inside it (the body itself never scrolls). */
+.gallery, .gallery-frame { height: 100vh; overflow: auto; }
 .gallery { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-5); }
 .gallery iframe { flex: none; border: 1px solid var(--line); }
 .gallery-frame { padding: var(--space-4); }
