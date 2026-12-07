@@ -1,7 +1,9 @@
 {
+  "testStub": "Daoris.Agents.Stub",
   "units": [
     {
       "id": "kernel",
+      "references": [],
       "paths": [
         "src/Daoris.Kernel/"
       ],
@@ -16,6 +18,9 @@
     },
     {
       "id": "agents",
+      "references": [
+        "kernel"
+      ],
       "paths": [
         "src/Daoris.Agents/"
       ],
@@ -31,6 +36,9 @@
     },
     {
       "id": "copies",
+      "references": [
+        "kernel"
+      ],
       "paths": [
         "src/Daoris.Copies/"
       ],
@@ -45,6 +53,11 @@
     },
     {
       "id": "delivery",
+      "references": [
+        "kernel",
+        "agents",
+        "copies"
+      ],
       "paths": [
         "src/Daoris.Delivery/"
       ],
@@ -59,6 +72,14 @@
     },
     {
       "id": "lines",
+      "references": [
+        "kernel",
+        "agents",
+        "copies",
+        "delivery",
+        "work",
+        "access"
+      ],
       "paths": [
         "src/Daoris.Lines/"
       ],
@@ -73,6 +94,10 @@
     },
     {
       "id": "map",
+      "references": [
+        "kernel",
+        "copies"
+      ],
       "paths": [
         "src/Daoris.Map/"
       ],
@@ -87,6 +112,9 @@
     },
     {
       "id": "access",
+      "references": [
+        "kernel"
+      ],
       "paths": [
         "src/Daoris.Access/"
       ],
@@ -101,6 +129,10 @@
     },
     {
       "id": "work",
+      "references": [
+        "kernel",
+        "access"
+      ],
       "paths": [
         "src/Daoris.Work/"
       ],
@@ -115,6 +147,9 @@
     },
     {
       "id": "plugins",
+      "references": [
+        "kernel"
+      ],
       "paths": [
         "src/Daoris.Plugins/"
       ],
@@ -155,6 +190,9 @@
     },
     {
       "id": "views",
+      "references": [
+        "kernel"
+      ],
       "paths": [
         "src/Daoris.Views/"
       ],
@@ -181,6 +219,7 @@
     },
     {
       "id": "doctrine",
+      "references": [],
       "paths": [
         "src/Daoris.Doctrine/"
       ],

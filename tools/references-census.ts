@@ -1,30 +1,10 @@
-// Project references as the layering rule: each unit's projects may reference only what this table allows; and one feed publishes
+// Project references as the layering rule: each unit's projects may reference only what its `references` in tools/units.json allow; and one feed publishes
 // rows. See docs/rebuild/07-boundaries.md and docs/rebuild/09-rows.md.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { loadConfig, type Unit } from "./size-census.ts";
+import { loadConfig, type Config, type Unit } from "./size-census.ts";
 
-const table: Record<string, string[]> = {
-  kernel: [],
-  agents: ["kernel"],
-  copies: ["kernel"],
-  access: ["kernel"],
-  work: ["kernel", "access"],
-  delivery: ["kernel", "agents", "copies"],
-  lines: ["kernel", "agents", "copies", "delivery", "work", "access"],
-  plugins: ["kernel"],
-  map: ["kernel", "copies"],
-  views: ["kernel"],
-  doctrine: [],
-};
-
-// A unit the table does not name is not judged: the host composes every unit.
-const anything = (id: string) => !(id in table);
-
-// What a unit's projects may reference: the table's row, named by unit id.
-export const allowed = (id: string): string[] => table[id] ?? [];
-
-type Scope = Pick<Unit, "id" | "paths" | "tests">;
+type Scope = Pick<Unit, "id" | "references" | "paths" | "tests">;
 
 const projectOf = (folder: string) => folder.replaceAll("\\", "/").replace(/\/$/, "").split("/").at(-1)!;
 
@@ -60,21 +40,21 @@ export function feeds(root: string, units: Pick<Unit, "paths">[]): string[] {
 const referencesOf = (file: string) =>
   [...readFileSync(file, "utf8").matchAll(/<ProjectReference\s+Include="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, ""));
 
-const stub = "Daoris.Agents.Stub";
-
-// Each reference a project of a unit holds that the unit may not: one line each, naming both projects.
-export function violations(root: string, units: Scope[]): string[] {
+// Each reference a project of a unit holds that the unit may not: one line each, naming both projects. The table is the units' own
+// `references` in tools/units.json: a unit without the field is not judged (the host composes every unit).
+export function violations(root: string, config: { units: Scope[]; testStub?: string }): string[] {
+  const { units, testStub } = config;
   const named = new Map(units.map((u) => [projectOf(u.paths[0]), u.id]));
   const found: string[] = [];
   for (const unit of units) {
-    if (anything(unit.id)) continue;
+    if (!unit.references) continue;
     const mine = projectOf(unit.paths[0]);
-    const may = new Set(allowed(unit.id).flatMap((id) => [...named].filter(([, n]) => n === id).map(([p]) => p)));
+    const may = new Set(unit.references.flatMap((id) => [...named].filter(([, n]) => n === id).map(([p]) => p)));
     for (const [dir, isTest] of [...unit.paths.map((p) => [p, false] as const), ...unit.tests.map((p) => [p, true] as const)]) {
       for (const file of csprojs(root, dir)) {
         const name = file.replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, "");
         for (const ref of referencesOf(file)) {
-          if (ref === name || ref === stub && isTest || isTest && ref === mine || may.has(ref)) continue;
+          if (ref === name || ref === testStub && isTest || isTest && ref === mine || may.has(ref)) continue;
           found.push(`${name} references ${ref}, which the ${unit.id} unit may not (it may reference: ${[...may].join(", ") || "nothing"})`);
         }
       }
@@ -84,8 +64,8 @@ export function violations(root: string, units: Scope[]): string[] {
 }
 
 export function run(root: string): number {
-  const units = loadConfig(root).units;
-  const found = [...violations(root, units), ...feeds(root, units)];
+  const config: Config = loadConfig(root);
+  const found = [...violations(root, config), ...feeds(root, config.units)];
   for (const line of found) console.log(line);
   return found.length === 0 ? 0 : 1;
 }

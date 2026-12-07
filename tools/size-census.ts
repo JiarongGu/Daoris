@@ -4,9 +4,9 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 // ceiling.ratio, where set, caps the unit's tests against its production: tests may grow with the code, never faster (owner 12-05).
-export type Unit = { id: string; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
+export type Unit = { id: string; references?: string[]; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
 export type CutOver = { unit: string; at: string; total: number };
-export type Config = { units: Unit[]; cutOvers: CutOver[]; sleeps?: number };
+export type Config = { testStub?: string; units: Unit[]; cutOvers: CutOver[]; sleeps?: number };
 export type Row = { id: string; production: number; tests: number; over: boolean; unit: Unit };
 
 const codeFile = /\.(cs|ts|tsx|mjs)$/;
@@ -52,7 +52,7 @@ export function census(root: string, config: Config = loadConfig(root)) {
     const outgrown = unit.ceiling.ratio !== undefined && production > 0 && tests / production > unit.ceiling.ratio;
     return { id: unit.id, production, tests, unit, over: production > unit.ceiling.production || tests > unit.ceiling.tests || outgrown };
   });
-  return { rows, total: sum(list, ["src", "tools"], root) };
+  return { rows, total: sum(list, ["src", "tests", "tools"], root) };
 }
 
 export function format(rows: Row[], total: number): string {
