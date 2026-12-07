@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\Rebuild.props" />
+  <Import Project="..\..\src\Rebuild.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
     <VSTestBlameHangTimeout>5min</VSTestBlameHangTimeout>
@@ -10,16 +10,16 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Daoris.Agents\Daoris.Agents.csproj" />
-    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
-    <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- The stand-in agents and the test clock are the Agents and Kernel tests' own files, not second copies. -->
+    <!-- The stand-in agent, the scratch repository and the test clock are the Agents, Delivery and Kernel tests' own files, shared rather than copied. -->
     <Compile Include="..\Daoris.Agents.Tests\TestAgents.cs" Link="TestAgents.cs" />
+    <Compile Include="..\Daoris.Delivery.Tests\Support.cs" Link="DeliverySupport.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
     <Using Include="Daoris.Kernel.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Daoris.Lines\Daoris.Lines.csproj" />
+    <ProjectReference Include="..\Daoris.Agents.Stub\Daoris.Agents.Stub.csproj" />
   </ItemGroup>
 </Project>

@@ -35,4 +35,4 @@ The executable `daoris`: two commands that install and check what every session 
 | A check | a method in `Checks.cs`, its name in `Checks.All` | a test in `DoctrineTests.cs` |
 
 Run `daoris apply` in this repository after a canon change and commit what it writes. Tests: `dotnet test
-src/Daoris.Doctrine.Tests`.
+tests/Daoris.Doctrine.Tests`.

@@ -11,22 +11,23 @@ function tree(projects: Record<string, string[]>) {
   mkdirSync(fixtures, { recursive: true });
   const root = mkdtempSync(join(fixtures, "refs-"));
   for (const [name, refs] of Object.entries(projects)) {
-    mkdirSync(join(root, "src", name), { recursive: true });
+    const top = /\.(Tests|Stub)$/.test(name) ? "tests" : "src";
+    mkdirSync(join(root, top, name), { recursive: true });
     const items = refs.map((r) => `    <ProjectReference Include="..\\${r}\\${r}.csproj" />`).join("\n");
-    writeFileSync(join(root, "src", name, `${name}.csproj`), `<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n${items}\n  </ItemGroup>\n</Project>\n`);
+    writeFileSync(join(root, top, name, `${name}.csproj`), `<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n${items}\n  </ItemGroup>\n</Project>\n`);
   }
   return root;
 }
 
 const stub = "Daoris.Agents.Stub";
 const units = [
-  { id: "kernel", references: [], paths: ["src/Daoris.Kernel/"], tests: ["src/Daoris.Kernel.Tests/"] },
-  { id: "agents", references: ["kernel"], paths: ["src/Daoris.Agents/"], tests: ["src/Daoris.Agents.Tests/"] },
-  { id: "copies", references: ["kernel"], paths: ["src/Daoris.Copies/"], tests: ["src/Daoris.Copies.Tests/"] },
-  { id: "delivery", references: ["kernel","agents","copies"], paths: ["src/Daoris.Delivery/"], tests: ["src/Daoris.Delivery.Tests/"] },
-  { id: "work", references: ["kernel"], paths: ["src/Daoris.Work/"], tests: ["src/Daoris.Work.Tests/"] },
-  { id: "lines", references: ["kernel","agents","copies","delivery","work"], paths: ["src/Daoris.Lines/"], tests: ["src/Daoris.Lines.Tests/"] },
-  { id: "host", references: "any" as const, paths: ["src/Daoris.Host/"], tests: ["src/Daoris.Host.Tests/"] },
+  { id: "kernel", references: [], paths: ["src/Daoris.Kernel/"], tests: ["tests/Daoris.Kernel.Tests/"] },
+  { id: "agents", references: ["kernel"], paths: ["src/Daoris.Agents/"], tests: ["tests/Daoris.Agents.Tests/"] },
+  { id: "copies", references: ["kernel"], paths: ["src/Daoris.Copies/"], tests: ["tests/Daoris.Copies.Tests/"] },
+  { id: "delivery", references: ["kernel","agents","copies"], paths: ["src/Daoris.Delivery/"], tests: ["tests/Daoris.Delivery.Tests/"] },
+  { id: "work", references: ["kernel"], paths: ["src/Daoris.Work/"], tests: ["tests/Daoris.Work.Tests/"] },
+  { id: "lines", references: ["kernel","agents","copies","delivery","work"], paths: ["src/Daoris.Lines/"], tests: ["tests/Daoris.Lines.Tests/"] },
+  { id: "host", references: "any" as const, paths: ["src/Daoris.Host/"], tests: ["tests/Daoris.Host.Tests/"] },
 ];
 
 test("the allowed table passes", () => {
@@ -70,7 +71,7 @@ test("a row change made or channelled anywhere in the units' production code but
   };
   write("src/Daoris.Kernel/Rows/RowFeed.cs", "readonly List<Channel<RowChange>> watchers = [];\nSend(new Removed(gone, 1));\n");
   write("src/Daoris.Work/WorkRows.cs", "public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);\n");
-  write("src/Daoris.Work.Tests/Fake.cs", "changes.Writer.TryWrite(new Removed(row.Id, row.Version));\n");   // a test's fake source is no unit's production code
+  write("tests/Daoris.Work.Tests/Fake.cs", "changes.Writer.TryWrite(new Removed(row.Id, row.Version));\n");   // a test's fake source is no unit's production code
   assert.deepEqual(feeds(root, units), []);
 
   write("src/Daoris.Host/Stalled.cs", "// the parked subjects\nvar channel = Channel.CreateUnbounded<RowChange>();\nw.Writer.TryWrite(new Upserted(row));\n");
@@ -78,7 +79,7 @@ test("a row change made or channelled anywhere in the units' production code but
 });
 
 test("Views may reference the kernel alone, and Doctrine nothing", () => {
-  const more = [...units, { id: "views", references: ["kernel"], paths: ["src/Daoris.Views/"], tests: ["src/Daoris.Views.Tests/"] }, { id: "doctrine", references: [], paths: ["src/Daoris.Doctrine/"], tests: ["src/Daoris.Doctrine.Tests/"] }];
+  const more = [...units, { id: "views", references: ["kernel"], paths: ["src/Daoris.Views/"], tests: ["tests/Daoris.Views.Tests/"] }, { id: "doctrine", references: [], paths: ["src/Daoris.Doctrine/"], tests: ["tests/Daoris.Doctrine.Tests/"] }];
   const ok = tree({ "Daoris.Kernel": [], "Daoris.Views": ["Daoris.Kernel"], "Daoris.Views.Tests": ["Daoris.Views"], "Daoris.Doctrine": [], "Daoris.Doctrine.Tests": ["Daoris.Doctrine"] });
   assert.deepEqual(violations(ok, { units: more, testStub: stub }), []);
   const planted = tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel"], "Daoris.Views": ["Daoris.Kernel", "Daoris.Work"], "Daoris.Doctrine": ["Daoris.Kernel"] });

@@ -16,4 +16,4 @@ and becomes noise everywhere else; an ignored rule still costs context on every 
 - **Nothing about this product's internals, and no general engineering advice** a session already knows.
 - A stack's guidance lives beside the code it governs, not in the canon.
 - After a change run `daoris apply` here and commit what it writes (the block in `AGENTS.md`, `.claude/skills/`,
-  `daoris.lock`); the examples' test in `src/Daoris.Doctrine.Tests` adopts the canon through the same command.
+  `daoris.lock`); the examples' test in `tests/Daoris.Doctrine.Tests` adopts the canon through the same command.

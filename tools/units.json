@@ -8,7 +8,7 @@
         "src/Daoris.Kernel/"
       ],
       "tests": [
-        "src/Daoris.Kernel.Tests/"
+        "tests/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
         "production": 2665,
@@ -25,8 +25,8 @@
         "src/Daoris.Agents/"
       ],
       "tests": [
-        "src/Daoris.Agents.Tests/",
-        "src/Daoris.Agents.Stub/"
+        "tests/Daoris.Agents.Tests/",
+        "tests/Daoris.Agents.Stub/"
       ],
       "ceiling": {
         "production": 5409,
@@ -43,7 +43,7 @@
         "src/Daoris.Copies/"
       ],
       "tests": [
-        "src/Daoris.Copies.Tests/"
+        "tests/Daoris.Copies.Tests/"
       ],
       "ceiling": {
         "production": 1938,
@@ -62,7 +62,7 @@
         "src/Daoris.Delivery/"
       ],
       "tests": [
-        "src/Daoris.Delivery.Tests/"
+        "tests/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
         "production": 1986,
@@ -84,7 +84,7 @@
         "src/Daoris.Lines/"
       ],
       "tests": [
-        "src/Daoris.Lines.Tests/"
+        "tests/Daoris.Lines.Tests/"
       ],
       "ceiling": {
         "production": 3369,
@@ -102,7 +102,7 @@
         "src/Daoris.Map/"
       ],
       "tests": [
-        "src/Daoris.Map.Tests/"
+        "tests/Daoris.Map.Tests/"
       ],
       "ceiling": {
         "production": 930,
@@ -119,7 +119,7 @@
         "src/Daoris.Access/"
       ],
       "tests": [
-        "src/Daoris.Access.Tests/"
+        "tests/Daoris.Access.Tests/"
       ],
       "ceiling": {
         "production": 457,
@@ -137,7 +137,7 @@
         "src/Daoris.Work/"
       ],
       "tests": [
-        "src/Daoris.Work.Tests/"
+        "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
         "production": 2376,
@@ -154,7 +154,7 @@
         "src/Daoris.Plugins/"
       ],
       "tests": [
-        "src/Daoris.Plugins.Tests/"
+        "tests/Daoris.Plugins.Tests/"
       ],
       "ceiling": {
         "production": 833,
@@ -169,7 +169,7 @@
         "src/Daoris.Host/"
       ],
       "tests": [
-        "src/Daoris.Host.Tests/"
+        "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
         "production": 1618,
@@ -199,7 +199,7 @@
         "src/Daoris.Views/"
       ],
       "tests": [
-        "src/Daoris.Views.Tests/"
+        "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
         "production": 1428,
@@ -227,7 +227,7 @@
         "src/Daoris.Doctrine/"
       ],
       "tests": [
-        "src/Daoris.Doctrine.Tests/"
+        "tests/Daoris.Doctrine.Tests/"
       ],
       "ceiling": {
         "production": 1500,

@@ -17,7 +17,7 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 ```json
 {
   "units": [
-    { "id": "kernel", "references": [], "paths": ["src/Daoris.Kernel/"], "tests": ["src/Daoris.Kernel.Tests/"], "ceiling": { "production": 8000, "tests": 6000 } }
+    { "id": "kernel", "references": [], "paths": ["src/Daoris.Kernel/"], "tests": ["tests/Daoris.Kernel.Tests/"], "ceiling": { "production": 8000, "tests": 6000 } }
   ],
   "cutOvers": [{ "unit": "agents", "at": "<commit>", "total": 1637000 }]
 }

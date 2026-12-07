@@ -6,7 +6,7 @@ units 2, 5 and 6 hold what matters about recovery and root’s channel. `11-acto
 
 ## Projects
 
-`src/Daoris.Host` (an executable, `daoris-host`) and `src/Daoris.Host.Tests`. Host references every unit; nothing
+`src/Daoris.Host` (an executable, `daoris-host`) and `tests/Daoris.Host.Tests`. Host references every unit; nothing
 references Host.
 
 ## The home

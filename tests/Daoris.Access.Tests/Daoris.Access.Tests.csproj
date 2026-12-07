@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\Rebuild.props" />
+  <Import Project="..\..\src\Rebuild.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -9,7 +9,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Access\Daoris.Access.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The test clock is the Kernel tests' own file, not a second copy. -->
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>

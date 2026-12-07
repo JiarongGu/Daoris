@@ -9,8 +9,8 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 
 ## Projects
 
-- `src/Daoris.Kernel/` and `src/Daoris.Kernel.Tests/`: this slice's store, processes and clock.
-- `src/Daoris.Agents/` and `src/Daoris.Agents.Tests/`; `src/Daoris.Agents.Stub/`, a small console agent speaking ACP
+- `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock.
+- `src/Daoris.Agents/` and `tests/Daoris.Agents.Tests/`; `tests/Daoris.Agents.Stub/`, a small console agent speaking ACP
   that the tests (and later M1) drive; it counts as Agents test lines.
 - `Daoris.Rebuild.slnx` at the root holds them. `net10.0`, nullable on, warnings as errors, no package beyond the SDK
   and the test framework the old tests use (xunit).

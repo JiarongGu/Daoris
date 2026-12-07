@@ -1,30 +1,30 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Daoris.Kernel/Daoris.Kernel.csproj" />
-    <Project Path="src/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj" />
+    <Project Path="tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj" />
     <Project Path="src/Daoris.Access/Daoris.Access.csproj" />
-    <Project Path="src/Daoris.Access.Tests/Daoris.Access.Tests.csproj" />
+    <Project Path="tests/Daoris.Access.Tests/Daoris.Access.Tests.csproj" />
     <Project Path="src/Daoris.Copies/Daoris.Copies.csproj" />
-    <Project Path="src/Daoris.Copies.Tests/Daoris.Copies.Tests.csproj" />
+    <Project Path="tests/Daoris.Copies.Tests/Daoris.Copies.Tests.csproj" />
     <Project Path="src/Daoris.Agents/Daoris.Agents.csproj" />
-    <Project Path="src/Daoris.Agents.Stub/Daoris.Agents.Stub.csproj" />
-    <Project Path="src/Daoris.Agents.Tests/Daoris.Agents.Tests.csproj" />
+    <Project Path="tests/Daoris.Agents.Stub/Daoris.Agents.Stub.csproj" />
+    <Project Path="tests/Daoris.Agents.Tests/Daoris.Agents.Tests.csproj" />
     <Project Path="src/Daoris.Delivery/Daoris.Delivery.csproj" />
-    <Project Path="src/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
+    <Project Path="tests/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
     <Project Path="src/Daoris.Plugins/Daoris.Plugins.csproj" />
-    <Project Path="src/Daoris.Plugins.Tests/Daoris.Plugins.Tests.csproj" />
+    <Project Path="tests/Daoris.Plugins.Tests/Daoris.Plugins.Tests.csproj" />
     <Project Path="src/Daoris.Work/Daoris.Work.csproj" />
-    <Project Path="src/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
+    <Project Path="tests/Daoris.Work.Tests/Daoris.Work.Tests.csproj" />
     <Project Path="src/Daoris.Lines/Daoris.Lines.csproj" />
-    <Project Path="src/Daoris.Lines.Tests/Daoris.Lines.Tests.csproj" />
+    <Project Path="tests/Daoris.Lines.Tests/Daoris.Lines.Tests.csproj" />
     <Project Path="src/Daoris.Map/Daoris.Map.csproj" />
-    <Project Path="src/Daoris.Map.Tests/Daoris.Map.Tests.csproj" />
+    <Project Path="tests/Daoris.Map.Tests/Daoris.Map.Tests.csproj" />
     <Project Path="src/Daoris.Views/Daoris.Views.csproj" />
-    <Project Path="src/Daoris.Views.Tests/Daoris.Views.Tests.csproj" />
+    <Project Path="tests/Daoris.Views.Tests/Daoris.Views.Tests.csproj" />
     <Project Path="src/Daoris.Host/Daoris.Host.csproj" />
     <Project Path="src/Daoris.Desktop/Daoris.Desktop.csproj" />
-    <Project Path="src/Daoris.Host.Tests/Daoris.Host.Tests.csproj" />
+    <Project Path="tests/Daoris.Host.Tests/Daoris.Host.Tests.csproj" />
     <Project Path="src/Daoris.Doctrine/Daoris.Doctrine.csproj" />
-    <Project Path="src/Daoris.Doctrine.Tests/Daoris.Doctrine.Tests.csproj" />
+    <Project Path="tests/Daoris.Doctrine.Tests/Daoris.Doctrine.Tests.csproj" />
   </Folder>
 </Solution>

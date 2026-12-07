@@ -72,7 +72,7 @@ how a gap is answered; a change that arrives before the snapshot it follows is k
 press. The Shenora packages are the published ones (`ShenoraVersion` in `src/Rebuild.props`, `@shenora/react` in the page's `package.json`).
 Not yet: typed arguments in the catalogues (all are text), the narrow layout, Shenora's launcher and update.
 
-Behaviours proved (tests first, in .NET: Views' module in process over the host's runtime, no window; `src/Daoris.Host.Tests/ViewsTests.cs`):
+Behaviours proved (tests first, in .NET: Views' module in process over the host's runtime, no window; `tests/Daoris.Host.Tests/ViewsTests.cs`):
 1. Opening Home answers a snapshot holding a question that needs root.
 2. A press of yes on it answers the question as root; the change event that follows shows it answered.
 3. The same press through the anonymous pipe is refused; a press naming a stale version is refused by its unit.
@@ -100,7 +100,7 @@ deadline, an act looked for among a row's acts. That rule is a net of known shap
 Not yet: the typed arguments in the catalogues, the narrow layout, a workflow's steps beyond a line's parts, per-account limits and costs (slice 15 of `14-window-design.md`), the install row,
 the launcher and update.
 
-Behaviours proved (tests first, `src/Daoris.Host.Tests/ViewsTests.cs` and `check-layers.test.ts`):
+Behaviours proved (tests first, `tests/Daoris.Host.Tests/ViewsTests.cs` and `check-layers.test.ts`):
 1. A repository added through a press is listed.
 2. An account added with the machine's sign-in and signed in is Ready.
 3. An ask pressed for a repository starts a quest and a line that Home lists, and the line's panel holds its parts and story.

@@ -13,7 +13,7 @@ Not proved. Each line below stops a real owner:
    `DAORIS_REAL_AGENTS=1`, and answers "ok", no build. Usage shapes, `authMethods`, config ids, the quiet bound and all
    of the third kind's words are guesses (`02-agents.md`, "not recorded").
 2. **Nothing hosts it.** No process composes the units, calls `LookAsync` on a timer or holds the pipe. The only
-   composition is `src/Daoris.Lines.Tests/Support.cs`.
+   composition is `tests/Daoris.Lines.Tests/Support.cs`.
 3. **The risk judge does not reach a builder's acts.** `Line.cs:91` answers every permission ask `AllowForRun`; the
    judge classes landings only. Model, effort and connectors are passed empty, so no tier is chosen and a builder cannot
    ask a question.

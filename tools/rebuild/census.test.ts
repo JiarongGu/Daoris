@@ -24,11 +24,11 @@ function tree(config: object, files: Record<string, string | number>, untracked:
   return root;
 }
 
-const unit = (extra = {}) => ({ id: "u", paths: ["src/A/"], tests: ["src/A.Tests/"], ceiling: { production: 10, tests: 5 }, ...extra });
+const unit = (extra = {}) => ({ id: "u", paths: ["src/A/"], tests: ["tests/A.Tests/"], ceiling: { production: 10, tests: 5 }, ...extra });
 const sized = (u = unit(), cutOvers: object[] = []) => ({ units: [u], cutOvers });
 
 test("counts production and tests apart, skipping other files and folders that do not exist", () => {
-  const root = tree(sized(), { "src/A/a.cs": 4, "src/A/a.test.ts": 1, "src/A.Tests/t.cs": 2, "src/A/notes.md": 50 });
+  const root = tree(sized(), { "src/A/a.cs": 4, "src/A/a.test.ts": 1, "tests/A.Tests/t.cs": 2, "src/A/notes.md": 50 });
   const { rows } = census(root);
   assert.deepEqual([rows[0].production, rows[0].tests, rows[0].over], [4, 3, false]);
 });
@@ -39,7 +39,7 @@ test("the total counts src, tests and tools", () => {
 });
 
 test("an untracked file never counts, whether source or build output, and the total follows", () => {
-  const files = { "src/A/a.cs": 4, "src/A/new.cs": 50, "src/A/obj/gen.cs": 99, "src/A.Tests/t.cs": 2, "tools/x.ts": 3 };
+  const files = { "src/A/a.cs": 4, "src/A/new.cs": 50, "src/A/obj/gen.cs": 99, "tests/A.Tests/t.cs": 2, "tools/x.ts": 3 };
   const { rows, total } = census(tree(sized(), files, ["src/A/new.cs", "src/A/obj"]));
   assert.deepEqual([rows[0].production, rows[0].tests, total], [4, 2, 9]);
 });
@@ -47,13 +47,13 @@ test("an untracked file never counts, whether source or build output, and the to
 test("a unit over either ceiling fails", () => {
   const files = { "src/A/a.cs": 11 };
   assert.equal(run(tree(sized(), files)), 1);
-  assert.equal(run(tree(sized(), { "src/A.Tests/t.cs": 6 })), 1);
+  assert.equal(run(tree(sized(), { "tests/A.Tests/t.cs": 6 })), 1);
 });
 
 test("a unit whose tests outgrow its ratio to production fails though both stand under their ceilings", () => {
   const capped = unit({ ceiling: { production: 10, tests: 10, ratio: 0.5 } });
-  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "src/A.Tests/t.cs": 4 })), 0);   // 0.5: at the ratio
-  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "src/A.Tests/t.cs": 5 })), 1);   // 0.625: over it
+  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "tests/A.Tests/t.cs": 4 })), 0);   // 0.5: at the ratio
+  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "tests/A.Tests/t.cs": 5 })), 1);   // 0.625: over it
 });
 
 test("a cut-over refuses a total that did not fall, and records one that did", () => {
@@ -73,22 +73,22 @@ const waits = (ceiling?: number) => ({ ...sized(), sleeps: ceiling });
 
 test("counts each delay, sleep and real timer in a unit's test files, and nothing in production, other files or untracked ones", () => {
   const root = tree(waits(9), {
-    "src/A.Tests/a.cs": delay + "Thread.Sleep(1);\n" + "using var t = new PeriodicTimer(x); var u = new System.Threading.Timer(f); var v = new System.Timers.Timer(1);\n",
-    "src/A.Tests/b.cs": "// no waiting here\nawait source.Task;\n",
-    "src/A.Tests/obj/gen.cs": delay,
-    "src/A.Tests/notes.md": delay,
+    "tests/A.Tests/a.cs": delay + "Thread.Sleep(1);\n" + "using var t = new PeriodicTimer(x); var u = new System.Threading.Timer(f); var v = new System.Timers.Timer(1);\n",
+    "tests/A.Tests/b.cs": "// no waiting here\nawait source.Task;\n",
+    "tests/A.Tests/obj/gen.cs": delay,
+    "tests/A.Tests/notes.md": delay,
     "src/A/prod.cs": delay,
-  }, ["src/A.Tests/obj"]);
+  }, ["tests/A.Tests/obj"]);
   assert.equal(count(root), 5);
 });
 
 test("a sleeps count above the recorded ceiling fails and one at or below it passes", () => {
-  const files = { "src/A.Tests/a.cs": delay + delay };
+  const files = { "tests/A.Tests/a.cs": delay + delay };
   assert.deepEqual([sleeps(tree(waits(2), files)), sleeps(tree(waits(3), files)), sleeps(tree(waits(1), files))], [0, 0, 1]);
 });
 
 test("a sleeps ceiling that is not recorded fails, so the census cannot be skipped by leaving it out", () => {
-  assert.equal(sleeps(tree(waits(), { "src/A.Tests/a.cs": "" })), 1);
+  assert.equal(sleeps(tree(waits(), { "tests/A.Tests/a.cs": "" })), 1);
 });
 
 // Nine lines of code; b.ts holds them indented, split by a comment and a blank line, inside braces.
@@ -98,7 +98,7 @@ const listed = (known: object[], files: Record<string, string>) => tree(sized(),
 const at = (b: Block) => [...b.places.map((p) => `${p.file}:${p.from}-${p.to}`), b.lines];
 
 test("two files sharing a nine-line block are reported by both places and its length, as is one file holding it twice, and tests are not read", () => {
-  assert.deepEqual(blocks(listed([], { ...two, "src/A.Tests/t.cs": nine.join("\n") })).map(at), [["src/A/a.cs:1-9", "src/A/b.ts:2-12", 9]]);
+  assert.deepEqual(blocks(listed([], { ...two, "tests/A.Tests/t.cs": nine.join("\n") })).map(at), [["src/A/a.cs:1-9", "src/A/b.ts:2-12", 9]]);
   assert.deepEqual(blocks(listed([], { "src/A/a.cs": [...nine, ...nine].join("\n") })).map(at), [["src/A/a.cs:1-9", "src/A/a.cs:10-18", 9]]);
 });
 

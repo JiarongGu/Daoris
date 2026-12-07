@@ -55,3 +55,6 @@ src/Daoris.Page/dist/
 src/Daoris.Page/src/gen/
 src/Daoris.Doctrine*/bin/
 src/Daoris.Doctrine*/obj/
+# The tests (D410): every test project and the test stub.
+tests/Daoris.*/bin/
+tests/Daoris.*/obj/

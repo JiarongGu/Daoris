@@ -1,7 +1,7 @@
 # The example repositories
 
 Two miniature projects, [`engine/`](engine/README.md) and [`game/`](game/README.md), each a declaration and an authored
-brief. They are test inputs: `src/Daoris.Doctrine.Tests` copies each into a scratch repository, runs `daoris apply`, and
+brief. They are test inputs: `tests/Daoris.Doctrine.Tests` copies each into a scratch repository, runs `daoris apply`, and
 requires `daoris check` (managed parts, links, budget) to pass. No stock output is kept beside them.
 
 ## How a repository joins
