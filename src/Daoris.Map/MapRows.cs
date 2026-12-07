@@ -18,10 +18,10 @@ public sealed class MapRows : IRowSource, IDisposable
     readonly IActors actors;
     readonly Dictionary<string, EdgeKey> corrections = [];
 
-    public MapRows(RepositoryMap map, IClock clock, Func<RepoId, Task> refresh, IPermits permits, IActors actors)
+    public MapRows(RepositoryMap map, TimeProvider clock, Func<RepoId, Task> refresh, IPermits permits, IActors actors)
     {
         (this.map, this.refresh, this.permits, this.actors) = (map, refresh, permits, actors);
-        asOf = new RowEvidence("measured", clock.Now, null);
+        asOf = new RowEvidence("measured", clock.GetUtcNow(), null);
         feed = new RowFeed(asOf.AsOf.ToUnixTimeMilliseconds(), Build);
         map.Changed += feed.Refresh;
     }

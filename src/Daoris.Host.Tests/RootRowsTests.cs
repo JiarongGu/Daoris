@@ -15,16 +15,16 @@ public class RootRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
-        var rows = new RootRows(home, units, verbs, new SystemClock());
+        var rows = new RootRows(home, units, verbs, TimeProvider.System);
         var payload = JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder });
-        var anonymous = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, Actor.Anonymous), Bounded.Token);
+        var anonymous = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, Actor.Anonymous), Patience.Token);
         Assert.NotNull(anonymous.Refusal);
         Assert.Empty(home.Repositories());
-        var root = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, units.Actors.Root), Bounded.Token);
+        var root = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, units.Actors.Root), Patience.Token);
         Assert.Null(root.Refusal);
         Assert.Contains("r", home.Repositories().Keys);
-        await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: var id } && id.StartsWith("composer/", StringComparison.Ordinal)) break;   // root's own rows hold a composer
-        Assert.DoesNotContain("composer/", await verbs.RunAsync("rows", [], Actor.Anonymous, Bounded.Token));   // the anonymous rows are the units' alone
+        await foreach (var change in rows.Watch(Patience.Token)) if (change is Upserted { Row.Id: var id } && id.StartsWith("composer/", StringComparison.Ordinal)) break;   // root's own rows hold a composer
+        Assert.DoesNotContain("composer/", await verbs.RunAsync("rows", [], Actor.Anonymous, Patience.Token));   // the anonymous rows are the units' alone
     }
 
     [Fact]
@@ -35,11 +35,11 @@ public class RootRowsTests
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
         var helper = units.Actors.Mint(ActorKind.Agent, null, new ActorScope("assistant"));
-        var refused = await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token));
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Patience.Token));
         Assert.Contains(Acts.Operate, refused.Message);
-        Assert.NotNull(await verbs.RunAsync("rows", [], helper, Bounded.Token));
-        await units.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), units.Actors.Root, Bounded.Token);
-        Assert.Equal("no line l (Parameter 'line')", (await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Bounded.Token))).Message);
+        Assert.NotNull(await verbs.RunAsync("rows", [], helper, Patience.Token));
+        await units.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), units.Actors.Root, Patience.Token);
+        Assert.Equal("no line l (Parameter 'line')", (await Assert.ThrowsAnyAsync<Exception>(() => verbs.RunAsync("stop", ["l", "why"], helper, Patience.Token))).Message);
     }
 
     [Theory]
@@ -51,9 +51,9 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
-        await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: "composer/ask" }) break;   // the rows are built
-        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press(row, verb, JsonDocument.Parse(payload).RootElement, null, units.Actors.Root), Bounded.Token);
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
+        await foreach (var change in rows.Watch(Patience.Token)) if (change is Upserted { Row.Id: "composer/ask" }) break;   // the rows are built
+        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press(row, verb, JsonDocument.Parse(payload).RootElement, null, units.Actors.Root), Patience.Token);
         Assert.Equal(key, refused.Refusal!.Key);
     }
 
@@ -65,15 +65,15 @@ public class RootRowsTests
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
-        var rows = new RootRows(home, units, verbs, new SystemClock());
+        var rows = new RootRows(home, units, verbs, TimeProvider.System);
         var root = units.Actors.Root;
-        Assert.Null((await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder }), null, root), Bounded.Token)).Refusal);
-        await foreach (var change in rows.Watch(Bounded.Token)) if (change is Upserted { Row.Id: "repository/r" }) break;
+        Assert.Null((await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder }), null, root), Patience.Token)).Refusal);
+        await foreach (var change in rows.Watch(Patience.Token)) if (change is Upserted { Row.Id: "repository/r" }) break;
 
-        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/ask", "ask", JsonSerializer.SerializeToElement(new { repo = "repository/r", words = "hello" }), null, root), Bounded.Token);
+        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/ask", "ask", JsonSerializer.SerializeToElement(new { repo = "repository/r", words = "hello" }), null, root), Patience.Token);
 
         Assert.Equal(("host.refused.no-account", "settings/accounts"), (refused.Refusal!.Key, refused.Refusal.Args!["opens"]));   // a refusal that names a place offers it
-        Assert.DoesNotContain("session/", await verbs.RunAsync("rows", [], root, Bounded.Token));
+        Assert.DoesNotContain("session/", await verbs.RunAsync("rows", [], root, Patience.Token));
     }
 
     [Fact]
@@ -101,9 +101,9 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         var seen = new Dictionary<string, Row>();
-        await foreach (var change in rows.Watch(Bounded.Token))
+        await foreach (var change in rows.Watch(Patience.Token))
         {
             if (change is Upserted { Row: var row }) seen[row.Id] = row;
             if (seen.ContainsKey("composer/account") && seen.ContainsKey("provider/claude-code") && seen.ContainsKey("provider/codex-acp")) break;
@@ -113,9 +113,9 @@ public class RootRowsTests
         Assert.Equal(["provider/claude-code", "provider/codex-acp"], seen["composer/account"].Children.Order());
         Assert.DoesNotContain("provider/openai-compatible", seen.Keys);   // a kind signed in by a key is not one the window can add
         Assert.All(new[] { "provider/claude-code", "provider/codex-acp" }, id => Assert.Equal(["install"], seen[id].Acts.Select(a => a.Verb)));   // not installed: install first, then sign in (its sign-in is not offered until the adapter is here)
-        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/openai-compatible", "sign-in", null, null, units.Actors.Root), Bounded.Token);
+        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/openai-compatible", "sign-in", null, null, units.Actors.Root), Patience.Token);
         Assert.Equal("host.refused.row", refused.Refusal!.Key);
-        var early = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/claude-code", "sign-in", null, null, units.Actors.Root), Bounded.Token);
+        var early = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/claude-code", "sign-in", null, null, units.Actors.Root), Patience.Token);
         Assert.Equal(("host.refused.verb", 0), (early.Refusal!.Key, units.Accounts.List().Count));   // no sign-in before the install, and no account was added for it
     }
 
@@ -127,9 +127,9 @@ public class RootRowsTests
         var repo = new Repo(scratch.Sub("orchard")).Folder;
         home.AddRepository("orchard", repo);
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         var seen = new Dictionary<string, Row>();
-        await foreach (var change in rows.Watch(Bounded.Token))
+        await foreach (var change in rows.Watch(Patience.Token))
         {
             if (change is Upserted { Row: var row }) seen[row.Id] = row;
             if (seen.ContainsKey("composer/ask") && seen.ContainsKey("repository/orchard")) break;
@@ -144,18 +144,18 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent-that-is-not-there")) });
         rows.Refresh();
-        await foreach (var change in rows.Watch(Bounded.Token))
+        await foreach (var change in rows.Watch(Patience.Token))
             if (change is Upserted { Row: { Id: "provider/codex-acp" } row } && row.Acts.Any(a => a.Verb == "sign-in")) break;
 
-        var added = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/codex-acp", "sign-in", null, null, units.Actors.Root), Bounded.Token);
+        var added = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/codex-acp", "sign-in", null, null, units.Actors.Root), Patience.Token);
         Assert.Null(added.Refusal);
         Assert.Equal(units.Accounts.List().Single().Id.Value, added.Made);   // the window brings that account into view
 
         var repo = new Repo(scratch.Sub("orchard")).Folder;
-        var made = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "orchard", path = repo }), null, units.Actors.Root), Bounded.Token);
+        var made = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "orchard", path = repo }), null, units.Actors.Root), Patience.Token);
         Assert.Equal("repository/orchard", made.Made);
     }
 
@@ -165,11 +165,11 @@ public class RootRowsTests
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), new SystemClock());
+        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
         new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Agents.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent")) });
         rows.Refresh();
         var seen = new Dictionary<string, Row>();
-        await foreach (var change in rows.Watch(Bounded.Token))
+        await foreach (var change in rows.Watch(Patience.Token))
         {
             if (change is Upserted { Row: var row }) seen[row.Id] = row;
             if (seen.ContainsKey("provider/codex-acp") && seen.ContainsKey("provider/claude-code") && seen["provider/codex-acp"].Acts.Any(a => a.Verb == "update")) break;

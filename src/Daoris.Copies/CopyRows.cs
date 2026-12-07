@@ -13,18 +13,20 @@ internal sealed class CopyRows : IRowSource
     readonly Func<Task<IReadOnlyList<Keeper>>> started;
     readonly Func<IReadOnlyList<Keeper>> keepers;
     readonly Action<string>? open;
+    readonly TimeProvider clock;
     readonly object building = new();   // one refresh at a time, so an older reading never replaces a newer one
     int ticking, poked;
     readonly RowFeed feed;   // given the rows read outside its lock: git is slow, and a watcher or a press must not wait for it
     /// <summary>How often a watched held copy is read again: its work changes in its folder with no word to the keeper.</summary>
-    static readonly TimeSpan Poll = TimeSpan.FromSeconds(4);
+    internal static readonly TimeSpan Poll = TimeSpan.FromSeconds(4);
 
-    public CopyRows(Func<Task<IReadOnlyList<Keeper>>> started, Func<IReadOnlyList<Keeper>> keepers, IClock clock, Action<string>? open = null)
+    public CopyRows(Func<Task<IReadOnlyList<Keeper>>> started, Func<IReadOnlyList<Keeper>> keepers, TimeProvider clock, Action<string>? open = null)
     {
         this.open = open;
+        this.clock = clock;
         this.started = started;
         this.keepers = keepers;
-        feed = new(clock.Now.ToUnixTimeMilliseconds());
+        feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds());
     }
 
     public string Kind => RowKind;
@@ -37,13 +39,13 @@ internal sealed class CopyRows : IRowSource
         await foreach (var change in feed.Watch(ct)) yield return change;
     }
 
-    /// <summary>One timer for the source, whoever watches: it runs while any watcher is there and ends with the last.</summary>
+    /// <summary>One timer for the source, whoever watches, on the units' clock: it runs while any watcher is there and ends with the last.</summary>
     void Tick()
     {
         if (Interlocked.Exchange(ref ticking, 1) == 1) return;
         _ = Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(Poll);
+            using var timer = new PeriodicTimer(Poll, clock);
             try { while (await timer.WaitForNextTickAsync()) { if (!feed.Watched) break; Refresh(); } }
             finally { Interlocked.Exchange(ref ticking, 0); }
         });

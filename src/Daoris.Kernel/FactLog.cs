@@ -17,10 +17,10 @@ public sealed class FactLog<T>
     readonly string path;
     readonly string lockName;
     readonly FileStore locks;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     Action<long, Envelope>? journal;
 
-    public FactLog(string folder, string stream, IClock clock)
+    public FactLog(string folder, string stream, TimeProvider clock)
     {
         if (stream.Length == 0 || Path.GetFileName(stream) != stream) throw new ArgumentException($"'{stream}' is not a plain name", nameof(stream));
         locks = new FileStore(folder);
@@ -56,7 +56,7 @@ public sealed class FactLog<T>
             if (stream.ReadByte() != '\n') { stream.WriteByte((byte)'\n'); stream.Flush(); }
         }
         var seq = LastSeq(stream) + 1;
-        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, at ?? clock.Now, fact, envelope), Options) + "\n");
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Line(seq, at ?? clock.GetUtcNow(), fact, envelope), Options) + "\n");
         stream.Seek(0, SeekOrigin.End);
         stream.Write(bytes);
         stream.Flush(true);

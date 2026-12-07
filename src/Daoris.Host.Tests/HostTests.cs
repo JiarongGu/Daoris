@@ -77,7 +77,7 @@ public class HostTests
         var runtime = HostRuntime.Start(home.Folder);
         await runtime.DisposeAsync();
 
-        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Root, Bounded.Token));
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Root, Patience.Token));
 
         Assert.Contains("stopping", refused.Message);
         await using var again = HostRuntime.Start(home.Folder);   // the lock was released
@@ -167,7 +167,7 @@ public class HostTests
         await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature");
 
         var path = Path.Combine(home.Folder, "work", "questions.jsonl");
-        await home.UntilAsync("the check asked", _ => TryRead(path, out var text) && text.Contains("change.check"), "rows");
+        await home.Wrote.UntilAsync(() => Task.FromResult(TryRead(path, out var text) && text.Contains("change.check")), () => "the check was never asked");   // the question's fact, written by the host
         TryRead(path, out var asked);
         var asker = Regex.Match(asked.Split('\n').First(l => l.Contains("change.check")), "\"[Aa]skerActor\":\"(actor-[0-9a-f]+)\"").Groups[1].Value;
         var session = ActorFacts(home).First(f => f["id"]!.GetValue<string>() == asker && f["session"] is not null)["session"]!.GetValue<string>();   // the run, the line and the session have one id: no list of makers carries it
@@ -265,10 +265,10 @@ public class HostTests
     public async Task A_fact_its_subscriber_cannot_take_is_one_stalled_row_and_the_host_serves_on()
     {
         using var home = new Home();
-        var clock = new SystemClock();   // a timer an earlier host left, due now, for a line this home does not hold
+        var clock = TimeProvider.System;   // a timer an earlier host left, due now, for a line this home does not hold
         var actors = new Actors(Path.Combine(home.Folder, "actors"), clock);
         var job = actors.Mint(ActorKind.Job, null, new ActorScope("bus"));
-        new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.Now, job);
+        new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.GetUtcNow(), job);
         await home.ServeAsync();
 
         await home.LogUntilAsync("the subject stalled", t => t.Contains("stalled gone"));
@@ -282,10 +282,8 @@ public class HostTests
         Directory.CreateDirectory(Path.Combine(home.Folder, "host.log"));   // nothing can be written there
         var host = await home.ServeAsync(new Dictionary<string, string> { ["DAORIS_HOST_REGISTRY"] = "elsewhere" });   // ignored, and said: a line to write
 
-        var until = DateTime.UtcNow.AddSeconds(30);
-        while (!host.Error.Contains("log write failed") && DateTime.UtcNow < until) await Task.Delay(100);
+        await host.Said.UntilAsync(() => Task.FromResult(host.Error.Contains("log write failed")), () => "the host never said its log write failed: " + host.Error);   // the wait is the assertion: its guard fails a host that never says it
 
-        Assert.Contains("log write failed", host.Error);
         Assert.Equal(0, (await home.RunAsync("rows")).Exit);
     }
 

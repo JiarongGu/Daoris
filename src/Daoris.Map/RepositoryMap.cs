@@ -6,7 +6,7 @@ namespace Daoris.Map;
 
 /// <summary>What a map needs: where files are read (Copies' port), the registered repositories, a folder of its own and the clock. Line is a repository's main line (the declared one, else `main`); Kinds is the
 /// workspace's base surface kinds, extended by registered repositories' declarations; Versions are the readers' (a changed one reads its files again); Scrub takes machine paths out of any text the map shows.</summary>
-public sealed record MapOptions(ISnapshots Snapshots, Func<IReadOnlyList<RepoId>> Repositories, string State, IClock Clock)
+public sealed record MapOptions(ISnapshots Snapshots, Func<IReadOnlyList<RepoId>> Repositories, string State, TimeProvider Clock)
 {
     public Func<RepoId, string> Line { get; init; } = _ => "main";
     public IReadOnlyList<string> Kinds { get; init; } = RepositoryMap.StarterKinds;
@@ -147,7 +147,7 @@ public sealed class RepositoryMap
             else if (known.TryGetValue(file.Path, out var was) && was.Blob == file.Blob && was.Failed is null && before!.Versions.GetValueOrDefault(reader) == o.Versions.GetValueOrDefault(reader)) reads.Add(was);
             else reads.Add(await ReadAsync(repo, file, reader, scan, kinds, ct));
         }
-        Keep(repo, new Snapshot(scan.Tip, o.Clock.Now, kinds, o.Versions, scan.Declaration, reads, unread, excluded, scan.Tip, []));
+        Keep(repo, new Snapshot(scan.Tip, o.Clock.GetUtcNow(), kinds, o.Versions, scan.Declaration, reads, unread, excluded, scan.Tip, []));
     }
 
     async Task<FileRead> ReadAsync(RepoId repo, SnapshotFile file, string reader, Scan scan, IReadOnlyList<string> kinds, CancellationToken ct)
@@ -246,7 +246,7 @@ public sealed class RepositoryMap
     {
         string? failure;
         lock (failures) failure = failures.GetValueOrDefault(repo.Value);
-        if (Load(repo) is not { } s) return failure is null ? null : new Covered(repo, "", o.Clock.Now, new Dictionary<string, int>(), [], new Dictionary<string, int>(), 0, [], false, failure);
+        if (Load(repo) is not { } s) return failure is null ? null : new Covered(repo, "", o.Clock.GetUtcNow(), new Dictionary<string, int>(), [], new Dictionary<string, int>(), 0, [], false, failure);
         return new Covered(repo, s.Commit, s.At, s.Files.GroupBy(f => f.Reader).ToDictionary(g => g.Key, g => g.Count(f => f.Failed is null)),
             [.. s.Files.Where(f => f.Failed is not null).Select(f => new Refused(f.Path, f.Failed!))], s.Unread, s.Excluded,
             [.. s.Files.SelectMany(f => f.Notes.Select(n => new Refused(f.Path, n)))], s.Seen != s.Commit, failure);

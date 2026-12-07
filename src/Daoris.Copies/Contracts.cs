@@ -5,7 +5,7 @@ namespace Daoris.Copies;
 
 /// <summary>Where copies live and what bounds them. A repository is located by the caller; slots go under Root, one folder per
 /// repository; each repository's fact log goes under State.</summary>
-public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, string State, IClock? Clock = null)
+public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, string State, TimeProvider? Clock = null)
 {
     /// <summary>The scheduler a new slot is asked of (the disk the last slot of the repository took is its cost) and the git writers queue under.</summary>
     public required Scheduler Scheduler { get; init; }

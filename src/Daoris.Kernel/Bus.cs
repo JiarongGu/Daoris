@@ -36,7 +36,7 @@ public sealed partial class Bus
 
     readonly FactLog<Pointer> journal;
     readonly FileStore cursors;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly Actor self;
     readonly Action<string> log;
     readonly object gate = new();
@@ -45,7 +45,7 @@ public sealed partial class Bus
     readonly List<Route> routes = [];
 
     /// <summary><paramref name="log"/> is told what went wrong that the bus went on past: a due item that could not be read or acted on.</summary>
-    public Bus(string folder, IClock clock, Actor self, Action<string>? log = null)
+    public Bus(string folder, TimeProvider clock, Actor self, Action<string>? log = null)
     {
         Directory.CreateDirectory(folder);
         this.clock = clock;
@@ -193,7 +193,7 @@ public sealed partial class Bus
         async Task<bool> HandleAsync(Pointer p, IReadOnlyList<Pointer> rest)
         {
             using var run = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-            var bound = bus.clock.UntilAsync(bus.clock.Now + HandlerBound, run.Token);
+            var bound = bus.clock.UntilAsync(bus.clock.GetUtcNow() + HandlerBound, run.Token);
             Task handling;
             try { handling = subscriber.Handle(p, run.Token); }
             catch (Exception e) { handling = Task.FromException(e); }
@@ -230,11 +230,11 @@ public sealed partial class Bus
             lock (bus.gate)
             {
                 if (stop.IsCancellationRequested) return;
-                stalled[p.Subject] = new Stall(p, [.. rest], bus.clock.Now, why);
+                stalled[p.Subject] = new Stall(p, [.. rest], bus.clock.GetUtcNow(), why);
                 times = stalls[p.Subject] = stalls.GetValueOrDefault(p.Subject) + 1;
             }
             var retry = "";
-            try { bus.Set(RetryKind, p.Subject, bus.clock.Now + TimeSpan.FromMinutes(times == 1 ? 1 : 5), bus.self); }
+            try { bus.Set(RetryKind, p.Subject, bus.clock.GetUtcNow() + TimeSpan.FromMinutes(times == 1 ? 1 : 5), bus.self); }
             catch (Exception e) { retry = $" (its retry could not be set, so the next start retries it: {e.Message})"; }
             bus.log($"bus: {subscriber.Name} stalled {p.Subject} at {p.N} ({p.Kind}){retry}: {why}");
             bus.StalledChanged?.Invoke();

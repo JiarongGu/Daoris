@@ -13,5 +13,7 @@
     <ProjectReference Include="..\Daoris.Map\Daoris.Map.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
     <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

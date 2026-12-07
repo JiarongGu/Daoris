@@ -149,7 +149,7 @@ public sealed partial class Bus
         while (!ct.IsCancellationRequested)
         {
             var signal = changed.Task;
-            var now = clock.Now;
+            var now = clock.GetUtcNow();
             var wake = now + Nap;
             List<Held> late;
             List<Timer> come;

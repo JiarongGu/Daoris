@@ -20,11 +20,11 @@ sealed class Preferences : IRowSource
     readonly Evidence read;
     readonly RowFeed feed;
 
-    public Preferences(string folder, IClock clock)
+    public Preferences(string folder, TimeProvider clock)
     {
         store = new FileStore(folder);
-        read = new Evidence("read", clock.Now, null);
-        feed = new(clock.Now.ToUnixTimeMilliseconds(), Held);
+        read = new Evidence("read", clock.GetUtcNow(), null);
+        feed = new(clock.GetUtcNow().ToUnixTimeMilliseconds(), Held);
     }
 
     public string Kind => PreferenceKind;

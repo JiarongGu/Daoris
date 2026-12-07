@@ -46,7 +46,7 @@ public sealed class Actors : IActors
     readonly object gate = new();
     readonly Dictionary<string, Actor> known;   // the fold of the log, kept as it is appended: this instance is the log's one writer
 
-    public Actors(string folder, IClock clock)
+    public Actors(string folder, TimeProvider clock)
     {
         Directory.CreateDirectory(folder);
         log = new FactLog<ActorFact>(folder, "actors", clock);

@@ -40,7 +40,7 @@ internal sealed class Keeper : IDisposable
     readonly RepoId repo;
     readonly CopiesOptions options;
     readonly Scheduler scheduler;
-    readonly IClock clock;
+    readonly TimeProvider clock;
     readonly string main;
     readonly Lazy<Task<long>> treeSize;   // the repository's own working tree, measured once: what a copy never measured is judged at
     readonly string folder;
@@ -53,7 +53,7 @@ internal sealed class Keeper : IDisposable
     FileStream? keeping;   // the repository-wide OS lock, held for the keeper's life
     long waiterIds;
 
-    public Keeper(RepoId repo, CopiesOptions options, Scheduler scheduler, IClock clock)
+    public Keeper(RepoId repo, CopiesOptions options, Scheduler scheduler, TimeProvider clock)
     {
         this.repo = repo;
         this.options = options;
@@ -119,7 +119,7 @@ internal sealed class Keeper : IDisposable
                     }
                     lock (sync)
                     {
-                        if (me is null) { me = new Waiter(++waiterIds, request, clock.Now); queue.Add(me); }
+                        if (me is null) { me = new Waiter(++waiterIds, request, clock.GetUtcNow()); queue.Add(me); }
                         me.Signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                         signal = me.Signal.Task;
                     }
@@ -195,7 +195,7 @@ internal sealed class Keeper : IDisposable
             try { Settle(slot); }
             catch (CopyRefusedException e) { Refuse(slot, e); throw; }
             log.Append(new SlotFact("free", slot.N, SlotFact.End));
-            lock (sync) { slot.Lease = null; slot.Branch = null; slot.Holder = null; slot.Base = null; slot.Refused = null; slot.Since = clock.Now; }
+            lock (sync) { slot.Lease = null; slot.Branch = null; slot.Holder = null; slot.Base = null; slot.Refused = null; slot.Since = clock.GetUtcNow(); }
             return 0;
         }, ct);
         WakeAll();
@@ -271,7 +271,7 @@ internal sealed class Keeper : IDisposable
         var n = 1;
         while (slots.ContainsKey(n) || Directory.Exists(PathOf(n))) n++;
         log.Append(new SlotFact("make", n, SlotFact.Intent));
-        var slot = new Slot(n, clock.Now) { Lease = Making, Branch = request.Branch };
+        var slot = new Slot(n, clock.GetUtcNow()) { Lease = Making, Branch = request.Branch };
         lock (sync) slots[n] = slot;
         return slot;
     }
@@ -284,7 +284,7 @@ internal sealed class Keeper : IDisposable
         log.Append(new SlotFact("take", slot.N, SlotFact.Intent, lease, request.Holder, request.Branch));
         try
         {
-            pinned = SlotGit.Switch(PathOf(slot.N), request.Branch, request.Base, clock.Now);
+            pinned = SlotGit.Switch(PathOf(slot.N), request.Branch, request.Base, clock.GetUtcNow());
             SlotGit.Carry(main, PathOf(slot.N));
             SlotGit.Lock(main, NameOf(slot.N), SlotGit.LockReason);
         }
@@ -295,7 +295,7 @@ internal sealed class Keeper : IDisposable
             throw;
         }
         log.Append(new SlotFact("take", slot.N, SlotFact.End, lease, request.Holder, request.Branch, pinned));   // pinned: what the branch held
-        lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Holder = request.Holder; slot.Base = request.Base == request.Branch ? null : request.Base; slot.Since = clock.Now; slot.Refused = null; }
+        lock (sync) { slot.Lease = lease; slot.Branch = request.Branch; slot.Holder = request.Holder; slot.Base = request.Base == request.Branch ? null : request.Base; slot.Since = clock.GetUtcNow(); slot.Refused = null; }
         return new CopyLease(lease, repo, request.Branch, PathOf(slot.N));
     }
 
@@ -334,7 +334,7 @@ internal sealed class Keeper : IDisposable
     string? Save(int n)
     {
         log.Append(new SlotFact("save", n, SlotFact.Intent));
-        var id = SlotGit.Save(PathOf(n), clock.Now);
+        var id = SlotGit.Save(PathOf(n), clock.GetUtcNow());
         log.Append(new SlotFact("save", n, SlotFact.End, Save: id));
         return id;
     }
@@ -353,7 +353,7 @@ internal sealed class Keeper : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            lock (sync) slots[n] = new Slot(n, clock.Now) { Lease = Unusable, Refused = CopyWords.Say(CopyWords.Unusable) };
+            lock (sync) slots[n] = new Slot(n, clock.GetUtcNow()) { Lease = Unusable, Refused = CopyWords.Say(CopyWords.Unusable) };
             return false;
         }
         log.Append(new SlotFact("remove", n, SlotFact.End));
@@ -409,12 +409,12 @@ internal sealed class Keeper : IDisposable
             if (Directory.Exists(PathOf(n)) && (new DirectoryInfo(PathOf(n)).Attributes.HasFlag(FileAttributes.ReparsePoint) || (!known && !SlotGit.IsOurs(main, PathOf(n)))))
             {
                 // Not ours to open or clean: a link, or a folder this repository did not make. Left as found, shown, its number skipped.
-                lock (sync) slots[n] = new Slot(n, clock.Now) { Lease = Stranger, Refused = CopyWords.Say(CopyWords.Stranger) };
+                lock (sync) slots[n] = new Slot(n, clock.GetUtcNow()) { Lease = Stranger, Refused = CopyWords.Say(CopyWords.Stranger) };
                 continue;
             }
             if (!Directory.Exists(PathOf(n)) || (known && state is SlotState.Making or SlotState.Removing)) { Discard(n); continue; }
-            if (known && state == SlotState.Free) { lock (sync) slots[n] = new Slot(n, clock.Now); continue; }
-            var held = new Slot(n, clock.Now) { Lease = "restart" };
+            if (known && state == SlotState.Free) { lock (sync) slots[n] = new Slot(n, clock.GetUtcNow()); continue; }
+            var held = new Slot(n, clock.GetUtcNow()) { Lease = "restart" };
             try
             {
                 Settle(held);

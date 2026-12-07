@@ -5,7 +5,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Work;
 
 /// <summary>Where the home is (the logs and the policy files live under it, never in a repository), and the bus the composition shares.</summary>
-public sealed record WorkOptions(string Home, Bus Bus, IClock? Clock = null, IActors? Actors = null)
+public sealed record WorkOptions(string Home, Bus Bus, TimeProvider? Clock = null, IActors? Actors = null)
 {
     /// <summary>Whether a subject's own row has left the window (a landing finished a day ago, as Delivery says): its ended questions leave with it.</summary>
     public Func<string, bool>? Gone { get; init; }

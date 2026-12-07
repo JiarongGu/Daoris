@@ -644,8 +644,7 @@ public class AccountRowsTests : IDisposable
     {
         var id = Ready("a");
         var faults = Channel.CreateUnbounded<Exception>();
-        var ticks = Channel.CreateUnbounded<bool>();   // the test is the clock's beat
-        var timed = new AccountRows(accounts, agents, clock) { Ticks = ct => ticks.Reader.ReadAllAsync(ct), Log = e => faults.Writer.TryWrite(e) };
+        var timed = new AccountRows(accounts, agents, clock) { Log = e => faults.Writer.TryWrite(e) };
         await using var watch = timed.Watch(Guard()).GetAsyncEnumerator();
         await watch.MoveNextAsync();
         Assert.True(await watch.MoveNextAsync() && watch.Current is Settled);   // the snapshot is whole
@@ -655,14 +654,44 @@ public class AccountRowsTests : IDisposable
         store.Write("accounts", broken);
         accounts.Switch(id, false);   // the writer's call returns though the rows cannot be read
         await faults.Reader.ReadAsync(Guard());   // the refresh the write set off said so
-        ticks.Writer.TryWrite(true);
+        await Beat(Min(1));
         await faults.Reader.ReadAsync(Guard());   // and the timer's refresh said so too, and went on
 
         Keep(a => a["id"]!.GetValue<string>() != "bad");   // mended: the next beat shows what the file now says
-        ticks.Writer.TryWrite(true);
+        await Beat(Min(1));
         Assert.True(await watch.MoveNextAsync());
         var shown = Assert.IsType<Upserted>(watch.Current).Row;
         Assert.Equal((id.Value, RowState.Off), (shown.Id, shown.State));
+    }
+
+    [Fact]
+    public async Task The_beat_keeps_its_cadence_so_a_refresh_that_runs_past_the_next_beat_is_followed_by_it_at_once()
+    {
+        Ready("a");
+        var builds = Channel.CreateUnbounded<DateTimeOffset>();   // the clock's reading at each build of the rows once the snapshot is whole
+        var counting = 0;
+        var spanned = 0;
+        TimeSpan poll = default;
+        var timed = new AccountRows(accounts, agents, clock)
+        {
+            Installed = _ =>
+            {
+                if (Volatile.Read(ref counting) == 0) return true;
+                builds.Writer.TryWrite(clock.Now);
+                if (Interlocked.Exchange(ref spanned, 1) == 0) clock.Now += poll;   // the first refresh runs on past the next beat
+                return true;
+            },
+        };
+        poll = timed.Poll;
+        await using var watch = timed.Watch(Guard()).GetAsyncEnumerator();
+        while (await watch.MoveNextAsync() && watch.Current is not Settled) { }
+        Volatile.Write(ref counting, 1);
+
+        var beat = clock.Now + poll;
+        await clock.UntilWaiting(beat, Guard());
+        clock.Now = beat;
+        Assert.Equal(beat, await builds.Reader.ReadAsync(Guard()));   // the beat's refresh
+        Assert.Equal(beat + poll, await builds.Reader.ReadAsync(Guard()));   // the beat it ran past follows once it ends, and the clock is not moved again
     }
 
     [Fact]
@@ -778,12 +807,12 @@ public class AccountRowsTests : IDisposable
         while (!done()) { guard.ThrowIfCancellationRequested(); await Task.Yield(); }
     }
 
-    // One beat of the clock, and every beat before it done with: a second is written, and once the loop has taken it the first is finished.
-    static async Task Beat(Channel<bool> ticks)
+    // One beat of the page's timer, on the test's clock: once the timer is set (a poll after the watch opened, and every move while it beats is whole polls) the clock
+    // is moved past it. Its work is known by what it shows.
+    async Task Beat(TimeSpan by)
     {
-        ticks.Writer.TryWrite(true);
-        ticks.Writer.TryWrite(true);
-        await Until(() => ticks.Reader.Count == 0);
+        await clock.UntilWaiting(clock.Now + rows.Poll, Guard());
+        clock.Now += by;
     }
 
     [Fact]
@@ -965,25 +994,27 @@ public class AccountRowsTests : IDisposable
     [Fact]
     public async Task While_the_page_stays_open_a_beat_reads_the_stale_again_on_the_cadence_and_never_once_it_is_closed()
     {
-        Ready("a");
+        var id = Ready("a");
         agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(300))];
-        var ticks = Channel.CreateUnbounded<bool>();
-        var timed = new AccountRows(accounts, agents, clock) { Ticks = ct => ticks.Reader.ReadAllAsync(ct) };
-        await using var mirror = new Mirror(timed);
-        await timed.Look(true);
+        await using var mirror = new Mirror(rows);   // someone watches: the timer beats
+        await rows.Look(true);
         Assert.Equal(1, agents.ReadCount);
 
-        clock.Now += Min(8);   // read less than the bound ago: a beat reads nothing
-        await Beat(ticks);
-        Assert.Equal(1, agents.ReadCount);
+        // A move of the clock runs every beat it passes, and one sweep runs at a time, at most one in an interval: each move here is one interval, and the look
+        // after it ends with the sweep its beats started (the page still open, it starts none within the interval).
+        for (var minutes = 5; minutes <= 10; minutes += 5)   // read five, then ten minutes ago, under the bound: a beat reads nothing
+        {
+            await Beat(AccountRows.SweepEvery);
+            await rows.Look(true);
+            Assert.Equal(1, agents.ReadCount);
+        }
+        await Beat(AccountRows.SweepEvery);   // fifteen minutes ago, the bound: a beat reads it again
+        await Until(() => accounts.List().Single().ReadAt == clock.Now);
+        Assert.Equal(2, agents.ReadCount);
 
-        clock.Now += Min(10);
-        await Beat(ticks);
-        await Until(() => agents.ReadCount == 2);
-
-        await timed.Look(false);
-        clock.Now += Min(60);
-        await Beat(ticks);
+        await rows.Look(false);
+        await Beat(Min(60));
+        await mirror.Until(shown => shown.TryGetValue($"{id.Value}/age", out var age) && age.Title.Words!.Key == AccountWords.AgeHours);   // the beat has built the page again
         Assert.Equal(2, agents.ReadCount);
     }
 
@@ -1076,7 +1107,7 @@ public class AccountRowsTests : IDisposable
         Assert.DoesNotContain(shown.Keys, k => k.EndsWith("/next", StringComparison.Ordinal));
     }
 
-    sealed class CountingAgents(Accounts accounts, IClock clock) : IAgents
+    sealed class CountingAgents(Accounts accounts, TimeProvider clock) : IAgents
     {
         public Ticket Admit(StartRequest request, Seating seat) => throw new NotSupportedException();
         public int ReadCount;
@@ -1116,7 +1147,7 @@ public class AccountRowsTests : IDisposable
         {
             if (Hold is { } hold) await hold();
             if (Reads is null) return null;
-            var used = new Used(clock.Now, Reads, UsageSource.Cli, Plan);
+            var used = new Used(clock.GetUtcNow(), Reads, UsageSource.Cli, Plan);
             accounts.Record(account, used);   // throws for an account that has vanished
             return used;
         }

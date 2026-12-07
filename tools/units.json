@@ -9,9 +9,9 @@
         "src/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 2582,
-        "tests": 1491,
-        "ratio": 0.59
+        "production": 2576,
+        "tests": 1620,
+        "ratio": 0.63
       }
     },
     {
@@ -24,9 +24,9 @@
         "src/Daoris.Agents.Stub/"
       ],
       "ceiling": {
-        "production": 4938,
-        "tests": 5599,
-        "ratio": 1.15
+        "production": 4930,
+        "tests": 5606,
+        "ratio": 1.14
       }
     },
     {
@@ -38,9 +38,9 @@
         "src/Daoris.Copies.Tests/"
       ],
       "ceiling": {
-        "production": 1936,
-        "tests": 1341,
-        "ratio": 0.7
+        "production": 1938,
+        "tests": 1360,
+        "ratio": 0.71
       }
     },
     {
@@ -53,7 +53,7 @@
       ],
       "ceiling": {
         "production": 1986,
-        "tests": 2450,
+        "tests": 2454,
         "ratio": 1.25
       }
     },
@@ -123,7 +123,7 @@
       ],
       "ceiling": {
         "production": 833,
-        "tests": 781,
+        "tests": 783,
         "ratio": 0.94
       }
     },
@@ -137,8 +137,8 @@
       ],
       "ceiling": {
         "production": 1563,
-        "tests": 1858,
-        "ratio": 1.19
+        "tests": 1879,
+        "ratio": 1.21
       }
     },
     {
@@ -163,7 +163,7 @@
       ],
       "ceiling": {
         "production": 1428,
-        "tests": 1924,
+        "tests": 1920,
         "ratio": 1.35
       }
     },
@@ -218,7 +218,7 @@
       }
     }
   ],
-  "sleeps": 19,
+  "sleeps": 16,
   "cutOvers": [
     {
       "unit": "baseline",

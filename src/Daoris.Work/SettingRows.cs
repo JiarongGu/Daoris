@@ -27,7 +27,7 @@ sealed class SettingRows
     readonly object gate = new();
     readonly Dictionary<string, (string Signature, long Version)> made = [];
 
-    public SettingRows(Gate policy, Casting casting, IClock clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers, Func<string, string?> titleOf, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null)
+    public SettingRows(Gate policy, Casting casting, TimeProvider clock, Func<string?, Words> who, Func<string?, IReadOnlyList<string>> reviewers, Func<string, string?> titleOf, (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? machine = null)
     {
         this.machine = machine;
         this.policy = policy;
@@ -35,7 +35,7 @@ sealed class SettingRows
         this.who = who;
         this.reviewers = reviewers;
         this.titleOf = titleOf;
-        read = new Evidence("read", clock.Now, null);
+        read = new Evidence("read", clock.GetUtcNow(), null);
         Source = new WorkRows("setting", Build, Pressed);
     }
 

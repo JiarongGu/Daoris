@@ -59,7 +59,7 @@ sealed class Units : IDisposable
 
     public Units(Home home, Action<string> log, CancellationToken life, string? profile = null, Action<string>? openFolder = null, Action<string>? openLink = null)
     {
-        var clock = new SystemClock();
+        var clock = TimeProvider.System;
         var toolchain = new Toolchain(home.Folder);
         var tools = new HeldProcesses(home.Sub("agents/held"), log);   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);

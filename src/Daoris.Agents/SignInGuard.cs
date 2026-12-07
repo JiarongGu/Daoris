@@ -145,7 +145,7 @@ internal enum PutResult { Put, Kept, Refused, Failed }
 /// expired and each refresh it with the token they read: the first wins, the others are refused, and the agent empties the stored sign-in (a silent
 /// sign-out). So a start on an account whose access token is near expiry first waits its turn under the account's lock and renews it once, by the
 /// agent's own usage question; and where that did not renew it, starts go one at a time, a stagger apart. A read never refreshes.</summary>
-internal sealed class SignInGuard(IClock clock, TimeSpan stagger)
+internal sealed class SignInGuard(TimeProvider clock, TimeSpan stagger)
 {
     /// <summary>How close to expiry an access token is renewed first: wider than an agent's own margin, so no session renews it itself.</summary>
     public static readonly TimeSpan Margin = TimeSpan.FromMinutes(10);
@@ -156,11 +156,11 @@ internal sealed class SignInGuard(IClock clock, TimeSpan stagger)
     readonly Dictionary<string, long> next = [];
 
     public bool Expiring(AgentAdapter adapter, AccountFact account) =>
-        adapter.CredentialFile is { } file && StoredSignIn.Read(account.Folder, file) is { Cleared: false } shape && shape.Expiring(clock.Now, Margin);
+        adapter.CredentialFile is { } file && StoredSignIn.Read(account.Folder, file) is { Cleared: false } shape && shape.Expiring(clock.GetUtcNow(), Margin);
 
     /// <summary>Whether the stored sign-in can no longer be renewed (<see cref="SignInShape.Dead"/>).</summary>
     public bool Dead(AgentAdapter adapter, AccountFact account) =>
-        adapter.CredentialFile is { } file && StoredSignIn.Read(account.Folder, file) is { } shape && shape.Dead(clock.Now);
+        adapter.CredentialFile is { } file && StoredSignIn.Read(account.Folder, file) is { } shape && shape.Dead(clock.GetUtcNow());
 
     /// <summary>Waits this start's turn: returns once the sign-in is no longer near expiry, or once it is this start's slot.</summary>
     public async Task BeforeStartAsync(AgentAdapter adapter, AccountFact account, Func<Task> renew, CancellationToken ct)

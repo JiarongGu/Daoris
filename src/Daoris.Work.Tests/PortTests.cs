@@ -11,7 +11,7 @@ public class PortTests
     static void Cast(Scratch s, string role, string place) =>
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), $$"""{"roles":[{"role":"{{role}}","place":"{{place}}","agent":"claude","account":"any"}]}""");
 
-    static Reviews Made(Work work, IClock? clock = null) => new(work, new Seats(work), clock);
+    static Reviews Made(Work work, TimeProvider? clock = null) => new(work, new Seats(work), clock);
 
     /// <summary>The question a request Work opened stands for: its subject.</summary>
     static QuestionState Asked(Work work, string request) => work.QuestionOf(work.Bus.Request(request)!.Asked.Subject)!;

@@ -8,11 +8,6 @@ static class Quiet
     public static Daoris.Kernel.Scheduler Scheduler() => new(new Daoris.Kernel.Tests.TestMachine(), new FakeClock());
 }
 
-sealed class FakeClock : Daoris.Kernel.IClock
-{
-    public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-}
-
 /// <summary>A folder under the worktree's ignored `_fixtures/`, never OS temp.</summary>
 sealed class Scratch : IDisposable
 {

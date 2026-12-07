@@ -27,7 +27,7 @@ static class AssistantTools
     }
 
     /// <summary>The assistant, and the task that stands her line (it ends once her first part opened, or at once where her line was stood before).</summary>
-    public static (Assistant Assistant, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, IClock clock, Action<string> log, CancellationToken life)
+    public static (Assistant Assistant, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, TimeProvider clock, Action<string> log, CancellationToken life)
     {
         ISeats seats = new Seats(units.Work);
         var her = new SessionId("assistant");

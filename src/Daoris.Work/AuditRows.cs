@@ -9,7 +9,7 @@ namespace Daoris.Work;
 /// command is none (its rule counts it). An ask's outcome is joined from its question by the verdict's subject (the question's asker); a decision names its rule (the one its answer made, else the one that decided), which stands in Settings, and its session, which stands on its page.
 /// A line draws no state word (class `quiet`): its outcome says what happened. It offers no act. Its title is the first line of what was asked, cut (a session title's bound), and its well holds that whole up to a card's bound.
 /// The rows are built again off the thread that asks (<see cref="Poke"/>): a decision never waits for the ledger to be read. The whole of both logs is read each time: they grow by decisions and rule writes, not by allowed commands, and asks that arrive meanwhile are one read.</summary>
-sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func<string, string?> titleOf, Func<IReadOnlyList<QuestionState>> questions, Func<string?, bool> isRoot)
+sealed class AuditRows(Gate policy, TimeProvider clock, Func<string?, Words> who, Func<string, string?> titleOf, Func<IReadOnlyList<QuestionState>> questions, Func<string?, bool> isRoot)
 {
     /// <summary>How many lines the page holds; the rest are counted.</summary>
     public const int Shown = 100;
@@ -37,7 +37,7 @@ sealed class AuditRows(Gate policy, IClock clock, Func<string?, Words> who, Func
         var asked = new Dictionary<string, QuestionState>();
         foreach (var q in questions()) asked.TryAdd(q.Asked.Asker, q);   // the first question of an asker, as a scan would find it
         var (lines, total) = policy.Audit(Shown);
-        var read = new Evidence("read", lines.Count > 0 ? lines.Max(l => l.At) : clock.Now, null);   // as of the newest decision shown: a build that changes nothing re-sends nothing
+        var read = new Evidence("read", lines.Count > 0 ? lines.Max(l => l.At) : clock.GetUtcNow(), null);   // as of the newest decision shown: a build that changes nothing re-sends nothing
         var rules = policy.Standing().Rules.ToDictionary(r => Gate.Key(r).Replace('\n', ' '), Gate.IdOf);
         var built = new List<Row> { new("audit/note", "audit-note", 1, Text.Of("work.audit.note"), null, RowState.Idle, null, null, null, [], read, [], Shape.Fact, "audit") };
         foreach (var line in lines) built.AddRange(line.Verdict is { } v ? Decided(line, v, rules, asked) : Written(line, rules));
