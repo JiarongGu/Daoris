@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 
 // A stand-in agent for tests. `acp` (the default, as an account of Claude launched in its place has no argument) speaks the agent side of the Agent Client Protocol; `usage` answers the way an
-// agent's usage read does; `app-server` answers Codex's (initialize, `account/read` with the body `account-read.json` holds, else someone signed in, and the rate-limit read on a plus plan), or plays a script of the server's side where `app-server-script.jsonl` is in the home (`Script`); `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
+// agent's usage read does; `app-server` answers Codex's (initialize, `account/read` with the body `account-read.json` holds, else someone signed in, and the rate-limit read on a plus plan; its login is `Login`), or plays a script of the server's side where `app-server-script.jsonl` is in the home (`Script`); `idle` is a child that outlives a turn. Its state lives in DAORIS_STUB_HOME (else CLAUDE_CONFIG_DIR):
 // conversations/<id> counts turns, `signed-out` makes session/new refuse for want of authentication until `authenticate` runs (it
 // records the method it was given in `authenticated`, and waits first while `login-hold` exists; it refuses with the auth code while `login-refused` exists and with another while `login-crashed` does; `stub:internal` refuses a prompt with the auth code and other words; `stub:leak` writes its key and a URL with userinfo to its error stream and dies), `usage.json` is what a usage read prints (each read is
 // counted in `usage-reads`, and waits while `usage-hold` exists; it dies with code 3 and a line naming a path on its error stream while `usage-fails` exists) and `load-only`
@@ -48,6 +48,9 @@ switch (args.FirstOrDefault() ?? "acp")
                 var said = Path.Combine(home, "account-read.json");
                 var body = method switch
                 {
+                    "account/read" when File.Exists(Path.Combine(home, "signed-out")) => new JsonObject { ["result"] = new JsonObject { ["account"] = null, ["requiresOpenaiAuth"] = true } },
+                    "account/login/start" => Login.Start(home, call["params"]),
+                    "account/login/cancel" => Login.Cancel(home, call["params"]),
                     "account/read" => File.Exists(said) ? JsonNode.Parse(Shared.Read(said))!.AsObject() : new JsonObject { ["result"] = new JsonObject { ["account"] = new JsonObject { ["type"] = "chatgpt", ["email"] = "someone@example.invalid", ["planType"] = "plus" }, ["requiresOpenaiAuth"] = false } },
                     "account/rateLimits/read" when File.Exists(Path.Combine(home, "rate-limits-fails")) => new JsonObject { ["error"] = new JsonObject { ["code"] = -32603, ["message"] = "rate limits failed" } },
                     "account/rateLimits/read" => new JsonObject { ["result"] = new JsonObject { ["rateLimits"] = new JsonObject { ["planType"] = "plus", ["primary"] = new JsonObject { ["usedPercent"] = 20, ["windowDurationMins"] = 300, ["resetsAt"] = 1796130000 } } } },
@@ -57,6 +60,7 @@ switch (args.FirstOrDefault() ?? "acp")
                 if (method == "account/read" && File.Exists(Path.Combine(home, "account-read-late"))) { late = body.ToJsonString(); continue; }
                 Console.WriteLine(body.ToJsonString());
                 if (late is not null && method == "account/rateLimits/read") { Console.WriteLine(late); late = null; }
+                if (method == "account/login/start" && body["result"]?["loginId"] is { } login) Login.Run(home, login.GetValue<string>());
             }
         return 0;
     case "login":
@@ -114,6 +118,46 @@ static class Script
         for (string? rest; (rest = Console.In.ReadLine()) is not null;) Shared.Append(received, rest + "\n");
         return 0;
     }
+}
+
+// Test-only: the app-server's own login (`account/login/start`), in the schema's shapes, for an account `signed-out` names (its `account/read` says none). `chatgpt` answers a browser
+// address (refused, as when its callback port is held, while `browser-refused` exists), `chatgptDeviceCode` an address and a one-time code (refused with the words of an account that
+// has it off while `device-off` exists); each start's type is kept in `login-started`, and the process's id in `login-pid`. The login then waits while `login-hold` exists (a minute at
+// most) or until `account/login/cancel` names it (kept in `login-cancelled`), and says `account/login/completed`: refused while `login-refused` exists, else signed in.
+static class Login
+{
+    static readonly ManualResetEventSlim cancelled = new();
+
+    public static JsonObject Start(string home, JsonNode? p)
+    {
+        var type = p?["type"]?.GetValue<string>() ?? "";
+        Shared.Append(Path.Combine(home, "login-started"), type + "\n");
+        Shared.Write(Path.Combine(home, "login-pid"), Environment.ProcessId.ToString());
+        if (type == "chatgpt" && File.Exists(Path.Combine(home, "browser-refused"))) return Refused("failed to start login server: Port 127.0.0.1:1455 is already in use");
+        if (type == "chatgptDeviceCode" && File.Exists(Path.Combine(home, "device-off"))) return Refused("Enable device code sign-in for Codex in your ChatGPT Security Settings, then try again.");
+        return new JsonObject
+        {
+            ["result"] = type == "chatgpt" ? new JsonObject { ["type"] = type, ["loginId"] = "login-browser", ["authUrl"] = "https://auth.test/oauth/authorize?state=s" }
+                : new JsonObject { ["type"] = type, ["loginId"] = "login-device", ["verificationUrl"] = "https://auth.test/codex/device", ["userCode"] = "WXYZ-9876" },
+        };
+    }
+
+    public static void Run(string home, string login) => new Thread(() =>
+    {
+        for (var held = Stopwatch.StartNew(); File.Exists(Path.Combine(home, "login-hold")) && !cancelled.IsSet && held.Elapsed < TimeSpan.FromMinutes(1);) Thread.Sleep(20);
+        var done = !cancelled.IsSet && !File.Exists(Path.Combine(home, "login-refused"));
+        if (done) File.Delete(Path.Combine(home, "signed-out"));
+        Console.WriteLine(new JsonObject { ["method"] = "account/login/completed", ["params"] = new JsonObject { ["loginId"] = login, ["success"] = done, ["error"] = done ? null : "Login was not completed: access_denied" } }.ToJsonString());
+    }) { IsBackground = true }.Start();
+
+    public static JsonObject Cancel(string home, JsonNode? p)
+    {
+        Shared.Write(Path.Combine(home, "login-cancelled"), p?["loginId"]?.GetValue<string>() ?? "");
+        cancelled.Set();
+        return new JsonObject { ["result"] = new JsonObject { ["status"] = "canceled" } };
+    }
+
+    static JsonObject Refused(string words) => new() { ["error"] = new JsonObject { ["code"] = -32600, ["message"] = words } };
 }
 
 // The agents of one account share its folder, so two running at once (a builder and the holder asked beside it) meet in its files, as a real agent's own files are
