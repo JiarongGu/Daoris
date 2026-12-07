@@ -107,8 +107,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
         var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token), place);
         var door = Door(adapter, request, fact, core);
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(o.OpenTimeout);
+        using var deadline = new CancellationTokenSource(o.OpenTimeout, clock);   // on the units' clock, as every deadline of the fleet
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         string conversation;
         try { conversation = await door.OpenAsync(request.Prompt, limit.Token); }
         catch (OperationCanceledException)
@@ -240,8 +240,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), adapter.Native), Owner(adapter, account), fact.Folder, null, null, null,
             (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait, MachineSignIn: accounts.IsMachine(fact)));
         lock (gate) if (adapter.OneSignInAtATime && !signingIn.Add(adapter.Id.Value)) throw new SignInStopped(adapter.Id, SignInWhy.Busy);   // another account of the kind signs in now
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(o.SignInTimeout);
+        using var deadline = new CancellationTokenSource(o.SignInTimeout, clock);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         bool? signedIn;
         try { signedIn = await door.SignInAsync(phase, asked, limit.Token); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout, limit: o.SignInTimeout); }   // nobody finished it in time; the door reaps its own process
@@ -286,8 +286,8 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         if (!renewal && guard.Expiring(adapter, fact)) return Nothing(fact, UsageFailure.Of(UsageFailureKind.DelegatedRefreshRequired), probe.Source);   // the renewal before it did not mend it
 
         (Used? Used, Told? Who, UsageFailure? Failure) read = default;
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(o.ReadTimeout);
+        using var deadline = new CancellationTokenSource(o.ReadTimeout, clock);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         // The bytes held before the run, a renewal's too: a refused single-use refresh leaves the file emptied, and that is put back, never taken for a sign-out.
         var before = adapter.CredentialFile is not { } file ? null : StoredSignIn.Held(fact.Folder, file);
         var held = before is not null;

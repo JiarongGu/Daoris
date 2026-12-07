@@ -175,7 +175,7 @@ public class UsageAndSignInTests : IDisposable
         Assert.DoesNotContain("sk-ant", died.Args["last"]);
         Assert.DoesNotContain("pw@", died.Args["last"]);
 
-        using var slow = new Harness(readTimeout: TimeSpan.Zero);
+        using var slow = new Harness(with: o => o with { ReadTimeout = TimeSpan.Zero });
         var late = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
         Assert.Null(await slow.Fleet.ReadUsageAsync(late, CancellationToken.None));
         Assert.Equal("agents.read.timeout", slow.Fleet.WhyNoUsage(late)!.Words.Key);
@@ -297,7 +297,7 @@ public class UsageAndSignInTests : IDisposable
     [Fact]
     public async Task A_read_that_runs_out_of_time_keeps_the_old_value_and_does_not_throw()
     {
-        using var slow = new Harness(readTimeout: TimeSpan.Zero);
+        using var slow = new Harness(with: o => o with { ReadTimeout = TimeSpan.Zero });
         var account = slow.Accounts.Add(TestAgents.Stub, slow.Home("a"));
         slow.Accounts.Record(account, new Used(slow.Clock.Now, [new WindowUse(WindowUse.FiveHours, 0.3, null)], UsageSource.Cli));
         Assert.Null(await slow.Fleet.ReadUsageAsync(account, CancellationToken.None));

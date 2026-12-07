@@ -246,7 +246,7 @@ sealed class World : IDisposable
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),
             Zone = TimeZoneInfo.Utc,
-            OpenTimeout = Daoris.Kernel.Tests.Patience.Span,
+            OpenTimeout = Timeout.InfiniteTimeSpan, ReadTimeout = Timeout.InfiniteTimeSpan,   // the fleet's deadlines are on the clock the tests move for the lines' own timers: none ends an agent's open or read
             Scheduler = Scheduler,
         });
         Spy = new SpyAgents(Fleet);

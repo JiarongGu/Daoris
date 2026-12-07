@@ -159,7 +159,7 @@ sealed class Rig : IDisposable
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),
             Zone = TimeZoneInfo.Utc,
-            OpenTimeout = Patience.Span, ReadTimeout = Patience.Span, Scheduler = Scheduler,
+            OpenTimeout = Timeout.InfiniteTimeSpan, ReadTimeout = Timeout.InfiniteTimeSpan, Scheduler = Scheduler,   // on the clock the tests move for delivery's own timers: none ends an agent's open or read
         });
         Spy = new SpyAgents(fleet);
         Actors = new Actors(Scratch.Sub("actors"), Clock);

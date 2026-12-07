@@ -28,7 +28,8 @@ sealed class Harness : IDisposable
 
     public static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Agents.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
 
-    public Harness(TimeSpan? readTimeout = null, Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null, Func<string, IReadOnlyList<AgentAdapter>>? adapters = null)
+    /// <summary>The fleet's deadlines are its own, on <see cref="Clock"/>: one ends only where a test moves the clock past it.</summary>
+    public Harness(Func<AccountId, ApiEndpoint?>? endpointOf = null, Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null, Func<string, IReadOnlyList<AgentAdapter>>? adapters = null)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, adapters?.Invoke(Dir.Path) ?? TestAgents.All);
         Scheduler = new Scheduler(machine ?? new TestMachine(), Clock, new FileStore(Dir.Sub("costs")));
@@ -38,8 +39,6 @@ sealed class Harness : IDisposable
             Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-second", "stub-replay", "stub-codex", AgentId.CodexAcp.Value),
             Zone = TimeZoneInfo.Utc,
             EndpointOf = endpointOf ?? (_ => new ApiEndpoint("https://api.test", "m", "sk-sekret-1")),
-            ReadTimeout = readTimeout ?? Guard,
-            OpenTimeout = Guard,
             StatusWait = TimeSpan.FromSeconds(1),
             Scheduler = Scheduler,
         }));
