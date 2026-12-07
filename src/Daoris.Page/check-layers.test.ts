@@ -1,4 +1,5 @@
-// The layer check fails an upward import and a raw element (JSX or a DOM call) outside the atoms, and passes the page as it stands.
+// The layer check fails an upward import, a raw element (JSX or a DOM call) outside the atoms and the gallery, and a shipped file importing the gallery, and passes the page as
+// it stands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -74,6 +75,29 @@ test("a page file that judges a state, a wait or an act is a violation, and one 
   const found = violations(root);
   assert.equal(found.length, 3);
   assert.ok(["places/state.tsx", "organisms/wait.tsx", "organisms/act.tsx"].every((f) => found.some((m) => m.includes(f))));
+});
+
+test("the gallery and a fixture may import any layer and make elements but keep the clock rule, and no shipped file imports either", () => {
+  const root = page({
+    "gallery/main.tsx": `import { Card } from "../molecules/card.tsx";
+export const G = () => <iframe src="gallery.html" />;
+`,
+    "molecules/card.fixture.tsx": `import { Shell } from "../templates/shell.tsx";
+export const Fixture = () => <div><Shell /></div>;
+`,
+    "molecules/until.fixture.tsx": `export const at = Date.now();
+`,
+    "molecules/card.tsx": `import { ids } from "../gallery/main.tsx";
+export const Card = 1;
+`,
+    "atoms/box.tsx": `import { Fixture } from "../molecules/card.fixture.tsx";
+export const Box = 1;
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 3, found.join("\n"));
+  assert.ok(found.some((f) => f.includes("molecules/until.fixture.tsx")));
+  assert.ok(["molecules/card.tsx", "atoms/box.tsx"].every((f) => found.some((m) => m.startsWith(f) && m.includes("gallery"))));
 });
 
 test("the page as it stands has none", () => {

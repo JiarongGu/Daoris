@@ -1,4 +1,5 @@
-// The stylesheet check: only tokens.css holds a colour, a face, a size, a radius or a duration; the theme twins are held equal; the ported palette keeps its contrast.
+// The stylesheet check: only tokens.css holds a colour, a face, a size, a weight, a radius or a duration, and every var() names a defined property alone; the theme twins are
+// held equal; the ported palette keeps its contrast.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -42,6 +43,48 @@ test("a length or a line height outside tokens.css is a violation, and 0, a hair
 
   assert.equal(found.length, 6, found.join("\n"));
   assert.ok(found.every((f) => f.includes("atoms/bad.css")));
+});
+
+test("a literal font weight outside tokens.css is a violation, and a weight token is not", () => {
+  const root = page({
+    "tokens.css": ":root { --weight-strong: 600; }\n",
+    "atoms/bad.css": ".a { font-weight: 600; } .b { font-weight: normal; }\n",
+    "atoms/good.css": ".a { font-weight: var(--weight-strong); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("weight")));
+});
+
+test("a var() with a fallback is a violation, even where both sides name tokens", () => {
+  const root = page({
+    "tokens.css": ":root { --duration-quick: 120ms; --space-2: 8px; }\n",
+    "atoms/bad.css": ".a { transition: color var(--duration-quick, 0.12s); padding: var(--space-2, var(--space-2)); }\n",
+    "atoms/good.css": ".a { transition: color var(--duration-quick); padding: var(--space-2); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("fallback")));
+});
+
+test("a var() naming a property neither tokens.css nor its own sheet defines is a violation", () => {
+  const root = page({
+    "tokens.css": ":root { --space-2: 8px; }\n@media (prefers-color-scheme: dark) { :root { --ink: #fff; } }\n",
+    "molecules/dialog.css": ".dialog { width: var(--dialog-width); color: var(--ink); }\n",
+    "organisms/palette.css": ".palette { --dialog-width: var(--space-2); }\n",
+    "organisms/rail.css": ".r { transition: transform var(--duration-fast); }\n",
+    "templates/shell.css": ":root { --panel-width: var(--space-2); }\n.s { width: var(--panel-width); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.some((f) => f.includes("molecules/dialog.css") && f.includes("--dialog-width")));
+  assert.ok(found.some((f) => f.includes("organisms/rail.css") && f.includes("--duration-fast")));
 });
 
 test("each theme twin holds the same colours as the palette it copies", () => {
