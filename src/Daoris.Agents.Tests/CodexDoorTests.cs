@@ -151,6 +151,20 @@ public class CodexDoorTests : IDisposable
         Assert.Equal(OperatingSystem.IsWindows() ? [h.Dir.Path.TrimEnd('\\', '/').Replace('\\', '/')] : [], safe);
     }
 
+    // On Windows Codex prepares its sandbox for an account the first time a writable session runs a command, which took minutes with no frame in the trial: when a workspace-write session's
+    // first turn has shown nothing for the quiet wait, the run says so once, by its words' key, and goes on (an aid, never a stop).
+    [Fact]
+    public async Task A_windows_workspace_write_first_turn_that_shows_nothing_for_the_quiet_wait_says_codex_is_preparing_its_sandbox()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // the row of the system whose sandbox Codex prepares
+        using var quiet = new Harness(with: o => o with { QuietWait = TimeSpan.FromMilliseconds(300) });
+        var account = await quiet.SignedIn(AgentId.CodexAcp, "a");
+        File.WriteAllLines(Path.Combine(quiet.Home("a"), "app-server-script.jsonl"), Script([.. Opening[..5], AsAsked(), .. Opening[6..]]));
+        var (run, facts) = await quiet.Start(quiet.Request("go", AgentId.CodexAcp, account) with { Mode = RunMode.Own });
+        Assert.Equal("agents.codex.sandbox-preparing", (await facts.Until(f => f is Notice)).OfType<Notice>().Single().Key);
+        Assert.False(run.EndedAtOpen);
+    }
+
     // Narrower (a machine's own requirements can hold a thread there) runs, and is said: the mode the run reports is the one the thread opened with.
     [Fact]
     public async Task A_thread_that_opens_narrower_than_asked_runs_and_reports_the_policy_it_opened_with()

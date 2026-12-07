@@ -13,6 +13,14 @@ public class StoryRowsTests
 
     static IReadOnlyList<Row> Rows(params LineFact[] facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (At, f))], Who)];
 
+    // A word the agent's door has for root as a part runs (Codex preparing its Windows sandbox) stands in the story in the reader's language, by its catalogue key.
+    [Fact]
+    public void A_notice_a_part_gave_stands_in_the_story_by_its_catalogue_key()
+    {
+        var row = Rows(new PartNoted(1, "agents.codex.sandbox-preparing")).Single();
+        Assert.Equal("agents.codex.sandbox-preparing", row.Title.Words!.Key);
+    }
+
     [Fact]
     public void A_saying_longer_than_the_cap_is_cut_with_an_ellipsis_and_a_last_message_as_its_turn_kept_it_and_a_short_one_stay_whole()
     {
