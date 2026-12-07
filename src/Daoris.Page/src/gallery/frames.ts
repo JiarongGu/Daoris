@@ -1,0 +1,21 @@
+// The frames a fixture is drawn in, read by the gallery page and by the capture script (`capture.ts`): light and dark in English and Chinese at a width the
+// window's wide layout holds (the bar keeps its parts from 64rem), and one narrow frame at the window's least width (640 pixels) at 125% scaling, where the
+// narrow layout has taken over. Headless Edge lays a page out no narrower than 492 pixels and crops the picture, so no frame is narrower.
+export type Frame = { name: string; theme: "light" | "dark"; lang: "en" | "zh-Hans"; width: number };
+
+export const frames: Frame[] = [
+  { name: "light-en", theme: "light", lang: "en", width: 1024 },
+  { name: "dark-en", theme: "dark", lang: "en", width: 1024 },
+  { name: "light-zh", theme: "light", lang: "zh-Hans", width: 1024 },
+  { name: "dark-zh", theme: "dark", lang: "zh-Hans", width: 1024 },
+  { name: "narrow", theme: "light", lang: "en", width: 512 },
+];
+
+/// How tall a frame is, in the gallery and in a capture.
+export const height = 720;
+
+/// A fixture's id: its file under `src` without `.fixture.tsx` (`molecules/menu`).
+export const fixtureId = (file: string): string => file.replaceAll("\\", "/").replace(/^(?:\.\.?\/)+/, "").replace(/\.fixture\.tsx$/, "");
+
+/// One fixture in one frame, beside `gallery.html`.
+export const frameAddress = (id: string, frame: Frame): string => `gallery.html?id=${id}&theme=${frame.theme}&lang=${frame.lang}`;

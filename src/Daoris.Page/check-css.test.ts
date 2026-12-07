@@ -1,4 +1,5 @@
-// The stylesheet check: only tokens.css holds a colour, a face, a size, a radius or a duration; the theme twins are held equal; the ported palette keeps its contrast.
+// The stylesheet check: only tokens.css holds a colour, a face, a size, a weight, a radius or a duration, and every var() names a defined property alone; the theme twins are
+// held equal; the ported palette keeps its contrast.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -20,7 +21,7 @@ function page(files: Record<string, string>): string {
 
 test("a value outside tokens.css is a violation naming the file, and a role is not", () => {
   const root = page({
-    "tokens.css": ":root { --ink: #17191c; --text-small: 0.8125rem; }\n",
+    "tokens.css": ":root { --ink: #17191c; --text-small: 0.8125rem; --radius-card: 8px; --duration-quick: 120ms; --space-2: 8px; --line: #ddd; }\n",
     "atoms/bad.css": ".a { color: #fff; background: rgb(1 2 3); font-size: 13px; border-radius: 6px; transition: color 120ms; font-family: Arial; }\n",
     "atoms/good.css": ".a { color: var(--ink); font-size: var(--text-small); border-radius: var(--radius-card); transition: color var(--duration-quick); padding: 0 var(--space-2); border: 1px solid var(--line); }\n",
   });
@@ -33,7 +34,7 @@ test("a value outside tokens.css is a violation naming the file, and a role is n
 
 test("a length or a line height outside tokens.css is a violation, and 0, a hairline, a percentage and a role are not", () => {
   const root = page({
-    "tokens.css": ":root { --space-2: 8px; }\n",
+    "tokens.css": ":root { --space-2: 8px; --line: #ddd; --leading-body: 1.25rem; }\n",
     "atoms/bad.css": ".a { padding: 7px 0.5rem; width: calc(100% - 3px); letter-spacing: 0.01em; border-left: 2px solid var(--line); line-height: 1.55; min-width: 12ch; }\n",
     "atoms/good.css": ".a { padding: 0 var(--space-2); width: calc(100% - var(--space-2)); height: 1px; inset: 50%; margin: -1px; border: 1px solid var(--line); line-height: var(--leading-body); flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; z-index: 2; }\n@media (max-width: 45rem) { .a { gap: 0; } }\n",
   });
@@ -42,6 +43,60 @@ test("a length or a line height outside tokens.css is a violation, and 0, a hair
 
   assert.equal(found.length, 6, found.join("\n"));
   assert.ok(found.every((f) => f.includes("atoms/bad.css")));
+});
+
+test("a literal font weight outside tokens.css is a violation, and a weight token is not", () => {
+  const root = page({
+    "tokens.css": ":root { --weight-strong: 600; --text-small: 0.8125rem; --font-ui: system-ui; }\n",
+    "atoms/bad.css": ".a { font-weight: 600; } .b { font-weight: normal; } .c { font: bold var(--text-small) var(--font-ui); }\n",
+    "atoms/good.css": ".a { font-weight: var(--weight-strong); } .b { font: inherit; }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 3, found.join("\n"));
+  assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("weight")));
+});
+
+test("a var() with a fallback is a violation, even where both sides name tokens", () => {
+  const root = page({
+    "tokens.css": ":root { --duration-quick: 120ms; --space-2: 8px; }\n",
+    "atoms/bad.css": ".a { transition: color var(--duration-quick, 0.12s); padding: var(--space-2, var(--space-2)); }\n",
+    "atoms/good.css": ".a { transition: color var(--duration-quick); padding: var(--space-2); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.every((f) => f.includes("atoms/bad.css") && f.includes("fallback")));
+});
+
+test("a var() naming a property neither tokens.css nor its own sheet defines is a violation", () => {
+  const root = page({
+    "tokens.css": ":root { --space-2: 8px; }\n@media (prefers-color-scheme: dark) { :root { --ink: #fff; } }\n",
+    "molecules/dialog.css": ".dialog { width: var(--dialog-width); color: var(--ink); }\n",
+    "organisms/palette.css": ".palette { --dialog-width: var(--space-2); }\n",
+    "organisms/rail.css": ".r { transition: transform var(--duration-fast); }\n",
+    "templates/shell.css": ":root { --panel-width: var(--space-2); }\n.s { width: var(--panel-width); }\n",
+    "atoms/spin.css": "@property --turn { syntax: \"<angle>\"; inherits: false; initial-value: 0deg; }\n.s { rotate: var(--turn); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.some((f) => f.includes("molecules/dialog.css") && f.includes("--dialog-width")));
+  assert.ok(found.some((f) => f.includes("organisms/rail.css") && f.includes("--duration-fast")));
+});
+
+test("tokens.css too names a role alone and only one it defines, while it holds the values", () => {
+  const root = page({
+    "tokens.css": ":root { --space-2: 8px; --gap: var(--space-2); --pad: var(--space-2, 4px); --edge: var(--nowhere); }\n",
+  });
+
+  const found = violations(root);
+
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(found.some((f) => f.includes("fallback")) && found.some((f) => f.includes("--nowhere")));
 });
 
 test("each theme twin holds the same colours as the palette it copies", () => {

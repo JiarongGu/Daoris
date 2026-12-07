@@ -48,10 +48,12 @@ built by Vite; React and `@shenora/react` (pinned to the published version) are 
 - `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the landing card, the account card (one line that opens in place: state glyph, name, provider and plan, the two usage meters the row marks `glance`, where it stands; opened, the limit and reset as the row words them, the sign-in's phases, acts), the transcript, the composer (one box with picks, a second send *Send now*, and the row's other acts beside the send, each pressed through the one `submit` and the one note), the dock (open waits, queued words, the composer), the digest, the right panel with its tabs and one row anatomy, the side list, the sidebar's doors and the status bar, the title strip, a session's lane in an ask is the row line with its run nested under it), toasts (a short outcome that leaves by itself, and a toast that stays for each wait not yet shown, with a door to its place), the note that says a host is silent, the page's boundary, a keyed list, the palette and the shortcuts sheet.
 - `templates/`: `shell` (the title strip, side panel, pane, the rail where the reading column fits beside it, status bar) and `reading` (bar, one scrolling column that follows the foot, the docked composer).
 - `places/`: Home first; each place composes organisms and a template, nothing else.
-- `core/`: the age (with `short`, the one reading of the clock, for display only), the rail's shown choice, its key (Ctrl+Alt+B), the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate, `keys` (the bindings, one table, made from the places the shell lists; `use-keys` is the listener) `overlay` (what floats over the window now), `caption` (the strip's press: a drag only past the drag distance) and `window` (Shenora's window commands: the drag, the double click, the system menu, the top edge, the caption room's rectangles and colours).
+- `core/`: the clock (`clock.ts`, the one reading of the time, for display only, which the gallery holds still), the age, the rail's shown choice, its key (Ctrl+Alt+B), the row store fed by the snapshot and the changes (`views.tsx` is the one place the page speaks to the module), the router, translate, `keys` (the bindings, one table, made from the places the shell lists; `use-keys` is the listener) `overlay` (what floats over the window now), `caption` (the strip's press: a drag only past the drag distance) and `window` (Shenora's window commands: the drag, the double click, the system menu, the top edge, the caption room's rectangles and colours).
 
 A layer imports only the layers below it; `core` imports none of them. The layer check (`check-layers.ts`, run by
-`tools/rebuild-checks.ts`) fails an upward import and a raw element (JSX or a DOM call) outside `atoms`. Catalogues `en.json` and `zh-Hans.json`;
+`tools/rebuild-checks.ts`) fails an upward import, a raw element (JSX or a DOM call) outside `atoms` and the gallery, a clock read in `core` outside
+`core/clock.ts`, and a shipped file that reaches the gallery (`gallery/` and each `*.fixture.tsx`, the dev server's alone, `14-window-design.md`): by a
+relative path with or without the extension, from the root the dev server serves, or through a glob. Catalogues `en.json` and `zh-Hans.json`;
 authored text is never translated; `Intl` formats numbers and dates. A Chinese string spaces a Latin letter, a digit or a `{value}` from Chinese and never
 pads full-width punctuation (`WordsTests`); where a value meets its sentence, the page (`translate.ts`) and Views' lexicon keep that space only beside a Latin
 letter or digit, so a Chinese value joins its sentence.
@@ -75,7 +77,8 @@ Behaviours proved (tests first, in .NET: Views' module in process over the host'
 2. A press of yes on it answers the question as root; the change event that follows shows it answered.
 3. The same press through the anonymous pipe is refused; a press naming a stale version is refused by its unit.
 4. A change after a gap is answered by a fresh snapshot.
-5. The layer check fails an upward import and a raw element outside the atoms (`src/Daoris.Page/check-layers.test.ts`).
+5. The layer check fails an upward import, a raw element outside the atoms and the gallery, a clock read outside `core/clock.ts`, and a shipped file that
+   reaches the gallery by any path (`src/Daoris.Page/check-layers.test.ts`).
 
 ## Slice 2: Sessions, Asks and Studio, the places M2 needs
 

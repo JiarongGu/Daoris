@@ -83,7 +83,7 @@
   --leading-read: 1.7;
   --leading-heading: 1.375rem;
   --leading-display: 1.75rem;
-  --weight-strong: 600;
+  --weight-regular: 400; --weight-strong: 600;
 
   --space-0: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
   --size-control: 2rem; --size-control-sm: 1.75rem; --size-row: 2rem; --size-row-2: 2.75rem; --size-statusbar: 1.5rem;

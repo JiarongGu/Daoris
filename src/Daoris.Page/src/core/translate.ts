@@ -1,5 +1,6 @@
 import type { Key, Text, Words } from "../gen/contract.ts";
 import { en, zh } from "../gen/catalogue.ts";
+import { now } from "./clock.ts";
 
 const system = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
 
@@ -67,7 +68,7 @@ export function number(value: number): string {
 /// A time for a list: the clock when it is today, else the day, as the language writes them. Reading the clock to format is the core's; a wait is never judged by it.
 export function short(iso: string): string {
   const at = new Date(iso);
-  const today = at.toDateString() === new Date().toDateString();
+  const today = at.toDateString() === new Date(now()).toDateString();
   return new Intl.DateTimeFormat(lang, today ? { timeStyle: "short" } : { month: "short", day: "numeric" }).format(at);
 }
 

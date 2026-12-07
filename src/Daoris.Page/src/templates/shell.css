@@ -9,10 +9,11 @@
 .shell[data-side="hidden"] .shell-side { display: none; }
 /* The panel is a column beside the pane wherever its least (220px) and the pane's floor (320px) fit, with the side panel a column (64rem and up, its 18.75rem kept) or not: its column is the width the owner kept, no
    less than 220px and no more than what leaves the pane 320px, so it shrinks toward its least before anything else gives way, and the side panel never does. Narrower than 33.75rem (220 + 320) it opens as the sheet below.
-   `core/rail.ts` says the same width and `core/pane.ts` the same two limits. */
-.shell { --panel-col: clamp(var(--size-panel-min), var(--panel-width, var(--size-panel)), calc(100vw - var(--size-side) - var(--size-pane-floor))); }
-.shell[data-side="hidden"] { --panel-col: clamp(var(--size-panel-min), var(--panel-width, var(--size-panel)), calc(100vw - var(--size-pane-floor))); }
-@media not all and (min-width: 64rem) { .shell { --panel-col: clamp(var(--size-panel-min), var(--panel-width, var(--size-panel)), calc(100vw - var(--size-pane-floor))); } }
+   `core/rail.ts` says the same width and `core/pane.ts` the same two limits. The width kept is set on the root by `core/panel.ts`, over the panel's own until then. */
+:root { --panel-width: var(--size-panel); }
+.shell { --panel-col: clamp(var(--size-panel-min), var(--panel-width), calc(100vw - var(--size-side) - var(--size-pane-floor))); }
+.shell[data-side="hidden"] { --panel-col: clamp(var(--size-panel-min), var(--panel-width), calc(100vw - var(--size-pane-floor))); }
+@media not all and (min-width: 64rem) { .shell { --panel-col: clamp(var(--size-panel-min), var(--panel-width), calc(100vw - var(--size-pane-floor))); } }
 @media (min-width: 33.75rem) {
   .shell[data-rail="shown"] .shell-rail { display: block; }
   .shell[data-rail="shown"] { grid-template-columns: minmax(0, 1fr) var(--panel-col); grid-template-areas: "pane rail" "status status"; }

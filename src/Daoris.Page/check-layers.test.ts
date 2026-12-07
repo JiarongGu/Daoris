@@ -1,4 +1,5 @@
-// The layer check fails an upward import and a raw element (JSX or a DOM call) outside the atoms, and passes the page as it stands.
+// The layer check fails an upward import, a raw element (JSX or a DOM call) outside the atoms and the gallery, and a shipped file importing the gallery, and passes the page as
+// it stands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -74,6 +75,63 @@ test("a page file that judges a state, a wait or an act is a violation, and one 
   const found = violations(root);
   assert.equal(found.length, 3);
   assert.ok(["places/state.tsx", "organisms/wait.tsx", "organisms/act.tsx"].every((f) => found.some((m) => m.includes(f))));
+});
+
+test("the gallery and a fixture may import any layer and make elements but keep the clock rule, and no shipped file imports either", () => {
+  const root = page({
+    "gallery/main.tsx": `import { Card } from "../molecules/card.tsx";
+export const G = () => <iframe src="gallery.html" />;
+`,
+    "molecules/card.fixture.tsx": `import { Shell } from "../templates/shell.tsx";
+export const Fixture = () => <div><Shell /></div>;
+`,
+    "molecules/until.fixture.tsx": `export const at = Date.now();
+`,
+    "molecules/card.tsx": `import { ids } from "../gallery/main.tsx";
+export const Card = 1;
+`,
+    "atoms/box.tsx": `import { Fixture } from "../molecules/card.fixture.tsx";
+export const Box = 1;
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 3, found.join("\n"));
+  assert.ok(found.some((f) => f.includes("molecules/until.fixture.tsx")));
+  assert.ok(["molecules/card.tsx", "atoms/box.tsx"].every((f) => found.some((m) => m.startsWith(f) && m.includes("gallery"))));
+});
+
+test("a shipped file reaching the gallery without the extension, from the root or through a glob is a violation, and a glob that cannot reach it is not", () => {
+  const root = page({
+    "gallery/main.tsx": `export const ids = 1;
+`,
+    "atoms/button.fixture.tsx": `export const Fixture = 1;
+`,
+    "atoms/button.tsx": `import { Fixture } from "./button.fixture";
+`,
+    "molecules/menu.tsx": `import { ids } from "/gallery/main.tsx";
+`,
+    "organisms/all.tsx": `const all = import.meta.glob("../**/*.tsx");
+`,
+    "organisms/some.tsx": `const some = import.meta.glob(["../atoms/*.tsx", "!../atoms/*.fixture.tsx"]);
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 3, found.join("\n"));
+  assert.ok(["atoms/button.tsx", "molecules/menu.tsx", "organisms/all.tsx"].every((f) => found.some((m) => m.startsWith(f) && m.includes("gallery"))));
+});
+
+test("only core/clock.ts reads the clock: the rest of core tells time by it", () => {
+  const root = page({
+    "core/clock.ts": `export const now = () => Date.now();
+`,
+    "core/age.ts": `export const ago = (iso: string) => Date.now() - new Date(iso).getTime();
+`,
+    "core/today.ts": `export const today = () => new Date().toDateString();
+`,
+  });
+  const found = violations(root);
+  assert.equal(found.length, 2, found.join("\n"));
+  assert.ok(["core/age.ts", "core/today.ts"].every((f) => found.some((m) => m.startsWith(f) && m.includes("clock"))));
 });
 
 test("the page as it stands has none", () => {
