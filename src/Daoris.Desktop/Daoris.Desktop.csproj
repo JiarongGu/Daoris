@@ -6,7 +6,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Daoris</AssemblyName>
     <RootNamespace>Daoris.Desktop</RootNamespace>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Not invariant: WinForms makes a culture from the keyboard layout's LCID (a Chinese input method is 2052), which invariant mode refuses with an error dialog. The host and doctrine stay invariant. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- The web view package also carries its WPF assembly, which wants an older WindowsBase than this runtime's: a conflict that never reaches the WinForms control. -->
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
