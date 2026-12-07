@@ -14,6 +14,8 @@ const table: Record<string, string[]> = {
   lines: ["kernel", "agents", "copies", "delivery", "work", "access"],
   plugins: ["kernel"],
   map: ["kernel", "copies"],
+  views: ["kernel"],
+  doctrine: [],
 };
 
 // A unit the table does not name is not judged: the host composes every unit.

@@ -128,19 +128,6 @@
       }
     },
     {
-      "id": "exchange",
-      "paths": [
-        "src/Daoris.Exchange/"
-      ],
-      "tests": [
-        "src/Daoris.Exchange.Tests/"
-      ],
-      "ceiling": {
-        "production": 2500,
-        "tests": 1750
-      }
-    },
-    {
       "id": "host",
       "paths": [
         "src/Daoris.Host/"
@@ -185,9 +172,7 @@
       "paths": [
         "src/Daoris.Page/"
       ],
-      "tests": [
-        "src/Daoris.Page.Tests/"
-      ],
+      "tests": [],
       "ceiling": {
         "production": 8000,
         "tests": 3000,
@@ -221,18 +206,15 @@
         "tools/decision-status.ts",
         "tools/worktree-setup.mjs",
         "tools/worktree-remove.mjs",
-        "tools/worktree-remove.test.mjs",
-        "tools/fsx.mjs",
-        "tools/fsx.test.mjs",
         "tools/timed.mjs",
-        "tools/timed.mjs",
+        "tools/shenora-version.ts",
         "tools/rebuild/"
       ],
       "tests": [],
       "ceiling": {
-        "production": 1214,
-        "tests": 1031,
-        "ratio": 0.85
+        "production": 1029,
+        "tests": 783,
+        "ratio": 0.77
       }
     }
   ],

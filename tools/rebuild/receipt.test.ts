@@ -78,3 +78,33 @@ test("two waiters that read the same dead holder: the second never deletes the f
   assert.equal(breakStale(lockFile(dir), dead), false);
   assert.equal(readFileSync(lockFile(dir), "utf8"), fresh);
 });
+
+// Taking over a stale lock is done under a guard file only one contender holds, so no one removes a lock it did not read.
+const guardFile = (dir: string) => `${lockFile(dir)}.take`;
+
+test("a takeover another contender is in the middle of leaves the stale lock alone and reports it did not break it", () => {
+  const dir = common();
+  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  lockWith(dir, dead, 0);
+  writeFileSync(guardFile(dir), "other");
+  assert.equal(breakStale(lockFile(dir), dead), false);
+  assert.equal(readFileSync(lockFile(dir), "utf8"), dead);
+});
+
+test("a dead holder's lock that cannot be broken still ends at the deadline, even with no wait at all", () => {
+  const dir = common();
+  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  lockWith(dir, dead, 0);
+  writeFileSync(guardFile(dir), "other");
+  assert.throws(() => acquireLock(dir, { branch: "rw/b", waitMs: 0, ...clock() }), /gave up after 0 ms/);
+});
+
+test("a takeover guard left by a crash, older than the grace, is cleared and the takeover goes through", () => {
+  const dir = common();
+  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  lockWith(dir, dead, 0);
+  writeFileSync(guardFile(dir), "crashed");
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(guardFile(dir), old, old);
+  acquireLock(dir, { branch: "rw/b", waitMs: 500, ...clock() })();
+});

@@ -7,6 +7,8 @@ import { acquireLock, checksVersion, isClean, treeOf, writeReceipt } from "./rec
 
 const kitDir = import.meta.dirname;
 const slnx = "Daoris.Rebuild.slnx";
+/** The doctrine executable the solution's build makes, from a tree's root. */
+export const doctrineDll = join("src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");
 const hasTests = (dir: string) => /\.Tests\b/.test(readFileSync(join(dir, slnx), "utf8"));
 
 // timeoutMs: the step's own bound where the default would not do. The test step's guards a hang only: each test carries its own bounds,
@@ -32,7 +34,7 @@ export function steps(dir: string): Step[] {
     // The doctrine executable the solution's build made: managed parts, private names, links, the brief's budget (D381).
     {
       name: "doctrine",
-      cmd: ["dotnet", join("src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll"), "check"],
+      cmd: ["dotnet", doctrineDll, "check"],
       when: () => sln,
       passes: (out) => /^passed names:/m.test(out),
     },
@@ -88,7 +90,7 @@ if (import.meta.main) {
   const wait = Number(process.env.DAORIS_CHECKS_WAIT_MS ?? 20 * 60_000);
   const branch = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
   let release: () => void;
-  try { release = acquireLock(dir, { branch, waitMs: wait, say: console.log }); } catch (e) { console.log((e as Error).message); process.exit(1); }
+  try { release = acquireLock(dir, { branch, waitMs: wait, say: console.log }); } catch (e) { console.log(`${(e as Error).message}; set DAORIS_CHECKS_WAIT_MS to wait longer`); process.exit(1); }
   let result: ReturnType<typeof check>;
   try { result = runWithReceipt(dir); } finally { release(); }
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();

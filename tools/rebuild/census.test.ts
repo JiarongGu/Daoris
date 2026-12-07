@@ -39,10 +39,9 @@ test("an untracked file never counts, whether source or build output, and the to
   assert.deepEqual([rows[0].production, rows[0].tests, total], [4, 2, 9]);
 });
 
-test("a unit over either ceiling fails, unless it is not yet enforced", () => {
+test("a unit over either ceiling fails", () => {
   const files = { "src/A/a.cs": 11 };
   assert.equal(run(tree(sized(), files)), 1);
-  assert.equal(run(tree(sized(unit({ enforced: false })), files)), 0);
   assert.equal(run(tree(sized(), { "src/A.Tests/t.cs": 6 })), 1);
 });
 
