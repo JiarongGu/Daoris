@@ -175,7 +175,6 @@ public class AccountsTests : IDisposable
         Assert.Equal(idle, accounts.Choose(AgentId.ClaudeCode, null));
         accounts.Switch(idle, false);
         Assert.Equal(busy, accounts.Choose(AgentId.ClaudeCode, null));
-        Assert.Null(accounts.Choose(AgentId.CodexAcp, null));
 
         accounts.Record(busy, new Limited(clock.Now, "Opus", In(Min(60)), "raw"));   // a family limit holds that family only
         Assert.Equal(AccountState.Ready, StateOf(busy));

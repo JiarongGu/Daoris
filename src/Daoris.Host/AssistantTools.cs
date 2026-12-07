@@ -62,7 +62,7 @@ static class AssistantTools
         // `account add`'s own checks, and an agent the window signs in.
         Task<string> Account(string agent)
         {
-            var signable = units.Fleet.Known.Where(a => !a.KeySigned).Select(a => a.Id.Value).ToList();
+            var signable = units.Fleet.Known.Select(a => a.Id.Value).ToList();
             Check(signable.Contains(agent) ? null : $"{agent} is not an agent the window signs in; those are {string.Join(", ", signable)}");
             var added = units.Accounts.Find(verbs.AddAccount(agent, false))!;
             verbs.Pressed();

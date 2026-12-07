@@ -131,7 +131,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var program = toolchain.Full(entry.Path);
         var cli = entry.Cli is null ? null : toolchain.Full(entry.Cli);
         var home = Path.Combine(toolchain.Folder, ".check", adapter.Id.Value);
-        var spec = LaunchEnvironment.Prepare(adapter, new LaunchInput(home, folder, LaunchEnvironment.Own(), cli, null, program));
+        var spec = LaunchEnvironment.Prepare(adapter, new LaunchInput(home, folder, LaunchEnvironment.Own(), cli, program));
         HeldProcess process;
         try { process = held.Start(spec, $"toolchain:{adapter.Id.Value}"); }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { return $"it could not be started: {e.Message}"; }

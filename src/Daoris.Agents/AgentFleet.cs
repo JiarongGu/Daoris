@@ -9,8 +9,6 @@ public sealed record AgentFleetOptions
     public Toolchain? Toolchain { get; init; }
     /// <summary>The variables a launch may inherit; null is this process's own.</summary>
     public IReadOnlyDictionary<string, string>? Inherited { get; init; }
-    /// <summary>The API an account of the OpenAI-compatible kind is held by; null when none is configured.</summary>
-    public Func<AccountId, ApiEndpoint?> EndpointOf { get; init; } = _ => null;
     /// <summary>What admits a session (the machine's headroom); `Admit` refuses without one.</summary>
     public Scheduler? Scheduler { get; init; }
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromMinutes(2);
@@ -44,7 +42,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
     readonly HashSet<string> signingIn = [];   // under `gate`: the kinds signing in one at a time whose sign-in runs now
 
-    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.ChecksKey, a.Package, a.MachineHome is not null))];
+    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.Package, a.MachineHome is not null))];
 
     /// <summary>Whether the agent's program is here: a kind that ships as a package has its install in the toolchain, any other has nothing to install. A sign-in does not install a missing one: the provider list does.</summary>
     public bool Installed(AgentId id) => accounts.Adapters.FirstOrDefault(a => a.Id == id) is not { Package: not null } || o.Toolchain?.Program(id) is not null;
@@ -225,16 +223,6 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
 
     async Task<bool?> SignInOnceAsync(AccountId account, AccountFact fact, AgentAdapter adapter, Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
-        if (adapter.ChecksKey && o.EndpointOf(account) is { } endpoint)
-        {
-            phase?.Invoke(SignInPhase.Starting);   // the key is checked before any agent starts, so the check is reported as the step this kind has
-            phase?.Invoke(SignInPhase.Checking);
-            if (await KeyCheck.AcceptedAsync(endpoint, ct) == false)
-            {
-                accounts.Record(account, new SignedOut(clock.Now, "the endpoint refused the key"));
-                return false;
-            }
-        }
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
         var door = adapter.Door(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), adapter.Native), Owner(adapter, account), fact.Folder, null, null, null,
@@ -254,14 +242,14 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
     IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
         adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
-            o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
+            ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
             mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory), request.Mode, QuietWait: o.QuietWait));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
-        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));
+        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), ProgramOf(adapter));
 
     // A kind that ships as a package runs the install the record names, and without one there is nothing to start.
     string? ProgramOf(AgentAdapter adapter) => o.Toolchain?.Program(adapter.Id) ?? (adapter.Package is null ? null

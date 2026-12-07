@@ -111,7 +111,7 @@ sealed class RootRows : IRowSource
     {
         var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
             new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), null, RowState.Idle, null, null, null, openFolder is null ? [] : [new Act(OpenFolder, new Words("host.act.open-folder"), false)], Seen("read"), [])).ToList();
-        var providers = units.Fleet.Known.Where(a => !a.KeySigned).Select(a => ProviderRow(a)).ToList();
+        var providers = units.Fleet.Known.Select(a => ProviderRow(a)).ToList();
         // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
         Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, bool required = false) =>
             new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,

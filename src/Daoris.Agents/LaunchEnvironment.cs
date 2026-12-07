@@ -4,7 +4,7 @@ using Daoris.Kernel;
 namespace Daoris.Agents;
 
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
-    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null, (string Name, string Email)? CommitAs = null);
+    string? Cli = null, string? Program = null, (string Name, string Email)? CommitAs = null);
 
 /// <summary>The one place a launch is worked out: what a started agent inherits, what it is given, where it is created. A session
 /// never inherits another agent's credentials or home, a pay-per-use key, or the host's own variables.</summary>
