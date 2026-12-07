@@ -4,7 +4,7 @@ using Daoris.Kernel;
 namespace Daoris.Agents;
 
 internal sealed record LaunchInput(string Home, string WorkingDirectory, IReadOnlyDictionary<string, string> Inherited,
-    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null, (string Name, string Email)? CommitAs = null, Action<string>? Log = null);
+    string? Cli = null, ApiEndpoint? Endpoint = null, string? Program = null, (string Name, string Email)? CommitAs = null);
 
 /// <summary>The one place a launch is worked out: what a started agent inherits, what it is given, where it is created. A session
 /// never inherits another agent's credentials or home, a pay-per-use key, or the host's own variables.</summary>
@@ -21,12 +21,11 @@ internal static class LaunchEnvironment
         "DISABLE_UPDATES", "DISABLE_AUTOUPDATER", "ENABLE_TOOL_SEARCH",
     ];
 
-    /// <summary>Creates the account's home, then returns the spec to start. The environment is complete (ClearInherited), so what the
+    /// <summary>Creates the account's home (and writes nothing in it), then returns the spec to start. The environment is complete (ClearInherited), so what the
     /// host inherited reaches the agent only where this function lets it.</summary>
     public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input)
     {
         Directory.CreateDirectory(input.Home);
-        adapter.Prepared(input);
 
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in input.Inherited)
@@ -50,6 +49,40 @@ internal static class LaunchEnvironment
     {
         if (!OperatingSystem.IsWindows() || Path.GetExtension(program).Length > 0 || !Path.IsPathRooted(program)) return program;
         return new[] { ".cmd", ".exe" }.Select(extension => program + extension).FirstOrDefault(File.Exists) ?? program;
+    }
+
+    /// <summary>Git's own variables naming the launch's folder, and the repository it is a worktree of, safe (`safe.directory`), each by its exact path, after any the host had: for an agent whose
+    /// sandbox runs a command under a token that does not own the copy, where git refuses a repository as of dubious ownership. Never a wildcard, never a file.</summary>
+    public static IReadOnlyDictionary<string, string> SafeToGit(LaunchInput input)
+    {
+        var count = int.TryParse(input.Inherited.GetValueOrDefault("GIT_CONFIG_COUNT"), out var had) && had > 0 ? had : 0;
+        var safe = new Dictionary<string, string>();
+        foreach (var folder in Repositories(input.WorkingDirectory))
+        {
+            safe[$"GIT_CONFIG_KEY_{count}"] = "safe.directory";
+            safe[$"GIT_CONFIG_VALUE_{count++}"] = folder.Replace('\\', '/');
+        }
+        safe["GIT_CONFIG_COUNT"] = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return safe;
+    }
+
+    // The folder, then, where its `.git` is a file naming a worktree's entry (as a copy's is), the repository that entry's `commondir` names: the folder its `.git` is in.
+    static IEnumerable<string> Repositories(string folder)
+    {
+        var full = Path.GetFullPath(folder).TrimEnd('\\', '/');
+        string? main = null;
+        try
+        {
+            var dotGit = Path.Combine(full, ".git");
+            if (File.Exists(dotGit) && File.ReadAllText(dotGit).Trim() is var line && line.StartsWith("gitdir:", StringComparison.Ordinal)
+                && Path.GetFullPath(line["gitdir:".Length..].Trim(), full) is var entry && File.Exists(Path.Combine(entry, "commondir")))
+            {
+                var common = Path.GetFullPath(File.ReadAllText(Path.Combine(entry, "commondir")).Trim(), entry).TrimEnd('\\', '/');
+                main = Path.GetFileName(common) == ".git" ? Path.GetDirectoryName(common) : common;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }   // an unreadable `.git`, or one naming no path, names no other repository
+        return main is null ? [full] : [full, main];
     }
 
     /// <summary>The variables this process itself holds: what a launch may inherit.</summary>

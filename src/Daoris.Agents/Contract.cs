@@ -34,10 +34,11 @@ public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
     public static PermissionVerdict Deny(string reason) => new(VerdictKind.Deny, reason);
 }
 
-/// <summary>The harness mode a run starts in. Own sets none: the agent runs its own default (Claude's `auto`, Codex's `agent`). Each other is set as the agent's own
-/// mode before the prompt (`session/set_mode`), and an agent with no such mode refuses the start, naming itself: Ask is its ask mode (Claude's `default`, Codex's
-/// `read-only`, which asks before every edit and every reach of the network), each act it asks about reaching AskPermission and acts its own settings allow passing unasked (root's configuration); Full its full
-/// access (Claude's `bypassPermissions`, Codex's `agent-full-access`), where no ask arises; Read its read-only mode (Claude's `plan`, Codex's `read-only`).</summary>
+/// <summary>The harness mode a run starts in. Own sets none: the agent runs its own default (Claude's `auto`, Codex's workspace-write with its own review). Each other is set as the agent's own
+/// mode before the prompt (ACP's `session/set_mode`; Codex's thread is opened with a sandbox and approvals), and an agent with no such mode refuses the start, naming itself: Ask is its ask mode
+/// (Claude's `default`, Codex's read-only sandbox asking on request, which asks before every edit and every reach of the network), each act it asks about reaching AskPermission and acts its own settings
+/// allow passing unasked (root's configuration); Full its full access (Claude's `bypassPermissions`, Codex's `danger-full-access`), where no ask arises; Read its read-only mode (Claude's `plan`,
+/// Codex's read-only sandbox never asking).</summary>
 public enum RunMode { Own, Ask, Full, Read }
 
 /// <summary>The mode a casting row's `mode` names: `full`, `ask`, and `own` (the default) for any other.</summary>
@@ -51,8 +52,8 @@ public static class Modes
 /// describes it).</summary>
 public enum Asking { Asks, Full, ReadOnly, Own, Review }
 
-/// <summary>The mode a run's session reported once open, by the agent's own id (`session/new`'s `modes`, then each mode update), never the one asked for;
-/// PreAllowed where the settings the agent loads from the account's home allow some acts without asking.</summary>
+/// <summary>The mode a run's session reported once open, by the agent's own id (ACP's `session/new` `modes`, then each mode update; Codex's thread open reply, its sandbox, approvals and
+/// reviewer in its words), never the one asked for; PreAllowed where the settings the agent loads from the account's home allow some acts without asking.</summary>
 public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 
 /// <summary>A start. Admitted is the place the scheduler granted it. A run that has nothing to tell is finished by its starter (a line parks

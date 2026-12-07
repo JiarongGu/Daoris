@@ -65,12 +65,13 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
     Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own);
 
-// Own (the default) sets no mode: the agent runs its own default (Claude's `auto`, Codex's `agent`). Each other is put as the agent's own mode before
-// the prompt (`session/set_mode`): Ask its ask mode (Claude's `default`, Codex's `read-only`, which its adapter says needs approval to edit files and reach the network, so each change reaches AskPermission; Codex's `workspace-write` edits and runs in the copy unasked), whose asks reach AskPermission; Full its full access
-// (Claude's `bypassPermissions`, Codex's `agent-full-access`); Read its read-only mode (Claude's `plan`, Codex's `read-only`). An agent with no such mode
+// Own (the default) sets no mode: the agent runs its own default (Claude's `auto`, Codex's workspace-write with its own review). Each other is put as the agent's own mode before
+// the prompt (ACP's `session/set_mode`; Codex's thread is opened with a sandbox and approvals): Ask its ask mode (Claude's `default`, Codex's read-only sandbox asking on request, so each change reaches AskPermission; Codex's `workspace-write` edits and runs in the copy unasked), whose asks reach AskPermission; Full its full access
+// (Claude's `bypassPermissions`, Codex's `danger-full-access`); Read its read-only mode (Claude's `plan`, Codex's read-only sandbox never asking). An agent with no such mode
 // (the API kind has none) refuses the start, naming itself. A mode that cannot be set fails the start; the permission callback is a second guard for Read.
 // `Run.Mode` is the mode the agent reported once open (`ModeRan`: its id, what its asks come to, and whether its own settings allow some acts unasked),
-// never the one asked for: a set mode the agent answered, unless an update it sent since says otherwise; none where the open failed.
+// never the one asked for: a set mode the agent answered, unless an update it sent since says otherwise (Codex's: the policy its thread's open reply gives,
+// a wider one failing the start); none where the open failed.
 public enum RunMode { Own, Ask, Full, Read }
 
 public enum VerdictKind { AllowOnce, Deny }
@@ -181,13 +182,21 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   included, is the agent's answer and the turn ends Done. the OpenAI-compatible kind's rows are not recorded and are marked
   so by a comment in its table.
 - **The Codex door** (D406; the frames are the recorded turn `Recordings/codex-app-server-0.172.0.jsonl` and the schema `codex app-server generate-json-schema --experimental` prints; Orca's `src/main/codex/` was read first).
-  The process is `codex app-server` with the account's `CODEX_HOME`; the server's frames carry no `jsonrpc` field, and its schema takes the one `LinePeer` writes. `initialize {clientInfo, capabilities: {experimentalApi: true}}`,
+  The process is `codex app-server` with the account's `CODEX_HOME`, and on Windows `-c windows.sandbox="unelevated"` before `app-server`; the server's frames carry no `jsonrpc` field, and its schema takes the one `LinePeer` writes. `initialize {clientInfo, capabilities: {experimentalApi: true}}`,
   `initialized`, then `thread/start {cwd, sandbox, approvalPolicy, approvalsReviewer, model?, dynamicTools?}` or `thread/resume {threadId, …}` (it has no `dynamicTools` field: a resumed thread keeps the tools it was started with, so a resume gives none and reports no `ServerGiven` for them; a call the thread makes is answered by this run's handler, or refused as unknown where this run has none of that name; a run that needs tools the thread lacks is a new thread, briefed, by the caller),
   `turn/start {threadId, input, effort?}` for each prompt (its reply's turn id is kept for a stop only while that turn is still the one running), and `turn/interrupt {threadId, turnId}` for a stop (waited for five seconds, then the process is ended). The thread is persisted (not ephemeral) so a resume finds it.
-  - **Trust** (`CodexTrust`, called by `LaunchEnvironment.Prepare` through `AgentAdapter.Prepared`; Orca's project-trust edit in `src/main/codex/trust/toml/` was read first): before any start of a Codex account home (a run, the sign-in, a read) in a folder, the home's `config.toml` gains `[projects."<absolute path>"]` with `trust_level = "trusted"`, or an existing table for the path is set to it, so Codex does not treat the folder as untrusted (read-only, its own commands rejected). A line-level edit, no TOML library: every other byte stays, a duplicate table for the path is merged into the first, the write is a temporary file then a rename, one write at a time per file, and nothing is written when the file already says so. It writes only into the home the launch names, never `auth.json`, and never the machine account's own home (`~/.codex`, the owner's file), and what Codex may do stays the run's mode. A write that fails leaves the file as it was and gives one launch-log line ("the account's config was not marked trusted for a start", no path); the start goes on.
-  - **Modes** (`CodexShapes.Policy`; the id is what `Run.Mode` reports): Ask `read-only`, sandbox read-only, approvals on request (every write or network act is an ask: proved by the recorded turn); Read `read-only`, read-only and
-    never asking; Full `agent-full-access`, `danger-full-access` and never asking; Own `agent`, `workspace-write` and on request with Codex's own `auto_review`, which asks only about what it finds unsafe.
-    The table is the door's: no `session/set_mode` is sent.
+  - **Every setting stated per session, nothing written** (design 44, full takeover): Daoris writes nothing into the account's home or the copy, so the folder stays untrusted and the repository's
+    own `.codex/config.toml` never loads; the sandbox and approvals stated at the open still hold there (trial of 2026-12-07 on 0.172 and 0.174). What differs by system is a row of data in
+    `CodexAdapter`, keyed by the system, never a branch in the door: on Windows the sandbox is the unelevated one (a restricted token from the user's own, needing no administrator's setup), without
+    which read-only and workspace-write refuse every command; and because that token does not own the copy, git, which refuses a repository whose owner is not the caller, is told the copy and the
+    repository it is a worktree of are safe, each by its exact path, in git's own variables after any the host had (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_n = safe.directory`; `LaunchEnvironment.SafeToGit`):
+    never a wildcard, never a file. Several sessions share one home with no queue, since none writes there.
+  - **Modes** (`CodexShapes.PolicyOf`): Ask read-only, approvals on request, reviewed by the user (each write or network act is an ask; one the gate allows runs outside the sandbox and lands); Read read-only and
+    never asking (a write is refused); Full `danger-full-access` and never asking; Own `workspace-write` and on request with Codex's own `auto_review`, which asks only about what it finds unsafe.
+    The table is the door's: no `session/set_mode` is sent. `Run.Mode` is what the thread's open (or resume) reply says it runs with, never the mode asked: its id is the sandbox, approvals and reviewer
+    in Codex's words (`read-only, on-request, user`), and what its asks come to follows from them (`CodexShapes.AskingOf`). A reply wider than asked (a wider sandbox, the network, asks where none were
+    asked, or a reviewer that is not the user) stops the start with both named and sends no turn; a narrower one runs and is reported as what ran. On Windows the first workspace-write command
+    in a home was slow in the trial (one turn timed out at four minutes on 0.172, another took two on 0.174); later ones ran at once.
   - **Asks** are server requests: `item/commandExecution/requestApproval` (`Bash`, detail the command), `item/fileChange/requestApproval` (`Edit`), `item/permissions/requestApproval` (`Permissions`) and the v1
     `execCommandApproval` and `applyPatchApproval`, each to `AskPermission` as ACP's `session/request_permission` is. An allow is once (`accept`, `approved`, the requested permissions for the turn), never `acceptForSession`;
     a deny is `decline`, `{denied: {rejection}}`, or no permissions. An ask of another thread (a helper's) names that thread as its opener. `item/tool/requestUserInput` and `mcpServer/elicitation/request` are refused as not supported.

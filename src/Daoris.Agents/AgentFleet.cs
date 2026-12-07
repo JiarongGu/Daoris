@@ -253,13 +253,13 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, IClock clo
         adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
             o.EndpointOf(new AccountId(fact.Id))?.Key, ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
-            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory, request.Mode), request.Mode));
+            mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory), request.Mode));
 
     // The id of the mode a start sets: none for the agent's own, else the agent's mode of that kind (null where it has none).
     static string? ModeId(AgentAdapter adapter, RunMode mode) => mode switch { RunMode.Read => adapter.ReadModeId, RunMode.Full => adapter.FullModeId, RunMode.Ask => adapter.AskModeId, _ => null };
 
     LaunchInput Input(AgentAdapter adapter, AccountFact fact, string cwd) =>
-        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter), Log: o.Log);
+        new(fact.Folder, cwd, o.Inherited ?? LaunchEnvironment.Own(), o.Toolchain?.Cli(adapter.Id), o.EndpointOf(new AccountId(fact.Id)), ProgramOf(adapter));
 
     // A kind that ships as a package runs the install the record names, and without one there is nothing to start.
     string? ProgramOf(AgentAdapter adapter) => o.Toolchain?.Program(adapter.Id) ?? (adapter.Package is null ? null

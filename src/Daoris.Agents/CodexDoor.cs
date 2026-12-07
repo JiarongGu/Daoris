@@ -5,7 +5,7 @@ using static Daoris.Agents.Json;
 namespace Daoris.Agents;
 
 /// <summary>Codex driven natively over its CLI's `app-server` (D406): JSON-RPC lines over the process, as the usage read already speaks it. It opens or resumes a thread in the sandbox and with the
-/// approvals the run's mode means (<see cref="CodexShapes.Policy"/>), serves the run's tools as the thread's `dynamicTools` (a call is the server request `item/tool/call`, answered through
+/// approvals the run's mode means (<see cref="CodexShapes.Policy"/>) and reports the ones the thread says it opened with (a wider one stops the start), serves the run's tools as the thread's `dynamicTools` (a call is the server request `item/tool/call`, answered through
 /// <see cref="ServedTools"/>; no endpoint is opened), hands each approval to the gate as ACP's `session/request_permission` is, and reads a turn's text, tokens, windows and end from typed frames.
 /// A turn ends by `turn/completed`; a limit, a sign-out or an overload is the error it ends with, never words. What the process starts, reaps and fails with is the base's.</summary>
 internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
@@ -31,21 +31,24 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
     {
         if (!Started(Incoming)) return conversation;
         _ = Task.Run(Exited);
-        var policy = CodexShapes.PolicyOf(s.Mode);
+        var asked = CodexShapes.PolicyOf(s.Mode);
+        CodexShapes.Policy ran;
         try
         {
             await Hello(ct);
             if (served.Any && s.Resume is null) s.Core.Report(new ServerGiven(s.Core.Now, ServedTools.Name, false));   // a resumed thread keeps the tools it was started with: none is given again
-            var opened = await Request(s.Resume is null ? "thread/start" : "thread/resume", Thread(policy), ct);
-            conversation = Str(opened?["thread"]?["id"]) ?? throw new PeerError("the thread was given no id");
-            model = Str(opened?["model"]);
+            var opened = await Request(s.Resume is null ? "thread/start" : "thread/resume", Thread(asked), ct);
+            var thread = Str(opened?["thread"]?["id"]) ?? throw new PeerError("the thread was given no id");
+            ran = CodexShapes.Opened(opened) ?? throw new PeerError("the thread named no sandbox it opened with");
+            if (CodexShapes.Width(asked, ran) > 0) throw new PeerError($"the thread opened wider than asked: asked {asked.Id}; it opened with {ran.Id}");
+            (conversation, model) = (thread, Str(opened?["model"]));
         }
         catch (Exception e) when (e is PeerError or IOException)
         {
             await Failed(await ReadAsync(e));
             return conversation;
         }
-        Mode = s.Ran?.Invoke(policy.Id) ?? new ModeRan(policy.Id, Asking.Own, false);
+        Mode = new ModeRan(ran.Id, CodexShapes.AskingOf(ran), false);   // what the thread says it opened with, never the mode asked: a narrower one is said so
         s.Core.BeginTurn();
         Turn(prompt);
         return conversation;

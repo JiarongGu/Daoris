@@ -4,21 +4,64 @@ using static Daoris.Agents.Json;
 namespace Daoris.Agents;
 
 /// <summary>What Codex's `app-server` frames mean to a run, read from the schema `codex app-server generate-json-schema --experimental` prints and the recorded turn
-/// (`Recordings/codex-app-server-0.172.0.jsonl`): the sandbox and approvals a mode means, the names an ask goes by and the decision that answers it, the kind a typed error is, the
-/// reset a snapshot gives, and the tokens a breakdown holds. A shape a newer CLI changes is read as absent, never thrown.</summary>
+/// (`Recordings/codex-app-server-0.172.0.jsonl`): the sandbox and approvals a mode asks and those a thread says it opened with, the names an ask goes by and the decision that answers it,
+/// the kind a typed error is, the reset a snapshot gives, and the tokens a breakdown holds. A shape a newer CLI changes is read as absent, never thrown.</summary>
 internal static class CodexShapes
 {
-    /// <summary>What a run's mode is on the wire: the id it reports (Codex's own), the thread's sandbox, when it asks, and who reviews what it asks (`user`, or Codex's own `auto_review`).</summary>
-    public sealed record Policy(string Id, string Sandbox, string Approval, string Reviewer);
+    /// <summary>A thread's sandbox (`read-only`, `workspace-write`, `danger-full-access`, or the name a reply gives another), whether it reaches the network, when it asks (`never`, `on-request`,
+    /// or what a reply names), and who reviews what it asks (`user`, which is the gate, or Codex's own `auto_review`). Its id is these in Codex's words: what a run reports as the mode it ran in.</summary>
+    public sealed record Policy(string Sandbox, string Approval, string Reviewer, bool Network = false)
+    {
+        public string Id => $"{Sandbox}{(Network && Sandbox != FullAccess ? " with network" : "")}, {Approval}, {Reviewer}";
+    }
 
-    /// <summary>Ask: read-only, asking on request (proved by the recorded turn: a write is a command asked about). Read: read-only and never asking, so nothing reaches the gate. Full: full access,
-    /// no asks. Own: Codex's default, workspace-write with its own review, which asks only about what it finds unsafe.</summary>
+    const string FullAccess = "danger-full-access";
+
+    // Narrowest first in each: a value not named is wider than every one named (a reply's sandbox, approvals or reviewer this reading does not know).
+    static readonly string[] Sandboxes = ["read-only", "workspace-write", FullAccess], Approvals = ["never", "on-request"], Reviewers = ["user", "auto_review"];
+
+    // The names a reply gives a sandbox (`{type: readOnly}`), as a thread's open asks for it.
+    static readonly Dictionary<string, string> Asked = new() { ["readOnly"] = "read-only", ["workspaceWrite"] = "workspace-write", ["dangerFullAccess"] = FullAccess };
+
+    /// <summary>Ask: read-only, asking on request (proved on Windows, 0.172 and 0.174: a write the sandbox refuses is asked about, and lands once allowed). Read: read-only and never asking, so
+    /// nothing reaches the gate and a write is refused. Full: full access, no asks. Own: Codex's default, workspace-write with its own review, which asks only about what it finds unsafe.</summary>
     public static Policy PolicyOf(RunMode mode) => mode switch
     {
-        RunMode.Ask => new(CodexAdapter.ReadMode, "read-only", "on-request", "user"),
-        RunMode.Read => new(CodexAdapter.ReadMode, "read-only", "never", "user"),
-        RunMode.Full => new(CodexAdapter.FullMode, "danger-full-access", "never", "user"),
-        _ => new(CodexAdapter.ReviewMode, "workspace-write", "on-request", "auto_review"),
+        RunMode.Ask => new("read-only", "on-request", "user"),
+        RunMode.Read => new("read-only", "never", "user"),
+        RunMode.Full => new(FullAccess, "never", "user", Network: true),
+        _ => new("workspace-write", "on-request", "auto_review"),
+    };
+
+    /// <summary>The policy a thread's open or resume reply says it runs with (`sandbox`, `approvalPolicy`, `approvalsReviewer`); null where it names no sandbox. Approvals of another shape than a name
+    /// (`granular`) are named by their kind.</summary>
+    public static Policy? Opened(JsonNode? reply)
+    {
+        if ((Str(reply?["sandbox"]?["type"]) ?? Str(reply?["sandbox"])) is not { } sandbox) return null;
+        var named = Asked.GetValueOrDefault(sandbox, sandbox);
+        var approval = Str(reply?["approvalPolicy"]) ?? (reply?["approvalPolicy"] as JsonObject)?.FirstOrDefault().Key ?? "";
+        return new(named, approval, Str(reply?["approvalsReviewer"]) ?? "", named == FullAccess || reply?["sandbox"]?["networkAccess"] is JsonValue v && v.TryGetValue<bool>(out var on) && on);
+    }
+
+    /// <summary>How the policy a thread opened with stands to the one asked: wider (1) where it may do anything more unasked (a wider sandbox, the network, asks where none were asked, or a
+    /// reviewer that is not the gate), else narrower (-1) where it may do less, else the same (0).</summary>
+    public static int Width(Policy asked, Policy ran)
+    {
+        static int Rank(string[] order, string value) => Array.IndexOf(order, value) is var at and >= 0 ? at : order.Length;
+        int[] steps = [Rank(Sandboxes, ran.Sandbox) - Rank(Sandboxes, asked.Sandbox), (ran.Network ? 1 : 0) - (asked.Network ? 1 : 0),
+            Rank(Approvals, ran.Approval) - Rank(Approvals, asked.Approval), Rank(Reviewers, ran.Reviewer) - Rank(Reviewers, asked.Reviewer)];
+        return steps.Any(s => s > 0) ? 1 : steps.Any(s => s < 0) ? -1 : 0;
+    }
+
+    /// <summary>What a run's asks come to under the policy its thread opened with: each to the gate where it asks and the user reviews, Codex's own review first where another does, none past a
+    /// read-only sandbox, none at all with full access, and none reaching Daoris in any other sandbox that never asks.</summary>
+    public static Asking AskingOf(Policy ran) => (ran.Sandbox, ran.Approval, ran.Reviewer) switch
+    {
+        (_, not "never", "user") => Asking.Asks,
+        (_, not "never", _) => Asking.Review,
+        ("read-only", _, _) => Asking.ReadOnly,
+        (FullAccess, _, _) => Asking.Full,
+        _ => Asking.Own,
     };
 
     /// <summary>The server requests that ask about an act, v2 and the v1 two an older flow still sends.</summary>

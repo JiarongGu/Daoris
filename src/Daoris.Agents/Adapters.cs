@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace Daoris.Agents;
@@ -43,9 +44,8 @@ internal abstract class AgentAdapter
     /// <summary>The files whose allow rules the agent honours without asking, for an account's home and a working directory; none for an agent that reads none.</summary>
     public virtual IEnumerable<string> SettingsFiles(string home, string cwd) => [];
 
-    /// <summary>What a reported mode means for the run's asks, and whether the agent's own settings allow some acts without asking. Where the agent's Ask and Read are one mode
-    /// (Codex's `read-only`), the run's own mode tells them apart.</summary>
-    public ModeRan Ran(string mode, string home, string cwd, RunMode? asked = null) => new(mode, asked == RunMode.Read && mode == ReadModeId ? Asking.ReadOnly : mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
+    /// <summary>What a reported mode means for the run's asks, and whether the agent's own settings allow some acts without asking.</summary>
+    public ModeRan Ran(string mode, string home, string cwd) => new(mode, mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
         : mode == ReviewModeId ? Asking.Review : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
     /// <summary>The door a run of this agent is driven through: the ACP door, unless the agent is driven natively.</summary>
     internal virtual IDoor Door(DoorStart start) => new AcpDoor(start);
@@ -80,8 +80,6 @@ internal abstract class AgentAdapter
     public abstract IReadOnlyList<string> Arguments { get; }
     /// <summary>Variables this agent needs beyond the account's home.</summary>
     public abstract IReadOnlyDictionary<string, string> Needs(LaunchInput input);
-    /// <summary>What the agent needs written into its home before it starts in the launch's folder (Codex's trust of the folder); nothing for an agent with none.</summary>
-    public virtual void Prepared(LaunchInput input) { }
 
     /// <summary>Reads the words of an error reply or a process exit: every table applies, and unread words are Fatal.</summary>
     public abstract Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone);
@@ -196,16 +194,20 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
 
 /// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
 /// snapshot), so only what a process that exited wrote to its error stream is read from words here. It signs in over app-server too (<see cref="CodexDoor.SignInAsync"/>); until the native
-/// install, the codex-acp package is still what is installed and updated, and where the CLI comes from.</summary>
+/// install, the codex-acp package is still what is installed and updated, and where the CLI comes from. Every setting a run needs is stated for its session (a `-c` before `app-server`, the
+/// environment, the thread's open): nothing is written into the account's home, so the folder stays untrusted and the repository's own Codex config never loads.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter
 {
-    /// <summary>The mode ids a run reports: Codex's own names for the sandbox and approvals a run's mode means (`CodexShapes.Policy`).</summary>
-    public const string ReadMode = "read-only", FullMode = "agent-full-access", ReviewMode = "agent";
+    // What Codex is told on the system it runs on, keyed by the system: the settings given before `app-server`, and whether its sandbox runs a command under a token that does not own the
+    // copy, so git is told the copy is safe (LaunchEnvironment.SafeToGit). On Windows the sandbox is the unelevated one, a restricted token made from the user's own that needs no
+    // administrator's setup: without it read-only and workspace-write refuse every command there (trial of 2026-12-07, 0.172 and 0.174).
+    static readonly (OSPlatform System, string[] Settings, bool OtherToken)[] Systems = [(OSPlatform.Windows, ["-c", "windows.sandbox=\"unelevated\""], true)];
+    static readonly (string[] Settings, bool OtherToken) Here = Systems.Where(s => RuntimeInformation.IsOSPlatform(s.System)).Select(s => (s.Settings, s.OtherToken)).FirstOrDefault(([], false));
 
-    static readonly Command AppServer = new("codex", ["app-server"]);
+    static readonly Command AppServer = new("codex", ["app-server"]), Run = new("codex", [.. Here.Settings, "app-server"]);
 
     internal override IDoor Door(DoorStart start) => new CodexDoor(start);
-    public override Command? Native => AppServer;
+    public override Command? Native => Run;
     public override bool OneSignInAtATime => true;
 
     public override AgentId Id => AgentId.CodexAcp;
@@ -220,10 +222,11 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     // The adapter depends on the Codex CLI package, which installs beside it.
     public override string? FindCli(string install) =>
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
-    public override string? ReadModeId => ReadMode;
-    public override string? FullModeId => FullMode;
-    public override string? AskModeId => ReadMode;   // read-only with approvals on request (proved by the recorded turn): every change or network act reaches the gate
-    public override string? ReviewModeId => ReviewMode;   // its default, workspace-write with its own auto review: asks only about actions it detects as potentially unsafe
+    // Its modes as its ACP adapter names them, so a start of each is taken; the door states each as a sandbox and approvals (`CodexShapes.PolicyOf`) and reports what the thread opened with.
+    public override string? ReadModeId => "read-only";
+    public override string? FullModeId => "agent-full-access";
+    public override string? AskModeId => "read-only";   // read-only with approvals on request: every change or network act reaches the gate
+    public override string? ReviewModeId => "agent";   // its default, workspace-write with its own auto review: asks only about actions it detects as potentially unsafe
     protected override IReadOnlyList<string> Openings => ["not logged in"];
 
     public override UsageProbe Usage => new(AppServer,
@@ -234,14 +237,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
         "{\"id\":2,\"method\":\"account/rateLimits/read\"}",
     ], UsageSource.AppServer, UsageReads.Codex) { Who = UsageReads.CodexWho };
     public override IReadOnlyList<string> Arguments => [];
-    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => new Dictionary<string, string>();
-    // The account's home trusts the folder, or Codex runs read-only there; the machine account's own home is the owner's file and is never written. What was not written is said, and the start goes on.
-    public override void Prepared(LaunchInput input)
-    {
-        var why = string.Equals(Path.GetFullPath(input.Home).TrimEnd('\\', '/'), Path.GetFullPath(MachineHome!), StringComparison.OrdinalIgnoreCase)
-            ? "it is the machine account's own home" : CodexTrust.Mark(input.Home, input.WorkingDirectory);
-        if (why is not null) input.Log?.Invoke($"the account's config was not marked trusted for a start: {why}");
-    }
+    public override IReadOnlyDictionary<string, string> Needs(LaunchInput input) => Here.OtherToken ? LaunchEnvironment.SafeToGit(input) : new Dictionary<string, string>();
 
     public override Failure Read(string message, DateTimeOffset now, TimeZoneInfo zone)
     {
