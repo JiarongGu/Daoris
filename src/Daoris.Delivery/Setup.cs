@@ -110,10 +110,11 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
     {
         var stops = new List<Words>();
         var before = File.Exists(Path.Combine(main, Declaration.File)) ? File.ReadAllText(Path.Combine(main, Declaration.File)) : null;
-        JsonObject? read = null;
+        JsonObject? read = null, original = null;
         try
         {
-            read = before is null ? [] : JsonNode.Parse(before) as JsonObject ?? throw new JsonException("it is not one object");
+            original = read = before is null ? [] : JsonNode.Parse(before) as JsonObject ?? throw new JsonException("it is not one object");
+            read = Renamed(read);   // the old form is shown as the change that rewrites it
             Declaration.Parse(read.ToJsonString());
         }
         catch (Exception e) when (e is JsonException or DeclarationRefused) { stops.Add(Say(DeliveryWords.SetupUnparsed, ("why", e.Message))); read = null; }
@@ -140,7 +141,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
 
         var files = new List<PlannedFile>();
         var changed = choices.Where(c => Keys.Contains(c.Key) && c.Key != "doctrine" && (c.Source == Source.Chosen || draft.TryGetValue(c.Key, out var d) && d is null && declared.ContainsKey(c.Key))).ToList();
-        if (read is not null && bad.Count == 0 && Written(read, changed, choices, before is null) is { } after)
+        if (read is not null && bad.Count == 0 && Written(original!, read, changed, choices, before is null) is { } after)
         {
             try { Declaration.Parse(after); files.Add(new(Declaration.File, before, after)); }   // what would be written must be read back
             catch (DeclarationRefused e) { stops.Add(Say(DeliveryWords.SetupUnparsed, ("why", e.Message))); }
@@ -165,13 +166,13 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             if (files.Count > 0) stops.AddRange(Blocks(git, main, Of("line"), files));   // a plan of casting rows alone changes no file of the repository
             var seated = casts.FirstOrDefault(c => c.Role == "reader") is { } planned ? planned.After is not null : (seats.Read() is var table && (table.Own("reader", place) ?? table.Wider("reader", place)) is not null);
             return new SetupPlan(Of("line"), Of("push") == "yes", Of("doctrine") == "yes", choices, files, casts, stops, head, place,
-                MessageOf(before is null, files.Any(f => f.After is null), changed)) { Author = git is null ? null : Daoris.Copies.CommitIdentity.Of(git, DateTimeOffset.Now).Name,
+                MessageOf(before is null, files.Any(f => f.After is null), changed, original is not null && !ReferenceEquals(original, read))) { Author = git is null ? null : Daoris.Copies.CommitIdentity.Of(git, DateTimeOffset.Now).Name,
                     Warns = Of("reader") == "yes" && !seated ? [Say(DeliveryWords.SetupWarnReader)] : [] };
         }
     }
 
     /// <summary>The commit's message: the first set-up's where the repository had no declaration, else what the plan changes, in the order of the choices.</summary>
-    static string MessageOf(bool fresh, bool adopts, IEnumerable<Choice> changed)
+    static string MessageOf(bool fresh, bool adopts, IEnumerable<Choice> changed, bool renamed)
     {
         var said = changed.Select(c => (c.Key, c.Value) switch
         {
@@ -185,6 +186,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
             ("generated", "") => "clear the generated paths",
             _ => "set the generated paths",
         }).OfType<string>().ToList();
+        if (renamed) said.Insert(0, "write the checks as one list");
         if (adopts) said.Add("adopt Daoris's doctrine");
         return fresh ? Message + (adopts ? ", and the doctrine its agents read" : "") : said.Count == 0 ? Message : "chore(daoris): " + string.Join("; ", said);
     }
@@ -400,7 +402,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
 
     /// <summary>The declaration with the chosen and cleared values (`changed`) written into it, every other key kept; null where it would hold the same. A
     /// repository with none (`fresh`) is given one whatever, naming at least the line its work lands on and whether it is pushed. Each value is well formed.</summary>
-    static string? Written(JsonObject read, List<Choice> changed, List<Choice> choices, bool fresh)
+    static string? Written(JsonObject original, JsonObject read, List<Choice> changed, List<Choice> choices, bool fresh)
     {
         var root = read.DeepClone().AsObject();
         JsonObject Delivery() => root["delivery"] as JsonObject ?? (JsonObject)(root["delivery"] = new JsonObject())!;
@@ -430,7 +432,7 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         if (fresh && Delivery()["line"] is null) Delivery()["line"] = choices.First(c => c.Key == "line").Value;
         if (fresh && Delivery()["push"] is null) Delivery()["push"] = choices.First(c => c.Key == "push").Value == "yes";
         if (root["delivery"] is JsonObject { Count: 0 }) root.Remove("delivery");
-        return !fresh && JsonNode.DeepEquals(read, root) ? null : root.ToJsonString(Indented) + "\n";
+        return !fresh && JsonNode.DeepEquals(original, root) ? null : root.ToJsonString(Indented) + "\n";
     }
 
     static void SetChecks(JsonObject root, IEnumerable<JsonNode> checks)
@@ -438,5 +440,34 @@ public sealed class Setup(IDoctrine doctrine, Func<RepoId, string, CancellationT
         var list = new JsonArray([.. checks]);
         if (list.Count == 0) root.Remove("checks");
         else root["checks"] = list;
+    }
+
+    /// <summary>A declaration in the old form as the new one: `gates` and `delivery.readers` become one `checks` list (the readers a check of the role `reader`, keeping its minutes), at the
+    /// place `gates` held; every other key stays. One that holds both forms is not read. Where nothing is old, the same object.</summary>
+    static JsonObject Renamed(JsonObject root)
+    {
+        var readers = (root["delivery"] as JsonObject)?["readers"] as JsonObject;
+        var asked = (root["delivery"] as JsonObject)?["readers"];
+        if (!root.ContainsKey("gates") && asked is null) return root;
+        if (root["gates"] is { } gl && gl is not JsonArray) throw new JsonException("gates is not a list: make it the list of checks, or remove it, by hand");
+        if (asked is not null and not JsonObject) throw new JsonException("delivery.readers is not an object: remove it by hand, and add a check { \"name\": \"reader\", \"role\": \"reader\" } if the changes are to be read");
+        if (root.ContainsKey("checks")) throw new JsonException("it holds both the old keys (gates, delivery.readers) and checks");
+        var next = root.DeepClone().AsObject();
+        var list = new JsonArray([.. (next["gates"] as JsonArray ?? []).Select(g => g?.DeepClone())]);
+        if (readers is not null)
+        {
+            var reading = new JsonObject { ["name"] = "reader", ["role"] = "reader" };
+            if (readers["minutes"] is { } minutes) reading["minutes"] = minutes.DeepClone();
+            list.Add(reading);
+        }
+        var at = next.IndexOf("gates");
+        next.Remove("gates");
+        if (next["delivery"] is JsonObject delivery)
+        {
+            delivery.Remove("readers");
+            if (delivery.Count == 0) next.Remove("delivery");
+        }
+        if (list.Count > 0) next.Insert(at < 0 ? next.Count : at, "checks", list);
+        return next;
     }
 }

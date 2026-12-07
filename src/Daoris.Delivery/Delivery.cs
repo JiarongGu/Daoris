@@ -307,10 +307,10 @@ public sealed partial class Delivery : IDelivery, IDisposable
         return landing.Candidate is null || options.Reviews.Resolver(new RepoId(landing.Land.Repo), landing.Land.Line, landing.Paths) is not { } role || declared.Any(n => n.Name == role) ? declared : [.. declared, new Need(role, Review: true)];   // a denial is a requirement nothing meets, so no look lands it
     }
 
-    /// <summary>Whether a rule denies landing this landing's paths, asked with the landing and its candidate as the subject: the check writes one fact for each subject and rule, wherever it is first acted on.</summary>
     /// <summary>Why a landing stops when a rule denies landing its paths.</summary>
     const string DeniedStop = "a rule denies landing these paths";
 
+    /// <summary>Whether a rule denies landing this landing's paths, asked with the landing and its candidate as the subject: the check writes one fact for each subject and rule, wherever it is first acted on.</summary>
     bool Denies(string id, LandingState landing) => options.Reviews.Resolver(new RepoId(landing.Land.Repo), landing.Land.Line, landing.Paths, once: $"{id}/{landing.Candidate!.Commit}") == IReviews.Denied;
 
     /// <summary>The agent of a reading, for the rows: its ender's, else (still open) the one now seated for its role.</summary>

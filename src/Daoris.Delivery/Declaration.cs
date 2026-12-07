@@ -33,7 +33,7 @@ public sealed record Declaration(string Line, bool Push, IReadOnlyList<Check> Ch
         var root = string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<Root>(json, Options);
         var delivery = root?.Delivery;
         if (root?.Gates is not null || delivery?.Readers is not null)
-            throw new DeclarationRefused("daoris.json is in the old form (gates, delivery.readers): run `daoris apply` to rewrite it as one `checks` list.");
+            throw new DeclarationRefused("daoris.json is in the old form (gates, delivery.readers): run `daoris apply`, or apply the repository's set-up, to rewrite it as one `checks` list.");
         if (root?.Checks?.Any(c => c is null) == true) throw new DeclarationRefused("daoris.json: a check is empty (null); give it a name and one of run and role, or remove it.");
         if (root?.Checks?.GroupBy(c => c.Name).FirstOrDefault(g => g.Count() > 1) is { } twice)
             throw new DeclarationRefused($"daoris.json: the check \"{twice.Key}\" is declared twice; one check has one name.");

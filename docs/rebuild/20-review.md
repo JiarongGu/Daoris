@@ -35,7 +35,7 @@ Delivery's readings follow the seat of the role the repository's declared `role`
 
 1. A check is never answered from a session that made the work; a hand-over part and a helper keep the session, a fresh session of the same model answers.
 2. A check of a run is asked in the run's session, wired as production wires it (a Host test), and a hand-over keeps the session (a Lines test).
-3. A check is never answered from the worker's session, a hand-over and a helper included (a Work test); a reader is minted as a session of its own (Delivery's mint, no guard after it).
+3. A check is never answered from the worker's session, a hand-over and a helper included (a Work test); a reader is a session of its own (a Delivery test: the reader's session is not the maker's).
 4. An ask of a resolver on `land` (D396) adds its role as a requirement, folded when a declared one has its name.
 
 ## Rejected

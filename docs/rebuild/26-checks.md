@@ -117,9 +117,8 @@ A repository with a declaration and no doctrine is rewritten by the set-up: its 
   an orphan, and a reply by the bus counts as `Broken`. The start's look ends, as `Broken`, each open check this process
   is not serving (replacing `DeliveryProve.cs:57-61`), and it is asked again. A reply written before the kill is read
   with nothing more written.
-- **Separation, in one place.** Delivery's one function that ends a check request refuses an answerer whose session is a
-  the run's own (`Separation.Allows`, `Kernel/Actors.cs`): a run, a line and a session have one id. A declared check is answered by Delivery's job actor. A
-  reader is minted as its own session, as a holder is (`Work/HolderRunner.cs:87`). No list of makers is kept (D399 made the run's id the session's). Root's answer and a role's review keep Work's check at
+- **Separation, in one place.** Delivery's one function that ends a check request ends it as given: a declared check is answered by Delivery's job actor, and a
+  reader is minted as its own session, as a holder is (`Work/HolderRunner.cs:87`), so it is never the run's own (a run, a line and a session have one id; a Delivery test holds it), and no guard stands after the mint. No list of makers is kept (D399 made the run's id the session's). Root's answer and a role's review keep Work's check at
   `Questions.AnswerAsync`.
 
 ## Size (a signal, not a gate)

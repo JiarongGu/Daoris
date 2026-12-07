@@ -52,8 +52,8 @@
         "src/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 1955,
-        "tests": 2428,
+        "production": 1986,
+        "tests": 2450,
         "ratio": 1.25
       }
     },
