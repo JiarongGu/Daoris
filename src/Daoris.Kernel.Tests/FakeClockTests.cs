@@ -15,9 +15,10 @@ public class FakeClockTests
         var seen = new List<(string, DateTimeOffset)>();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10), clock);   // the deadline is set before the work it bounds
         deadline.Token.Register(() => seen.Add(("deadline", clock.Now)));
-        var work = Task.Delay(TimeSpan.FromSeconds(5), clock);
-        _ = work.ContinueWith(_ => seen.Add(("work", clock.Now)), TaskContinuationOptions.ExecuteSynchronously);
-        var bounded = work.WaitAsync(deadline.Token);
+        var work = new TaskCompletionSource();
+        using var working = clock.CreateTimer(_ => work.SetResult(), null, TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);   // the work ends five seconds on
+        _ = work.Task.ContinueWith(_ => seen.Add(("work", clock.Now)), TaskContinuationOptions.ExecuteSynchronously);
+        var bounded = work.Task.WaitAsync(deadline.Token);
 
         clock.Now += TimeSpan.FromSeconds(10);
 
