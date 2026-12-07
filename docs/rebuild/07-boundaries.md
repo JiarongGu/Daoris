@@ -14,7 +14,9 @@ authorises.
 - Copies, Delivery, Lines and Work use the kernel's types; Work's project references only the kernel; the composition
   (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Lines.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
-  on any not in this table: Kernel → nothing; Agents → Kernel; Copies → Kernel; Work → Kernel; Delivery → Kernel, Agents,
+  on any not in this table (the table lives in `tools/units.json`: each judged unit's `references`, and the top-level
+  `testStub` naming the stub agent; a unit without `references` is not judged, so a rename carries its own table):
+  Kernel → nothing; Agents → Kernel; Copies → Kernel; Work → Kernel; Delivery → Kernel, Agents,
   Copies; Lines → Kernel, Agents, Copies, Delivery, Work; Plugins → Kernel; Host → any unit. A test project may also reference what its
   unit references and the stub agent. The same census holds one feed: a line of the units' production code that channels or makes a
   row change (`Channel<RowChange>`, `new Upserted(`, `new Removed(`) anywhere but the kernel's `RowFeed` fails, naming its file and line
