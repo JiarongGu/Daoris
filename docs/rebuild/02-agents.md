@@ -222,8 +222,9 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 - **Resume.** The fleet keeps which account each conversation was started under (a `conversations` file beside the
   accounts) and refuses a resume under another account; a resume with no account goes to the conversation's own.
   Carrying a conversation across accounts is unit 5's, added later as a new member.
-- **Launch environment**, in order: inherited variables cleared; every other agent's credential and home dropped; API
-  key variables dropped by name (a session never bills pay-per-use), every `DAORIS_` variable stripped; the account's home
+- **Launch environment**, in order: inherited variables cleared; every other agent's credential and home dropped; every
+  variable named for an agent or its maker dropped by its prefix (`CLAUDE`, `ANTHROPIC`, `CODEX`, `OPENAI`, `DEEPSEEK`,
+  `GEMINI`, `GOOGLE`: so an owner's own Gemini key reaches no agent's shell, and a session never bills pay-per-use), every `DAORIS_` variable stripped; the account's home
   variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the agent's own program from its install
   (Claude: `CLAUDE_CODE_EXECUTABLE` and the program of its usage command; Codex: the program of its usage command); for the third kind its endpoint variables; and for a run given who commits (`StartRequest.CommitAs`, a builder's: Copies' `CommitIdentity` of its copy) `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, so a commit in the agent's own shell is by the repository, never the machine's global identity (it limits nothing). Homes are created before the start.
 - **Accounts** keep the latest facts in `agents/accounts/accounts.json` through `FileStore`.

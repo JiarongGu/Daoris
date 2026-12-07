@@ -13,7 +13,8 @@ internal static class LaunchEnvironment
     public const string HostTokenPrefix = "DAORIS_";
 
     // Whatever a session of these agents or their makers sets for its children (its flag, entry point, port, thread, a proxy it was pointed at) is no list's to name: the prefix is left behind, and the adapter sets its own below.
-    static readonly string[] MakersPrefixes = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK"];
+    // GEMINI and GOOGLE: an owner's own Gemini key would otherwise reach every agent's shell, and `GEMINI_SYSTEM_MD` would load a repository's own prompt into Gemini.
+    static readonly string[] MakersPrefixes = ["CLAUDE", "ANTHROPIC", "CODEX", "OPENAI", "DEEPSEEK", "GEMINI", "GOOGLE"];
 
     static readonly string[] Dropped =
     [
