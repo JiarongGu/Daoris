@@ -247,7 +247,7 @@ public partial class ViewsTests
     }
 
     [Fact]
-    public async Task The_provider_list_adds_an_account_in_a_home_of_Daoris_s_own_or_in_the_machine_s_and_lists_no_agent_signed_in_by_a_key()
+    public async Task The_provider_list_adds_an_account_in_a_home_of_Daoris_s_own_or_in_the_machine_s_and_lists_no_agent_held_by_a_key_configured_elsewhere()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -255,7 +255,7 @@ public partial class ViewsTests
         var studio = await page.OpenShowingAsync("settings/accounts", "provider/claude-code");
         var list = Row(studio, "composer/account")!;
         Assert.Equal("Providers", (string?)list["shape"]);
-        Assert.Equal(["provider/claude-code", "provider/codex-acp"], list["children"]!.AsArray().Select(c => (string?)c).Order());   // its key is not something the window takes
+        Assert.Equal(["provider/claude-code", "provider/codex-acp", "provider/gemini-cli"], list["children"]!.AsArray().Select(c => (string?)c).Order());   // the OpenAI-compatible kind's key is not something the window takes; Gemini's is pasted on its row
         Assert.Equal(["sign-in", "use-machine", "update"], Row(studio, "provider/claude-code")!["acts"]!.AsArray().Select(a => (string?)a!["verb"]));
         Assert.Null(Row(studio, "provider/openai-compatible"));
 
