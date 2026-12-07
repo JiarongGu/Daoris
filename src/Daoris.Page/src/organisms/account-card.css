@@ -17,3 +17,6 @@
 .account-next { flex: none; font-size: var(--text-caption); }
 .account-card .entry-standing { flex-direction: row; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .account-card .entry-standing > *, .account-card .entry-standing .meta-line > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The key again, for an account signed in by one: the masked box and its one Sign in on a line. */
+.account-key { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; }
+.account-key .field { flex: 1; min-width: 0; }

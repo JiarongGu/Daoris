@@ -28,7 +28,8 @@ internal static class LaunchEnvironment
         "DISABLE_UPDATES", "DISABLE_AUTOUPDATER", "ENABLE_TOOL_SEARCH",
     ];
 
-    /// <summary>Creates the account's home (and writes nothing in it), then returns the spec to start. The environment is complete (ClearInherited), so what the
+    /// <summary>Creates the account's home (what is written in it is the adapter's own, in its <see cref="AgentAdapter.Needs"/>: Gemini's takeover writes its settings there),
+    /// then returns the spec to start. The environment is complete (ClearInherited), so what the
     /// host inherited reaches the agent only where this function lets it.</summary>
     public static ProcessSpec Prepare(AgentAdapter adapter, LaunchInput input)
     {
@@ -38,7 +39,8 @@ internal static class LaunchEnvironment
         foreach (var (name, value) in input.Inherited)
         {
             if (name.StartsWith(HostTokenPrefix, StringComparison.OrdinalIgnoreCase) || MakersPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))
-                || Dropped.Contains(name, StringComparer.OrdinalIgnoreCase) || MakersNames.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+                || Dropped.Contains(name, StringComparer.OrdinalIgnoreCase) || MakersNames.Contains(name, StringComparer.OrdinalIgnoreCase)
+                || adapter.AuthVariables.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
             environment[name] = value;
         }
         if (adapter.HomeVariable is { } home) environment[home] = input.Home;

@@ -45,7 +45,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
     readonly Dictionary<string, DateTimeOffset> afterTurn = [];
     readonly HashSet<string> signingIn = [];   // under `gate`: the kinds signing in one at a time whose sign-in runs now
 
-    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.Package, a.MachineHome is not null, a.ApiBase is not null))];
+    public IReadOnlyList<AgentInfo> Known => [.. accounts.Adapters.Select(a => new AgentInfo(a.Id, a.Models, a.Package, a.MachineHome is not null, a.TakesKey))];
 
     /// <summary>Whether the agent's program is here: a kind that ships as a package has its install in the toolchain, any other has nothing to install. A sign-in does not install a missing one: the provider list does.</summary>
     public bool Installed(AgentId id) => accounts.Adapters.FirstOrDefault(a => a.Id == id) is not { Package: not null } || o.Toolchain?.Program(id) is not null;
@@ -228,18 +228,20 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
     async Task<bool?> SignInOnceAsync(AccountId account, AccountFact fact, AgentAdapter adapter, Action<SignInPhase>? phase, Action<SignInAsk>? asked, CancellationToken ct)
     {
         if (adapter.MachineRefusal() is { } walled) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotStarted, walled);
-        if (adapter.ApiBase is not null)
+        if (adapter.TakesKey)
         {
             // A kind signed in by a key has no other sign-in: with none pasted it says so, and no agent starts (Gemini's would offer Google's own login).
             if (accounts.Key(account) is not { } key) throw new SignInStopped(adapter.Id, SignInWhy.NoKey);
             phase?.Invoke(SignInPhase.Starting);   // the key is checked before any agent starts, so the check is reported as the step this kind has
             phase?.Invoke(SignInPhase.Checking);
             var model = accounts.CheckedModel(account) ?? adapter.Models.FirstOrDefault() ?? "";
-            if (await adapter.CheckKeyAsync(model, key, ct) is { } refused)   // said plainly on the card: the key, the key's tier for the model, its rate limit, the model or the region
+            var (read, why) = await adapter.CheckKeyAsync(model, key, ct);
+            if (read == KeyRead.Unread) return null;   // nobody could say: no agent is started on a key nothing checked (Gemini's `authenticate` takes any key unasked)
+            if (read == KeyRead.Refused)   // said plainly on the card: the key, the key's tier for the model, its rate limit, the model or the region
             {
                 // Only a refused key signs the account out: a rate limit now, a model past the key's tier, unknown or not served there leaves a working key as it was.
-                if (refused == SignInWhy.KeyRefused) accounts.Record(account, new SignedOut(clock.GetUtcNow(), "the API refused the key"));
-                throw new SignInStopped(adapter.Id, refused, model: model);
+                if (why == SignInWhy.KeyRefused) accounts.Record(account, new SignedOut(clock.GetUtcNow(), "the API refused the key"));
+                throw new SignInStopped(adapter.Id, why ?? SignInWhy.KeyRefused, model: model);
             }
         }
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in

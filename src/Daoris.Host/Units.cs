@@ -64,7 +64,7 @@ sealed class Units : IDisposable
         var tools = new HeldProcesses(home.Sub("agents/held"), log);   // the agents' own records: an update keeps the version a running agent uses
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Jobs = new AdapterJobs(Updater, toolchain, clock, log);
-        Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile);
+        Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile, OperatingSystem.IsWindows() ? new Dpapi() : null);   // a key the owner pastes is sealed by the system's protection
         // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door.
         machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")));
         // A sign-in never installs: the adapter is installed first, from the provider list (the toolchain's own update).

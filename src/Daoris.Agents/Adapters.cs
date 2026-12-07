@@ -62,16 +62,19 @@ internal abstract class AgentAdapter
     public virtual string? CredentialFile => null;
     /// <summary>True for a kind whose sign-ins run one at a time on the machine (Codex's browser login takes one localhost port, and a second login cancels the first).</summary>
     public virtual bool OneSignInAtATime => false;
-    /// <summary>The address of the API a kind signed in by a key the owner pastes is held by (<see cref="Accounts.GiveKey"/>); null for a kind that signs in on its own.</summary>
-    public virtual string? ApiBase => null;
-    /// <summary>Why the API refuses the key for the model, by a check of Daoris's own before any agent starts; null where it accepts or gave no reading. A kind with no
-    /// <see cref="ApiBase"/> is never asked.</summary>
-    internal virtual Task<SignInWhy?> CheckKeyAsync(string model, string key, CancellationToken ct) => Task.FromResult<SignInWhy?>(null);
+    /// <summary>True for a kind signed in by a key the owner pastes (<see cref="Accounts.GiveKey"/>), which no sign-in of the agent's own completes.</summary>
+    public virtual bool TakesKey => false;
+    /// <summary>What the API says of the key for the model, by a check of Daoris's own before any agent starts: taken, refused (and what refused it), or no reading. A kind
+    /// that takes no key is never asked.</summary>
+    internal virtual Task<(KeyRead Read, SignInWhy? Why)> CheckKeyAsync(string model, string key, CancellationToken ct) => Task.FromResult<(KeyRead, SignInWhy?)>((KeyRead.Unread, null));
     /// <summary>Why this machine's own settings refuse a start Daoris takes over (they would undo what the launch states), in words that say where; null where none does.</summary>
     public virtual string? MachineRefusal() => null;
     /// <summary>The variables of this agent's maker that a launch of any agent leaves behind: every name under a prefix (what a session of the maker's sets for its children,
     /// a key included), and single names of a maker whose plain settings share a prefix with its secrets.</summary>
     public virtual (IReadOnlyList<string> Prefixes, IReadOnlyList<string> Names) MakersVariables => ([], []);
+    /// <summary>Variables that change where this agent sends its credential or how it signs in (a base URL its key would go to, a switch to another sign-in, the region or
+    /// project another sign-in reads), which its own launch never inherits, though another agent's may.</summary>
+    public virtual IReadOnlyList<string> AuthVariables => [];
     /// <summary>How the agent's ACP answers and asks differ from the shape Claude's and Codex's adapters share.</summary>
     internal virtual AcpDialect Dialect => AcpDialect.Standard;
     /// <summary>Who the agent's own sign-in says the account in `home` is signed in as, from the profile it keeps there beside its credential (never the credential

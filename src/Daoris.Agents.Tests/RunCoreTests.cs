@@ -70,4 +70,66 @@ public class RunCoreTests : IDisposable
         hold.Dispose();
         await core.Drained(Harness.Guard);   // free: the queue empties and it returns
     }
+
+    // Gemini keys given to accounts, so the seal holds them.
+    List<AccountId> Keyed(params string[] keys) =>
+        [.. keys.Select((key, i) => { var id = h.Accounts.Add(new AgentId("gemini-cli"), h.Home($"keyed-{i}")); h.Accounts.GiveKey(id, key, "gemini-4-neon"); return id; })];
+
+    static async Task<string> SaidThroughEnd(RunCore core)
+    {
+        var said = new System.Text.StringBuilder();
+        while (await core.Reader.WaitToReadAsync().AsTask().WaitAsync(Harness.Guard))
+            while (core.Reader.TryRead(out var fact))
+            {
+                if (fact is Said s) said.Append(s.Text);
+                if (fact is TurnEnded or Ended) return said.ToString();
+            }
+        return said.ToString();
+    }
+
+    // The seal (design 46): every value Daoris holds is masked in what an agent says before a fact holds it. `|` parts a chunk from the next and `¶` ends a message within
+    // the turn; two keys are held, the short one inside the long one.
+    [Theory]
+    [InlineData("key AIza-te¶st-key-1 ok", "key [sealed] ok")]   // found whole across a message's end
+    [InlineData("AIza-test-k|ey-1", "[sealed]")]   // the short value inside the long one unmasks none of it
+    [InlineData("ends AIza-tes", "ends [sealed]")]   // eight characters or more of a value, left at the turn's end
+    [InlineData("ends AIz", "ends AIz")]   // fewer are words
+    public async Task An_agent_s_words_reach_a_fact_with_every_held_value_masked(string chunks, string said)
+    {
+        Keyed("AIza-test", "AIza-test-key-1");
+        var core = Core();
+        core.BeginTurn();
+        var messages = chunks.Split('¶');
+        for (var i = 0; i < messages.Length; i++)
+        {
+            foreach (var chunk in messages[i].Split('|')) core.Said(chunk);
+            if (i < messages.Length - 1) core.MessageEnded();
+        }
+        core.TurnEnded();
+        Assert.Equal(said, await SaidThroughEnd(core));
+    }
+
+    [Fact]
+    public async Task A_run_masks_a_value_it_started_with_after_the_value_is_removed()
+    {
+        var keyed = Keyed("AIza-test-key-1").Single();
+        var core = Core();
+        h.Accounts.Remove(keyed);
+        core.BeginTurn();
+        core.Said("AIza-test-key-1 was it");
+        core.TurnEnded();
+        Assert.Equal("[sealed] was it", await SaidThroughEnd(core));
+    }
+
+    [Fact]
+    public async Task Words_the_seal_holds_back_when_a_run_is_cancelled_are_handed_on_before_it_ends()
+    {
+        Keyed("AIza-test-key-1");
+        var core = Core();
+        core.BeginTurn();
+        core.Said("the end AIza");
+        core.Close();
+        core.End(EndKind.Cancelled, null);
+        Assert.Equal("the end AIza", await SaidThroughEnd(core));
+    }
 }

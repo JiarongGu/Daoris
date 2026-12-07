@@ -34,7 +34,8 @@ internal static class AccountWords
     public const string StoppedNoMethod = "agents.account.stopped.no-method", StoppedDeviceOff = "agents.account.stopped.device-off", StoppedLogin = "agents.account.stopped.login",
         StoppedEnded = "agents.account.stopped.ended", StoppedTimeout = "agents.account.stopped.timeout", StoppedBusy = "agents.account.stopped.busy",
         StoppedKeyRefused = "agents.account.stopped.key-refused", StoppedModelOutOfTier = "agents.account.stopped.model-out-of-tier", StoppedKeyLimited = "agents.account.stopped.key-limited",
-        StoppedModelUnknown = "agents.account.stopped.model-unknown", StoppedNoKey = "agents.account.stopped.no-key", StoppedRegion = "agents.account.stopped.region";
+        StoppedModelUnknown = "agents.account.stopped.model-unknown", StoppedNoKey = "agents.account.stopped.no-key", StoppedRegion = "agents.account.stopped.region",
+        FormKey = "agents.account.form.key";
     public const string Title = "agents.account.title", NameRow = "agents.account.name", ActRename = "agents.account.act.rename",
         RefusedLabel = "agents.account.refused.label", RefusedLabelEmpty = "agents.account.refused.label-empty";
     public const string ProviderClaude = "agents.provider.claude-code", ProviderClaudeAbout = "agents.provider.claude-code.about", ProviderCodex = "agents.provider.codex-acp",
@@ -266,6 +267,10 @@ public sealed class AccountRows : IRowSource
             {
                 // The agent's own authentication, the one the host's `account sign-in` runs; where it needs root it opens a browser.
                 if (Check(press) is { } no) return no;
+                // A card that takes a key (its form's send): a key given replaces the account's, kept as any key is and never on a row; none checks the one it has again.
+                if (press.Payload is { ValueKind: System.Text.Json.JsonValueKind.Object } given && given.TryGetProperty("key", out var key) && key.ValueKind == System.Text.Json.JsonValueKind.String
+                    && key.GetString() is { } pasted && pasted.Trim().Length > 0 && feed.Find(press.RowId)?.Form is not null)
+                    accounts.GiveKey(id, pasted);
                 // A sign-in that did not come to pass says its sentence once, in the step it stopped at; only a refusal before any step is the press's.
                 if (await StartSignInAsync(id) is { } busy) return new Answer(null, busy);
             }
@@ -285,9 +290,9 @@ public sealed class AccountRows : IRowSource
         return feed.Find(press.RowId) is { } now ? new Answer(now, null) { Made = press.Verb == "sign-in" ? press.RowId : null } : Gone(press);   // a sign-in changes the account: the window shows it
     }
 
-    // A refusal when the row is not shown now or does not offer the verb now; null when it does.
+    // A refusal when the row is not shown now or does not offer the verb now (among its acts or as its form's send); null when it does.
     Answer? Check(Press press) => feed.Find(press.RowId) is not { } row ? Gone(press)
-        : row.Acts.Any(a => a.Verb == press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
+        : row.Offers(press.Verb) ? null : Refuse(AccountWords.RefusedVerb, ("verb", press.Verb));
 
     /// <summary>The sign-in the press and the Daoris assistant's yes start, answered at once: an adapter's install and each step after it are the card's phases, and it
     /// runs on, bounded by the fleet's own timeouts (a fault leaves its step failed on the card). What refuses it before any step (one in flight) is returned;
@@ -434,7 +439,15 @@ public sealed class AccountRows : IRowSource
         acts.Add(a.AllowExtra ? new("forbid-extra", Say(AccountWords.ActForbidExtra), true) : new("allow-extra", Say(AccountWords.ActAllowExtra), true));
         if (!a.On) acts.RemoveAll(x => x.Verb is "allow-extra" or "forbid-extra" or "read-usage" or "read-all");
         // A card whose sign-in never came to pass (switched off, stopped midway, abandoned) always offers a way on: sign in again, or remove. A sign-in only signs in: the adapter is installed from the provider list.
-        if (!a.SignedIn && standing != Standing.InFlight && installed) acts.Insert(0, new("sign-in", Say(a.On && standing != Standing.Failed ? AccountWords.ActSignIn : AccountWords.ActSignInAgain), false));
+        // An account signed in by a key signs in through a form on its card: the key again, confidential (masked, never shown back, emptied however the send ends), whose
+        // send is its one Sign in; left empty, the key it has is checked again.
+        FormSpec? keyForm = null;
+        if (!a.SignedIn && standing != Standing.InFlight && installed)
+        {
+            var signIn = new Act("sign-in", Say(a.On && standing != Standing.Failed ? AccountWords.ActSignIn : AccountWords.ActSignInAgain), false);
+            if (accounts.Adapters.FirstOrDefault(x => x.AccountKey == a.Agent.Value)?.TakesKey == true) keyForm = new FormSpec(signIn, "key", Say(AccountWords.FormKey), 1, Confidential: true);
+            else acts.Insert(0, signIn);
+        }
         acts.Add(new("remove", Say(AccountWords.ActRemove), true, Tip: Say(a.Machine ? AccountWords.AskRemoveMachine : AccountWords.AskRemove)));
         if (linked && a.On && standing == Standing.InFlight) acts.Insert(0, new("open-link", Say(AccountWords.ActOpenLink), false));   // the address the agent gave root to open
         // A sign-in in flight reads as work, not as a wait on root (its browser step is the phase's own), whoever looks.
@@ -448,7 +461,7 @@ public sealed class AccountRows : IRowSource
         if (a.SignedInAt is { } signed && signed > evidence.AsOf) evidence = new Evidence("read", signed, null);   // the agent said it is signed in, then
         return new Row(a.Id.Value, RowKind, 0, Text.Of(AccountWords.Title, new Dictionary<string, string> { ["tag"] = a.Tag }), new Text(detail, null), state,
             waits is null ? null : new Text(a.State == AccountState.Limited && a.LimitedUntil > now ? Until(a.LimitedUntil, now) : new Words(waits), null), waiting ? newest?.ObservedAt : null,
-            a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account,
+            a.State == AccountState.Limited ? a.LimitedUntil : null, acts, evidence, [], Shape.Account, Form: keyForm,
             Class: state is RowState.NeedsYou or RowState.Working || standing == Standing.Failed ? "fold-open" : "fold",   // what needs the owner, signs in or failed arrives open; the owner's own press on a line stands until the class changes
             Figures: new Dictionary<string, long> { ["rank"] = !a.On ? 2 : a.SignedIn ? 0 : 1, ["used"] = (long)Math.Round(a.Used * 100), ["at"] = (a.SignedInAt ?? a.Added).ToUnixTimeMilliseconds() }
                 .Concat(next ? [KeyValuePair.Create("next", 1L)] : []).ToDictionary());   // where the window stands the card: signed in, then not, then off; within a rank the least used first (a window past its reset counts as free), then newest first

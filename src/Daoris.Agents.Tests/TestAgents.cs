@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Daoris.Kernel;
 
 namespace Daoris.Agents.Tests;
 
@@ -17,6 +18,15 @@ static class TestAgents
     public static readonly AgentId StubNoModes = new("stub-no-modes");
 
     public static IReadOnlyList<AgentAdapter> All { get; } = [.. AgentAdapter.Shipped, new StubAdapter(Stub), new StubAdapter(StubSecond), new StubAdapter(StubReplay, models: false), new StubAdapter(StubCodex, codexRead: true), new StubAdapter(StubNoModes, bare: true)];
+
+    /// <summary>The tests' protection of a key, wired where the Host wires the system's: its bytes turned, so no file holds it in clear and no test needs Windows.</summary>
+    public static readonly IProtection Protection = new TurnedBytes();
+
+    sealed class TurnedBytes : IProtection
+    {
+        public byte[] Protect(byte[] data) => [.. data.Select(b => (byte)(b ^ 0x5A))];
+        public byte[] Unprotect(byte[] data) => Protect(data);
+    }
 
     /// <summary>A toolchain whose record names the program as each of the kinds: how the tests point a kind at a program.</summary>
     public static Toolchain Pointing(string home, string program, params string[] kinds)

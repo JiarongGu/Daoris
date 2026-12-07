@@ -17,7 +17,8 @@ public sealed class PeerError(string words, bool fromExit = false, long? code = 
 /// their replies by id; a message the other side sends with a method (a request or a notification) is told to <c>incoming</c> in the order read, on
 /// the reading loop, so a handler that takes time runs its work on its own. A message that cannot be acted on (a handler that throws among them) is
 /// logged and passed over, and the loop reads on. Every reply still owed when the loop ends (the process's exit, or output it could not read) fails.
-/// The ACP door speaks it to an agent, and the plugins unit to a plugin (`deliver` to it, `answer` and `emit` from it).</summary>
+/// The ACP door speaks it to an agent, and the plugins unit to a plugin (`deliver` to it, `answer` and `emit` from it). `read` sees each message first, as it is
+/// read and before a reply or <c>incoming</c> is given it (the agents' doors seal it there).</summary>
 public sealed class LinePeer
 {
     readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> pending = new();
@@ -25,7 +26,7 @@ public sealed class LinePeer
     readonly HeldProcess process;
     long next;
 
-    public LinePeer(HeldProcess process, Action<string, JsonObject> incoming, Action<string>? log = null)
+    public LinePeer(HeldProcess process, Action<string, JsonObject> incoming, Action<string>? log = null, Action<JsonObject>? read = null)
     {
         this.process = process;
         log ??= words => Trace.TraceError(words);
@@ -36,7 +37,7 @@ public sealed class LinePeer
             {
                 await foreach (var line in process.Lines)
                 {
-                    try { Take(line, incoming); }
+                    try { Take(line, incoming, read); }
                     catch (Exception e) { log($"line peer: a message it could not act on was passed over ({e.GetType().Name}: {e.Message})"); }
                 }
                 var code = await process.Exited;
@@ -50,9 +51,10 @@ public sealed class LinePeer
         });
     }
 
-    void Take(string line, Action<string, JsonObject> incoming)
+    void Take(string line, Action<string, JsonObject> incoming, Action<JsonObject>? read)
     {
         if (Parse(line) is not { } message) return;
+        read?.Invoke(message);
         if (Text(message["method"]) is { } method) incoming(method, message);
         else if (message["id"] is JsonValue id && id.TryGetValue<long>(out var key) && pending.TryRemove(key, out var reply))
         {

@@ -74,12 +74,13 @@ sealed class GeminiDialect : AcpDialect
 /// <summary>Whether Google takes a key for a model, by one request of Daoris's own before any agent starts: `generateContent` of one output token, the key in `x-goog-api-key`
 /// (never in the address, and a redirect is never followed). A free key's refusal of a model past its tier arrives as a 429 like any rate limit, so the body says which: `limit: 0` is
 /// the tier; another 429 a rate limit now; 401 and 403 the key; 404 the model. A 400 is read by its body: the key (`API_KEY_INVALID`, "API key not valid"), a region Google does not
-/// serve ("location is not supported"), else a bad request, which says nothing of the key. An accepted check spends that one token; anything else, or no answer in time, is no reading.</summary>
+/// serve ("location is not supported"), else a bad request, which says nothing of the key. An accepted check spends that one token and the key is taken; anything else, or no answer in
+/// time, is no reading.</summary>
 static class GeminiKeyCheck
 {
     static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
 
-    public static async Task<SignInWhy?> RefusalAsync(string api, string model, string key, CancellationToken ct)
+    public static async Task<(KeyRead Read, SignInWhy? Why)> ReadAsync(string api, string model, string key, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{api.TrimEnd('/')}/v1beta/models/{Uri.EscapeDataString(model)}:generateContent")
         {
@@ -91,7 +92,8 @@ static class GeminiKeyCheck
             using var response = await Client.SendAsync(request, ct);
             var body = await response.Content.ReadAsStringAsync(ct);
             bool Says(string words) => body.Contains(words, StringComparison.OrdinalIgnoreCase);
-            return response.StatusCode switch
+            if (response.IsSuccessStatusCode) return (KeyRead.Taken, null);
+            SignInWhy? why = response.StatusCode switch
             {
                 HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => SignInWhy.KeyRefused,
                 HttpStatusCode.BadRequest => Says("API_KEY_INVALID") || Says("API key not valid") ? SignInWhy.KeyRefused : Says("location is not supported") ? SignInWhy.RegionRefused : null,
@@ -99,7 +101,8 @@ static class GeminiKeyCheck
                 HttpStatusCode.TooManyRequests => Says("limit: 0") ? SignInWhy.ModelOutOfTier : SignInWhy.KeyLimited,
                 _ => null,
             };
+            return (why is null ? KeyRead.Unread : KeyRead.Refused, why);
         }
-        catch (Exception e) when ((e is HttpRequestException or TaskCanceledException or InvalidOperationException) && !ct.IsCancellationRequested) { return null; }
+        catch (Exception e) when ((e is HttpRequestException or TaskCanceledException or InvalidOperationException) && !ct.IsCancellationRequested) { return (KeyRead.Unread, null); }
     }
 }

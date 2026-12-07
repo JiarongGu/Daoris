@@ -61,8 +61,15 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             if (Launch(Incoming) is { } unstarted) throw new AgentUnstarted(s.Adapter.Id, UnstartedKind.NotStarted, s.Clean(unstarted.Message));
             phase?.Invoke(SignInPhase.Starting);   // inside the guard: whatever the step's listener does, the agent started is ended
             var init = await Request("initialize", SignInHello(), ct);
-            await Authenticate(ct);
+            bool keyed;
+            try { keyed = await Authenticate(ct); }
+            catch (PeerError e) when (!e.FromExit)
+            {
+                if (e.Code == AuthRequired) return false;   // the key refused
+                throw new SignInStopped(s.Adapter.Id, SignInWhy.LoginFailed, s.Clean(e.Message));   // anything else failed, said in its words
+            }
             if (await SignedIn(init, ct)) return true;
+            if (keyed) return false;   // a key given and not taken: no other sign-in in its place (Gemini's would be Google's own login)
             if (AcpShapes.OwnerMethod(init) is not { } method) throw new SignInStopped(s.Adapter.Id, SignInWhy.NoMethod);
             authenticating = true;
             phase?.Invoke(SignInPhase.Browser);
@@ -162,10 +169,21 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
 
     AcpDialect Dialect => s.Adapter.Dialect;
 
-    // A kind handed its key over the protocol gets it here, in `authenticate` alone, before any session: never in its environment, a file or an argument.
-    async Task Authenticate(CancellationToken ct)
+    // A kind handed its key over the protocol gets it here, in `authenticate` alone, before any session: never in its environment, a file or an argument. True where one was
+    // handed. Such a kind never opens without it: Gemini would take a key its own sign-in saved on the machine instead (0.72.1 `contentGenerator.ts` createContentGeneratorConfig,
+    // `apiKey || GEMINI_API_KEY || loadApiKey()`, the system keychain). Its `authenticate` answers -32000 for whatever refreshing its auth threw (`acpRpcDispatcher.ts`), so the
+    // code says a sign-out only where the words refuse the key; any other is a failure in its words.
+    async Task<bool> Authenticate(CancellationToken ct)
     {
-        if (s.Key?.Invoke() is { } key && Dialect.Authenticate(key) is { } given) await Request("authenticate", given, ct);
+        if (!s.Adapter.TakesKey) return false;
+        if (s.Key?.Invoke() is not { } key || Dialect.Authenticate(key) is not { } given) throw new PeerError("no key is held for this account", code: AuthRequired);
+        try { await Request("authenticate", given, ct); }
+        catch (PeerError e) when (e.Code == AuthRequired && s.Read(e.Message).Kind != EndKind.Access)
+        {
+            e.Code = null;
+            throw;
+        }
+        return true;
     }
 
     async Task Open(CancellationToken ct)

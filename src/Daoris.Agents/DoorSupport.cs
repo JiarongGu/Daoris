@@ -30,8 +30,9 @@ internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter 
 {
     // Key: the key the owner gave the account, read only where the door authenticates (a kind handed its key over the protocol); never carried in a field, the spec or a fact.
     // MachineSignIn: the account uses the agent's own sign-in on this machine, which a sign-in reads first and logs in only where it is signed out.
-    /// <summary>Words an agent left, with a URL's userinfo cut, before they reach a fact or a row.</summary>
-    public string Clean(string words) => Redaction.Clean(words);
+    /// <summary>Words an agent left, or that the door put together of its messages, with a URL's userinfo cut and every value the seal holds masked, before they reach a fact,
+    /// a row or a log.</summary>
+    public string Clean(string words) => Core.Seal.Clean(Redaction.Clean(words));
     /// <summary>The words of an error reply or an exit.</summary>
     public Failure Read(string words) => Adapter.Read(Clean(words), Core.Now, Zone);
     /// <summary>The last message of a turn that ended normally.</summary>

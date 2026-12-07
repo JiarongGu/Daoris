@@ -40,14 +40,17 @@ public sealed class Accounts
     readonly FileStore store;
     readonly TimeProvider clock;
 
-    /// <summary>`profile` is where the machine's own sign-ins are kept (the user's profile folder when none is given).</summary>
-    public Accounts(FileStore store, TimeProvider clock, string? profile = null) : this(store, clock, profile is null ? AgentAdapter.Shipped : AgentAdapter.ShippedIn(profile)) { }
+    /// <summary>`profile` is where the machine's own sign-ins are kept (the user's profile folder when none is given); `protection` seals the keys accounts are given
+    /// (<see cref="Secrets"/>), and with none no key is kept.</summary>
+    public Accounts(FileStore store, TimeProvider clock, string? profile = null, IProtection? protection = null)
+        : this(store, clock, profile is null ? AgentAdapter.Shipped : AgentAdapter.ShippedIn(profile), protection) { }
 
-    internal Accounts(FileStore store, TimeProvider clock, IReadOnlyList<AgentAdapter> adapters)
+    internal Accounts(FileStore store, TimeProvider clock, IReadOnlyList<AgentAdapter> adapters, IProtection? protection = null)
     {
         this.store = store;
         this.clock = clock;
         Adapters = adapters;
+        Secrets = new SecretStore(new FileStore(Path.Combine(store.Folder, "sealed")), protection);
     }
 
     /// <summary>The agents these accounts serve: the shipped ones, and any a test registers.</summary>
@@ -96,18 +99,17 @@ public sealed class Accounts
     const string CheckedFileName = "checked-models";
 
     /// <summary>Daoris's own store of the keys accounts were given, beside the accounts' records and under no account's home: no folder an agent is handed holds a key.</summary>
-    internal SecretStore Secrets => secrets ??= new SecretStore(Path.Combine(store.Folder, "sealed"));
-    SecretStore? secrets;
+    internal SecretStore Secrets { get; }
 
     /// <summary>Keeps the key the owner gave an account of a kind signed in by a key (a second gift replaces the first), sealed in <see cref="Secrets"/>, and the model it is
-    /// checked against among the accounts' records. No home, record, row, log or fact holds the key; it reaches the agent only as the kind's driver hands it (Gemini's: in
+    /// checked against among the accounts' records (none named keeps the one it was checked against). No home, record, row, log or fact holds the key; it reaches the agent only as the kind's driver hands it (Gemini's: in
     /// ACP `authenticate`), and <see cref="Remove"/> deletes it.</summary>
-    public void GiveKey(AccountId account, string key, string model)
+    public void GiveKey(AccountId account, string key, string? model = null)
     {
         var fact = Fact(account);
-        if (AdapterOf(fact).ApiBase is null) throw new ArgumentException($"{AdapterOf(fact).Id.Value} is not signed in by a key it holds itself");
+        if (!AdapterOf(fact).TakesKey) throw new ArgumentException($"{AdapterOf(fact).Id.Value} is not signed in by a key it holds itself");
         Secrets.Put(account.Value, key.Trim());
-        Checked(models => models[account.Value] = model);
+        if (model is not null) Checked(models => models[account.Value] = model);
     }
 
     /// <summary>The key the owner gave an account of a kind signed in by a key; null where none was given.</summary>

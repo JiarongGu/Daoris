@@ -80,7 +80,7 @@ sealed class RootRows : IRowSource
             {
                 var added = new AccountId(verbs.AddAccount(kind, press.Verb == "use-machine"));
                 made = added.Value;
-                if (row.Form is not null) units.Accounts.GiveKey(added, Field("key")!, Picked("model", $"{row.Id}/model/")!);   // the key goes to the account's own folder alone, never a log or a row
+                if (row.Form is not null) units.Accounts.GiveKey(added, Field("key")!, Picked("model", $"{row.Id}/model/")!);   // the key is sealed in Daoris's own store, never a home, a log or a row
                 verbs.Pressed();
                 if (units.Fleet.Installed(new AgentId(kind))) await units.AccountRows.StartSignInAsync(added);   // the row offered this only once installed; a stale press leaves a card that says it is not installed
             }

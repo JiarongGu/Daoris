@@ -23,7 +23,7 @@ public class AccountRowsTests : IDisposable
     public AccountRowsTests()
     {
         store = new FileStore(dir.Sub("store"));
-        accounts = new Accounts(store, clock, TestAgents.All);
+        accounts = new Accounts(store, clock, TestAgents.All, TestAgents.Protection);
         agents = new CountingAgents(accounts, clock);
         rows = new AccountRows(accounts, agents, clock);
     }
@@ -585,6 +585,40 @@ public class AccountRowsTests : IDisposable
         agents.SignIn = () => Task.FromResult<bool?>(null);
         accounts.Record(id, new SignedOut(clock.Now, "x"));
         Assert.Equal(AccountWords.RefusedSignInUnasked, (await rows.SignInAsync(id, CancellationToken.None)).Words.Key);
+    }
+
+    // A card of an account signed in by a key takes the key again (what a refused key's words ask for): a confidential field whose send is the card's one Sign in, which
+    // replaces the account's key and signs it in. The key is on no row.
+    [Fact]
+    public async Task A_keyed_account_s_card_takes_its_key_again_and_its_send_replaces_the_key_and_signs_in()
+    {
+        var id = accounts.Add(new AgentId("gemini-cli"), dir.Sub("keyed"));
+        accounts.GiveKey(id, "AIza-old-key", "gemini-4-neon");
+        accounts.Record(id, new SignedOut(clock.Now, "the API refused the key"));
+        agents.SignIn = () => Task.FromResult<bool?>(true);
+        var row = await RowOf(id);
+        Assert.Equal(("sign-in", "key", true), (row.Form?.Send.Verb, row.Form?.Field, row.Form?.Confidential));
+        Assert.DoesNotContain(row.Acts, a => a.Verb == "sign-in");   // the form's send is its one Sign in
+
+        var answer = await rows.PressAsync(new Press(row.Id, "sign-in", JsonSerializer.SerializeToElement(new { key = "AIza-new-key" })), Guard());
+
+        Assert.Null(answer.Refusal);
+        Assert.Equal(("AIza-new-key", "gemini-4-neon"), (accounts.Key(id), accounts.CheckedModel(id)));
+        Assert.DoesNotContain("AIza-new-key", JsonSerializer.Serialize(await Snapshot()));
+    }
+
+    // The words of a key check name the model the key was checked with, where the refusal is the model's.
+    [Fact]
+    public async Task A_sign_in_stopped_at_the_key_s_tier_says_the_model_it_was_checked_with()
+    {
+        var gemini = new AgentId("gemini-cli");
+        var id = accounts.Add(gemini, dir.Sub("keyed"));
+        accounts.Record(id, new SignedOut(clock.Now, "x"));
+        agents.SignInPhased = phase => throw new SignInStopped(gemini, SignInWhy.ModelOutOfTier, model: "gemini-4-neon");
+
+        var verdict = await rows.SignInAsync(id, CancellationToken.None);
+
+        Assert.Equal((AccountWords.StoppedModelOutOfTier, "gemini-4-neon"), (verdict.Words.Key, verdict.Words.Args!["model"]));
     }
 
     [Fact]

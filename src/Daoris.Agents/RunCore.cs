@@ -26,29 +26,26 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// <summary>The process this run's place is for, so its peak is what the place has taken.</summary>
     public void Watch(HeldProcess process) => place?.Watch(process);
 
-    // What the agent says passes the seal before a fact holds it: a confidential value Daoris holds is masked, found whole across the chunks it comes in.
-    readonly Seal seal = new(() => accounts.Secrets.Values());
+    /// <summary>The run's seal, over the values Daoris holds as it starts and since: the door seals each message as it reads it, and the words it puts together, with it.</summary>
+    public Seal Seal { get; } = new(() => accounts.Secrets.Values());
 
+    // The stream of what the agent says passes the seal too, so a value split across chunks, or across a message's end within the turn, is found whole.
     public void Said(string text)
     {
         string open;
-        lock (gate) open = seal.Take(text);
+        lock (gate) open = Seal.Take(text);
         if (open.Length > 0) Emit(new Said(Now, open));
     }
 
-    // The words the seal still holds back end the message they belong to.
+    // What the seal still holds back is handed on at the stream's end: the turn's, the run's, or a cancel's, before it stops taking facts.
     void Flush()
     {
         string rest;
-        lock (gate) rest = seal.Flush();
+        lock (gate) rest = Seal.Flush();
         if (rest.Length > 0) Emit(new Said(Now, rest));
     }
 
-    public void MessageEnded()
-    {
-        Flush();
-        Emit(new MessageEnded(Now), record: false);
-    }
+    public void MessageEnded() => Emit(new MessageEnded(Now), record: false);
 
     /// <summary>Hands on what the agent reported during a turn; recorded into the account only where it says something of it (a live window).</summary>
     public void Report(RunFact fact, bool record = false) => Emit(fact, record);
@@ -104,6 +101,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// <summary>Stops taking facts from the door, so that what it reports while it is being ended cannot outrank the end.</summary>
     public void Close()
     {
+        Flush();
         lock (gate) closing = true;
         life.Cancel();
     }
@@ -114,7 +112,6 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
         lock (gate)
         {
             if (ended) return;
-            raw = raw is null ? null : seal.Clean(raw);   // an agent's last words pass the seal as its message does
             ended = true;
             running = false;
             var done = settled;

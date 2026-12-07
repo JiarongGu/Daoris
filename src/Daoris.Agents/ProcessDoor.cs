@@ -45,7 +45,7 @@ internal abstract class ProcessDoor : IDoor
         try { process = Start.Held.Start(spec = Start.Spec(), Start.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process);
-        peer = new LinePeer(process, incoming);
+        peer = new LinePeer(process, incoming, read: Start.Core.Seal.Clean);   // every message passes the seal as it is read, before any field of it is acted on
         Start.Core.Watch(process);
         return null;
     }

@@ -11,7 +11,7 @@ public class AccountsTests : IDisposable
     readonly Accounts accounts;
     readonly FileStore store;
 
-    public AccountsTests() => accounts = new Accounts(store = new FileStore(dir.Path), clock);
+    public AccountsTests() => accounts = new Accounts(store = new FileStore(dir.Path), clock, protection: TestAgents.Protection);
 
     public void Dispose() => dir.Dispose();
 
@@ -235,5 +235,22 @@ public class AccountsTests : IDisposable
         Assert.Contains("claude-code", error.Message);
         Assert.Throws<ArgumentException>(() => accounts.Choose(new AgentId("nope"), null));
         Assert.Throws<KeyNotFoundException>(() => accounts.Switch(new AccountId("acct-none"), true));
+    }
+
+    // A sealed key another process holds open (or one that cannot be read at all) is passed over with a fault recorded: the other keys are still held.
+    [Fact]
+    public void A_sealed_key_that_cannot_be_read_is_passed_over_and_the_others_are_still_held()
+    {
+        var gemini = new AgentId("gemini-cli");
+        var (a, b) = (accounts.Add(gemini, dir.Sub("a")), accounts.Add(gemini, dir.Sub("b")));
+        accounts.GiveKey(a, "key-a", "gemini-4-neon");
+        accounts.GiveKey(b, "key-b", "gemini-4-neon");
+        var held = Directory.GetFiles(Path.Combine(dir.Path, "sealed"), b.Value + ".*").Select(f => new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.None)).ToList();
+        try
+        {
+            var again = new Accounts(new FileStore(dir.Path), clock, protection: TestAgents.Protection);
+            Assert.Equal(("key-a", (string?)null), (again.Key(a), again.Key(b)));
+        }
+        finally { held.ForEach(f => f.Dispose()); }
     }
 }
