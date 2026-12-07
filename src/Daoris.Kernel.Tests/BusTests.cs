@@ -288,6 +288,10 @@ public class BusTests
         var end = bus.Request(id)!.End!;
         Assert.Equal((Outcome.TimedOut, rig.Job.Id, opened, deadline), (end.Outcome, end.By, bus.Request(id)!.Opened, end.At));   // when it was asked and when it ended, its deadline, which the window shows
         Assert.False(bus.End(id, Outcome.Pass, "too late", rig.Agent()));
+
+        var overdue = bus.Open(new Request("role:reader", deadline.AddSeconds(-10), "q-2"), rig.Agent());   // already past its deadline when asked: a deadline before now ends it too, not only one equal to now
+        await bus.WaitAsync(new Wait(Request: overdue), life.Token).WaitAsync(Bound);
+        Assert.Equal((Outcome.TimedOut, rig.Clock.Now), (bus.Request(overdue)!.End!.Outcome, bus.Request(overdue)!.End!.At));
         life.Cancel();
         await running.WaitAsync(Bound);
     }
