@@ -1,1 +1,1 @@
-namespace Daoris.Host.Tests { static class Bounded { public static CancellationToken Token => new CancellationTokenSource(TimeSpan.FromSeconds(90)).Token; } }   // ends a wait the test would hold for ever: its failure is a hang's
+namespace Daoris.Host.Tests { static class Bounded { public static CancellationToken Token => new CancellationTokenSource(Patience.Span).Token; } }   // ends a wait the test would hold for ever: its failure is a hang's

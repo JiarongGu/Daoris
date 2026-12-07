@@ -86,7 +86,7 @@ public partial class ViewsTests
         /// <summary>The first pushed change after the first `from` ones that the test accepts; a wait that never ends fails with what arrived.</summary>
         public async Task<JsonNode> ChangeAsync(string what, Func<JsonNode, bool> accept, int from = 0)
         {
-            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            using var stop = new CancellationTokenSource(Patience.Span);
             while (true)
             {
                 Task next;
@@ -295,7 +295,7 @@ public partial class ViewsTests
         await Her(page);
         await page.Runtime.PressAsync(["open", "r", "Work\nstub:echo"], page.Runtime.Seat.Root, Bounded.Token);   // a session under the account: its facts and bus records
         string Kept(string f) { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } }
-        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var guard = new CancellationTokenSource(Patience.Span);
         while (!(await page.Runtime.PressAsync(["rows"], page.Runtime.Seat.Root, Bounded.Token)).Contains("	part	", StringComparison.Ordinal)) { guard.Token.ThrowIfCancellationRequested(); await Task.Yield(); }   // the part starts on its own task: its row, and so its facts, exist before they are looked in
 
         var out_ = path switch

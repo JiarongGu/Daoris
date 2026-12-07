@@ -118,7 +118,7 @@ sealed class Repo
 sealed class Rig : IDisposable
 {
     public static readonly RepoId Id = new("r");
-    public static CancellationToken Bound => new CancellationTokenSource(TimeSpan.FromSeconds(90)).Token;
+    public static CancellationToken Bound => new CancellationTokenSource(Patience.Span).Token;
 
     public readonly Scratch Scratch = new();
     public readonly FakeClock Clock = new();
@@ -159,7 +159,7 @@ sealed class Rig : IDisposable
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),
             Zone = TimeZoneInfo.Utc,
-            OpenTimeout = TimeSpan.FromSeconds(60), ReadTimeout = TimeSpan.FromSeconds(60), Scheduler = Scheduler,
+            OpenTimeout = Patience.Span, ReadTimeout = Patience.Span, Scheduler = Scheduler,
         });
         Spy = new SpyAgents(fleet);
         Actors = new Actors(Scratch.Sub("actors"), Clock);
@@ -190,7 +190,7 @@ sealed class Rig : IDisposable
     /// <summary>The first row the delivery shows that satisfies <paramref name="match"/>: a snapshot first, then each change.</summary>
     public async Task<Daoris.Kernel.Rows.Row> RowWhere(Func<Daoris.Kernel.Rows.Row, bool> match)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var stop = new CancellationTokenSource(Patience.Span);
         await foreach (var change in Delivery.Rows.Watch(stop.Token))
             if (change is Daoris.Kernel.Rows.Upserted { Row: var row } && match(row)) return row;
         throw new InvalidOperationException("no row matched");
@@ -225,7 +225,7 @@ sealed class Rig : IDisposable
             if (p.Subject == session.Value) set.Release();
             return Task.CompletedTask;
         }));
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        using var stop = new CancellationTokenSource(Patience.Span);
         while (Bus.Pending("delivery.wake@1", session.Value) is not [var due] || due != at) await set.WaitAsync(stop.Token);
     }
 
@@ -261,9 +261,13 @@ sealed class Rig : IDisposable
     /// <summary>Until the session's facts hold <paramref name="count"/> that match, read from its own log as it grows: no look is asked for and nothing sleeps.</summary>
     public async Task UntilFact(SessionId session, Func<LandingFact, bool> match, int count = 1)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        using var stop = new CancellationTokenSource(Patience.Span);
         var seen = 0;
-        await foreach (var fact in Delivery.Watch(session, stop.Token)) if (match(fact) && ++seen == count) return;
+        try { await foreach (var fact in Delivery.Watch(session, stop.Token)) if (match(fact) && ++seen == count) return; }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            throw new TimeoutException($"saw {seen} of {count}; the facts: {string.Join(", ", All(session).Select(f => f is Blocked b ? $"Blocked({b.On}: {b.Why})" : f.GetType().Name))}");
+        }
     }
 
     public string CopyPath(string branch)
@@ -300,7 +304,7 @@ sealed class Rig : IDisposable
     public async Task<List<LandingFact>> Facts(SessionId session, int count)
     {
         var facts = new List<LandingFact>();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var stop = new CancellationTokenSource(Patience.Span);
         await foreach (var fact in Delivery.Watch(session, stop.Token))
             if (facts.Add2(fact).Count == count) break;
         return facts;
@@ -310,7 +314,7 @@ sealed class Rig : IDisposable
     public async Task<List<Row>> Rows(int count)
     {
         var rows = new List<Row>();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var stop = new CancellationTokenSource(Patience.Span);
         await foreach (var change in Delivery.Rows.Watch(stop.Token))
             if (change is Upserted u && rows.Add2(u.Row).Count == count) break;
         return rows;
@@ -320,7 +324,7 @@ sealed class Rig : IDisposable
     public async Task<List<Row>> RowsUntil(Func<IReadOnlyList<Row>, bool> done)
     {
         var rows = new Dictionary<string, Row>();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        using var stop = new CancellationTokenSource(Patience.Span);
         await foreach (var change in Delivery.Rows.Watch(stop.Token))
         {
             if (change is Upserted u) rows[u.Row.Id] = u.Row;

@@ -55,8 +55,8 @@ sealed class Repo
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEndAsync();
         if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
-        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult()}");
-        return output.WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
+        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.WaitAsync(Patience.Span).GetAwaiter().GetResult()}");
+        return output.WaitAsync(Patience.Span).GetAwaiter().GetResult();
     }
 }
 
@@ -122,22 +122,22 @@ sealed class Home : IDisposable
         lock (started) started.Add(process);
         var server = new Server(process);
         seat = server;
-        var until = DateTime.UtcNow.AddSeconds(60);
+        var until = DateTime.UtcNow + Patience.Span;
         while (!server.Output.Contains("serving") && !process.HasExited && DateTime.UtcNow < until) await Task.Delay(50);
         if (!server.Output.Contains("serving")) throw new TimeoutException("the host never served: " + server.Output + server.Error);
         return server;
     }
 
-    /// <summary>A command of the client mode, or a second `serve`, to its end; one that does not end in a minute is killed and fails.</summary>
+    /// <summary>A command of the client mode, or a second `serve`, to its end; one that does not end by the tests' hang guard is killed and fails.</summary>
     public async Task<Ran> RunAsync(params string[] args)
     {
         using var process = Launch(args, null);
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var stop = new CancellationTokenSource(Patience.Span);
         try { await process.WaitForExitAsync(stop.Token); }
         catch (OperationCanceledException) { process.Kill(true); throw new TimeoutException("daoris-host " + string.Join(' ', args) + " did not end"); }
-        await Task.WhenAll(output, error).WaitAsync(TimeSpan.FromSeconds(30));   // a grandchild holding a pipe fails the test, never holds it
+        await Task.WhenAll(output, error).WaitAsync(Patience.Span);   // a grandchild holding a pipe fails the test, never holds it
         return new Ran(process.ExitCode, output.Result, error.Result);
     }
 
@@ -165,7 +165,7 @@ sealed class Home : IDisposable
     /// <summary>Waits until the log shows what the test wants (a wait that never ends fails with the log).</summary>
     public async Task LogUntilAsync(string what, Func<string, bool> done)
     {
-        var until = DateTime.UtcNow.AddSeconds(30);
+        var until = DateTime.UtcNow + Patience.Span;
         while (!done(LogText()))
         {
             if (DateTime.UtcNow > until) throw new TimeoutException("never saw in host.log: " + what + "; it holds: " + LogText());
@@ -184,7 +184,7 @@ sealed class Home : IDisposable
     public async Task<JsonObject> LineAsync(string pipe, object press)
     {
         await using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var stop = new CancellationTokenSource(Patience.Span);
         await client.ConnectAsync(stop.Token);
         await client.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(press) + "\n"), stop.Token);
         await client.FlushAsync(stop.Token);
@@ -198,7 +198,7 @@ sealed class Home : IDisposable
     /// <summary>Waits for a client command's output to satisfy the test; a wait that never ends fails with the last output.</summary>
     public async Task<string> UntilAsync(string what, Func<string, bool> done, params string[] args)
     {
-        var until = DateTime.UtcNow.AddSeconds(90);
+        var until = DateTime.UtcNow + Patience.Span;
         var last = "";
         while (DateTime.UtcNow < until)
         {
@@ -253,7 +253,7 @@ sealed class Server
         {
             await Process.StandardInput.WriteLineAsync(string.Join(' ', press.Select(w => "\"" + w.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"")));   // the command line's words, each quoted
             await Process.StandardInput.FlushAsync();
-            if (!await arrived.WaitAsync(TimeSpan.FromSeconds(90))) throw new TimeoutException("the seat never answered: " + Output);
+            if (!await arrived.WaitAsync(Patience.Span)) throw new TimeoutException("the seat never answered: " + Output);
             replies.TryDequeue(out var line);
             return JsonNode.Parse(line!)!.AsObject();
         }

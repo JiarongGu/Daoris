@@ -16,7 +16,7 @@ sealed class RealFactAttribute : FactAttribute
 /// <summary>A fleet over the stub agent, with accounts in a scratch folder.</summary>
 sealed class Harness : IDisposable
 {
-    public static readonly TimeSpan Guard = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan Guard = Patience.Span;
 
     public readonly Scratch Dir = new();
     public readonly FakeClock Clock = new();
