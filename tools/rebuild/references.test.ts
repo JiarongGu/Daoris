@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { feeds, violations } from "../references-census.ts";
 
@@ -26,7 +26,7 @@ const units = [
   { id: "delivery", references: ["kernel","agents","copies"], paths: ["src/Daoris.Delivery/"], tests: ["src/Daoris.Delivery.Tests/"] },
   { id: "work", references: ["kernel"], paths: ["src/Daoris.Work/"], tests: ["src/Daoris.Work.Tests/"] },
   { id: "lines", references: ["kernel","agents","copies","delivery","work"], paths: ["src/Daoris.Lines/"], tests: ["src/Daoris.Lines.Tests/"] },
-  { id: "host", paths: ["src/Daoris.Host/"], tests: ["src/Daoris.Host.Tests/"] },
+  { id: "host", references: "any" as const, paths: ["src/Daoris.Host/"], tests: ["src/Daoris.Host.Tests/"] },
 ];
 
 test("the allowed table passes", () => {
@@ -85,9 +85,19 @@ test("Views may reference the kernel alone, and Doctrine nothing", () => {
   assert.match(violations(planted, { units: more, testStub: stub }).join("\n"), /Daoris\.Views references Daoris\.Work[\s\S]*Daoris\.Doctrine references Daoris\.Kernel/);
 });
 
-test("a project outside every unit, or of a unit with no references field, is not judged", () => {
-  const root = tree({ "Daoris.Elsewhere": ["Daoris.Work"] });
+test("a project outside every unit, or of a unit whose references are any (one that composes the others), is not judged", () => {
+  const root = tree({ "Daoris.Elsewhere": ["Daoris.Work"], "Daoris.Host": ["Daoris.Work", "Daoris.Delivery"] });
   assert.deepEqual(violations(root, { units, testStub: stub }), []);
+});
+
+test("a unit that declares no references fails, so a field left out never skips a unit", () => {
+  const silent = units.map((u) => (u.id === "work" ? { id: u.id, paths: u.paths, tests: u.tests } : u));
+  assert.match(violations(tree({ "Daoris.Work": ["Daoris.Kernel"] }), { units: silent, testStub: stub }).join("\n"), /work.*declares no references/);
+});
+
+test("the shipped table gives the kernel nothing to reference", () => {
+  const shipped = JSON.parse(readFileSync(join(import.meta.dirname, "..", "units.json"), "utf8"));
+  assert.deepEqual(shipped.units.find((u: { id: string }) => u.id === "kernel").references, []);
 });
 
 test("the stub is the config's testStub, and the table is the units' own references", () => {
