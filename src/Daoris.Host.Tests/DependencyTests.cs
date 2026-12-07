@@ -171,8 +171,7 @@ public partial class ViewsTests
         Assert.Null(reply["refusal"]);
         Assert.Equal($"map.done.{act}", (string?)reply["notice"]!["words"]!["key"]);
         var detail = DetailOf(reply["row"]!);
-        Assert.Equal(status, (string?)detail["parts"]!["status"]?["key"]);
-        Assert.Equal(act == "pin" ? "map.edge.pinned" : status is null ? "map.edge.detail" : "map.edge.corrected", (string?)detail["key"]);
+        Assert.Equal((status, act == "pin" ? "map.edge.pinned" : status is null ? "map.edge.detail" : "map.edge.corrected"), ((string?)detail["parts"]!["status"]?["key"], (string?)detail["key"]));
         Assert.Equal(rung, (string?)detail["parts"]!["rung"]!["key"]);
         var corrected = await page.OpenShowingAsync("repository/app", "correction history", r => IdOf(r).StartsWith($"{id}/history/", StringComparison.Ordinal) && (string?)r["detail"]?["authored"] == "owner's correction");
         var history = Members(corrected, $"{id}/history").ToList();
