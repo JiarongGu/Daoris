@@ -665,6 +665,36 @@ public class AccountRowsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_beat_keeps_its_cadence_so_a_refresh_that_runs_past_the_next_beat_is_followed_by_it_at_once()
+    {
+        Ready("a");
+        var builds = Channel.CreateUnbounded<DateTimeOffset>();   // the clock's reading at each build of the rows once the snapshot is whole
+        var counting = 0;
+        var spanned = 0;
+        TimeSpan poll = default;
+        var timed = new AccountRows(accounts, agents, clock)
+        {
+            Installed = _ =>
+            {
+                if (Volatile.Read(ref counting) == 0) return true;
+                builds.Writer.TryWrite(clock.Now);
+                if (Interlocked.Exchange(ref spanned, 1) == 0) clock.Now += poll;   // the first refresh runs on past the next beat
+                return true;
+            },
+        };
+        poll = timed.Poll;
+        await using var watch = timed.Watch(Guard()).GetAsyncEnumerator();
+        while (await watch.MoveNextAsync() && watch.Current is not Settled) { }
+        Volatile.Write(ref counting, 1);
+
+        var beat = clock.Now + poll;
+        await clock.UntilWaiting(beat, Guard());
+        clock.Now = beat;
+        Assert.Equal(beat, await builds.Reader.ReadAsync(Guard()));   // the beat's refresh
+        Assert.Equal(beat + poll, await builds.Reader.ReadAsync(Guard()));   // the beat it ran past follows once it ends, and the clock is not moved again
+    }
+
+    [Fact]
     public async Task No_row_field_holds_a_machine_path_or_the_agents_raw_words()
     {
         accounts.Record(Ready("a"), new Limited(clock.Now, null, clock.Now + Min(30), SecretRaw));
@@ -777,12 +807,12 @@ public class AccountRowsTests : IDisposable
         while (!done()) { guard.ThrowIfCancellationRequested(); await Task.Yield(); }
     }
 
-    // One beat of the page's timer, on the test's clock: the clock is set past the beat the timer waits for, and once the timer waits for the next the beat's work is done.
+    // One beat of the page's timer, on the test's clock: once the timer is set (a poll after the watch opened, and every move while it beats is whole polls) the clock
+    // is moved past it. Its work is known by what it shows.
     async Task Beat(TimeSpan by)
     {
         await clock.UntilWaiting(clock.Now + rows.Poll, Guard());
         clock.Now += by;
-        await clock.UntilWaiting(clock.Now + rows.Poll, Guard());
     }
 
     [Fact]
@@ -964,21 +994,27 @@ public class AccountRowsTests : IDisposable
     [Fact]
     public async Task While_the_page_stays_open_a_beat_reads_the_stale_again_on_the_cadence_and_never_once_it_is_closed()
     {
-        Ready("a");
+        var id = Ready("a");
         agents.Reads = [new WindowUse(WindowUse.FiveHours, 0.2, clock.Now + Min(300))];
         await using var mirror = new Mirror(rows);   // someone watches: the timer beats
         await rows.Look(true);
         Assert.Equal(1, agents.ReadCount);
 
-        await Beat(Min(8));   // read less than the bound ago: a beat reads nothing
-        await rows.Look(true);   // the page still open: a look ends with the sweep the beat started, and starts none within the interval
-        Assert.Equal(1, agents.ReadCount);
-
-        await Beat(Min(10));
-        await Until(() => agents.ReadCount == 2);
+        // A move of the clock runs every beat it passes, and one sweep runs at a time, at most one in an interval: each move here is one interval, and the look
+        // after it ends with the sweep its beats started (the page still open, it starts none within the interval).
+        for (var minutes = 5; minutes <= 10; minutes += 5)   // read five, then ten minutes ago, under the bound: a beat reads nothing
+        {
+            await Beat(AccountRows.SweepEvery);
+            await rows.Look(true);
+            Assert.Equal(1, agents.ReadCount);
+        }
+        await Beat(AccountRows.SweepEvery);   // fifteen minutes ago, the bound: a beat reads it again
+        await Until(() => accounts.List().Single().ReadAt == clock.Now);
+        Assert.Equal(2, agents.ReadCount);
 
         await rows.Look(false);
         await Beat(Min(60));
+        await mirror.Until(shown => shown.TryGetValue($"{id.Value}/age", out var age) && age.Title.Words!.Key == AccountWords.AgeHours);   // the beat has built the page again
         Assert.Equal(2, agents.ReadCount);
     }
 

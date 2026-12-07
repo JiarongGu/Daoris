@@ -133,9 +133,9 @@ public sealed class AccountRows : IRowSource
     {
         try
         {
-            while (true)
+            using var timer = new PeriodicTimer(Poll, clock);   // on the units' clock, keeping its cadence: a refresh that runs past a beat is followed by it at once
+            while (await timer.WaitForNextTickAsync(ct))
             {
-                await Task.Delay(Poll, clock, ct);   // on the units' clock, and the next beat waited for once this one's work is done
                 RefreshSafe();
                 SweepIfDue();
             }
