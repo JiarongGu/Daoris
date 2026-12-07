@@ -69,11 +69,15 @@ public class ChangeRowsTests
         await using var watch = copies.Rows.Watch(Guard()).GetAsyncEnumerator();
         while (await watch.MoveNextAsync() && watch.Current is not Upserted { Row.Kind: "copy" }) { }   // the held copy as first read
 
-        File.WriteAllText(Path.Combine(lease.Path, "late.txt"), "x\n");   // an agent's edit: nothing tells the keeper
-        await clock.UntilWaiting(clock.Now + CopyRows.Poll, Guard());   // the beat is set on the units' clock
-        clock.Now += CopyRows.Poll;
-
-        while (await watch.MoveNextAsync() && watch.Current is not Upserted { Row: { Class: "file", Title.Authored: "late.txt" } }) { }
+        // The take and the watch's opening each queue a read of the keeper's own; the first edit is shown by one of those or by the first beat, and once it shows
+        // nothing the keeper did is left to read the folder again: the second shows only by a beat.
+        foreach (var edit in new[] { "early.txt", "late.txt" })
+        {
+            File.WriteAllText(Path.Combine(lease.Path, edit), "x\n");   // an agent's edit: nothing tells the keeper
+            await clock.UntilWaiting(clock.Now + CopyRows.Poll, Guard());   // the beat is set on the units' clock
+            clock.Now += CopyRows.Poll;
+            while (await watch.MoveNextAsync() && (watch.Current is not Upserted { Row: { Class: "file", Title.Authored: var shown } } || shown != edit)) { }
+        }
         Assert.Equal("copies.file", ((Upserted)watch.Current).Row.Detail!.Words!.Key);
     }
 }
