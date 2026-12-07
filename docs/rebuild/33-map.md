@@ -66,9 +66,7 @@ repository's line at its declared name (`main` where none is declared).
   differs from the one kept, whose reader's version changed, or that could not be read before (all of them where the workspace's kinds
   changed). It drops deleted files and reads new ones. A refresh of one repository also revisits the others if its declaration changes the
   workspace's kinds. It lists a whole tree where needed, so it runs on few triggers.
-- A **check** (`CheckAsync`, and the first step of a refresh) notices that the line moved: the files whose blob differs from the one read, or
-  that are gone, are marked stale in the snapshot, which says a refresh is due. A **query asks git for nothing**: it works out the
-  edges from the kept halves, marks the stale ones and says the line moved. Edges are never stored.
+- A **report or a row asks git for nothing**: it works out the edges from the kept halves. Edges are never stored.
 - **Triggers** are the Host's start, registration, a session's end in Work, `daoris map refresh [repository]`, and the
   repository's *Refresh* button. One batch runs at a time and at most one waits behind it. The waiting batch merges
   requests by repository or reads the whole workspace when a trigger asks for it. The refresh runs in the desktop process.
@@ -82,15 +80,14 @@ repository's line at its declared name (`main` where none is declared).
 
 Facts in a FactLog of the home (`map/corrections`), never edits to derived data: add an edge (a reason, no evidence
 needed), suppress one (it stays in the answer as "suppressed, still found"), pin one (it holds the `pinned` rung and says
-"pinned, no evidence now" when the files stop showing it), restore (back to what analysis says). Each fact keeps who and
+"pinned, no evidence now" when the files stop showing it), restore (back to what analysis says). Each fact keeps the actor's id (worded by the kernel's actor wording where it is shown) and
 why; the fold per edge is its last act. A rebuild of the snapshot never touches them.
 
 ## Queries and the tool
 
-`Uses(repo)`, `UsedBy(repo)`, `Between(consumer, provider)` (the edge's page: both halves' evidence), `Coverage(repo)`,
-`Consumers(surface)`, `Unmatched(repo)` and `Ambiguous(repo)`. The assistant's `read_dependencies` gives her a
-repository's uses and users with evidence and rung, unmatched and ambiguous consumes, and coverage. The report and
-the window's `MapRows` read the same match and overlay.
+The map's reads are `Coverage(repo)` and the report; there is no query a caller asks for one repository's edges. The assistant's
+`read_dependencies` gives her a repository's uses and users with evidence and rung, unmatched and ambiguous consumes, and coverage.
+The report and the window's `MapRows` read the same match and overlay.
 
 ## Dependencies in the window
 
@@ -104,6 +101,7 @@ line, commit, source and freshness. *Add a dependency* takes another registered 
 and a reason. Open an edge to pin, suppress or restore it where the overlay allows the act. Each correction requires
 a reason and answers with what it did. A suppressed edge that analysis still finds remains visible, labelled
 *Suppressed, still found*. *Refresh* reads the repository again and reports the outcome.
+Root and whoever the policy gives `configure` may press any of these (the gate answers, as everywhere); anyone else is refused.
 
 Views brings the Map's rows into the repository's main pane. The page uses its section, disclosure and composer to draw
 them. The Map chooses the rows and judges every correction. English and Chinese catalogues word the chrome.

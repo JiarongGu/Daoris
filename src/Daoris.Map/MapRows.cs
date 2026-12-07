@@ -14,11 +14,13 @@ public sealed class MapRows : IRowSource, IDisposable
     readonly Func<RepoId, Task> refresh;
     readonly RowFeed feed;
     readonly RowEvidence asOf;
+    readonly IPermits permits;
+    readonly IActors actors;
     readonly Dictionary<string, EdgeKey> corrections = [];
 
-    public MapRows(RepositoryMap map, IClock clock, Func<RepoId, Task> refresh)
+    public MapRows(RepositoryMap map, IClock clock, Func<RepoId, Task> refresh, IPermits permits, IActors actors)
     {
-        (this.map, this.refresh) = (map, refresh);
+        (this.map, this.refresh, this.permits, this.actors) = (map, refresh, permits, actors);
         asOf = new RowEvidence("measured", clock.Now, null);
         feed = new RowFeed(asOf.AsOf.ToUnixTimeMilliseconds(), Build);
         map.Changed += feed.Refresh;
@@ -30,7 +32,7 @@ public sealed class MapRows : IRowSource, IDisposable
 
     public async Task<Answer> PressAsync(Press press, CancellationToken ct)
     {
-        if (press.By is not { Kind: ActorKind.Root } by) return Refuse("owner");
+        if (press.By is not { } by || !permits.Holds(by, Acts.Configure)) return Refuse("permission");
         ct.ThrowIfCancellationRequested();
         if (press.Verb == "refresh")
         {
@@ -66,7 +68,7 @@ public sealed class MapRows : IRowSource, IDisposable
             }
             else if (!corrections.TryGetValue(row.Id, out edge!)) return Refuse("act");
 
-            map.Correct(Enum.Parse<Act>(press.Verb, ignoreCase: true), edge, reason, by.Called);
+            map.Correct(Enum.Parse<Act>(press.Verb, ignoreCase: true), edge, reason, by.Id);
             var changed = feed.Find(EdgeId(repo, edge));
             return new Answer(changed ?? feed.Find(Pane(repo))!, null)
             {
@@ -166,8 +168,7 @@ public sealed class MapRows : IRowSource, IDisposable
         List<string> children = [EvidenceGroup("consumes", edge.Consumed), EvidenceGroup("provides", edge.Provided)];
         var historyRows = history.Select((c, n) =>
         {
-            var actor = c.By == "root" ? new Words("actor.root") : WordsOf("history.actor", ("name", c.By));
-            var title = new Words($"map.history.{c.Act.ToString().ToLowerInvariant()}", Parts: new Dictionary<string, Words> { ["by"] = actor });
+            var title = new Words($"map.history.{c.Act.ToString().ToLowerInvariant()}", Parts: new Dictionary<string, Words> { ["by"] = actors.Describe(c.By) });
             return hold(RowOf($"{id}/history/{n}", repo, new Text(title, null), detail: Text.Written(c.Reason)));
         });
         children.Add(Group("history", [.. historyRows]));

@@ -16,7 +16,7 @@ public sealed record MapOptions(ISnapshots Snapshots, Func<IReadOnlyList<RepoId>
 }
 
 /// <summary>Which registered repository depends on which, with evidence (`docs/rebuild/33-map.md`). What is kept per repository is the halves its files gave, read from the main line's commit by blob id, and it is thrown away freely;
-/// edges are worked out from the kept halves at each query, never stored. The owner's corrections are facts in a log that a rebuild never touches. Nothing watches and a query asks git for nothing: a refresh (or a check of the line's tip)
+/// edges are worked out from the kept halves at each query, never stored. The owner's corrections are facts in a log that a rebuild never touches. Nothing watches and a query asks git for nothing: a refresh
 /// is what notices a line moved, and marks the halves of the files that changed stale until they are read again.</summary>
 public sealed class RepositoryMap
 {
@@ -93,15 +93,7 @@ public sealed class RepositoryMap
         }
     }
 
-    /// <summary>Looks at the line's tip: where it is not the commit that was read, the files whose blob differs (or that are gone) are marked stale, and the snapshot says a refresh is due. Reads no file. True where the line moved.</summary>
-    public async Task<bool> CheckAsync(RepoId repo, CancellationToken ct)
-    {
-        await gate.WaitAsync(ct);
-        try { return (await SeeAsync(repo, false, ct)).Tip != Load(repo)?.Commit; }
-        finally { gate.Release(); Changed?.Invoke(); }
-    }
-
-    async Task<(string Tip, IReadOnlyList<SnapshotFile>? Files)> SeeAsync(RepoId repo, bool need, CancellationToken ct)
+    async Task<(string Tip, IReadOnlyList<SnapshotFile>? Files)> SeeAsync(RepoId repo, CancellationToken ct)
     {
         var line = o.Line(repo);
         var tip = await o.Snapshots.TipAsync(repo, line, ct) ?? throw new ArgumentException($"{repo.Value} has no branch {line}");
@@ -111,7 +103,6 @@ public sealed class RepositoryMap
             if (before.Seen != tip) Keep(repo, before with { Seen = tip, Stale = [] });
             return (tip, null);
         }
-        if (before is null && !need) return (tip, null);
         var files = await o.Snapshots.FilesAsync(repo, tip, ct);
         if (before is not null && before.Seen != tip)
         {
@@ -121,18 +112,9 @@ public sealed class RepositoryMap
         return (tip, files);
     }
 
-    /// <summary>Reads the repository's line at its tip: only the files a reader claims whose blob is not the one kept, or whose reader changed, or that could not be read (all of them where the workspace's kinds changed); what is
-    /// gone is dropped, what is new is read. Returns how many files were read; none where nothing moved.</summary>
-    public async Task<int> RefreshAsync(RepoId repo, CancellationToken ct)
-    {
-        var result = (await RefreshBatchAsync([repo], ct))[repo];
-        if (result.Error is not null) ExceptionDispatchInfo.Throw(result.Error);
-        return result.Read;
-    }
-
     async Task<Scan> ScanAsync(RepoId repo, CancellationToken ct)
     {
-        var (tip, files) = await SeeAsync(repo, true, ct);
+        var (tip, files) = await SeeAsync(repo, ct);
         var before = Load(repo);
         var was = before?.Files.FirstOrDefault(f => f.Path == "daoris.json");
         var blob = files is null ? was?.Blob : files.FirstOrDefault(f => f.Path == "daoris.json")?.Blob;
@@ -261,26 +243,6 @@ public sealed class RepositoryMap
             .ThenBy(e => e.Key.Surface.Kind, StringComparer.Ordinal).ThenBy(e => e.Key.Surface.Key, StringComparer.Ordinal)], halves, unmatched, ambiguous, history);
     }
 
-    public Task<IReadOnlyList<Edge>> UsesAsync(RepoId repo, CancellationToken ct) => Task.FromResult<IReadOnlyList<Edge>>([.. Viewed().Edges.Where(e => e.Key.Consumer == repo)]);
-
-    public Task<IReadOnlyList<Edge>> UsedByAsync(RepoId repo, CancellationToken ct) => Task.FromResult<IReadOnlyList<Edge>>([.. Viewed().Edges.Where(e => e.Key.Provider == repo)]);
-
-    /// <summary>An edge's page: each edge between the two with both halves' evidence.</summary>
-    public Task<IReadOnlyList<Edge>> BetweenAsync(RepoId consumer, RepoId provider, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Edge>>([.. Viewed().Edges.Where(e => e.Key.Consumer == consumer && e.Key.Provider == provider)]);
-
-    /// <summary>Every half that consumes the surface, whether or not anything provides it.</summary>
-    public Task<IReadOnlyList<Half>> ConsumersAsync(Surface surface, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Half>>([.. Viewed().Halves.Where(h => h.Side == Side.Consumes && h.Surface == surface)]);
-
-    /// <summary>What the repository consumes that no repository provides: an outside dependency, or an edge no reader could see.</summary>
-    public Task<IReadOnlyList<Half>> UnmatchedAsync(RepoId repo, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Half>>([.. Viewed().Unmatched.Where(h => h.Evidence.Repo == repo).OrderBy(h => h.Evidence.Path, StringComparer.Ordinal).ThenBy(h => h.Evidence.Line)]);
-
-    /// <summary>What the repository consumes that several other repositories provide, with those candidates.</summary>
-    public Task<IReadOnlyList<Ambiguity>> AmbiguousAsync(RepoId repo, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Ambiguity>>([.. Viewed().Ambiguous.Where(a => a.Consume.Evidence.Repo == repo)]);
-
     /// <summary>What was read of the repository at its last refresh, and whether the last one failed; null where it was never read and nothing failed (not analysed, which is not "nothing found").</summary>
     public Covered? Coverage(RepoId repo)
     {
@@ -299,7 +261,4 @@ public sealed class RepositoryMap
         corrections.Append(new Correction(act, edge, reason, by));
         Changed?.Invoke();
     }
-
-    /// <summary>Every correction of the edge, oldest first.</summary>
-    public IReadOnlyList<Correction> History(EdgeKey edge) => [.. corrections.Read().Select(r => r.Fact).Where(c => c.Edge == edge)];
 }
