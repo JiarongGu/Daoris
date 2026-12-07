@@ -12,10 +12,8 @@ public class MapRowsTests
         public bool Holds(Actor by, string act, string place = "machine") => by.Kind == ActorKind.Root || (by.Id == holder && act == Acts.Configure);
     }
 
-    static Press Add(Actor by) => new("map/web/add", "add", JsonSerializer.SerializeToElement(new
-    {
-        reason = "the web app reads the gateway's route table at start", repo = "repository/infra", kind = "map-kind/config", key = "gateway-routes",
-    }), By: by);
+    static Press Add(Actor by) => new("map/web/add", "add", JsonSerializer.SerializeToElement(new {
+        reason = "reads the routes", repo = "repository/infra", kind = "map-kind/config", key = "gateway-routes" }), By: by);
 
     [Fact]
     public async Task Root_and_whoever_the_policy_lets_configure_correct_the_map_and_anyone_else_is_refused_with_nothing_kept()
@@ -29,7 +27,6 @@ public class MapRowsTests
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         await map.RefreshAllAsync(cancel.Token);
         using var rows = new MapRows(map, space.Clock, _ => Task.CompletedTask, new Permits(agent.Id), actors);
-
         Assert.NotNull((await rows.PressAsync(Add(other), cancel.Token)).Refusal);
         Assert.Empty(map.Viewed().History.SelectMany(g => g));
         Assert.NotNull((await rows.PressAsync(Add(agent), cancel.Token)).Row);

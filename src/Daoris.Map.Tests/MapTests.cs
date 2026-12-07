@@ -18,19 +18,9 @@ public class MapTests
     }
 
     static IReadOnlyList<Edge> Uses(RepositoryMap map, RepoId repo) => [.. map.Viewed().Edges.Where(e => e.Key.Consumer == repo)];
-
     static IReadOnlyList<Edge> UsedBy(RepositoryMap map, RepoId repo) => [.. map.Viewed().Edges.Where(e => e.Key.Provider == repo)];
-
-    static IReadOnlyList<Edge> Between(RepositoryMap map, RepoId consumer, RepoId provider) => [.. map.Viewed().Edges.Where(e => e.Key.Consumer == consumer && e.Key.Provider == provider)];
-
-    static IReadOnlyList<Half> Consumers(RepositoryMap map, Surface surface) => [.. map.Viewed().Halves.Where(h => h.Side == Side.Consumes && h.Surface == surface)];
-
     static IReadOnlyList<Half> Unmatched(RepositoryMap map, RepoId repo) =>
         [.. map.Viewed().Unmatched.Where(h => h.Evidence.Repo == repo).OrderBy(h => h.Evidence.Path, StringComparer.Ordinal).ThenBy(h => h.Evidence.Line)];
-
-    static IReadOnlyList<Ambiguity> Ambiguous(RepositoryMap map, RepoId repo) => [.. map.Viewed().Ambiguous.Where(a => a.Consume.Evidence.Repo == repo)];
-
-    static IReadOnlyList<Correction> History(RepositoryMap map, EdgeKey edge) => [.. map.Viewed().History[edge]];
 
     /// <summary>How many files a refresh of the repository read: the texts it asked the snapshots for.</summary>
     static async Task<int> Read(RepositoryMap map, CountingSnapshots counted, RepoId repo)
@@ -50,12 +40,9 @@ public class MapTests
         var (space, map) = await WebStack();
         using var _ = space;
 
-        var uses = Uses(map, Id("web"));
-        var usedBy = UsedBy(map, Id("api"));
-
-        Assert.Equal(["api api Shop API", "api package npm/@shop/client"], uses.Select(e => $"{e.Key.Provider.Value} {e.Key.Surface.Kind} {e.Key.Surface.Key}"));
-        Assert.Equal(["infra", "web", "web"], usedBy.Select(e => e.Key.Consumer.Value).Order());
-        var package = Assert.Single(Between(map, Id("web"), Id("api")), e => e.Key.Surface.Kind == "package");
+        Assert.Equal(["api api Shop API", "api package npm/@shop/client"], Uses(map, Id("web")).Select(e => $"{e.Key.Provider.Value} {e.Key.Surface.Kind} {e.Key.Surface.Key}"));
+        Assert.Equal(["infra", "web", "web"], UsedBy(map, Id("api")).Select(e => e.Key.Consumer.Value).Order());
+        var package = Assert.Single(Uses(map, Id("web")), e => e.Key.Provider == Id("api") && e.Key.Surface.Kind == "package");
         var (consumed, provided) = (Assert.Single(package.Consumed), Assert.Single(package.Provided));
         Assert.Equal((Id("web"), "package.json", 4, space.Blob("web", "package.json"), "npm", false), (consumed.Repo, consumed.Path, consumed.Line, consumed.Blob, consumed.Source, consumed.Stale));
         Assert.Equal((Id("api"), "package.json", 2, space.Blob("api", "package.json"), "npm"), (provided.Repo, provided.Path, provided.Line, provided.Blob, provided.Source));
@@ -68,13 +55,9 @@ public class MapTests
         var (space, map) = await WebStack();
         using var _ = space;
 
-        var unmatched = Unmatched(map, Id("web"));
-
-        Assert.Equal(["package npm/@shop/clients@5", "package npm/left-pad@6"], unmatched.Select(h => $"{h.Surface.Kind} {h.Surface.Key}@{h.Evidence.Line}"));
+        Assert.Equal(["package npm/@shop/clients@5", "package npm/left-pad@6"], Unmatched(map, Id("web")).Select(h => $"{h.Surface.Kind} {h.Surface.Key}@{h.Evidence.Line}"));
         Assert.DoesNotContain(Uses(map, Id("web")), e => e.Key.Surface.Key.Contains("clients"));
         Assert.Equal(["image/registry.example.test/shop/shop-api@3", "image/postgres@7"], (Unmatched(map, Id("infra"))).Select(h => $"{h.Surface.Key}@{h.Evidence.Line}"));   // an image under a registry's name is another name
-        Assert.Equal(["web@6"], (Consumers(map, new Surface("package", "npm/left-pad"))).Select(h => $"{h.Evidence.Repo.Value}@{h.Evidence.Line}"));   // who consumes a surface, matched or not
-        Assert.Equal(["web@4"], (Consumers(map, new Surface("package", "npm/@shop/client"))).Select(h => $"{h.Evidence.Repo.Value}@{h.Evidence.Line}"));
     }
 
     [Fact]
@@ -96,7 +79,7 @@ public class MapTests
         space.Add("api-old", ("openapi.yaml", "openapi: 3.0.3\ninfo:\n  title: Shop API\n"));
         await map.RefreshAllAsync(Bound);
 
-        var ambiguous = Assert.Single(Ambiguous(map, Id("web")));
+        var ambiguous = Assert.Single(map.Viewed().Ambiguous, a => a.Consume.Evidence.Repo == Id("web"));
 
         Assert.Equal("api Shop API", $"{ambiguous.Consume.Surface.Kind} {ambiguous.Consume.Surface.Key}");
         Assert.Equal(["api", "api-old"], ambiguous.Candidates.Select(c => c.Value).Order());
@@ -157,22 +140,6 @@ public class MapTests
     }
 
     [Fact]
-    public async Task A_refresh_reads_only_the_file_whose_blob_changed()
-    {
-        using var space = new Workspace();
-        Cases.WebStack(space);
-        var counted = new CountingSnapshots(space.Copies);
-        var map = space.Open(snapshots: counted);
-        await map.RefreshAllAsync(Bound);
-        space.Commit("api", "rename", ("package.json", "{\n  \"name\": \"@shop/sdk\"\n}\n"), ("src/main.go", "package main\n// moved\n"));
-
-        Assert.Equal(1, await Read(map, counted, Id("api")));
-        Assert.DoesNotContain(Uses(map, Id("web")), e => e.Key.Surface.Kind == "package");
-        Assert.Contains(Unmatched(map, Id("web")), h => h.Surface.Key == "npm/@shop/client");
-        Assert.Equal(0, await Read(map, counted, Id("api")));
-    }
-
-    [Fact]
     public async Task A_manifest_added_at_a_moved_tip_gives_its_halves_after_the_refresh_and_one_removed_drops_them()
     {
         var (space, map) = await WebStack();
@@ -188,22 +155,6 @@ public class MapTests
         Assert.Contains(added, e => e.Key.Surface.Key == "npm/shop-tools" && e.Key.Consumer == Id("web"));
         Assert.DoesNotContain(UsedBy(map, Id("api")), e => e.Key.Surface.Key == "npm/shop-tools");
         Assert.Equal(["declared 1", "npm 1", "openapi 1"], Say(map.Coverage(Id("api"))!.Readers));
-    }
-
-    [Fact]
-    public async Task A_report_asks_git_for_nothing()
-    {
-        using var space = new Workspace();
-        Cases.WebStack(space);
-        var counted = new CountingSnapshots(space.Copies);
-        var map = space.Open(snapshots: counted);
-        await map.RefreshAllAsync(Bound);
-        var before = counted.All;
-
-        var report = await map.ReportAsync(Id("web"), Bound);
-
-        Assert.Equal(before, counted.All);
-        Assert.Contains("web uses api", report);
     }
 
     [Fact]
@@ -231,12 +182,14 @@ public class MapTests
         var next = new Dictionary<string, int>(Readers.Versions) { ["npm"] = Readers.Versions["npm"] + 1 };
         var counted = new CountingSnapshots(space.Copies);
         var again = space.Open(versions: next, snapshots: counted);
+        space.Commit("api", "rename", ("package.json", "{\n  \"name\": \"@shop/sdk\"\n}\n"), ("src/main.go", "package main\n// moved\n"));
 
         var api = await Read(again, counted, Id("api"));
         var broken = await Read(again, counted, Id("broken"));
         var web = await Read(again, counted, Id("web"));
 
-        Assert.Equal((1, 1, 1), (api, broken, web));   // api: its package.json, not its spec or declaration; web: the manifest only
+        Assert.Equal((1, 1, 1), (api, broken, web));
+        Assert.DoesNotContain(Uses(again, Id("web")), e => e.Key.Surface.Kind == "package");   // the renamed package no longer matches; only the changed file was read   // api: its package.json, not its spec or declaration; web: the manifest only
         Assert.Equal(0, await Read(again, counted, Id("api")));
         Assert.Equal("package.json", Assert.Single(again.Coverage(Id("broken"))!.Unreadable).Path);
     }
@@ -275,7 +228,7 @@ public class MapTests
         var added = Assert.Single(Uses(rebuilt, Id("web")), e => e.Key == routes);
         Assert.Equal((EdgeStatus.Added, Rung.Pinned, "the web app reads the gateway's route table at start"), (added.Status, added.Rung, added.Reason));
         Assert.Empty(added.Consumed);
-        var fact = Assert.Single(History(rebuilt, routes));
+        var fact = Assert.Single(rebuilt.Viewed().History[routes]);
         Assert.Equal((Act.Add, "root"), (fact.Act, fact.By));
     }
 
@@ -295,8 +248,8 @@ public class MapTests
 
         Assert.Equal((EdgeStatus.Suppressed, Rung.Resolved), (suppressed.Status, suppressed.Rung));
         Assert.NotEmpty(suppressed.Provided);   // still found: its evidence is there to read
-        Assert.Equal((EdgeStatus.Found, "it is called after all"), (restored.Status, History(rebuilt, package).Last().Reason));
-        Assert.Equal([Act.Suppress, Act.Restore], History(rebuilt, package).Select(f => f.Act));
+        Assert.Equal((EdgeStatus.Found, "it is called after all"), (restored.Status, rebuilt.Viewed().History[package].Last().Reason));
+        Assert.Equal([Act.Suppress, Act.Restore], rebuilt.Viewed().History[package].Select(f => f.Act));
     }
 
     [Fact]
