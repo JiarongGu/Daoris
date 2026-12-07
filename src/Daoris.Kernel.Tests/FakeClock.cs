@@ -6,7 +6,7 @@ namespace Daoris.Kernel.Tests;
 sealed class FakeClock : TimeProvider
 {
     readonly object gate = new();
-    readonly List<Timer> timers = [];
+    readonly List<FakeTimer> timers = [];
     DateTimeOffset now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     TaskCompletionSource armed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -16,7 +16,7 @@ sealed class FakeClock : TimeProvider
         get { lock (gate) return now; }
         set
         {
-            List<Timer> due;
+            List<FakeTimer> due;
             lock (gate)
             {
                 now = value;
@@ -39,7 +39,7 @@ sealed class FakeClock : TimeProvider
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
-        var timer = new Timer(this, callback, state);
+        var timer = new FakeTimer(this, callback, state);
         timer.Change(dueTime, period);
         return timer;
     }
@@ -62,7 +62,7 @@ sealed class FakeClock : TimeProvider
         }
     }
 
-    sealed class Timer(FakeClock clock, TimerCallback callback, object? state) : ITimer
+    sealed class FakeTimer(FakeClock clock, TimerCallback callback, object? state) : ITimer
     {
         readonly TimerCallback callback = callback;
         readonly object? state = state;
