@@ -79,8 +79,8 @@ Declared in `daoris.json`; look here before searching.
 ## This repository
 
 - The product is being rebuilt unit by unit (D379, `ROADMAP.md`; one design note per slice in `docs/rebuild/`). New code
-  lives in the projects of `Daoris.Rebuild.slnx`. The old product is in the reference area, `local/reference/` (read-only,
-  `INDEX.md`): never built on, never imported.
+  lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D410). The old
+  product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
 - Node 26 and the .NET 10 SDK. A worktree starts with `node tools/worktree-setup.mjs`. A checkout builds the desktop only after `npm ci` in
   `src/Daoris.Page` (the setup tool does it in a worktree): the build runs the page's compiler.
 - While working: `dotnet build Daoris.Rebuild.slnx` and your unit's tests. Before done: `node tools/rebuild-checks.ts`,
