@@ -48,8 +48,8 @@ public static class Modes
 }
 
 /// <summary>What the agent's asks come to in a mode: each reaches AskPermission (Asks), none arises (Full), it only reads (ReadOnly), the harness decides alone and
-/// none reaches Daoris (Own: Claude's `auto`), or its own review lets through what it finds safe and asks about the rest (Review: Codex's `agent`, as its mode list
-/// describes it).</summary>
+/// none reaches Daoris (Own: Claude's `auto`), or its own review lets through what it finds safe and asks about the rest (Review: Codex's `auto_review`, which let a
+/// write outside the copy run on its own approval in the 2026-12-07 trial).</summary>
 public enum Asking { Asks, Full, ReadOnly, Own, Review }
 
 /// <summary>The mode a run's session reported once open, by the agent's own id (ACP's `session/new` `modes`, then each mode update; Codex's thread open reply, its sandbox, approvals and

@@ -40,7 +40,8 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
             var opened = await Request(s.Resume is null ? "thread/start" : "thread/resume", Thread(asked), ct);
             var thread = Str(opened?["thread"]?["id"]) ?? throw new PeerError("the thread was given no id");
             ran = CodexShapes.Opened(opened) ?? throw new PeerError("the thread named no sandbox it opened with");
-            if (CodexShapes.Width(asked, ran) > 0) throw new PeerError($"the thread opened wider than asked: asked {asked.Id}; it opened with {ran.Id}");
+            if (CodexShapes.Width(asked, ran) > 0)
+                throw new PeerError($"the thread opened wider than asked: asked {asked.Id} {asked.Box.ToJsonString()}; it opened with {ran.Id} {ran.Box.ToJsonString()}");
             (conversation, model) = (thread, Str(opened?["model"]));
         }
         catch (Exception e) when (e is PeerError or IOException)
@@ -142,10 +143,16 @@ internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
         }
     }
 
-    /// <summary>The thread's place, sandbox and approvals; a new thread also gets the run's tools (a resume has no field for them: the thread keeps those it was started with).</summary>
+    /// <summary>The thread's place, sandbox and approvals, and the rest Codex would take from the account's home or the folder (<see cref="CodexShapes.Stated"/>: the copy's folders untrusted, the
+    /// sandbox's fields, git's variables the process was given); a new thread also gets the run's tools (a resume has no field for them: the thread keeps those it was started with).</summary>
     JsonObject Thread(CodexShapes.Policy policy)
     {
-        var p = new JsonObject { ["cwd"] = s.WorkingDirectory, ["sandbox"] = policy.Sandbox, ["approvalPolicy"] = policy.Approval, ["approvalsReviewer"] = policy.Reviewer };
+        var git = spec?.Environment.Where(e => e.Key.StartsWith("GIT_CONFIG_", StringComparison.OrdinalIgnoreCase) && e.Value is not null).Select(e => KeyValuePair.Create(e.Key, e.Value!)) ?? [];
+        var p = new JsonObject
+        {
+            ["cwd"] = s.WorkingDirectory, ["sandbox"] = policy.Sandbox, ["approvalPolicy"] = policy.Approval, ["approvalsReviewer"] = policy.Reviewer,
+            ["config"] = CodexShapes.Stated(policy, LaunchEnvironment.Repositories(s.WorkingDirectory), git),
+        };
         if (s.Model is { } asked) p["model"] = asked;
         if (s.Resume is not null) p["threadId"] = s.Resume;
         else if (served.Any) p["dynamicTools"] = new JsonArray([.. served.Listed().Select(t => { var spec = t!.DeepClone(); spec["type"] = "function"; return spec; })]);

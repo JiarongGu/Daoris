@@ -26,6 +26,8 @@ internal abstract class ProcessDoor : IDoor
     protected string conversation;
 
     protected HeldProcess? process;
+    /// <summary>What the process was started as: its program, arguments and environment.</summary>
+    protected ProcessSpec? spec;
     protected LinePeer? peer;
     protected Stderr? stderr;
     /// <summary>The run is reaped: a tool call still waiting ends with the run it came over.</summary>
@@ -40,7 +42,7 @@ internal abstract class ProcessDoor : IDoor
     /// <summary>Starts the process and reads its lines into <paramref name="incoming"/>; the exception where it could not start.</summary>
     protected Exception? Launch(Action<string, JsonObject> incoming)
     {
-        try { process = Start.Held.Start(Start.Spec(), Start.Owner); }
+        try { process = Start.Held.Start(spec = Start.Spec(), Start.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process);
         peer = new LinePeer(process, incoming);

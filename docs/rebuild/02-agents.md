@@ -185,18 +185,25 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   The process is `codex app-server` with the account's `CODEX_HOME`, and on Windows `-c windows.sandbox="unelevated"` before `app-server`; the server's frames carry no `jsonrpc` field, and its schema takes the one `LinePeer` writes. `initialize {clientInfo, capabilities: {experimentalApi: true}}`,
   `initialized`, then `thread/start {cwd, sandbox, approvalPolicy, approvalsReviewer, model?, dynamicTools?}` or `thread/resume {threadId, …}` (it has no `dynamicTools` field: a resumed thread keeps the tools it was started with, so a resume gives none and reports no `ServerGiven` for them; a call the thread makes is answered by this run's handler, or refused as unknown where this run has none of that name; a run that needs tools the thread lacks is a new thread, briefed, by the caller),
   `turn/start {threadId, input, effort?}` for each prompt (its reply's turn id is kept for a stop only while that turn is still the one running), and `turn/interrupt {threadId, turnId}` for a stop (waited for five seconds, then the process is ended). The thread is persisted (not ephemeral) so a resume finds it.
-  - **Every setting stated per session, nothing written** (design 44, full takeover): Daoris writes nothing into the account's home or the copy, so the folder stays untrusted and the repository's
-    own `.codex/config.toml` never loads; the sandbox and approvals stated at the open still hold there (trial of 2026-12-07 on 0.172 and 0.174). What differs by system is a row of data in
-    `CodexAdapter`, keyed by the system, never a branch in the door: on Windows the sandbox is the unelevated one (a restricted token from the user's own, needing no administrator's setup), without
-    which read-only and workspace-write refuse every command; and because that token does not own the copy, git, which refuses a repository whose owner is not the caller, is told the copy and the
-    repository it is a worktree of are safe, each by its exact path, in git's own variables after any the host had (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_n = safe.directory`; `LaunchEnvironment.SafeToGit`):
-    never a wildcard, never a file. Several sessions share one home with no queue, since none writes there.
+  - **Every setting stated per session, nothing written** (design 44, full takeover; trials of 2026-12-07 on 0.172 and 0.174): Daoris writes nothing into the account's home or the copy. Codex
+    itself marks a folder trusted in the home (`[projects.'<path>'] trust_level = "trusted"`) when a thread opens writable there, and then loads the folder's own `.codex/config.toml`; so each
+    open states, in `thread/start`'s `config` (`CodexShapes.Stated`), the copy's folders (its top, found by walking up from where the session starts, and the repository it is a worktree of)
+    untrusted, which stops that write and keeps their config out. A folder the account's home already trusts (Codex marked it at an earlier open, or the owner did) still loads its own
+    config: what Daoris states at the open (the sandbox and its fields, the approvals, the reviewer, git's variables) is stated over it, but a setting it adds that Daoris does not state (its
+    model's effort, say) applies. The same `config` states workspace-write's every field (`sandbox_workspace_write`: no root beyond the copy, no network, the system's temporary folders
+    writable as Codex's default has them), so an account's own settings widen none. What differs by system is a row of data in `CodexAdapter`, keyed by the system, never a branch in the door:
+    on Windows the sandbox is the unelevated one (a restricted token from the user's own, needing no administrator's setup), without which read-only and workspace-write refuse every command;
+    and because that token does not own the copy, git, which refuses a repository whose owner is not the caller, is told the copy's top and the repository it is a worktree of are safe, each by
+    its exact path, in git's own variables after any the host had (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_n = safe.directory`; `LaunchEnvironment.SafeToGit`), never a wildcard, never a file:
+    in the process environment, and again in the shell's own set (`shell_environment_policy.set.*` in the open's `config`), so an account whose shell keeps only its core variables still
+    passes them on. Several sessions share one home with no queue, since none writes there.
   - **Modes** (`CodexShapes.PolicyOf`): Ask read-only, approvals on request, reviewed by the user (each write or network act is an ask; one the gate allows runs outside the sandbox and lands); Read read-only and
     never asking (a write is refused); Full `danger-full-access` and never asking; Own `workspace-write` and on request with Codex's own `auto_review`, which asks only about what it finds unsafe.
     The table is the door's: no `session/set_mode` is sent. `Run.Mode` is what the thread's open (or resume) reply says it runs with, never the mode asked: its id is the sandbox, approvals and reviewer
-    in Codex's words (`read-only, on-request, user`), and what its asks come to follows from them (`CodexShapes.AskingOf`). A reply wider than asked (a wider sandbox, the network, asks where none were
-    asked, or a reviewer that is not the user) stops the start with both named and sends no turn; a narrower one runs and is reported as what ran. On Windows the first workspace-write command
-    in a home was slow in the trial (one turn timed out at four minutes on 0.172, another took two on 0.174); later ones ran at once.
+    in Codex's words (`read-only, on-request, user`), and what its asks come to follows from them (`CodexShapes.AskingOf`). Every field of the reply's sandbox is compared: a reply wider than asked
+    (a wider sandbox, a field of it left out, a root beyond the copy, the network, asks where none were asked, or a reviewer that is not the user) stops the start with both named and sends no turn;
+    a narrower one runs and is reported as what ran. Own's reviewer is Codex's: in the trial it let a write outside the copy, which the sandbox refused, run on its own approval, with nothing
+    asked of the gate. On Windows the first workspace-write command in a home was slow in the trial (one turn timed out at four minutes on 0.172, another took two on 0.174); later ones ran at once.
   - **Asks** are server requests: `item/commandExecution/requestApproval` (`Bash`, detail the command), `item/fileChange/requestApproval` (`Edit`), `item/permissions/requestApproval` (`Permissions`) and the v1
     `execCommandApproval` and `applyPatchApproval`, each to `AskPermission` as ACP's `session/request_permission` is. An allow is once (`accept`, `approved`, the requested permissions for the turn), never `acceptForSession`;
     a deny is `decline`, `{denied: {rejection}}`, or no permissions. An ask of another thread (a helper's) names that thread as its opener. `item/tool/requestUserInput` and `mcpServer/elicitation/request` are refused as not supported.
@@ -371,9 +378,9 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Agents.Stub`; the s
 - The Daoris assistant (`Assistant`, window slice 8, `13-window.md`, D393) is root’s conversation with one agent cast as the `assistant` role: the tools it is
   served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks are her line's asks (`Asking.PermitAsync`, the one ruler); it also judges *Get started*.
 - `StartRequest.Mode` is Own (the default), Ask, Full or Read, each but Own set as the agent's own mode
-  (above); a start in a mode the agent has not is refused with its reason. What a mode's asks come to is the adapter's (`AgentAdapter.Ran`): Claude's `auto`
-  and any mode it does not name decide alone; Codex's `agent` is its own review, which asks only about what it finds unsafe (its recorded mode list says so;
-  not measured in a turn). Whether its own settings allow some acts unasked is read where Claude's adapter reads them (`settings.js` in claude-agent-acp):
+  (above); a start in a mode the agent has not is refused with its reason. What a mode's asks come to is, for an ACP agent, the adapter's (`AgentAdapter.Ran`): Claude's `auto`
+  and any mode it does not name decide alone; for Codex, what its thread's open reply gives (`CodexShapes.AskingOf`, the Codex door above), where its own `auto_review`
+  lets through what it finds safe. Whether its own settings allow some acts unasked is read where Claude's adapter reads them (`settings.js` in claude-agent-acp):
   the account's `settings.json`, the working directory's `.claude/settings.json` and `.claude/settings.local.json`, and the managed policy file. A
   `current_mode_update` or `config_option_update` after the open is a `ModeChanged` fact. A run also hands on
   `MessageEnded` when the agent's message is cut by a call, so a starter can read its last message alone.

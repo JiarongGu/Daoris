@@ -51,13 +51,15 @@ internal static class LaunchEnvironment
         return new[] { ".cmd", ".exe" }.Select(extension => program + extension).FirstOrDefault(File.Exists) ?? program;
     }
 
-    /// <summary>Git's own variables naming the launch's folder, and the repository it is a worktree of, safe (`safe.directory`), each by its exact path, after any the host had: for an agent whose
-    /// sandbox runs a command under a token that does not own the copy, where git refuses a repository as of dubious ownership. Never a wildcard, never a file.</summary>
+    /// <summary>Git's own variables naming the repository the launch's folder is in, and the one it is a worktree of, safe (`safe.directory`), each by its exact path, after any the host had: for an agent
+    /// whose sandbox runs a command under a token that does not own the copy, where git refuses a repository as of dubious ownership. Never a wildcard, never a file; none outside a repository.</summary>
     public static IReadOnlyDictionary<string, string> SafeToGit(LaunchInput input)
     {
         var count = int.TryParse(input.Inherited.GetValueOrDefault("GIT_CONFIG_COUNT"), out var had) && had > 0 ? had : 0;
         var safe = new Dictionary<string, string>();
-        foreach (var folder in Repositories(input.WorkingDirectory))
+        var repositories = Repositories(input.WorkingDirectory);
+        if (repositories.Count == 0) return safe;
+        foreach (var folder in repositories)
         {
             safe[$"GIT_CONFIG_KEY_{count}"] = "safe.directory";
             safe[$"GIT_CONFIG_VALUE_{count++}"] = folder.Replace('\\', '/');
@@ -66,23 +68,27 @@ internal static class LaunchEnvironment
         return safe;
     }
 
-    // The folder, then, where its `.git` is a file naming a worktree's entry (as a copy's is), the repository that entry's `commondir` names: the folder its `.git` is in.
-    static IEnumerable<string> Repositories(string folder)
+    /// <summary>The repository a folder is in, by its top (the nearest folder up from it that holds a `.git`), then, where that `.git` is a file naming a worktree's entry (as a copy's is), the
+    /// repository that entry's `commondir` names: the folder its `.git` is in. None outside a repository. (A main checkout made with `--separate-git-dir` is not a layout Daoris makes.)</summary>
+    internal static IReadOnlyList<string> Repositories(string folder)
     {
-        var full = Path.GetFullPath(folder).TrimEnd('\\', '/');
+        var top = Path.GetFullPath(folder).TrimEnd('\\', '/');
+        while (!Path.Exists(Path.Combine(top, ".git")))
+            if (Path.GetDirectoryName(top) is { Length: > 0 } up) top = up.TrimEnd('\\', '/');
+            else return [];
         string? main = null;
         try
         {
-            var dotGit = Path.Combine(full, ".git");
+            var dotGit = Path.Combine(top, ".git");
             if (File.Exists(dotGit) && File.ReadAllText(dotGit).Trim() is var line && line.StartsWith("gitdir:", StringComparison.Ordinal)
-                && Path.GetFullPath(line["gitdir:".Length..].Trim(), full) is var entry && File.Exists(Path.Combine(entry, "commondir")))
+                && Path.GetFullPath(line["gitdir:".Length..].Trim(), top) is var entry && File.Exists(Path.Combine(entry, "commondir")))
             {
                 var common = Path.GetFullPath(File.ReadAllText(Path.Combine(entry, "commondir")).Trim(), entry).TrimEnd('\\', '/');
                 main = Path.GetFileName(common) == ".git" ? Path.GetDirectoryName(common) : common;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }   // an unreadable `.git`, or one naming no path, names no other repository
-        return main is null ? [full] : [full, main];
+        return main is null ? [top] : [top, main];
     }
 
     /// <summary>The variables this process itself holds: what a launch may inherit.</summary>

@@ -39,14 +39,12 @@ internal abstract class AgentAdapter
     public virtual string? FullModeId => null;
     /// <summary>The id of the agent's own ask mode (each act it asks about is sent as `session/request_permission`); null for an agent that has none.</summary>
     public virtual string? AskModeId => null;
-    /// <summary>The id of the agent's own default where it asks about what its own review finds unsafe (Codex's `agent`); null for an agent with none.</summary>
-    public virtual string? ReviewModeId => null;
     /// <summary>The files whose allow rules the agent honours without asking, for an account's home and a working directory; none for an agent that reads none.</summary>
     public virtual IEnumerable<string> SettingsFiles(string home, string cwd) => [];
 
-    /// <summary>What a reported mode means for the run's asks, and whether the agent's own settings allow some acts without asking.</summary>
+    /// <summary>What a mode an ACP agent reports means for the run's asks, and whether the agent's own settings allow some acts without asking.</summary>
     public ModeRan Ran(string mode, string home, string cwd) => new(mode, mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
-        : mode == ReviewModeId ? Asking.Review : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
+        : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
     /// <summary>The door a run of this agent is driven through: the ACP door, unless the agent is driven natively.</summary>
     internal virtual IDoor Door(DoorStart start) => new AcpDoor(start);
     /// <summary>The agent's own command a native door starts instead of its program (Codex's `app-server`); null for an agent run by its ACP program.</summary>
@@ -195,7 +193,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
 /// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
 /// snapshot), so only what a process that exited wrote to its error stream is read from words here. It signs in over app-server too (<see cref="CodexDoor.SignInAsync"/>); until the native
 /// install, the codex-acp package is still what is installed and updated, and where the CLI comes from. Every setting a run needs is stated for its session (a `-c` before `app-server`, the
-/// environment, the thread's open): nothing is written into the account's home, so the folder stays untrusted and the repository's own Codex config never loads.</summary>
+/// environment, the thread's open): Daoris writes nothing into the account's home, and the open states the copy's folders untrusted, so Codex marks none of them trusted there itself.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter
 {
     // What Codex is told on the system it runs on, keyed by the system: the settings given before `app-server`, and whether its sandbox runs a command under a token that does not own the
@@ -222,11 +220,10 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     // The adapter depends on the Codex CLI package, which installs beside it.
     public override string? FindCli(string install) =>
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
-    // Its modes as its ACP adapter names them, so a start of each is taken; the door states each as a sandbox and approvals (`CodexShapes.PolicyOf`) and reports what the thread opened with.
+    // Its modes as its ACP adapter named them, so a start of each is taken; the door states each as a sandbox and approvals (`CodexShapes.PolicyOf`) and reports what the thread opened with.
     public override string? ReadModeId => "read-only";
     public override string? FullModeId => "agent-full-access";
     public override string? AskModeId => "read-only";   // read-only with approvals on request: every change or network act reaches the gate
-    public override string? ReviewModeId => "agent";   // its default, workspace-write with its own auto review: asks only about actions it detects as potentially unsafe
     protected override IReadOnlyList<string> Openings => ["not logged in"];
 
     public override UsageProbe Usage => new(AppServer,

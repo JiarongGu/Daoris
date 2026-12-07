@@ -8,11 +8,12 @@ namespace Daoris.Agents;
 /// the kind a typed error is, the reset a snapshot gives, and the tokens a breakdown holds. A shape a newer CLI changes is read as absent, never thrown.</summary>
 internal static class CodexShapes
 {
-    /// <summary>A thread's sandbox (`read-only`, `workspace-write`, `danger-full-access`, or the name a reply gives another), whether it reaches the network, when it asks (`never`, `on-request`,
-    /// or what a reply names), and who reviews what it asks (`user`, which is the gate, or Codex's own `auto_review`). Its id is these in Codex's words: what a run reports as the mode it ran in.</summary>
-    public sealed record Policy(string Sandbox, string Approval, string Reviewer, bool Network = false)
+    /// <summary>A thread's sandbox (`read-only`, `workspace-write`, `danger-full-access`, or the name a reply gives another) and its every field as the reply gives them (<paramref name="Box"/>,
+    /// `{type, writableRoots, networkAccess, …}`), when it asks (`never`, `on-request`, or what a reply names), and who reviews what it asks (`user`, which is the gate, or Codex's own
+    /// `auto_review`). Its id is these in Codex's words: what a run reports as the mode it ran in.</summary>
+    public sealed record Policy(string Sandbox, string Approval, string Reviewer, JsonObject Box)
     {
-        public string Id => $"{Sandbox}{(Network && Sandbox != FullAccess ? " with network" : "")}, {Approval}, {Reviewer}";
+        public string Id => $"{Sandbox}{(Sandbox != FullAccess && Box["networkAccess"] is JsonValue v && v.TryGetValue<bool>(out var on) && on ? " with network" : "")}, {Approval}, {Reviewer}";
     }
 
     const string FullAccess = "danger-full-access";
@@ -20,37 +21,77 @@ internal static class CodexShapes
     // Narrowest first in each: a value not named is wider than every one named (a reply's sandbox, approvals or reviewer this reading does not know).
     static readonly string[] Sandboxes = ["read-only", "workspace-write", FullAccess], Approvals = ["never", "on-request"], Reviewers = ["user", "auto_review"];
 
-    // The names a reply gives a sandbox (`{type: readOnly}`), as a thread's open asks for it.
-    static readonly Dictionary<string, string> Asked = new() { ["readOnly"] = "read-only", ["workspaceWrite"] = "workspace-write", ["dangerFullAccess"] = FullAccess };
+    // Each sandbox with every field Codex reports of it (schema 0.172 and 0.174), as a mode asks it: no root beyond the copy, no network, the system's temporary folders writable as Codex's own
+    // default has them (builds write there). Every field is stated at the open, so an account's own settings widen none, and a reply that leaves one out is wider.
+    static readonly Dictionary<string, JsonObject> Boxes = new()
+    {
+        ["read-only"] = new() { ["type"] = "readOnly", ["networkAccess"] = false },
+        ["workspace-write"] = new() { ["type"] = "workspaceWrite", ["writableRoots"] = new JsonArray(), ["networkAccess"] = false, ["excludeTmpdirEnvVar"] = false, ["excludeSlashTmp"] = false },
+        [FullAccess] = new() { ["type"] = "dangerFullAccess" },
+    };
 
     /// <summary>Ask: read-only, asking on request (proved on Windows, 0.172 and 0.174: a write the sandbox refuses is asked about, and lands once allowed). Read: read-only and never asking, so
-    /// nothing reaches the gate and a write is refused. Full: full access, no asks. Own: Codex's default, workspace-write with its own review, which asks only about what it finds unsafe.</summary>
+    /// nothing reaches the gate and a write is refused. Full: full access, no asks. Own: Codex's default, workspace-write with its own review, which asks only about what it finds unsafe (and
+    /// may let a write outside the copy run unasked, the 2026-12-07 trial).</summary>
     public static Policy PolicyOf(RunMode mode) => mode switch
     {
-        RunMode.Ask => new("read-only", "on-request", "user"),
-        RunMode.Read => new("read-only", "never", "user"),
-        RunMode.Full => new(FullAccess, "never", "user", Network: true),
-        _ => new("workspace-write", "on-request", "auto_review"),
+        RunMode.Ask => Asked("read-only", "on-request", "user"),
+        RunMode.Read => Asked("read-only", "never", "user"),
+        RunMode.Full => Asked(FullAccess, "never", "user"),
+        _ => Asked("workspace-write", "on-request", "auto_review"),
     };
+
+    static Policy Asked(string sandbox, string approval, string reviewer) => new(sandbox, approval, reviewer, Boxes[sandbox].DeepClone().AsObject());
+
+    /// <summary>What a thread's open states beyond its sandbox's name, in Codex's own config (`thread/start`'s `config`): each of the copy's <paramref name="folders"/> untrusted, so Codex marks
+    /// none of them trusted in the account's home (it does on a writable open) and their own `.codex/config.toml` adds nothing; workspace-write's fields, so the home's own widen none; and
+    /// <paramref name="shell"/>, git's variables, in the shell's own set, so an account whose shell keeps only its core variables still passes them on.</summary>
+    public static JsonObject Stated(Policy asked, IEnumerable<string> folders, IEnumerable<KeyValuePair<string, string>> shell)
+    {
+        var config = new JsonObject { ["projects"] = new JsonObject(folders.Select(f => KeyValuePair.Create(f, (JsonNode?)new JsonObject { ["trust_level"] = "untrusted" }))) };
+        if (asked.Sandbox == "workspace-write")
+            config["sandbox_workspace_write"] = new JsonObject(asked.Box.Where(f => f.Key != "type").Select(f => KeyValuePair.Create(Snake(f.Key), f.Value?.DeepClone())));
+        foreach (var (name, value) in shell) config["shell_environment_policy.set." + name] = value;
+        return config;
+    }
+
+    static string Snake(string field) => string.Concat(field.Select(c => char.IsUpper(c) ? "_" + char.ToLowerInvariant(c) : c.ToString()));
 
     /// <summary>The policy a thread's open or resume reply says it runs with (`sandbox`, `approvalPolicy`, `approvalsReviewer`); null where it names no sandbox. Approvals of another shape than a name
     /// (`granular`) are named by their kind.</summary>
     public static Policy? Opened(JsonNode? reply)
     {
-        if ((Str(reply?["sandbox"]?["type"]) ?? Str(reply?["sandbox"])) is not { } sandbox) return null;
-        var named = Asked.GetValueOrDefault(sandbox, sandbox);
+        var box = reply?["sandbox"] as JsonObject ?? new JsonObject { ["type"] = Str(reply?["sandbox"]) };
+        if (Str(box["type"]) is not { } sandbox) return null;
+        var named = Boxes.FirstOrDefault(b => Str(b.Value["type"]) == sandbox).Key ?? sandbox;
         var approval = Str(reply?["approvalPolicy"]) ?? (reply?["approvalPolicy"] as JsonObject)?.FirstOrDefault().Key ?? "";
-        return new(named, approval, Str(reply?["approvalsReviewer"]) ?? "", named == FullAccess || reply?["sandbox"]?["networkAccess"] is JsonValue v && v.TryGetValue<bool>(out var on) && on);
+        return new(named, approval, Str(reply?["approvalsReviewer"]) ?? "", box.DeepClone().AsObject());
     }
 
-    /// <summary>How the policy a thread opened with stands to the one asked: wider (1) where it may do anything more unasked (a wider sandbox, the network, asks where none were asked, or a
-    /// reviewer that is not the gate), else narrower (-1) where it may do less, else the same (0).</summary>
+    /// <summary>How the policy a thread opened with stands to the one asked: wider (1) where it may do anything more unasked (a wider sandbox, a field of it left out, a root beyond the asked, the
+    /// network, temporary folders the asked left out, asks where none were asked, or a reviewer that is not the gate), else narrower (-1) where it may do less, else the same (0).</summary>
     public static int Width(Policy asked, Policy ran)
     {
         static int Rank(string[] order, string value) => Array.IndexOf(order, value) is var at and >= 0 ? at : order.Length;
-        int[] steps = [Rank(Sandboxes, ran.Sandbox) - Rank(Sandboxes, asked.Sandbox), (ran.Network ? 1 : 0) - (asked.Network ? 1 : 0),
-            Rank(Approvals, ran.Approval) - Rank(Approvals, asked.Approval), Rank(Reviewers, ran.Reviewer) - Rank(Reviewers, asked.Reviewer)];
+        var fields = Boxes.GetValueOrDefault(ran.Sandbox)?.Where(f => f.Key != "type") ?? [];
+        int[] steps = [Rank(Sandboxes, ran.Sandbox) - Rank(Sandboxes, asked.Sandbox), Rank(Approvals, ran.Approval) - Rank(Approvals, asked.Approval),
+            Rank(Reviewers, ran.Reviewer) - Rank(Reviewers, asked.Reviewer), .. fields.Select(f => Wider(f.Key, asked.Box[f.Key] ?? f.Value, ran.Box[f.Key]))];
         return steps.Any(s => s > 0) ? 1 : steps.Any(s => s < 0) ? -1 : 0;
+    }
+
+    // One field of a sandbox: one the reply leaves out, or gives in a shape not read here, is wider; roots beyond the asked are wider, fewer narrower; the network on is wider; a temporary
+    // folder left writable (`exclude…: false`) is wider.
+    static int Wider(string field, JsonNode? asked, JsonNode? ran)
+    {
+        if (field == "writableRoots")
+        {
+            if (ran is not JsonArray roots) return 1;
+            var (had, has) = ((asked as JsonArray ?? []).Select(Str).ToHashSet(), roots.Select(Str).ToHashSet());
+            return has.Except(had).Any() ? 1 : had.Except(has).Any() ? -1 : 0;
+        }
+        if (ran is not JsonValue r || !r.TryGetValue<bool>(out var now)) return 1;
+        var before = asked is JsonValue a && a.TryGetValue<bool>(out var was) && was;
+        return now == before ? 0 : now != field.StartsWith("exclude", StringComparison.Ordinal) ? 1 : -1;
     }
 
     /// <summary>What a run's asks come to under the policy its thread opened with: each to the gate where it asks and the user reviews, Codex's own review first where another does, none past a
