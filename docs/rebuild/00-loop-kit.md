@@ -104,9 +104,12 @@ Lands one branch on `main` in the main checkout:
    `git worktree list --porcelain`).
 2. In the branch's worktree: `git rebase main`; on conflict, `git rebase --abort` and refuse, naming the files.
 3. Refuses a commit on the branch above `main` whose message lacks a `Co-Authored-By:` line, naming it.
-4. Runs `tools/rebuild-checks.ts --dir <worktree>`; red refuses with the step and its log path. When the branch already
-   held `main` (a fast-forward) and its tree has a receipt of the same tool version, the run is skipped and the message
-   says when the receipt was made; main moved, a rebase, a changed tool or `--recheck` run the checks.
+4. Runs `tools/rebuild-checks.ts --dir <worktree>`, main's, or the branch's own where the branch changes them (its tool
+   files differ from main's: main's would judge a rule the branch brings by the one it replaces); red refuses with the
+   step and its log path. When the branch already held `main` (a fast-forward) and its tree has a receipt of the version
+   of the checks that judge it, the run is skipped and the message says when the receipt was made; main moved, a
+   rebase, a changed tool or `--recheck` run the checks. Then the branch's commit messages go through the private-name
+   scan (`daoris check names --message`), whichever checks ran.
 5. In the main checkout: `git merge --ff-only <branch>`. With `--push`, `git push origin main`.
 6. Prints the landed range and the census rows.
 

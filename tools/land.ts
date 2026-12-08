@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { census, format, isProductionFile, loadConfig } from "./size-census.ts";
 import { copyCarried } from "./worktree-setup.mjs";
-import { acquireLock, checksVersion, findReceipt, treeOf } from "./receipt.ts";
+import { acquireLock, checksVersion, findReceipt, toolVersion, treeOf } from "./receipt.ts";
 import { doctrineDll } from "./rebuild-checks.ts";
 
 export type Options = { main: string; dryRun?: boolean; push?: boolean; checks?: string[]; waiveTestsFirst?: string; recheck?: boolean };
@@ -45,13 +45,16 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   }
 
   const holdsMain = git(worktree, "merge-base", "--is-ancestor", "main", "HEAD").ok;
-  // A fast-forward whose tree a builder's green run already judged, with this tool, needs no second run.
-  const receipt = holdsMain && !o.recheck ? findReceipt(worktree, treeOf(worktree), checksVersion(main)) : null;
   if (!holdsMain && !git(worktree, "rebase", "main").ok) {
     const files = git(worktree, "diff", "--name-only", "--diff-filter=U").out.split(/\r?\n/).filter(Boolean);
     git(worktree, "rebase", "--abort");
     return refuse(`rebase onto main conflicts in: ${files.join(", ")}`);
   }
+  // A branch that changes the checks is judged by its own: main's would judge a rule it brings by the one it replaces. The message scan below stays.
+  const own = ownTools(worktree);
+  if (own) appendFileSync(logFile, "checks: the branch's own, which it changes\n");
+  // A fast-forward whose tree a builder's green run already judged, with these checks, needs no second run.
+  const receipt = holdsMain && !o.recheck ? findReceipt(worktree, treeOf(worktree), checksVersion(main, own ?? undefined)) : null;
   // What is judged is this sha, and what lands is this sha: a branch that moves during the checks lands nothing unchecked.
   const tip = git(worktree, "rev-parse", "HEAD").out;
 
@@ -74,7 +77,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
     if (touches && firstProduction.length > 0) appendFileSync(logFile, `tests first waived: ${o.waiveTestsFirst}\n`);
   }
 
-  const checks = o.checks ?? [process.execPath, join(import.meta.dirname, "rebuild-checks.ts")];
+  const checks = o.checks ?? [process.execPath, join(own ?? import.meta.dirname, "rebuild-checks.ts")];
   const verdicts = join(main, "local", "land", "verdicts.jsonl");
   // The files git does not keep that the checks need (the private-name scan's list), as the repository declares them for every copy.
   appendFileSync(logFile, copyCarried(main, worktree) + "\n");
@@ -99,6 +102,12 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   try { const c = census(main); rows = format(c.rows, c.total); } catch { /* a checkout without units.json */ }
   return { ok: true, message: `${reused ? reused + "\n" : ""}landed:\n${range}\n${rows}` };
   }
+}
+
+/** The branch's `tools` folder where its checks differ from these, main's; null where they are the same or it has none. */
+function ownTools(worktree: string): string | null {
+  const tools = join(worktree, "tools");
+  return existsSync(join(tools, "rebuild-checks.ts")) && toolVersion(tools) !== toolVersion() ? tools : null;
 }
 
 if (import.meta.main) {
