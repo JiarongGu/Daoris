@@ -88,9 +88,9 @@ sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
 sealed class FlakyWork(IWork inner) : IWork
 {
     public bool FailNextExit;
-    /// <summary>When set, the next exit is written and then fails: a kill between the session's exit and the line's close.</summary>
+    /// <summary>When set, the next exit is written and then fails: a kill between the ledger session's exit and the session's close.</summary>
     public bool FailAfterExit;
-    /// <summary>While set, an exit waits for it: the slow call a landing makes under its line's lock.</summary>
+    /// <summary>While set, an exit waits for it: the slow call a landing makes under its session's lock.</summary>
     public Task? HoldExit;
 
     public async Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct)
@@ -133,7 +133,7 @@ sealed class FlakyWork(IWork inner) : IWork
     public IReadOnlyList<IRowSource> Rows => inner.Rows;
 }
 
-/// <summary>The agents a line starts parts with, where the next <see cref="Fail"/> starts can be made to throw.</summary>
+/// <summary>The agents a session starts parts with, where the next <see cref="Fail"/> starts can be made to throw.</summary>
 sealed class FlakyAgents(Func<IAgents> inner) : IAgents
 {
     public int Fail;
@@ -146,7 +146,7 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 }
 
-/// <summary>A scratch repository `r` on `main`, the real copies, delivery and work over it, the stub agent behind an account, and lines.</summary>
+/// <summary>A scratch repository `r` on `main`, the real copies, delivery and work over it, the stub agent behind an account, and sessions.</summary>
 sealed class World : IDisposable
 {
     public static readonly RepoId Id = new("r");
@@ -157,7 +157,7 @@ sealed class World : IDisposable
 
     public readonly Scratch Scratch = new();
     readonly Scratch otherScratch = new();
-    /// <summary>What the lines unit logged, and a count of it.</summary>
+    /// <summary>What the sessions unit logged, and a count of it.</summary>
     public readonly List<string> Logged = [];
     public readonly SemaphoreSlim LoggedSignal = new(0);
     Repo? other;
@@ -165,14 +165,14 @@ sealed class World : IDisposable
     string Locate(string name) => name == "other" ? (other ??= Repo.Seeded(otherScratch, null, null)).Folder : Repo.Folder;
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
-    /// <summary>Whether the supervisor role is seated for the lines (nobody holds it in Work, so what a line asks it stands vacant: root answers).</summary>
+    /// <summary>Whether the supervisor role is seated for the sessions (nobody holds it in Work, so what a session asks it stands vacant: root answers).</summary>
     public bool Supervised { get; set; }
-    /// <summary>Where the lines' repository sits for their seats, where not the default.</summary>
+    /// <summary>Where the sessions' repository sits for their seats, where not the default.</summary>
     public string? PlaceOverride { get; set; }
-    /// <summary>The supervisor's questions the line asked, in order.</summary>
-    public IReadOnlyList<Asked> Questions(SessionId line) => [.. Facts(line).Select(f => f switch { Requested { Topic: not "grant", Question: { } q, Request: { } r } => new Asked(q, r), Called { Question: { } q, Request: { } r } => new Asked(q, r), _ => null }).OfType<Asked>()];
-    /// <summary>Root answers the line's last question to the supervisor (root's answer is the question's exit).</summary>
-    public Task Answer(SessionId line, Outcome outcome, string words) => Work.AnswerAsync(Questions(line)[^1], outcome, words, Actors.Root, Bound);
+    /// <summary>The supervisor's questions the session asked, in order.</summary>
+    public IReadOnlyList<Asked> Questions(SessionId session) => [.. Facts(session).Select(f => f switch { Requested { Topic: not "grant", Question: { } q, Request: { } r } => new Asked(q, r), Called { Question: { } q, Request: { } r } => new Asked(q, r), _ => null }).OfType<Asked>()];
+    /// <summary>Root answers the session's last question to the supervisor (root's answer is the question's exit).</summary>
+    public Task Answer(SessionId session, Outcome outcome, string words) => Work.AnswerAsync(Questions(session)[^1], outcome, words, Actors.Root, Bound);
     public Accounts Accounts { get; private set; }
     int hosts;
     public readonly AccountId A;
@@ -180,7 +180,7 @@ sealed class World : IDisposable
     public readonly string StubHome;
     public Slots Copies = null!;
     public ProofCopies SeenCopies = null!;
-    /// <summary>The copies as the lines take them: the next takes can be made to throw (TakeFails, one each; Failures counts those thrown).</summary>
+    /// <summary>The copies as the sessions take them: the next takes can be made to throw (TakeFails, one each; Failures counts those thrown).</summary>
     public MovingCopies Taking = null!;
     /// <summary>While set before a restart, every take of the host that starts waits for it (set its result to let them go).</summary>
     public TaskCompletionSource? HeldTakes;
@@ -191,7 +191,7 @@ sealed class World : IDisposable
     public IActors Actors = null!;
     public readonly FlakyAgents Flaky;
     public SessionManager SessionManager = null!; public Bus Bus = null!;
-    /// <summary>The account root picked for every line, if any.</summary>
+    /// <summary>The account root picked for every session, if any.</summary>
     public AccountId? Pick { get; set; }
     /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
     public Seat? BuilderCast { get; set; }
@@ -213,9 +213,9 @@ sealed class World : IDisposable
         return held;
     }
 
-    /// <summary>Until the line's row says its next part waits for the machine: the ticket's live reason, which no fact keeps.</summary>
-    public Task<Row> Waiting(SessionId line) =>
-        RowWhere(SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
+    /// <summary>Until the session's row says its next part waits for the machine: the ticket's live reason, which no fact keeps.</summary>
+    public Task<Row> Waiting(SessionId session) =>
+        RowWhere(SessionManager.Rows, r => r.Id == $"line/{session.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
     CancellationTokenSource holders = null!;
 
     /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
@@ -246,7 +246,7 @@ sealed class World : IDisposable
         {
             Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),
             Zone = TimeZoneInfo.Utc,
-            OpenTimeout = Timeout.InfiniteTimeSpan, ReadTimeout = Timeout.InfiniteTimeSpan,   // the fleet's deadlines are on the clock the tests move for the lines' own timers: none ends an agent's open or read
+            OpenTimeout = Timeout.InfiniteTimeSpan, ReadTimeout = Timeout.InfiniteTimeSpan,   // the fleet's deadlines are on the clock the tests move for the sessions' own timers: none ends an agent's open or read
             Scheduler = Scheduler,
         });
         Spy = new SpyAgents(Fleet);
@@ -273,7 +273,7 @@ sealed class World : IDisposable
     }
 
     /// <summary>The host crashes and starts again over the same folders: nothing is released, the part processes are killed where they stand,
-    /// and the lines left behind write no more (their life is over), as a dead process writes nothing.</summary>
+    /// and the sessions left behind write no more (their life is over), as a dead process writes nothing.</summary>
     public void Reopen()
     {
         Delivery.Dispose();
@@ -311,13 +311,13 @@ sealed class World : IDisposable
     public IReadOnlyList<LandingFact> LandingFacts(SessionId session) =>
         [.. new FactLog<LandingFact>(Path.Combine(Scratch.Sub("delivery"), "landings"), session.Value, Clock).Read().Select(e => e.Fact)];
 
-    /// <summary>The words a fold of a line's facts is handed where a test needs none of its own.</summary>
+    /// <summary>The words a fold of a session's facts is handed where a test needs none of its own.</summary>
     public static readonly SessionWords Told = new("T", "B", "A");
 
-    /// <summary>While set, a session opened has no line started (the host's start is not made): what the test starts itself.</summary>
+    /// <summary>While set, a ledger session opened has no session started (the host's start is not made): what the test starts itself.</summary>
     bool Quiet;
 
-    /// <summary>Words said and opened as a session, with no line started.</summary>
+    /// <summary>Words said and opened as a ledger session, with no session started.</summary>
     public async Task<SessionId> Session(string title, string brief, string ask = "Add a file.")
     {
         var said = await Work.SayAsync(ask, Actors.Root, Bound);
@@ -328,45 +328,45 @@ sealed class World : IDisposable
 
     public async Task<SessionId> Start(string title, string brief) => await SessionManager.StartAsync(await Session(title, brief), Id, Bound);
 
-    /// <summary>Where a standing line works: a folder of its own, no repository.</summary>
+    /// <summary>Where a standing session works: a folder of its own, no repository.</summary>
     public string StandingHome => Directory.CreateDirectory(Path.Combine(Scratch.Path, "standing-home")).FullName;
 
-    /// <summary>A standing line (a role's conversation with no copy, repository or ledger row) whose brief is the words given, serving one tool, `note`; stood again after a restart it resumes.</summary>
+    /// <summary>A standing session (a role's conversation with no copy, repository or ledger row) whose brief is the words given, serving one tool, `note`; stood again after a restart it resumes.</summary>
     public Task<SessionId> Stand(string brief, string id = "assistant") =>
         SessionManager.StandAsync(new StandingSession(id, "Assistant", "assistant", StandingHome, _ => [new Tool("note", "Keeps a note.", [], (_, _) => Task.FromResult("noted"))], () => brief), Bound);
 
-    /// <summary>A standing line stood and spoken to: its first word opens its first part, briefed.</summary>
+    /// <summary>A standing session stood and spoken to: its first word opens its first part, briefed.</summary>
     public async Task<SessionId> Begin(string brief, string id = "assistant")
     {
-        var line = await Stand(brief, id);
-        await SessionManager.SayAsync(line, "begin", Level.Ordinary, Actors.Root, Bound);
-        return line;
+        var session = await Stand(brief, id);
+        await SessionManager.SayAsync(session, "begin", Level.Ordinary, Actors.Root, Bound);
+        return session;
     }
 
-    public IReadOnlyList<SessionFact> Facts(SessionId line) => SessionManager.Facts(line);
+    public IReadOnlyList<SessionFact> Facts(SessionId session) => SessionManager.Facts(session);
 
 
-    public string Turns(SessionId line)
+    public string Turns(SessionId session)
     {
         // Opened for sharing: the stub may be replacing the count as a turn begins.
-        using var stream = new FileStream(Path.Combine(StubHome, "conversations", Facts(line).OfType<PartOpened>().First().Conversation), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var stream = new FileStream(Path.Combine(StubHome, "conversations", Facts(session).OfType<PartOpened>().First().Conversation), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return new StreamReader(stream).ReadToEnd();
     }
 
-    /// <summary>Waits for what the line's facts will show; a wait that never ends fails the test instead of hanging it.</summary>
-    public async Task Until(SessionId line, Func<IReadOnlyList<SessionFact>, bool> done, string what)
+    /// <summary>Waits for what the session's facts will show; a wait that never ends fails the test instead of hanging it.</summary>
+    public async Task Until(SessionId session, Func<IReadOnlyList<SessionFact>, bool> done, string what)
     {
         using var stop = new CancellationTokenSource(Patience);
-        while (!done(Facts(line)))
+        while (!done(Facts(session)))
         {
-            if (stop.IsCancellationRequested) throw new TimeoutException("never saw: " + what + "; the facts: " + string.Join(", ", Facts(line).Select(f => f is Waits w ? "Waits(" + w.Why + ")" : f is MoveFailed m ? "MoveFailed(" + m.Why + ")" : f is PartEnded e ? "PartEnded(" + e.How + ")" : f.GetType().Name)));
+            if (stop.IsCancellationRequested) throw new TimeoutException("never saw: " + what + "; the facts: " + string.Join(", ", Facts(session).Select(f => f is Waits w ? "Waits(" + w.Why + ")" : f is MoveFailed m ? "MoveFailed(" + m.Why + ")" : f is PartEnded e ? "PartEnded(" + e.How + ")" : f.GetType().Name)));
             await Task.Delay(25);
         }
     }
 
-    /// <summary>Until the line's one timer on the bus is due at <paramref name="at"/>: what a "not before" asks, read where it is kept.</summary>
-    public Task UntilDue(SessionId line, DateTimeOffset at) =>
-        Until(line, _ => SessionManager.Options.Bus!.Pending("line.due@1", line.Value) is [var due] && due == at, $"the line's timer due at {at:u}");
+    /// <summary>Until the session's one timer on the bus is due at <paramref name="at"/>: what a "not before" asks, read where it is kept.</summary>
+    public Task UntilDue(SessionId session, DateTimeOffset at) =>
+        Until(session, _ => SessionManager.Options.Bus!.Pending("line.due@1", session.Value) is [var due] && due == at, $"the line's timer due at {at:u}");
 
     /// <summary>The first row of a kind that satisfies the test, from the snapshot or a later change.</summary>
     public static async Task<Row> RowWhere(IRowSource source, Func<Row, bool> match)

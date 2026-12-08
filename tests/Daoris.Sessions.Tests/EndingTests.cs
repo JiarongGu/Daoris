@@ -14,14 +14,14 @@ public class EndingTests
         using var world = new World();
         var ended = 0;
         world.Work.Exited += () => Interlocked.Increment(ref ended);
-        var line = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
-        Assert.Null(world.SessionManager.EndOf(line));   // nothing landed yet: no end
+        var session = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(session, f => f.OfType<Submitted>().Any(), "the commit submitted");
+        Assert.Null(world.SessionManager.EndOf(session));   // nothing landed yet: no end
         await world.Delivery.LookAsync(Bound);
-        await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "the line closed and tidied");
+        await world.Until(session, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "the line closed and tidied");
 
-        var landed = world.Facts(line).OfType<LandedOn>().Single();
-        var end = world.SessionManager.EndOf(line)!;
+        var landed = world.Facts(session).OfType<LandedOn>().Single();
+        var end = world.SessionManager.EndOf(session)!;
         Assert.Equal(("landed", landed.Line, landed.Tip), (end.Kind, end.Line, end.Tip));
         Assert.Equal("built b.txt", end.Closing);   // what the stub builder last said
         Assert.Equal(1, ended);
@@ -50,15 +50,15 @@ public class EndingTests
     public async Task A_landing_Delivery_stopped_ends_as_refused_and_still_does_after_Daoris_starts_again()
     {
         using var world = new World(declaration: """{ "checks": [ { "name": "reader", "role": "reader" } ] }""");   // a reader nobody is seated for: the landing waits
-        var line = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
+        var session = await world.Start("Add b", "stub:build b.txt feature");
+        await world.Until(session, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
 
-        await world.Delivery.StopAsync(line, "the checks were refused", Bound);
-        await world.Until(line, f => f.OfType<Released>().Any(), "the stop released the line");
+        await world.Delivery.StopAsync(session, "the checks were refused", Bound);
+        await world.Until(session, f => f.OfType<Released>().Any(), "the stop released the line");
 
-        Assert.Equal("refused", world.SessionManager.EndOf(line)!.Kind);
+        Assert.Equal("refused", world.SessionManager.EndOf(session)!.Kind);
         world.Reopen();   // SessionManager' own actor is minted again: the stop it wrote before is still its own
-        Assert.Equal("refused", world.SessionManager.EndOf(line)!.Kind);
+        Assert.Equal("refused", world.SessionManager.EndOf(session)!.Kind);
     }
 }

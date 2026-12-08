@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Sessions.Tests;
 
-/// <summary>A line's story as rows: a long saying or a long last message is cut in the row; the facts keep the whole.</summary>
+/// <summary>A session's story as rows: a long saying or a long last message is cut in the row; the facts keep the whole.</summary>
 public class StoryRowsTests
 {
     static readonly DateTimeOffset At = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -67,7 +67,7 @@ public class StoryRowsTests
     }
 
     [Fact]
-    public void A_message_of_her_line_counts_as_a_message_in_the_digest_and_a_turns_end_as_a_turn()
+    public void A_message_of_her_session_counts_as_a_message_in_the_digest_and_a_turns_end_as_a_turn()
     {
         var facts = new List<(DateTimeOffset, SessionFact)> { (At, new Started("", "", "", "", "stub", "", Standing: true)), (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new Spoke(1, "one")), (At, new Spoke(1, "two"))};
         var builder = new List<(DateTimeOffset, SessionFact)> { (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new TurnEnded(1, "done")) };

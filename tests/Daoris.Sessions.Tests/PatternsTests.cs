@@ -101,7 +101,7 @@ public class PatternsTests
     [InlineData("git push *", "Bash", "./tools/git push origin work", false)]   // a program given by its path matches only a rule naming that path
     [InlineData("rm build/tmp.txt", "Bash", "rm build/tmp.txt", true)]
     [InlineData("rm build/tmp.txt", "Bash", "rm -rf build", false)]
-    [InlineData("rm -r {repo}/**", "exec_command", "rm -r build/out", true)]   // a place inside the line's copy
+    [InlineData("rm -r {repo}/**", "exec_command", "rm -r build/out", true)]   // a place inside the session's copy
     [InlineData("rm -r {repo}/**", "exec_command", "rm -r ../other", false)]
     [InlineData("rm -r {repo}/**", "exec_command", "rm -r .git/hooks", false)]   // the copy's git, the agents' settings and servers are not the work
     [InlineData("rm -r {repo}/**", "exec_command", "rm -r build./x", false)]   // a part ending in a dot, which Windows drops

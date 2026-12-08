@@ -4,11 +4,11 @@ using Xunit;
 
 namespace Daoris.Sessions.Tests;
 
-/// <summary>What a line states of where it runs, for the session rail: its repository, the access its builder has, and where it landed.</summary>
+/// <summary>What a session states of where it runs, for the session rail: its repository, the access its builder has, and where it landed.</summary>
 public class RailFactsTests
 {
     [Fact]
-    public void A_line_states_its_repository_the_access_its_builder_runs_with_and_where_it_landed_each_about_the_line()
+    public void A_session_states_its_repository_the_access_its_builder_runs_with_and_where_it_landed_each_about_the_session()
     {
         var started = new Started("r", "base", "c", "p", "stub", "main");
         SessionState Of(params SessionFact[] facts) => SessionState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (SessionFact)started)));
@@ -42,7 +42,7 @@ public class RailFactsTests
             SessionRows.Describe("q", "T", state, null, new Dictionary<int, PartFigures> { [part] = figures }, _ => new Words("actor.agent")).ToDictionary(r => r.Id);
 
         var during = Rows(Of(open), calling);
-        Assert.Equal(("lines.part.tool", "actor.agent", "lines.tier.untold", "r"), (during["part/q/1"].WaitsOn!.Words!.Key, during["part/q/1"].Detail!.Words!.Parts!["actor"].Key, during["part/q/1"].Detail!.Words!.Parts!["tier"].Key, during["line/q"].Detail!.Authored));   // a tier not reported is said so; a line is named by its repository, never its id
+        Assert.Equal(("lines.part.tool", "actor.agent", "lines.tier.untold", "r"), (during["part/q/1"].WaitsOn!.Words!.Key, during["part/q/1"].Detail!.Words!.Parts!["actor"].Key, during["part/q/1"].Detail!.Words!.Parts!["tier"].Key, during["line/q"].Detail!.Authored));   // a tier not reported is said so; a session is named by its repository, never its id
         Assert.Equal((25L, "lines.context.share", "1"), (during["context/q/1"].Figures!["share"], during["context/q/1"].Detail!.Words!.Key, during["context/q/1"].Title.Words!.Args!["part"]));   // named by its part
         Assert.Equal(["context/q/1/brief", "context/q/1/tools", "context/q/1/own"], during["context/q/1"].Children);   // Daoris's own estimates, then the agent's own
         Assert.Equal(["output/q/1", "context/q/1", "mcp/q/1", "usage/q/1"], during["part/q/1"].Children);   // a start opens on what it said and what its agent reports

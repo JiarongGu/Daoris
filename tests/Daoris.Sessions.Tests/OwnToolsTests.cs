@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Daoris.Sessions.Tests;
 
-/// <summary>Daoris's own tools, served to every builder part beside ask, ask_part and say: typed, run on the line's copy alone, each call a row in the Decisions pane.</summary>
+/// <summary>Daoris's own tools, served to every builder part beside ask, ask_part and say: typed, run on the session's copy alone, each call a row in the Decisions pane.</summary>
 [Trait("Category", "Process")]
 public class OwnToolsTests
 {
@@ -12,9 +12,9 @@ public class OwnToolsTests
     public async Task A_builder_is_served_daoris_own_tools_each_call_a_row_with_its_arguments_and_outcome_showing_no_machine_path_and_a_path_beyond_the_copy_or_an_undeclared_check_is_refused()
     {
         using var world = new World();
-        var line = await world.Start("Look", "just look");
-        await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
-        var copy = world.Facts(line).OfType<Started>().Single().CopyPath;
+        var session = await world.Start("Look", "just look");
+        await world.Until(session, f => f.OfType<Settled>().Any(), "the first turn's end");
+        var copy = world.Facts(session).OfType<Started>().Single().CopyPath;
         var tools = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools;
         Assert.Equal(["ask", "ask_part", "say", "done", "git_status", "git_diff", "git_log", "run_check", "commit", "run_script"], tools.Select(t => t.Name));
         Task<string> Call(string tool, Dictionary<string, string> given) => tools.Single(t => t.Name == tool).Handler(given, World.Bound);
@@ -42,15 +42,15 @@ public class OwnToolsTests
     public async Task A_part_that_reports_a_read_only_mode_may_read_with_git_and_may_not_commit_run_a_script_or_run_a_check()
     {
         using var world = new World();
-        var line = await world.Start("Look", "just look\nstub:mode read");
-        await world.Until(line, f => f.OfType<PartMode>().Any(m => m.Access == "readonly") && f.OfType<Settled>().Any(), "the part reporting it only reads");
-        var copy = world.Facts(line).OfType<Started>().Single().CopyPath;
+        var session = await world.Start("Look", "just look\nstub:mode read");
+        await world.Until(session, f => f.OfType<PartMode>().Any(m => m.Access == "readonly") && f.OfType<Settled>().Any(), "the part reporting it only reads");
+        var copy = world.Facts(session).OfType<Started>().Single().CopyPath;
         var tools = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools;
         Task<string> Call(string tool, Dictionary<string, string> given) => tools.Single(t => t.Name == tool).Handler(given, World.Bound);
 
         Assert.StartsWith("## ", await Call("git_status", []));
         foreach (var (tool, given) in new[] { ("commit", new Dictionary<string, string> { ["message"] = "m" }), ("run_script", new() { ["path"] = "a.mjs" }), ("run_check", new() { ["name"] = "checks" }) })
             Assert.StartsWith("This part runs read-only", (await Assert.ThrowsAsync<ArgumentException>(() => Call(tool, given))).Message);
-        Assert.Equal(3, world.Facts(line).OfType<Called>().Count(c => c.Reason == "lines.call.refused.readonly"));
+        Assert.Equal(3, world.Facts(session).OfType<Called>().Count(c => c.Reason == "lines.call.refused.readonly"));
     }
 }
