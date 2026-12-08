@@ -9,6 +9,8 @@ _fixtures/
 
 # Agents' git worktrees — each is a checkout of its own branch, merged back by commit, never tracked.
 .claude/worktrees/
+# The standing builder slot (the owner's choice): one worktree the builders reuse, reset between slices.
+.worktrees/
 
 # Published binaries.
 publish/
