@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Daoris.Kernel;
 using Xunit;
 
@@ -133,8 +132,6 @@ public sealed class PolicyTests : IDisposable
         Assert.Equal((Effect.Deny, Overrun), (stricter.Effect, Assert.Single(stricter.Rule!.Paths!)));   // what cannot be read applies where its rule denies or asks root
         Assert.Null(Acted(work, "land", "machine/r", null, huge).Rule!.Paths);   // never where it passes: it is no loosening
 
-        await Set(work, Rule("run", "machine/h", Effect.Allow, role: "builder", pattern: "x * !" + Overrun));
-        Assert.Equal(Effect.Ask, Run(work, "builder", "machine/h", "x " + huge).Effect);   // a pattern that overran passes nothing either
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("ask.part", "machine", Effect.Ask, paths: ["a"])));   // only a landing's rule names files
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("land", "machine", Effect.Ask, pattern: "a")));   // only a run's rule names a pattern
     }

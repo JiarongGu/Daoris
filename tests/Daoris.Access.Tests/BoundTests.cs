@@ -132,18 +132,4 @@ public sealed class BoundTests : IDisposable
         Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Make("helper", Act.Run, "machine", Effect.Allow, pattern: "ls"), plain, Ct, granted: true)));
         Assert.Equal(Refusal.Wider, await Refused(gate.RemoveAsync("helper", Act.Run, "curl *", "machine", null, plain, Ct, granted: true)));   // the removal of a deny
     }
-
-    [Fact]
-    public async Task A_match_that_overruns_its_time_counts_only_for_a_rule_that_asks_root_or_denies_never_for_an_ask_of_a_role()
-    {
-        var gate = s.Policy();
-        const string overrun = "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b";   // a glob whose match on sixty letters runs past its bound
-        Decision Of() => gate.Decide(Act.Running("builder", "machine", "a", [["x", new string('a', 60)]]));
-        await Root(gate, Make("*", Act.Run, "machine", Effect.Ask, "supervisor", pattern: "x * !" + overrun));
-        Assert.Equal((Effect.Ask, IReviews.Root, Decision.Unmatched), (Of().Effect, Of().Resolver, Of().Reason));   // an ask of a role no longer answers for root
-        await Root(gate, Make("*", Act.Run, "machine", Effect.Ask, pattern: "x * !" + overrun));
-        Assert.Equal((Effect.Ask, IReviews.Root, Decision.Matched), (Of().Effect, Of().Resolver, Of().Reason));
-        await Root(gate, Make("*", Act.Run, "machine", Effect.Deny, pattern: "x * !" + overrun));
-        Assert.Equal(Effect.Deny, Of().Effect);
-    }
 }

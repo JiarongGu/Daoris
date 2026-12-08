@@ -58,16 +58,16 @@ public sealed class ActDecisionTests : IDisposable
     }
 
     [Fact]
-    public async Task The_work_area_is_asked_afresh_at_each_evaluation_so_a_link_changed_between_two_is_seen()
+    public async Task The_work_area_is_asked_afresh_at_each_evaluation_so_a_link_changed_between_two_changes_the_decision()
     {
         var area = new Area();
         var gate = new Gate(s.Path, new FakeClock(), _ => true, area);
         await Set(gate, Effect.Allow, "cat {repo}/**");
         var act = Act.Running("builder", Place, "line:l", [["cat", "a.txt"]], cwd: "/copy", root: "/copy");
         Assert.Equal(Effect.Allow, gate.Decide(act).Effect);
-        var asked = area.Asked;
-        Assert.Equal(Effect.Allow, gate.Explain(act).Effect);
-        Assert.True(area.Asked > asked);
+        area.Out.Add("a.txt");   // the same held act, its word now led out of the copy: a link changed between the ask and its card
+        Assert.Equal((Effect.Ask, IReviews.Root), (gate.Explain(act).Effect, gate.Explain(act).Resolver));
+        Assert.Equal(Effect.Ask, gate.Decide(act).Effect);
         Assert.Equal(Effect.Ask, new Gate(s.Path, new FakeClock(), _ => true).Explain(act).Effect);   // a gate with no area places nothing
     }
 

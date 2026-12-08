@@ -29,6 +29,9 @@ public class ShellTests
     [InlineData("Remove-Item $env:TEMP", true, null)]
     [InlineData("Get-Content a, b", true, null)]
     [InlineData("git commit -m ''", true, null)]   // an empty word, which Windows PowerShell drops
+    [InlineData("dir ^\"& echo PWNED ^\"", true, null)]   // cmd's escape, which makes the quoted `&` a second command where cmd reads the line
+    [InlineData("git log -1 '--format=tformat:a b\" --output=../x \"HEAD'", true, null)]   // a word holding `"`, which Windows PowerShell splits for a native program
+    [InlineData("git log -1 \"--format=tformat:c d\"\" --output=../x \"\"HEAD\"", true, null)]   // PowerShell's `""` within double quotes, the same split
     public void A_shells_text_lowers_to_argv_only_in_the_literal_subset_its_recogniser_reads(string text, bool powershell, string? argv) =>
         Assert.Equal(argv, Said(Shell.Lower(text, powershell)));
 

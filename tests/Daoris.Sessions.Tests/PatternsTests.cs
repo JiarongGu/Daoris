@@ -73,12 +73,7 @@ public class PatternsTests
     [InlineData("Glob {repo}/**", "Glob", "{\"pattern\":\"**/*.cs\",\"path\":\"src\"}", true)]   // a search's place, its pattern within it
     [InlineData("cat {repo}/**", "Bash", "cat /etc/hosts", false)]
     [InlineData("cat {repo}/**", "exec_command", "cat a.txt", true)]
-    [InlineData("git status * !--output* !--no-index", "Bash", "git status", true)]   // after a last star, the tokens none may match
-    [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --stat", true)]
-    [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --output=../out.txt", false)]
-    [InlineData("git diff * !--output* !--no-index", "Bash", "git diff --no-index a.txt /etc/hosts", false)]
-    [InlineData("git log * !--output* !--no-index", "Bash", "git -c alias.p=push p", false)]
-    public void A_rule_matches_argv_token_by_token_a_last_star_any_remaining_tokens_but_the_ones_it_excludes_and_repo_a_literal_place_inside_the_copy(
+    public void A_rule_matches_argv_token_by_token_and_repo_a_literal_place_inside_the_copy(
         string pattern, string tool, string said, bool matches)
     {
         var asked = Read(tool, said);
@@ -89,6 +84,7 @@ public class PatternsTests
     [Theory]
     [InlineData("Bash", @"git status \""; echo PWNED; \""", "git status *")]
     [InlineData("Bash", @"ls \""; rm -rf ~; \""", "ls *")]
+    [InlineData("PowerShell", "dir ^\"& echo PWNED ^\"", "dir *")]
     [InlineData("Bash", "cat {x,~/.ssh/id_rsa}", "cat *")]
     [InlineData("Bash", "cat src/{,../../../x}", "cat {repo}/**")]
     [InlineData("exec_command", "cat src/{a,..}/../x", "cat {repo}/**")]   // bash reads `src/a/../x src/../../x`; one path read whole stays in the copy
@@ -96,6 +92,8 @@ public class PatternsTests
     [InlineData("Edit", ".mcp.json::$DATA", "Edit {repo}/**")]
     [InlineData("Edit", ".git::$INDEX_ALLOCATION/config", "Edit {repo}/**")]
     [InlineData("Write", ".claude::$INDEX_ALLOCATION/settings.local.json", "Write {repo}/**")]
+    [InlineData("PowerShell", "git log -1 '--format=tformat:a b\" --output=../x \"HEAD'", "git log *")]   // Windows PowerShell splits a word holding a quote
+    [InlineData("PowerShell", "git log -1 \"--format=tformat:c d\"\" --output=../x \"\"HEAD\"", "git log *")]
     [InlineData("mcp__ops__deploy", "{\"command\":[\"ls\"]}", "ls")]   // argv only from a shell tool, and only as exactly a shell and its script
     [InlineData("exec_command", "ls 'u?\\*'", "ls {repo}/**")]   // a wildcard the program expands, through a junction
     [InlineData("exec_command", "Get-Content 'u?\\secret.txt'", "Get-Content {repo}/**")]

@@ -4,16 +4,17 @@ using Xunit;
 
 namespace Daoris.Access.Tests;
 
-/// <summary>A work area for tests: a word names the place it says unless it is rooted, climbs with `..`, is a flag or is on `forbidden`, as the copy's own classifier reads a plain path.
-/// It counts how often it was asked.</summary>
-sealed class Area(params string[] forbidden) : IWorkArea
+/// <summary>A work area for tests: a word names the place it says (the root, `.`, only to a search), none where there is no root or the test has led the word out (`Out`, as a link
+/// changed since the ask). The copy's own classifier is the product's, tested in Sessions. It counts how often it was asked.</summary>
+sealed class Area : IWorkArea
 {
     public int Asked { get; private set; }
+    public HashSet<string> Out { get; } = [];
 
     public string? Inside(string word, string? cwd, string? root, bool rootCounts)
     {
         Asked++;
-        if (root is null || word.StartsWith('/') || word.Contains("..") || word.StartsWith('-') || forbidden.Any(f => word == f || word.StartsWith(f + "/"))) return null;
+        if (root is null || Out.Contains(word)) return null;
         return word == "." ? rootCounts ? "" : null : word;
     }
 }
@@ -51,15 +52,11 @@ public class MatcherTests
 
     [Theory]
     [InlineData("rm -r {repo}/**", "rm -r build/out", true)]   // a place inside the work area
-    [InlineData("rm -r {repo}/**", "rm -r ../other", false)]
-    [InlineData("rm -r {repo}/**", "rm -r /etc", false)]
-    [InlineData("rm -r {repo}/**", "rm -r .git/hooks", false)]   // what the area refuses (the copy's git, the agents' settings)
     [InlineData("Edit {repo}/src/*.cs", "Edit src/a.cs", true)]
     [InlineData("Edit {repo}/src/*.cs", "Edit src/deeper/a.cs", false)]
-    [InlineData("Edit {repo}/**", "Edit .mcp.json", false)]
     [InlineData("cat {repo}/**", "cat", false)]   // a token with no word to name it
     public void A_repo_token_is_a_place_inside_the_work_area_by_the_areas_own_reading_of_the_word(string pattern, string argv, bool matches) =>
-        Assert.Equal(matches, Is(pattern, argv, new Area(".git", ".mcp.json")));
+        Assert.Equal(matches, Is(pattern, argv));
 
     [Fact]
     public void The_copy_root_is_a_place_only_to_a_search_tool_and_the_exception_is_case_sensitive() =>
