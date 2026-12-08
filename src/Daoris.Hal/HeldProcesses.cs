@@ -143,7 +143,7 @@ sealed class HeldProcess : IProcess
     public Task<int> Exited { get; }
 
     /// <summary>What the process and everything it started have used: the peak memory and the processor time, read from its job while it runs and kept after; null where no job is (not Windows).</summary>
-    public ProcessUsage? Usage => used ?? job?.Read();
+    public ProcessUsage? Usage => used ?? job?.Read() ?? used;   // a job closed between the two reads kept what it held first
 
     /// <summary>Ends it and everything it started, then waits for its exit and what follows it (the record dropped last).</summary>
     public async Task EndTreeAsync()
