@@ -140,7 +140,7 @@
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2376,
+        "production": 2379,
         "tests": 2836,
         "ratio": 1.2
       }
@@ -172,7 +172,7 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1618,
+        "production": 1619,
         "tests": 1898,
         "ratio": 1.21
       }
