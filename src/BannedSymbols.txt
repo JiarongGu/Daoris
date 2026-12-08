@@ -7,3 +7,6 @@ M:System.Diagnostics.Process.Start(System.String,System.String,System.Security.S
 M:System.Diagnostics.Process.Start(System.String,System.String,System.String,System.Security.SecureString,System.String);a process starts through the kernel's process port (IProcesses), which the Host composes
 T:System.Runtime.InteropServices.DllImportAttribute;a platform call (CreateProcess among them) is the system layer's (Hal)
 T:System.Runtime.InteropServices.LibraryImportAttribute;a platform call (CreateProcess among them) is the system layer's (Hal)
+T:System.Runtime.InteropServices.NativeLibrary;loading a native library and calling into it is the system layer's (Hal)
+M:System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer(System.IntPtr,System.Type);calling a native function by its address is the system layer's (Hal)
+M:System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer``1(System.IntPtr);calling a native function by its address is the system layer's (Hal)
