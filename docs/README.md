@@ -13,6 +13,7 @@ relative to this file.
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
 |`areas/doctrine.md`|The doctrine command: `daoris apply` and `daoris check`
+|`areas/glossary.md`|One word, one thing: the code's decided names, the kept words and why (D411)
 |`../examples/README.md`|Two example repositories adopted by the same command in a test
 
 ## The rebuild's design notes (`rebuild/`)
