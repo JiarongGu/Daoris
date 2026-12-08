@@ -127,10 +127,14 @@ public class SessionActsTests
     {
         using var world = new World(second: true);
         world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(TimeSpan.FromHours(5), 0.5, null)], Daoris.Drivers.UsageSource.Cli));   // a has the room: the session starts there
-        var session = await world.Start("Limited", "stub:say done");
-        await world.Until(session, f => f.OfType<TurnEnded>().Any(), "the first turn");
+        // The first turn runs until it is released, so the word below is told to that part when its turn ends. A word said after the turn ended raced the
+        // builder's commitless turns: where its nudge and its supervisor's ask came first, the part parked, the word woke it to reopen on a, and that reopen
+        // waited for the machine this case holds, never reaching the limit.
+        var session = await world.Start("Limited", "stub:hold");
+        await world.Until(session, f => f.OfType<PartOpened>().Any(), "the first part");
         var busy = await world.Busy();
-        await world.SessionManager.SayAsync(session, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // its account at its limit: the session moves to b, whose start waits for the machine
+        await world.SessionManager.SayAsync(session, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // held for the turn's end
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");   // the turn ends, and the word is told: its account at its limit, the session moves to b, whose start waits for the machine
         await world.Waiting(session);
 
         world.Accounts.Record(world.B!, new Daoris.Drivers.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // b at its limit too: the session waits for the reset
