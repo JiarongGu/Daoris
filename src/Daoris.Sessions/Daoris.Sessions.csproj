@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
+  <Import Project="..\Banned.props" />
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Sessions.Tests" />
   </ItemGroup>

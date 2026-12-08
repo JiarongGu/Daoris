@@ -1,0 +1,13 @@
+<Project>
+  <!-- The banned-API analyzer (design 52, D413): a project that imports this does not build where it calls a symbol BannedSymbols.txt names, one list for
+       every project that imports it. Imported by the core's projects (Kernel, Access, Work, Sessions) and by Drivers, which start processes only through
+       the kernel's process port; the system layer (Hal), the Host and the programs start them and import it not. The files and the wall clock join the
+       list in the route's slice 5. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.0.0" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>
+  </PropertyGroup>
+</Project>
