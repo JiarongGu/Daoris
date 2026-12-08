@@ -69,7 +69,7 @@ public static class Providers
 }
 
 /// <summary>What a sign-in came to: signed in or not, said in catalogue words.</summary>
-public sealed record SignInVerdict(bool SignedIn, Words Words, bool Busy = false);
+public sealed record SignInResult(bool SignedIn, Words Words, bool Busy = false);
 
 /// <summary>The accounts as rows (kind "account"), one per account. State, wait and deadline are judged here from the account's
 /// facts; a press names a verb the row offered or is refused. Of the account's folder only who its agent's profile says it is signed in as is shown, and nothing
@@ -308,7 +308,7 @@ public sealed class AccountRows : IRowSource
     /// <summary>The one sign-in of an account, for the press and for the host's verb: the agent's own authentication (where it needs root it opens a
     /// browser, and root completes it there), judged here with its words. A second one for an account while one is in flight is refused.
     /// An account that is not known throws <see cref="KeyNotFoundException"/>.</summary>
-    public async Task<SignInVerdict> SignInAsync(AccountId id, CancellationToken ct)
+    public async Task<SignInResult> SignInAsync(AccountId id, CancellationToken ct)
     {
         var who = ("account", accounts.List().FirstOrDefault(a => a.Id == id)?.Tag ?? throw new KeyNotFoundException(id.Value));   // the words leave the window (the console, the assistant): the tag, never the label
         var cancelled = false;
@@ -321,7 +321,7 @@ public sealed class AccountRows : IRowSource
             phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Todo, clock.GetUtcNow()))];
             Refresh();
         }
-        var verdict = new SignInVerdict(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
+        var verdict = new SignInResult(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
         try
         {
             verdict = await agents.SignInAsync(id, own.Token, phase => Reach(id, phase), ask => Asked(id, ask)) switch
@@ -618,7 +618,7 @@ public sealed class AccountRows : IRowSource
     }
 
     // A sign-in over: signed in, its steps leave; not, the step in flight is the one that failed, and the steps stay until the next try.
-    void Settle(AccountId id, SignInVerdict verdict, bool cancelled)
+    void Settle(AccountId id, SignInResult verdict, bool cancelled)
     {
         lock (gate)
         {

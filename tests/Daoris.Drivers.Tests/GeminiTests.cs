@@ -222,7 +222,7 @@ public class GeminiTests
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
         {
             lock (asked) asked.Add(a);
-            return Task.FromResult(PermissionVerdict.AllowOnce);
+            return Task.FromResult(PermissionReply.AllowOnce);
         }) with { Mode = mode });
         var turn = await facts.ThroughTurn();
 
@@ -361,7 +361,7 @@ public class GeminiTests
         var (run, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
         {
             lock (asked) asked.Add(a);
-            return Task.FromResult(a.Tool == "Read" ? PermissionVerdict.AllowOnce : PermissionVerdict.Deny("no"));
+            return Task.FromResult(a.Tool == "Read" ? PermissionReply.AllowOnce : PermissionReply.Deny("no"));
         }) with { Mode = mode });
         await facts.ThroughTurn();
 
@@ -387,7 +387,7 @@ public class GeminiTests
         var (_, facts) = await h.Start(h.Request("hello", Gemini, account, Model, ask: (a, _) =>
         {
             lock (asked) asked.Add(a);
-            return Task.FromResult(PermissionVerdict.Deny("no"));
+            return Task.FromResult(PermissionReply.Deny("no"));
         }) with { Mode = RunMode.Ask });
         await facts.ThroughTurn();
 

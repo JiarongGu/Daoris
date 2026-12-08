@@ -194,7 +194,7 @@ public class CodexDoorTests : IDisposable
             var heard = new List<PermissionAsk>();
             var account = await each.SignedIn(AgentId.CodexAcp, "a");
             File.WriteAllLines(Path.Combine(each.Home("a"), "app-server-script.jsonl"), Script([.. Opening, In($$"""{"method":"{{method}}","id":7,"params":{{parameters}}}"""), Out(), Completed]));
-            var request = each.Request("go", AgentId.CodexAcp, account, ask: (a, _) => { heard.Add(a); return Task.FromResult(allow ? PermissionVerdict.AllowOnce : PermissionVerdict.Deny(reason)); }) with { Mode = RunMode.Ask };
+            var request = each.Request("go", AgentId.CodexAcp, account, ask: (a, _) => { heard.Add(a); return Task.FromResult(allow ? PermissionReply.AllowOnce : PermissionReply.Deny(reason)); }) with { Mode = RunMode.Ask };
             await (await each.Start(request)).Facts.ThroughTurn();
             var answer = File.ReadAllLines(Path.Combine(each.Home("a"), "app-server-received.jsonl")).Select(l => JsonNode.Parse(l)!.AsObject()).Single(m => m["id"]?.GetValue<long>() == 7)["result"];
             Assert.Equal((tool, JsonNode.Parse(allow ? allowed : denied)!.ToJsonString()), (heard.Single().Tool, answer!.ToJsonString()));

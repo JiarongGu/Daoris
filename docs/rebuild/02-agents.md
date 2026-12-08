@@ -63,7 +63,7 @@ public sealed record AccountId(string Value);
 
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
-    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own);
+    Func<PermissionAsk, CancellationToken, Task<PermissionReply>> AskPermission, RunMode Mode = RunMode.Own);
 
 // Own (the default) sets no mode: the agent runs its own default (Claude's `auto`, Codex's workspace-write with its own review). Each other is put as the agent's own mode before
 // the prompt (ACP's `session/set_mode`; Codex's thread is opened with a sandbox and approvals): Ask its ask mode (Claude's `default`, Codex's read-only sandbox asking on request, so each change reaches AskPermission; Codex's `workspace-write` edits and runs in the copy unasked), whose asks reach AskPermission; Full its full access
@@ -74,8 +74,8 @@ public sealed record StartRequest(AgentId Agent, AccountId? Account, string Work
 // a wider one failing the start); none where the open failed.
 public enum RunMode { Own, Ask, Full, Read }
 
-public enum VerdictKind { AllowOnce, Deny }
-public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null);   // who answers, and whether it waits on root, is the caller's
+public enum ReplyKind { AllowOnce, Deny }
+public sealed record PermissionReply(ReplyKind Kind, string? Reason = null);   // who answers, and whether it waits on root, is the caller's
 
 public interface IAgents
 {

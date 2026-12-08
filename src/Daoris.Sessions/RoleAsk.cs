@@ -37,12 +37,12 @@ public static class RoleAsk
     }
 
     /// <summary>An ask is allowed once and never for the run: the agent's run-wide allowance is by tool, and a tool's next ask may name a place beyond its folder.</summary>
-    internal static PermissionVerdict Mapped(Acted acted) => acted.Answered is not { } answered
-        ? acted.Outcome == Outcome.Pass ? PermissionVerdict.AllowOnce : PermissionVerdict.Deny("a rule denies it")   // nobody was asked
+    internal static PermissionReply Mapped(Acted acted) => acted.Answered is not { } answered
+        ? acted.Outcome == Outcome.Pass ? PermissionReply.AllowOnce : PermissionReply.Deny("a rule denies it")   // nobody was asked
         : answered.Outcome switch
         {
-            Outcome.Pass => PermissionVerdict.AllowOnce,
-            Outcome.TimedOut => PermissionVerdict.Deny($"nobody answered in time: {answered.Words}"),
-            _ => PermissionVerdict.Deny($"refused: {answered.Words}"),
+            Outcome.Pass => PermissionReply.AllowOnce,
+            Outcome.TimedOut => PermissionReply.Deny($"nobody answered in time: {answered.Words}"),
+            _ => PermissionReply.Deny($"refused: {answered.Words}"),
         };
 }

@@ -24,7 +24,7 @@ internal interface IDoor
 }
 
 internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
-    string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> Ask,
+    string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionReply>> Ask,
     string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
     Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own, bool MachineSignIn = false, TimeSpan QuietWait = default, Func<string?>? Key = null)
 {

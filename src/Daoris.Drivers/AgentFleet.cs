@@ -247,7 +247,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
         var door = adapter.Door(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), adapter.Native), Owner(adapter, account), fact.Folder, null, null, null,
-            (_, _) => Task.FromResult(PermissionVerdict.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait, MachineSignIn: accounts.IsMachine(fact),
+            (_, _) => Task.FromResult(PermissionReply.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait, MachineSignIn: accounts.IsMachine(fact),
             Key: () => accounts.Key(account)));
         lock (gate) if (adapter.OneSignInAtATime && !signingIn.Add(adapter.Id.Value)) throw new SignInStopped(adapter.Id, SignInWhy.Busy);   // another account of the kind signs in now
         using var deadline = new CancellationTokenSource(o.SignInTimeout, clock);

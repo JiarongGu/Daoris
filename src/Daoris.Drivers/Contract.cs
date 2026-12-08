@@ -25,12 +25,12 @@ public sealed record Tool(string Name, string Description, IReadOnlyList<Field> 
 /// <summary>A permission ask: the tool by its name and its arguments as the agent sent them; <paramref name="Opener"/> is the tool call a helper was started by, where a helper asks (recorded for tracing, never judged by); <paramref name="Title"/> is the label the agent gave the call, for display only (a label anyone may write): it never names a tool a rule matches.</summary>
 public sealed record PermissionAsk(string Tool, string Detail, string Title = "", string? Opener = null);
 
-public enum VerdictKind { AllowOnce, Deny }
+public enum ReplyKind { AllowOnce, Deny }
 
-public sealed record PermissionVerdict(VerdictKind Kind, string? Reason = null)
+public sealed record PermissionReply(ReplyKind Kind, string? Reason = null)
 {
-    public static readonly PermissionVerdict AllowOnce = new(VerdictKind.AllowOnce);
-    public static PermissionVerdict Deny(string reason) => new(VerdictKind.Deny, reason);
+    public static readonly PermissionReply AllowOnce = new(ReplyKind.AllowOnce);
+    public static PermissionReply Deny(string reason) => new(ReplyKind.Deny, reason);
 }
 
 /// <summary>The harness mode a run starts in. Own sets none: the agent runs its own default (Claude's `auto`, Codex's workspace-write with its own review). Each other is set as the agent's own
@@ -59,7 +59,7 @@ public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 /// its part); a say to an agent that exited between turns reads the exit and ends the run.</summary>
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
-    Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, Place? Admitted = null);
+    Func<PermissionAsk, CancellationToken, Task<PermissionReply>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, Place? Admitted = null);
 
 /// <summary>Who a session is for, as the scheduler asks about it: the session and repository it serves, its role, and how long it may wait for the machine before it is admitted
 /// squeezed. A start nobody admitted first (the assistant's turn: the owner's own words never queue) is not asked about.</summary>

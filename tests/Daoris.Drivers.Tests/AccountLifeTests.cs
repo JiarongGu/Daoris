@@ -12,7 +12,7 @@ public class AccountLifeTests : IDisposable
 
     public void Dispose() => h.Dispose();
 
-    static string Say(SignInVerdict v) => v.Words.Key;
+    static string Say(SignInResult v) => v.Words.Key;
 
     [Fact]
     public void A_remove_deletes_the_record_and_the_account_s_own_folder_and_its_number_is_never_reused()

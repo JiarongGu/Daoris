@@ -101,7 +101,7 @@ public class RecordedShapeTests : IDisposable
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(h.Dir.Path, ".claude")).FullName, "settings.local.json"), """{"permissions":{"allow":["Bash(npm test:*)"]}}""");   // the repository's own allow rules, honoured
         var asks = new List<PermissionAsk>();
 
-        var (run, facts) = await h.Start(h.Request("rm", TestAgents.StubReplay, account: account, ask: (ask, _) => { lock (asks) asks.Add(ask); return Task.FromResult(PermissionVerdict.AllowOnce); })
+        var (run, facts) = await h.Start(h.Request("rm", TestAgents.StubReplay, account: account, ask: (ask, _) => { lock (asks) asks.Add(ask); return Task.FromResult(PermissionReply.AllowOnce); })
             with { Mode = RunMode.Ask, Tools = [new Tool("say", "Say.", ["words"], (_, _) => Task.FromResult("said"))] });
         await facts.ThroughTurn();
 

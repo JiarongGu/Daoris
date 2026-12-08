@@ -23,5 +23,5 @@ internal class AcpDialect
 
     /// <summary>A permission ask lowered to the gate's act, and the door's own answer where the run's mode answers it without the gate; null where the standard reading applies
     /// (the tool named by the agent, a served tool's own rule).</summary>
-    public virtual (PermissionAsk Ask, PermissionVerdict? Answer)? Lowered(JsonObject? call, RunMode mode) => null;
+    public virtual (PermissionAsk Ask, PermissionReply? Answer)? Lowered(JsonObject? call, RunMode mode) => null;
 }

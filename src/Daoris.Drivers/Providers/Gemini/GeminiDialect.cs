@@ -43,7 +43,7 @@ sealed class GeminiDialect : AcpDialect
 
     /// <summary>The act a nameless ask is, as the gate reads one: a read or a search is `Read` of its places, an edit, a delete or a move `Edit` of them, a call of an MCP server
     /// `mcp__server__tool`, any other its kind with its title and places. Answered here by the run's mode where the mode decides it: Full allows it once, Read allows a read alone.</summary>
-    public override (PermissionAsk Ask, PermissionVerdict? Answer)? Lowered(JsonObject? call, RunMode mode)
+    public override (PermissionAsk Ask, PermissionReply? Answer)? Lowered(JsonObject? call, RunMode mode)
     {
         var kind = Str(call?["kind"]) ?? "other";
         var title = Str(call?["title"]) ?? "";
@@ -63,8 +63,8 @@ sealed class GeminiDialect : AcpDialect
         var ask = new PermissionAsk(tool, detail.ToJsonString(), title);
         return (ask, mode switch
         {
-            RunMode.Full => PermissionVerdict.AllowOnce,
-            RunMode.Read => mcp is null && Reads.Contains(kind) ? PermissionVerdict.AllowOnce : PermissionVerdict.Deny("a read-only run only reads"),
+            RunMode.Full => PermissionReply.AllowOnce,
+            RunMode.Read => mcp is null && Reads.Contains(kind) ? PermissionReply.AllowOnce : PermissionReply.Deny("a read-only run only reads"),
             _ => null,
         });
     }

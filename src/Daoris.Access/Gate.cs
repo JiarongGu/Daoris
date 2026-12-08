@@ -7,10 +7,10 @@ namespace Daoris.Access;
 /// <summary>The policy: its rules (none written: the starting rules) and the revision of its last change.</summary>
 sealed record PolicyFile(int Revision, IReadOnlyList<Rule>? Rules);
 /// <summary>One decision as the ledger keeps it: who called (role, actor), the act, the place and paths, what was decided, by which resolver and rule, and why.</summary>
-public sealed record Verdict(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule, string? Subject = null, string? Session = null, DateTimeOffset? Until = null);
+public sealed record Decided(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule, string? Subject = null, string? Session = null, DateTimeOffset? Until = null);
 /// <summary>The log of the rules (`rules.jsonl`): `rule.made`, `rule.changed` and `rule.removed` with who wrote it, `rule.expired` (a rule whose time or session ended, swept at the next write: no `by`) and the old and the new rule (what tidying and Undo read),
 /// and `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`, a log of their own (D396).</summary>
-sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string? By = null, int Revision = 0, Verdict? Verdict = null);
+sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string? By = null, int Revision = 0, Decided? Verdict = null);
 
 /// <summary>The gate (D394, D396; XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
 /// algorithm is strictest-wins (allow, then an ask of a role, then an ask of root, then deny; root where no rule matches); the ledger, one `decided` fact per decision but a
@@ -185,7 +185,7 @@ public sealed class Gate : IPermits
     public Decision Decide(Actor by, Call call, string? subject = null) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(call, subject);
 
     /// <summary>One line of the audit: a decision (its verdict) or a rule made, changed or removed (its rule and who wrote it), with its id (d or r and the log's sequence) and when.</summary>
-    public sealed record Audited(string Id, DateTimeOffset At, string Type, Verdict? Verdict, Rule? Rule, string? By);
+    public sealed record Audited(string Id, DateTimeOffset At, string Type, Decided? Verdict, Rule? Rule, string? By);
 
     /// <summary>The newest decisions and rule writes, newest first, and how many there are in all. A plain allowed command is none: its rule counts it.</summary>
     public (IReadOnlyList<Audited> Newest, int Total) Audit(int newest)

@@ -51,7 +51,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>Runs one turn of a real agent and returns what it said (each message apart), its facts and how it ended.</summary>
     async Task<(List<RunFact> Facts, string Last)> OneTurn(AgentId agent, string home, string repo, string prompt,
-        RunMode mode, PermissionVerdict verdict)
+        RunMode mode, PermissionReply verdict)
     {
         var clock = TimeProvider.System;
         var accounts = new Accounts(new FileStore(dir.Sub("store")), clock);
@@ -90,7 +90,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     {
         var repo = Repository("A scratch repository.\n");
         var (facts, _) = await OneTurn(AgentId.ClaudeCode, MachineHome(".claude"), repo,
-            "Create a file named hello.txt containing the word hello, commit it with git, then end your turn.", RunMode.Own, PermissionVerdict.AllowOnce);
+            "Create a file named hello.txt containing the word hello, commit it with git, then end your turn.", RunMode.Own, PermissionReply.AllowOnce);
 
         Assert.Equal(EndKind.Done, facts.OfType<Ended>().Single().Kind);
         Assert.Contains("hello", File.ReadAllText(Path.Combine(repo, "hello.txt")), StringComparison.OrdinalIgnoreCase);
@@ -105,7 +105,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
     {
         var repo = Repository("The word to answer with is PASS.\n");
         var (facts, last) = await OneTurn(AgentId.CodexAcp, MachineHome(".codex"), repo,
-            "Read README.md and answer with the word it names and nothing else. Change nothing.", RunMode.Read, PermissionVerdict.AllowOnce);
+            "Read README.md and answer with the word it names and nothing else. Change nothing.", RunMode.Read, PermissionReply.AllowOnce);
 
         Assert.Equal(EndKind.Done, facts.OfType<Ended>().Single().Kind);
         Assert.Equal("PASS", last);
@@ -148,7 +148,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         {
             using var limit = new CancellationTokenSource(Bound);
             var run = await fleet.StartAsync(new StartRequest(agent, account, repo, prompt, null, null, resume, [],
-                (_, _) => Task.FromResult(PermissionVerdict.AllowOnce), RunMode.Own), limit.Token);
+                (_, _) => Task.FromResult(PermissionReply.AllowOnce), RunMode.Own), limit.Token);
             var last = new StringBuilder();
             Tokens? spent = null;
             try

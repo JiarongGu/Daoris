@@ -249,7 +249,7 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
         // judge. What the part records is the mode the agent reported running in, never the one asked for.
         var cast = kind.Seat(Role);
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
-        var request = new StartRequest(agent, account, Folder, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionVerdict.Deny("not started")),
+        var request = new StartRequest(agent, account, Folder, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionReply.Deny("not started")),
             Modes.Of(cast?.Mode), kind.CommitAs(this));   // a commit in its own shell is by the repository, as its commit tool's is
         Place? place = null;
         if (kind.TakesAdmission)   // the owner's own words never queue for the machine: only a builder's part asks it for a place

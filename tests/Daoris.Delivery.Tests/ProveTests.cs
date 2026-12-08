@@ -144,7 +144,7 @@ public class ProveTests
         Assert.Equal((RunMode.Read, "read"), (start.Mode, File.ReadAllText(Path.Combine(rig.Home("a"), "mode"))));   // read-only by the agent's own mode
         Assert.Contains("+feature", start.Prompt);   // the change
         Assert.EndsWith("|PASS", start.Prompt);   // and the brief; only the last of the reader's messages is its verdict
-        Assert.Equal(VerdictKind.Deny, (await start.AskPermission(new PermissionAsk("Write", "b.txt"), Bound)).Kind);
+        Assert.Equal(ReplyKind.Deny, (await start.AskPermission(new PermissionAsk("Write", "b.txt"), Bound)).Kind);
         Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
         Assert.Equal(Landing.Landed, (await rig.Slots.IsOnAsync(Rig.Id, commit, "main", Bound)).Answer);
         var (_, reading) = Assert.Single(rig.Checks(session, "reader"));   // one request, bound to the change it read and ended by its own session

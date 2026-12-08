@@ -51,7 +51,7 @@ sealed class AuditRows(Gate policy, TimeProvider clock, Func<string?, Words> who
 
     static Words Say(string key, params (string, Words)[] parts) => new(key, null, parts.ToDictionary(p => p.Item1, p => p.Item2));
 
-    IEnumerable<Row> Decided(Gate.Audited line, Verdict v, Dictionary<string, string> rules, Dictionary<string, QuestionState> asked)
+    IEnumerable<Row> Decided(Gate.Audited line, Decided v, Dictionary<string, string> rules, Dictionary<string, QuestionState> asked)
     {
         var question = v.Subject is { } subject ? asked.GetValueOrDefault(subject) : null;
         var what = question?.Asked.Evidence ?? (v.Paths is { Count: > 0 } paths ? string.Join('\n', paths) : null);

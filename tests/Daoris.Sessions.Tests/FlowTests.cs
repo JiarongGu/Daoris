@@ -174,7 +174,7 @@ public class FlowTests
 
         close.SetResult();
         await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<PartEnded>().Any(), "the line closed and the part ended");
-        Assert.Equal(VerdictKind.Deny, (await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound)).Kind);
+        Assert.Equal(ReplyKind.Deny, (await world.Spy.Started.Last().AskPermission(new PermissionAsk("Bash", """{"command":"ls"}"""), Bound)).Kind);
         Assert.DoesNotContain(world.Facts(line), f => f is TurnEnded { Part: > 2 });   // the word asked while the line was parked woke part 2, whose turn the landing ends; no part comes after
     }
 }

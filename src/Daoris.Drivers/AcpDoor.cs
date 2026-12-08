@@ -381,15 +381,15 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's (Codex's names none; see `ServedTools.Judged`).
         var (named, isServed) = served.Judged(tool, AcpShapes.Served(call, ServedTools.Name));
         Choose(id, options, await Ask(p, new PermissionAsk(named, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)),
-            isServed && Mode?.Asking != Asking.Asks ? PermissionVerdict.AllowOnce : null));
+            isServed && Mode?.Asking != Asking.Asks ? PermissionReply.AllowOnce : null));
     }
 
-    void Choose(JsonNode id, List<JsonObject> options, PermissionVerdict verdict)
+    void Choose(JsonNode id, List<JsonObject> options, PermissionReply verdict)
     {
         // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
         var wanted = verdict.Kind switch
         {
-            VerdictKind.Deny => new[] { "reject_once", "reject_always" },
+            ReplyKind.Deny => new[] { "reject_once", "reject_always" },
             _ => ["allow_once", "reject_once", "reject_always"],   // the agent offered only an always option: denied
         };
         var option = wanted.Select(kind => options.FirstOrDefault(o => Str(o["kind"]) == kind)).FirstOrDefault(o => o is not null);

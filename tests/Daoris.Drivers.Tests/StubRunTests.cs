@@ -73,7 +73,7 @@ public class StubRunTests : IDisposable
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var heard = new List<PermissionAsk>();
-        var (_, facts) = await h.Start(h.Request("stub:helperask Bash {\"command\":\"ls\"}\nstub:ask Bash {\"command\":\"ls\"}", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+        var (_, facts) = await h.Start(h.Request("stub:helperask Bash {\"command\":\"ls\"}\nstub:ask Bash {\"command\":\"ls\"}", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionReply.AllowOnce); }));
         await facts.ThroughTurn();
         Assert.Equal([("Bash", "task1"), ("Bash", null)], heard.Select(a => (a.Tool, a.Opener)));
         Assert.Equal(heard[0] with { Opener = null }, heard[1]);
@@ -85,7 +85,7 @@ public class StubRunTests : IDisposable
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var heard = new List<PermissionAsk>();
-        var (_, facts) = await h.Start(h.Request("stub:ask Bash ls -la", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionVerdict.AllowOnce); }));
+        var (_, facts) = await h.Start(h.Request("stub:ask Bash ls -la", ask: (a, _) => { heard.Add(a); return Task.FromResult(PermissionReply.AllowOnce); }));
         await facts.ThroughTurn();
         Assert.Equal("Bash", Assert.Single(heard).Tool);
     }
@@ -290,19 +290,19 @@ public class StubRunTests : IDisposable
     {
         await h.SignedIn(TestAgents.Stub, "a");
         var asked = new List<PermissionAsk>();
-        Task<PermissionVerdict> Ask(PermissionAsk ask, CancellationToken _)
+        Task<PermissionReply> Ask(PermissionAsk ask, CancellationToken _)
         {
             asked.Add(ask);
-            return Task.FromResult(PermissionVerdict.AllowOnce);
+            return Task.FromResult(PermissionReply.AllowOnce);
         }
         var (_, facts) = await h.Start(h.Request("stub:allowkeys", ask: Ask));
         Assert.Equal("answers: yes yes yes", One<Said>(await facts.ThroughTurn()).Text);
         Assert.Equal(3, asked.Count);   // every call is asked
 
-        var (_, denied) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.Deny("not here"))));
+        var (_, denied) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionReply.Deny("not here"))));
         Assert.Equal("answers: no no no", One<Said>(await denied.ThroughTurn()).Text);
         File.WriteAllText(Path.Combine(h.Home("a"), "always-only"), "");
-        var (_, once) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionVerdict.AllowOnce)));
+        var (_, once) = await h.Start(h.Request("stub:allowkeys", ask: (_, _) => Task.FromResult(PermissionReply.AllowOnce)));
         Assert.Equal("answers: no no no", One<Said>(await once.ThroughTurn()).Text);   // where the agent offers only an always option, the one left to select is the reject
     }
 

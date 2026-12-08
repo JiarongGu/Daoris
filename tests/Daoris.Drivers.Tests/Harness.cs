@@ -54,8 +54,8 @@ sealed class Harness : IDisposable
     }
 
     public StartRequest Request(string prompt, AgentId? agent = null, AccountId? account = null, string? model = null, string? resume = null,
-        Func<PermissionAsk, CancellationToken, Task<PermissionVerdict>>? ask = null) =>
-        new(agent ?? TestAgents.Stub, account, Dir.Path, prompt, model, null, resume, [], ask ?? ((_, _) => Task.FromResult(PermissionVerdict.Deny("not asked for"))));
+        Func<PermissionAsk, CancellationToken, Task<PermissionReply>>? ask = null) =>
+        new(agent ?? TestAgents.Stub, account, Dir.Path, prompt, model, null, resume, [], ask ?? ((_, _) => Task.FromResult(PermissionReply.Deny("not asked for"))));
 
     public async Task<(Run Run, FactReader Facts)> Start(StartRequest request)
     {

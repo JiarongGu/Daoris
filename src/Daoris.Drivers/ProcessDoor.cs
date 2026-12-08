@@ -103,11 +103,11 @@ internal abstract class ProcessDoor : IDoor
     /// <summary>The verdict on one ask of the agent's, <paramref name="request"/> as it sent it. One that carries a value Daoris holds, anywhere in its serialized text (its title, its
     /// arguments, a property's name), is refused at once: the seal stops a disclosure and never rewrites the act the gate decides on (design 46), and no agent needs its key in a
     /// command or a path. Else the run's mode answers it where its driver says the mode does (<paramref name="answer"/>), else the gate; an ask that fails is denied.</summary>
-    protected async Task<PermissionVerdict> Ask(JsonNode? request, PermissionAsk ask, PermissionVerdict? answer = null)
+    protected async Task<PermissionReply> Ask(JsonNode? request, PermissionAsk ask, PermissionReply? answer = null)
     {
-        if (Start.Core.Seal.Finds(request)) return PermissionVerdict.Deny("this request carries a key Daoris holds");
+        if (Start.Core.Seal.Finds(request)) return PermissionReply.Deny("this request carries a key Daoris holds");
         if (answer is not null) return answer;
         try { return await Start.Ask(ask, CancellationToken.None); }
-        catch (Exception) { return PermissionVerdict.Deny("the ask failed"); }
+        catch (Exception) { return PermissionReply.Deny("the ask failed"); }
     }
 }

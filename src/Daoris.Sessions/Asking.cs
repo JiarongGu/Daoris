@@ -32,15 +32,15 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
     /// puts it to a role's holder or to root (none matching, root). A role's or root's answer decides (root's card offers a rule where one may name
     /// the ask), and no answer by the deadline denies with its reason. An ask is allowed once and never for the run: the agent's run-wide allowance is by tool, and a
     /// tool's next ask may name a place beyond the copy.</summary>
-    public async Task<PermissionVerdict> PermitAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
+    public async Task<PermissionReply> PermitAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
-        if (over.IsCancellationRequested || state().Over) return PermissionVerdict.Deny("the line is over: take up nothing more");
+        if (over.IsCancellationRequested || state().Over) return PermissionReply.Deny("the line is over: take up nothing more");
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(ct, over.Token);
         try { return await RuledAsync(ask, asker, bound.Token); }
-        catch (OperationCanceledException) when (over.IsCancellationRequested) { return PermissionVerdict.Deny("the line is over: take up nothing more"); }
+        catch (OperationCanceledException) when (over.IsCancellationRequested) { return PermissionReply.Deny("the line is over: take up nothing more"); }
     }
 
-    async Task<PermissionVerdict> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
+    async Task<PermissionReply> RuledAsync(PermissionAsk ask, Actor asker, CancellationToken ct)
     {
         var lowered = RoleAsk.Lower(_ => kind.Repo,   // a standing line's asks sit at the machine, as no repository
              asker, ask, folder(), kind.CardName(asker), Agent, RoleAsk.Within);
