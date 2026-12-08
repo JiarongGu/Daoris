@@ -135,6 +135,16 @@ public abstract class ProcessContract : IDisposable
         await Ended(named).WaitAsync(Guard);
     }
 
+    // The tree's end is known only once what the program started is gone, as a caller that waits on it then frees what the tree held.
+    [Fact]
+    public async Task Ending_the_tree_returns_once_what_the_program_started_is_gone()
+    {
+        var p = Start(Parent());
+        var named = await First(p.Lines);
+        await p.EndTreeAsync().WaitAsync(Guard);
+        Assert.True(Ended(named).IsCompleted);
+    }
+
     [Fact]
     public async Task A_started_program_is_live_until_its_tree_is_ended()
     {
