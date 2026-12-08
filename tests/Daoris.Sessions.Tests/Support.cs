@@ -36,6 +36,9 @@ sealed class FolderCopies(string root) : ICopies
     /// <summary>While set and not complete, a session's take waits for it: a copy no free slot is there for.</summary>
     public Task? Hold { get; set; }
 
+    /// <summary>How many slots were ever made: a take that found a free one made none.</summary>
+    public int Made { get { lock (held) return slots.Count; } }
+
     /// <summary>The holders of the copies held now.</summary>
     public IReadOnlyList<string> Held() { lock (held) return [.. held.Keys]; }
 
@@ -112,16 +115,14 @@ sealed class FolderCopies(string root) : ICopies
     static NotSupportedException Lands() => new("these copies hold no repository: nothing is committed, proved or landed");
 }
 
-/// <summary>A delivery that lands nothing: the line is `main`, no commit ever reaches it (the copies make none), a stop is kept, and a watch of a landing holds
-/// nothing until its session lets it go (<see cref="WatchEnded"/> counts those let go: a session that is over holds none).</summary>
+/// <summary>A delivery that lands nothing: the line is `main`, no commit ever reaches it (the copies make none), and a watch of a landing holds nothing until its
+/// session lets it go.</summary>
 sealed class NoDelivery : IDelivery
 {
-    public readonly SemaphoreSlim WatchEnded = new(0);
-    public readonly List<(SessionId Session, string Reason)> Stops = [];
 
     public string LineOf(RepoId repo) => "main";
     public Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct) => throw new NotSupportedException("nothing lands");
-    public Task StopAsync(SessionId session, string reason, CancellationToken ct) { lock (Stops) Stops.Add((session, reason)); return Task.CompletedTask; }
+    public Task StopAsync(SessionId session, string reason, CancellationToken ct) => Task.CompletedTask;
     public Waiting Judge(SessionId session) => new(Step.Prove, "code", DateTimeOffset.MinValue, null);
     public Task LookAsync(CancellationToken ct) => Task.CompletedTask;
     public Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct) => throw new NotSupportedException("no check is declared");
@@ -131,7 +132,6 @@ sealed class NoDelivery : IDelivery
     {
         try { await Task.Delay(Timeout.Infinite, ct); }
         catch (OperationCanceledException) { }
-        finally { WatchEnded.Release(); }
         yield break;
     }
 }
@@ -149,14 +149,11 @@ sealed class NoRows(string kind) : IRowSource
 sealed class FlakyWork(IWork inner) : IWork
 {
     public bool FailNextExit;
-    /// <summary>When set, the next exit is written and then fails: a kill between the ledger session's exit and the session's close.</summary>
-    public bool FailAfterExit;
 
     public async Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct)
     {
         if (FailNextExit) { FailNextExit = false; throw new IOException("the close failed once"); }
         await inner.ExitAsync(session, landed, reason, by, ct);
-        if (FailAfterExit) { FailAfterExit = false; throw new IOException("the line ended after the exit"); }
     }
 
     public Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct) => inner.SayAsync(words, by, ct);

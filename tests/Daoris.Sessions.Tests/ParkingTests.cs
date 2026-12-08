@@ -266,8 +266,7 @@ public class ParkingTests
 
         await world.SessionManager.StopAsync(session, "stopped", world.Actors.Root, Bound).WaitAsync(World.Patience);
         world.HeldTakes.SetResult();
-        world.Machine.Disk = 1;   // no new slot: the one the session's take made or found must be free again
-        await world.Copies.TakeAsync(new Daoris.Copies.CopyRequest(new RepoId("r"), "other-branch", "main", "other"), Bound).WaitAsync(World.Patience);
+        await world.Until(session, _ => world.Copies.Held().Count == 0, "no slot leased to the session once its take ended");   // the take the stop let run gave its copy back
     }
 
     [Fact]

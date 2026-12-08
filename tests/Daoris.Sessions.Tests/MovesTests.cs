@@ -16,23 +16,6 @@ public class MovesTests
 {
     static CancellationToken Bound => World.Bound;
 
-    // A gate that passes; with a marker file named it hangs the first time it runs (the host ends meanwhile) and passes the next.
-    const string GateScript = "import fs from 'node:fs'; const marker = process.argv[2]; if (!marker || fs.existsSync(marker)) process.exit(0); "
-        + "fs.writeFileSync(marker, 'started'); setInterval(() => {}, 1000);";
-
-    /// <summary>One check of the tree and a reading, seated to `stub-second` by the world.</summary>
-    static string Declared(string gate) =>
-        $$"""{ "checks": [ { "name": "checks", "run": {{JsonSerializer.Serialize(gate)}}, "minutes": 1 }, { "name": "reader", "role": "reader", "minutes": 1 } ] }""";
-
-    static readonly (string, string)[] Repository = [("gate.mjs", GateScript), ("AGENTS.md", "stub:say PASS")];
-
-    static async Task Free(World world)
-    {
-        // Both copies the repository may hold are free again: the builder's, and the one Prove took.
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "n1", "main", "test"), Bound);
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "n2", "main", "test"), Bound);
-    }
-
     [Fact]
     public async Task A_restart_in_the_middle_of_a_turn_resumes_the_same_conversation_on_its_account_with_a_restart_word_and_the_held_words_survive()
     {

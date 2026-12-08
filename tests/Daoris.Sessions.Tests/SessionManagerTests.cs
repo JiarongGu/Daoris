@@ -128,9 +128,9 @@ public class SessionManagerTests
         var session = await world.SessionManager.StartAsync(ledger, World.Id, bound.Token);
 
         Assert.Equal(ledger.Value, session.Value);
+        Assert.Equal(1, world.Copies.Made);   // the retry started on the copy the failed start took: no second slot
         await world.SessionManager.StopAsync(session, "not wanted any more", world.Actors.Root, Bound);
-        world.Machine.Disk = 1;   // no new slot is made now
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), bound.Token);   // the one copy was the session's, and went back once
+        await world.Until(session, _ => world.Copies.Held().Count == 0, "the one copy went back");
     }
 
     [Fact]
