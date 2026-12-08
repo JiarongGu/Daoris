@@ -74,7 +74,7 @@ public class HostTests
         var runtime = HostRuntime.Start(home.Folder);
         await runtime.DisposeAsync();
 
-        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.Seat.Root, Patience.Token));
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => runtime.PressAsync(["rows"], runtime.OwnerSurface.Root, Patience.Token));
 
         Assert.Contains("stopping", refused.Message);
         await using var again = HostRuntime.Start(home.Folder);   // the lock was released

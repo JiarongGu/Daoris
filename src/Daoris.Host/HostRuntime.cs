@@ -46,7 +46,7 @@ public sealed class HostRuntime : IAsyncDisposable
             views = new ViewService(units.Work.Access, [.. units.Sources, root, setup, assistant], home.Sub("views"), TimeProvider.System, log.Write, Catalogues());
             views.Looking += place => _ = units.AccountRows.Look(place == Views.Places.DomainPlace("accounts"));   // stale readings are read while the accounts page is in front, and not otherwise
             holding = Task.WhenAll(Said("bus", units.Bus.RunAsync(life.Token)), Said("holders", units.Holders.RunAsync(life.Token)));
-            Seat = new Views.Seat(views, units.Actors.Root);
+            OwnerSurface = new Views.OwnerSurface(views, units.Actors.Root);
         }
         catch (Exception e)
         {
@@ -65,7 +65,7 @@ public sealed class HostRuntime : IAsyncDisposable
     internal Home Home { get; }
 
     /// <summary>The views and root: what root's own window is given. A press through it is root's.</summary>
-    public Views.Seat Seat { get; }
+    public Views.OwnerSurface OwnerSurface { get; }
 
     /// <summary>The name of the command line's pipe.</summary>
     public string Pipe => Home.Pipe;

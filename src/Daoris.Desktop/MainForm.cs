@@ -30,11 +30,11 @@ sealed class MainForm : OptimizedForm
     /// <summary>Whether the system's apps are dark, for the first paint; the page says its own theme as soon as it is drawn.</summary>
     static bool SystemDark() => Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
-    public MainForm(WebViewHostOptions options, IMessageDispatcher dispatcher, IEventBus events, Seat seat)
+    public MainForm(WebViewHostOptions options, IMessageDispatcher dispatcher, IEventBus events, OwnerSurface surface)
         : base(new OptimizedFormOptions { FramelessChrome = true, NativeCaptionButtons = true, BackColor = Palette(SystemDark()).Ground, DwmBorderColor = Palette(SystemDark()).Edge, ImmersiveDarkMode = SystemDark() })
     {
         this.options = options;
-        views = seat.Views;
+        views = surface.Views;
         Text = "Daoris";
         WndProcHook = KeepKeyboard;
         Width = 1180;

@@ -62,7 +62,7 @@ static class HostApp
                 if (!open) reply = new(false, "refused: this host has no console seat; start it with --seat console to open one");
                 else
                 {
-                    try { reply = new(true, await host.PressAsync([.. Words(line)], host.Seat.Root, ct)); }
+                    try { reply = new(true, await host.PressAsync([.. Words(line)], host.OwnerSurface.Root, ct)); }
                     catch (Refusal e) { reply = new(false, e.Message); }
                     catch (FormatException e) { reply = new(false, "refused: the press could not be read: " + e.Message); }
                 }

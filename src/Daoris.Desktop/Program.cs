@@ -40,10 +40,10 @@ static class Program
         builder.OnStarting(_ => host = Task.Run(() => HostRuntime.Start(openFolder: OpenFolder, openLink: OpenLink)).GetAwaiter().GetResult());
         builder.OnStopping(_ =>
         {
-            host?.Seat.Views.MarkLeft();   // root's seen mark: what ends from here on is "finished since you left"
+            host?.OwnerSurface.Views.MarkLeft();   // root's seen mark: what ends from here on is "finished since you left"
             if (host is not null) Task.Run(() => host.DisposeAsync().AsTask()).GetAwaiter().GetResult();
         });
-        builder.Services.AddSingleton(_ => host!.Seat);
+        builder.Services.AddSingleton(_ => host!.OwnerSurface);
         builder.Services.AddIpcModule<ViewsModule>();
         builder.Services.AddIpcModule<FileDialogModule>();   // Shenora's dialogs: the page chooses a repository's folder through it
         // Development mode is Shenora's, from DOTNET_ENVIRONMENT or a `.dev` marker beside the app, and off in a release build: it turns the devtools and the debugging port

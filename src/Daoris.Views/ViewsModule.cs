@@ -7,9 +7,9 @@ using Shenora.Core.Ipc;
 
 namespace Daoris.Views;
 
-/// <summary>Root's seat: the views and root's actor. Only the page the desktop loaded reaches the module made from it, so a press through it is
+/// <summary>Root's surface: the views and root's actor. Only the page the desktop loaded reaches the module made from it, so a press through it is
 /// root's (D380); the host's pipe is anonymous and never holds one.</summary>
-public sealed record Seat(ViewService Views, Actor Root);
+public sealed record OwnerSurface(ViewService Views, Actor Root);
 
 /// <summary>Views as a Shenora IPC module. `OPEN { place }` answers the place's snapshot, `PRESS { row, verb, payload, version }` answers the row as it now
 /// stands or the refusal's words, and each change of the place is pushed as the event `CHANGE`. It judges nothing: the rows are the units'.</summary>
@@ -17,7 +17,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
 {
     public const string Name = "VIEWS", ChangeEvent = "CHANGE", GotoEvent = "GOTO";
 
-    readonly Seat seat;
+    readonly OwnerSurface surface;
     readonly IEventBus bus;
     readonly SemaphoreSlim writing = new(1, 1);
     readonly Dictionary<string, long> sent = [];
@@ -26,9 +26,9 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     int tail = Places.Tail;
     long seq;
 
-    public ViewsModule(Seat seat, IEventBus bus) : base(events: bus)
+    public ViewsModule(OwnerSurface surface, IEventBus bus) : base(events: bus)
     {
-        this.seat = seat;
+        this.surface = surface;
         this.bus = bus;
         _ = PushAsync(stop.Token);
     }
@@ -46,15 +46,15 @@ public sealed class ViewsModule : ModuleBase, IDisposable
                 return Element(new { });
             case "FAULT":   // the page stopped: the host writes what it says to its log
                 var fault = request.Payload?.Deserialize<FaultRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_FAULT");
-                seat.Views.Fault(fault.Message, fault.Stack);
+                surface.Views.Fault(fault.Message, fault.Stack);
                 return Element(new { });
             case "SHUT":   // the palette closed: a press on one of its rows goes nowhere any more
-                seat.Views.Shut((request.Payload?.Deserialize<ShutRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE")).Place);
+                surface.Views.Shut((request.Payload?.Deserialize<ShutRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_NO_PLACE")).Place);
                 return Element(new { });
             case "PRESS":
                 var press = request.Payload?.Deserialize<PressRequest>(Messages.Json) ?? throw new ShenoraException("VIEWS_BAD_PRESS");
                 if (!await ShownAsync(press.Row, ct)) return Element(new PressReply(null, new Words("views.refused.place")));   // a press acts on the place the window shows, nothing else
-                var answer = await seat.Views.PressAsync(seat.Root, new Press(press.Row, press.Verb, press.Payload, press.Version), ct);
+                var answer = await surface.Views.PressAsync(surface.Root, new Press(press.Row, press.Verb, press.Payload, press.Version), ct);
                 return Element(new PressReply(answer.Row, answer.Refusal, answer.Made, answer.Notice));
             default:
                 throw UnknownType(request);
@@ -67,7 +67,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     async Task<bool> ShownAsync(string row, CancellationToken ct)
     {
         await writing.WaitAsync(ct);
-        try { return sent.ContainsKey(row) || seat.Views.Routed(row); }   // a row of the place shown, or of the palette shown: a press on that is the window's own
+        try { return sent.ContainsKey(row) || surface.Views.Routed(row); }   // a row of the place shown, or of the palette shown: a press on that is the window's own
         finally { writing.Release(); }
     }
 
@@ -77,7 +77,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
         await writing.WaitAsync(ct);
         try
         {
-            var rows = seat.Views.Compose(open.Place, seat.Views.Since, 1, open.Query ?? "", open.Lang ?? "en");
+            var rows = surface.Views.Compose(open.Place, surface.Views.Since, 1, open.Query ?? "", open.Lang ?? "en");
             return Element(new SnapshotMsg(open.Place, 0, [.. rows.Values]));
         }
         finally { writing.Release(); }
@@ -86,14 +86,14 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     async Task<JsonElement> SnapshotAsync(string name, int tail, CancellationToken ct)
     {
         if (!Places.Exists(name)) throw new ShenoraException("VIEWS_NO_PLACE", "place", name);
-        seat.Views.Announce();   // the waits not yet shown are rows of the shell, judged as the window stands now
+        surface.Views.Announce();   // the waits not yet shown are rows of the shell, judged as the window stands now
         await writing.WaitAsync(ct);
         try
         {
             this.tail = tail;
-            var rows = seat.Views.Compose(name, seat.Views.Since, tail);
+            var rows = surface.Views.Compose(name, surface.Views.Since, tail);
             place = name;
-            seat.Views.Viewing(name);
+            surface.Views.Viewing(name);
             sent.Clear();
             foreach (var row in rows.Values) sent[row.Id] = row.Version;
             return Element(new SnapshotMsg(name, ++seq, [.. rows.Values]));
@@ -108,14 +108,14 @@ public sealed class ViewsModule : ModuleBase, IDisposable
         {
             while (!ct.IsCancellationRequested)
             {
-                var next = seat.Views.Changed();   // taken before the rows are read, so a change during the read is not missed
-                seat.Views.Announce();
+                var next = surface.Views.Changed();   // taken before the rows are read, so a change during the read is not missed
+                surface.Views.Announce();
                 await writing.WaitAsync(ct);
                 try
                 {
                     if (place is not null)
                     {
-                        var rows = seat.Views.Compose(place, seat.Views.Since, tail);
+                        var rows = surface.Views.Compose(place, surface.Views.Since, tail);
                         var upsert = rows.Values.Where(r => !sent.TryGetValue(r.Id, out var v) || v < r.Version).ToList();
                         var remove = sent.Where(s => !rows.ContainsKey(s.Key)).Select(s => new Gone(s.Key, s.Value + 1)).ToList();
                         if (upsert.Count > 0 || remove.Count > 0)
@@ -137,7 +137,7 @@ public sealed class ViewsModule : ModuleBase, IDisposable
     /// <summary>The places a click on a notice asked to open, told once each.</summary>
     async Task GoAsync()
     {
-        foreach (var go in seat.Views.TakeGoes()) await bus.EmitAsync(Name, GotoEvent, Element(new GotoMsg(go)));
+        foreach (var go in surface.Views.TakeGoes()) await bus.EmitAsync(Name, GotoEvent, Element(new GotoMsg(go)));
     }
 
     /// <summary>Ends the push loop. It does not wait for it: the window's thread disposes the module, and the loop's continuations may be waiting for that thread.</summary>

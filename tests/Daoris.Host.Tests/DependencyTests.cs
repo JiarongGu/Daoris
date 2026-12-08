@@ -41,7 +41,7 @@ public partial class ViewsTests
 
     static async Task<JsonNode> DependenciesAsync(Page page, string repository)
     {
-        await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.Seat.Root, Patience.Token);
+        await page.Runtime.PressAsync(["map", "refresh"], page.Runtime.OwnerSurface.Root, Patience.Token);
         return await page.OpenShowingAsync($"repository/{repository}", "coverage once read", r => IdOf(r) == $"map/{repository}/coverage" && DetailOf(r)["args"] is not null);
     }
 

@@ -187,7 +187,7 @@ public class AnnounceTests
             lock (told) { told.Add((message.Type, (JsonElement)message.Payload!)); arrived.SetResult(); arrived = new(TaskCreationOptions.RunContinuationsAsynchronously); }
             return Task.CompletedTask;
         });
-        using var module = new ViewsModule(new Seat(service, new Actor("root", ActorKind.Root, null, "root", null, null, "e")), bus);
+        using var module = new ViewsModule(new OwnerSurface(service, new Actor("root", ActorKind.Root, null, "root", null, null, "e")), bus);
         async Task<JsonElement> Told(string type, Func<JsonElement, bool> accept)
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -253,7 +253,7 @@ public class AnnounceTests
     {
         var log = new List<string>();
         using var service = new ViewService(new FakePermits(), [new Live()], Scratch(), new FakeClock { Now = Noon }, log.Add, Lexicon.Of([typeof(ViewService).Assembly]));
-        using var module = new ViewsModule(new Seat(service, new Actor("root", ActorKind.Root, null, "root", null, null, "e")), new EventBus());
+        using var module = new ViewsModule(new OwnerSurface(service, new Actor("root", ActorKind.Root, null, "root", null, null, "e")), new EventBus());
 
         var answer = await module.HandleMessageAsync(new IpcRequest { Id = "1", Module = ViewsModule.Name, Type = "FAULT", Payload = JsonSerializer.SerializeToElement(new { message = "Maximum update depth exceeded.", stack = "at Frame" }) });
 
