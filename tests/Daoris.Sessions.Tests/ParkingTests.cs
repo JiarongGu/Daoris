@@ -35,6 +35,56 @@ public class ParkingTests
     static bool Faulted(IReadOnlyList<SessionFact> facts) => facts.OfType<Waits>().Any(w => w.Why.StartsWith("fault:", StringComparison.Ordinal));
 
     [Fact]
+    public async Task A_turn_that_ends_with_nothing_to_tell_ends_its_part_parked_gives_its_place_to_a_session_waiting_for_memory_and_its_row_says_what_it_waits_for()
+    {
+        using var world = new World();
+        var first = await world.Start("Look", "Say what main holds and change nothing. stub:hold");
+        var done = world.Spy.Started.Single().Tools.Single(t => t.Name == "done");
+        Assert.StartsWith("Noted", await done.Handler(new Dictionary<string, string> { ["why"] = "it asks for a report only" }, Bound));   // its turn's end will tell it nothing
+        world.Machine.Memory = 1;
+        var second = await world.Start("Add c", "stub:say done");
+        await world.Waiting(second);   // the first holds the place the memory has no room beside
+        Assert.Empty(world.Facts(second).OfType<PartOpened>());
+
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+        await world.Until(second, f => f.OfType<TurnEnded>().Any(), "the second session admitted once the first parked");
+
+        var facts = world.Facts(first);
+        Assert.Equal(["Parked"], facts.OfType<PartEnded>().Select(e => e.How));
+        Assert.Single(facts.OfType<PartOpened>());
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{first.Value}" && r.WaitsOn?.Words?.Key == SessionManagerWords.WaitsDone);   // what it waits for: root's finish, its builder having said done
+        Assert.Equal(RowState.NeedsYou, row.State);
+        var part = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"part/{first.Value}/1" && r.State == RowState.Done);
+        Assert.Equal("lines.end.parked", part.Detail!.Words!.Parts!["kind"].Key);
+    }
+
+    [Fact]
+    public async Task A_word_to_a_parked_session_opens_one_part_in_the_same_conversation_on_the_same_account_told_that_word_alone_and_two_words_while_its_ticket_waits_open_one_part()
+    {
+        using var world = new World();
+        var session = await AtRest(world);
+        var before = world.Facts(session).OfType<PartOpened>().Single();
+        var busy = await world.Busy();
+        await Say(world, session, "first word");
+        await world.Waiting(session);   // the wake asks for a place like any part, and holds nothing while it waits
+        Assert.Single(world.Facts(session).OfType<PartOpened>());
+        await Say(world, session, "second word");   // its wake keeps the one ask
+
+        await busy.DisposeAsync();
+        await world.Until(session, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the woken part's turn");
+
+        var parts = world.Facts(session).OfType<PartOpened>().ToList();
+        Assert.Equal(["start", "wake"], parts.Select(p => p.Why));
+        Assert.Equal((before.Conversation, before.AccountId), (parts[1].Conversation, parts[1].AccountId));
+        var told = world.Spy.Started.Last();
+        Assert.Equal(before.Conversation, told.ResumeConversation);
+        Assert.Contains("first word", told.Prompt);
+        Assert.Contains("second word", told.Prompt);
+        Assert.DoesNotContain("not your memory", told.Prompt);   // resumed, never briefed
+        Assert.DoesNotContain(Session.RestartWords, told.Prompt);
+    }
+
+    [Fact]
     public async Task A_restart_while_a_session_is_parked_opens_nothing_and_tells_nothing_and_the_next_word_wakes_it()
     {
         using var world = new World();
@@ -151,6 +201,26 @@ public class ParkingTests
         await world.Until(session, f => f.OfType<PartOpened>().Count() == 2, "the part opened on the copy taken again");
 
         Assert.NotEqual(first, world.Spy.Started.Single().WorkingDirectory);   // the retaken copy's own path, not the slot the session first held
+    }
+
+    [Fact]
+    public async Task A_restart_that_finds_a_turn_ended_and_not_settled_ends_its_part_lost_and_goes_on_with_a_restart_turn()
+    {
+        using var world = new World();
+        var session = await world.Start("Look", "Only think about it. stub:hold");
+        world.Copies.HeadsFail = true;   // every settle fails until the restart: the turn's end is written, its decision is not, and no look's try decides it first
+        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
+        await world.Until(session, Faulted, "the failed settle");
+        Assert.Empty(world.Facts(session).OfType<Settled>());
+
+        world.Reopen();
+        await world.Until(session, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the restart part's turn");
+
+        var facts = world.Facts(session);
+        Assert.Equal(["start", "restart"], facts.OfType<PartOpened>().Select(p => p.Why));
+        Assert.Equal("Lost", facts.OfType<PartEnded>().First(e => e.Part == 1).How);
+        Assert.Contains(facts.OfType<Settled>(), s => s.Part == 1);   // the restart decided the turn it found
+        Assert.Contains(Session.RestartWords, facts.OfType<TurnEnded>().First(t => t.Part == 2).Last);   // the stub says its prompt back
     }
 
     [Fact]

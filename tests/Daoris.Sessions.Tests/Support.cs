@@ -39,8 +39,8 @@ sealed class FolderCopies(string root) : ICopies
     /// <summary>The holders of the copies held now.</summary>
     public IReadOnlyList<string> Held() { lock (held) return [.. held.Keys]; }
 
-    /// <summary>The host starts again: it holds no copy until one is taken.</summary>
-    public void Restart() { lock (held) held.Clear(); }
+    /// <summary>The host starts again: it holds no copy until one is taken, and reads heads again (<see cref="HeadsFail"/>).</summary>
+    public void Restart() { lock (held) held.Clear(); HeadsFail = false; }
 
     /// <summary>A copy taken at once for a holder that is no session (another taker meanwhile), past any hold or failure.</summary>
     public CopyLease Occupy(string holder) => Lease(new CopyRequest(new RepoId("r"), holder, "main", holder));
@@ -71,14 +71,17 @@ sealed class FolderCopies(string root) : ICopies
 
     /// <summary>Makes the next read of a copy's head fail once: a fault between a start's take and its first fact.</summary>
     public bool FailNextHead;
+    /// <summary>While set, every read of a copy's head fails: a turn's settle, and each look's try of it, cannot read what the turn left, until the host
+    /// starts again (<see cref="Restart"/> clears it: the fault was that host's).</summary>
+    public volatile bool HeadsFail;
 
     /// <summary>The base, for a copy held now; a copy this host does not hold (a restart's) is refused as not held, as the real keeper refuses it.</summary>
     public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct)
     {
-        if (FailNextHead)
+        if (FailNextHead || HeadsFail)
         {
             FailNextHead = false;
-            return Task.FromException<string>(new IOException("the head could not be read once"));
+            return Task.FromException<string>(new IOException("the head could not be read"));
         }
         lock (held)
             return held.Values.Any(h => h.Id == copy.Id) ? Task.FromResult(Base)

@@ -59,6 +59,23 @@ public class MovesTests
     }
 
     [Fact]
+    public async Task A_session_whose_start_crashed_before_its_first_part_opened_is_found_on_reopen_and_its_builder_is_opened_then()
+    {
+        using var world = new World();
+        var ledger = await world.Session("Add b", "Only think about it.");
+        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, ledger.Value, "main", ledger.Value), Bound);   // the session's own copy, as its start takes it
+        new Daoris.Kernel.FactLog<SessionFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), ledger.Value, world.Clock)
+            .Append(new Started(World.Id.Value, await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));   // the start's first fact, and the host gone before its part
+
+        world.Reopen();
+        var session = new SessionId(ledger.Value);
+        await world.Until(session, f => f.OfType<TurnEnded>().Any(), "the builder's first turn");
+
+        Assert.Equal("start", Assert.Single(world.Facts(session).OfType<PartOpened>()).Why);
+        Assert.Contains("Only think about it.", Assert.Single(world.Spy.Started).Prompt);   // the builder opened once, by the host that found it, briefed
+    }
+
+    [Fact]
     public async Task A_resume_the_agent_refuses_goes_on_as_a_briefed_new_part_on_its_own_account_where_no_other_is_ready_with_the_words_it_could_not_take()
     {
         using var world = new World();
