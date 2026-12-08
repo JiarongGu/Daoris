@@ -106,7 +106,7 @@ sealed class SettingRows
         var (id, value, options) = ($"policy/{kind}", Value(decision.Effect, decision.Resolver), Offered());
         if (!options.Contains(value)) options.Add(value);   // what holds now (a role the policy names by hand) stays a choice
         foreach (var option in options)
-            yield return Made(new Row($"{id}/{option}", "choice", 0, new Text(Option(option), null), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, "risk"));
+            yield return Made(new Row($"{id}/{option}", "choice", 0, new Text(Option(option), null), null, RowState.Idle, null, null, null, [], read, [], Shape.Inline, "risk"));
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", Say("work.setting.policy.field"), 0, "value", Say("work.setting.policy.pick"), Initial: $"{id}/{value}");
         yield return Made(new Row(id, "setting", 0, title, source, RowState.Idle, null, null, null,
             rules.Any(s => Own(s, kind)) ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
@@ -166,7 +166,7 @@ sealed class SettingRows
         var picks = machine!.Value.Offers();
         foreach (var o in picks)
             yield return Made(new Row($"{id}/{o.Agent}/{o.Account}", "choice", 0, o.Name is null ? Text.Of("work.setting.cast.any", new Dictionary<string, string> { ["agent"] = o.Agent }) : Text.Of("work.setting.cast.pick", new Dictionary<string, string> { ["agent"] = o.Agent, ["account"] = o.Name }),
-                null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
+                null, RowState.Idle, null, null, null, [], read, [], Shape.Inline, Roles));
         var label = new Words("work.setting.cast", null, new Dictionary<string, Words> { ["role"] = Wording.Role(role) });
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", label, 0, "value", Say("work.setting.cast.label"), Initial: held is null ? null : $"{id}/{held.Agent}/{held.Account}");
         yield return Made(new Row(id, "setting", 0, new Text(label, null), HolderSaid(held, picks), RowState.Idle, null, null, null,
@@ -204,7 +204,7 @@ sealed class SettingRows
     {
         var id = $"mode/{holder.Place}/{holder.Role}";
         foreach (var mode in CastRoles.Modes)
-            yield return Made(new Row($"{id}/{mode}", "choice", 0, Text.Of($"mode.{mode}"), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, Roles));
+            yield return Made(new Row($"{id}/{mode}", "choice", 0, Text.Of($"mode.{mode}"), null, RowState.Idle, null, null, null, [], read, [], Shape.Inline, Roles));
         var label = new Words("work.setting.mode", null, new Dictionary<string, Words> { ["role"] = Wording.Role(holder.Role), ["place"] = Wording.Place(holder.Place) });
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", label, 0, "value", Say("work.setting.mode.pick"), Initial: $"{id}/{holder.Mode}");
         yield return Made(new Row(id, "setting", 0, new Text(label, null), Text.Of("work.setting.mode.holder", new Dictionary<string, string> { ["agent"] = holder.Agent }), RowState.Idle, null, null, null,

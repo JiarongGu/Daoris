@@ -7,7 +7,7 @@ public class PlacesTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    static Row Of(string id, string kind, RowState state, int minutes = 0, Shape shape = Shape.Line, string? subject = null, params string[] children) =>
+    static Row Of(string id, string kind, RowState state, int minutes = 0, Shape shape = Shape.Inline, string? subject = null, params string[] children) =>
         new(id, kind, 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), children, shape, subject);
 
     /// <summary>Lines in each state; root's question about line a (it waits on the same thing the line does); a question held by a role; and what stands under or
@@ -106,7 +106,7 @@ public class PlacesTests
         Assert.Equal("repository/r", repositories.Opens["repository/r"]);   // a repository's line opens its set-up
         Assert.Equal(["composer/repository"], Region(repositories, "region/main").Sections.Single(s => s.Id == "section/repositories").Lead);   // the Studio's list and add form, now Settings' Repositories
         var served = Places.Of("settings/plugins",[.. Studio, Of("plugin-row/stub/status/zeta", "plugin-row", RowState.Idle), Of("plugin-row/stub/status/alpha", "plugin-row", RowState.Working),
-            Of("plugin-entry/stub/status", "plugin-entry", RowState.Idle, 0, Shape.Line, "stub", "plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha")], Noon, Places.Tail);
+            Of("plugin-entry/stub/status", "plugin-entry", RowState.Idle, 0, Shape.Inline, "stub", "plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha")], Noon, Places.Tail);
         Assert.Equal(["plugin-row/stub/status/zeta", "plugin-row/stub/status/alpha"], Region(served, "region/main").Sections.Single(s => s.Id == "section/plugin-rows").Members);   // a plugin's rows, in the order its entry gave
         Assert.DoesNotContain(Region(Places.Of("settings/plugins", Studio, Noon, Places.Tail), "region/main").Sections, s => s.Id == "section/plugin-rows");   // none served: no empty section
     }

@@ -180,7 +180,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             Row Well(string id, string kind, string text, Text caption) => new(id, kind, q.Version, Text.Written(text), caption, RowState.Idle, null, q.Since, null, [], new Evidence("said", q.Since, null), [], Shape.Well, a.Subject);
             if (open && q.Held is "exit" or "vacant")
                 rows.AddRange(q.Tried.Select((t, n) => new Row($"tried/{q.Id}/{n}", "tried", q.Version, new Text(new Words(WorkWords.Tried + t.Reason, null, Said(("role", Wording.Role(t.Role)), ("place", Wording.Place(t.Place)))), null), null,
-                    RowState.Off, null, null, null, [], new Evidence("read", q.Since, null), [], Shape.Line, a.Subject)));
+                    RowState.Off, null, null, null, [], new Evidence("read", q.Since, null), [], Shape.Inline, a.Subject)));
             // What Daoris put to the holder is folded aside, a row of its own that the card opens on a press; the card says what was asked and what came back.
             if (q.Prompt is { } prompt) rows.Add(Well($"prompt/{q.Id}", "prompt", prompt, Text.Of(WorkWords.PromptTitle)));
             static string n(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -193,7 +193,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             {
                 var said = told.Reason is null && own(told.By);
                 rows.Add(new Row($"answer/{q.Id}", "answer", q.Version, said ? Text.Written(told.Words) : Answered(told, who, false), said ? Answered(told, who, false) : null,
-                    state, null, q.Since, null, [], new Evidence("said", q.Since, told.Tier), [], Shape.Line, a.Subject));
+                    state, null, q.Since, null, [], new Evidence("said", q.Since, told.Tier), [], Shape.Inline, a.Subject));
             }
             var parts = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, agent: h.Agent) : Kernel.Actors.Worded(ActorKind.Agent, a.Role) };
             if (q.Answer is { } o) parts["outcome"] = o.Outcome.Worded();
@@ -255,7 +255,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             Text? ended = r.End is { } end ? Ended(WorkWords.RequestEnded, WorkWords.RequestEndedBare, end.Outcome, end.Words, end.By, who, own(end.By) && !byAnswer) : null;
             var state = r.End?.Outcome switch { null => RowState.Waiting, Kernel.Outcome.Pass or Kernel.Outcome.Red => RowState.Done, Kernel.Outcome.Refused => RowState.Off, _ => RowState.Failed };
             return new Row($"request/{r.Id}", "request", q.Version * 2 + (r.End is null ? 0 : 1), new Text(new Words(WorkWords.RequestTitle, null, new Dictionary<string, Words> { ["who"] = asked }), null),
-                ended, state, waits, r.Opened, r.End is null ? r.Asked.Deadline : null, [], new Evidence("read", r.End?.At ?? r.Opened, r.End?.Tier), [], Shape.Line, q.Asked.Subject,
+                ended, state, waits, r.Opened, r.End is null ? r.Asked.Deadline : null, [], new Evidence("read", r.End?.At ?? r.Opened, r.End?.Tier), [], Shape.Inline, q.Asked.Subject,
                 Class: q.Answer is not null && talk(q.Asked.AskerActor) ? "call" : null);   // its end alone raises its version
         })];
 

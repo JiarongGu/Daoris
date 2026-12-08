@@ -173,7 +173,7 @@ sealed class SetupRows(Home home, Units units, TimeProvider clock, Action<string
     }
 
     Row Make(string id, string kind, string repo, Text title, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<RowAction>? acts = null,
-        IReadOnlyList<string>? children = null, Shape shape = Shape.Line, FormSpec? form = null, string? @class = null) =>
+        IReadOnlyList<string>? children = null, Shape shape = Shape.Inline, FormSpec? form = null, string? @class = null) =>
         new(id, kind, 0, title, detail, state, null, null, null, acts ?? [], new Evidence("read", start, null), children ?? [], shape, repo, null, form, @class);
 
     static Text Say(string key, params (string Name, string Value)[] args) => Text.Of(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));

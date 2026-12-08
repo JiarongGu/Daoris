@@ -8,7 +8,7 @@ public class PinnedPlaceTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    static Row Of(string id, string kind, int minutes, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = null, string? @class = null, params string[] children) =>
+    static Row Of(string id, string kind, int minutes, RowState state = RowState.Idle, Shape shape = Shape.Inline, string? subject = null, string? @class = null, params string[] children) =>
         new(id, kind, 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class);
 
     static Row Line(params string[] parts) => Of("line/q1", "line", 0, RowState.Working, subject: "q1", children: parts);

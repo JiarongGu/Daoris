@@ -204,7 +204,7 @@ One CSS file beside each component, in tokens only. A layer imports only the lay
 `#settings`; `keys` (the bindings, with `overlay` and `use-keys`) built (slice 6); `appearance` (applies the theme row and takes the language row before anything draws).
 
 **What the core must send that it does not yet** (requests to Views and the units, same repository):
-1. `Row.Shape` (line, card, said-to, said-agent, fold, rule, run, requirement, form, command, status, setting, phase): how a
+1. `Row.Shape` (inline, card, said-to, said-agent, fold, rule, run, requirement, form, command, status, setting, phase): how a
    row is drawn is said by its source, so the page never reads a kind or a state to choose. The fallback with no contract
    change is one kind-to-shape table in `row-view`; the field is better because a new unit then needs no page change.
 2. Region rows and `place/shell`; the `palette` place with `query`; `status`, `command`, `setting` and `phase` rows; story rows

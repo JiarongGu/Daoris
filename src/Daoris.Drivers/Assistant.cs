@@ -178,7 +178,7 @@ public sealed class Assistant : IRowSource, IDisposable
     /// <summary>The link row of a session she opened: its role and repository, its title, and its place in the record's order (`order`), which the side nests them in. Views makes it live (it reads the session's line); where there is none it wears how the session ended, once the assistant read that.</summary>
     Row Link(Handout opened, int order) =>
         new($"{LinkKind}/{opened.Session}", LinkKind, 0, new Text(new Words(AssistantWords.Link, new Dictionary<string, string> { ["repository"] = opened.Repository }, new Dictionary<string, Words> { ["role"] = Wording.Role(opened.Role) }), null), Text.Written(opened.Title),
-            told.TryGetValue(opened.Session, out var kind) ? kind switch { "landed" or "finished" => RowState.Done, "stopped" => RowState.Stopped, _ => RowState.Failed } : RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Line, opened.Session, Class: "linked", Figures: new Dictionary<string, long> { ["order"] = order });
+            told.TryGetValue(opened.Session, out var kind) ? kind switch { "landed" or "finished" => RowState.Done, "stopped" => RowState.Stopped, _ => RowState.Failed } : RowState.Idle, null, begun, null, [], new Evidence("read", begun, null), [], Shape.Inline, opened.Session, Class: "linked", Figures: new Dictionary<string, long> { ["order"] = order });
 
     /// <summary>The sessions of one ask stand in her story as one handout entry listing their link rows, at the time the first was opened (the ledger's time); no state word: each line inside has its own.</summary>
     Row Handout(IGrouping<string?, Handout> ask)

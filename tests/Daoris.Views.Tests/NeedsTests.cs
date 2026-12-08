@@ -8,7 +8,7 @@ public class NeedsTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
 
-    static Row R(string id, string kind, RowState state, int minutes, Shape shape = Shape.Line, string? subject = null, DateTimeOffset? deadline = null) =>
+    static Row R(string id, string kind, RowState state, int minutes, Shape shape = Shape.Inline, string? subject = null, DateTimeOffset? deadline = null) =>
         new(id, kind, 1, Text.Written(id), Text.Written("atlas"), state, null, Noon.AddMinutes(minutes), deadline, [], new Evidence("read", Noon.AddMinutes(minutes), null), [], shape, subject, null, null, null, null);
 
     /// <summary>A builder with no card (older), a card due in ten minutes (newer) and one due in three (newest), a step that waits (a signed-out account), and a session at work.</summary>

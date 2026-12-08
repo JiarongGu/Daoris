@@ -71,7 +71,7 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
 /// caption, its title the text it holds. A child of any other shape is not the card's.
 function Held({ id }: { id: string }) {
   const child = useRow(id);
-  if (child?.shape === "Line") return <Paragraph>{show(child.title)}</Paragraph>;
+  if (child?.shape === "Inline") return <Paragraph>{show(child.title)}</Paragraph>;
   if (child?.shape !== "Well") return null;
   return <Passage caption={child.detail ? show(child.detail) : undefined} text={show(child.title)} data={id} />;
 }

@@ -40,7 +40,7 @@ public class AnnounceTests
 
     static readonly Evidence Known = new("read", Noon, null);
 
-    static Row Line() => new("line/x", "line", 1, Text.Written("Fix the export feed"), null, RowState.Working, null, Noon, null, [], Known, [], Shape.Line, "x");
+    static Row Line() => new("line/x", "line", 1, Text.Written("Fix the export feed"), null, RowState.Working, null, Noon, null, [], Known, [], Shape.Inline, "x");
 
     static Row Question(string id, long version = 1, RowState state = RowState.NeedsYou, DateTimeOffset? since = null, DateTimeOffset? due = null, string title = "May I merge the feed fix?") =>
         new($"question/{id}", "question", version, Text.Written(title), null, state, null, since ?? Noon, due, [], Known, [], Shape.Card, "x");

@@ -9,7 +9,7 @@ export const later = "2026-12-01T17:45:00Z";
 
 /// A row as the C# contract sends it, what the fixture does not say left at its plainest.
 export function row(id: string, fields: Partial<Row> = {}): Row {
-  return { id, kind: "fixture", version: 1, title: { authored: id }, state: "Idle", acts: [], evidence: { how: "read", asOf: at }, children: [], shape: "Line", ...fields };
+  return { id, kind: "fixture", version: 1, title: { authored: id }, state: "Idle", acts: [], evidence: { how: "read", asOf: at }, children: [], shape: "Inline", ...fields };
 }
 
 /// An act as a row carries it: its verb and the catalogue's label.

@@ -24,7 +24,7 @@ public class RowsTests
     {
         var plain = new Row("a", "k", 1, Text.Written("t"), null, RowState.Idle, null, null, null, [], new Evidence("said", default, null), []);
 
-        Assert.Equal(Shape.Line, plain.Shape);
+        Assert.Equal(Shape.Inline, plain.Shape);
         Assert.Equal(Shape.Card, (plain with { Shape = Shape.Card }).Shape);
         Assert.Contains("Region", Enum.GetNames<Shape>());   // the closed set holds the structural rows Views makes as well
     }

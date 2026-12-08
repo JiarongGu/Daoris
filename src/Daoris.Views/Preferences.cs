@@ -87,14 +87,14 @@ sealed class Preferences : IRowSource
     IEnumerable<Row> PanelRows(Saved held)
     {
         foreach (var (kind, panes) in SessionRail.Panes)
-            yield return new Row($"{Panel}/tab/{kind}", "choice", 0, Text.Of("views.region"), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, "panel", null, null, held.Tabs?.GetValueOrDefault(kind) is { } kept && panes.Contains(kept) ? kept : panes[0]);
+            yield return new Row($"{Panel}/tab/{kind}", "choice", 0, Text.Of("views.region"), null, RowState.Idle, null, null, null, [], read, [], Shape.Inline, "panel", null, null, held.Tabs?.GetValueOrDefault(kind) is { } kept && panes.Contains(kept) ? kept : panes[0]);
         yield return new Row(Panel, PreferenceKind, 0, Text.Of("views.region"), null, RowState.Idle, null, null, null, [], read, [.. SessionRail.Panes.Keys.Select(k => $"{Panel}/tab/{k}")], Shape.Item, "panel", Figures: new Dictionary<string, long> { ["width"] = held.Width ?? DefaultWidth });
     }
 
     IEnumerable<Row> Setting(string name, string id, string domain, string[] options, string value, Func<string, Text> title)
     {
         foreach (var option in options)
-            yield return new Row($"{id}/{option}", "choice", 0, title(option), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, domain);
+            yield return new Row($"{id}/{option}", "choice", 0, title(option), null, RowState.Idle, null, null, null, [], read, [], Shape.Inline, domain);
         var form = new FormSpec(new RowAction("set", new Words("views.act.set"), false), "value", new Words($"views.setting.{name}"), 0, "value", new Words($"views.setting.{name}.pick"), Initial: $"{id}/{value}");
         yield return new Row(id, PreferenceKind, 0, Text.Of($"views.setting.{name}"), Text.Of($"views.setting.{name}.hint"), RowState.Idle, null, null, null, [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, domain, null, form, value);
     }

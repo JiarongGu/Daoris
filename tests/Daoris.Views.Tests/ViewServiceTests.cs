@@ -22,7 +22,7 @@ public class ViewServiceTests
     }
 
     static Row Line(string id, RowState state, int minutes) =>
-        new(id, "line", 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Line, id["line/".Length..]);
+        new(id, "line", 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Inline, id["line/".Length..]);
 
     static string Scratch()
     {
@@ -161,7 +161,7 @@ public class ViewServiceTests
         string[] Ids(string prefix, int n) => [.. Enumerable.Range(0, n).Select(i => $"{prefix}-{i}")];
         async Task<IReadOnlyDictionary<string, Row>> Page(int accounts, int providers)
         {
-            var rows = new List<Row>([.. Ids("acct", accounts).Select(id => Of(id, "account", Shape.Account)), .. Ids("provider", providers).Select(id => Of(id, "provider", Shape.Line)),
+            var rows = new List<Row>([.. Ids("acct", accounts).Select(id => Of(id, "account", Shape.Account)), .. Ids("provider", providers).Select(id => Of(id, "provider", Shape.Inline)),
                 Of("composer/account", "composer", Shape.Providers, Ids("provider", providers)), Line("line/z", RowState.Working, 1)]);
             using var service = await Started(new FakeClock { Now = Noon }, [.. rows]);
             return service.Compose("settings/accounts", service.Since, 50);
@@ -188,8 +188,8 @@ public class ViewServiceTests
         Assert.DoesNotContain("status/waiting", rows["place/shell"].Children);
         Assert.Equal(RowState.NeedsYou, rows["section/waiting"].State);
         Assert.Equal((Shape.Entry, "session/a"), (rows["need/line/a"].Shape, rows["need/line/a"].Opens));   // Home draws what waits on root as a line that opens its session
-        Assert.Equal(Shape.Line, rows["line/b"].Shape);
-        Assert.Equal(Shape.Line, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
+        Assert.Equal(Shape.Inline, rows["line/b"].Shape);
+        Assert.Equal(Shape.Inline, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
         Assert.Equal(("home", "home"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject));   // a place says which activity it belongs to
     }
 

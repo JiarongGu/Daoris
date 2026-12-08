@@ -243,7 +243,7 @@ public static class Places
         if (since.Count == 0) return (Ids(told), []);
         var when = new Evidence("measured", told.Skip(at).Max(At), null);
         var lines = since.Select(g => new Row($"digest/{line}/{g.Key}", "digest", 1, Text.Of($"views.digest.{g.Key}", new Dictionary<string, string> { ["count"] = g.Count().ToString(System.Globalization.CultureInfo.InvariantCulture) }),
-            null, RowState.Idle, null, At(g.First()), null, [], when, [g.First().Id], Shape.Line, line)).ToList();
+            null, RowState.Idle, null, At(g.First()), null, [], when, [g.First().Id], Shape.Inline, line)).ToList();
         var head = new Row($"digest/{line}", "digest", 1, Text.Of("views.digest.title"), null, RowState.Idle, null, seen, null, [], when, [.. lines.Select(l => l.Id)], Shape.Digest, line);
         return ([.. Ids(told.Take(at)), head.Id, .. Ids(told.Skip(at))], [head, .. lines]);
     }

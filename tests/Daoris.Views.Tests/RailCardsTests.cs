@@ -8,7 +8,7 @@ public class RailCardsTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Line, string? subject = "q1", string? @class = null, Text? detail = null, IReadOnlyDictionary<string, long>? figures = null, params string[] children) =>
+    static Row R(string id, string kind, int minutes = 0, RowState state = RowState.Idle, Shape shape = Shape.Inline, string? subject = "q1", string? @class = null, Text? detail = null, IReadOnlyDictionary<string, long>? figures = null, params string[] children) =>
         new(id, kind, 1, Text.Written(id), detail, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class, figures);
 
     static Dictionary<string, long> Counts(int added, int removed) => new() { ["added"] = added, ["removed"] = removed };

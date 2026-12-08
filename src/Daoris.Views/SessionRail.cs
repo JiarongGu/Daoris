@@ -72,7 +72,7 @@ static class SessionRail
         IEnumerable<Row> Windows(Row account) => account.Children.Select(c => rows.FirstOrDefault(r => r.Id == c)).OfType<Row>().Where(r => r.Kind == "window");
         var fullest = accounts.Count == 0 ? null : Windows(accounts[^1].Account!).MaxBy(w => Figure(w, "share"));
         var ring = fullest is null ? null : new Row($"ring/{line}", "ring", 1, Count("views.ring", ("share", Figure(fullest, "share"))), fullest.Title, fullest.State, null, null, fullest.Deadline, [],
-            fullest.Evidence, ["pane/agents"], Shape.Line, line, Figures: new Dictionary<string, long> { ["share"] = Figure(fullest, "share") });
+            fullest.Evidence, ["pane/agents"], Shape.Inline, line, Figures: new Dictionary<string, long> { ["share"] = Figure(fullest, "share") });
         var stand = Stand(line, rows);
         var asked = Decisions(line, rows, mine);
         var panes = new[]
@@ -86,11 +86,11 @@ static class SessionRail
         // The chip: one piece for each pane that has something to say, so the bar can word a pane's figure where the panel is closed.
         var chipId = $"rail/chip/{line}";
         var pieces = new List<Row>();
-        void Piece(string name, Text text) => pieces.Add(new Row($"{chipId}/{name}", "chip-piece", 1, text, null, RowState.Idle, null, null, null, [], asOf, [], Shape.Line, line));
+        void Piece(string name, Text text) => pieces.Add(new Row($"{chipId}/{name}", "chip-piece", 1, text, null, RowState.Idle, null, null, null, [], asOf, [], Shape.Inline, line));
         if (stand.Landing is not null) Piece("progress", Count("views.rail.chip.progress", ("done", stand.Requirements.Count(r => r.State == RowState.Done)), ("total", stand.Requirements.Count)));
         if (stand.Copy) Piece("changes", Count("views.rail.chip.changes", ("added", stand.Added), ("removed", stand.Removed)));
         if (working > 0) Piece("agents", Count("views.rail.chip.agents", ("count", working)));
-        var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [], asOf, [.. Ids(pieces)], Shape.Line, line);
+        var chip = new Row(chipId, "chip", 1, Text.Of("views.rail.chip"), null, working > 0 ? RowState.Working : RowState.Idle, null, null, null, [], asOf, [.. Ids(pieces)], Shape.Inline, line);
         return (new Region(Places.Beside, panes, [chip.Id]), [.. asked.Extra, chip, .. pieces, .. accounts.Select(a => a.Fact with { Children = [.. Ids(Windows(a.Account!))] }), .. ring is null ? [] : new[] { ring }]);
     }
 

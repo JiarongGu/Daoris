@@ -156,7 +156,7 @@ internal sealed class LineRows : IRowSource
         if (state.Parts.LastOrDefault(p => p.Access is not null) is { Access: { } access } opened)   // the mode the agent last reported, in words; its own id for it under it
         {
             var said = opened.Mode is { Length: > 0 } mode ? new Row($"fact/{line}/access/said", "fact", 0, Text.Written(mode), Text.Of(LinesWords.AccessSaid), RowState.Idle, null, null, null, [],
-                new Evidence("read", state.Since, null), [], Shape.Line, line, Class: "access-said") : null;
+                new Evidence("read", state.Since, null), [], Shape.Inline, line, Class: "access-said") : null;
             var (key, named) = access switch   // the mode named by the Kernel's one word for it (`mode.<id>`), what its asks come to in Lines' own
             {
                 "full" => (LinesWords.AccessFull, "full"), "readonly" => (LinesWords.AccessRead, null), "own" => (LinesWords.AccessOwn, "own"), "review" => (LinesWords.AccessReview, "own"),
@@ -190,7 +190,7 @@ internal sealed class LineRows : IRowSource
     static Row ToldRow(string line, WordView word, LineState state) =>
         new($"{WordKind}/{line}/{word.Id.ToString(CultureInfo.InvariantCulture)}", WordKind, 0, Text.Of("lines.story." + word.Key!.Split('/')[0]),
             Text.Of(state.Running ? LinesWords.WordQueued : state.StoppedTurn is not null ? LinesWords.WordNextWord : LinesWords.WordHeld), RowState.Waiting, null, null, null,
-            [LinesWords.Do("remove", LinesWords.ActRemove, false)], new Evidence("read", state.Since, null), [], Shape.Line, line);
+            [LinesWords.Do("remove", LinesWords.ActRemove, false)], new Evidence("read", state.Since, null), [], Shape.Inline, line);
 
     /// <summary>What a part gave, read from the facts: its last message of a turn, as a text that scrolls inside its own box.</summary>
     static Row OutputRow(string line, Row part, LineState state)

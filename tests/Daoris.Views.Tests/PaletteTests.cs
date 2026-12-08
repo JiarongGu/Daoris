@@ -10,7 +10,7 @@ public class PaletteTests
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
     static Row Line(string key, string title, RowState state, int minutes) =>
-        new($"line/{key}", "line", 1, Text.Written(title), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Line, key);
+        new($"line/{key}", "line", 1, Text.Written(title), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Inline, key);
 
     static Row Question(string id, string subject, params RowAction[] acts) =>
         new(id, "question", 1, Text.Written("Merge the orchard change?"), null, RowState.NeedsYou, null, Noon, null, acts, new Evidence("read", Noon, null), [], Shape.Card, subject);
@@ -25,8 +25,8 @@ public class PaletteTests
     [Fact]
     public void The_same_act_on_two_rows_is_listed_with_the_row_each_belongs_to_so_two_lines_are_never_alike()
     {
-        Row Fact(string id) => new(id + "/folder", "fact", 0, Text.Of("copies.fact.folder"), null, RowState.Idle, null, null, null, [new RowAction("open-folder", new Words("copies.act.open-folder"), false)], new Evidence("read", Noon, null), [], Shape.Line, id);
-        Row Copy(string id, string repo) => new(id, "copy", 0, Text.Written(repo), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), [id + "/folder"], Shape.Line, id);
+        Row Fact(string id) => new(id + "/folder", "fact", 0, Text.Of("copies.fact.folder"), null, RowState.Idle, null, null, null, [new RowAction("open-folder", new Words("copies.act.open-folder"), false)], new Evidence("read", Noon, null), [], Shape.Inline, id);
+        Row Copy(string id, string repo) => new(id, "copy", 0, Text.Written(repo), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), [id + "/folder"], Shape.Inline, id);
         var found = Palette.Find([Copy("copy/1", "atlas"), Fact("copy/1"), Copy("copy/2", "lantern"), Fact("copy/2")], Noon, "", "en-US", false, Noon, Words);
         var opens = found.Rows.Where(r => r.Id.StartsWith("command/act/", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, opens.Count);

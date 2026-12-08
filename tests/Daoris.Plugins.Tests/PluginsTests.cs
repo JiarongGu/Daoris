@@ -143,7 +143,7 @@ public class PluginsTests
         rig.On(Rig.Manifest("ok", extra: """, "rows": [ { "name": "status" } ]"""));
 
         var row = await rig.Served(r => r.Id == "plugin-row/stub/status/status");
-        Assert.Equal(("Stub status: ready", "plugins.row.whose", "actor.plugin", Shape.Line), (row.Title.Authored, row.Detail!.Words!.Key, row.Detail.Words.Parts!["plugin"].Key, row.Shape));
+        Assert.Equal(("Stub status: ready", "plugins.row.whose", "actor.plugin", Shape.Inline), (row.Title.Authored, row.Detail!.Words!.Key, row.Detail.Words.Parts!["plugin"].Key, row.Shape));
         Assert.Equal((rig.Clock.Now, "refresh", "Refresh now"), (row.Evidence.AsOf, row.Acts.Single().Verb, row.Acts.Single().Label.Args!["label"]));   // its words as written
         Assert.Equal(Shape.Well, (await rig.Served(r => r.Id == "plugin-row/stub/status/log")).Shape);
         Assert.Equal(["plugin-row/stub/status/status", "plugin-row/stub/status/log"], (await rig.Served(r => r.Id == "plugin-entry/stub/status")).Children);   // the order it gave

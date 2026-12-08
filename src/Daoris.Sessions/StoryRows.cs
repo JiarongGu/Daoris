@@ -105,9 +105,9 @@ internal static class StoryRows
             var id = $"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}";
             var rule = call.Rule is { } made && standing.Contains(made) ? new Row($"{id}/rule", "fact", 0, Text.Of(Wording.SeeRule), null, RowState.Idle, null, c.At, null, [], new Evidence("said", c.At, null), [], Shape.Fact, made, "settings/risk", Class: "rule") : null;
             return new[] { new Row(id, "call", 0, title, detail, state, null, c.At, null, [], new Evidence("said", c.At, call.Tier),
-                [.. (call.Requests ?? []).Select(r => $"request/{r}"), .. rule is null ? [] : new[] { rule.Id }], Shape.Line, line, Class: call.Verdict is null ? "tool" : "permission"), rule }.OfType<Row>();
+                [.. (call.Requests ?? []).Select(r => $"request/{r}"), .. rule is null ? [] : new[] { rule.Id }], Shape.Inline, line, Class: call.Verdict is null ? "tool" : "permission"), rule }.OfType<Row>();
         }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(LinesWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
-            null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Line, line, Class: "allowed")));
+            null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Inline, line, Class: "allowed")));
 
     /// <summary>How many of a standing line's messages and words the story window leaves out, which its row counts.</summary>
     public static long Earlier(IReadOnlyList<(DateTimeOffset At, LineFact Fact)> facts)

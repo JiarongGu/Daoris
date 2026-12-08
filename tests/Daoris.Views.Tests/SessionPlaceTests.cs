@@ -8,7 +8,7 @@ public class SessionPlaceTests
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
     static Row Of(string id, string kind, string title, int minutes = 0, string? subject = null, params string[] children) =>
-        new(id, kind, 1, Text.Written(title), null, RowState.Working, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), "tier"), children, Shape.Line, subject);
+        new(id, kind, 1, Text.Written(title), null, RowState.Working, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), "tier"), children, Shape.Inline, subject);
 
     static Section Story(Layout panel) => panel.Regions.Single(r => r.Id == "region/main").Sections.Single(s => s.Id == "section/story");
 

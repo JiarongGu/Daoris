@@ -276,7 +276,7 @@ its newest fifty calls and its row counts the rest (`Figures`), and a second row
 English built in C#; the words an answer ended with show only where an agent or a plugin said them (root’s press and a unit's job are said by the outcome). Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
 answer's `rows` stand as rows of kind `plugin-row` in Settings, Plugins' *From plugins* section and never in the palette, each under the id it named
 (`plugin-row/<plugin>/<entry>/<id>`), in the order the entry gave (a `plugin-entry` row's children), their words as written, the detail saying from which plugin and
-the evidence the asking that last changed them (an answer the same as the last sends nothing). A plugin draws a row as a `Line`, an `Item` or a `Well` and sets only Idle, Working, Done or Failed: what waits on root, and the
+the evidence the asking that last changed them (an answer the same as the last sends nothing). A plugin draws a row as an `Inline`, an `Item` or a `Well` and sets only Idle, Working, Done or Failed: what waits on root, and the
 root’s colour, are the core's. An answer past the bounds (50 rows, 3 acts a row, 200 characters a title), or with a row a plugin may not set, is refused whole and
 logged. A press on an act, at the version root read, returns to the plugin as a `rows.press@1` request asked as the presser (root, from the seat), and its rows
 are asked again once it ends; an entry an accepted update removes, or a plugin switched off, takes its rows with it, and a request about rows that ended unanswered is

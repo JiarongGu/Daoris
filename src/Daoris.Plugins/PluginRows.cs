@@ -76,7 +76,7 @@ sealed class PluginRows(Plugins plugins, TimeProvider clock) : IRowSource
 /// <summary>Kind `plugin-row`: what each entry of a switched-on plugin's `rows` section shows, as its last answer to `rows.read@1` gave it, each row under the id
 /// it named (`plugin-row/&lt;plugin&gt;/&lt;entry&gt;/&lt;its id&gt;`), and one `plugin-entry` row an entry whose children are its rows in the order given. Its
 /// words are the plugin's, as written and never translated (an act's label too, through `plugins.row.act`, which says only the label); the detail says from which
-/// plugin, the evidence the asking that last changed it. A plugin draws a row as a `Line`, an `Item` or a `Well` (a line where it names none) and sets only Idle, Working, Done
+/// plugin, the evidence the asking that last changed it. A plugin draws a row as an `Inline`, an `Item` or a `Well` (a line where it names none) and sets only Idle, Working, Done
 /// or Failed (idle where it names none): what waits on root, and root's colour, are the core's. A row may instead be a form (`form { verb, label, field,
 /// prompt, confidential }`): one field root fills under the row's title (`Titled`), its words as written, `confidential` (true or false, or the answer is refused) drawing it masked and never shown back. An answer is bounded: at
 /// most 50 rows, 3 acts a row and 200 characters a title. A press on an act or a form's send, at the version the presser read, returns to the plugin with what it
@@ -84,7 +84,7 @@ sealed class PluginRows(Plugins plugins, TimeProvider clock) : IRowSource
 sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, TimeProvider clock) : IRowSource
 {
     const int MostRows = 50, MostActs = 3, MostTitle = 200;
-    static readonly Shape[] Drawn = [Shape.Line, Shape.Item, Shape.Well];
+    static readonly Shape[] Drawn = [Shape.Inline, Shape.Item, Shape.Well];
     static readonly RowState[] Set = [RowState.Idle, RowState.Working, RowState.Done, RowState.Failed];
 
     sealed record Entry(Row Row, IReadOnlyList<(Row Row, string Own)> Rows);
@@ -129,7 +129,7 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, TimeProv
                 return "a row has no id of its own (letters, digits, - and _)";
             if (taken.Any(t => t.Own == own)) return $"two rows are named {own}";
             if (JsonLinesPeer.Text(o["title"]) is not { Length: > 0 and <= MostTitle } title) return $"row {own} has no title, or one past {MostTitle} characters";
-            var shape = JsonLinesPeer.Text(o["shape"]) is { } drawn ? Enum.TryParse<Shape>(drawn, out var s) && Drawn.Contains(s) ? s : (Shape?)null : Shape.Line;
+            var shape = JsonLinesPeer.Text(o["shape"]) is { } drawn ? Enum.TryParse<Shape>(drawn, out var s) && Drawn.Contains(s) ? s : (Shape?)null : Shape.Inline;
             var state = JsonLinesPeer.Text(o["state"]) is { } named ? Enum.TryParse<RowState>(named, out var st) && Set.Contains(st) ? st : (RowState?)null : RowState.Idle;
             if (shape is null || state is null) return $"row {own} names a shape or a state a plugin may not set";
             var acts = (o["acts"] as JsonArray ?? []).OfType<JsonObject>().Select(a => (Verb: JsonLinesPeer.Text(a["verb"]), Label: JsonLinesPeer.Text(a["label"]))).Where(a => a.Verb is not null && a.Label is not null)
@@ -161,7 +161,7 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, TimeProv
     {
         if (rows.Count == 0) held.Remove(key);
         else held[key] = new Entry(new Row($"plugin-entry/{key.Plugin}/{key.Entry}", "plugin-entry", 0, Text.Written(key.Entry), null, RowState.Idle, null, asked, null, [],
-            new Evidence("said", asked, null), [.. rows.Select(r => r.Row.Id)], Shape.Line, key.Plugin), rows);
+            new Evidence("said", asked, null), [.. rows.Select(r => r.Row.Id)], Shape.Inline, key.Plugin), rows);
         feed.Apply([.. held.Values.SelectMany(e => e.Rows.Select(r => r.Row).Append(e.Row))], row => RowFeed.Content(row with { Since = null, Evidence = row.Evidence with { AsOf = default } }));
     }
 }

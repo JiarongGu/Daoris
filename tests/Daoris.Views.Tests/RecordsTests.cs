@@ -53,7 +53,7 @@ public class RecordsTests
     [Fact]
     public void The_decisions_pane_ends_with_a_link_to_the_audit_filtered_to_its_session()
     {
-        var rows = new[] { Of("line/q1", "line", Shape.Line, "q1", 0), Of("call/q1/1", "call", Shape.Line, "q1", 1) };
+        var rows = new[] { Of("line/q1", "line", Shape.Inline, "q1", 0), Of("call/q1/1", "call", Shape.Inline, "q1", 1) };
 
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
 
