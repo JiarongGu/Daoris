@@ -1,8 +1,11 @@
 namespace Daoris.Kernel;
 
 /// <summary>The simple commands a `run` lowers to, each a raw argv, with the directory they are read from (none where the ask says none, which a relative place is then never placed from) and the work area's root (none where its
-/// links cannot be followed). Words stay as written: what one names on disk is resolved at each evaluation (<see cref="Resolution"/>), never kept.</summary>
-public sealed record ActCommand(IReadOnlyList<IReadOnlyList<string>> Parts, string? Cwd = null, string? Root = null);
+/// links cannot be followed), both as resolved when asked. Words stay as written: what one names on disk is resolved at each evaluation (<see cref="Resolution"/>), never kept.</summary>
+public sealed record ActCommand(IReadOnlyList<IReadOnlyList<string>> Parts, string? Cwd = null, string? Root = null)
+{
+    public IReadOnlyList<IReadOnlyList<string>> Parts { get; } = [.. Parts.Select(argv => (IReadOnlyList<string>)[.. argv])];   // copied, each argv too, so a caller's later change never reaches a held act
+}
 
 /// <summary>The operation one actor asks, as data (D412): its kind (`run`, `land`, `ask.part`, a held act), who asks (role, actor and session), the policy place it is decided at, for a `run` its command (none: the act is
 /// opaque and matches no rule) and for a `land` its paths. Immutable and free of closures, so it can be recorded, shared and tested by tables; only Access matches it.</summary>
@@ -11,10 +14,7 @@ public sealed record Act(string Kind, string? Role, string Actor, string Place, 
     public const string Run = "run", Land = "land", Part = "ask.part", Any = "*";
 
     public ActCommand? Command { get; init; }
-    public IReadOnlyList<string>? Paths { get; init; }
-
-    /// <summary>A `run` whose command could not be lowered: no rule matches it, and root answers.</summary>
-    public bool Opaque => Kind == Run && Command is not { Parts.Count: > 0 };
+    public IReadOnlyList<string>? Paths { get; init => field = value is null ? null : [.. value]; }   // copied, as the command's parts are
 
     public static Act Of(string kind, string place, string actor, string? role = null, IReadOnlyList<string>? paths = null, string? session = null) => new(kind, role, actor, place, session) { Paths = paths };
 
