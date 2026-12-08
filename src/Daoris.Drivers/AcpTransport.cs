@@ -5,13 +5,13 @@ using static Daoris.Drivers.Json;
 
 namespace Daoris.Drivers;
 
-/// <summary>The protocol door: JSON-RPC lines over the agent's input and output (the Agent Client Protocol). It opens or resumes a
+/// <summary>The protocol transport: JSON-RPC lines over the agent's input and output (the Agent Client Protocol). It opens or resumes a
 /// conversation, sets model and effort before the first prompt, and reads a turn's stop reason and last message as the run's facts.
 /// A failure is read from an error reply or a process exit; the last message of a turn that ended normally is read only for a limit or
 /// a sign-out that begins it.</summary>
-internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
+internal sealed partial class AcpTransport(TransportStart start) : ProcessTransport(start)
 {
-    DoorStart s => Start;
+    TransportStart s => Start;
     readonly System.Text.StringBuilder lastMessage = new();
     // Under `turn`: the server and tool each MCP call was first named with (Codex names them only when the call opens), the context and the live
     // windows last handed on (an adapter repeats them).
@@ -159,10 +159,10 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
         ["mcpServers"] = served.Any ? new JsonArray(new JsonObject { ["type"] = "acp", ["name"] = ServedTools.Name, ["serverId"] = ServedTools.Name }) : new JsonArray(),
     };
 
-    /// <summary>The `initialize` this client sends: the door's, and the toolchain's handshake's.</summary>
+    /// <summary>The `initialize` this client sends: the transport's, and the toolchain's handshake's.</summary>
     internal static JsonObject Hello() => new() { ["protocolVersion"] = 1, ["clientCapabilities"] = new JsonObject { ["sessionFailure"] = true } };
 
-    /// <summary>The `initialize` of a sign-in: the door's, and the terminal login an adapter needs to offer its own (recorded 2026-12-04: Claude lists none without it; the
+    /// <summary>The `initialize` of a sign-in: the transport's, and the terminal login an adapter needs to offer its own (recorded 2026-12-04: Claude lists none without it; the
     /// method comes with the command to run, `_meta["terminal-auth"]`). A run does not declare it, since it answers no login.</summary>
     internal static JsonObject SignInHello()
     {
@@ -377,7 +377,7 @@ internal sealed partial class AcpDoor(DoorStart start) : ProcessDoor(start)
             return;
         }
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
-        // A call of a tool this run serves is Daoris's own, governed by its handler: the door allows it, and the judge never hears it, unless the run is in the ask mode, where
+        // A call of a tool this run serves is Daoris's own, governed by its handler: the transport allows it, and the judge never hears it, unless the run is in the ask mode, where
         // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's (Codex's names none; see `ServedTools.Judged`).
         var (named, isServed) = served.Judged(tool, AcpShapes.Served(call, ServedTools.Name));
         Choose(id, options, await Ask(p, new PermissionAsk(named, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)),

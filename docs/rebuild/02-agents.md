@@ -84,7 +84,7 @@ public interface IAgents
                                                            // refuses a resume under an account other than the conversation's, naming both (a conversation lives in its account's home)
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);  // no model turn; one per account at a time, timed out, never at its limit; null when nothing was read
     Task<UsageRead> ReadAsync(AccountId account, bool owner, CancellationToken ct); // the reading or the failure of this attempt, with its source
-    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);   // through the kind's door (IDoor.SignInAsync): signed out (Codex: always, in a home of Daoris's own), the agent's own login runs; `phase` hears Starting, then (only where a login runs) Browser and Checking
+    Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null);   // through the kind's transport (ITransport.SignInAsync): signed out (Codex: always, in a home of Daoris's own), the agent's own login runs; `phase` hears Starting, then (only where a login runs) Browser and Checking
                                                            // (root completes it in their browser), then asks again; records SignedIn or SignedOut; null: could not be asked;
                                                            // AgentUnstarted: no adapter is installed (a sign-in never installs) or the program did not start; SignInStopped: it ended with no word from the agent on the card (no login offered, the browser login unable to start with no device-code login either, the login failing, the process ending, nobody finishing it in time, or another account of a kind that signs in one at a time signing in)
 }
@@ -104,7 +104,7 @@ public abstract record RunFact(DateTimeOffset At);
 public sealed record Said(DateTimeOffset At, string Text) : RunFact(At);
 public sealed record TierRan(DateTimeOffset At, string? Asked, string? Acknowledged, string? Ran) : RunFact(At);
 public sealed record ModeChanged(DateTimeOffset At, ModeRan Mode) : RunFact(At);         // the agent says it runs in another mode after the open
-public sealed record Notice(DateTimeOffset At, string Key) : RunFact(At);               // a word the door has for root as the run goes, by its catalogue key, once
+public sealed record Notice(DateTimeOffset At, string Key) : RunFact(At);               // a word the transport has for root as the run goes, by its catalogue key, once
 public sealed record Used(DateTimeOffset At, IReadOnlyList<WindowUse> Windows, UsageSource Source, string? Plan = null,
     ExtraUsageBalance? Extra = null, IReadOnlyList<PrepaidBalanceEntry>? Prepaid = null) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
@@ -122,14 +122,14 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 
 ## Agents: inside
 
-- **Two doors (D406).** Codex is driven natively over its CLI's `app-server` (`CodexDoor`, below); every other agent through one ACP client (`AcpDoor`). The two share `ProcessDoor`: the process under the
-  run's place, the run's served tools, the turn settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. `AgentAdapter.Door` says which a kind opens, and
-  `AgentAdapter.Native` the command a native door starts in place of the adapter's program (Codex's `codex app-server`, from the CLI of the install the toolchain record names, `cli`). The ACP door is as follows.
-- **The ACP door.** Every run of the other agents goes through one ACP client (initialize with `clientCapabilities`, `sessionFailure`
+- **Two transports (D406).** Codex is driven natively over its CLI's `app-server` (`CodexTransport`, below); every other agent through one ACP client (`AcpTransport`). The two share `ProcessTransport`: the process under the
+  run's place, the run's served tools, the turn settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. `AgentAdapter.Transport` says which a kind opens, and
+  `AgentAdapter.Native` the command a native transport starts in place of the adapter's program (Codex's `codex app-server`, from the CLI of the install the toolchain record names, `cli`). The ACP transport is as follows.
+- **The ACP transport.** Every run of the other agents goes through one ACP client (initialize with `clientCapabilities`, `sessionFailure`
   negotiated; session/new or resume or load with replay discarded; set_config_option for model and effort before the first
-  prompt; prompt; cancel). `claude-code` runs as Claude's ACP adapter (`claude-code-acp`), whose permission asks the door
+  prompt; prompt; cancel). `claude-code` runs as Claude's ACP adapter (`claude-code-acp`), whose permission asks the transport
   answers through `StartRequest.AskPermission`. Claude's native pipe (`claude -p`, stream-json) is kept only for the usage
-  read (`get_usage`); it has no run path. Each agent is a configuration of the door plus its adapter.
+  read (`get_usage`); it has no run path. Each agent is a configuration of the transport plus its adapter.
 - **Three kinds of agent shipped**: Claude through `claude-code-acp`; Codex through its own CLI (`codex app-server`, its sign-in included; until the native
   install, the `codex-acp` package is still what is installed and updated, its ACP handshake checking an install, and where the CLI comes from); and
   Gemini CLI, the first provider built as one driver (design 44), signed in by a key the owner pastes. The OpenAI-compatible
@@ -145,7 +145,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   design 49 moves it to the system layer, and with none wired it keeps nothing and says so; a file it cannot read is passed over with a
   fault traced and tried again at its next use, only what was read kept), the model among the records; a second gift replaces the first,
   *Remove* deletes it. DPAPI stops a plain read of the file, not a process of the same user, which can ask Windows to open it as Daoris
-  does: the boundary against that is design 46's gate on reads of Daoris's home. Only the door reads the key (`DoorStart.Key`), into ACP
+  does: the boundary against that is design 46's gate on reads of Daoris's home. Only the transport reads the key (`TransportStart.Key`), into ACP
   `authenticate` `_meta["api-key"]`; never an environment, a file, an argument, a log, a row or a fact. Gemini keeps it there in memory
   alone: 0.72.1's `authenticate` (`acpRpcDispatcher.ts`) holds it in the dispatcher and passes it to `refreshAuth`, which saves nothing,
   and writes only `security.auth.selectedType` to the home's settings; `saveApiKey` (the system keychain's `gemini-cli-api-key`) is called
@@ -156,16 +156,16 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   for the model (a 429 with `limit: 0`), a rate limit now (another 429), the model (404); or no reading (a 400 for anything else, any other
   answer, none in time), where the sign-in could not be asked and no agent starts. Only a refused key signs the account out; an account
   with no key says so (`NoKey`) and starts no agent. Gemini's -32000 on `authenticate` or `session/new` (which wraps whatever its auth or
-  its session's setup threw: `acpRpcDispatcher.ts`, `acpSessionManager.ts` newSession) is read one way (`AcpDoor.SignsOut`, for a run's
+  its session's setup threw: `acpRpcDispatcher.ts`, `acpSessionManager.ts` newSession) is read one way (`AcpTransport.SignsOut`, for a run's
   opening and a sign-in alike): a sign-out only where its words refuse the key ("API key not valid", "Gemini API key is missing or not
-  configured"); any other is a failed start in its words; and with a key given the door never falls to another sign-in of the agent's
+  configured"); any other is a failed start in its words; and with a key given the transport never falls to another sign-in of the agent's
   (Google's own login). **The seal's first form** (design 46), one `Seal` a run, over the values the store holds as it starts and since (a
   key removed while it runs stays masked), searched for in an agent's text as Daoris writes what it keeps or shows, never by editing what
   the agent asks: the stream of its words in `RunCore` (the end that may begin a value is held until it is found whole, and handed on at
   a message's end, the turn's, the run's or a cancel's, a value's first eight characters or more left unfinished masked; a value split
   across two messages is not a case it covers), its error stream's lines as they arrive, before the tail is cut (another stream of the same
-  seal), and the words the door puts together (`DoorStart.Clean`: a last message, a refusal's words, a sign-in's words the fleet logs). An
-  ask whose request, serialized whole (its title, its arguments, a property's name; a value looked for as the writer escapes it), holds a value is refused by the door before the gate
+  seal), and the words the transport puts together (`TransportStart.Clean`: a last message, a refusal's words, a sign-in's words the fleet logs). An
+  ask whose request, serialized whole (its title, its arguments, a property's name; a value looked for as the writer escapes it), holds a value is refused by the transport before the gate
   or the run's mode answers it ("this request carries a key Daoris holds"): no stage rewrites the act the gate decides on (design 46), and
   no agent needs its key in a command or a path. Every occurrence of every value is masked as one, so a short value inside a longer one
   unmasks none of it. An echo the agent encodes (base64 and the like) is not found: that is design 46's slice 6.
@@ -193,16 +193,16 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   no reset. **Declared absent**: Daoris's served tools (no `acp` MCP server; a loopback HTTP one is later), a resume across accounts, the
   remaining quota, a reset time, a thinking level, a run without Node. Unproven until the owner's first run: the policy and settings keys
   (read from source, never run).
-- **Sign-in is read through the kind's door** (`IDoor.SignInAsync`, the program and home a run of the account has). Through ACP, `initialize` says whether the agent offers `auth/status` (`agentCapabilities.auth.status`);
+- **Sign-in is read through the kind's transport** (`ITransport.SignInAsync`, the program and home a run of the account has). Through ACP, `initialize` says whether the agent offers `auth/status` (`agentCapabilities.auth.status`);
   `{state: "authenticated" | "unauthenticated"}` is the answer (an adapter that says `"unknown"` for its first
   moments after `initialize` is asked again every 100 ms, for the status wait (10 s), and past it the agent could not be asked, null,
   and no `authenticate` runs), because Claude's adapter takes a
   session while signed out and refuses only at the prompt (-32000, "Authentication required"). An agent with no
   `auth/status` is asked for a session instead, refused as needing authentication (-32000). Signed
   out, a sign-in's `initialize` declares terminal login (`auth.terminal`, `_meta["terminal-auth"]`), which a run's does not (recorded 2026-12-04):
-  Claude then lists `claude-ai-login` (and `console-login`, pay-per-use, never used) as terminal methods whose `_meta["terminal-auth"]` is the command to run; the door runs it in the
+  Claude then lists `claude-ai-login` (and `console-login`, pay-per-use, never used) as terminal methods whose `_meta["terminal-auth"]` is the command to run; the transport runs it in the
   account's home, hands the first https address it writes to the card (`SignInAsk`), and on its end starts the agent again and asks. Codex signs in through its app-server's own login
-  (`CodexDoor.SignInAsync`, in the account's home as `CODEX_HOME`; the schema's shapes, as the stub answers them). The owner asked, so it logs in though the server may still name an account
+  (`CodexTransport.SignInAsync`, in the account's home as `CODEX_HOME`; the schema's shapes, as the stub answers them). The owner asked, so it logs in though the server may still name an account
   whose stored sign-in was revoked (Orca always runs its login too); only an account on the machine's own sign-in is read first (`account/read {refreshToken: false}`) and logs in where it
   names none, as `account add --machine` promises. The browser login (`account/login/start {type: "chatgpt"}` → `{loginId, authUrl}`; the server completes it on its own localhost callback)
   hands its address to the card, and where it cannot start (its port held) the device code (`{type: "chatgptDeviceCode"}` → `{loginId, verificationUrl, userCode}`) hands its address and
@@ -237,7 +237,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   ends normally, only the limit and sign-out tables are applied to the turn's last message, and only when the message
   begins with the recorded form (anchored); any other prose, "temporarily unavailable" or "overloaded" mid-sentence
   included, is the agent's answer and the turn ends Done.
-- **The Codex door** (D406; the frames are the recorded turn `Recordings/codex-app-server-0.172.0.jsonl` and the schema `codex app-server generate-json-schema --experimental` prints; Orca's `src/main/codex/` was read first).
+- **The Codex transport** (D406; the frames are the recorded turn `Recordings/codex-app-server-0.172.0.jsonl` and the schema `codex app-server generate-json-schema --experimental` prints; Orca's `src/main/codex/` was read first).
   The process is `codex app-server` with the account's `CODEX_HOME`, and on Windows `-c windows.sandbox="unelevated"` before `app-server`; the server's frames carry no `jsonrpc` field, and its schema takes the one `LinePeer` writes. `initialize {clientInfo, capabilities: {experimentalApi: true}}`,
   `initialized`, then `thread/start {cwd, sandbox, approvalPolicy, approvalsReviewer, model?, dynamicTools?}` or `thread/resume {threadId, …}` (it has no `dynamicTools` field: a resumed thread keeps the tools it was started with, so a resume gives none and reports no `ServerGiven` for them; a call the thread makes is answered by this run's handler, or refused as unknown where this run has none of that name; a run that needs tools the thread lacks is a new thread, briefed, by the caller),
   `turn/start {threadId, input, effort?}` for each prompt (its reply's turn id is kept for a stop only while that turn is still the one running), and `turn/interrupt {threadId, turnId}` for a stop (waited for five seconds, then the process is ended). The thread is persisted (not ephemeral) so a resume finds it.
@@ -247,7 +247,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
     untrusted, which stops that write and keeps their config out. A folder the account's home already trusts (Codex marked it at an earlier open, or the owner did) still loads its own
     config: what Daoris states at the open (the sandbox and its fields, the approvals, the reviewer, git's variables) is stated over it, but a setting it adds that Daoris does not state (its
     model's effort, say) applies. The same `config` states workspace-write's every field (`sandbox_workspace_write`: no root beyond the copy, no network, the system's temporary folders
-    writable as Codex's default has them), so an account's own settings widen none. What differs by system is a row of data in `CodexAdapter`, keyed by the system, never a branch in the door:
+    writable as Codex's default has them), so an account's own settings widen none. What differs by system is a row of data in `CodexAdapter`, keyed by the system, never a branch in the transport:
     on Windows the sandbox is the unelevated one (a restricted token from the user's own, needing no administrator's setup), without which read-only and workspace-write refuse every command;
     and because that token does not own the copy, git, which refuses a repository whose owner is not the caller, is told the copy's top and the repository it is a worktree of are safe, each by
     its exact path, in git's own variables after any the host had (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_n = safe.directory`; `LaunchEnvironment.SafeToGit`), never a wildcard, never a file:
@@ -255,13 +255,13 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
     passes them on. Several sessions share one home with no queue, since none writes there.
   - **Modes** (`CodexShapes.PolicyOf`): Ask read-only, approvals on request, reviewed by the user (each write or network act is an ask; one the gate allows runs outside the sandbox and lands); Read read-only and
     never asking (a write is refused); Full `danger-full-access` and never asking; Own `workspace-write` and on request with Codex's own `auto_review`, which asks only about what it finds unsafe.
-    The table is the door's: no `session/set_mode` is sent. `Run.Mode` is what the thread's open (or resume) reply says it runs with, never the mode asked: its id is the sandbox, approvals and reviewer
+    The table is the transport's: no `session/set_mode` is sent. `Run.Mode` is what the thread's open (or resume) reply says it runs with, never the mode asked: its id is the sandbox, approvals and reviewer
     in Codex's words (`read-only, on-request, user`), and what its asks come to follows from them (`CodexShapes.AskingOf`). Every field of the reply's sandbox is compared: a reply wider than asked
     (a wider sandbox, a field of it left out, a root beyond the copy, the network, asks where none were asked, or a reviewer that is not the user) stops the start with both named and sends no turn;
     a narrower one runs and is reported as what ran. Own's reviewer is Codex's: in the trial it let a write outside the copy, which the sandbox refused, run on its own approval, with nothing
     asked of the gate. On Windows the first workspace-write command in a home was slow in the trial (one turn timed out at four minutes on 0.172, another took two on 0.174, neither
     showing a frame meanwhile); later ones ran at once. So, an aid and never a stop: when a workspace-write session's first turn has shown nothing (no words, no call) for
-    `AgentFleetOptions.QuietWait` (30 s) and no command has started, the door gives a `Notice` once, the Windows row's `agents.codex.sandbox-preparing` ("Codex is preparing its Windows
+    `AgentFleetOptions.QuietWait` (30 s) and no command has started, the transport gives a `Notice` once, the Windows row's `agents.codex.sandbox-preparing` ("Codex is preparing its Windows
     sandbox for this account. The first run can take a few minutes."), which the line's story shows (`PartNoted`).
   - **Asks** are server requests: `item/commandExecution/requestApproval` (`Bash`, detail the command), `item/fileChange/requestApproval` (`Edit`), `item/permissions/requestApproval` (`Permissions`) and the v1
     `execCommandApproval` and `applyPatchApproval`, each to `AskPermission` as ACP's `session/request_permission` is. An allow is once (`accept`, `approved`, the requested permissions for the turn), never `acceptForSession`;
@@ -366,7 +366,7 @@ public sealed class Accounts                              // over FileStore, the
 3. The launch environment for each agent: what is dropped, what is set, the program resolved from an npm install.
 4. Against the stub: a start says, ends its turn and ends Done; a resume continues the conversation (under its own
    account only); a limit, a sign-out and a crash each end with their kind, and a final answer that only mentions a
-   failure ends Done; a cancel reaps the tree; a say after the agent exited between turns reads the exit and ends the run (a turn is the only thing a door waits on); the tier asked, acknowledged and ran
+   failure ends Done; a cancel reaps the tree; a say after the agent exited between turns reads the exit and ends the run (a turn is the only thing a transport waits on); the tier asked, acknowledged and ran
    is reported.
 5. The store: a write is whole or absent; a torn file reads its spare; a held lock names its holder.
 6. The real set (tests marked `Real`, skipped unless `DAORIS_REAL_AGENTS=1`; programs from the toolchain of the home
@@ -398,9 +398,9 @@ public sealed class Accounts                              // over FileStore, the
 
 1. Kernel slice 1; the Agents contract; adapters' tables; accounts state and choice; the launch environment. Pure or
    file-level, no agent process.
-2. The doors, the stub, runs, usage reads, resume; the real smoke.
+2. The transports, the stub, runs, usage reads, resume; the real smoke.
 
-Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Drivers.Stub`; the served tools are `ServedTools`, which every door uses and none duplicates):
+Slice 2 as built (`AgentFleet : IAgents`, `AcpTransport`, `Daoris.Drivers.Stub`; the served tools are `ServedTools`, which every transport uses and none duplicates):
 
 - A run ends when its agent fails (the failure's facts, then `Ended`), when the caller cancels (`Cancelled`) or finishes
   (`FinishAsync`, `Done`); a clean turn is `TurnEnded` and the run waits for `SayAsync`. `TurnEnded` is emitted first;
@@ -414,7 +414,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Drivers.Stub`; the 
   acknowledged, as does one that rejects `set_config_option` (-32602), and the open goes on. `Acknowledged` is the
   option's `currentValue` in the answer. An ask names its tool by
   name (`_meta.claudeCode.toolName`, else `name`). A call with neither is asked with no name, never by its title, a label anyone may write. A call of a tool the run serves, which Claude's ask mode asks
-  about too, is Daoris's own: the door allows it and `AskPermission` never hears it. The ask must show the server is the one the session was given
+  about too, is Daoris's own: the transport allows it and `AskPermission` never hears it. The ask must show the server is the one the session was given
   (`AcpShapes.Served`): on Claude `mcp__daoris__<tool>` with `_meta.claudeCode.mcpServer {name: "daoris", source: "dynamic"}`, so a server named
   `daoris` the agent configured itself is asked. A name the run does not serve is asked.
 - What a turn reports as it runs (window slice 15): `ContextNow` from `usage_update`, `ToolCalled` as a call moves (one reading of its
@@ -440,7 +440,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpDoor`, `Daoris.Drivers.Stub`; the 
   served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks are her line's asks (`Asking.PermitAsync`, the one ruler); it also judges *Get started*.
 - `StartRequest.Mode` is Own (the default), Ask, Full or Read, each but Own set as the agent's own mode
   (above); a start in a mode the agent has not is refused with its reason. What a mode's asks come to is, for an ACP agent, the adapter's (`AgentAdapter.Ran`): Claude's `auto`
-  and any mode it does not name decide alone; for Codex, what its thread's open reply gives (`CodexShapes.AskingOf`, the Codex door above), where its own `auto_review`
+  and any mode it does not name decide alone; for Codex, what its thread's open reply gives (`CodexShapes.AskingOf`, the Codex transport above), where its own `auto_review`
   lets through what it finds safe. Whether its own settings allow some acts unasked is read where Claude's adapter reads them (`settings.js` in claude-agent-acp):
   the account's `settings.json`, the working directory's `.claude/settings.json` and `.claude/settings.local.json`, and the managed policy file. A
   `current_mode_update` or `config_option_update` after the open is a `ModeChanged` fact. A run also hands on

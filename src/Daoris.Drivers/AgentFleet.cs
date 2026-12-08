@@ -20,7 +20,7 @@ public sealed record AgentFleetOptions
     public TimeSpan SignInTimeout { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>How long an agent whose `auth/status` says "unknown" is asked again before it is taken as not able to say.</summary>
     public TimeSpan StatusWait { get; init; } = TimeSpan.FromSeconds(10);
-    /// <summary>How long a session's first turn may show nothing before the door says why where it knows (Codex preparing its Windows sandbox).</summary>
+    /// <summary>How long a session's first turn may show nothing before the transport says why where it knows (Codex preparing its Windows sandbox).</summary>
     public TimeSpan QuietWait { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>How far apart starts on one account go while its sign-in is near expiry and could not be renewed first.</summary>
     public TimeSpan RefreshStagger { get; init; } = TimeSpan.FromSeconds(10);
@@ -29,7 +29,7 @@ public sealed record AgentFleetOptions
     public Action<string> Log { get; init; } = _ => { };
 }
 
-/// <summary>The agents over the protocol door. It decides nothing about where a line goes next or whether a permission is granted.</summary>
+/// <summary>The agents over the protocol transport. It decides nothing about where a line goes next or whether a permission is granted.</summary>
 public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvider clock, AgentFleetOptions? options = null) : IAgents, IDisposable
 {
     static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5), RecordBound = TimeSpan.FromSeconds(15);   // RecordBound: what a run's end gives its last facts to reach the account
@@ -108,14 +108,14 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
         if (adapter.MachineRefusal() is { } walled) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotStarted, walled);   // the machine's own settings would undo the takeover
         var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token), place);
-        var door = Door(adapter, request, fact, core);
+        var transport = Transport(adapter, request, fact, core);
         using var deadline = new CancellationTokenSource(o.OpenTimeout, clock);   // on the units' clock, as every deadline of the fleet
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         string conversation;
-        try { conversation = await door.OpenAsync(request.Prompt, limit.Token); }
+        try { conversation = await transport.OpenAsync(request.Prompt, limit.Token); }
         catch (OperationCanceledException)
         {
-            await door.ReapAsync();
+            await transport.ReapAsync();
             if (ct.IsCancellationRequested) throw;
             core.Fail(new Failure(EndKind.Fatal, null, null, "the agent did not answer in time"));
             conversation = request.ResumeConversation ?? "";
@@ -126,14 +126,14 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
             {
                 token.ThrowIfCancellationRequested();
                 core.BeginTurn();
-                door.Say(words);
+                transport.Say(words);
                 return Task.CompletedTask;
             },
             async () =>
             {
                 core.Close();
-                await door.InterruptAsync();
-                try { await door.ReapAsync(); }
+                await transport.InterruptAsync();
+                try { await transport.ReapAsync(); }
                 finally { core.End(EndKind.Cancelled, null); }   // the place goes back whatever the reaping did
                 await core.Drained(RecordBound);
             },
@@ -141,10 +141,10 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
             {
                 await core.Settled;
                 core.Close();
-                try { await door.ReapAsync(); }
+                try { await transport.ReapAsync(); }
                 finally { core.End(EndKind.Done, null); }
                 await core.Drained(RecordBound);
-            }, door.Mode, () => core.EndedAtOpen);
+            }, transport.Mode, () => core.EndedAtOpen);
     }
 
     /// <summary>Each caller waits with its own token; the read itself runs under the fleet's, so a caller that gives up does not fail the rest.</summary>
@@ -245,7 +245,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
             }
         }
         if (adapter.Package is not null && o.Toolchain?.Program(adapter.Id) is null) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotInstalled);   // a sign-in never installs: the provider list installs, then the card signs in
-        var door = adapter.Door(new DoorStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
+        var transport = adapter.Transport(new TransportStart(held, new RunCore(accounts, account, clock, _ => Task.FromResult<Used?>(null)), adapter, o.Zone,
             () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), adapter.Native), Owner(adapter, account), fact.Folder, null, null, null,
             (_, _) => Task.FromResult(PermissionReply.Deny("a sign-in asks for nothing")), StatusWait: o.StatusWait, MachineSignIn: accounts.IsMachine(fact),
             Key: () => accounts.Key(account)));
@@ -253,16 +253,16 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         using var deadline = new CancellationTokenSource(o.SignInTimeout, clock);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         bool? signedIn;
-        try { signedIn = await door.SignInAsync(phase, asked, limit.Token); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout, limit: o.SignInTimeout); }   // nobody finished it in time; the door reaps its own process
+        try { signedIn = await transport.SignInAsync(phase, asked, limit.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new SignInStopped(adapter.Id, SignInWhy.Timeout, limit: o.SignInTimeout); }   // nobody finished it in time; the transport reaps its own process
         finally { if (adapter.OneSignInAtATime) lock (gate) signingIn.Remove(adapter.Id.Value); }
         if (signedIn is { } known) accounts.Record(account, known ? new SignedIn(clock.GetUtcNow()) : new SignedOut(clock.GetUtcNow(), "the agent asked for authentication"));
         return signedIn;
     }
 
-    // The door the agent is driven through: its program is the one it names (Codex's own CLI) or the install the record names.
-    IDoor Door(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
-        adapter.Door(new DoorStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs, Model = request.Model }, adapter.Native),
+    // The transport the agent is driven through: its program is the one it names (Codex's own CLI) or the install the record names.
+    ITransport Transport(AgentAdapter adapter, StartRequest request, AccountFact fact, RunCore core) =>
+        adapter.Transport(new TransportStart(held, core, adapter, o.Zone, () => LaunchEnvironment.Prepare(adapter, Input(adapter, fact, request.WorkingDirectory) with { CommitAs = request.CommitAs, Model = request.Model }, adapter.Native),
             Owner(adapter, new AccountId(fact.Id)), request.WorkingDirectory, request.Model, request.Effort, request.ResumeConversation, request.AskPermission,
             ModeId(adapter, request.Mode), request.Tools, o.StatusWait,
             mode => adapter.Ran(mode, fact.Folder, request.WorkingDirectory, request.Mode), request.Mode, QuietWait: o.QuietWait, Key: () => accounts.Key(new AccountId(fact.Id))));

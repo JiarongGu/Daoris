@@ -87,7 +87,7 @@ public interface IAgents
     }
     /// <summary>Why the account's last read gave nothing, in catalogue words (the agent's own text scrubbed of machine paths); null when it gave something or none was made.</summary>
     UsageFailure? WhyNoUsage(AccountId account) => null;
-    /// <summary>Signs the account in through the agent's own door: true when signed in, false when still not, null when the agent could not be asked. The agent's own
+    /// <summary>Signs the account in through the agent's own transport: true when signed in, false when still not, null when the agent could not be asked. The agent's own
     /// login runs (Codex's app-server login, always for a home of Daoris's own; an ACP agent's `authenticate` or terminal login where it says it is signed out), which
     /// needs root's browser; root completes it there.</summary>
     /// <paramref name="phase"/> hears each step as the sign-in reaches it, in order. A sign-in never installs: a kind whose adapter is not installed says so
@@ -161,7 +161,7 @@ public sealed record ToolCalled(DateTimeOffset At, string Id, string? Server, st
 /// <summary>An MCP server Daoris gave the session: said at the open, and again Connected once the agent reaches it (Daoris's own served server, which it sees).</summary>
 public sealed record ServerGiven(DateTimeOffset At, string Name, bool Connected) : RunFact(At);
 public sealed record Limited(DateTimeOffset At, string? Family, DateTimeOffset? ResetsAt, string Raw) : RunFact(At);
-/// <summary>A word the door has for root as the run goes, by its catalogue key (Codex preparing its Windows sandbox while a first turn shows nothing): said once, never a failure.</summary>
+/// <summary>A word the transport has for root as the run goes, by its catalogue key (Codex preparing its Windows sandbox while a first turn shows nothing): said once, never a failure.</summary>
 public sealed record Notice(DateTimeOffset At, string Key) : RunFact(At);
 public sealed record SignedOut(DateTimeOffset At, string Raw) : RunFact(At);
 public sealed record SignedIn(DateTimeOffset At) : RunFact(At);

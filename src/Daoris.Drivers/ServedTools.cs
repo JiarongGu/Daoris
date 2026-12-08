@@ -4,8 +4,8 @@ using static Daoris.Drivers.Json;
 
 namespace Daoris.Drivers;
 
-/// <summary>The tools a run serves its agent as one MCP server named `daoris`, whatever door carries the request (ACP's `mcp/message`, a stream-json `mcp_message`, a loopback
-/// endpoint): the connection a request came over is the caller's identity, so no argument says who calls. A door hands each request's method and params to
+/// <summary>The tools a run serves its agent as one MCP server named `daoris`, whatever transport carries the request (ACP's `mcp/message`, a stream-json `mcp_message`, a loopback
+/// endpoint): the connection a request came over is the caller's identity, so no argument says who calls. A transport hands each request's method and params to
 /// <see cref="HandleAsync"/> and wraps the outcome in its own envelope, and names an ask for a tool through <see cref="Judged"/>.</summary>
 internal sealed class ServedTools(IReadOnlyList<Tool>? tools, Action reached)
 {
@@ -44,7 +44,7 @@ internal sealed class ServedTools(IReadOnlyList<Tool>? tools, Action reached)
         };
     }
 
-    /// <summary>One typed call of a tool (a door that is handed the call whole, as Codex's is, takes no MCP envelope): the text it answered, or the error's, and whether it succeeded.</summary>
+    /// <summary>One typed call of a tool (a transport that is handed the call whole, as Codex's is, takes no MCP envelope): the text it answered, or the error's, and whether it succeeded.</summary>
     public async Task<(string Text, bool Ok)> CallAsync(string? name, JsonNode? arguments)
     {
         var outcome = await HandleAsync("tools/call", new JsonObject { ["name"] = name, ["arguments"] = arguments?.DeepClone() });
@@ -52,7 +52,7 @@ internal sealed class ServedTools(IReadOnlyList<Tool>? tools, Action reached)
         return (Str(result?["content"]?[0]?["text"]) ?? Str(outcome["error"]?["message"]) ?? "", result is not null && result["isError"]?.GetValue<bool>() != true);
     }
 
-    /// <summary>The tools as MCP lists them (`name`, `description`, `inputSchema`): what a door that declares tools up front (Codex's `dynamicTools`) hands over; it is no request, so it marks nothing reached.</summary>
+    /// <summary>The tools as MCP lists them (`name`, `description`, `inputSchema`): what a transport that declares tools up front (Codex's `dynamicTools`) hands over; it is no request, so it marks nothing reached.</summary>
     public JsonArray Listed() => new([.. (tools ?? []).Select(t => (JsonNode)new JsonObject
     {
         ["name"] = t.Name, ["description"] = t.Description,

@@ -145,7 +145,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         limit.CancelAfter(bound);
         try
         {
-            return await peer.RequestAsync("initialize", AcpDoor.Hello(), limit.Token) is JsonObject result
+            return await peer.RequestAsync("initialize", AcpTransport.Hello(), limit.Token) is JsonObject result
                 && (result["agentCapabilities"] is not null || result["protocolVersion"] is not null) ? null
                 : "its answer to initialize named no protocol version or capabilities";
         }

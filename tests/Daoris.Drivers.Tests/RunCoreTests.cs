@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Daoris.Drivers.Tests;
 
-/// <summary>What a door reports into: a fact reported from a line peer's reading loop must not wait on the account's file.</summary>
+/// <summary>What a transport reports into: a fact reported from a line peer's reading loop must not wait on the account's file.</summary>
 public class RunCoreTests : IDisposable
 {
     readonly Harness h = new();

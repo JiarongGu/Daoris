@@ -26,7 +26,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// <summary>The process this run's place is for, so its peak is what the place has taken.</summary>
     public void Watch(HeldProcess process) => place?.Watch(process);
 
-    /// <summary>The run's seal, over the values Daoris holds as it starts and since: the stream of the agent's words passes it here; the door seals the words it puts together
+    /// <summary>The run's seal, over the values Daoris holds as it starts and since: the stream of the agent's words passes it here; the transport seals the words it puts together
     /// with it, passes its error stream through another stream of it, and refuses an ask it finds a value in.</summary>
     public Seal Seal { get; } = new(() => accounts.Secrets.Values());
 
@@ -103,7 +103,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
             if (fact is Ended e) End(e.Kind, e.Raw); else Emit(fact);
     }
 
-    /// <summary>Stops taking facts from the door, so that what it reports while it is being ended cannot outrank the end.</summary>
+    /// <summary>Stops taking facts from the transport, so that what it reports while it is being ended cannot outrank the end.</summary>
     public void Close()
     {
         Flush();
@@ -141,7 +141,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
         }
     }
 
-    // A door reports from a line peer's reading loop, which must not wait on the account's file (a lock held for up to ten seconds), so the record is made on a
+    // A transport reports from a line peer's reading loop, which must not wait on the account's file (a lock held for up to ten seconds), so the record is made on a
     // thread of its own, the queue's. A fact that says nothing of the account (most of them: a word, a call) is handed on at once, in its order; one that does
     // (Accounts.Changes) is handed on once it is recorded, as whoever reads it next reads the account and must find it there, and what follows it waits behind it,
     // so the stream stays in order. Call under the gate.

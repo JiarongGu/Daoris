@@ -7,7 +7,7 @@ namespace Daoris.Drivers.Tests;
 /// in the account's home, one `{dir, msg}` per line as `Recordings/codex-app-server-0.172.0.jsonl` is written): an `in` frame is sent, an `out` frame waits for the client's
 /// next line, which the stub keeps in `app-server-received.jsonl`. Each test builds its script from the recorded frames or from the schema's shapes.</summary>
 [Trait("Category", "Process")]
-public class CodexDoorTests : IDisposable
+public class CodexTransportTests : IDisposable
 {
     const string Thread = "01a24768-1360-7411-9b60-0b41304d1b4d", Turn = "01a24768-1aed-7fa0-8c97-836805ca77fa";
 

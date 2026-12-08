@@ -3,19 +3,19 @@ using Daoris.Kernel;
 
 namespace Daoris.Drivers;
 
-/// <summary>What the doors that speak JSON-RPC lines to the agent's process share (D380, D387): starting it under the run's place, the tools the run serves, the turn that is
-/// settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. The ACP door and the Codex door are the two; each adds its protocol's own
+/// <summary>What the transports that speak JSON-RPC lines to the agent's process share (D380, D387): starting it under the run's place, the tools the run serves, the turn that is
+/// settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. The ACP transport and the Codex transport are the two; each adds its protocol's own
 /// open, turn and answers.</summary>
-internal abstract class ProcessDoor : IDoor
+internal abstract class ProcessTransport : ITransport
 {
-    protected ProcessDoor(DoorStart start)
+    protected ProcessTransport(TransportStart start)
     {
         Start = start;
         conversation = start.Resume ?? "";
         served = new ServedTools(start.Tools, () => start.Core.Report(new ServerGiven(start.Core.Now, ServedTools.Name, true)));
     }
 
-    protected DoorStart Start { get; }
+    protected TransportStart Start { get; }
 
     /// <summary>Under `turn`: which turn runs and whether it has been settled; whichever of a turn's endings comes first settles it.</summary>
     protected readonly object turn = new();

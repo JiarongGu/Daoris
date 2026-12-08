@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Drivers;
 
-/// <summary>Gemini CLI (`@google/gemini-cli`, pinned at 0.72.1; it has no native program, so it runs under the toolchain's Node), driven over its ACP door (`--acp`) as one driver: this
+/// <summary>Gemini CLI (`@google/gemini-cli`, pinned at 0.72.1; it has no native program, so it runs under the toolchain's Node), driven over its ACP transport (`--acp`) as one driver: this
 /// folder holds all of it. It is signed in by an API key the owner pastes in the window, sealed in Daoris's own store (<see cref="Accounts.GiveKey"/>), checked with its model by Daoris
 /// itself before any agent starts (<see cref="GeminiKeyCheck"/>), and handed to Gemini only in ACP `authenticate` `_meta["api-key"]` (<see cref="GeminiDialect"/>). Every launch takes it
 /// over: its home is the account's folder (`GEMINI_CLI_HOME`, which holds no credential), its folder is untrusted (no project settings, hooks, stdio MCP servers or GEMINI.md of the

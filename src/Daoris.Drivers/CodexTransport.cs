@@ -8,12 +8,12 @@ namespace Daoris.Drivers;
 /// approvals the run's mode means (<see cref="CodexShapes.Policy"/>) and reports the ones the thread says it opened with (a wider one stops the start), serves the run's tools as the thread's `dynamicTools` (a call is the server request `item/tool/call`, answered through
 /// <see cref="ServedTools"/>; no endpoint is opened), hands each approval to the gate as ACP's `session/request_permission` is, and reads a turn's text, tokens, windows and end from typed frames.
 /// A turn ends by `turn/completed`; a limit, a sign-out or an overload is the error it ends with, never words. What the process starts, reaps and fails with is the base's.</summary>
-internal sealed class CodexDoor(DoorStart start) : ProcessDoor(start)
+internal sealed class CodexTransport(TransportStart start) : ProcessTransport(start)
 {
     /// <summary>How long a stop waits for the server to say the turn is interrupted before the process is ended anyway.</summary>
     static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(5);
 
-    DoorStart s => Start;
+    TransportStart s => Start;
 
     // Under `turn`: the message so far (cut where a call begins), and the baseline the thread's running token total is read from for this turn.
     readonly System.Text.StringBuilder said = new();

@@ -6,9 +6,9 @@ using Daoris.Kernel;
 
 namespace Daoris.Drivers;
 
-/// <summary>The agent's way of being driven, for one run (the protocol door). A door reports into the run's core and never decides what
+/// <summary>The agent's way of being driven, for one run (the protocol transport). A transport reports into the run's core and never decides what
 /// happens next; the core says whether a turn runs.</summary>
-internal interface IDoor
+internal interface ITransport
 {
     /// <summary>Starts the agent, sends the first prompt (beginning the first turn) and returns the conversation it names (empty when it never did).</summary>
     Task<string> OpenAsync(string prompt, CancellationToken ct);
@@ -23,15 +23,15 @@ internal interface IDoor
     ModeRan? Mode { get; }
 }
 
-internal sealed record DoorStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
+internal sealed record TransportStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
     string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionReply>> Ask,
     string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
     Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own, bool MachineSignIn = false, TimeSpan QuietWait = default, Func<string?>? Key = null)
 {
-    // Key: the key the owner gave the account, read only where the door authenticates (a kind handed its key over the protocol) and asked whether one is held before such a
+    // Key: the key the owner gave the account, read only where the transport authenticates (a kind handed its key over the protocol) and asked whether one is held before such a
     // kind starts; never carried in a field, the spec or a fact.
     // MachineSignIn: the account uses the agent's own sign-in on this machine, which a sign-in reads first and logs in only where it is signed out.
-    /// <summary>Words an agent left, or that the door put together of its messages, with a URL's userinfo cut and every value the seal holds masked, before they reach a fact,
+    /// <summary>Words an agent left, or that the transport put together of its messages, with a URL's userinfo cut and every value the seal holds masked, before they reach a fact,
     /// a row or a log.</summary>
     public string Clean(string words) => Core.Seal.Clean(Redaction.Clean(words));
     /// <summary>The words of an error reply or an exit.</summary>

@@ -6,7 +6,7 @@ namespace Daoris.Drivers;
 /// <summary>One way the agent offers to sign in: its id, and for a terminal method the command the client runs (null where the agent gave none).</summary>
 internal sealed record LoginMethod(string Id, Command? Command, bool Terminal);
 
-/// <summary>Where the Agent Client Protocol's answers keep what the door reads, as recorded from claude-agent-acp (0.109.1, 0.113.0 and, for its ask mode and a
+/// <summary>Where the Agent Client Protocol's answers keep what the transport reads, as recorded from claude-agent-acp (0.109.1, 0.113.0 and, for its ask mode and a
 /// served tool's ask, 0.114.0; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session runs in, the served tool an ask is about, the model
 /// that ran, and what a turn reports as it runs (its context, its tool calls, Claude's live windows and the result's tokens). Codex is not driven over ACP (D406).</summary>
 internal static class AcpShapes

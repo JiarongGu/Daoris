@@ -8,7 +8,7 @@ namespace Daoris.Drivers;
 /// <summary>The seal's first form (design 46): an exact search for the confidential values Daoris holds (<see cref="Accounts.Secrets"/>) in an agent's text, as Daoris writes what
 /// it keeps or shows; never a guess at what looks like a secret, and never an edit of what the agent asks (an ask that holds a value is refused whole, <see cref="Finds"/>). Text
 /// that comes as a stream passes it as it arrives (<see cref="Take"/>: the words in the run's core, the error stream's lines before its tail is cut; the end that may begin a value
-/// is held until it is found whole or the stream or its message ends), and the words the door puts together pass it whole (<see cref="Clean"/>). A run keeps the values it
+/// is held until it is found whole or the stream or its message ends), and the words the transport puts together pass it whole (<see cref="Clean"/>). A run keeps the values it
 /// started with, whatever is removed while it runs. Every occurrence of every value is masked as one, so a short value inside a longer one unmasks none of it. An echo the agent
 /// encodes (base64 and the like) is not found: that scanner is design 46's slice 6.</summary>
 internal sealed class Seal

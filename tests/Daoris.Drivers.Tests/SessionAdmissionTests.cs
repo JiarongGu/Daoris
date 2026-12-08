@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Daoris.Drivers.Tests;
 
-/// <summary>An agent session is admitted by the scheduler at the one door (`AgentFleet.Admit`, then the start given its place), on the machine a test reads; the assistant's turn is not.</summary>
+/// <summary>An agent session is admitted by the scheduler at the one transport (`AgentFleet.Admit`, then the start given its place), on the machine a test reads; the assistant's turn is not.</summary>
 [Trait("Category", "Process")]
 public class SessionAdmissionTests
 {

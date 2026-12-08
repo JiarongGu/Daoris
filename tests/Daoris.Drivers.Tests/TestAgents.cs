@@ -4,7 +4,7 @@ using Daoris.Kernel;
 namespace Daoris.Drivers.Tests;
 
 /// <summary>The stand-in agents the tests register beside the shipped ones: the stub, which speaks Claude's words over the
-/// protocol door, and a variant of it whose turn can say no end, as Codex's can.</summary>
+/// protocol transport, and a variant of it whose turn can say no end, as Codex's can.</summary>
 static class TestAgents
 {
     public static readonly AgentId Stub = new("stub");

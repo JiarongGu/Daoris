@@ -3,8 +3,8 @@ using Xunit;
 
 namespace Daoris.Drivers.Tests;
 
-/// <summary>Each shape a real adapter was recorded to use, played back through the door by the stub (its `replay.json` names what each
-/// method answers, and `requests.jsonl` is what the door sent). The words are the recording's, never a test author's.</summary>
+/// <summary>Each shape a real adapter was recorded to use, played back through the transport by the stub (its `replay.json` names what each
+/// method answers, and `requests.jsonl` is what the transport sent). The words are the recording's, never a test author's.</summary>
 [Trait("Category", "Process")]
 public class RecordedShapeTests : IDisposable
 {
@@ -80,10 +80,10 @@ public class RecordedShapeTests : IDisposable
 
     // An ask start puts the harness in its own ask mode and reads back the mode the adapter reports (Claude 0.114.0: `config_option_update` before
     // set_mode answers), its allow rules read where the adapter reads them (the repository's own here); the recorded turn's `rm` and `git commit` then reach
-    // AskPermission, the judge's door. A call of a tool the run serves (Claude asks for it too) is Daoris's own: the door allows it and the judge never hears
+    // AskPermission, the judge's door. A call of a tool the run serves (Claude asks for it too) is Daoris's own: the transport allows it and the judge never hears
     // it, on Claude where the ask says the session was given the server (`source: dynamic`); a server of that name the agent configured itself, or a tool the run
     // does not serve, still reaches the judge. Every mode set is offered. (Codex is driven over its app-server, which has no modes of ACP's: what its thread opened
-    // with is read back, CodexDoorTests.)
+    // with is read back, CodexTransportTests.)
     [Fact]
     public async Task An_ask_start_runs_in_the_harness_ask_mode_it_reports_the_recorded_rm_reaches_the_judge_and_a_served_tool_asks_as_any_tool_does()
     {

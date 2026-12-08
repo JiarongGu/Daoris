@@ -57,7 +57,7 @@ public class AccountLifeTests : IDisposable
 
     static JsonObject OwnLogin => new() { ["id"] = "chat-gpt", ["name"] = "ChatGPT" };
 
-    // What an ACP agent's own login (`authenticate`) can come to without a word of its own, each said on the card (read in AcpDoor: the method list, the login, the wait, the process).
+    // What an ACP agent's own login (`authenticate`) can come to without a word of its own, each said on the card (read in AcpTransport: the method list, the login, the wait, the process).
     [Theory]
     [InlineData("none", AccountWords.StoppedNoMethod)]          // the adapter offers no login that bills no use: once a bare "signed out"
     [InlineData("login-die", AccountWords.StoppedEnded)]        // the adapter ended during the sign-in: once "could not be asked"

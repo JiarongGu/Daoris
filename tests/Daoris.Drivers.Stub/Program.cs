@@ -22,7 +22,7 @@ Console.InputEncoding = new UTF8Encoding(false);
 var home = Environment.GetEnvironmentVariable("DAORIS_STUB_HOME") ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Environment.GetEnvironmentVariable("CODEX_HOME")
     ?? Environment.GetEnvironmentVariable("GEMINI_CLI_HOME") ?? Directory.GetCurrentDirectory();
 Directory.CreateDirectory(Path.Combine(home, "conversations"));
-// The `-c key=value` settings before the command, as Codex's own CLI takes them; the door's app-server keeps them, one per line, in `app-server-settings`.
+// The `-c key=value` settings before the command, as Codex's own CLI takes them; the transport's app-server keeps them, one per line, in `app-server-settings`.
 var settings = new List<string>();
 for (; args.Length >= 2 && args[0] == "-c"; args = args[2..]) settings.Add(args[1]);
 
@@ -45,7 +45,7 @@ switch (args.FirstOrDefault() ?? "acp")
         return 0;
     case "app-server":
         if ((Environment.GetEnvironmentVariable("CODEX_HOME") ?? Environment.GetEnvironmentVariable("DAORIS_STUB_HOME")) is null) { Console.Error.WriteLine("no CODEX_HOME"); return 2; }   // never its working folder: a test sees which home it was given
-        var first = Console.In.ReadLine();   // the door declares experimentalApi, the usage read does not: only the door takes the script
+        var first = Console.In.ReadLine();   // the transport declares experimentalApi, the usage read does not: only the transport takes the script
         if (first?.Contains("experimentalApi") == true) Shared.Write(Path.Combine(home, "app-server-settings"), string.Join('\n', settings));
         if (first?.Contains("experimentalApi") == true && Script.Claim(home) is { } script) return Script.Play(home, script, first);
         string? late = null;   // an account read held back until the rate-limit read is answered, while `account-read-late` exists

@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Daoris.Drivers;
 
 /// <summary>Where an ACP agent's answers and asks differ from the shape Claude's and Codex's adapters share (<see cref="AcpShapes"/>), which the standard dialect reads. A driver
-/// whose agent writes otherwise (each in its own `Providers/<Name>/` folder) overrides what differs, and the door asks its adapter's dialect at each point.</summary>
+/// whose agent writes otherwise (each in its own `Providers/<Name>/` folder) overrides what differs, and the transport asks its adapter's dialect at each point.</summary>
 internal class AcpDialect
 {
     public static readonly AcpDialect Standard = new();
@@ -21,7 +21,7 @@ internal class AcpDialect
     /// <summary>True where a message chunk says the words so far were dropped (a retry's first chunk), so the last message starts again.</summary>
     public virtual bool Resets(JsonObject update) => false;
 
-    /// <summary>A permission ask lowered to the gate's act, and the door's own answer where the run's mode answers it without the gate; null where the standard reading applies
+    /// <summary>A permission ask lowered to the gate's act, and the transport's own answer where the run's mode answers it without the gate; null where the standard reading applies
     /// (the tool named by the agent, a served tool's own rule).</summary>
     public virtual (PermissionAsk Ask, PermissionReply? Answer)? Lowered(JsonObject? call, RunMode mode) => null;
 }

@@ -23,7 +23,7 @@ next word resumes the same conversation on the same account.
 - **`Park` is taken**: `Decision.Park(Until)` means "no account is ready" (`Decision.cs:38`, `:105`, `Line.cs:599`). It is
   renamed `Decision.Later`, so the word has one meaning.
 - **The finish is not a close.** `Run.FinishAsync` waits for the turn to settle, then ends the process tree
-  (`AgentFleet.cs:139-145`, `HeldProcesses.cs:172-180`); the door has no close to send. It is the end a hand-over uses today.
+  (`AgentFleet.cs:139-145`, `HeldProcesses.cs:172-180`); the transport has no close to send. It is the end a hand-over uses today.
 - **The prompt cache's time to live bounds nothing here.** The cache is the maker's, keyed by the request's prefix; a
   live process does not keep it warm. What an idle process buys is the seconds of a resume and the risk of a refused one.
 - **The restart turn** (`Line.cs:794-800`, then `:710`, `RestartWords` `:37`) spends tokens on every idle session at
@@ -103,7 +103,7 @@ is slice 11's.
 | Unit | Goes (file:line) | Comes | Net production |
 |---|---|---|---|
 | Lines | the idle open part as a resting state; the restart turn of an idle session; `first:` and `EndOld` (`Line.cs:226`, `:241`, `:703-708`); the name `Decision.Park` | the park at the settle (about 8), `Parked` and the decider's two arms (about 6), the look's and the hand-over's branches (about 5), the row's three arms and the words (about 14) | about +22 |
-| Agents | the exit watch of a kept run and `OneShot`, since no run rests between turns (`AcpDoor.cs:58`, `:62-72`; `Contract.cs:58-62`; `DoorSupport.cs:27`; `AgentFleet.cs:237`; `Inquiry.cs:28`) | nothing | about −14 |
+| Agents | the exit watch of a kept run and `OneShot`, since no run rests between turns (`AcpTransport.cs:58`, `:62-72`; `Contract.cs:58-62`; `TransportSupport.cs:27`; `AgentFleet.cs:237`; `Inquiry.cs:28`) | nothing | about −14 |
 | Kernel | to weigh at the build: the judge's own-holder exemption (`Scheduler.cs:302`), which a session's readers may still need | nothing | 0 |
 
 About +10 production in all. Lines is at its ceiling (3019/3019), Agents too (3307/3307); each is set to the measure at
@@ -188,7 +188,7 @@ None. At once against a grace is decided by the standing rules (no fixed numbers
   - *A word marked `Sending` runs nothing until its part opens*: a kill between leaves a parked line idle, not running.
   - *Accepted:* an idle part whose settle faulted is no longer watched for an exit; the fault's timer bounds it (1, 4, 16 minutes).
 - **The wait on an asked part** comes from `Line.AskedOf` (Work's parts the line asked and has not heard), passed to the row as the reader of a limit is; `AtLimit` reads a `Parked` last part as it reads a `Limit` one. A word taken back while its wake waits leaves the line parked with nothing to tell (the walk returns, and the fold clears its wait for a place).
-- **The exit watch is gone** after tracing it: a say to a run whose agent exited fails its request with the exit (`LinePeer.RequestAsync`), `AcpDoor.Turn` reads it and ends the run, so nothing was lost; the Agents test now says that.
+- **The exit watch is gone** after tracing it: a say to a run whose agent exited fails its request with the exit (`LinePeer.RequestAsync`), `AcpTransport.Turn` reads it and ends the run, so nothing was lost; the Agents test now says that.
 - **Flip 6 is not measured here** (steward's decision: it spends the owner's model usage). It is measured at the owner's next real run, before this ships to an install; if resumes miss the cache, a grace before parking is added.
 - **Size.** Lines production +42 (3,061), tests +308 (3,500: the seven-behaviour file, the review's eight, and the existing tests that now see a part per wake); Agents production
   -7 (3,300: `Run.Ended` and `TurnEnded.Quiet` came back after the review), tests +1; Kernel production -3 (2,514, the exemption gone).

@@ -43,14 +43,14 @@ internal abstract class AgentAdapter
     public virtual IEnumerable<string> SettingsFiles(string home, string cwd) => [];
 
     /// <summary>What a mode an ACP agent reports means for the run's asks, and whether the agent's own settings allow some acts without asking.</summary>
-    /// Where the agent has one mode for several of Daoris's (Gemini's `default` for all three, the door answering Read and Full), the run's mode asked says which it is.
+    /// Where the agent has one mode for several of Daoris's (Gemini's `default` for all three, the transport answering Read and Full), the run's mode asked says which it is.
     public ModeRan Ran(string mode, string home, string cwd, RunMode asked = RunMode.Own) => new(mode,
         asked == RunMode.Read && mode == ReadModeId ? Asking.ReadOnly : asked == RunMode.Full && mode == FullModeId ? Asking.Full : asked == RunMode.Ask && mode == AskModeId ? Asking.Asks
         : mode == AskModeId ? Asking.Asks : mode == FullModeId ? Asking.Full : mode == ReadModeId ? Asking.ReadOnly
         : Asking.Own, SettingsFiles(home, cwd).Any(AcpShapes.Allows));
-    /// <summary>The door a run of this agent is driven through: the ACP door, unless the agent is driven natively.</summary>
-    internal virtual IDoor Door(DoorStart start) => new AcpDoor(start);
-    /// <summary>The agent's own command a native door starts instead of its program (Codex's `app-server`); null for an agent run by its ACP program.</summary>
+    /// <summary>The transport a run of this agent is driven through: the ACP transport, unless the agent is driven natively.</summary>
+    internal virtual ITransport Transport(TransportStart start) => new AcpTransport(start);
+    /// <summary>The agent's own command a native transport starts instead of its program (Codex's `app-server`); null for an agent run by its ACP program.</summary>
     public virtual Command? Native => null;
     /// <summary>The accounts this agent runs under.</summary>
     public abstract string AccountKey { get; }
@@ -209,8 +209,8 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     }
 }
 
-/// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexDoor"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
-/// snapshot), so only what a process that exited wrote to its error stream is read from words here. It signs in over app-server too (<see cref="CodexDoor.SignInAsync"/>); until the native
+/// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexTransport"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
+/// snapshot), so only what a process that exited wrote to its error stream is read from words here. It signs in over app-server too (<see cref="CodexTransport.SignInAsync"/>); until the native
 /// install, the codex-acp package is still what is installed and updated, and where the CLI comes from. Every setting a run needs is stated for its session (a `-c` before `app-server`, the
 /// environment, the thread's open): Daoris writes nothing into the account's home, and the open states the copy's folders untrusted, so Codex marks none of them trusted there itself.</summary>
 internal sealed class CodexAdapter(string profile) : AgentAdapter
@@ -229,7 +229,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
 
     static readonly Command AppServer = new("codex", ["app-server"]), Run = new("codex", [.. Here.Settings, "app-server"]);
 
-    internal override IDoor Door(DoorStart start) => new CodexDoor(start);
+    internal override ITransport Transport(TransportStart start) => new CodexTransport(start);
     public override Command? Native => Run;
     public override bool OneSignInAtATime => true;
 
@@ -245,7 +245,7 @@ internal sealed class CodexAdapter(string profile) : AgentAdapter
     // The adapter depends on the Codex CLI package, which installs beside it.
     public override string? FindCli(string install) =>
         new[] { Path.Combine(install, "node_modules", "@openai", "codex", "bin", "codex.js") }.FirstOrDefault(File.Exists);
-    // A start in a mode is taken where the agent names the mode; the door never sends these ids: it states each as a sandbox and approvals (`CodexShapes.PolicyOf`) and reports what the thread opened with.
+    // A start in a mode is taken where the agent names the mode; the transport never sends these ids: it states each as a sandbox and approvals (`CodexShapes.PolicyOf`) and reports what the thread opened with.
     public override string? ReadModeId => "read-only";
     public override string? FullModeId => "agent-full-access";
     public override string? AskModeId => "read-only";   // read-only with approvals on request: every change or network act reaches the gate

@@ -9,7 +9,7 @@ messages name the opener, Daoris records it for tracing only (owner, 2026-12-04)
 ## What the adapters do (read in the built toolchains, not run)
 
 - **Claude** (`@agentclientprotocol/claude-agent-acp` 0.114.0). Daoris declares no `clientCapabilities.subagents`
-  (`AcpDoor.Hello`), so a sub-agent's updates arrive in the parent session. `sdk-to-acp.js:9` `stampParentToolUseId`
+  (`AcpTransport.Hello`), so a sub-agent's updates arrive in the parent session. `sdk-to-acp.js:9` `stampParentToolUseId`
   puts `_meta.claudeCode.parentToolUseId` (the Agent/Task call's id) on `agent_message_chunk`, `tool_call` and
   `tool_call_update` alike (`:169`, `:276`, `:463`, `:507`, `:602`); `v1/acp-agent.js:2072-2078` says the stamped chunks
   "never reach the top-level feed as the turn's answer". A permission ask carries it on
@@ -24,7 +24,7 @@ messages name the opener, Daoris records it for tracing only (owner, 2026-12-04)
 
 ## The rule
 
-- The door (`AcpDoor.Update`) reads `AcpShapes.Opener(update)`. An update with an opener is a helper's: its text is not
+- The transport (`AcpTransport.Update`) reads `AcpShapes.Opener(update)`. An update with an opener is a helper's: its text is not
   appended to the last message and is not a `Said`, and its tool call does not end the session's message
   (`MessageEnded`). Its calls are traced as `ToolCalled` and nothing more.
 - `ToolCalled.Opener` is the parent call id, null for the session's own. `PermissionAsk.Opener` carries it on an ask,

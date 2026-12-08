@@ -134,7 +134,7 @@ public class GeminiTests
     static bool Contains(byte[] bytes, byte[] part) => bytes.AsSpan().IndexOf(part) >= 0;
 
     // The seal's first form (design 46): what Daoris holds confidential is searched for, exactly, in what the agent says, across the chunks it comes in, before a fact holds it,
-    // through the door the words arrive by (the line peer, the ACP door, the run's core). Two values are held, the short one the long one's start: a chunk that holds the short
+    // through the transport the words arrive by (the line peer, the ACP transport, the run's core). Two values are held, the short one the long one's start: a chunk that holds the short
     // one whole and the long one's start leaves none of the long one behind, as every occurrence is masked as one span.
     [Fact]
     public async Task A_key_the_agent_repeats_is_masked_before_any_fact_holds_it_even_split_across_chunks_and_overlapping_another()
@@ -168,7 +168,7 @@ public class GeminiTests
         Assert.Empty(env.Intersect(moved, StringComparer.OrdinalIgnoreCase));
     }
 
-    // The seal passes what Daoris writes of an agent's text (its words' stream, its error stream, and the words the door puts together), so a key the agent says reaches no
+    // The seal passes what Daoris writes of an agent's text (its words' stream, its error stream, and the words the transport puts together), so a key the agent says reaches no
     // fact, no account's note and no log.
     [Fact]
     public async Task A_key_in_an_error_the_agent_answers_reaches_no_fact_and_no_note()
@@ -203,7 +203,7 @@ public class GeminiTests
         Assert.DoesNotContain(Key[10..], ended.Raw, StringComparison.Ordinal);
     }
 
-    // An ask that carries a value Daoris holds (in its title, its arguments, or as a property's name) is refused by the door before the gate or the run's mode answers it: the seal
+    // An ask that carries a value Daoris holds (in its title, its arguments, or as a property's name) is refused by the transport before the gate or the run's mode answers it: the seal
     // stops a disclosure and never rewrites the request the gate decides on (design 46), and Gemini never needs its key in a command or a path.
     [Theory]
     [InlineData(RunMode.Ask, "git status")]
@@ -344,7 +344,7 @@ public class GeminiTests
         Assert.Equal((Model, Model, "gemini-4-neon-001"), (tier.Asked, tier.Acknowledged, tier.Ran));
     }
 
-    // Every act asks Daoris: in Ask the gate hears each, lowered from its kind, places and (a shell call's) command, no tool name; in Read the door allows reads alone; in Full
+    // Every act asks Daoris: in Ask the gate hears each, lowered from its kind, places and (a shell call's) command, no tool name; in Read the transport allows reads alone; in Full
     // it allows each act once. The mode read back is `default` in each, recorded as the run's mode asked it.
     [Theory]
     [InlineData(RunMode.Ask, "proceed_once,cancel,cancel", "Read,Edit,shell", Asking.Asks)]
