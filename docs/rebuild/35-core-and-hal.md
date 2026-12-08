@@ -55,13 +55,12 @@ on fakes except each boundary's own contract on its real side.
   ended between the two left it suspended in no job. `Child.StartIn` now names the job at the creation
   (`PROC_THREAD_ATTRIBUTE_JOB_LIST`), proved by a host the test assembly runs and lets end while it starts processes.
 - **The checks** (owner 12-09): the test step's selection runs every suite only for the shared test settings or the
-  solution's project list (a props file, the banned list and the ceilings are judged by the build and the censuses), and
-  a branch that changes the checks is landed by its own, its receipt keyed by their version.
+  solution's project list (a props file, the banned list and the ceilings are judged by the build and the censuses).
 - **The trial** (design 52, section 7) against the time account on main before 1a (`0fb6772`, every suite at once): the
   test step 552.7 s to 61.6 s; Sessions 478.2 s to 55.9 s (238 cases to 200), Drivers 362.7 s to 51.9 s (380 to 383); alone,
   Sessions' remaining 200 cases took 85 s with the stub as a process and 27 s in memory, Drivers' 54 s and about 20 s.
   The contract green on both sides in each run; the core's production needs no suppression; production beyond the moves
-  changed by 8 lines (Hal's job named at the creation, the land's own checks). Kept.
+  changed by 8 lines (Hal's job named at the creation). Kept.
 
 ## Slice 1a: the process port and the system layer (built)
 
