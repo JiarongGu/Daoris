@@ -431,7 +431,7 @@ public sealed class AccountRows : IRowSource
         var waiting = a.State is AccountState.Limited or AccountState.Unclear;
         var newest = a.Windows.Count == 0 ? null : a.Windows.MaxBy(w => w.ObservedAt);
         var canRead = CanRead(a.State);
-        List<Act> acts =
+        List<RowAction> acts =
         [
             a.On ? new("switch-off", Say(AccountWords.ActSwitchOff), false) : new("switch-on", Say(AccountWords.ActSwitchOn), false),
         ];
@@ -444,7 +444,7 @@ public sealed class AccountRows : IRowSource
         FormSpec? keyForm = null;
         if (!a.SignedIn && standing != Standing.InFlight && installed)
         {
-            var signIn = new Act("sign-in", Say(a.On && standing != Standing.Failed ? AccountWords.ActSignIn : AccountWords.ActSignInAgain), false);
+            var signIn = new RowAction("sign-in", Say(a.On && standing != Standing.Failed ? AccountWords.ActSignIn : AccountWords.ActSignInAgain), false);
             if (accounts.Adapters.FirstOrDefault(x => x.AccountKey == a.Agent.Value)?.TakesKey == true) keyForm = new FormSpec(signIn, "key", Say(AccountWords.FormKey), 1, Confidential: true);
             else acts.Insert(0, signIn);
         }

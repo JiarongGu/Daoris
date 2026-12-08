@@ -16,7 +16,7 @@ public static class Palette
     const int Shown = 40;
 
     /// <summary>An act the palette offers: one press takes it, so it is neither held to be confirmed, nor waiting on root's words, nor a link (its menu goes to the place).</summary>
-    internal static bool Takes(Row row, Act act) => !act.Confirm && !act.Needs && act.Opens is null && !Held.Contains(act.Verb);
+    internal static bool Takes(Row row, RowAction act) => !act.Confirm && !act.Needs && act.Opens is null && !Held.Contains(act.Verb);
 
     /// <summary>The acts that install, remove or sign out: never a palette row, since one press must not do what the owner meant to look at (its place is where it is taken).</summary>
     static readonly HashSet<string> Held = ["install", "update", "cancel-install", "remove", "uninstall", "delete", "erase", "sign-out"];
@@ -44,7 +44,7 @@ public static class Palette
         var all = new List<Candidate>();
         string Say(Text? text) => text is null ? "" : words.Say(text, lang);
         // `searched` is what the row is matched on: for a row the units made, what the lexicon kept for its version.
-        void Add(string id, Text title, Text? detail, RowState state, IReadOnlyList<Act> acts, string? opens, string searched, string? subject = null) =>
+        void Add(string id, Text title, Text? detail, RowState state, IReadOnlyList<RowAction> acts, string? opens, string searched, string? subject = null) =>
             all.Add(new(new Row(id, "command", 1, title, detail, state, null, null, null, acts, new Evidence("measured", now, null), [], Shape.Command, subject, opens), searched));
 
         if (!side)
@@ -70,7 +70,7 @@ public static class Palette
             if (chosen.Finished.Count > 0)
             {
                 routes["command/caught-up"] = new Press(HomePlace.Finished, HomePlace.CaughtUpVerb, null);
-                Add("command/caught-up", Text.Of("views.act.caught-up"), null, RowState.Idle, [new Act(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)], null, Say(Text.Of("views.act.caught-up")));
+                Add("command/caught-up", Text.Of("views.act.caught-up"), null, RowState.Idle, [new RowAction(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)], null, Say(Text.Of("views.act.caught-up")));
             }
             // An account is found by its label (the name row), its provider (its title) and its plan, and opens the accounts page at it: the row's `Subject` is the account, which the window brings into view.
             if (exists(Places.DomainPlace("accounts")))
@@ -94,7 +94,7 @@ public static class Palette
             // Its press is the say of her session, carrying the words typed; the window then opens her session (the row opens it).
             var asked = new Words("views.palette.ask", new Dictionary<string, string> { ["query"] = query.Trim() });
             routes[Ask] = new Press(main.Id, "say", System.Text.Json.JsonSerializer.SerializeToElement(new { words = query.Trim() }));
-            listed.Add(new Row(Ask, "command", 1, new Text(asked, null), null, RowState.Idle, null, null, null, [new Act("say", asked, false)], new Evidence("measured", now, null), [], Shape.Command, null, $"{Places.SessionPrefix}{her}"));
+            listed.Add(new Row(Ask, "command", 1, new Text(asked, null), null, RowState.Idle, null, null, null, [new RowAction("say", asked, false)], new Evidence("measured", now, null), [], Shape.Command, null, $"{Places.SessionPrefix}{her}"));
         }
         return new Found(listed, routes);
     }

@@ -59,7 +59,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
                 new Text(DeliveryWords.Waiting(on["requirement:".Length..]), null),
             _ => Text.Of(DeliveryWords.WaitsCode),
         };
-        IReadOnlyList<Act> acts = waiting.Step is Step.Prove or Step.Land ? Stops : [];   // a candidate in hand: stopping sends it back to the session
+        IReadOnlyList<RowAction> acts = waiting.Step is Step.Prove or Step.Land ? Stops : [];   // a candidate in hand: stopping sends it back to the session
         // The landing is headed by its own words (which attempt, and the short commit it judges), names its session by Subject, and keeps in Since the moment its first
         // candidate was submitted (its Land, till there is one): what it waits on moves with each step, so where it stands in the line's story must not.
         var title = Text.Of(DeliveryWords.LandingTitle, new Dictionary<string, string> { ["attempt"] = Math.Max(1, landing.Attempts).ToString(CultureInfo.InvariantCulture) });
@@ -71,7 +71,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
     /// <summary>The ask open for a requirement, only while the landing is open: a stopped, landed or freed landing has no one at work, whatever its last ask was.</summary>
     static Given? OpenFor(LandingState landing, string name) => landing.Stopped is null && landing.Landed is null && landing.Open?.Requirement == name ? landing.Open : null;
 
-    static readonly IReadOnlyList<Act> Stops = [new Act("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
+    static readonly IReadOnlyList<RowAction> Stops = [new RowAction("stop", DeliveryWords.Say(DeliveryWords.ActStop), true)];
 
     /// <summary>What works for the landing, as actors the rail lists with the others: the process of the check that runs now (kind "process", with the landing's stop) and the
     /// agent that reads (kind "reader"; the tier that ran once it has answered). Each is about the landing's session, like its requirements.</summary>

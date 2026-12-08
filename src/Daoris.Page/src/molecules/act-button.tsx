@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { Act } from "../gen/contract.ts";
+import type { RowAction } from "../gen/contract.ts";
 import { say, ui } from "../core/translate.ts";
 import { Button } from "../atoms/button.tsx";
 
@@ -7,7 +7,7 @@ const holdMs = 1000;   // the held press's duration, the same as `--duration-hol
 
 /// A row's act as a button. An act the row marks irreversible takes a held press (pointer or Space or Enter held for a second while the button fills; letting go
 /// early does nothing, and no dialog follows), so a stray touch never answers; any other is one press. `press` runs once; the button waits until it settles.
-export function ActButton({ act, primary, press }: { act: Act; primary: boolean; press: () => Promise<void> }) {
+export function ActButton({ act, primary, press }: { act: RowAction; primary: boolean; press: () => Promise<void> }) {
   const [sending, setSending] = useState(false);
   const [holding, setHolding] = useState(false);
   const timer = useRef<number | undefined>(undefined);

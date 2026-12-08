@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { Act, PressReply, Row } from "../gen/contract.ts";
+import type { RowAction, PressReply, Row } from "../gen/contract.ts";
 import { say, ui } from "../core/translate.ts";
 import { go } from "../core/router.ts";
 import { revealMade } from "../core/shown.ts";
@@ -32,12 +32,12 @@ export async function sendAct(row: Row, press: Press, verb: string, payload: Rec
 /// their items under their group's heading (`09-rows.md`). `payload`, where an act takes the owner's words, is read when the press is made; `done` hears the reply of
 /// a press that was accepted, with the act pressed.
 export function RowActs({ row, press, primary = true, payload, done, acts = row.acts, refusal, menuHead, answer }: {
-  row: Row; press: Press; primary?: boolean; payload?: () => Record<string, string>; done?: (reply: PressReply, act: Act) => void; acts?: Act[];
-  refusal?: [string, (words: string) => void]; menuHead?: ReactNode; answer?: (act: Act) => Promise<void>;
+  row: Row; press: Press; primary?: boolean; payload?: () => Record<string, string>; done?: (reply: PressReply, act: RowAction) => void; acts?: RowAction[];
+  refusal?: [string, (words: string) => void]; menuHead?: ReactNode; answer?: (act: RowAction) => Promise<void>;
 }) {
   const own = useState("");
   const [said, tell] = refusal ?? own;
-  const pressed = answer ?? (async (act: Act) => {
+  const pressed = answer ?? (async (act: RowAction) => {
     const reply = await sendAct(row, press, act.verb, payload?.(), tell);
     if (reply) done?.(reply, act);
   });

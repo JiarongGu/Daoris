@@ -118,9 +118,9 @@ public class RailCardsTests
     [Fact]
     public void A_main_sessions_sessions_pane_lists_the_sessions_she_handed_out_each_with_its_role_cast_stages_and_only_Stop_and_a_footer_counts_those_landed_and_failed_today()
     {
-        var stop = new Act("stop", new Words("lines.act.stop"), true);
-        Row Handed(string key, RowState state, int minutes, params Act[] acts) =>
-            R($"line/{key}", "line", minutes, state, subject: key, children: [$"part/{key}/1"]) with { Acts = [new Act("finish", new Words("lines.act.finish"), false), .. acts] };
+        var stop = new RowAction("stop", new Words("lines.act.stop"), true);
+        Row Handed(string key, RowState state, int minutes, params RowAction[] acts) =>
+            R($"line/{key}", "line", minutes, state, subject: key, children: [$"part/{key}/1"]) with { Acts = [new RowAction("finish", new Words("lines.act.finish"), false), .. acts] };
         var rows = new[]
         {
             R("line/m", "line", subject: "m", @class: "main"),

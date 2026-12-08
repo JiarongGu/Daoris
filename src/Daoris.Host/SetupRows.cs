@@ -172,7 +172,7 @@ sealed class SetupRows(Home home, Units units, TimeProvider clock, Action<string
         feed.Apply(fresh, row => RowFeed.Content(row) + (row.Id.EndsWith("/apply", StringComparison.Ordinal) && plans.TryGetValue(row.Subject!, out var held) ? held.Plan.Digest : ""));
     }
 
-    Row Make(string id, string kind, string repo, Text title, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null,
+    Row Make(string id, string kind, string repo, Text title, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<RowAction>? acts = null,
         IReadOnlyList<string>? children = null, Shape shape = Shape.Line, FormSpec? form = null, string? @class = null) =>
         new(id, kind, 0, title, detail, state, null, null, null, acts ?? [], new Evidence("read", start, null), children ?? [], shape, repo, null, form, @class);
 
@@ -182,7 +182,7 @@ sealed class SetupRows(Home home, Units units, TimeProvider clock, Action<string
     List<Row> RowsOf(string repo, SetupPlan plan)
     {
         var rows = new List<Row>();
-        var clear = new[] { new Act("clear", new Words("host.setup.act.clear"), false) };
+        var clear = new[] { new RowAction("clear", new Words("host.setup.act.clear"), false) };
         foreach (var choice in plan.Choices)
         {
             var id = $"setup/{repo}/{choice.Key}";
@@ -193,7 +193,7 @@ sealed class SetupRows(Home home, Units units, TimeProvider clock, Action<string
                 : new List<Row>();
             rows.AddRange(options);
             var pick = role is not null || options.Count > 0;
-            var form = new FormSpec(new Act("set", new Words("host.setup.act.set"), false), "value", new Words(role is null ? $"host.setup.key.{choice.Key.Replace('/', '.')}" : $"host.setup.key.cast.{role}"),
+            var form = new FormSpec(new RowAction("set", new Words("host.setup.act.set"), false), "value", new Words(role is null ? $"host.setup.key.{choice.Key.Replace('/', '.')}" : $"host.setup.key.cast.{role}"),
                 pick ? 0 : choice.Key is "checks" or "generated" ? 4 : 1, pick ? "value" : null, pick ? new Words("host.setup.pick") : null, Initial: pick ? (choice.Value.Length == 0 ? "" : $"{id}/{choice.Value}") : choice.Value);
             rows.Add(Make(id, SetupKind, repo, Say(form.FieldLabel.Key), SourceOf(choice, plan.Place), acts: choice.Clears ? clear : [], children: [.. options.Select(o => o.Id)], shape: Shape.Setting, form: form));
         }
@@ -243,7 +243,7 @@ sealed class SetupRows(Home home, Units units, TimeProvider clock, Action<string
             plan.Stops.Count > 0 ? Say("host.setup.plan.stopped", ("count", count), ("stops", plan.Stops.Count.ToString(CultureInfo.InvariantCulture)))
                 : changes.Count == 0 ? Say("host.setup.plan.nothing") : Say("host.setup.plan.ready", ("count", count)),
             state: plan.Stops.Count > 0 ? RowState.Failed : changes.Count == 0 ? RowState.Done : RowState.Todo, shape: Shape.Item,
-            acts: plan.Ready ? [new Act("apply", new Words("host.setup.act.apply"), true)] : []));
+            acts: plan.Ready ? [new RowAction("apply", new Words("host.setup.act.apply"), true)] : []));
 
         // What the last Apply did, a step a line, and the files it left as they were.
         IReadOnlyList<SetupStep> steps;

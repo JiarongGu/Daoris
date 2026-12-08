@@ -14,14 +14,14 @@ public sealed record Text(Words? Words, string? Authored);   // exactly one, enf
 
 public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo }   // Todo: a step not yet done and not yet its turn (reads "To do"); Idle: an actor or place with nothing to do
 
-public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, string? Opens = null);   // a press the row offers; the page shows only these: a short label, the sentence that says what it does as its tip; Menu draws it as an item of a menu, Opens makes that item a link to a place
+public sealed record RowAction(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, string? Opens = null);   // a press the row offers; the page shows only these: a short label, the sentence that says what it does as its tip; Menu draws it as an item of a menu, Opens makes that item a link to a place
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);   // How: read, said, measured, guessed
 
 public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children,
+    IReadOnlyList<RowAction> Acts, Evidence Evidence, IReadOnlyList<string> Children,
     /* Shape, Subject, Opens, Form, Class as 13-window.md names them, and */ IReadOnlyDictionary<string, int>? Figures = null);   // Figures: numbers a place sums, never read back out of words
 
 public abstract record RowChange;

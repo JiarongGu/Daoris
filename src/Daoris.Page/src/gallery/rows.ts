@@ -1,4 +1,4 @@
-import type { Act, Key, Row } from "../gen/contract.ts";
+import type { RowAction, Key, Row } from "../gen/contract.ts";
 
 /// The instant the gallery holds the page's clock at (`core/clock.ts`), and the fixed instants the fixtures tell time by, one before it and two after: a figure drawn from the
 /// clock (how long ago, how long is left, whether it is today) is the same in every capture, on any day.
@@ -13,7 +13,7 @@ export function row(id: string, fields: Partial<Row> = {}): Row {
 }
 
 /// An act as a row carries it: its verb and the catalogue's label.
-export function act(verb: string, label: Key, fields: Partial<Act> = {}): Act {
+export function act(verb: string, label: Key, fields: Partial<RowAction> = {}): RowAction {
   return { verb, label: { key: label }, confirm: false, needs: false, ...fields };
 }
 

@@ -112,7 +112,7 @@ sealed class RootRows : IRowSource
     IReadOnlyList<Row> Build()
     {
         var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).Select(r =>
-            new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), null, RowState.Idle, null, null, null, openFolder is null ? [] : [new Act(OpenFolder, new Words("host.act.open-folder"), false)], Seen("read"), [])).ToList();
+            new Row($"repository/{r.Key}", "repository", 0, Text.Written(r.Key), null, RowState.Idle, null, null, null, openFolder is null ? [] : [new RowAction(OpenFolder, new Words("host.act.open-folder"), false)], Seen("read"), [])).ToList();
         var providers = units.Fleet.Known.Select(a => ProviderRow(a)).ToList();
         // A provider whose key the owner pastes picks the model the key is checked against among choices of its own.
         var models = units.Fleet.Known.Where(a => a.TakesKey).SelectMany(a => a.Models.Select(m =>
@@ -120,7 +120,7 @@ sealed class RootRows : IRowSource
         // What each composer takes: the act that sends, the field the words fill, and the one of its children to pick (named by the payload key it fills).
         Row Composer(string id, string verb, IReadOnlyList<Row> children, string field, int lines, string? pick = null, bool folder = false, bool required = false) =>
             new($"composer/{id}", ComposerKind, 0, Text.Of($"host.composer.{id}"), null, RowState.Idle, null, null, null, [], Seen("measured"), [.. children.Select(c => c.Id)], Shape.Form,
-                Form: new FormSpec(new Act(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null, Required: required));
+                Form: new FormSpec(new RowAction(verb, new Words($"host.act.{id}"), false), field, new Words($"host.form.{field}"), lines, pick, pick is null ? null : new Words($"host.form.pick.{pick}"), folder ? "path" : null, Required: required));
         var assistant = new Row(AssistantChoice, "choice", 0, Text.Of("host.choice.assistant"), null, RowState.Idle, null, null, null, [], Seen("measured"), []);   // the first door of an ask: her session, where no repository is named
         return [Composer("ask", "ask", [assistant, .. repositories], "words", 3, "repo", required: true), assistant, Composer("repository", "add", [], "name", 1, folder: true), new Row("composer/account", ComposerKind, 0, Text.Of("host.composer.account"), Text.Of("host.composer.account.hint"), RowState.Idle, null, null, null, [], Seen("measured"), [.. providers.Select(c => c.Id)], Shape.Providers), .. repositories, .. providers, .. models];
     }
@@ -131,12 +131,12 @@ sealed class RootRows : IRowSource
         var job = units.Jobs.Of(a.Id);
         var installed = units.Fleet.Installed(a.Id);
         var working = job is { Failed: null };
-        Act Offer(string verb, string? tip = null) => new(verb, new Words($"host.act.provider.{verb}"), false, Tip: tip is null ? null : new Words(tip));
+        RowAction Offer(string verb, string? tip = null) => new(verb, new Words($"host.act.provider.{verb}"), false, Tip: tip is null ? null : new Words(tip));
         // Installed, a kind whose key the owner pastes signs in through a form: the key, confidential (masked, never shown back, emptied however the send ends), and the model it is
         // checked against. Its send is its one Sign in: the row's acts beside the form are drawn as buttons too, so they hold no second.
         var keyed = a.TakesKey && installed && !working;
-        List<Act> acts = working ? [Offer("cancel-install")] : !installed ? [Offer("install")]
-            : [.. keyed ? Array.Empty<Act>() : [Offer("sign-in")], .. a.OwnSignIn ? [Offer("use-machine", "host.tip.provider.use-machine")] : Array.Empty<Act>(), Offer("update")];
+        List<RowAction> acts = working ? [Offer("cancel-install")] : !installed ? [Offer("install")]
+            : [.. keyed ? Array.Empty<RowAction>() : [Offer("sign-in")], .. a.OwnSignIn ? [Offer("use-machine", "host.tip.provider.use-machine")] : Array.Empty<RowAction>(), Offer("update")];
         return new Row($"provider/{a.Id.Value}", "provider", 0, new Text(Providers.Name(a.Id), null), new Text(Providers.About(a.Id), null),
             working ? RowState.Working : job?.Failed is not null ? RowState.Failed : RowState.Idle, new Text(Providers.State(units.Jobs.VersionOf(a.Id), job), null), working ? job!.Began : null, null, acts, Seen("read"),
             keyed ? [.. a.Models.Select(m => $"provider/{a.Id.Value}/model/{m}")] : [],

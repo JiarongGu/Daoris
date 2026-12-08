@@ -41,7 +41,7 @@ public enum RowState { Idle, Working, Waiting, NeedsYou, Done, Failed, Off, Todo
 /// the agent, an account added from a composer names it and the account), which a press that carries none, the palette's, is refused. `Label` is the short word on the press and `Tip`, where there is one, the sentence that says what it does.
 /// `Menu` draws the act as an item of one menu button so labelled, which every act of the row with that menu shares;
 /// choosing it from the opened menu is its press. `Opens`, where the act is a link, is the place it shows instead of a press.</summary>
-public sealed record Act(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, string? Opens = null);
+public sealed record RowAction(string Verb, Words Label, bool Confirm, bool Needs = false, Words? Tip = null, Words? Menu = null, string? Opens = null);
 
 /// <summary>How is one of read, said, measured, guessed. Tier is the model tier that ran, where a model ran.</summary>
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
@@ -51,7 +51,7 @@ public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 /// the others where it likes), `Field` the payload key the words fill with its label and the lines the box grows to, `Pick` the payload key naming one of the row's
 /// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills. `Urgent` is a second send with a verb of its own (one that acts at once), and `Initial` what the
 /// form holds now, which the field starts from (a queued word being edited, a setting's words) or, for a form of no lines (`Lines` 0, no field: its pick alone), the id of its picked child. `Confidential` marks its field as one whose words are shown back to nobody: drawn masked (one line, never echoed), emptied however the send ends, and never its `Initial`. `Titled` draws the row's title over the field, where the title is the one name of what the field is for. `Required` marks the field as one the send cannot do without.</summary>
-public sealed record FormSpec(Act Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, Act? Urgent = null, string? Initial = null, bool Confidential = false, bool Titled = false, bool Required = false, IReadOnlyList<FormField>? Fields = null);
+public sealed record FormSpec(RowAction Send, string Field, Words FieldLabel, int Lines = 1, string? Pick = null, Words? PickLabel = null, string? Folder = null, RowAction? Urgent = null, string? Initial = null, bool Confidential = false, bool Titled = false, bool Required = false, IReadOnlyList<FormField>? Fields = null);
 
 /// <summary>An additional input in a composer's form, before its main field. Choices, when present, name child rows by id and give the value the field sends.</summary>
 public sealed record FormField(string Field, Words Label, bool Required = false, IReadOnlyList<string>? Choices = null);
@@ -62,7 +62,7 @@ public sealed record Row(
     string Id, string Kind, long Version,
     Text Title, Text? Detail,
     RowState State, Text? WaitsOn, DateTimeOffset? Since, DateTimeOffset? Deadline,
-    IReadOnlyList<Act> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null, string? Class = null, IReadOnlyDictionary<string, long>? Figures = null)
+    IReadOnlyList<RowAction> Acts, Evidence Evidence, IReadOnlyList<string> Children, Shape Shape = Shape.Line, string? Subject = null, string? Opens = null, FormSpec? Form = null, string? Class = null, IReadOnlyDictionary<string, long>? Figures = null)
 {
     /// <summary>Whether a press of this verb is one the row offers: one of its acts, or a send of its form.</summary>
     public bool Offers(string verb) => Acts.Any(a => a.Verb == verb) || Form?.Send.Verb == verb || Form?.Urgent?.Verb == verb;

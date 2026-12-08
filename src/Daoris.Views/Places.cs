@@ -7,7 +7,7 @@ namespace Daoris.Views;
 /// `Lead` is the rows that stand first in the section and are none of its members (the composer that adds one), so the count the section states is its members'.
 /// A section with an `Opens` is a link to that place: it states its count and draws no rows. A section with a `Class` of `fold` (closed) or `fold-open` (open) is drawn as a fold whose
 /// line shows its members' values; of `beside`, its lead stands beside its members where the pane has room (and after them where it has not); the section row carries it as its `Class`. `Args` are the arguments its title takes beside its count.</summary>
-public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<Act>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Class = null, IReadOnlyDictionary<string, string>? Args = null);
+public sealed record Section(string Id, string Title, IReadOnlyList<string> Members, Text? Detail = null, IReadOnlyList<RowAction>? Acts = null, RowState State = RowState.Idle, Shape? Draw = null, IReadOnlyList<string>? Lead = null, string? Opens = null, string? Class = null, IReadOnlyDictionary<string, string>? Args = null);
 
 /// <summary>A region of a place (`region/side`, `region/main`, `region/composer`): its sections, and rows that stand directly in it. The window's template maps a region to a slot.</summary>
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
@@ -79,7 +79,7 @@ public static class Places
         _ => "views.home.greeting.evening",
     };
 
-    static readonly IReadOnlyList<Act> CaughtUp = [new Act(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)];
+    static readonly IReadOnlyList<RowAction> CaughtUp = [new RowAction(HomePlace.CaughtUpVerb, new Words("views.act.caught-up"), false)];
 
     static Section Of(string id, string title, IReadOnlyList<Row> rows, bool waits = false) =>
         new(id, title, Ids(rows), State: waits && rows.Count > 0 ? RowState.NeedsYou : RowState.Idle);

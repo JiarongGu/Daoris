@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
-using Button = Daoris.Kernel.Rows.Act;
+using Button = Daoris.Kernel.Rows.RowAction;
 using RowEvidence = Daoris.Kernel.Rows.Evidence;
 
 namespace Daoris.Map;

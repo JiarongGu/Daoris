@@ -95,7 +95,7 @@ sealed class Preferences : IRowSource
     {
         foreach (var option in options)
             yield return new Row($"{id}/{option}", "choice", 0, title(option), null, RowState.Idle, null, null, null, [], read, [], Shape.Line, domain);
-        var form = new FormSpec(new Act("set", new Words("views.act.set"), false), "value", new Words($"views.setting.{name}"), 0, "value", new Words($"views.setting.{name}.pick"), Initial: $"{id}/{value}");
+        var form = new FormSpec(new RowAction("set", new Words("views.act.set"), false), "value", new Words($"views.setting.{name}"), 0, "value", new Words($"views.setting.{name}.pick"), Initial: $"{id}/{value}");
         yield return new Row(id, PreferenceKind, 0, Text.Of($"views.setting.{name}"), Text.Of($"views.setting.{name}.hint"), RowState.Idle, null, null, null, [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, domain, null, form, value);
     }
 }

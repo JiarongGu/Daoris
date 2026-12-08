@@ -45,6 +45,6 @@ public static class Messages
     /// <summary>What the page may send and what it may receive: the type generator's whole input, beside the kernel's rows.</summary>
     public static readonly IReadOnlyList<Type> ToHost = [typeof(OpenRequest), typeof(ShutRequest), typeof(PressRequest), typeof(FaultRequest)];
     public static readonly IReadOnlyList<Type> FromHost = [typeof(SnapshotMsg), typeof(ChangeMsg), typeof(PressReply), typeof(GotoMsg)];
-    public static readonly IReadOnlyList<Type> Parts = [typeof(Words), typeof(Text), typeof(Act), typeof(Evidence), typeof(FormSpec), typeof(FormField), typeof(PressNotice), typeof(Row), typeof(Gone)];
+    public static readonly IReadOnlyList<Type> Parts = [typeof(Words), typeof(Text), typeof(RowAction), typeof(Evidence), typeof(FormSpec), typeof(FormField), typeof(PressNotice), typeof(Row), typeof(Gone)];
     public static readonly IReadOnlyList<Type> Enums = [typeof(RowState), typeof(Shape)];
 }

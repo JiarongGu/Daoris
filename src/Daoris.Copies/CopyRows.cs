@@ -98,13 +98,13 @@ internal sealed class CopyRows : IRowSource
                 yield return new Row(id, RowKind, 0, title, Text.Of(CopyWords.SlotMaking), RowState.Working, null, s.Since, null, [], evidence, [], Subject: s.Branch);
             else if (s.Refused is not null)   // a removal that could not finish is offered again; a stranger is left as found
                 yield return new Row(id, RowKind, 0, title, new Text(s.Refused, null), RowState.NeedsYou, s.Refused.Key is CopyWords.Stranger or CopyWords.Unusable ? null : Text.Of(CopyWords.WaitsYou), s.Since, null,
-                    s.Refused.Key == CopyWords.Unusable ? [new Act("remove", CopyWords.Say(CopyWords.ActRemove), true)] : [], evidence, []);
+                    s.Refused.Key == CopyWords.Unusable ? [new RowAction("remove", CopyWords.Say(CopyWords.ActRemove), true)] : [], evidence, []);
             else if (s.Held)
             {
                 // A held copy is about its branch (the key a line is published under) and states where it is and what it holds against its base, for the session rail.
                 yield return new Row(id, RowKind, 0, title, Text.Written(s.Branch ?? ""), RowState.Working, null, s.Since, null, [], evidence, [], Subject: s.Branch);
                 yield return new Row($"{id}/folder", "fact", 0, Text.Of(CopyWords.FactFolder), Text.Of(CopyWords.FactFolderHeld), RowState.Idle, null, s.Since, null,   // the copy's id is no row's text
-                    open is null ? [] : [new Act(OpenFolder, CopyWords.Say(CopyWords.ActOpenFolder), false)], evidence, [], Shape.Fact, s.Branch, Class: "folder");
+                    open is null ? [] : [new RowAction(OpenFolder, CopyWords.Say(CopyWords.ActOpenFolder), false)], evidence, [], Shape.Fact, s.Branch, Class: "folder");
                 var seen = keeper.ChangesOf(s);
                 foreach (var (sha, message, at) in seen.Commits)
                     yield return new Row($"{id}/commit/{sha}", "change", 0, Text.Written(message), Text.Written(sha), RowState.Idle, null, at, null, [], new Evidence("read", at, null), [], Shape.Fact, s.Branch, Class: "commit");
@@ -115,7 +115,7 @@ internal sealed class CopyRows : IRowSource
             }
             else
                 yield return new Row(id, RowKind, 0, title, Text.Of(CopyWords.SlotIdle), RowState.Idle, null, s.Since, null,
-                    [new Act("remove", CopyWords.Say(CopyWords.ActRemove), true)], evidence, []);
+                    [new RowAction("remove", CopyWords.Say(CopyWords.ActRemove), true)], evidence, []);
         }
         foreach (var w in waits)
             yield return new Row($"{keeper.Name}/wait-{w.Id}", RowKind, 0, Text.Written($"{keeper.Name} {w.Branch}"),

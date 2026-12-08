@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
-import type { Act } from "../gen/contract.ts";
+import type { RowAction } from "../gen/contract.ts";
 import { composing } from "../core/keys.ts";
 import { afterSend, formPayload, pickedOf, startingWords } from "../core/forms.ts";
 import { addressOf } from "../core/router.ts";
@@ -38,7 +38,7 @@ export function Composer({ id, alone = false }: { id: string; alone?: boolean })
   const words = form.confidential ? values[form.field] ?? "" : startingWords(form, values[form.field]);
   const picked = pickedOf(form, row.children, values);   // until the owner picks another, the first door
   // The one press of every act of this form, the send and the others alike: a refusal is the one note. An act that takes the owner's words (the send, the urgent send, an account's second home) carries them and, accepted, clears them with the old refusal; any other act of the row (finish, stop) carries none and leaves them.
-  const submit = async (act: Act) => {
+  const submit = async (act: RowAction) => {
     const takes = act.needs || act === form.send || act === form.urgent;
     try {
       const reply = await press(row.id, act.verb, row.version, takes ? formPayload(form, row.children, words, values) : undefined);

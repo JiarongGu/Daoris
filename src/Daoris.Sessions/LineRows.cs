@@ -118,12 +118,12 @@ internal sealed class LineRows : IRowSource
             _ => (RowState.Waiting, Text.Of(LinesWords.WaitsWord), (DateTimeOffset?)null),   // its part between turns, or its first not yet open
         };
         // Stopping the line is held to confirm; finishing it (Daoris tells the builder to wrap up at the turn's end, waking a parked one) and stopping its turn (while one runs) are presses of their own.
-        Act[] goOn = limit?.Ready is { } ready ? [LinesWords.Do("go-on", LinesWords.ActGoOn, false, false, ("account", ready))] : [];
+        RowAction[] goOn = limit?.Ready is { } ready ? [LinesWords.Do("go-on", LinesWords.ActGoOn, false, false, ("account", ready))] : [];
         var standing = state.Started.Standing;   // it has no landing to finish and no session to stop: only its turn stops
-        Act[] finish = state.Finishing || standing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
-        Act[] end = standing ? [] : [LinesWords.Do("stop", LinesWords.ActStop, true)];
-        Act[] stopTurn = state.Running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
-        IReadOnlyList<Act> acts = state.Over ? [] : [.. (handTo ?? []).Select(agent => new Act(HandOver + agent, LinesWords.Say(LinesWords.ActHandTo, ("agent", agent)), false, false, LinesWords.Say(LinesWords.ActHandOverTip), LinesWords.Say(LinesWords.ActHandOver))), .. goOn, .. finish, .. stopTurn, .. end];
+        RowAction[] finish = state.Finishing || standing ? [] : [LinesWords.Do("finish", LinesWords.ActFinish, false)];
+        RowAction[] end = standing ? [] : [LinesWords.Do("stop", LinesWords.ActStop, true)];
+        RowAction[] stopTurn = state.Running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
+        IReadOnlyList<RowAction> acts = state.Over ? [] : [.. (handTo ?? []).Select(agent => new RowAction(HandOver + agent, LinesWords.Say(LinesWords.ActHandTo, ("agent", agent)), false, false, LinesWords.Say(LinesWords.ActHandOverTip), LinesWords.Say(LinesWords.ActHandOver))), .. goOn, .. finish, .. stopTurn, .. end];
         // What root says to a live line goes in a box of its own: saying is the form's send (at the end of the turn) or its urgent send (now), not one of the line's other acts.
         var form = state.Over ? null : new FormSpec(LinesWords.Do("say", LinesWords.ActSay, false), "words", LinesWords.Say(LinesWords.FormWords), 3,
             Urgent: LinesWords.Do("say-now", LinesWords.ActSayNow, false));
@@ -266,7 +266,7 @@ internal sealed class LineRows : IRowSource
             _ when atLimit => Text.Of(limit!.At is null ? LinesWords.PartLimitedUnknown : LinesWords.PartLimited),
             _ => null,
         };
-        Act[] stop = running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
+        RowAction[] stop = running ? [LinesWords.Do("stop-turn", LinesWords.ActStopTurn, false)] : [];
         var number = part.Id.ToString(CultureInfo.InvariantCulture);
         return new Row($"{PartKind}/{line}/{number}", PartKind, 0, Text.Of(LinesWords.PartName, Args(("agent", part.Agent), ("part", number))), detail, rowState, now, part.At, atLimit ? limit!.At : null, stop,
             new Evidence("read", part.At, part.Tier), [$"{OutputKind}/{line}/{number}", $"context/{line}/{number}", $"mcp/{line}/{number}", $"usage/{line}/{number}"], Shape.Agent, line);

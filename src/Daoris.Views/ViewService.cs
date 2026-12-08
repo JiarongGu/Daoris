@@ -181,7 +181,7 @@ public sealed class ViewService : IDisposable
                 rows[id] = layout.Opens.TryGetValue(id, out var opens) ? row with { Opens = opens } : row;   // what the place says a row opens (a session's line in a thread) holds where it is drawn
                 foreach (var child in row.Children) Take(child);
             }
-            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<Act>? acts = null, string? opens = null, string? subject = null, string? @class = null, DateTimeOffset? deadline = null, IReadOnlyDictionary<string, long>? figures = null)
+            Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<RowAction>? acts = null, string? opens = null, string? subject = null, string? @class = null, DateTimeOffset? deadline = null, IReadOnlyDictionary<string, long>? figures = null)
             {
                 var signature = System.Text.Json.JsonSerializer.Serialize(new object?[] { children, title, detail, state, acts, opens, subject, @class, deadline, figures });   // everything the row holds: a changed count raises its version
                 var version = made.TryGetValue(id, out var last) ? last.Signature == signature ? last.Version : last.Version + 1 : 1;
@@ -263,7 +263,7 @@ public sealed class ViewService : IDisposable
                 Put(Strip(around));
                 // The soonest wait not yet shown is the one row the page draws a toast for, saying where it opens and how many more wait; it goes when every wait is shown, over or dismissed.
                 if (unshown.Count > 0)
-                    Put(Make("shell/announce", unshown[0].Text, [], "announce", Shape.Card, state: RowState.NeedsYou, acts: [new Act("dismiss", new Words("views.act.dismiss"), false)], opens: unshown[0].Opens, deadline: unshown[0].Deadline, figures: new Dictionary<string, long> { ["more"] = unshown.Count - 1 }));
+                    Put(Make("shell/announce", unshown[0].Text, [], "announce", Shape.Card, state: RowState.NeedsYou, acts: [new RowAction("dismiss", new Words("views.act.dismiss"), false)], opens: unshown[0].Opens, deadline: unshown[0].Deadline, figures: new Dictionary<string, long> { ["more"] = unshown.Count - 1 }));
                 // A source that failed to build its rows is retried, and says so here until it is up: a place that shows nothing is never left without a word.
                 var failed = failing.Order().Select(kind => Make($"failed/{kind}", Text.Of("views.failed"), [], "failed", Shape.Item, state: RowState.Waiting)).ToList();
                 foreach (var row in failed) rows[row.Id] = row;

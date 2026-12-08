@@ -257,7 +257,7 @@ public class ViewServiceTests
         Assert.Equal("views.refused.row", (await service.PressAsync(helper, press, CancellationToken.None)).Refusal?.Key);
     }
 
-    static readonly Row Main = Line("line/m", RowState.Idle, 0) with { Class = "main", Subject = "m", Form = new FormSpec(new Act("say", new Words("x"), false), "words", new Words("x")) };
+    static readonly Row Main = Line("line/m", RowState.Idle, 0) with { Class = "main", Subject = "m", Form = new FormSpec(new RowAction("say", new Words("x"), false), "words", new Words("x")) };
 
     static async Task WaitForAsync(ViewService service, params string[] ids)
     {

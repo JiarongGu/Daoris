@@ -57,7 +57,7 @@ public class NeedsTests
     [Fact]
     public void A_session_at_work_beside_a_waiting_one_of_its_thread_stays_reachable_and_a_wait_keeps_the_acts_of_its_row_and_Caught_up_stands_in_the_finished_band()
     {
-        var stop = new Act("stop", new Words("x"), true);
+        var stop = new RowAction("stop", new Words("x"), true);
         IReadOnlyList<Row> rows = [R("ask/1", "ask", RowState.Working, 0) with { Children = ["line/a", "line/w"] }, R("line/a", "line", RowState.NeedsYou, 1, subject: "a") with { Acts = [stop] }, R("line/w", "line", RowState.Working, 2, subject: "w"), R("line/d", "line", RowState.Done, -10, subject: "d")];
 
         var home = Places.Of("home", rows, Noon.AddMinutes(-20), Places.Tail);

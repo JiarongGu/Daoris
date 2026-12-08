@@ -12,10 +12,10 @@ public class PaletteTests
     static Row Line(string key, string title, RowState state, int minutes) =>
         new($"line/{key}", "line", 1, Text.Written(title), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Line, key);
 
-    static Row Question(string id, string subject, params Act[] acts) =>
+    static Row Question(string id, string subject, params RowAction[] acts) =>
         new(id, "question", 1, Text.Written("Merge the orchard change?"), null, RowState.NeedsYou, null, Noon, null, acts, new Evidence("read", Noon, null), [], Shape.Card, subject);
 
-    static readonly Act Yes = new("yes", new Words("work.act.yes"), false), No = new("no", new Words("work.act.no"), false), Erase = new("erase", new Words("work.act.erase"), true), Name = new("name", new Words("work.act.name"), false, true);
+    static readonly RowAction Yes = new("yes", new Words("work.act.yes"), false), No = new("no", new Words("work.act.no"), false), Erase = new("erase", new Words("work.act.erase"), true), Name = new("name", new Words("work.act.name"), false, true);
 
     static readonly Lexicon Words = Lexicon.Of([typeof(ViewService).Assembly]);
 
@@ -25,7 +25,7 @@ public class PaletteTests
     [Fact]
     public void The_same_act_on_two_rows_is_listed_with_the_row_each_belongs_to_so_two_lines_are_never_alike()
     {
-        Row Fact(string id) => new(id + "/folder", "fact", 0, Text.Of("copies.fact.folder"), null, RowState.Idle, null, null, null, [new Act("open-folder", new Words("copies.act.open-folder"), false)], new Evidence("read", Noon, null), [], Shape.Line, id);
+        Row Fact(string id) => new(id + "/folder", "fact", 0, Text.Of("copies.fact.folder"), null, RowState.Idle, null, null, null, [new RowAction("open-folder", new Words("copies.act.open-folder"), false)], new Evidence("read", Noon, null), [], Shape.Line, id);
         Row Copy(string id, string repo) => new(id, "copy", 0, Text.Written(repo), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), [id + "/folder"], Shape.Line, id);
         var found = Palette.Find([Copy("copy/1", "atlas"), Fact("copy/1"), Copy("copy/2", "lantern"), Fact("copy/2")], Noon, "", "en-US", false, Noon, Words);
         var opens = found.Rows.Where(r => r.Id.StartsWith("command/act/", StringComparison.Ordinal)).ToList();
@@ -36,8 +36,8 @@ public class PaletteTests
     [Fact]
     public void A_session_that_waits_lists_its_one_press_acts_once_on_its_line_and_an_act_that_is_a_link_is_never_one()
     {
-        var finish = new Act("finish", new Words("work.act.finish"), false);
-        var role = new Act("to-role", new Words("work.act.to-role"), false, Opens: "settings/risk");
+        var finish = new RowAction("finish", new Words("work.act.finish"), false);
+        var role = new RowAction("to-role", new Words("work.act.to-role"), false, Opens: "settings/risk");
         var rows = new[] { Line("a", "Orchard build", RowState.Working, 1), Line("c", "Quiet wait", RowState.NeedsYou, 2) with { Acts = [finish] }, Question("question/1", "a", Yes, role) };
 
         var ids = Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words)).ToList();
@@ -125,7 +125,7 @@ public class PaletteTests
         Row Part(string id, string kind, Text title, Text? detail) => Line("x", "", RowState.Idle, 0) with { Id = id, Kind = kind, Title = title, Detail = detail, Shape = Shape.Fact, Subject = null };
         var name = Part("claude-code-1/name", "name", Text.Written("Name"), Text.Written("Work max"));
         var account = Line("x", "claude-code account", RowState.Idle, 0) with { Id = "claude-code-1", Kind = "account", Shape = Shape.Account, Subject = null, Children = [name.Id] };
-        var adapter = Line("x", "Codex account", RowState.Idle, 0) with { Id = "host/codex", Kind = "adapter", Subject = null, Acts = [new Act("install", new Words("host.act.install"), false), new Act("remove", new Words("host.act.remove"), false), new Act("stop", new Words("host.act.stop"), false)] };
+        var adapter = Line("x", "Codex account", RowState.Idle, 0) with { Id = "host/codex", Kind = "adapter", Subject = null, Acts = [new RowAction("install", new Words("host.act.install"), false), new RowAction("remove", new Words("host.act.remove"), false), new RowAction("stop", new Words("host.act.stop"), false)] };
 
         var ids = Ids(Palette.Find([adapter, account, name], DateTimeOffset.MinValue, "account", "en", false, Noon, Words)).ToList();
 

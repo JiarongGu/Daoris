@@ -73,29 +73,29 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 new Evidence("read", mine.Select(q => q.Since).Append(a.Since).Max(), null), [.. mine.Select(q => $"line/{q.Id}")]) with { Since = a.Since, Figures = figures };
         }).ToList();
 
-    static readonly IReadOnlyList<Kernel.Rows.Act> YesNo = [new Kernel.Rows.Act("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.Act("no", WorkWords.Say(WorkWords.ActNo), true)];
+    static readonly IReadOnlyList<Kernel.Rows.RowAction> YesNo = [new Kernel.Rows.RowAction("yes", WorkWords.Say(WorkWords.ActYes), true), new Kernel.Rows.RowAction("no", WorkWords.Say(WorkWords.ActNo), true)];
 
     /// <summary>The payload key of the pattern a root's "always" keeps, and of a rule's edit in Settings.</summary>
     internal const string PatternField = "pattern";
 
     /// <summary>Root's answers: yes and no, worded Yes and No where the card is a judgement; to a permission ask Once, *From now on* (the <paramref name="granted"/> allows and the link to the rules in Settings), No, then *Never* (its denies), in that order. A card that changes
     /// the rules or the roles (`grant`, `configure`) or has none left to offer is Once and No alone: a standing power is given in Settings.</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Answers(Question a, IReadOnlyList<Kernel.Rows.Act> granted) => a.ActKind is Acts.Configure or Acts.Grant ? [new("yes", WorkWords.Say(WorkWords.ActOnce), true), YesNo[1]]
+    static IReadOnlyList<Kernel.Rows.RowAction> Answers(Question a, IReadOnlyList<Kernel.Rows.RowAction> granted) => a.ActKind is Acts.Configure or Acts.Grant ? [new("yes", WorkWords.Say(WorkWords.ActOnce), true), YesNo[1]]
         : a.ActKind != Call.Run && a.Suggestion is null ? YesNo
         : [new("yes", WorkWords.Say(WorkWords.ActOnce), true, Tip: WorkWords.Say(WorkWords.OnceTip)), .. granted.Where(g => !g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal)), YesNo[1] with { Tip = WorkWords.Say(WorkWords.NoTip) }, .. granted.Where(g => g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal))];
 
     /// <summary>The answers that write a rule, each a rule for the asking role: <see cref="Policy.Offers"/>, in its order (for the asking session only where the ledger holds it open: <paramref name="session"/>; then the items of one menu, *Always…*), only the verbs
     /// <paramref name="effective"/> says take effect (none given: every one).</summary>
-    static IReadOnlyList<Kernel.Rows.Act> Grants(Question a, bool session, IReadOnlySet<string>? effective)
+    static IReadOnlyList<Kernel.Rows.RowAction> Grants(Question a, bool session, IReadOnlySet<string>? effective)
     {
         if (a.Suggestion is not { } s) return [];
         var from = WorkWords.Say(WorkWords.Always);
-        List<Kernel.Rows.Act> items = [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, default).Where(o => effective?.Contains(o.Verb) != false).Select(o =>
+        List<Kernel.Rows.RowAction> items = [.. Policy.Offers(a.Place, s.Role, s.Act, session ? "" : null, s.Patterns, default).Where(o => effective?.Contains(o.Verb) != false).Select(o =>
         {
             var tip = RuleWords(o.Effect == Effect.Deny ? Policy.Deny : Policy.Allow, o.Effect == Effect.Deny ? Policy.AnyRole : s.Role, o.Place, o.Scope);
             if (o.Effect == Effect.Deny)   // *Never*: one item of its menu a scope, refusing every role
-                return new Kernel.Rows.Act(o.Verb, ScopeWords(WorkWords.NeverIn, o.Place, o.Scope), true, Tip: tip, Menu: WorkWords.Say(WorkWords.Never));
-            return new Kernel.Rows.Act(o.Verb, o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal) ? ScopeWords(WorkWords.AlwaysAt, o.Place, o.Scope)
+                return new Kernel.Rows.RowAction(o.Verb, ScopeWords(WorkWords.NeverIn, o.Place, o.Scope), true, Tip: tip, Menu: WorkWords.Say(WorkWords.Never));
+            return new Kernel.Rows.RowAction(o.Verb, o.Verb.StartsWith(Policy.Always, StringComparison.Ordinal) ? ScopeWords(WorkWords.AlwaysAt, o.Place, o.Scope)
                 : WorkWords.Say(o.Verb == Policy.Session ? WorkWords.ActSession : WorkWords.ActFor + o.Verb[Policy.For.Length..]), true, Tip: tip, Menu: from);   // one list, no headings
         })];
         var last = items.FindLastIndex(x => x.Menu == from);
@@ -126,7 +126,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
         ? new(WorkWords.RuleReview, null, Said(("reviewer", Wording.Role(answer[Policy.Reviewed.Length..])))) : new(WorkWords.RuleAnswer + answer);
 
     /// <summary>The field rules' patterns are typed in, a line each: the words that say what a pattern may hold.</summary>
-    internal static FormSpec PatternForm(Kernel.Rows.Act send, IReadOnlyList<string> patterns, bool card = false) => new(send, PatternField,
+    internal static FormSpec PatternForm(Kernel.Rows.RowAction send, IReadOnlyList<string> patterns, bool card = false) => new(send, PatternField,
         card ? WorkWords.Say(WorkWords.Matches) : new Words(WorkWords.RulePattern, new Dictionary<string, string> { ["repo"] = "{repo}/**" }), patterns.Count, Initial: string.Join('\n', patterns));
 
     /// <summary>One wait is one row: the holder's (Waiting), a vacant one's (NeedsYou, its deadline the vacancy's end, no act), root's or the final exit's (NeedsYou, with yes and no), then Done or

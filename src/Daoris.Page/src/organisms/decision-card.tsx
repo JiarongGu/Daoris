@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import type { Act, PressReply, Row } from "../gen/contract.ts";
+import type { RowAction, PressReply, Row } from "../gen/contract.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { toast } from "../core/toasts.ts";
 import { useRow, type Press } from "../core/views.tsx";
@@ -33,9 +33,9 @@ export function DecisionCard({ row, press }: { row: Row; press: Press }) {
   const form = row.form;
   const title = show(row.title);
   const payload = form ? () => ({ [form.field]: typed ?? form.initial ?? "" }) : undefined;
-  const done = (_: PressReply, act: Act) => { const said = say(act.label); setAnswered(said); here.current?.focus(); toast("ok", ui("decision.sent", { act: said })); };
+  const done = (_: PressReply, act: RowAction) => { const said = say(act.label); setAnswered(said); here.current?.focus(); toast("ok", ui("decision.sent", { act: said })); };
   const sending = useRef(false);   // one answer per card: a key or a click while one is on its way is not sent
-  const answer = async (act: Act | undefined) => {
+  const answer = async (act: RowAction | undefined) => {
     if (!act || sending.current) return;
     sending.current = true;
     const reply = await sendAct(row, press, act.verb, payload?.(), refusal[1]);

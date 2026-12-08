@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import type { Act, Row } from "../gen/contract.ts";
+import type { RowAction, Row } from "../gen/contract.ts";
 import { AccountFilter, accountKept, isNext } from "../core/accounts.ts";
 import { say, show, ui } from "../core/translate.ts";
 import { useKind, useRow, type Press } from "../core/views.tsx";
@@ -36,7 +36,7 @@ function useName(row: Row): { name: string; label: string } {
 }
 
 /// A rename: the new name in a box, saved with the account's own *rename* press; empty goes back to who it is signed in as.
-function Rename({ row, act, press, name, done }: { row: Row; act: Act; press: Press; name: string; done: () => void }) {
+function Rename({ row, act, press, name, done }: { row: Row; act: RowAction; press: Press; name: string; done: () => void }) {
   const [label, setLabel] = useState(name);
   const [refusal, setRefusal] = useState("");
   const save = async (value: string) => { if (await sendAct(row, press, act.verb, { label: value }, setRefusal)) done(); };
@@ -54,7 +54,7 @@ function Rename({ row, act, press, name, done }: { row: Row; act: Act; press: Pr
 }
 
 /// An act the unit marks as one to confirm and words (the *remove* act): its sentence says what is deleted, and only the act's own button, pressed again, does it.
-function Confirm({ row, act, press, done, tell }: { row: Row; act: Act; press: Press; done: () => void; tell: (words: string) => void }) {
+function Confirm({ row, act, press, done, tell }: { row: Row; act: RowAction; press: Press; done: () => void; tell: (words: string) => void }) {
   return (
     <Box className="account-confirm" role="alert">
       <Note tone="fail">{say(act.tip!)}</Note>
@@ -72,9 +72,9 @@ function Confirm({ row, act, press, done, tell }: { row: Row; act: Act; press: P
 /// drawn as a fault. Drawn again in place as its steps change.
 export function AccountCard({ row, press }: { row: Row; press: Press }) {
   const { name, label } = useName(row);
-  const [renaming, setRenaming] = useState<Act | null>(null);   // the act that takes the owner's words (the unit's rename), drawn as a box here
+  const [renaming, setRenaming] = useState<RowAction | null>(null);   // the act that takes the owner's words (the unit's rename), drawn as a box here
   const [said, tell] = useState("");
-  const [asking, setAsking] = useState<Act | null>(null);   // the act to confirm (the unit's remove), whose sentence stands under the acts until it is pressed again
+  const [asking, setAsking] = useState<RowAction | null>(null);   // the act to confirm (the unit's remove), whose sentence stands under the acts until it is pressed again
   const query = useContext(AccountFilter);
   const plan = useKind(row.children, "plan");
   if (!accountKept({ name, provider: show(row.title), plan: plan ? show(plan.title) : "" }, query)) return null;

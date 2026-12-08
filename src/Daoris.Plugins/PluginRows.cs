@@ -51,7 +51,7 @@ sealed class PluginRows(Plugins plugins, TimeProvider clock) : IRowSource
                 var since = p.On ? plugins.RunningSince(p.Id) : null;
                 var (state, act) = !p.On ? (RowState.Off, "on") : since is not null ? (RowState.Working, "off") : (RowState.Idle, "off");
                 return new Row("plugin/" + p.Id, Kind, 0, Text.Written(p.Id), Detail(p), state, null, since, null,
-                    [new Act(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
+                    [new RowAction(act, new Words("plugins.act." + act), act == "off")], new Evidence("read", read, null), [], Subject: p.Id);
             })], row => RowFeed.Content(row with { Evidence = row.Evidence with { AsOf = default } }) + granted[row.Id]);
         }
     }
@@ -121,7 +121,7 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, TimeProv
     {
         if (given.Count > MostRows) return $"it gave {given.Count} rows, more than {MostRows}";
         var whose = new Text(new Words("plugins.row.whose", null, new Dictionary<string, Words> { ["plugin"] = describe(by.Id) }), null);
-        var taken = new List<(string Own, Text Title, RowState State, Shape Shape, IReadOnlyList<Act> Acts, FormSpec? Form)>();
+        var taken = new List<(string Own, Text Title, RowState State, Shape Shape, IReadOnlyList<RowAction> Acts, FormSpec? Form)>();
         static Words Said(string words) => new("plugins.row.act", new Dictionary<string, string> { ["label"] = words });
         foreach (var node in given)
         {
@@ -133,10 +133,10 @@ sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, TimeProv
             var state = JsonLinesPeer.Text(o["state"]) is { } named ? Enum.TryParse<RowState>(named, out var st) && Set.Contains(st) ? st : (RowState?)null : RowState.Idle;
             if (shape is null || state is null) return $"row {own} names a shape or a state a plugin may not set";
             var acts = (o["acts"] as JsonArray ?? []).OfType<JsonObject>().Select(a => (Verb: JsonLinesPeer.Text(a["verb"]), Label: JsonLinesPeer.Text(a["label"]))).Where(a => a.Verb is not null && a.Label is not null)
-                .Select(a => new Act(a.Verb!, Said(a.Label!), false)).ToList();
+                .Select(a => new RowAction(a.Verb!, Said(a.Label!), false)).ToList();
             if (acts.Count > MostActs) return $"row {own} offers {acts.Count} acts, more than {MostActs}";
             var form = o["form"] is JsonObject f ? JsonLinesPeer.Text(f["verb"]) is { } verb && JsonLinesPeer.Text(f["label"]) is { } label && JsonLinesPeer.Text(f["field"]) is { Length: > 0 } field && JsonLinesPeer.Text(f["prompt"]) is { } prompt
-                ? new FormSpec(new Act(verb, Said(label), false), field, Said(prompt), Confidential: f["confidential"]?.GetValueKind() == JsonValueKind.True, Titled: true) : null : null;
+                ? new FormSpec(new RowAction(verb, Said(label), false), field, Said(prompt), Confidential: f["confidential"]?.GetValueKind() == JsonValueKind.True, Titled: true) : null : null;
             if (o["form"] is not null && form is null) return $"row {own} has a form without its verb, label, field and prompt";
             if (o["form"]?["confidential"]?.GetValueKind() is { } marked && marked is not (JsonValueKind.True or JsonValueKind.False)) return $"row {own} has a form whose confidential is not true or false";
             taken.Add((own, Text.Written(title), state.Value, form is null ? shape.Value : Shape.Form, acts, form));

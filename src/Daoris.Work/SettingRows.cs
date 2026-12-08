@@ -3,7 +3,7 @@ using Daoris.Access;
 using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
-using RowAct = Daoris.Kernel.Rows.Act;
+using RowAct = Daoris.Kernel.Rows.RowAction;
 
 namespace Daoris.Work;
 

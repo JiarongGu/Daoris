@@ -45,7 +45,7 @@ internal static class LinesWords
     public static Words Ended(string how) => new("lines.end." + how.ToLowerInvariant());
 
     /// <summary>An act: the short word on its press under `key`, and the sentence that says what it does under `key.tip`, which the window shows as its tip.</summary>
-    public static Act Do(string verb, string key, bool confirm, bool needs = false, params (string Name, string Value)[] args) => new(verb, Say(key, args), confirm, needs, Say(key + ".tip", args));
+    public static RowAction Do(string verb, string key, bool confirm, bool needs = false, params (string Name, string Value)[] args) => new(verb, Say(key, args), confirm, needs, Say(key + ".tip", args));
 
     public static Words Say(string key, params (string Name, string Value)[] args) =>
         new(key, args.Length == 0 ? null : args.ToDictionary(a => a.Name, a => a.Value));
