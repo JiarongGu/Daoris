@@ -10,7 +10,7 @@ public class SessionAdmissionTests
 {
     static Seating Seat(string session = "s1", string role = "builder") => new(session, "repo", role, TimeSpan.FromMinutes(30));
 
-    static Ask Held() => new(Ask.Session, "held", "held", TimeSpan.FromMinutes(15)) { Repo = "repo" };   // a session held: what a session is judged against
+    static AdmissionRequest Held() => new(AdmissionRequest.Session, "held", "held", TimeSpan.FromMinutes(15)) { Repo = "repo" };   // a session held: what a session is judged against
 
     /// <summary>A start admitted first: its ticket granted, then the start given the place.</summary>
     static async Task<(Run Run, FactReader Facts)> Admitted(Harness h, StartRequest request, Seating seat)
@@ -60,13 +60,13 @@ public class SessionAdmissionTests
         await h.SignedIn(TestAgents.Stub, "a");
         var (first, _) = await Admitted(h, h.Request("hi"), Seat("s1"));   // nothing held: admitted whatever the reading
         var second = h.Fleet.Admit(h.Request("hi"), Seat("s2"))!;
-        Assert.Null(second.Place);   // a session is held: the next waits on the reading
-        Assert.Equal(MachineWords.WaitsMemory, h.Scheduler.Wait(Ask.Session, "s2")!.Value.Why.Key);
+        Assert.Null(second.Lease);   // a session is held: the next waits on the reading
+        Assert.Equal(MachineWords.WaitsMemory, h.Scheduler.Wait(AdmissionRequest.Session, "s2")!.Value.Why.Key);
         await first.CancelAsync();
         await using var given = await second.GrantedAsync(new CancellationTokenSource(Harness.Guard).Token);
 
         Assert.Throws<ArgumentException>(() => h.Fleet.Admit(h.Request("hi", model: "no-such-model"), Seat("s3")));
-        Assert.Null(h.Scheduler.Wait(Ask.Session, "s3"));
+        Assert.Null(h.Scheduler.Wait(AdmissionRequest.Session, "s3"));
     }
 
     [Fact]
@@ -91,6 +91,6 @@ public class SessionAdmissionTests
         var refused = await Inquiries.AskAsync(h.Fleet, new Inquiry(TestAgents.Stub, null, h.Dir.Path, "stub:say ok", TimeSpan.FromMinutes(10), For: Seat("r1", "reader")), CancellationToken.None)
             .WaitAsync(Harness.Guard);
         Assert.Equal(Outcome.Refused, refused.Outcome);   // the vacancy or root is asked without delay
-        Assert.Null(h.Scheduler.Wait(Ask.Session, "r1"));
+        Assert.Null(h.Scheduler.Wait(AdmissionRequest.Session, "r1"));
     }
 }

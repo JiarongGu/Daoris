@@ -17,9 +17,9 @@ public class MachineRowsTests
         var bound = Noon.AddMinutes(20);
         var items = new[]
         {
-            new Listed(Ask.Session, "s1", "Add dark mode", "atlas", Noon.AddMinutes(-5), false, null, null),
-            new Listed(Ask.Check, "s1", "unit", "atlas", Noon.AddMinutes(-2), false, null, null),
-            new Listed(Ask.Session, "s2", "Bump the parser", "inkwell", Noon.AddMinutes(-1), true, why, bound),
+            new Listed(AdmissionRequest.Session, "s1", "Add dark mode", "atlas", Noon.AddMinutes(-5), false, null, null),
+            new Listed(AdmissionRequest.Check, "s1", "unit", "atlas", Noon.AddMinutes(-2), false, null, null),
+            new Listed(AdmissionRequest.Session, "s2", "Bump the parser", "inkwell", Noon.AddMinutes(-1), true, why, bound),
         };
 
         var rows = MachineRows.Describe(items, new Reading(11 * GB, 5, 16, Noon), Noon).ToDictionary(r => r.Id);

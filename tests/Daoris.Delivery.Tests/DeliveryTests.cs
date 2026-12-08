@@ -76,7 +76,7 @@ public class DeliveryTests
         await rig.Delivery.LandAsync(two.Run, Rig.Id, two.Commit, Bound);
         var before = rig.Repo.Git("rev-parse", "main").Trim();
 
-        var other = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);   // the line is being landed on
+        var other = await rig.Scheduler.TakeAsync(AdmissionRequest.Key("land.r.main", "someone else"), Bound);   // the line is being landed on
         var looking = rig.Delivery.LookAsync(Bound);
         await rig.UntilQueued("land.r.main", 3);
         var waiting = (await rig.Rows(2)).Select(r => (r.State, r.WaitsOn!.Words!.Key, r.WaitsOn.Words.Args!["place"])).Order().ToList();

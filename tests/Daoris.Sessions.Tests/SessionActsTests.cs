@@ -41,7 +41,7 @@ public class SessionActsTests
         await world.Waiting(line);
 
         await world.Lines.StopAsync(line, "stopped by root", world.Actors.Root, Bound);
-        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.AdmissionRequest.Session, line.Value));
         await busy.DisposeAsync();
         await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);   // declined by the stop, not given up by a start
         Assert.Empty(world.Facts(line).OfType<PartOpened>());
@@ -57,7 +57,7 @@ public class SessionActsTests
 
         var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Acts.Any(a => a.Verb == "finish"));
         Assert.Null((await world.Lines.Rows.PressAsync(new Press(row.Id, "finish", null, row.Version, world.Actors.Root), Bound)).Refusal);
-        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.AdmissionRequest.Session, line.Value));
         await busy.DisposeAsync();
         await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
         Assert.Empty(world.Facts(line).OfType<PartOpened>());
@@ -136,8 +136,8 @@ public class SessionActsTests
         world.Accounts.Record(world.B!, new Daoris.Drivers.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));   // b at its limit too: the line waits for the reset
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Waiting && r.WaitsOn?.Words?.Key != MachineWords.WaitsMemory);
         await busy.DisposeAsync();
-        Assert.NotNull(world.Scheduler.Queue(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, "next", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }).Place);   // nothing of sessions held: admitted on the short reading
-        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
+        Assert.NotNull(world.Scheduler.Queue(new Daoris.Kernel.AdmissionRequest(Daoris.Kernel.AdmissionRequest.Session, "next", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }).Lease);   // nothing of sessions held: admitted on the short reading
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.AdmissionRequest.Session, line.Value));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class SessionActsTests
         world.Accounts.Record(world.B!, new Daoris.Drivers.Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
         await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Waiting && r.WaitsOn?.Words?.Key != MachineWords.WaitsMemory);
         await busy.DisposeAsync();
-        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.Ask.Session, line.Value));
+        Assert.Null(world.Scheduler.Wait(Daoris.Kernel.AdmissionRequest.Session, line.Value));
     }
 
     [Fact]

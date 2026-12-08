@@ -48,7 +48,7 @@ public sealed partial class Delivery
         var asked = landing.Candidate!.Commit;
         if (landing.Block is null && options.Scheduler.Of(kind).Count > 0) Block(id, new Blocked(Step.Land, "land", "", []));   // when the wait begins
         // The scheduler tells the rows once the landing is in the queue; a landing back after a restart asks with the time its wait began, so it keeps its place.
-        await using var lease = await options.Scheduler.TakeAsync(Ask.Key(kind, id) with { Since = landing.Block?.On == "land" ? landing.BlockedAt : null }, ct);
+        await using var lease = await options.Scheduler.TakeAsync(AdmissionRequest.Key(kind, id) with { Since = landing.Block?.On == "land" ? landing.BlockedAt : null }, ct);
 
         // What a restart, a stop or a new submit did while this look waited: only the candidate that was judged ready goes on.
         landing = Fold(id);
@@ -203,12 +203,12 @@ public sealed partial class Delivery
         {
             if (landing.Kept.TryGetValue(MergedCheck + check.Name, out var kept) && kept.Key == merged.Tree) continue;
             var span = TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes);
-            var path = await copy.PathAsync(merged.Commit, ct);   // the copy first: waiting for one holds no place of the machine
-            await using var place = await PlaceAsync(check, id, repo, ct);
-            span = place.Stretch(span);
+            var path = await copy.PathAsync(merged.Commit, ct);   // the copy first: waiting for one holds no lease of the machine
+            await using var lease = await LeaseAsync(check, id, repo, ct);
+            span = lease.Stretch(span);
             if (OpenCheck(id, MergedCheck + check.Name, "check:" + check.Name, merged.Tree, span, asked.Commit) is not { } request) return new Merged(null);
             Result result;
-            try { result = await RunCheckAsync(id, check, path, merged.Tree, span * options.Minute.TotalMinutes, ct, place); }
+            try { result = await RunCheckAsync(id, check, path, merged.Tree, span * options.Minute.TotalMinutes, ct, lease); }
             catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
             lock (sync)   // the check and its end are one step: a stop or a submit cannot come between them
             {

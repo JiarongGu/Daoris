@@ -19,10 +19,10 @@ public sealed class FactLog<T>                          // one append-only JSON-
 public sealed class Scheduler                          // the machine's one in-memory queue (`30-scheduler.md`): what may run now
 {
     public Scheduler(IMachine machine, TimeProvider clock, FileStore? costs = null);
-    public Task<Place> TakeAsync(Ask ask, CancellationToken ct);   // a check or a copy by the measure, or a key: one holder at a time, first asked first served
-    public IReadOnlyList<Standing> Of(string key);      // under a key: the holder and those waiting, each with since and place
+    public Task<AdmissionLease> TakeAsync(AdmissionRequest ask, CancellationToken ct);   // a check or a copy by the measure, or a key: one holder at a time, first asked first served
+    public IReadOnlyList<Standing> Of(string key);      // under a key: the holder and those waiting, each with since and position
 }
-public sealed class Place : IAsyncDisposable { }
+public sealed class AdmissionLease : IAsyncDisposable { }
 ```
 
 Nothing of the scheduler is stored but what each work cost; a host that ends takes its processes with it, and each owner asks again, passing the time it first asked so

@@ -217,10 +217,10 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
     bool opening;   // the look's route asked to open a part in this pass
 
     /// <summary>Whether the scheduler granted the ask: its change is a look then.</summary>
-    internal bool Granted => Volatile.Read(ref ticket)?.Place is not null;
+    internal bool Granted => Volatile.Read(ref ticket)?.Lease is not null;
 
     /// <summary>Why the line's next part waits for the machine and until when, read live from its ask; none without one.</summary>
-    internal (string Name, Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Options.Scheduler.Wait(Daoris.Kernel.Ask.Session, id);
+    internal (string Name, Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Options.Scheduler.Wait(Daoris.Kernel.AdmissionRequest.Session, id);
 
     /// <summary>The repository of a session the builder asked of another that has not answered yet, the line's wait while parked; none without one.</summary>
     internal string? AskedOf => !kind.AsksOfParts ? null : Options.Work.PartsOf(Session).FirstOrDefault(p => !State.Words.Any(w => w.Key == LineState.HeardKey("part", p.Part.Value))).Repo;
@@ -251,34 +251,34 @@ internal sealed class Line(Lines lines, string id, SessionWords opened, LineKind
         var tier = cast is not null && cast.Agent == agent.Value ? cast : null;
         var request = new StartRequest(agent, account, Folder, "", tier?.Model, tier?.Effort, resume, [], (_, _) => Task.FromResult(PermissionReply.Deny("not started")),
             Modes.Of(cast?.Mode), kind.CommitAs(this));   // a commit in its own shell is by the repository, as its commit tool's is
-        Place? place = null;
-        if (kind.TakesAdmission)   // the owner's own words never queue for the machine: only a builder's part asks it for a place
+        AdmissionLease? lease = null;
+        if (kind.TakesAdmission)   // the owner's own words never queue for the machine: only a builder's part asks it for a lease
         {
             if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
             if (ticket is null) (ticketFor, ticket) = (agent, Options.Agents.Admit(request, new Seating(id, state.Started.Repo, Role, Options.Turn())));
-            place = ticket.Place;
-            if (place is null) { lines.Changed(); return; }   // its row says why
+            lease = ticket.Lease;
+            if (lease is null) { lines.Changed(); return; }   // its row says why
             ticket = null;
         }
         lines.Changed();
         try
         {
-            if (tell) await TellAsync((text, root) => StartPartAsync(request with { Prompt = text }, why, root, Interlocked.Exchange(ref place, null)), prompt());
-            else await StartPartAsync(request with { Prompt = prompt()! }, why, 0, Interlocked.Exchange(ref place, null));
+            if (tell) await TellAsync((text, root) => StartPartAsync(request with { Prompt = text }, why, root, Interlocked.Exchange(ref lease, null)), prompt());
+            else await StartPartAsync(request with { Prompt = prompt()! }, why, 0, Interlocked.Exchange(ref lease, null));
         }
-        finally { if (place is not null) await place.DisposeAsync(); }   // nothing was started on it
+        finally { if (lease is not null) await lease.DisposeAsync(); }   // nothing was started on it
     }
 
-    /// <summary>Starts the part's agent on the place admitted and opens the part on what the line holds now; the one before has ended (its fact written) by now. Whether its run is
+    /// <summary>Starts the part's agent on the lease admitted and opens the part on what the line holds now; the one before has ended (its fact written) by now. Whether its run is
     /// open after the start: one that ended at its open (a resume refused) took nothing it was told.</summary>
-    async Task<bool> StartPartAsync(StartRequest request, string why, long root, Place? place)
+    async Task<bool> StartPartAsync(StartRequest request, string why, long root, AdmissionLease? lease)
     {
         var (state, agent, prompt, resume) = (State, request.Agent, request.Prompt, request.ResumeConversation);
         // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) alike serves the line's session, minted with its id.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, new ActorScope(Role, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);
-        var started = await Options.Agents.StartAsync(request with { Tools = tools, AskPermission = (ask, _) => Asks.PermitAsync(ask, actor, Life), Admitted = place }, Life);
+        var started = await Options.Agents.StartAsync(request with { Tools = tools, AskPermission = (ask, _) => Asks.PermitAsync(ask, actor, Life), Admitted = lease }, Life);
         var open = !started.EndedAtOpen;
         var part = new Part(state.Parts.Count + 1, started, Options.AccountTag(started.Account)) { Resumed = resume is not null, Sent = resume is null || !open ? "" : prompt, Actor = actor };
         figures[part.Id] = new PartFigures { Tools = tools.Sum(t => PartFigures.Estimate(t.Name + t.Description + string.Concat(t.Fields.Select(f => f.Name)))) }.Sent(prompt, root);   // published with the part, by its PartOpened below

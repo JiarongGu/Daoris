@@ -37,10 +37,10 @@ sealed class MachineRows : IRowSource
             return taken.Add(id) ? id : $"{id}/{taken.Count}";
         }
         var evidence = new Evidence("measured", reading.At ?? now, null);
-        var rows = items.Where(i => i.Waiting || i.Kind != Ask.Session).OrderByDescending(i => i.Waiting).Select(i => new Row(Id(i), "admitted", 1, Text.Written(i.Kind == Ask.Session && titleOf?.Invoke(i.Holder) is { } title ? title : i.Name),
+        var rows = items.Where(i => i.Waiting || i.Kind != AdmissionRequest.Session).OrderByDescending(i => i.Waiting).Select(i => new Row(Id(i), "admitted", 1, Text.Written(i.Kind == AdmissionRequest.Session && titleOf?.Invoke(i.Holder) is { } title ? title : i.Name),
             new Text(new Words(i.Repo.Length == 0 ? "machine.kind." + i.Kind : "machine.detail", new Dictionary<string, string> { ["repo"] = i.Repo }, new Dictionary<string, Words> { ["kind"] = new("machine.kind." + i.Kind) }), null),
             i.Waiting ? RowState.Waiting : RowState.Working, i.Why is null ? null : new Text(i.Why, null),   // why it waits; when it starts anyway is the row's Deadline
-            i.Since, i.Until, [], new Evidence("measured", i.Since, null), [], Shape.Entry, null, i.Kind == Ask.Copy ? null : $"session/{i.Holder}", null, "fold")).ToList();
+            i.Since, i.Until, [], new Evidence("measured", i.Since, null), [], Shape.Entry, null, i.Kind == AdmissionRequest.Copy ? null : $"session/{i.Holder}", null, "fold")).ToList();
         var (running, waiting) = (items.Count(i => !i.Waiting), items.Count(i => i.Waiting));
         var read = reading.MemoryFree is { } free && reading.ProcessorsIdle is { } idle
             ? new Row("machine/reading", "reading", 1, Text.Of("machine.reading", new Dictionary<string, string> { ["memory"] = One(free / (double)Gb), ["idle"] = One(idle), ["all"] = reading.Processors.ToString(CultureInfo.InvariantCulture) }), null,

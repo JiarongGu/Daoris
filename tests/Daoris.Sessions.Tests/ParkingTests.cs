@@ -28,9 +28,9 @@ public class ParkingTests
     }
 
     /// <summary>A line that committed and waits for its landing, which another landing on the line holds off: it parks. Disposing the place lets its landing go.</summary>
-    static async Task<(SessionId Line, Place Landing)> AtLanding(World world)
+    static async Task<(SessionId Line, AdmissionLease Landing)> AtLanding(World world)
     {
-        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.Ask.Key("land.r.main", "someone else"), Bound);
+        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => Parked(f), "the part parked");
         return (line, landing);
@@ -47,7 +47,7 @@ public class ParkingTests
     public async Task A_turn_that_ends_with_nothing_to_tell_ends_its_part_parked_gives_its_place_to_a_session_waiting_for_memory_and_its_row_says_what_it_waits_for()
     {
         using var world = new World();
-        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.Ask.Key("land.r.main", "someone else"), Bound);
+        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);
         var first = await world.Start("Add b", "stub:hold\nstub:build b.txt feature");
         world.Machine.Memory = 1;
         var second = await world.Start("Add c", "stub:say done");
@@ -71,7 +71,7 @@ public class ParkingTests
     public async Task A_word_held_when_the_turn_ends_is_told_in_the_same_part_and_the_part_parks_after_it()
     {
         using var world = new World();
-        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.Ask.Key("land.r.main", "someone else"), Bound);
+        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);
         var line = await world.Start("Add b", "stub:hold\nstub:build b.txt feature");
         await Say(world, line, "and remember this");
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");

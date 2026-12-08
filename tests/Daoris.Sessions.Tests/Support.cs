@@ -206,9 +206,9 @@ sealed class World : IDisposable
     public Scheduler Scheduler { get; private set; } = null!;
 
     /// <summary>A session of Daoris's held and the memory read short: the next session asked waits on the machine. Disposing it gives the room back.</summary>
-    public async Task<Place> Busy()
+    public async Task<AdmissionLease> Busy()
     {
-        var held = await Scheduler.TakeAsync(new Daoris.Kernel.Ask(Daoris.Kernel.Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }, Bound);
+        var held = await Scheduler.TakeAsync(new Daoris.Kernel.AdmissionRequest(Daoris.Kernel.AdmissionRequest.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(30)) { Repo = "r" }, Bound);
         Machine.Memory = 1;
         return held;
     }

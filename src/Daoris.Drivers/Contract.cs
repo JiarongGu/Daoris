@@ -59,7 +59,7 @@ public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 /// its part); a say to an agent that exited between turns reads the exit and ends the run.</summary>
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
-    Func<PermissionAsk, CancellationToken, Task<PermissionReply>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, Place? Admitted = null);
+    Func<PermissionAsk, CancellationToken, Task<PermissionReply>> AskPermission, RunMode Mode = RunMode.Own, (string Name, string Email)? CommitAs = null, AdmissionLease? Admitted = null);
 
 /// <summary>Who a session is for, as the scheduler asks about it: the session and repository it serves, its role, and how long it may wait for the machine before it is admitted
 /// squeezed. A start nobody admitted first (the assistant's turn: the owner's own words never queue) is not asked about.</summary>

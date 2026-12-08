@@ -84,10 +84,10 @@ public class HolderTests
         using var rig = new Rig(Cast("reader", "machine", "claude"));
         var scheduler = new Scheduler(new TestMachine { Memory = 1 }, rig.Clock);
         var work = rig.Scratch.Work(rig.Clock, scheduler: scheduler);
-        var other = await scheduler.TakeAsync(new Ask(Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "repo" }, Ct);   // a session is held, so the measure is read
+        var other = await scheduler.TakeAsync(new AdmissionRequest(AdmissionRequest.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "repo" }, Ct);   // a session is held, so the measure is read
         var inquirer = new ScriptedInquirer(async (ask, started, ct) =>   // the fleet's admission: the holder's session waits under the key it was asked with
         {
-            await using var place = await scheduler.TakeAsync(new Ask(Ask.Session, ask.Session, ask.Role, ask.Deadline) { Repo = ask.Repo }, ct);
+            await using var place = await scheduler.TakeAsync(new AdmissionRequest(AdmissionRequest.Session, ask.Session, ask.Role, ask.Deadline) { Repo = ask.Repo }, ct);
             await started("s-1");
             return new InquiryReply(Outcome.Pass, "YES sound", "sonnet-4", "", "s-1");
         });

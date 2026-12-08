@@ -120,10 +120,10 @@ public sealed partial class Delivery
     {
         var requirement = need.Name;
         var span = TimeSpan.FromMinutes(check.Minutes ?? (check.Role is null ? DefaultCheckMinutes : DefaultReaderMinutes));
-        // A check's time begins when its place is granted, so the request, with its deadline, is opened then, over the stretched span where the machine was busy.
-        var path = await copy.PathAsync(landing.Candidate!.Commit, ct);   // the copy first: waiting for one holds no place of the machine
-        await using var place = check.Run is null ? null : await PlaceAsync(check, id, new RepoId(landing.Land.Repo), ct);
-        span = place?.Stretch(span) ?? span;
+        // A check's time begins when its lease is granted, so the request, with its deadline, is opened then, over the stretched span where the machine was busy.
+        var path = await copy.PathAsync(landing.Candidate!.Commit, ct);   // the copy first: waiting for one holds no lease of the machine
+        await using var lease = check.Run is null ? null : await LeaseAsync(check, id, new RepoId(landing.Land.Repo), ct);
+        span = lease?.Stretch(span) ?? span;
         Seat? seat = null;
         if (check.Run is null && (seat = options.Seats.Of(check.Role!, new RepoId(landing.Land.Repo))) is null) return await NotGivenAsync(id, landing, requirement, $"nobody is seated as {check.Role}", ct);   // cast away while the copy was taken
         // A reading is its own session, as a holder is: never one that made the work.
@@ -131,7 +131,7 @@ public sealed partial class Delivery
         // A reading waits for the machine after its request opens (its session is admitted at its start), as long as its span: its deadline leaves it that wait and its whole span.
         if (OpenCheck(id, requirement, check.Run is not null ? "check:" + check.Name : "role:" + check.Role, LandingState.KeyOf(need, landing.Candidate), (check.Run is null ? span : TimeSpan.Zero) + span, landing.Candidate.Commit) is not { } request) return false;
         Result result;
-        try { result = check.Run is not null ? await RunCheckAsync(id, check, path, landing.Candidate.Tree, span * options.Minute.TotalMinutes, ct, place) : await ReadAsync(id, landing, seat!, path, span * options.Minute.TotalMinutes, ct); }
+        try { result = check.Run is not null ? await RunCheckAsync(id, check, path, landing.Candidate.Tree, span * options.Minute.TotalMinutes, ct, lease) : await ReadAsync(id, landing, seat!, path, span * options.Minute.TotalMinutes, ct); }
         catch (Exception e) when (e is not OperationCanceledException) { result = new Result(Outcome.Broken, e.Message, null); }
         return EndCheck(id, request, need, landing.Candidate, result, by);
     }

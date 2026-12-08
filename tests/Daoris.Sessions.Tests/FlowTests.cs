@@ -155,7 +155,7 @@ public class FlowTests
     public async Task A_part_ends_and_every_ask_and_say_it_left_open_is_withdrawn_as_its_lines_landing_is_seen_before_the_slower_calls_under_the_lock_and_none_is_raised_after()
     {
         using var world = new World();
-        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.Ask.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say and the ask stand
+        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say and the ask stand
         var close = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         world.Work.HoldExit = close.Task;   // the session's close, the first slow call under the lock, does not return
         var line = await world.Start("Add b", "stub:build b.txt feature");

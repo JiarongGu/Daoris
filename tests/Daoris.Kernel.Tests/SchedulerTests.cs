@@ -29,16 +29,16 @@ public class SchedulerTests
         public void Dispose() => Scratch.Dispose();
     }
 
-    static Ask Check(string name, string repo = "r", string? session = null, int minutes = 15) =>
-        new(Ask.Check, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
+    static AdmissionRequest Check(string name, string repo = "r", string? session = null, int minutes = 15) =>
+        new(AdmissionRequest.Check, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
 
-    static Ask Session(string name, string repo = "r", string? session = null, int minutes = 30) =>
-        new(Ask.Session, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
+    static AdmissionRequest Session(string name, string repo = "r", string? session = null, int minutes = 30) =>
+        new(AdmissionRequest.Session, session ?? name, name, TimeSpan.FromMinutes(minutes)) { Repo = repo };
 
-    static Ask Copy(string name, string repo = "r", int minutes = 15) => new(Ask.Copy, "copies", name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Path = "somewhere" };
+    static AdmissionRequest Copy(string name, string repo = "r", int minutes = 15) => new(AdmissionRequest.Copy, "copies", name, TimeSpan.FromMinutes(minutes)) { Repo = repo, Path = "somewhere" };
 
     /// <summary>What the scheduler judges the ask to need, as it says it to a waiting ask: asked beside something held, on a machine that reads no room, then withdrawn.</summary>
-    static async Task<string> Need(Scheduler scheduler, TestMachine machine, Ask ask)
+    static async Task<string> Need(Scheduler scheduler, TestMachine machine, AdmissionRequest ask)
     {
         var room = machine.Memory;
         machine.Memory = 1;
@@ -52,7 +52,7 @@ public class SchedulerTests
         return need;
     }
 
-    static async Task Ran(Scheduler scheduler, Ask ask, Cost used)
+    static async Task Ran(Scheduler scheduler, AdmissionRequest ask, Cost used)
     {
         await using var run = await scheduler.TakeAsync(ask, Bound());
         run.Spent(used);
@@ -84,7 +84,7 @@ public class SchedulerTests
     {
         using var rig = new Rig(memory: GB / 2);
         await using var first = await rig.Scheduler.TakeAsync(Session("one", "alpha"), Bound());
-        await using var key = await rig.Scheduler.TakeAsync(Ask.Key("landing:main", "one"), Bound());
+        await using var key = await rig.Scheduler.TakeAsync(AdmissionRequest.Key("landing:main", "one"), Bound());
         var second = rig.Scheduler.TakeAsync(Session("two", "beta", minutes: 20), Bound());
 
         var (items, reading) = rig.Scheduler.Items();
@@ -151,8 +151,8 @@ public class SchedulerTests
     {
         using var rig = new Rig();
         Directory.CreateDirectory(Path.Combine(rig.Scratch.Sub("costs"), "costs.json"));
-        var holder = await rig.Scheduler.TakeAsync(Ask.Key("k", "holder"), Bound());
-        var next = rig.Scheduler.TakeAsync(Ask.Key("k", "next"), Bound());
+        var holder = await rig.Scheduler.TakeAsync(AdmissionRequest.Key("k", "holder"), Bound());
+        var next = rig.Scheduler.TakeAsync(AdmissionRequest.Key("k", "next"), Bound());
         var run = await rig.Scheduler.TakeAsync(Check("tests"), Bound());
         run.Spent(new Cost(GB, 1));
         run.Teach();
@@ -262,21 +262,21 @@ public class SchedulerTests
     {
         using var rig = new Rig();
         var start = rig.Clock.Now;
-        var holder = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "holder"), Bound());
+        var holder = await rig.Scheduler.TakeAsync(AdmissionRequest.Key("land.r.main", "holder"), Bound());
         rig.Clock.Now += TimeSpan.FromMinutes(1);
-        var late = rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "late"), Bound());
+        var late = rig.Scheduler.TakeAsync(AdmissionRequest.Key("land.r.main", "late"), Bound());
         using var cancel = new CancellationTokenSource();
-        var restarted = rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "restarted") with { Since = start + TimeSpan.FromSeconds(1) }, cancel.Token);
-        Assert.Equal([("holder", 0), ("restarted", 1), ("late", 2)], rig.Scheduler.Of("land.r.main").Select(v => (v.Holder, v.Place)));
+        var restarted = rig.Scheduler.TakeAsync(AdmissionRequest.Key("land.r.main", "restarted") with { Since = start + TimeSpan.FromSeconds(1) }, cancel.Token);
+        Assert.Equal([("holder", 0), ("restarted", 1), ("late", 2)], rig.Scheduler.Of("land.r.main").Select(v => (v.Holder, v.Position)));
 
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => restarted);
-        Assert.Equal([("holder", 0), ("late", 1)], rig.Scheduler.Of("land.r.main").Select(v => (v.Holder, v.Place)));
+        Assert.Equal([("holder", 0), ("late", 1)], rig.Scheduler.Of("land.r.main").Select(v => (v.Holder, v.Position)));
         Assert.False(late.IsCompleted);
 
         await holder.DisposeAsync();   // the release wakes the next: no look is asked for
         await using var got = await late.WaitAsync(Bound());
-        Assert.Equal([("late", 0)], rig.Scheduler.Of("land.r.main").Select(v => (v.Holder, v.Place)));
+        Assert.Equal([("late", 0)], rig.Scheduler.Of("land.r.main").Select(v => (v.Holder, v.Position)));
     }
 
     [Fact]
@@ -298,17 +298,17 @@ public class SchedulerTests
         using var rig = new Rig(memory: GB / 2);
         var held = await rig.Scheduler.TakeAsync(Session("held"), Bound());   // nothing of sessions held: admitted on a reading far under its cost
         var ticket = rig.Scheduler.Queue(Session("s"));
-        Assert.Null(ticket.Place);
-        Assert.Equal((MachineWords.WaitsMemory, rig.Clock.Now + TimeSpan.FromMinutes(30)), (rig.Scheduler.Wait(Ask.Session, "s")!.Value.Why.Key, rig.Scheduler.Wait(Ask.Session, "s")!.Value.Until));
+        Assert.Null(ticket.Lease);
+        Assert.Equal((MachineWords.WaitsMemory, rig.Clock.Now + TimeSpan.FromMinutes(30)), (rig.Scheduler.Wait(AdmissionRequest.Session, "s")!.Value.Why.Key, rig.Scheduler.Wait(AdmissionRequest.Session, "s")!.Value.Until));
 
         await held.DisposeAsync();
-        Assert.NotNull(ticket.Place);   // granted at the release: nobody awaited it
-        Assert.Null(rig.Scheduler.Wait(Ask.Session, "s"));
+        Assert.NotNull(ticket.Lease);   // granted at the release: nobody awaited it
+        Assert.Null(rig.Scheduler.Wait(AdmissionRequest.Session, "s"));
         var next = rig.Scheduler.Queue(Session("next"));
-        Assert.Null(next.Place);   // the granted ticket holds its place
+        Assert.Null(next.Lease);   // the granted ticket holds its place
 
         ticket.Withdraw();
-        Assert.NotNull(next.Place);
+        Assert.NotNull(next.Lease);
     }
 
     [Fact]

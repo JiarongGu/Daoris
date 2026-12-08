@@ -60,19 +60,19 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         var (_, lives) = Validate(request);
         if (request.Account is null && lives is null && accounts.Choose(request.Agent, request.Model) is null)
             throw new NoAccountReady(request.Agent);
-        return (o.Scheduler ?? throw new InvalidOperationException("the fleet has no scheduler to admit a session")).Queue(new Ask(Ask.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience) { Repo = seat.Repo });
+        return (o.Scheduler ?? throw new InvalidOperationException("the fleet has no scheduler to admit a session")).Queue(new AdmissionRequest(AdmissionRequest.Session, seat.Session, $"{seat.Role}/{request.Agent.Value}", seat.Patience) { Repo = seat.Repo });
     }
 
     public async Task<Run> StartAsync(StartRequest request, CancellationToken ct)
     {
-        var place = request.Admitted;
+        var lease = request.Admitted;
         try
         {
             var (adapter, lives) = Validate(request);
-            if (place is { Squeezed: true }) o.Log($"a session of {request.Agent.Value} started on a busy machine after waiting {place.Waited.TotalSeconds:0} s");
-            return await OpenAsync(request, adapter, lives, place, ct);
+            if (lease is { Squeezed: true }) o.Log($"a session of {request.Agent.Value} started on a busy machine after waiting {lease.Waited.TotalSeconds:0} s");
+            return await OpenAsync(request, adapter, lives, lease, ct);
         }
-        catch { if (place is not null) await place.DisposeAsync(); throw; }   // a start that does not run gives its place back
+        catch { if (lease is not null) await lease.DisposeAsync(); throw; }   // a start that does not run gives its lease back
     }
 
     // What a start is refused for whatever the machine reads: an unknown agent, a model or mode not offered, a resume under another account, an account of another agent or one off.
@@ -99,7 +99,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         if (!fact.On) throw new InvalidOperationException($"account {TagOf(fact)} is switched off");
     }
 
-    async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, Place? place, CancellationToken ct)
+    async Task<Run> OpenAsync(StartRequest request, AgentAdapter adapter, AccountId? lives, AdmissionLease? lease, CancellationToken ct)
     {
         var account = request.Account ?? lives ?? accounts.Choose(request.Agent, request.Model)
             ?? throw new NoAccountReady(request.Agent);   // a pin was judged by Validate, a chosen account is its agent's and on
@@ -107,7 +107,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
 
         await guard.BeforeStartAsync(adapter, fact, () => ReadOnce(account, renewal: true), ct);
         if (adapter.MachineRefusal() is { } walled) throw new AgentUnstarted(adapter.Id, UnstartedKind.NotStarted, walled);   // the machine's own settings would undo the takeover
-        var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token), place);
+        var core = new RunCore(accounts, account, clock, token => ReadAfterTurn(account, token), lease);
         var transport = Transport(adapter, request, fact, core);
         using var deadline = new CancellationTokenSource(o.OpenTimeout, clock);   // on the units' clock, as every deadline of the fleet
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
@@ -134,7 +134,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
                 core.Close();
                 await transport.InterruptAsync();
                 try { await transport.ReapAsync(); }
-                finally { core.End(EndKind.Cancelled, null); }   // the place goes back whatever the reaping did
+                finally { core.End(EndKind.Cancelled, null); }   // the lease goes back whatever the reaping did
                 await core.Drained(RecordBound);
             },
             async () =>

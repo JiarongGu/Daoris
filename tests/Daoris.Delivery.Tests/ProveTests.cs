@@ -90,7 +90,7 @@ public class ProveTests
     {
         using var rig = new Rig(Gates(), files: Files);
         var (session, _) = await Submitted(rig);
-        await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // something of Daoris's is held, so the measure is read
+        await using var other = await rig.Scheduler.TakeAsync(new AdmissionRequest(AdmissionRequest.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // something of Daoris's is held, so the measure is read
         rig.Machine.Memory = 1;
         var looking = rig.Delivery.LookAsync(Bound);
         var waiting = await rig.RowWhere(r => r.Kind == "requirement" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);   // it says why it waits, with its bound
@@ -159,7 +159,7 @@ public class ProveTests
         using var rig = new Rig(Reader, reader: "stub", files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
         await rig.SignIn("a");
         var (session, _) = await Submitted(rig);
-        var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // a session of Daoris's is held, so the measure is read
+        var other = await rig.Scheduler.TakeAsync(new AdmissionRequest(AdmissionRequest.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // a session of Daoris's is held, so the measure is read
         rig.Machine.Memory = 1;
         var looking = rig.Delivery.LookAsync(Bound);
         var waiting = await rig.RowWhere(r => r.Id == $"{session.Value}/reader" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
@@ -176,7 +176,7 @@ public class ProveTests
         using var rig = new Rig(Reader, reader: "stub", files: [.. Files, ("AGENTS.md", "stub:say PASS")]);
         await rig.SignIn("a");
         var (session, _) = await Submitted(rig);
-        await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // a session of Daoris's is held, so the measure is read
+        await using var other = await rig.Scheduler.TakeAsync(new AdmissionRequest(AdmissionRequest.Session, "someone else", "builder/stub", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);   // a session of Daoris's is held, so the measure is read
         rig.Machine.Memory = 1;
         var asked = rig.Clock.Now;
         var looking = rig.Delivery.LookAsync(Bound);
@@ -428,7 +428,7 @@ public class ProveTests
         using var rig = new Rig(Both, reader: "stub", files: Brief("PASS"));
         await rig.SignIn("a");
         var (session, _) = await Submitted(rig);
-        var other = await rig.Scheduler.TakeAsync(Ask.Key("land.r.main", "someone else"), Bound);
+        var other = await rig.Scheduler.TakeAsync(AdmissionRequest.Key("land.r.main", "someone else"), Bound);
         var looking = rig.Delivery.LookAsync(Bound);
         await rig.UntilQueued("land.r.main", 2);   // proved, and waiting for the line
 
@@ -583,7 +583,7 @@ public class ProveTests
         using var rig = new Rig(Gates(), files: Bad);
         var session = new SessionId("work"); var path = (await rig.Take(session)).Path;
         rig.Commit("work", "ok.txt", "");
-        await using var other = await rig.Scheduler.TakeAsync(new Ask(Ask.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);
+        await using var other = await rig.Scheduler.TakeAsync(new AdmissionRequest(AdmissionRequest.Check, "someone else", "tests", TimeSpan.FromMinutes(15)) { Repo = "r" }, Bound);
         rig.Machine.Memory = 1;
         var running = rig.Delivery.CheckAsync(session, Rig.Id, path, "checks", TimeSpan.FromMinutes(1), Bound);
         await rig.Clock.UntilWaiting(rig.Clock.Now + Scheduler.Beat, Bound);   // it waits on the measure: the one timer is set

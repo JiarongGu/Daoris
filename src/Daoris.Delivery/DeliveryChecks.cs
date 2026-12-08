@@ -20,31 +20,31 @@ public sealed partial class Delivery
         var checks = Declaration.At(options.Locate(repo)).Checks.Where(c => c.Run is not null).ToList();
         var check = checks.FirstOrDefault(g => g.Name == name) ?? throw new ArgumentException($"No check named \"{name}\". "
             + (checks.Count == 0 ? "This repository declares no checks." : $"Declared checks: {string.Join(", ", checks.Select(g => g.Name))}."));
-        await using var place = await PlaceAsync(check, session.Value, repo, ct);
+        await using var lease = await LeaseAsync(check, session.Value, repo, ct);
         var whole = new ToolOutput();
-        var result = await RunCheckAsync(session.Value, check, copyPath, null, place.Stretch(timeout), ct, place, line => whole.Add(line + "\n"));
-        var waited = place.Waited.TotalSeconds >= 1 ? $"[waited {(int)place.Waited.TotalSeconds} seconds for the machine{(place.Squeezed ? ", then started on a busy machine" : "")}]\n" : "";
+        var result = await RunCheckAsync(session.Value, check, copyPath, null, lease.Stretch(timeout), ct, lease, line => whole.Add(line + "\n"));
+        var waited = lease.Waited.TotalSeconds >= 1 ? $"[waited {(int)lease.Waited.TotalSeconds} seconds for the machine{(lease.Squeezed ? ", then started on a busy machine" : "")}]\n" : "";
         return new Ran(result.Outcome, waited + whole.Text(result.Outcome != Outcome.Pass));
     }
 
-    /// <summary>The scheduler's place for a command check, asked every time: a cheap check learns a small cost and is admitted at once. Its own span is how long it may wait; while it waits,
+    /// <summary>The scheduler's lease for a command check, asked every time: a cheap check learns a small cost and is admitted at once. Its own span is how long it may wait; while it waits,
     /// the landing's row for the check says why (<see cref="Waiting"/>).</summary>
-    Task<Place> PlaceAsync(Check check, string holder, RepoId repo, CancellationToken ct) =>
-        options.Scheduler.TakeAsync(new Ask(Ask.Check, holder, check.Name, TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes) * options.Minute.TotalMinutes) { Repo = repo.Value }, ct);
+    Task<AdmissionLease> LeaseAsync(Check check, string holder, RepoId repo, CancellationToken ct) =>
+        options.Scheduler.TakeAsync(new AdmissionRequest(AdmissionRequest.Check, holder, check.Name, TimeSpan.FromMinutes(check.Minutes ?? DefaultCheckMinutes) * options.Minute.TotalMinutes) { Repo = repo.Value }, ct);
 
-    /// <summary>The requirement a landing waits to start, the words that say why and until when it may wait: a check's place (its bound, after which it starts squeezed), else its open
+    /// <summary>The requirement a landing waits to start, the words that say why and until when it may wait: a check's lease (its bound, after which it starts squeezed), else its open
     /// reading's session (its own key, <see cref="ReaderSession"/>: its bound); none where it waits on nothing.</summary>
     (string Name, Words Why, DateTimeOffset Until)? Waiting(string id, LandingState landing) =>
-        options.Scheduler.Wait(Ask.Check, id) is { } check ? check
+        options.Scheduler.Wait(AdmissionRequest.Check, id) is { } check ? check
         : landing.Open is { Who: var who } open && who.StartsWith("role:", StringComparison.Ordinal)
-            && options.Scheduler.Wait(Ask.Session, ReaderSession(id, who["role:".Length..])) is { } wait ? (open.Requirement, wait.Why, wait.Until) : null;
+            && options.Scheduler.Wait(AdmissionRequest.Session, ReaderSession(id, who["role:".Length..])) is { } wait ? (open.Requirement, wait.Why, wait.Until) : null;
 
     /// <summary>The session a landing's reading of a role is to the scheduler: what it is asked under, and what its requirement row reads its wait by.</summary>
     static string ReaderSession(string id, string role) => $"{id}:{role}";
 
     /// <summary>A check's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the landing's log (none for a check, which
     /// passes no tree) and its last lines; ended at the limit.</summary>
-    async Task<Result> RunCheckAsync(string id, Check check, string copyPath, string? tree, TimeSpan limit, CancellationToken ct, Place? place = null, Action<string>? heard = null)
+    async Task<Result> RunCheckAsync(string id, Check check, string copyPath, string? tree, TimeSpan limit, CancellationToken ct, AdmissionLease? lease = null, Action<string>? heard = null)
     {
         var words = SplitCommand(check.Run!);
         var spec = new ProcessSpec(words[0], words[1..], copyPath, new Dictionary<string, string?>(), false, "");
@@ -68,9 +68,9 @@ public sealed partial class Delivery
                     tail.Enqueue(line);
                     if (tail.Count > FindingLines) tail.Dequeue();
                 }
-            }, ct, place);
+            }, ct, lease);
             var outcome = code is null ? Outcome.TimedOut : code == 0 ? Outcome.Pass : Outcome.Red;
-            if (outcome == Outcome.Pass) place?.Teach();   // a run that ended on its own, and well, is what the next is judged on
+            if (outcome == Outcome.Pass) lease?.Teach();   // a run that ended on its own, and well, is what the next is judged on
             lock (tail)
             {
                 if (code is null) tail.Enqueue($"[ended: no answer within {check.Minutes ?? DefaultCheckMinutes} minutes]");

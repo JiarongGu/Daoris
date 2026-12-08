@@ -81,7 +81,7 @@ Daoris's own work is squeezed in rather than starved. Other homes and other prog
 ## 3. The queue
 
 One `Scheduler` in Kernel, in memory, made once by the host and handed to Copies, Delivery and Agents:
-`TakeAsync(Ask(Kind, Holder, Repo, Name, Patience, Key?, Since?), ct)` returns a `Place` that is disposed. Nothing is
+`TakeAsync(AdmissionRequest(Kind, Holder, Repo, Name, Patience, Key?, Since?), ct)` returns an `AdmissionLease` that is disposed. Nothing is
 stored but the costs: a host that ends takes its processes with it (`JobObject.cs:8`), and each owner asks again at its
 restart, passing the `Since` it recorded so a landing keeps its place. A line's session ask records none: after a restart its patience starts afresh, the squeeze
 bounding the wait.
@@ -206,16 +206,16 @@ Landing (a) is built as section 6 says; where it departs, after the wide review,
   repository's working tree, measured once by its keeper, `.git` and links left out), else the prior: never another key's cost, so a small repository's copy is not judged at a
   large one's 40 GB. A check's prior is 2 GB and 2 processors (set from a run of this repository's own check, not yet measured by the product); the session prior came
   with (b), `Ask.Kind` and the judge's order being the seam.
-- **Learning is taught.** What a run took is learned only where its caller says it ended on its own and well (`Place.Teach`, after a pass); a stop, a kill or an early red
+- **Learning is taught.** What a run took is learned only where its caller says it ended on its own and well (`AdmissionLease.Teach`, after a pass); a stop, a kill or an early red
   teaches nothing. The learning is computed under the lock and written after it; a failed write is dropped, and a release always looks again.
 - **Patience counts from the take's own ask** (`Ask.Since`): a copy take that waited behind others has no more patience than they had, and the copy row shows its deadline.
 - **The stretch is the judge's own shortfall** (memory and processors, need over room, at most three), not the raw reading. The processor reading carries the time it
   was sampled (`Reading.At`): what was admitted after it counts against the idle processors. The Windows sampling is at most every half second, the first reading has no
   processors yet (not judged), and `WindowsMachine` takes its system times from a seam a test sets.
 - **A check takes its copy first, then its place**, so waiting for a copy holds no place of the machine.
-- **No row source.** The scheduler is not an `IRowSource`; the reason is drawn where the window already looks (section 3). Nothing of `Place` is a row.
+- **No row source.** The scheduler is not an `IRowSource`; the reason is drawn where the window already looks (section 3). Nothing of `AdmissionLease` is a row.
 - **The beat** is decided under the lock and started outside it; it never dies (a failed loop clears itself and the next look starts it again).
-- **A key is `Ask.Key(key, holder)`**, named by its key; `Since` is the time a landing's lease block began where its log has one, else the time it asked. The git
+- **A key is `AdmissionRequest.Key(key, holder)`**, named by its key; `Since` is the time a landing's lease block began where its log has one, else the time it asked. The git
   writer is the key `git/<hash of the folder>`; `GitRunner.RunAsync` lost its `reason`.
 - **A copy** is judged on disk alone and has no processor or memory rule; `CopiesOptions.Scheduler` is required, and `CopiesOptions.Patience` is 15 minutes, the note naming none.
 - **`run_check`** answers `[waited N seconds for the machine]` when it waited a second or more; its timeout, stretched where the machine was busy, covers the run alone.
@@ -232,7 +232,7 @@ Landing (a) is built as section 6 says; where it departs, after the wide review,
 
 Landing (b) is built as section 6 says; where it departs:
 
-- **A ticket, never a wait, for a line.** `Scheduler.Queue(ask)` puts the ask in the queue, judges it at once and returns a `Ticket`: granted (`Place`) or waiting (`Waits`: the
+- **A ticket, never a wait, for a line.** `Scheduler.Queue(ask)` puts the ask in the queue, judges it at once and returns a `Ticket`: granted (`AdmissionLease`) or waiting (`Waits`: the
   judge's words and the bound past which it is granted squeezed). It keeps its place in the fair order until it is granted or withdrawn (`Withdraw`, which gives back a place
   granted and not used). `TakeAsync` is the same ticket awaited (`GrantedAsync`), for one-shot work: a check, a copy, a reader, a holder.
 - **The door.** `IAgents.Admit(request, Seating)` refuses first what the start would be refused for (an unknown agent, a model, a resume under another account, an account off, and

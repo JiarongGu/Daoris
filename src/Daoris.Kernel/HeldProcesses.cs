@@ -21,10 +21,10 @@ public sealed class HeldProcesses
     /// <summary>One bounded run, the one way a gate or a builder's script runs: each line of both streams handed to <paramref name="heard"/> as it comes (from two
     /// readers at once), a line past the spec's MaxLine said cut and its stream read on to its end, so a long line never stalls the writer; at the deadline its tree
     /// is ended. The exit code, or none where the deadline ended it; the caller's cancellation ends it too and is thrown.</summary>
-    public async Task<int?> RunAsync(ProcessSpec spec, string owner, TimeSpan deadline, Action<string> heard, CancellationToken ct, Place? place = null)
+    public async Task<int?> RunAsync(ProcessSpec spec, string owner, TimeSpan deadline, Action<string> heard, CancellationToken ct, AdmissionLease? lease = null)
     {
         await using var process = Start(spec, owner);
-        place?.Watch(process);
+        lease?.Watch(process);
         async Task Pump(Func<IAsyncEnumerable<string>> lines)
         {
             for (var read = true; read;)

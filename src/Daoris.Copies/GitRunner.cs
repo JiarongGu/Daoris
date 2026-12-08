@@ -35,7 +35,7 @@ sealed class GitRunner
 
     public async Task<GitResult> RunAsync(string folder, IReadOnlyList<string> arguments, CancellationToken ct)
     {
-        await using var writer = await scheduler.TakeAsync(Ask.Key(WriterKind(folder), Holder), ct);
+        await using var writer = await scheduler.TakeAsync(AdmissionRequest.Key(WriterKind(folder), Holder), ct);
 
         List<string> line = ["-c", "core.longpaths=true"];
         line.AddRange(arguments);

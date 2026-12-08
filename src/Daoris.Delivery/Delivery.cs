@@ -358,7 +358,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
             catch (InvalidOperationException) { continue; }   // a log with no Land is not a landing
             if ((landing.Landed is not null || landing.Stopped is not null) && clock.GetUtcNow() - (landing.Stopped is null ? landing.LandedAt : landing.StoppedAt) > Finished && left.Add(id)) continue;
             var queue = options.Scheduler.Of(LandKind(landing.Land.Repo, landing.Land.Line));
-            var place = queue.FirstOrDefault(v => v.Holder == id)?.Place ?? 0;
+            var place = queue.FirstOrDefault(v => v.Holder == id)?.Position ?? 0;
             var requirements = Requirements(landing);
             var children = DeliveryRows.Requirements(id, landing, requirements, AgentOf(landing), options.Actors.Describe);
             if (Waiting(id, landing) is { } waits)   // a check or a reading not yet started says why, and until when it may wait

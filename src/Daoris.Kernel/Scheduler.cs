@@ -16,7 +16,7 @@ public sealed record Cost(long Memory, double Processors, long Disk = 0);
 /// (<see cref="Key"/>) is one holder at a time, first asked first served, and is measured by nothing. <paramref name="Patience"/> is the ask's own span, counted
 /// from <see cref="Since"/> (the first asking of its owner, kept across a restart; the ask's own time where none): past it a memory or processor wait is admitted
 /// squeezed and a disk wait is refused. The holder is the session the work is for, which fairness counts.</summary>
-public sealed record Ask(string Kind, string Holder, string Name, TimeSpan Patience)
+public sealed record AdmissionRequest(string Kind, string Holder, string Name, TimeSpan Patience)
 {
     public const string Check = "check", Copy = "copy", Session = "session", Exclusive = "key";
 
@@ -28,24 +28,24 @@ public sealed record Ask(string Kind, string Holder, string Name, TimeSpan Patie
     public Cost? Estimate { get; init; }
 
     /// <summary>One holder at a time under the key (one landing per line, one git writer per repository).</summary>
-    public static Ask Key(string key, string holder) => new(Exclusive, holder, key, TimeSpan.Zero);
+    public static AdmissionRequest Key(string key, string holder) => new(Exclusive, holder, key, TimeSpan.Zero);
 }
 
 /// <summary>One piece of work as the window lists it: what it is, whose, since when, and where it waits the reason the judge gave and the bound it is admitted at anyway.</summary>
 public sealed record Listed(string Kind, string Holder, string Name, string Repo, DateTimeOffset Since, bool Waiting, Words? Why, DateTimeOffset? Until);
 
-/// <summary>Where an ask stands under a key: Place is 0 while held, else the 1-based position in the queue.</summary>
-public sealed record Standing(string Holder, int Place);
+/// <summary>Where an ask stands under a key: Position is 0 while held, else the 1-based position in the queue.</summary>
+public sealed record Standing(string Holder, int Position);
 
 /// <summary>A place taken: disposing it gives it back. A check granted short of the machine has a longer span (<see cref="Stretch"/>); one that waited past its patience is <see cref="Squeezed"/>.
 /// What the work took is learned only where its caller says it ended on its own (<see cref="Teach"/>): a kill or an early red teaches nothing.</summary>
-public sealed class Place : IAsyncDisposable
+public sealed class AdmissionLease : IAsyncDisposable
 {
     readonly Scheduler owner;
     internal readonly Scheduler.Item Item;
     int released;
 
-    internal Place(Scheduler owner, Scheduler.Item item)
+    internal AdmissionLease(Scheduler owner, Scheduler.Item item)
     {
         this.owner = owner;
         Item = item;
@@ -79,7 +79,7 @@ public sealed class Place : IAsyncDisposable
 }
 
 /// <summary>An ask in the queue (<see cref="Scheduler.Queue"/>): it keeps its place in the fair order until it is granted, past its patience squeezed, or withdrawn. Its owner never
-/// has to await it: it looks at <see cref="Place"/> again when the scheduler says it changed.</summary>
+/// has to await it: it looks at <see cref="Lease"/> again when the scheduler says it changed.</summary>
 public sealed class Ticket
 {
     readonly Scheduler owner;
@@ -88,10 +88,10 @@ public sealed class Ticket
     internal Ticket(Scheduler owner, Scheduler.Item item) => (this.owner, this.item) = (owner, item);
 
     /// <summary>The place once granted; null while the ask waits.</summary>
-    public Place? Place => item.Source.Task.IsCompletedSuccessfully ? item.Source.Task.Result : null;
+    public AdmissionLease? Lease => item.Source.Task.IsCompletedSuccessfully ? item.Source.Task.Result : null;
 
     /// <summary>The place, awaited (a one-shot run's); cancelled, the ask leaves the queue.</summary>
-    public Task<Place> GrantedAsync(CancellationToken ct)
+    public Task<AdmissionLease> GrantedAsync(CancellationToken ct)
     {
         if (ct.CanBeCanceled && !item.Source.Task.IsCompleted) { var withdrawn = ct.Register(() => owner.Withdraw(item, ct)); _ = item.Source.Task.ContinueWith(_ => withdrawn.Dispose(), TaskScheduler.Default); }
         return item.Source.Task;   // itself: granted at a look, it is complete when the look returns
@@ -100,7 +100,7 @@ public sealed class Ticket
     /// <summary>Gives back what the ticket holds: its place in the queue, or the place it was granted and nobody used.</summary>
     public void Withdraw()
     {
-        if (!owner.Withdraw(item, CancellationToken.None) && Place is { } place) _ = place.DisposeAsync();
+        if (!owner.Withdraw(item, CancellationToken.None) && Lease is { } lease) _ = lease.DisposeAsync();
     }
 }
 
@@ -122,25 +122,25 @@ public sealed class Scheduler : IDisposable
     const double Over = 1.1, Stretched = 3;
     const int Remembered = 3;
 
-    internal sealed class Item(Ask ask, long seq, DateTimeOffset asked)
+    internal sealed class Item(AdmissionRequest ask, long seq, DateTimeOffset asked)
     {
-        public readonly Ask Ask = ask;
+        public readonly AdmissionRequest Request = ask;
         public readonly long Seq = seq;
         public readonly DateTimeOffset Asked = asked;
-        public readonly TaskCompletionSource<Place> Source = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public DateTimeOffset Since => Ask.Since ?? Asked;
-        public DateTimeOffset Bound => Since + Ask.Patience;
+        public readonly TaskCompletionSource<AdmissionLease> Source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public DateTimeOffset Since => Request.Since ?? Asked;
+        public DateTimeOffset Bound => Since + Request.Patience;
         public Words? Why;
         public Cost Cost = new(0, 0);
         public DateTimeOffset GrantedAt;
         public Func<Cost?>? Used;
         public bool Teach;
-        public bool Sessional => Ask.Kind == Daoris.Kernel.Ask.Session;
-        public bool Exclusive => Ask.Kind == Daoris.Kernel.Ask.Exclusive;
-        public bool Measured => Ask.Kind is Daoris.Kernel.Ask.Check or Daoris.Kernel.Ask.Session;
+        public bool Sessional => Request.Kind == Daoris.Kernel.AdmissionRequest.Session;
+        public bool Exclusive => Request.Kind == Daoris.Kernel.AdmissionRequest.Exclusive;
+        public bool Measured => Request.Kind is Daoris.Kernel.AdmissionRequest.Check or Daoris.Kernel.AdmissionRequest.Session;
     }
 
-    enum Verdict { Wait, Admit, Squeeze, Refuse }
+    enum AdmissionDecision { Wait, Admit, Squeeze, Refuse }
 
     readonly IMachine machine;
     readonly TimeProvider clock;
@@ -165,10 +165,10 @@ public sealed class Scheduler : IDisposable
     internal DateTimeOffset Now => clock.GetUtcNow();
 
     /// <summary>The place at once if the ask may start, else when it may; cancelled, it leaves the queue. A disk that stayed short past the patience refuses (<see cref="Refused"/>).</summary>
-    public Task<Place> TakeAsync(Ask ask, CancellationToken ct) => ct.IsCancellationRequested ? Task.FromCanceled<Place>(ct) : Queue(ask).GrantedAsync(ct);
+    public Task<AdmissionLease> TakeAsync(AdmissionRequest ask, CancellationToken ct) => ct.IsCancellationRequested ? Task.FromCanceled<AdmissionLease>(ct) : Queue(ask).GrantedAsync(ct);
 
     /// <summary>The ask put in the queue and judged at once; its ticket keeps its place until it is granted or withdrawn, and nobody need await it.</summary>
-    public Ticket Queue(Ask ask)
+    public Ticket Queue(AdmissionRequest ask)
     {
         Item item;
         lock (sync) waiting.Add(item = new Item(ask, ++seq, clock.GetUtcNow()));
@@ -180,23 +180,23 @@ public sealed class Scheduler : IDisposable
     public IReadOnlyList<Standing> Of(string key)
     {
         lock (sync)
-            return [.. held.Where(h => h.Exclusive && h.Ask.Name == key).Select(h => new Standing(h.Ask.Holder, 0)),
-                .. waiting.Where(w => w.Exclusive && w.Ask.Name == key).OrderBy(w => w.Since).ThenBy(w => w.Seq).Select((w, i) => new Standing(w.Ask.Holder, i + 1))];
+            return [.. held.Where(h => h.Exclusive && h.Request.Name == key).Select(h => new Standing(h.Request.Holder, 0)),
+                .. waiting.Where(w => w.Exclusive && w.Request.Name == key).OrderBy(w => w.Since).ThenBy(w => w.Seq).Select((w, i) => new Standing(w.Request.Holder, i + 1))];
     }
 
     /// <summary>The one reader of a wait: the name of the work of this kind and holder, why it waits (the words the window says, in the figures the judge used) and until when it may (its
     /// bound, past which a measured wait is admitted squeezed); null where it does not wait on the machine.</summary>
     public (string Name, Words Why, DateTimeOffset Until)? Wait(string kind, string holder)
     {
-        lock (sync) return waiting.FirstOrDefault(w => w.Ask.Kind == kind && w.Ask.Holder == holder && w.Why is not null) is { } w ? (w.Ask.Name, w.Why!, w.Bound) : null;
+        lock (sync) return waiting.FirstOrDefault(w => w.Request.Kind == kind && w.Request.Holder == holder && w.Why is not null) is { } w ? (w.Request.Name, w.Why!, w.Bound) : null;
     }
 
     /// <summary>What runs and what waits (the keys are left out: the landing says what waits for what), the held first and each in the order it was asked, and the machine's reading the next look will judge on.</summary>
     public (IReadOnlyList<Listed> Items, Reading Reading) Items()
     {
         lock (sync)
-            return ([.. held.Where(h => !h.Exclusive).Select(h => new Listed(h.Ask.Kind, h.Ask.Holder, h.Ask.Name, h.Ask.Repo, h.GrantedAt, false, null, null)),
-                .. waiting.Where(w => !w.Exclusive).OrderBy(w => w.Since).ThenBy(w => w.Seq).Select(w => new Listed(w.Ask.Kind, w.Ask.Holder, w.Ask.Name, w.Ask.Repo, w.Since, true, w.Why, w.Bound))], machine.Read());
+            return ([.. held.Where(h => !h.Exclusive).Select(h => new Listed(h.Request.Kind, h.Request.Holder, h.Request.Name, h.Request.Repo, h.GrantedAt, false, null, null)),
+                .. waiting.Where(w => !w.Exclusive).OrderBy(w => w.Since).ThenBy(w => w.Seq).Select(w => new Listed(w.Request.Kind, w.Request.Holder, w.Request.Name, w.Request.Repo, w.Since, true, w.Why, w.Bound))], machine.Read());
     }
 
     /// <summary>Reads the machine and admits every waiting ask that fits, in the fair order.</summary>
@@ -228,12 +228,12 @@ public sealed class Scheduler : IDisposable
             admitted = false;
             foreach (var w in Order())
             {
-                var (verdict, why, factor) = Judge(w, reading, now);
+                var (decision, why, factor) = Judge(w, reading, now);
                 w.Why = why;
-                if (verdict == Verdict.Wait) continue;
+                if (decision == AdmissionDecision.Wait) continue;
                 waiting.Remove(w);
-                if (verdict == Verdict.Refuse) { w.Source.TrySetException(new Refused(why!)); continue; }
-                Admit(w, now, verdict == Verdict.Squeeze, factor);
+                if (decision == AdmissionDecision.Refuse) { w.Source.TrySetException(new Refused(why!)); continue; }
+                Admit(w, now, decision == AdmissionDecision.Squeeze, factor);
                 admitted = true;
                 break;   // what is held changed: the order is walked again
             }
@@ -244,30 +244,30 @@ public sealed class Scheduler : IDisposable
     IEnumerable<Item> Order() =>
         waiting.Where(w => w.Exclusive).OrderBy(w => w.Since).ThenBy(w => w.Seq)
             .Concat(waiting.Where(w => !w.Exclusive)
-                .OrderBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Ask.Repo == w.Ask.Repo))
-                .ThenBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Ask.Holder == w.Ask.Holder))
+                .OrderBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Request.Repo == w.Request.Repo))
+                .ThenBy(w => held.Count(h => h.Measured && h.Sessional == w.Sessional && h.Request.Holder == w.Request.Holder))
                 .ThenBy(w => w.Since).ThenBy(w => w.Seq))
             .ToList();
 
-    (Verdict, Words?, double) Judge(Item w, Reading reading, DateTimeOffset now)
+    (AdmissionDecision, Words?, double) Judge(Item w, Reading reading, DateTimeOffset now)
     {
-        var ask = w.Ask;
+        var ask = w.Request;
         if (w.Exclusive)
         {
-            var first = waiting.Where(o => o.Exclusive && o.Ask.Name == ask.Name).OrderBy(o => o.Since).ThenBy(o => o.Seq).First() == w;
-            return first && !held.Any(h => h.Exclusive && h.Ask.Name == ask.Name) ? (Verdict.Admit, null, 1) : (Verdict.Wait, null, 1);   // never over its key
+            var first = waiting.Where(o => o.Exclusive && o.Request.Name == ask.Name).OrderBy(o => o.Since).ThenBy(o => o.Seq).First() == w;
+            return first && !held.Any(h => h.Exclusive && h.Request.Name == ask.Name) ? (AdmissionDecision.Admit, null, 1) : (AdmissionDecision.Wait, null, 1);   // never over its key
         }
         var cost = w.Cost = CostOfLocked(ask);
         var past = now >= w.Bound;
-        if (ask.Kind == Ask.Copy)
+        if (ask.Kind == AdmissionRequest.Copy)
         {
-            if (machine.DiskFree(ask.Path ?? "") is not { } free || free > cost.Disk) return (Verdict.Admit, null, 1);   // never over the disk
-            return (past ? Verdict.Refuse : Verdict.Wait, Say(MachineWords.WaitsDisk, ("free", Gb(free)), ("need", Gb(cost.Disk))), 1);
+            if (machine.DiskFree(ask.Path ?? "") is not { } free || free > cost.Disk) return (AdmissionDecision.Admit, null, 1);   // never over the disk
+            return (past ? AdmissionDecision.Refuse : AdmissionDecision.Wait, Say(MachineWords.WaitsDisk, ("free", Gb(free)), ("need", Gb(cost.Disk))), 1);
         }
         var (why, factor) = Short(w, cost, reading, now);
-        if (why is null) return (Verdict.Admit, null, 1);
-        if (!held.Any(h => h.Measured && h.Sessional == w.Sessional)) return (Verdict.Admit, null, factor);   // nothing of its own family held (a builder holds its place only while it works, a check for its run): whatever the reading
-        return (past ? Verdict.Squeeze : Verdict.Wait, why, factor);
+        if (why is null) return (AdmissionDecision.Admit, null, 1);
+        if (!held.Any(h => h.Measured && h.Sessional == w.Sessional)) return (AdmissionDecision.Admit, null, factor);   // nothing of its own family held (a builder holds its place only while it works, a check for its run): whatever the reading
+        return (past ? AdmissionDecision.Squeeze : AdmissionDecision.Wait, why, factor);
     }
 
     /// <summary>Why the reading cannot take the work, and by how much it falls short: the memory free less what held work has still to climb to its peak, then the processors idle
@@ -306,7 +306,7 @@ public sealed class Scheduler : IDisposable
         w.GrantedAt = now;
         w.Why = null;
         held.Add(w);
-        w.Source.TrySetResult(new Place(this, w) { Waited = now - w.Asked, Squeezed = squeezed, Factor = factor });
+        w.Source.TrySetResult(new AdmissionLease(this, w) { Waited = now - w.Asked, Squeezed = squeezed, Factor = factor });
     }
 
     // ---- the beat: one timer, only while something waits on the measure ----
@@ -367,7 +367,7 @@ public sealed class Scheduler : IDisposable
 
     // ---- what a work cost ----
 
-    static string KeyOf(Ask ask) => $"{ask.Repo}|{ask.Kind}|{ask.Name}";
+    static string KeyOf(AdmissionRequest ask) => $"{ask.Repo}|{ask.Kind}|{ask.Name}";
 
     Dictionary<string, List<Cost>> Costs() => costs ??= store?.Read<Dictionary<string, List<Cost>>>("costs") ?? [];
 
@@ -376,7 +376,7 @@ public sealed class Scheduler : IDisposable
     {
         if (!item.Teach || item.Used?.Invoke() is not { } taken) return null;
         var all = Costs();
-        if (!all.TryGetValue(KeyOf(item.Ask), out var seen)) all[KeyOf(item.Ask)] = seen = [];
+        if (!all.TryGetValue(KeyOf(item.Request), out var seen)) all[KeyOf(item.Request)] = seen = [];
         seen.Add(taken);
         if (seen.Count > Remembered) seen.RemoveAt(0);
         return store is null ? null : () =>
@@ -391,11 +391,11 @@ public sealed class Scheduler : IDisposable
     }
 
     /// <summary>The key's own history, the largest of its last three peaks a tenth over; else what the ask itself estimates (a copy's: its repository's size); else the prior.</summary>
-    Cost CostOfLocked(Ask ask)
+    Cost CostOfLocked(AdmissionRequest ask)
     {
         if (Costs().TryGetValue(KeyOf(ask), out var seen) && seen.Count > 0)
             return new Cost((long)Math.Ceiling(seen.Max(c => c.Memory) * Over), seen.Max(c => c.Processors) * Over, (long)Math.Ceiling(seen.Max(c => c.Disk) * Over));
-        return ask.Estimate ?? (ask.Kind == Ask.Check ? CheckPrior : ask.Kind == Ask.Session ? SessionPrior : new Cost(0, 0));
+        return ask.Estimate ?? (ask.Kind == AdmissionRequest.Check ? CheckPrior : ask.Kind == AdmissionRequest.Session ? SessionPrior : new Cost(0, 0));
     }
 
     /// <summary>The disk stayed short of what a copy takes past the ask's patience.</summary>

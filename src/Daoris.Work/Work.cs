@@ -48,7 +48,7 @@ public sealed class Work : IWork, IDisposable
         panel = new Panel(this, questions.Casting, clock);
         scheduler = options.Scheduler;
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, id => OpenSession(id) is not null, Effective,
-            id => scheduler.Wait(Ask.Session, id)), PressQuestion);
+            id => scheduler.Wait(AdmissionRequest.Session, id)), PressQuestion);
         scheduler.Changed += questionRows.Refresh;   // a holder's place granted or its reason moved: its question's row says so
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));

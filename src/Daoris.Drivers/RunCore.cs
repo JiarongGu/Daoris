@@ -7,7 +7,7 @@ namespace Daoris.Drivers;
 /// <summary>What a run's door reports into. Facts are handed on in the order they happen, those that change the account after they are recorded into it; once the
 /// run is closing or ended nothing more is taken, and Ended is the last. It also holds whether a turn runs, so a say, a finish and a
 /// door agree on it.</summary>
-internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn, Place? place = null)
+internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn, AdmissionLease? lease = null)
 {
     readonly Channel<RunFact> channel = Channel.CreateUnbounded<RunFact>(new UnboundedChannelOptions { SingleReader = true });
     readonly object gate = new();
@@ -23,8 +23,8 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     /// <summary>Completes once the turn running now has ended (its TurnEnded handed on), or the run has. It is complete when no turn runs.</summary>
     public Task Settled { get { lock (gate) return settled.Task; } }
 
-    /// <summary>The process this run's place is for, so its peak is what the place has taken.</summary>
-    public void Watch(HeldProcess process) => place?.Watch(process);
+    /// <summary>The process this run's lease is for, so its peak is what the lease has taken.</summary>
+    public void Watch(HeldProcess process) => lease?.Watch(process);
 
     /// <summary>The run's seal, over the values Daoris holds as it starts and since: the stream of the agent's words passes it here; the transport seals the words it puts together
     /// with it, passes its error stream through another stream of it, and refuses an ask it finds a value in.</summary>
@@ -128,8 +128,8 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
             });
         }
         life.Cancel();
-        if (kind is EndKind.Done or EndKind.Cancelled) place?.Teach();   // a session's normal end is a cancel; a failure teaches nothing
-        _ = place?.DisposeAsync();
+        if (kind is EndKind.Done or EndKind.Cancelled) lease?.Teach();   // a session's normal end is a cancel; a failure teaches nothing
+        _ = lease?.DisposeAsync();
     }
 
     void Emit(RunFact fact, bool record = true)
