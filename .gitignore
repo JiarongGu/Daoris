@@ -16,8 +16,8 @@ publish/
 *.log
 .DS_Store
 
-# .NET build output: every tree is listed, never a blanket `bin/`. A new .NET tree adds its pair here before its first `git add`:
-# an obj/ committed once carried machine paths into history.
+# .NET build output: listed per top folder, never a blanket `bin/` (a tool or package may track one). A new top folder of .NET
+# projects adds its pair here before its first `git add`: an obj/ committed once carried machine paths into history.
 
 # Test runs' own output: a blame collector's sequence files and the like (the durations are kept under _fixtures/test-timing).
 TestResults/
@@ -25,36 +25,11 @@ TestResults/
 # Git's own scratch while it merges a file (left behind when a merge is stopped mid-way), never a change.
 .merge_file_*
 
-# The rebuilt units (Daoris.Rebuild.slnx).
-src/Daoris.Access*/bin/
-src/Daoris.Access*/obj/
-src/Daoris.Kernel*/bin/
-src/Daoris.Kernel*/obj/
-src/Daoris.Drivers*/bin/
-src/Daoris.Drivers*/obj/
-src/Daoris.Copies*/bin/
-src/Daoris.Copies*/obj/
-src/Daoris.Delivery*/bin/
-src/Daoris.Delivery*/obj/
-src/Daoris.Work*/bin/
-src/Daoris.Work*/obj/
-src/Daoris.Sessions*/bin/
-src/Daoris.Sessions*/obj/
-src/Daoris.Map*/bin/
-src/Daoris.Map*/obj/
-src/Daoris.Host*/bin/
-src/Daoris.Host*/obj/
-src/Daoris.Views*/bin/
-src/Daoris.Views*/obj/
-src/Daoris.Desktop*/bin/
-src/Daoris.Desktop*/obj/
-src/Daoris.Plugins*/bin/
-src/Daoris.Plugins*/obj/
+# The units and the tests (D410): one pair per folder, so a project that is added or renamed is covered by its folder alone.
+src/Daoris.*/bin/
+src/Daoris.*/obj/
+tests/Daoris.*/bin/
+tests/Daoris.*/obj/
 # The page: built output and the contract and catalogues the desktop's type generator writes.
 src/Daoris.Page/dist/
 src/Daoris.Page/src/gen/
-src/Daoris.Doctrine*/bin/
-src/Daoris.Doctrine*/obj/
-# The tests (D410): every test project and the test stub.
-tests/Daoris.*/bin/
-tests/Daoris.*/obj/
