@@ -59,8 +59,13 @@ test("a test project runs when a file it links or a project it references change
   assert.ok(neighbour.run.includes(delivery) && !neighbour.run.includes(sessions));
 });
 
-test("a shared build input, no list of changes (--all, or no merge base with main) or no on-change units runs every project", () => {
-  for (const file of ["src/Rebuild.props", "src/BannedSymbols.txt", "Directory.Build.props", "Daoris.Rebuild.slnx", "tools/units.json", "global.json"])
+test("a ceiling-only change, or a build input every project shares, runs no on-change suite: the censuses read the one, the build step judges the other", () => {
+  for (const file of ["tools/units.json", "src/Rebuild.props", "src/Banned.props", "src/BannedSymbols.txt", "Directory.Build.props", "Directory.Build.targets", "global.json"])
+    assert.deepEqual(selection(config, projects, [file], inputs).skipped.map((s) => s.unit), ["delivery", "sessions"], file);
+});
+
+test("the test settings, the solution's project list, no list of changes (--all, or no merge base with main) or no on-change units run every project", () => {
+  for (const file of ["src/xunit.runner.json", "tests/hang.runsettings", "Daoris.Rebuild.slnx"])
     assert.deepEqual(selection(config, projects, [file], inputs), { run: projects, skipped: [] }, file);
   assert.deepEqual(selection(config, projects, null, inputs), { run: projects, skipped: [] });
   assert.deepEqual(selection({ units }, projects, [], inputs), { run: projects, skipped: [] });
