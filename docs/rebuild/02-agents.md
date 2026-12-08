@@ -46,8 +46,8 @@ public interface IProcesses
 public interface IProcess : IAsyncDisposable
 {
     PipeWriter Input { get; }                              // its stdin (PipeText.WriteLineAsync: UTF-8, no BOM, awaited without a thread)
-    LineReader Lines { get; }                              // stdout as lines, one reader for its life, each line at most the spec's MaxLine
-    LineReader ErrorLines { get; }
+    IAsyncEnumerable<string> Lines { get; }                // stdout as lines, one reader for its life, each line at most the spec's MaxLine
+    IAsyncEnumerable<string> ErrorLines { get; }
     Task<int> Exited { get; }
     ProcessUsage? Usage { get; }
     Task EndTreeAsync();                                   // the whole tree (a Windows job object), then the record goes

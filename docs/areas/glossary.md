@@ -14,9 +14,9 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 |`Line` (a session)|`Session`, `StandingSession`, `SessionKind`, `SessionFact`, `SessionState`, `SessionRows`, `SessionDelivery`, `ISessionDeeds`, `SessionManager`|session, task|a session lasts across restarts and holds parts (conversations); it is not a login
 |`Rows.Act` (a row's button)|`RowAction`|menu action|it carries no arguments: a verb, its label, and what it opens or asks
 |`Shape.Line`|`Shape.Inline`|inline element|one row in a flow, not a block
-|`LinePeer`|`JsonLinesPeer`|pipe reader|a peer speaking one JSON object per text line, over any duplex pipe
+|`LinePeer`|`JsonLinesPeer`|pipe reader|a peer speaking one JSON object per text line, over the lines a program writes and the pipe it reads
 |the kernel's platform code (`Child`, `JobObject`, `HeldProcesses`, `ProgramResolution`, `WindowsMachine`)|`Daoris.Hal` (D413)|HAL, the system layer|it abstracts the platform's processes, jobs and machine readings, not hardware; only the Host references it
-|`HeldProcesses` as the callers held it, `HeldProcess`|`IProcesses`, `IProcess` (the process port); `HeldProcesses` is Hal's real side|process creation, a process handle|its input is a `PipeWriter` and each output stream one `LineReader` for its life; a test gives its own side
+|`HeldProcesses` as the callers held it, `HeldProcess`|`IProcesses`, `IProcess` (the process port); `HeldProcesses` is Hal's real side|process creation, a process handle|its input is a `PipeWriter` and each output stream lines read by one reader for its life; a test gives its own side
 |`LineSource`|`LineReader`|line discipline|reads any `PipeReader`, not a process's stream
 |scheduler `Place`, `Ask`, private `Verdict`|`AdmissionLease`, `AdmissionRequest`, `AdmissionDecision`|scheduler admission|an exclusive key (a landing's) waits for its holder whatever the headroom; the rest is admitted on measured headroom, not a fixed quota
 |`AcpDoor`, `CodexDoor`, `ProcessDoor`, `IDoor`, `DoorStart`|`AcpTransport`, `CodexTransport`, `ProcessTransport`, `ITransport`, `TransportStart`|device transport|the connection a driver speaks over

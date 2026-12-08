@@ -25,9 +25,11 @@ on fakes except each boundary's own contract on its real side.
 
 - **The port** (`src/Daoris.Kernel/Processes.cs`, beside `ProcessSpec`), shaped from what the callers read today:
   `IProcesses.Start(spec, owner)` returns an `IProcess` (its input as a `PipeWriter` from System.IO.Pipelines, in the
-  shared framework; its output and its error stream each as the one `LineReader` it keeps for its life, bounded by the
-  spec's `MaxLine`, so no second reader of a stream can lose what the first held; `Exited`; `Usage`, which a lease reads;
-  `EndTreeAsync`; disposing ends the tree), and `LivePrograms()`, which the toolchain's prune reads. The bounded run
+  shared framework; its output and its error stream each as lines, an `IAsyncEnumerable<string>` the side reads with one
+  reader for the process's life, bounded by the spec's `MaxLine`, so no second reader of a stream can lose what the
+  first held and a later enumeration goes on where the last stopped; `Exited`, known the moment it exits; `Usage`, which
+  a lease reads; `EndTreeAsync`, which also waits for what follows the exit; disposing ends the tree), and
+  `LivePrograms()`, which the toolchain's prune reads. The bounded run
   (`ProcessRuns.RunAsync`: each line of both streams to a callback, a line past `MaxLine` said cut, the tree ended at the
   deadline) is written once over `Start`, so every side has it with the same semantics.
 - **Lines on a pipe**: `LineReader` replaces the hand-rolled `LineSource`: it takes what the pipe holds at each read whole
@@ -38,16 +40,20 @@ on fakes except each boundary's own contract on its real side.
   thread; an IOException once the other side no longer reads.
 - **The line peer** takes the lines the other side writes, the pipe it reads and the end it waits for once the output
   ended (a process's exit code), never a process. Its writes go out one at a time through an async gate, a caller's
-  cancellation ending its wait and never a write begun; its owed replies fail when the output ends, though the program
-  runs on. It stays in the kernel this slice: Drivers and Plugins, which may not reference Hal, speak it. It is a
+  cancellation ending its wait and never a write begun. Once the output ends it waits for the exit up to a grace on the
+  units' clock, so its owed replies fail naming the exit code, or at the grace where the program runs on. A transport's
+  stop waits on its agent (its interrupt written, or answered) no longer than its own grace on the run's clock, and the
+  process is then ended. It stays in the kernel this slice: Drivers and Plugins, which may not reference Hal, speak it. It is a
   transport, not the core's vocabulary (the core names no protocol): with `LineReader` and `PipeText` it leaves the
   kernel in route slice 6 (the driver port), for a place in the OS ring both Drivers and Plugins may reference.
 - **Hal** (`src/Daoris.Hal`): `Child`, `JobObject`, `HeldProcesses` (the port's real side, its records and the job per
   process), `ProgramResolution` and `WindowsMachine`, moved whole. Only the Host references it: it composes a
   `HeldProcesses` at each folder a unit kept its records in (`agents/held` for the fleet, the installer and the updater,
   `delivery/held`, `setup/held`, `plugins/held`, and `copies/held`, where Copies' two folders became one) and the machine.
-  A child's input is an in-memory `Pipe` a pump copies to its anonymous pipe, which has no asynchronous write: only the
-  pump waits on a child that does not read. `ProcessLiveness` (whether a recorded pid and start still run) stays in the
+  A child's input is an in-memory `Pipe` a pump on a thread of its own copies to its anonymous pipe, which has no
+  asynchronous write: only that thread waits on a child that does not read, never a writer's or a pool thread. The pipe
+  pauses its writer as soon as the pump has not taken a byte, so a writer (the plugins' write bound among them) feels a
+  stall where the child's own pipe fills, as before the port. `ProcessLiveness` (whether a recorded pid and start still run) stays in the
   kernel while `FileStore`'s lock reads it; it leaves with the files in slice 5. Off Windows the Host gives `Unmeasured`
   the processor count: the kernel reads no machine.
 - **The callers take the port**: Drivers' transports, fleet, installer and updater; Copies (optional: its local acts start
