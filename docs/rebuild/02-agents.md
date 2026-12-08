@@ -437,9 +437,10 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpTransport`, `Daoris.Drivers.Stub`;
   `clientCapabilities`; the adapters ignore it), the words of a refusal on a turn. Models of the two kinds are not listed (empty means any); the stub offers two.
 - The stub is not in the shipped adapter list: the tests register it (with a second stub agent and one that
   offers no model list and plays back a recording from `replay.json`).
-- On Windows a process starts suspended, joins its job and only then runs (`Child` in the kernel, from the old `HeldChild`), so no
-  child it makes is outside the job; its three streams are the host's own pipes. Elsewhere there is no job and the process starts as
-  the platform starts it.
+- On Windows a process is made inside its job, the job named at its creation, suspended until its record is written (`Child` in Hal, from
+  the old `HeldChild`), so neither it nor a child it makes is ever outside the job, and a host that ends mid-start leaves nothing (one made
+  first and joined after was left suspended in no job by a host that ended between the two); its three streams are the host's own pipes.
+  Elsewhere there is no job and the process starts as the platform starts it.
 - The Daoris assistant (`Assistant`, window slice 8, `13-window.md`, D393) is root’s conversation with one agent cast as the `assistant` role: the tools it is
   served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks are her line's asks (`Asking.PermitAsync`, the one ruler); it also judges *Get started*.
 - `StartRequest.Mode` is Own (the default), Ask, Full or Read, each but Own set as the agent's own mode

@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Daoris.Hal;
 
 /// <summary>A Windows job object that holds a process and everything it starts, so ending it ends the tree. Closing the job ends
-/// what is left, so a crashed host leaves no tree behind. A process is added while suspended (<see cref="Child"/>), so none escapes.</summary>
+/// what is left, so a crashed host leaves no tree behind. A process is made inside it (<see cref="Child"/>), so none is ever outside it.</summary>
 sealed class JobObject : IDisposable
 {
     const int ExtendedLimitInformation = 9, AccountingInformation = 1;
@@ -32,7 +32,8 @@ sealed class JobObject : IDisposable
         return new JobObject(handle);
     }
 
-    public bool Add(SafeProcessHandle process) => AssignProcessToJobObject(handle, process);
+    /// <summary>The job's handle, which a process is made in (<see cref="Child.StartIn"/>).</summary>
+    public SafeFileHandle Handle => handle;
 
     public void Terminate()
     {
@@ -100,10 +101,6 @@ sealed class JobObject : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool SetInformationJobObject(SafeFileHandle job, int infoClass, IntPtr info, uint length);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeProcessHandle process);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

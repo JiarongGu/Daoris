@@ -42,7 +42,7 @@ public sealed class HeldProcesses : IProcesses
         info.FileName = file;
         foreach (var argument in arguments) info.ArgumentList.Add(argument);
 
-        // On Windows the program starts suspended, joins its job and only then runs, so nothing it starts can be outside the job.
+        // On Windows the program is made inside its job, suspended until its record is written, so neither it nor anything it starts is ever outside the job.
         var job = JobObject.Create();
         if (job is null && OperatingSystem.IsWindows() && Interlocked.Exchange(ref unjobbed, 1) == 0) log?.Invoke("a process started with no job object to hold it: what it starts is not killed with it");
         Child child;

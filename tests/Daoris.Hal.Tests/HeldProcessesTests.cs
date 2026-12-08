@@ -92,8 +92,8 @@ public sealed class HeldProcessesTests : ProcessContract
 
     // A host that ends while it starts processes (a test host ending while the fleet's reads after a turn start their agents: the strays of 12-08 and 12-09,
     // `Daoris.Drivers.Stub.exe usage` and `app-server`, their parents gone) leaves none of them running. The program is a copy of ping under a name of this
-    // case's own, so what is left is found by its name; one left is waited for to the guard, so one held outside every job fails the case. At most ten hosts,
-    // and past the third only while twenty seconds have not passed.
+    // case's own, so what is left is found by its name; one left is waited for to the guard, so one held outside every job fails the case. At most five hosts
+    // (before the fix the first left one in each of three runs), and past the second only while ten seconds have not passed.
     [Fact]
     public async Task A_host_that_ends_while_it_starts_processes_leaves_none_of_them_running()
     {
@@ -104,7 +104,7 @@ public sealed class HeldProcessesTests : ProcessContract
         try
         {
             var clock = Stopwatch.StartNew();
-            for (var round = 0; round < 10 && (round < 3 || clock.Elapsed < TimeSpan.FromSeconds(20)); round++)
+            for (var round = 0; round < 5 && (round < 2 || clock.Elapsed < TimeSpan.FromSeconds(10)); round++)
             {
                 using (var host = Process.Start(new ProcessStartInfo("dotnet", [typeof(Program).Assembly.Location, "starts", Dir.Sub("records"), program, "-n", "600", "127.0.0.1"])
                     { UseShellExecute = false, CreateNoWindow = true })!)

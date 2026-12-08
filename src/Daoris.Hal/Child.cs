@@ -7,9 +7,10 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Daoris.Hal;
 
-/// <summary>One started program and its three streams. On Windows it is made suspended, joined to its job while it cannot yet have started anything,
-/// and only then let go by <see cref="Resume"/>, so no process it starts, however early, is born outside the job (the job allows no breakaway and
-/// ends them all with its last handle). Elsewhere there is no job, and the program starts as the platform starts it.</summary>
+/// <summary>One started program and its three streams. On Windows it is made inside its job, the job named at its creation, so there is no moment it is
+/// outside one: a host that ends at any point of a start leaves nothing, the job's last handle ending it (a child made first and joined after was left
+/// suspended in no job, nothing to resume or end it, by a host that ended between the two). It is made suspended and let go by <see cref="Resume"/> once
+/// its record is written; what it starts is in the job too (no breakaway). Elsewhere there is no job, and the program starts as the platform starts it.</summary>
 sealed class Child
 {
     static readonly UTF8Encoding Utf8 = new(false);
@@ -55,8 +56,8 @@ sealed class Child
             process.StandardError.BaseStream, process, null, IntPtr.Zero);
     }
 
-    /// <summary>Starts the program suspended in <paramref name="job"/>, its streams this process's pipes (only their ends are inherited). A program that
-    /// would not start, or could not join the job, is ended unrun and reported as the failure it is.</summary>
+    /// <summary>Starts the program suspended inside <paramref name="job"/>, its streams this process's pipes (only their ends are inherited). A program that
+    /// would not start, or that the job would not take, is not made, and the failure is thrown.</summary>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static Child StartIn(JobObject job, ProcessStartInfo info)
     {
@@ -64,17 +65,22 @@ sealed class Child
         var stdin = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.None);
         var stdout = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         var stderr = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        IntPtr handles = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
+        IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
+        var holding = false;
         try
         {
             IntPtr[] inherited = [stdin.ClientSafePipeHandle.DangerousGetHandle(), stdout.ClientSafePipeHandle.DangerousGetHandle(), stderr.ClientSafePipeHandle.DangerousGetHandle()];
             handles = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
             for (var at = 0; at < inherited.Length; at++) Marshal.WriteIntPtr(handles, at * IntPtr.Size, inherited[at]);
+            job.Handle.DangerousAddRef(ref holding);   // the job stays open until the process is made in it
+            jobs = Marshal.AllocHGlobal(IntPtr.Size);
+            Marshal.WriteIntPtr(jobs, job.Handle.DangerousGetHandle());
             var size = IntPtr.Zero;
-            InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
+            InitializeProcThreadAttributeList(IntPtr.Zero, 2, 0, ref size);
             attributes = Marshal.AllocHGlobal(size);
-            if (!InitializeProcThreadAttributeList(attributes, 1, 0, ref size)
-                || !UpdateProcThreadAttribute(attributes, 0, HandleListAttribute, handles, IntPtr.Size * inherited.Length, IntPtr.Zero, IntPtr.Zero))
+            if (!InitializeProcThreadAttributeList(attributes, 2, 0, ref size)
+                || !UpdateProcThreadAttribute(attributes, 0, HandleListAttribute, handles, IntPtr.Size * inherited.Length, IntPtr.Zero, IntPtr.Zero)
+                || !UpdateProcThreadAttribute(attributes, 0, JobListAttribute, jobs, IntPtr.Size, IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception();
 
             var startup = new StartupInfoEx { AttributeList = attributes };
@@ -103,14 +109,6 @@ sealed class Child
             }
 
             var process = new SafeProcessHandle(made.Process, true);
-            if (!job.Add(process))
-            {
-                var error = Marshal.GetLastWin32Error();
-                TerminateProcess(process, 1);
-                CloseHandle(made.Thread);
-                process.Dispose();
-                throw new InvalidOperationException($"'{info.FileName}' could not be held in its job ({new Win32Exception(error).Message}), so it was not run");
-            }
             var started = GetProcessTimes(process, out var creation, out _, out _, out _) ? DateTime.FromFileTimeUtc(creation) : DateTime.UtcNow;
             return new Child(made.ProcessId, new DateTimeOffset(started), stdin, stdout, stderr, null, process, made.Thread);
         }
@@ -129,6 +127,8 @@ sealed class Child
                 Marshal.FreeHGlobal(attributes);
             }
             if (handles != IntPtr.Zero) Marshal.FreeHGlobal(handles);
+            if (jobs != IntPtr.Zero) Marshal.FreeHGlobal(jobs);
+            if (holding) job.Handle.DangerousRelease();
             if (environment != IntPtr.Zero) Marshal.FreeHGlobal(environment);
         }
     }
@@ -212,7 +212,7 @@ sealed class Child
         return block.Append('\0').ToString();
     }
 
-    const int HandleListAttribute = 0x00020002, UseStdHandles = 0x00000100;
+    const int HandleListAttribute = 0x00020002, JobListAttribute = 0x0002000D, UseStdHandles = 0x00000100;
     const uint ExtendedStartupInfoPresent = 0x00080000, UnicodeEnvironment = 0x00000400, Suspended = 0x00000004, NoWindow = 0x08000000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
