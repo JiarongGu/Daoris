@@ -435,11 +435,11 @@ public class ProveTests
         var copy = rig.CopyPath("work");
         switch (how)
         {
-            case "same tree": Repo.GitIn(copy, "commit", "-q", "--allow-empty", "-m", "again"); break;
-            case "replayed": rig.Repo.Commit("c.txt", "later\n", "line moves on"); Repo.GitIn(copy, "rebase", "main"); break;
+            case "same tree": Repo.GitIn(copy, true, "commit", "-q", "--allow-empty", "-m", "again"); break;
+            case "replayed": rig.Repo.Commit("c.txt", "later\n", "line moves on"); Repo.GitIn(copy, true, "rebase", "main"); break;
             default: rig.Commit("work", "d.txt", "more\n"); break;
         }
-        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, true, "rev-parse", "HEAD").Trim(), Bound);
         await other.DisposeAsync();
         await looking;
         Assert.False(File.Exists(Path.Combine(rig.Repo.Folder, "b.txt")));   // the wait did not land the candidate it had judged
@@ -502,9 +502,9 @@ public class ProveTests
         using var rig = new Rig("{ \"checks\": [] }\n");
         var session = new SessionId("rename"); await rig.Take(session);
         var copy = rig.CopyPath("rename");
-        Repo.GitIn(copy, "mv", "daoris.json", "daoris.old.json");
-        Repo.GitIn(copy, "commit", "-q", "-m", "move the declaration");
-        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
+        Repo.GitIn(copy, true, "mv", "daoris.json", "daoris.old.json");
+        Repo.GitIn(copy, true, "commit", "-q", "-m", "move the declaration");
+        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, true, "rev-parse", "HEAD").Trim(), Bound);
         await rig.Delivery.LookAsync(Bound);
         Assert.Equal(["daoris.json", "daoris.old.json"], rig.Reviews.RootPaths);
     }

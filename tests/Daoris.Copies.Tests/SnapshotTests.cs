@@ -9,10 +9,8 @@ public class SnapshotTests
     public async Task A_line_is_read_at_its_commit_with_each_files_blob_id_and_a_blobs_text_and_a_missing_line_has_no_commit()
     {
         using var scratch = new Scratch();
-        var repo = new Repo(scratch);
-        repo.Commit("a.txt", "one\n", "first");
-        Directory.CreateDirectory(Path.Combine(repo.Folder, "src"));
-        var tip = repo.Commit(Path.Combine("src", "b.json"), "{\"b\":1}\n", "second");
+        var repo = Repo.Seeded(scratch.Sub("repo"), ("a.txt", "one\n", "first"), ("src/b.json", "{\"b\":1}\n", "second"));
+        var tip = repo.Git("rev-parse", "HEAD").Trim();
         using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
         var id = new RepoId("r");
 

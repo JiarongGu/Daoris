@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Daoris.Copies;
 using Daoris.Kernel;
 using Slots = Daoris.Copies.Copies;
@@ -27,27 +26,10 @@ sealed class Workspace : IDisposable
     public static RepoId Id(string name) => new(name);
 
     /// <summary>A repository on `main` holding these files (a path with `/`, its text) in one commit.</summary>
-    public string Add(string name, params (string Path, string? Text)[] files)
-    {
-        folders[name] = Sub("repos/" + name);
-        Directory.CreateDirectory(folders[name]);
-        foreach (var setting in new[] { new[] { "init", "-q", "-b", "main" }, ["config", "user.name", "t"], ["config", "user.email", "t@example.invalid"], ["config", "commit.gpgsign", "false"], ["config", "core.autocrlf", "false"] }) Git(name, setting);
-        return Commit(name, "first", files);
-    }
+    public void Add(string name, params (string Path, string Text)[] files) => Repo.Seeded(folders[name] = Sub("repos/" + name), [.. files.Select(f => (f.Path, f.Text, "first"))]);
 
     /// <summary>One more commit on the line: each file written (a null text removes it); returns the commit.</summary>
-    public string Commit(string name, string message, params (string Path, string? Text)[] files)
-    {
-        foreach (var (path, text) in files)
-        {
-            var at = Path.Combine(folders[name], path);
-            if (text is null) File.Delete(at);
-            else { Directory.CreateDirectory(Path.GetDirectoryName(at)!); File.WriteAllText(at, text); }
-        }
-        Git(name, "add", "-A");
-        Git(name, "commit", "-q", "-m", message);
-        return Git(name, "rev-parse", "HEAD").Trim();
-    }
+    public string Commit(string name, string message, params (string Path, string? Text)[] files) => Repo.CommitIn(folders[name], message, files);
 
     public string Blob(string name, string path) => Git(name, "rev-parse", $"HEAD:{path}").Trim();
 
@@ -63,17 +45,7 @@ sealed class Workspace : IDisposable
             Kinds = kinds ?? RepositoryMap.StarterKinds, Versions = versions ?? Readers.Versions, Scrub = text => text.Replace(Root, "<root>"),
         });
 
-    string Git(string name, params string[] args)
-    {
-        var info = new ProcessStartInfo("git") { WorkingDirectory = folders[name], RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var variable in info.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList()) info.Environment.Remove(variable);
-        foreach (var a in args) info.ArgumentList.Add(a);
-        using var process = Process.Start(info)!;
-        var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
-        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
-        return process.ExitCode == 0 ? output : throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
-    }
+    string Git(string name, params string[] args) => Repo.GitIn(folders[name], true, args);
 
     public void Dispose()
     {

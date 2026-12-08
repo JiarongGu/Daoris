@@ -14,8 +14,7 @@ public class MergeToLineTests
     /// <summary>main: base, then `feature` with b.txt; the line is left at base and checked out in the main checkout.</summary>
     static (Repo Repo, string Feature) Fork(Scratch scratch)
     {
-        var repo = new Repo(scratch);
-        repo.Commit("a.txt", "one\n", "base");
+        var repo = Repo.Seeded(scratch.Sub("repo"), ("a.txt", "one\n", "base"));
         repo.Git("switch", "-q", "-c", "feature");
         var feature = repo.Commit("b.txt", "feature\n", "feature work");
         repo.Git("switch", "-q", "main");
@@ -90,9 +89,8 @@ public class MergeToLineTests
     public async Task An_operation_open_in_the_checkout_or_an_ignored_file_in_the_merges_way_refuses_and_nothing_is_lost()
     {
         using var scratch = new Scratch();
-        var repo = new Repo(scratch);
-        repo.Commit(".gitignore", "b.txt\n", "ignore");
-        var start = repo.Commit("a.txt", "one\n", "base");
+        var repo = Repo.Seeded(scratch.Sub("repo"), (".gitignore", "b.txt\n", "ignore"), ("a.txt", "one\n", "base"));
+        var start = repo.Git("rev-parse", "HEAD").Trim();
         repo.Git("switch", "-q", "-c", "feature");
         File.WriteAllText(Path.Combine(repo.Folder, "b.txt"), "feature\n");
         repo.Git("add", "-f", "b.txt");

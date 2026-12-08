@@ -138,14 +138,14 @@ public class DeliveryTests
         var remote = new Scratch();
         try
         {
-            Repo.GitIn(remote.Path, "init", "-q", "--bare", "-b", "main");
+            Repo.GitIn(remote.Path, true, "init", "-q", "--bare", "-b", "main");
             using var rig = new Rig("""{ "delivery": { "push": true } }""");
             rig.Repo.Git("remote", "add", "origin", remote.Path);
             var clash = await rig.Build("clash", "a.txt", "theirs\n");
             rig.Repo.Commit("a.txt", "ours\n", "line edit");
             await rig.Delivery.LandAsync(clash.Run, Rig.Id, clash.Commit, Bound);
             await rig.Delivery.LookAsync(Bound);
-            Assert.Equal("", Repo.GitIn(remote.Path, "branch", "--list").Trim());   // no proof, no push
+            Assert.Equal("", Repo.GitIn(remote.Path, true, "branch", "--list").Trim());   // no proof, no push
 
             var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
             rig.Repo.Git("remote", "set-url", "origin", rig.Scratch.Sub("nowhere.git"));
@@ -157,7 +157,7 @@ public class DeliveryTests
             rig.Repo.Git("remote", "set-url", "origin", remote.Path);
             await rig.Delivery.LookAsync(Bound);
             Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
-            Assert.Equal(rig.Repo.Git("rev-parse", "main").Trim(), Repo.GitIn(remote.Path, "rev-parse", "main").Trim());
+            Assert.Equal(rig.Repo.Git("rev-parse", "main").Trim(), Repo.GitIn(remote.Path, true, "rev-parse", "main").Trim());
         }
         finally { remote.Dispose(); }
     }

@@ -10,12 +10,14 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The stand-in agent, the scratch repository and the test clock are the Drivers, Delivery and Kernel tests' own files, shared rather than copied. -->
+    <!-- The stand-in agent, the scratch repository, the delivery rig and the test clock are the Drivers, Copies, Delivery and Kernel tests' own files, shared rather than copied. -->
     <Compile Include="..\Daoris.Drivers.Tests\TestAgents.cs" Link="TestAgents.cs" />
+    <Compile Include="..\Daoris.Copies.Tests\Repo.cs" Link="Repo.cs" />
     <Compile Include="..\Daoris.Delivery.Tests\Support.cs" Link="DeliverySupport.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
+    <Using Include="Daoris.Copies.Tests" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
   <ItemGroup>

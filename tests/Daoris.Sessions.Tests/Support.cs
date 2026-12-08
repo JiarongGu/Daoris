@@ -162,7 +162,7 @@ sealed class World : IDisposable
     public readonly SemaphoreSlim LoggedSignal = new(0);
     Repo? other;
     /// <summary>Where a repository sits: `other` has a repository of its own, every other name is the one `r`.</summary>
-    string Locate(string name) => name == "other" ? (other ??= Repo.Seeded(otherScratch, null, null)).Folder : Repo.Folder;
+    string Locate(string name) => name == "other" ? (other ??= Rig.Seed(otherScratch, null, null)).Folder : Repo.Folder;
     public readonly FakeClock Clock = new();
     public readonly Repo Repo;
     /// <summary>Whether the supervisor role is seated for the sessions (nobody holds it in Work, so what a session asks it stands vacant: root answers).</summary>
@@ -226,7 +226,7 @@ sealed class World : IDisposable
     {
         ReaderAgent = reader;
         Flaky = new FlakyAgents(() => Spy);
-        Repo = Repo.Seeded(Scratch, declaration, files);
+        Repo = Rig.Seed(Scratch, declaration, files);
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         StubHome = Scratch.Sub("stub-home");
         A = Accounts.Add(TestAgents.Stub, StubHome);

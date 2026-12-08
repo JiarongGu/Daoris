@@ -13,11 +13,11 @@ public class GitRunnerTests
     public async Task A_call_ignores_a_inherited_repository_locator_and_sets_long_paths()
     {
         using var scratch = new Scratch();
-        var repo = new Repo(scratch);
+        var repo = Repo.Seeded(scratch.Sub("repo"));
         var elsewhere = new Scratch();
         try
         {
-            var other = new Repo(elsewhere);
+            var other = Repo.Seeded(elsewhere.Sub("repo"));
             var inherited = new Dictionary<string, string?>
             {
                 ["PATH"] = Environment.GetEnvironmentVariable("PATH"),
