@@ -27,8 +27,8 @@
         "tests/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 2229,
-        "tests": 1641,
+        "production": 2237,
+        "tests": 1647,
         "ratio": 0.74
       }
     },
@@ -44,9 +44,9 @@
         "tests/Daoris.Hal.Tests/"
       ],
       "ceiling": {
-        "production": 664,
-        "tests": 429,
-        "ratio": 0.65
+        "production": 675,
+        "tests": 430,
+        "ratio": 0.64
       }
     },
     {
@@ -62,9 +62,9 @@
         "tests/Daoris.Drivers.Stub/"
       ],
       "ceiling": {
-        "production": 5409,
-        "tests": 6261,
-        "ratio": 1.16
+        "production": 5414,
+        "tests": 6296,
+        "ratio": 1.17
       }
     },
     {
@@ -289,7 +289,7 @@
       "tests": [],
       "ceiling": {
         "production": 1121,
-        "tests": 986,
+        "tests": 987,
         "ratio": 0.88
       }
     }
