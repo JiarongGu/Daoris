@@ -10,7 +10,7 @@ namespace Daoris.Hal.Tests;
 public abstract class ProcessContract : IDisposable
 {
     protected static readonly TimeSpan Guard = TimeSpan.FromSeconds(30);
-    protected readonly Scratch Dir = new();
+    private protected readonly Scratch Dir = new();
     readonly List<IProcess> started = [];
 
     protected abstract IProcesses Processes { get; }

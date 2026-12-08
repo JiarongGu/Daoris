@@ -20,6 +20,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Drivers\Daoris.Drivers.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
+    <Using Include="Daoris.Hal" />
     <ProjectReference Include="..\Daoris.Drivers.Stub\Daoris.Drivers.Stub.csproj" />
   </ItemGroup>
 </Project>

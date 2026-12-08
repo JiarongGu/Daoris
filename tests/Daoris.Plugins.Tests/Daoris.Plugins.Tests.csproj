@@ -16,5 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Plugins\Daoris.Plugins.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
+    <Using Include="Daoris.Hal" />
   </ItemGroup>
 </Project>

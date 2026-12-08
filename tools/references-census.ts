@@ -42,10 +42,13 @@ const referencesOf = (file: string) =>
 
 // Each reference a project of a unit holds that the unit may not: one line each, naming both projects. The table is the units' own
 // `references` in tools/units.json: "any" for a unit that composes the others (the host), and a unit without the field fails, so a
-// field left out never skips a unit.
-export function violations(root: string, config: { units: Scope[]; testStub?: string }): string[] {
-  const { units, testStub } = config;
+// field left out never skips a unit. The system layer (`system`, design 52: the real processes behind the kernel's ports) is also open to
+// the test projects of a unit outside the `core`, whose tests run against the real thing; a core unit's projects and tests never reference
+// it, whatever its row lists.
+export function violations(root: string, config: { units: Scope[]; testStub?: string; core?: string[]; system?: string }): string[] {
+  const { units, testStub, core = [], system } = config;
   const named = new Map(units.map((u) => [projectOf(u.paths[0]), u.id]));
+  const layer = [...named].find(([, id]) => id === system)?.[0];
   const found: string[] = [];
   for (const unit of units) {
     if (unit.references === "any") continue;
@@ -59,7 +62,11 @@ export function violations(root: string, config: { units: Scope[]; testStub?: st
       for (const file of csprojs(root, dir)) {
         const name = file.replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, "");
         for (const ref of referencesOf(file)) {
-          if (ref === name || ref === testStub && isTest || isTest && ref === mine || may.has(ref)) continue;
+          if (ref === layer && core.includes(unit.id)) {
+            found.push(`${name} references ${ref}, the system layer, which no project or test project of a core unit references (core in tools/units.json)`);
+            continue;
+          }
+          if (ref === name || ref === testStub && isTest || isTest && ref === mine || isTest && ref === layer || may.has(ref)) continue;
           found.push(`${name} references ${ref}, which the ${unit.id} unit may not (it may reference: ${[...may].join(", ") || "nothing"})`);
         }
       }

@@ -7,7 +7,8 @@ import { join } from "node:path";
 export type Unit = { id: string; references?: string[] | "any"; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
 export type CutOver = { unit: string; at: string; total: number };
 // onChange: the units whose test projects the checks' test step runs only when a branch changes them (tools/rebuild-checks.ts `selection`).
-export type Config = { testStub?: string; units: Unit[]; cutOvers: CutOver[]; sleeps?: number; onChange?: string[] };
+// core and system: the units that never reference the system layer, and that layer (tools/references-census.ts).
+export type Config = { testStub?: string; units: Unit[]; cutOvers: CutOver[]; sleeps?: number; onChange?: string[]; core?: string[]; system?: string };
 export type Row = { id: string; production: number; tests: number; over: boolean; unit: Unit };
 
 const codeFile = /\.(cs|ts|tsx|mjs)$/;

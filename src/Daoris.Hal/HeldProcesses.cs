@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using System.IO.Pipelines;
 using System.Text;
+using Daoris.Kernel;
 
-namespace Daoris.Kernel;
+namespace Daoris.Hal;
 
 /// <summary>The process port's real side: starts processes and keeps a record file for each while it lives, so a host that died cannot leave a stray unnoticed.</summary>
 public sealed class HeldProcesses : IProcesses

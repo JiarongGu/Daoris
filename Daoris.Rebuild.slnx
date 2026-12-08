@@ -2,6 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/Daoris.Kernel/Daoris.Kernel.csproj" />
     <Project Path="tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj" />
+    <Project Path="src/Daoris.Hal/Daoris.Hal.csproj" />
+    <Project Path="tests/Daoris.Hal.Tests/Daoris.Hal.Tests.csproj" />
     <Project Path="src/Daoris.Access/Daoris.Access.csproj" />
     <Project Path="tests/Daoris.Access.Tests/Daoris.Access.Tests.csproj" />
     <Project Path="src/Daoris.Copies/Daoris.Copies.csproj" />

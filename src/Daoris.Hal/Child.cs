@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace Daoris.Kernel;
+namespace Daoris.Hal;
 
 /// <summary>One started program and its three streams. On Windows it is made suspended, joined to its job while it cannot yet have started anything,
 /// and only then let go by <see cref="Resume"/>, so no process it starts, however early, is born outside the job (the job allows no breakaway and

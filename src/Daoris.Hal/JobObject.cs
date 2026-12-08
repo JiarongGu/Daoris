@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Daoris.Kernel;
 using Microsoft.Win32.SafeHandles;
 
-namespace Daoris.Kernel;
+namespace Daoris.Hal;
 
 /// <summary>A Windows job object that holds a process and everything it starts, so ending it ends the tree. Closing the job ends
 /// what is left, so a crashed host leaves no tree behind. A process is added while suspended (<see cref="Child"/>), so none escapes.</summary>

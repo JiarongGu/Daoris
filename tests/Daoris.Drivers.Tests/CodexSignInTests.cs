@@ -93,7 +93,7 @@ public class CodexSignInTests : IDisposable
     {
         var id = h.Accounts.Add(new AgentId(kind), h.Home("a"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.SignInAsync(id, CancellationToken.None, p => throw new InvalidOperationException("the card broke")));
-        Assert.Empty(new Daoris.Kernel.HeldProcesses(h.Dir.Sub("records")).LivePrograms());
+        Assert.Empty(new HeldProcesses(h.Dir.Sub("records")).LivePrograms());
     }
 
     [Fact]

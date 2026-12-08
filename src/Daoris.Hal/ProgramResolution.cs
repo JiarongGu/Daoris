@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Daoris.Kernel;
+namespace Daoris.Hal;
 
 /// <summary>Turns the program a spec names into a file Windows can start without a shell: an npm-installed program becomes node
 /// plus its script, a bare name only an .exe found on PATH.</summary>

@@ -1,6 +1,7 @@
 using Daoris.Drivers;
 using Daoris.Copies;
 using Daoris.Delivery;
+using Daoris.Hal;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Sessions;

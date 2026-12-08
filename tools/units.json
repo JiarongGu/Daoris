@@ -9,6 +9,13 @@
     "sessions"
   ],
   "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route); Host and Sessions are whole-stack suites until the route's slices 3 and 4 rewrite them. The whole set runs with --all at the route's phase ends.",
+  "system": "hal",
+  "core": [
+    "kernel",
+    "access",
+    "work"
+  ],
+  "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census). Sessions is core by design 52's route and joins once its tests start no real process: until then they start the stub agent through the real process host (docs/rebuild/35-core-and-hal.md).",
   "units": [
     {
       "id": "kernel",
@@ -23,6 +30,23 @@
         "production": 2787,
         "tests": 1746,
         "ratio": 0.63
+      }
+    },
+    {
+      "id": "hal",
+      "references": [
+        "kernel"
+      ],
+      "paths": [
+        "src/Daoris.Hal/"
+      ],
+      "tests": [
+        "tests/Daoris.Hal.Tests/"
+      ],
+      "ceiling": {
+        "production": 644,
+        "tests": 398,
+        "ratio": 0.62
       }
     },
     {
