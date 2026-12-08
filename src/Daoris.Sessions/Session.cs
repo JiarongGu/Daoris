@@ -11,24 +11,24 @@ using AgentTurnEnded = Daoris.Drivers.TurnEnded;
 
 namespace Daoris.Sessions;
 
-/// <summary>One line: its fact log and its open part, with the delivery half (<see cref="SessionDelivery"/>: the copy, the head submitted, the landing watched, the exit) it holds. Every decision runs under one gate, so a word, a turn's end and a
+/// <summary>One session: its fact log and its open part, with the delivery half (<see cref="SessionDelivery"/>: the copy, the head submitted, the landing watched, the exit) it holds. Every decision runs under one gate, so a word, a turn's end and a
 /// red are answered one at a time; a fact is written before anyone is told what it records. A failure is a `Waits` with its reason, and its timer
-/// wakes the line to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
-internal sealed class Session(SessionManager lines, string id, SessionWords opened, SessionKind kind, FactLog<SessionFact> log)
+/// wakes the session to do again what it left undone, 1, 4 and 16 minutes after the fault, then every 16.</summary>
+internal sealed class Session(SessionManager manager, string id, SessionWords opened, SessionKind kind, FactLog<SessionFact> log)
 {
     SessionId Key => new(id);
     SessionDelivery? delivery;
-    /// <summary>The delivery half: this line's copy, its head submitted to Delivery, and the tools that act on the copy; none for a standing line, which has no copy to take, no head to submit and no landing to watch.</summary>
+    /// <summary>The delivery half: this session's copy, its head submitted to Delivery, and the tools that act on the copy; none for a standing session, which has no copy to take, no head to submit and no landing to watch.</summary>
     internal SessionDelivery? Delivery => kind.Delivery is { } make ? LazyInitializer.EnsureInitialized(ref delivery, () => make(this)) : null;
-    /// <summary>The delivery half where the line has one: what only a builder's line does (its tools, its end) goes through here.</summary>
+    /// <summary>The delivery half where the session has one: what only a builder's session does (its tools, its end) goes through here.</summary>
     internal SessionDelivery Delivered => Delivery ?? throw Refused("standing", "a standing line has no delivery");
     internal bool Unheld { init { if (Delivery is { } held) held.Unheld = value; } }
-    /// <summary>The role the line's parts are cast to and scoped by, and the folder they work in: the kind's.</summary>
+    /// <summary>The role the session's parts are cast to and scoped by, and the folder they work in: the kind's.</summary>
     string Role => kind.Role;
     string Folder => kind.Folder(this);
     bool CopyHeld() => Delivery?.CopyHeld() ?? true;
     Task<bool> SubmitAsync(SessionState state) => Delivery?.SubmitHeadAsync(state) ?? Task.FromResult(true);
-    /// <summary>Where the line's repository sits for the access it is read at: the machine for a standing line.</summary>
+    /// <summary>Where the session's repository sits for the access it is read at: the machine for a standing session.</summary>
     string Place => kind.Place();
     internal SessionWords Opened => opened;
     const int LastCap = 4_000, TurnBudget = 28_000, FailureCap = 300;
@@ -57,7 +57,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         public string Name = name;
         public readonly System.Text.StringBuilder Last = new();
         public bool Superseded, Wrote, Resumed, TurnSeen, Broke = true;   // Broke: the next chunk begins a new message
-        public bool Spoken;   // the message being built was written as a Spoke (a standing line)
+        public bool Spoken;   // the message being built was written as a Spoke (a standing session)
         public string Sent = "";
         public Spent? Turn;   // what the agent reported spending that no fact holds yet: the next turn's end or the part's end writes it
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -68,10 +68,10 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     Part? current;
 
     Asking? asking;
-    internal Asking Asks => asking ??= new Asking(lines, id, kind, () => Folder, () => State, Append, part => Hear(part, () => HeardPartAsync(part)));
+    internal Asking Asks => asking ??= new Asking(manager, id, kind, () => Folder, () => State, Append, part => Hear(part, () => HeardPartAsync(part)));
 
     /// <summary>The tools one part's builder is served over its own connection: `ask` to a role (the `panel` a brainstorm), `ask_part` for another
-    /// repository, `say` to the line's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this line: none takes a line, a session or a sender, so
+    /// repository, `say` to the session's supervisor, and Daoris's own tools (`OwnTools`). They speak as that part's actor from this session: none takes a session, a ledger session or a sender, so
     /// nothing in a call says who calls.</summary>
     IReadOnlyList<Tool> ToolsOf(Actor actor) => kind.Tools(this, actor);
 
@@ -96,7 +96,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         .. Delivered.Tools,
     ];
 
-    /// <summary>The asks a rule allowed this line's builder since this host began, counted by tool.</summary>
+    /// <summary>The asks a rule allowed this session's builder since this host began, counted by tool.</summary>
     internal IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed => asking?.Allowed ?? [];
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<int, PartFigures> figures = new();
@@ -107,7 +107,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     void Figure(Part part, Func<PartFigures, PartFigures> change)
     {
         figures.AddOrUpdate(part.Id, _ => change(new PartFigures()), (_, was) => change(was));
-        lines.Changed();
+        manager.Changed();
     }
 
     async Task<bool> SayToAsync(Part part, string text, long root)
@@ -117,15 +117,15 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         return true;
     }
 
-    /// <summary>The agent's tokens as the line keeps them, mapped here at the edge so a name changed in Agents never changes a stored fact.</summary>
+    /// <summary>The agent's tokens as the session keeps them, mapped here at the edge so a name changed in Agents never changes a stored fact.</summary>
     static Spent Spend(TurnTokens t) => new(t.Turn.Input, t.Turn.Cached, t.Turn.Output, t.ByModel.ToDictionary(m => m.Key, m => new Spent(m.Value.Input, m.Value.Cached, m.Value.Output)));
 
-    internal SessionManagerOptions Options => lines.Options;
-    internal CancellationToken Life => lines.Life.Token;
+    internal SessionManagerOptions Options => manager.Options;
+    internal CancellationToken Life => manager.Life.Token;
 
     public string Id => id;
 
-    /// <summary>The line's facts with their times and their fold: the log is read once, at the first look, and each fact written after is folded onto it as it is written (<see cref="SessionState.Step"/>),
+    /// <summary>The session's facts with their times and their fold: the log is read once, at the first look, and each fact written after is folded onto it as it is written (<see cref="SessionState.Step"/>),
     /// so a change never walks the log again however long a conversation has run. The rows and every look read this.</summary>
     internal (ImmutableList<(DateTimeOffset At, SessionFact Fact)> Facts, SessionState State) Folded
     {
@@ -148,7 +148,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     /// <summary>What the builder last said: its latest turn's last message, as the turn kept it.</summary>
     internal string? Closing() => State.Turns.LastOrDefault()?.Last;
 
-    /// <summary>The facts as folded so far; a line not yet folded (a log that may be empty, a new line's) reads its log.</summary>
+    /// <summary>The facts as folded so far; a session not yet folded (a log that may be empty, a new session's) reads its log.</summary>
     public IReadOnlyList<SessionFact> Facts()
     {
         lock (folded) if (kept is { } k) return [.. k.Facts.Select(e => e.Fact)];
@@ -160,19 +160,19 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         if (Life.IsCancellationRequested) return;   // the host is ending: what a dead process cannot write is not written
         lock (folded)   // one step: whoever reads the fact never folds without it
         {
-            var at = lines.Clock.GetUtcNow();
+            var at = manager.Clock.GetUtcNow();
             log.Append(fact, at: at);   // the log keeps the moment the fold has
             if (kept is { } k) kept = (k.Facts.Add((at, fact)), SessionState.Step(k.State, at, fact)!);   // not yet read: the first read holds it
         }
-        lines.Changed();
+        manager.Changed();
     }
 
     // ---- parts ----
 
-    /// <summary>Opens the builder of a line that has no part; a failure is a wait its own timer retries, never the caller's concern.</summary>
+    /// <summary>Opens the builder of a session that has no part; a failure is a wait its own timer retries, never the caller's concern.</summary>
     public Task OpenFirstPartAsync(CancellationToken ct) => WithGate(() => OpenFirstHeldAsync(), ct);
 
-    /// <summary>The account the builder row names (by its name) among the accounts of the agent the line starts on; none where the row says `any` or names none.</summary>
+    /// <summary>The account the builder row names (by its name) among the accounts of the agent the session starts on; none where the row says `any` or names none.</summary>
     AccountId? CastAccount()
     {
         var state = State;
@@ -180,7 +180,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         return Options.Accounts.Of(AgentOf(state)).Select(a => a.Id).FirstOrDefault(id => id.Value == cast.Account);
     }
 
-    /// <summary>The same, the gate held; a line a look found part-less may have been given its part meanwhile.</summary>
+    /// <summary>The same, the gate held; a session a look found part-less may have been given its part meanwhile.</summary>
     async Task OpenFirstHeldAsync(bool tell = false)
     {
         if (State.Parts.Count > 0) return;
@@ -190,16 +190,16 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
-    /// <summary>Opening a part failed: the line waits to be placed with the reason, and its timer tries again after a backoff.</summary>
+    /// <summary>Opening a part failed: the session waits to be placed with the reason, and its timer tries again after a backoff.</summary>
     void Failed(Exception e)
     {
         Append(new MoveFailed(e.Message, (e as NoAccountReady)?.Agent.Value));
         var state = State;
         if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
-        if (state.FailedAt is { } failed) lines.Due(id, failed + Backoff(state.Failures));   // from the failure's own time, as the look reads it
+        if (state.FailedAt is { } failed) manager.Due(id, failed + Backoff(state.Failures));   // from the failure's own time, as the look reads it
     }
 
-    /// <summary>What a part with no memory of the line is told first: the standing words and the brief, the brief in a file where it is long.</summary>
+    /// <summary>What a part with no memory of the session is told first: the standing words and the brief, the brief in a file where it is long.</summary>
     string BriefedPrompt(SessionState state) =>
         Brief.Prompt(kind.Brief(), Brief.Of(state, opened, Brief.Bound), brief => Spill("brief")(brief));
 
@@ -207,11 +207,11 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
 
     int looks;
 
-    /// <summary>The scheduler's ask for the line's next part, for one agent: queued once and kept while it waits (its place in the fair order with it), used when the part opens,
-    /// withdrawn by a stop, a hand-over, the line's end, or a look whose route no longer opens a part (<see cref="opening"/>). Never awaited: the scheduler's grant wakes the line, whose
+    /// <summary>The scheduler's ask for the session's next part, for one agent: queued once and kept while it waits (its place in the fair order with it), used when the part opens,
+    /// withdrawn by a stop, a hand-over, the session's end, or a look whose route no longer opens a part (<see cref="opening"/>). Never awaited: the scheduler's grant wakes the session, whose
     /// look asks again under the Gate. Kept in memory only: a restart has none, and asks afresh.</summary>
     Ticket? ticket;
-    /// <summary>Whether the line's next part waits on the scheduler's ask.</summary>
+    /// <summary>Whether the session's next part waits on the scheduler's ask.</summary>
     internal bool Waiting => ticket is not null;
     AgentId? ticketFor;
     bool opening;   // the look's route asked to open a part in this pass
@@ -219,10 +219,10 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     /// <summary>Whether the scheduler granted the ask: its change is a look then.</summary>
     internal bool Granted => Volatile.Read(ref ticket)?.Lease is not null;
 
-    /// <summary>Why the line's next part waits for the machine and until when, read live from its ask; none without one.</summary>
+    /// <summary>Why the session's next part waits for the machine and until when, read live from its ask; none without one.</summary>
     internal (string Name, Daoris.Kernel.Rows.Words Why, DateTimeOffset Until)? Machine => Options.Scheduler.Wait(Daoris.Kernel.AdmissionRequest.Session, id);
 
-    /// <summary>The repository of a session the builder asked of another that has not answered yet, the line's wait while parked; none without one.</summary>
+    /// <summary>The repository of a session the builder asked of another that has not answered yet, the session's wait while parked; none without one.</summary>
     internal string? AskedOf => !kind.AsksOfParts ? null : Options.Work.PartsOf(Key).FirstOrDefault(p => !State.Words.Any(w => w.Key == SessionState.HeardKey("part", p.Part.Value))).Repo;
 
     /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the row's wait goes with it.</summary>
@@ -230,11 +230,11 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     {
         if (Interlocked.Exchange(ref ticket, null) is not { } held) return;
         held.Withdraw();
-        lines.Changed();
+        manager.Changed();
     }
 
     /// <summary>Opens the next part, on the part before it agent unless one is named, where the machine admits it, the gate held: never for a session that exited, and always in a copy
-    /// the line holds (one a restart freed is taken again). Its ask is validated (what the start would be refused for throws) and queued once, or kept; waiting, it opens nothing, and
+    /// the session holds (one a restart freed is taken again). Its ask is validated (what the start would be refused for throws) and queued once, or kept; waiting, it opens nothing, and
     /// its row reads why and until when from the ask. The prompt is made only once the part may open; with <paramref name="tell"/> the held words are told after it, marked told only
     /// once the part opened with its run open (one that ended at its open keeps them for the next).</summary>
     async Task OpenPartAsync(string why, Func<string?> prompt, string? resume, AccountId? account, AgentId? agent = null, bool tell = false)
@@ -257,10 +257,10 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
             if (ticket is not null && ticketFor != agent) Withdraw();   // asked for another agent
             if (ticket is null) (ticketFor, ticket) = (agent, Options.Agents.Admit(request, new Seating(id, state.Started.Repo, Role, Options.Turn())));
             lease = ticket.Lease;
-            if (lease is null) { lines.Changed(); return; }   // its row says why
+            if (lease is null) { manager.Changed(); return; }   // its row says why
             ticket = null;
         }
-        lines.Changed();
+        manager.Changed();
         try
         {
             if (tell) await TellAsync((text, root) => StartPartAsync(request with { Prompt = text }, why, root, Interlocked.Exchange(ref lease, null)), prompt());
@@ -269,12 +269,12 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         finally { if (lease is not null) await lease.DisposeAsync(); }   // nothing was started on it
     }
 
-    /// <summary>Starts the part's agent on the lease admitted and opens the part on what the line holds now; the one before has ended (its fact written) by now. Whether its run is
+    /// <summary>Starts the part's agent on the lease admitted and opens the part on what the session holds now; the one before has ended (its fact written) by now. Whether its run is
     /// open after the start: one that ended at its open (a resume refused) took nothing it was told.</summary>
     async Task<bool> StartPartAsync(StartRequest request, string why, long root, AdmissionLease? lease)
     {
         var (state, agent, prompt, resume) = (State, request.Agent, request.Prompt, request.ResumeConversation);
-        // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) alike serves the line's session, minted with its id.
+        // A builder is an actor of its own; a part that goes on from an earlier one (a resume, a part after a restart, a hand-over) alike serves the session's ledger session, minted with its id.
         var previous = state.Parts.LastOrDefault()?.Actor is { } before ? Options.Actors.Get(before) : null;
         var actor = Options.Actors.Mint(ActorKind.Agent, previous, new ActorScope(Role, id, state.Started.Repo, agent.Value));
         var tools = ToolsOf(actor);
@@ -360,13 +360,13 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         finally { part.Ended.TrySetResult(); }
     }
 
-    /// <summary>A standing line keeps every message, not each turn's last: written once, as the message ends, bounded as a turn's last message is (the whole in a file beyond it).</summary>
+    /// <summary>A standing session keeps every message, not each turn's last: written once, as the message ends, bounded as a turn's last message is (the whole in a file beyond it).</summary>
     void Speak(Part part)
     {
         if (!kind.KeepsEveryMessage || part.Spoken || part.Last.Length == 0) return;
         part.Spoken = true;
         var text = part.Last.ToString();
-        Append(new Spoke(part.Id, text.Length <= LastCap ? text : text[..LastCap], text.Length <= LastCap || Spilled("spoke", text) is not { } file ? null : Path.GetFileName(file)));   // named in the line's folder, no machine path
+        Append(new Spoke(part.Id, text.Length <= LastCap ? text : text[..LastCap], text.Length <= LastCap || Spilled("spoke", text) is not { } file ? null : Path.GetFileName(file)));   // named in the session's folder, no machine path
     }
 
     /// <summary>Deals with the last turn's end: reads the copy's head (a commit beyond the last submitted is the builder's, and goes to
@@ -389,7 +389,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         finally { Gate.Release(); }
     }
 
-    /// <summary>The open part is idle and has nothing to tell: its end is written as `Parked` (the fact before the act), then its process ends and its place goes back. The line goes on
+    /// <summary>The open part is idle and has nothing to tell: its end is written as `Parked` (the fact before the act), then its process ends and its place goes back. The session goes on
     /// in the same conversation when a word is kept (<see cref="Decision.Reopen"/>). A part whose turn runs, or that is not this process's, is left. The gate is held.</summary>
     async Task ParkAsync()
     {
@@ -399,18 +399,18 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         await part.Run.FinishAsync();
     }
 
-    /// <summary>A line whose supervisor was asked about a stall waits for the holder's turn: its wake is set again at each look and settling (a sooner wake takes the
-    /// line's one timer), and once the turn is out with no commit since, root is told. The gate is held.</summary>
+    /// <summary>A session whose supervisor was asked about a stall waits for the holder's turn: its wake is set again at each look and settling (a sooner wake takes the
+    /// session's one timer), and once the turn is out with no commit since, root is told. The gate is held.</summary>
     void Stalled()
     {
         if (State is not { Asked: "supervisor", AskedUntil: { } until, Over: false, Waits: null, Running: false }) return;
-        if (lines.Clock.GetUtcNow() >= until) Append(new Waits(StallWait));
-        else lines.Due(id, until);
+        if (manager.Clock.GetUtcNow() >= until) Append(new Waits(StallWait));
+        else manager.Due(id, until);
     }
 
     readonly HashSet<string> withdrawn = [];   // the questions this process withdrew
 
-    /// <summary>Withdraws each question the line waits on no more (one answered is left as it is), once in this process; the line's own fact
+    /// <summary>Withdraws each question the session waits on no more (one answered is left as it is), once in this process; the session's own fact
     /// (a decision, a turn's end, its end) is written before.</summary>
     internal async Task WithdrawUnwantedAsync()
     {
@@ -429,7 +429,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     /// <summary>What accounts say now, read once for one decision: the part's own, its agent's, the role's other agents', and a named agent's.</summary>
     Reach ReachOf(SessionState state, AgentId? named = null)
     {
-        named ??= state.HandingTo is { } to ? new AgentId(to) : null;   // a hand-over asked for is kept in view wherever the line is placed
+        named ??= state.HandingTo is { } to ? new AgentId(to) : null;   // a hand-over asked for is kept in view wherever the session is placed
         var accounts = Options.Accounts;
         var agent = AgentOf(state);
         var own = new AccountId(state.Parts.LastOrDefault()?.AccountId ?? "");
@@ -458,7 +458,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     /// <summary>Whoever said a queued word, or an actor holding `interrupt`, changes what it says.</summary>
     public Task RewordAsync(int word, string words, Actor by, CancellationToken ct) => WithGate(() => { Queued(State, word, by); Append(new Reworded(word, words)); return Task.CompletedTask; }, ct);
 
-    /// <summary>Whether the actor holds the act at this line's repository place, where a rule for it is read.</summary>
+    /// <summary>Whether the actor holds the act at this session's repository place, where a rule for it is read.</summary>
     internal bool Holds(Actor by, string act) => Options.Work.Access.Holds(by, act, Place);
 
     /// <summary>Refuses an actor that does not hold the act: the check of a press, made once where it enters.</summary>
@@ -474,16 +474,16 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         return Keep(state => { Queued(state, word); return new Hastened(word); }, ct, by);
     }
 
-    /// <summary>Root's *Finish* of a line that has something to wrap up: Daoris's words to wrap up, a held word like any other: told at a running turn's end, and a parked line wakes for them.
+    /// <summary>Root's *Finish* of a session that has something to wrap up: Daoris's words to wrap up, a held word like any other: told at a running turn's end, and a parked session wakes for them.
     /// The gate is held, by the delivery half's finish, which decided before that there is nothing to land.</summary>
     internal async Task HoldFinishingAsync(SessionState state, Actor by)
     {
         if (state.Finishing) throw Refused("asked", "finishing is asked already");
         Append(new Finishing(state.Words.Count + 1, by.Id));
-        if (Decider.Decide(State, Trigger.WordKept) is not Decision.Interrupt and var decision) await Guarded(() => ActAsync(decision));   // a held word like any other: it wakes a parked line
+        if (Decider.Decide(State, Trigger.WordKept) is not Decision.Interrupt and var decision) await Guarded(() => ActAsync(decision));   // a held word like any other: it wakes a parked session
     }
 
-    /// <summary>Root's *Stop the turn*: the running turn is cancelled, nothing is told, and the line waits for their next word.</summary>
+    /// <summary>Root's *Stop the turn*: the running turn is cancelled, nothing is told, and the session waits for their next word.</summary>
     public async Task StopTurnAsync(Actor by, CancellationToken ct)
     {
         Part stopping;
@@ -505,7 +505,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         return part;
     }
 
-    /// <summary>A stopped part ends outside the gate, so its own last facts never wait on it; the line's life bounds the wait, not the press that asked.</summary>
+    /// <summary>A stopped part ends outside the gate, so its own last facts never wait on it; the session's life bounds the wait, not the press that asked.</summary>
     async Task EndAsync(Part part)
     {
         await part.Run.CancelAsync();
@@ -522,10 +522,10 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         {
             if (kept(State) is not { } fact) return;
             Append(fact);
-            if (State.TransientEnd is not null) lines.Wake(this);   // the word goes with the try its look makes: now, once the five are spent
+            if (State.TransientEnd is not null) manager.Wake(this);   // the word goes with the try its look makes: now, once the five are spent
             var decision = Decider.Decide(State, Trigger.WordKept);
             if (decision is not Decision.Interrupt || current is null) { await Guarded(() => ActAsync(decision)); return; }
-            stopping = Stop(current, by ?? lines.Self);   // the actor whose word carries the level that interrupts (a word of the line's own has none)
+            stopping = Stop(current, by ?? manager.Self);   // the actor whose word carries the level that interrupts (a word of the session's own has none)
         }
         finally { Gate.Release(); }
         await EndAsync(stopping);
@@ -538,10 +538,10 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         if (decision is Decision.Reopen)
         {
             if (!State.Parked) { await ReopenAsync(); return; }
-            await PlaceHeldAsync();   // a parked line goes on through the one place walk
+            await PlaceHeldAsync();   // a parked session goes on through the one place walk
             return;
         }
-        if (current is null && (decision is not Decision.Move || State.Open is not null)) return;   // after a restart nothing is told to a part until one is open again; a parked line's hand-over has none to tell
+        if (current is null && (decision is not Decision.Move || State.Open is not null)) return;   // after a restart nothing is told to a part until one is open again; a parked session's hand-over has none to tell
         switch (decision)
         {
             case Decision.Move move:
@@ -556,7 +556,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
                 break;
             case Decision.Ask:   // the landing waits on the builder, the builder on its supervisor: once the holder's turn is out, root is told
                 var supervised = await Asks.SupervisorAsync(AskedOfSupervisor, $"stall-{State.Asks.Count(a => a.Kind == "stall")}", Life);
-                Append(new Requested("stall", supervised?.Value, supervised is null ? null : lines.Clock.GetUtcNow() + Options.Turn(), supervised?.Request));
+                Append(new Requested("stall", supervised?.Value, supervised is null ? null : manager.Clock.GetUtcNow() + Options.Turn(), supervised?.Request));
                 break;
         }
     }
@@ -585,17 +585,17 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     async Task ReopenAsync()
     {
         var state = State;
-        if (state.Parts.LastOrDefault() is not { } last) { await OpenFirstHeldAsync(tell: true); return; }   // none: a standing line's first word opens its first part, briefed before that word, by the one opener
+        if (state.Parts.LastOrDefault() is not { } last) { await OpenFirstHeldAsync(tell: true); return; }   // none: a standing session's first word opens its first part, briefed before that word, by the one opener
         var resume = last.Conversation is { Length: > 0 } ? last.Conversation : null;
         var account = resume is null ? Options.Accounts.PickedFor(Key) : new AccountId(last.AccountId);
         try { await OpenPartAsync("now", () => resume is null ? BriefedPrompt(state) : null, resume, account, new AgentId(last.Agent), tell: true); }   // a conversation goes on in the account it lives in
         catch (Exception e) when (e is not OperationCanceledException) { Failed(e); }
     }
 
-    /// <summary>Writes a text too long for the line to a file in the line's folder and says where.</summary>
+    /// <summary>Writes a text too long for the session to a file in the session's folder and says where.</summary>
     Func<string, string> Spill(string kind) => text =>
     {
-        var path = Path.Combine(lines.Folder, $"{id}.{kind}-{Guid.NewGuid().ToString("N")[..8]}.txt");
+        var path = Path.Combine(manager.Folder, $"{id}.{kind}-{Guid.NewGuid().ToString("N")[..8]}.txt");
         File.WriteAllText(path, text);
         return path;
     };
@@ -609,8 +609,8 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
 
     // ---- moves ----
 
-    /// <summary>The part ended with a limit, or its process is gone: where the line goes next is read from the accounts once and decided once;
-    /// when nothing is ready the line waits, woken by its timer at the earliest reset, or by a change of an account, to decide again.</summary>
+    /// <summary>The part ended with a limit, or its process is gone: where the session goes next is read from the accounts once and decided once;
+    /// when nothing is ready the session waits, woken by its timer at the earliest reset, or by a change of an account, to decide again.</summary>
     Task PlaceAsync() => WithGate(PlaceHeldAsync);
 
     /// <summary>The same, the gate held.</summary>
@@ -626,11 +626,11 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
             return;
         }
         if (state.Waits != PlaceWait) Append(new Waits(PlaceWait));
-        if (decision is Decision.Later later) lines.Due(id, later.Until);
+        if (decision is Decision.Later later) manager.Due(id, later.Until);
     }
 
     /// <summary>A provider failure that passes, read from the part that ended and nothing else: the next try is written with its time, and its timer
-    /// makes it. Once the five are spent the line waits on the build supervisor's answer, asked once; root is the exit where nobody supervises.</summary>
+    /// makes it. Once the five are spent the session waits on the build supervisor's answer, asked once; root is the exit where nobody supervises.</summary>
     Task TransientAsync() => WithGate(TransientHeldAsync);
 
     async Task TransientHeldAsync()
@@ -639,9 +639,9 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         if (state.Over || state.TransientEnd is not { } end || state.RetryAt is not null) return;
         if (Decider.RetryDelay(state.Tries) is { } delay)
         {
-            var at = lines.Clock.GetUtcNow() + delay;   // one reading of the clock: the fact's time and the timer's are the same
+            var at = manager.Clock.GetUtcNow() + delay;   // one reading of the clock: the fact's time and the timer's are the same
             Append(new Retrying(end.Id, state.Tries + 1, at));
-            lines.Due(id, at);
+            manager.Due(id, at);
         }
         else
         {
@@ -651,25 +651,25 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
                 var question = await Asks.SupervisorAsync($"The provider kept failing after {state.Tries} tries in the conversation.", $"transient/{end.Id}", Life);   // this episode's own
                 Append(new Requested("transient", question?.Value, Request: question?.Request));
             }
-            if (State.TransientQuestion is { } asked) _ = Heard(asked);   // its answer wakes the line
+            if (State.TransientQuestion is { } asked) _ = Heard(asked);   // its answer wakes the session
         }
     }
 
     Task<QuestionAnswer>? heard;
     string? heardOf;
 
-    /// <summary>The supervisor's answer to the line's question, waited on once (the gate held); its coming wakes the line.</summary>
+    /// <summary>The supervisor's answer to the session's question, waited on once (the gate held); its coming wakes the session.</summary>
     Task<QuestionAnswer> Heard(Asked question)
     {
         if (heardOf == question.Value && heard is not null) return heard;
         heardOf = question.Value;
         heard = Asks.HeardAsync(question, Life);
-        _ = heard.ContinueWith(_ => lines.Wake(this), TaskScheduler.Default);   // also where it came already: it is read by the look it wakes
+        _ = heard.ContinueWith(_ => manager.Wake(this), TaskScheduler.Default);   // also where it came already: it is read by the look it wakes
         return heard;
     }
 
     /// <summary>A part that ended transient, looked at: its try is written if the end's own call did not, and made when its time has come (or, the
-    /// five spent, when a word is held); the five spent, the supervisor's answer is recorded in the line's fact: a yes is another round.</summary>
+    /// five spent, when a word is held); the five spent, the supervisor's answer is recorded in the session's fact: a yes is another round.</summary>
     Task TransientLookAsync() => WithGate(async () =>
     {
         await TransientHeldAsync();
@@ -682,9 +682,9 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
             await TransientHeldAsync();   // a yes writes the next round's first try
             return;
         }
-        if (state.RetryAt is { } due && due > lines.Clock.GetUtcNow()) lines.Due(id, due);   // the bus kept the timer across a restart: this finds it
-        if (state.RetryAt is { } at ? at > lines.Clock.GetUtcNow() : state.Pending.Count == 0) return;
-        if (state.HandingTo is not null) { await PlaceHeldAsync(); return; }   // a hand-over asked for during the wait goes first, as anywhere the line is placed
+        if (state.RetryAt is { } due && due > manager.Clock.GetUtcNow()) manager.Due(id, due);   // the bus kept the timer across a restart: this finds it
+        if (state.RetryAt is { } at ? at > manager.Clock.GetUtcNow() : state.Pending.Count == 0) return;
+        if (state.HandingTo is not null) { await PlaceHeldAsync(); return; }   // a hand-over asked for during the wait goes first, as anywhere the session is placed
         try
         {
             var told = GoOnWords(end.EndedWords);
@@ -702,14 +702,14 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
 
     /// <summary>The conversation a part was resumed in is gone: the next part opens briefed, and is told what the lost one was told (the held words it could not take). A fresh
     /// conversation needs no particular account: it pins root's pick, else starts on a ready account of the agent, else on the lost part's own (the back-off its refused resume
-    /// left is the conversation's, not the account's; a limit there ends the part as a limit, which the line places).</summary>
+    /// left is the conversation's, not the account's; a limit there ends the part as a limit, which the session places).</summary>
     Task RetryBriefedAsync(Part lost) => WithGate(async () =>
     {
         var state = State;
         if (state.Over || state.Open is not null) return;
         var told = lost.Sent;
         if (told.StartsWith(RestartWords, StringComparison.Ordinal) || told.StartsWith(ResetWords, StringComparison.Ordinal) || told.StartsWith(GoOnStart, StringComparison.Ordinal))
-            told = told.Contains("\n\n", StringComparison.Ordinal) ? told[(told.IndexOf("\n\n", StringComparison.Ordinal) + 2)..] : "";   // Daoris's own opening words are not the line's
+            told = told.Contains("\n\n", StringComparison.Ordinal) ? told[(told.IndexOf("\n\n", StringComparison.Ordinal) + 2)..] : "";   // Daoris's own opening words are not the session's
         var agent = AgentOf(state);
         var account = Options.Accounts.PickedFor(Key) ?? (Options.Accounts.Of(agent).Any(a => a.Ready) ? null : new AccountId(state.Parts[^1].AccountId));
         try { await OpenPartAsync("retry", () => BriefedPrompt(state) + (told.Length == 0 ? "" : "\n\nWhat the part before you was told and could not take:\n" + told), null, account, agent, tell: true); }   // what a part that ended at its open kept is told after the brief
@@ -740,7 +740,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     }
 
     /// <summary>The next part on the named agent, briefed, in the same copy. A turn that runs finishes first; where no account of the agent is
-    /// ready the line waits, goes on meanwhile, and the look hands it over when one is. The account a pick named is left only by a caller
+    /// ready the session waits, goes on meanwhile, and the look hands it over when one is. The account a pick named is left only by a caller
     /// holding `operate`, the act the pick is.</summary>
     public async Task HandOverAsync(AgentId agent, Actor by, CancellationToken ct)
     {
@@ -755,12 +755,12 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
             throw Refused("permission", $"no permission for {Acts.Operate}", ("act", Acts.Operate));
         if (reach.Named.Count == 0)
             throw agent == AgentOf(state) ? Refused("same", $"the line is on {agent.Value} and its account already", ("agent", agent.Value)) : Refused("no-account", $"{agent.Value} has no account", ("agent", agent.Value));
-        Withdraw();   // the ask was for the agent it leaves: the line's route, looked at once below, asks for the named one
+        Withdraw();   // the ask was for the agent it leaves: the session's route, looked at once below, asks for the named one
         Append(new Handing(agent.Value));
         if (state.Open is not null || state.StoppedTurn is not null || state.Parked) await HandHeldAsync();
-        else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a line that waits to be placed goes now, not at its timer
+        else if (state.Waits == PlaceWait) await PlaceHeldAsync();   // a session that waits to be placed goes now, not at its timer
     }, ct);
-        lines.Wake(this);   // its route once: a first part, a try or a reopen that waited for the machine asks for the named agent
+        manager.Wake(this);   // its route once: a first part, a try or a reopen that waited for the machine asks for the named agent
     }
 
     /// <summary>A hand-over that waits is asked again: it goes ahead when the part is idle and an account of the named agent is ready, else when an
@@ -776,7 +776,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
 
     /// <summary>After a restart, or when a part could not be opened: what the ended process left of its part is settled and ended (lost where its turn ran or was not yet decided, parked
     /// where it had settled with nothing to tell), and
-    /// the line goes on where it can, once the backoff after its last failure is out. After the third failure the supervisor is asked, once.</summary>
+    /// the session goes on where it can, once the backoff after its last failure is out. After the third failure the supervisor is asked, once.</summary>
     public Task RecoverAsync() => Guarded(() => WithGate(async () =>
     {
         var state = State;
@@ -787,13 +787,13 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
             if (state.Unsettled is { } turn && state.Stopped is null) { if (!await SubmitAsync(state)) return; Append(new Settled(turn)); }
             Append(new PartEnded(stale.Id, state.Stopped is not null || state.StoppedTurn == stale.Id ? "Cancelled" : state.Landing is not null || state.Tip is not null ? "Done" : state.Running || state.Unsettled is not null ? "Lost" : "Parked"));   // a settled idle part's process went with the host: it is parked; one whose turn was not decided resumes
             state = State;
-            if (!state.Over && state.Landing is null && state.StoppedTurn is null && !state.Parked) Append(new Waits(PlaceWait));   // a turn root stopped waits for their word, a parked line for a word, not a place
+            if (!state.Over && state.Landing is null && state.StoppedTurn is null && !state.Parked) Append(new Waits(PlaceWait));   // a turn root stopped waits for their word, a parked session for a word, not a place
         }
         state = State;
         if (state.Over || state.Landing is not null) return;
-        if (state.FailedAt is { } failed && lines.Clock.GetUtcNow() < failed + Backoff(state.Failures) && !(state.FailedAgent is { } waited && Options.Accounts.Of(new AgentId(waited)).Any(a => a.Ready)))   // an account of the agent it waited for is ready now: that wait is over, whatever its retry says
+        if (state.FailedAt is { } failed && manager.Clock.GetUtcNow() < failed + Backoff(state.Failures) && !(state.FailedAgent is { } waited && Options.Accounts.Of(new AgentId(waited)).Any(a => a.Ready)))   // an account of the agent it waited for is ready now: that wait is over, whatever its retry says
         {
-            lines.Due(id, failed + Backoff(state.Failures));
+            manager.Due(id, failed + Backoff(state.Failures));
             return;
         }
         if (state.Failures >= 3 && !state.PlaceAsked)
@@ -801,7 +801,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
             var placed = await Asks.SupervisorAsync($"The next part of the line could not be opened: {state.FailedWhy}", $"place-{state.Asks.Count(a => a.Kind == "place")}", Life);
             Append(new Requested("place", placed?.Value, Request: placed?.Request));
         }
-        if (state.Parts.Count == 0) { if (kind.OpensAtLook) await OpenFirstHeldAsync(); else if (state.Pending.Count > 0) await ReopenAsync(); }   // a standing line opens at its first word, never at a look
+        if (state.Parts.Count == 0) { if (kind.OpensAtLook) await OpenFirstHeldAsync(); else if (state.Pending.Count > 0) await ReopenAsync(); }   // a standing session opens at its first word, never at a look
         else if ((state.Waits == PlaceWait || state.Parked) && state.Open is null) await PlaceHeldAsync();
         else if (state.StoppedTurn is not null && state.Open is null)   // a word that came for a stopped turn goes now, on the agent a hand-over names where one of its accounts is ready
             await ActAsync(state.HandingTo is not null && Decider.Decide(state, Trigger.HandOver, ReachOf(state)) is Decision.Move hand ? hand : Decider.Decide(state, Trigger.WordKept));
@@ -814,7 +814,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         finally { Gate.Release(); }
     }
 
-    /// <summary>A line that is over ends its part at once (a turn that runs is stopped, so it takes up nothing more), and every ask of its builder still waiting is
+    /// <summary>A session that is over ends its part at once (a turn that runs is stopped, so it takes up nothing more), and every ask of its builder still waiting is
     /// withdrawn and none is put again.</summary>
     internal async Task EndPartAsync(Part? part)
     {
@@ -832,7 +832,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     }
 
     /// <summary>The answer to the builder's `say`, whoever answered it (a deadline's is nobody's), told to the builder as an ordinary word that does what
-    /// root's card says (a yes goes on, a no waits for the next word), and named in the story by who answered. A line that landed or ended
+    /// root's card says (a yes goes on, a no waits for the next word), and named in the story by who answered. A session that landed or ended
     /// tells nothing: it withdrew the question.</summary>
     async Task HeardAsync(Asked asked)
     {
@@ -865,7 +865,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         await Keep(state => state.Over || state.Landing is not null || state.Words.Any(w => w.Key == SessionState.HeardKey("part", part)) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", SessionState.HeardKey("part", part)), Life);
     }
 
-    /// <summary>A word of Daoris's own kept once under its key, which wakes a parked line as any word does.</summary>
+    /// <summary>A word of Daoris's own kept once under its key, which wakes a parked session as any word does.</summary>
     internal Task TellAsync(string key, string words, CancellationToken ct) =>
         Keep(state => state.Over || state.Words.Any(w => w.Key == key) ? null : new Said(state.Words.Count + 1, words, Level.Ordinary, "lines", key), ct);
 
@@ -899,7 +899,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         var state = State;
         if (state is { Over: false, Landing: null } && Exited) return;   // its session exited: nothing is done for it
         if (Delivery is { Held: false } lost && state is { Over: false, Landing: null }) _ = lost.Retake();   // a take that failed is tried again by the fault's timer
-        if (!state.Over) await WithdrawUnwantedAsync();   // one a kill left between the line's fact and its withdrawal
+        if (!state.Over) await WithdrawUnwantedAsync();   // one a kill left between the session's fact and its withdrawal
         if (state.Stopped is not null) await Delivered.ReleaseAsync(ct);   // only a delivery writes a stop, a landing or a close
         else if (state.Landing is not null && state.Tip is null) await Delivered.LandedAsync();
         else if (state.Over) { await Delivered.FinishedAsync(); return; }
@@ -914,7 +914,7 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
         await WithGate(() => { Stalled(); return Task.CompletedTask; });
     });
 
-    /// <summary>A line found on disk: its landing is watched again (one that is over has nothing more to hear) and it is looked at once (a part this host did not
+    /// <summary>A session found on disk: its landing is watched again (one that is over has nothing more to hear) and it is looked at once (a part this host did not
     /// start, a try or a reset due).</summary>
     public void Resume()
     {
@@ -926,22 +926,22 @@ internal sealed class Session(SessionManager lines, string id, SessionWords open
     /// <summary>Lets go of the part still open, as the end of the process would.</summary>
     public Task Release() => current is { Ended.Task.IsCompleted: false } part ? part.Run.CancelAsync() : Task.CompletedTask;
 
-    /// <summary>Whether the line's session exited in the ledger: no part is opened for it.</summary>
+    /// <summary>Whether the session exited in the ledger: no part is opened for it.</summary>
     bool Exited => kind.ExitsWithWork && !Options.Work.Open().Any(o => o.Session == Key);
 
-    /// <summary>A failure the line cannot mend now is a fault, never an exception into a pump.</summary>
+    /// <summary>A failure the session cannot mend now is a fault, never an exception into a pump.</summary>
     internal async Task Guarded(Func<Task> act)
     {
         try { await act(); }
         catch (Exception e) when (e is not OperationCanceledException) { Fault(e); }
     }
 
-    /// <summary>A fault is a fact root sees as a wait, and its timer wakes the line 1, 4 and 16 minutes after it, then every 16, counted from the
-    /// fault's own fact: the line's look does again what is left undone (a turn's end, a session's close, a stopped line's release).</summary>
+    /// <summary>A fault is a fact root sees as a wait, and its timer wakes the session 1, 4 and 16 minutes after it, then every 16, counted from the
+    /// fault's own fact: the session's look does again what is left undone (a turn's end, a ledger session's close, a stopped session's release).</summary>
     internal void Fault(Exception e)
     {
         if (Life.IsCancellationRequested) return;   // the host is ending: nothing is written
         Append(new Waits("fault:" + e.Message));
-        if (State is { FaultAt: { } at, Faults: var faults }) lines.Due(id, at + Backoff(faults));
+        if (State is { FaultAt: { } at, Faults: var faults }) manager.Due(id, at + Backoff(faults));
     }
 }

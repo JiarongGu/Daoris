@@ -3,7 +3,7 @@ using Daoris.Drivers;
 
 namespace Daoris.Sessions;
 
-/// <summary>What a part's agent reports while it runs, and what Daoris sent it, kept in memory and never in the line's facts (a part opened before this host
+/// <summary>What a part's agent reports while it runs, and what Daoris sent it, kept in memory and never in the session's facts (a part opened before this host
 /// began has none: its rows say they were not kept across a restart): its context now, the tool calls open in its turn, the MCP servers Daoris gave its
 /// session with the calls through each, and Daoris's own estimate, in tokens, of the brief with Daoris's own words, the tools served and root's words it
 /// sent. A call through a server Daoris did not give is the agent's own and is not kept.</summary>

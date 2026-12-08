@@ -33,7 +33,7 @@ internal static class SessionManagerWords
         EndLost = "lines.end.lost", EndLimit = "lines.end.limit", EndAccess = "lines.end.access", EndTransient = "lines.end.transient", EndFatal = "lines.end.fatal", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back",
         StoryHeardRoot = "lines.story.heard.root", StoryHeardPart = "lines.story.heard.part", StoryHeardPartLate = "lines.story.heard.part-late", StoryHeardSupervisor = "lines.story.heard.supervisor", StoryHeardTimeout = "lines.story.heard.timeout", StoryEnded = "lines.story.ended";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
-    /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="SessionRefusedException.Reason"/>), or the words a press lacks.</summary>
+    /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a session gives (<see cref="SessionRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",
         RefusedEditGone = "lines.refused.edit.gone", RefusedRemoveGone = "lines.refused.remove.gone", RefusedSendNowGone = "lines.refused.send-now.gone",
         RefusedStopTurnIdle = "lines.refused.stop-turn.idle", RefusedFinishOver = "lines.refused.finish.over", RefusedFinishAsked = "lines.refused.finish.asked", RefusedFinishPermission = "lines.refused.finish.permission", RefusedEditPermission = "lines.refused.edit.permission", RefusedRemovePermission = "lines.refused.remove.permission",

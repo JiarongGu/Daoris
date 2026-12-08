@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Daoris.Sessions;
 
-/// <summary>What a part is told, as pure functions of the line's facts: no model, no tool output, no thoughts, no account's name.</summary>
+/// <summary>What a part is told, as pure functions of the session's facts: no model, no tool output, no thoughts, no account's name.</summary>
 static class Brief
 {
     /// <summary>The first prompt must fit this many characters; past <see cref="FileAbove"/> the brief goes to a file the prompt names.</summary>
@@ -32,18 +32,18 @@ static class Brief
     /// <summary>The brief: it says it is not the agent's memory, then the ask as written, the session's brief, each earlier turn's last message
     /// (the newest kept first when the bound bites), the last red's findings and the commits submitted. Past the bound the oldest turns drop
     /// first and the brief says how many.</summary>
-    public static string Of(SessionState line, Daoris.Work.SessionWords session, int bound)
+    public static string Of(SessionState state, Daoris.Work.SessionWords session, int bound)
     {
         var share = bound / 4;   // what the ask, the session's brief and a red's findings may each weigh: the rest of the bound is the turns'
         var fixedPart = new StringBuilder();
         fixedPart.Append("This brief is not your memory. It is what Daoris kept of this line, written without a model; trust the repository over it.\n\n");
-        if (!line.Started.Standing) fixedPart.Append($"The ask, as written:\n{ClipWeight(session.Said, share)}\n\nThe session's brief:\n{ClipWeight(session.Brief, share)}\n");   // a standing line has no ask: its owner's brief opens the prompt
-        var red = line.Words.LastOrDefault(w => w.By == "delivery");
+        if (!state.Started.Standing) fixedPart.Append($"The ask, as written:\n{ClipWeight(session.Said, share)}\n\nThe session's brief:\n{ClipWeight(session.Brief, share)}\n");   // a standing session has no ask: its owner's brief opens the prompt
+        var red = state.Words.LastOrDefault(w => w.By == "delivery");
         var tail = new StringBuilder();
         if (red is not null) tail.Append($"\nThe last red's findings:\n{ClipWeight(red.Words, share)}\n");
-        if (line.Submitted is not null) tail.Append($"\nThe last commit submitted: {line.Submitted}\n");
+        if (state.Submitted is not null) tail.Append($"\nThe last commit submitted: {state.Submitted}\n");
 
-        var turns = line.Turns.Select(t => $"Part {t.Part}'s last message of a turn:\n{SessionState.WithRest(Cap(t.Last), t.Rest)}\n").ToList();
+        var turns = state.Turns.Select(t => $"Part {t.Part}'s last message of a turn:\n{SessionState.WithRest(Cap(t.Last), t.Rest)}\n").ToList();
         var kept = turns.Count;
         while (kept > 0 && Weight(fixedPart.ToString()) + Weight(tail.ToString()) + turns.Skip(turns.Count - kept).Sum(Weight) + Cut(turns.Count - kept).Length > bound) kept--;
 

@@ -7,7 +7,7 @@ using Daoris.Kernel;
 namespace Daoris.Sessions;
 
 /// <summary>Daoris's own tools, served to every builder part beside ask, ask_part and say (05-lines.md, *Daoris's own tools*), after Claude Code's own: typed, each done
-/// by Daoris on the line's copy and nowhere else, so there is no text to parse and no option to bend, and each passes the agent's permission door unasked as a tool
+/// by Daoris on the session's copy and nowhere else, so there is no text to parse and no option to bend, and each passes the agent's permission door unasked as a tool
 /// the run serves (D391). Git through Copies, a declared check by name through Delivery, a commit of everything changed, a script under Node's permission model.
 /// A path is read by the ruler's own place classifier (`Patterns.Inside`), and one that names no place in the copy is refused with nothing run. Every call is a
 /// `Called` fact (its arguments worded, its outcome, its output as rows show it and folded); a refusal or a failure reaches the agent as a tool error in a sentence

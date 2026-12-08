@@ -195,7 +195,7 @@ internal static class Patterns
         || Subcommanded.Contains(verb) && words.Count > 1 && words[1] is "exec" or "x" or "dlx");
 
     /// <summary>The places an ask names as the window may show them: one inside the copy relative to it, one beyond it by its last name alone, so no machine
-    /// path leaves the line; one it gave relative, with no directory to read it from, as it gave it.</summary>
+    /// path leaves the session; one it gave relative, with no directory to read it from, as it gave it.</summary>
     public static string Shown(IReadOnlyList<string> paths, string copy)
     {
         var root = CopyPaths.Real(copy) ?? copy;

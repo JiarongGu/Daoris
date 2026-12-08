@@ -4,19 +4,19 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Sessions;
 
-/// <summary>A line's story as rows (kind `story`, id `story/&lt;line&gt;/&lt;n&gt;`, `n` the fact's place in the log, so an id never moves): one row for each fact root
-/// reads, at the moment the fact was written, Idle (nothing in a story is waited on). Which stand under a line and in what order is the window's to choose.</summary>
+/// <summary>A session's story as rows (kind `story`, id `story/&lt;session&gt;/&lt;n&gt;`, `n` the fact's place in the log, so an id never moves): one row for each fact root
+/// reads, at the moment the fact was written, Idle (nothing in a story is waited on). Which stand under a session and in what order is the window's to choose.</summary>
 internal static class StoryRows
 {
     public const string StoryKind = "story";
     /// <summary>The most characters of a saying a row holds; the fact keeps the whole. A last message stands as its turn kept it.</summary>
     public const int Cap = 2000;
-    /// <summary>How many of a standing line's messages stand as rows, the newest; its row counts those before them (a conversation has no end, so its story is not all drawn).</summary>
+    /// <summary>How many of a standing session's messages stand as rows, the newest; its row counts those before them (a conversation has no end, so its story is not all drawn).</summary>
     public const int SpokeShown = 200;
 
-    public static IEnumerable<Row> Of(string line, string sessionTitle, IReadOnlyList<(DateTimeOffset At, SessionFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<PartView>? parts = null)
+    public static IEnumerable<Row> Of(string session, string sessionTitle, IReadOnlyList<(DateTimeOffset At, SessionFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<PartView>? parts = null)
     {
-        var agents = (parts ?? []).ToDictionary(p => p.Id, p => p.Agent);   // a part opened before the newest messages is named by the line's fold
+        var agents = (parts ?? []).ToDictionary(p => p.Id, p => p.Agent);   // a part opened before the newest messages is named by the session's fold
         var tiers = new Dictionary<int, string>();
         var standing = facts.Count > 0 && facts[0].Fact is Started { Standing: true };
         var from = standing ? Window(facts) : 0;   // a conversation has no end: its story is built from the newest messages on, never from its first fact
@@ -36,12 +36,12 @@ internal static class StoryRows
         for (var i = from; i < facts.Count; i++)
         {
             var (at, fact) = facts[i];
-            if (standing && fact is TurnEnded or Started) continue;   // a standing line's messages are its story: the turn's end only repeats the last, and its start is no step of it
+            if (standing && fact is TurnEnded or Started) continue;   // a standing session's messages are its story: the turn's end only repeats the last, and its start is no step of it
             if (fact is PartOpened opened) agents[opened.Part] = opened.Agent;
             else if (fact is PartTier { Ran: not null } tier) tiers[tier.Part] = tier.Ran;
             if (fact is Said said && taken.Contains(said.Word)) fact = new TakenBack();
             else if (fact is Said changed && now.TryGetValue(changed.Word, out var words)) fact = changed with { Words = words };
-            var (title, detail) = Entry(line, sessionTitle, fact, who);
+            var (title, detail) = Entry(session, sessionTitle, fact, who);
             if (title is null) continue;
             // An agent's words (or any other speaker's) name who spoke and the tier that ran; root's are root's; the rest of the story is steps and short lines.
             var turn = fact as TurnEnded;
@@ -49,8 +49,8 @@ internal static class StoryRows
             if (fact is Said { By: "lines", Key: { } nudge })
             {
                 // Daoris's nudge is one line in the reader's language that says what it reminded the builder of, opening to the words it was told, as written.
-                var told = $"said/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}";
-                yield return new Row($"story/{line}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, Say("lines.story." + nudge.Split('/')[0]), null, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [told], Shape.Fold, Class: Class(fact));
+                var told = $"said/{session}/{i.ToString("D6", CultureInfo.InvariantCulture)}";
+                yield return new Row($"story/{session}/{i.ToString("D6", CultureInfo.InvariantCulture)}", StoryKind, 0, Say("lines.story." + nudge.Split('/')[0]), null, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [told], Shape.Fold, Class: Class(fact));
                 yield return new Row(told, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], new Evidence("said", at, null), [], Shape.SaidAgent);
                 continue;
             }
@@ -60,12 +60,12 @@ internal static class StoryRows
             if (turn is not null && i != newest)
             {
                 // An ended turn is one line that opens to what the agent said; a failure, root's words, a closing word, an outside effect and a part's boundary are never folded.
-                var inside = $"said/{line}/{number}";
-                yield return new Row($"story/{line}/{number}", StoryKind, 0, Text.Written(FirstLine(turn.Last)), detail, RowState.Idle, null, at, null, [], evidence, [inside], Shape.Fold, Class: Class(fact));
+                var inside = $"said/{session}/{number}";
+                yield return new Row($"story/{session}/{number}", StoryKind, 0, Text.Written(FirstLine(turn.Last)), detail, RowState.Idle, null, at, null, [], evidence, [inside], Shape.Fold, Class: Class(fact));
                 yield return new Row(inside, StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], evidence, [], Shape.SaidAgent);
                 continue;
             }
-            yield return new Row($"story/{line}/{number}", StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], evidence, [], shape, Class: Class(fact));
+            yield return new Row($"story/{session}/{number}", StoryKind, 0, title, detail, RowState.Idle, null, at, null, [], evidence, [], shape, Class: Class(fact));
         }
     }
 
@@ -78,14 +78,14 @@ internal static class StoryRows
         return found;
     }
 
-    /// <summary>How many of a line's calls stand as rows, the newest; its row counts those before them.</summary>
+    /// <summary>How many of a session's calls stand as rows, the newest; its row counts those before them.</summary>
     public const int CallsShown = 50;
 
-    /// <summary>The calls Daoris served the line's builder (kind `call`, the Decisions pane, id `call/&lt;line&gt;/&lt;n&gt;`, its newest <see cref="CallsShown"/>): a
+    /// <summary>The calls Daoris served the session's builder (kind `call`, the Decisions pane, id `call/&lt;session&gt;/&lt;n&gt;`, its newest <see cref="CallsShown"/>): a
     /// tool (class `tool`) with the words it was given, or a permission ask (class `permission`) as its tool, the places it names and the ruler's verdict; and how it
-    /// was answered and by whom. The requests its question opened stand under it, and where its answer made a rule that still stands, *See the rule* (`call/&lt;line&gt;/&lt;n&gt;/rule`), which opens
+    /// was answered and by whom. The requests its question opened stand under it, and where its answer made a rule that still stands, *See the rule* (`call/&lt;session&gt;/&lt;n&gt;/rule`), which opens
     /// Permissions at that rule. The asks a rule allowed are one counted row a tool (class `allowed`).</summary>
-    public static IEnumerable<Row> Calls(string line, IReadOnlyList<(DateTimeOffset At, SessionFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> allowed, IReadOnlySet<string> standing) =>
+    public static IEnumerable<Row> Calls(string session, IReadOnlyList<(DateTimeOffset At, SessionFact Fact)> facts, Func<string?, Words> who, IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> allowed, IReadOnlySet<string> standing) =>
         Newest<Called>(facts, CallsShown).Select(c => (c.At, Call: (Called?)c.Fact, c.n)).SelectMany(c =>
         {
             var call = c.Call!;
@@ -102,14 +102,14 @@ internal static class StoryRows
                     new Dictionary<string, Words> { ["outcome"] = o.Worded(), ["by"] = who(call.By) }), null) : null;   // words only where they were the answerer's own
             var state = call.Reason is not null || call.Why is not null ? RowState.Failed   // a NO to an ask is its answer; to a permission, a denial; an own tool's red, a failure
                 : call.Outcome switch { Outcome.Pass => RowState.Done, null => RowState.Off, Outcome.Red or Outcome.Refused when call.Verdict is null && !own => RowState.Done, _ => RowState.Failed };
-            var id = $"call/{line}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}";
+            var id = $"call/{session}/{c.n.ToString("D6", CultureInfo.InvariantCulture)}";
             var rule = call.Rule is { } made && standing.Contains(made) ? new Row($"{id}/rule", "fact", 0, Text.Of(Wording.SeeRule), null, RowState.Idle, null, c.At, null, [], new Evidence("said", c.At, null), [], Shape.Fact, made, "settings/risk", Class: "rule") : null;
             return new[] { new Row(id, "call", 0, title, detail, state, null, c.At, null, [], new Evidence("said", c.At, call.Tier),
-                [.. (call.Requests ?? []).Select(r => $"request/{r}"), .. rule is null ? [] : new[] { rule.Id }], Shape.Inline, line, Class: call.Verdict is null ? "tool" : "permission"), rule }.OfType<Row>();
-        }).Concat(allowed.Select(a => new Row($"call/{line}/allowed/{a.Tool}", "call", 0, new Text(new Words(SessionManagerWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
-            null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Inline, line, Class: "allowed")));
+                [.. (call.Requests ?? []).Select(r => $"request/{r}"), .. rule is null ? [] : new[] { rule.Id }], Shape.Inline, session, Class: call.Verdict is null ? "tool" : "permission"), rule }.OfType<Row>();
+        }).Concat(allowed.Select(a => new Row($"call/{session}/allowed/{a.Tool}", "call", 0, new Text(new Words(SessionManagerWords.CallAllowed, new Dictionary<string, string> { ["count"] = a.Count.ToString(CultureInfo.InvariantCulture), ["tool"] = a.Tool }), null),
+            null, RowState.Done, null, a.Last, null, [], new Evidence("measured", a.Last, null), [], Shape.Inline, session, Class: "allowed")));
 
-    /// <summary>How many of a standing line's messages and words the story window leaves out, which its row counts.</summary>
+    /// <summary>How many of a standing session's messages and words the story window leaves out, which its row counts.</summary>
     public static long Earlier(IReadOnlyList<(DateTimeOffset At, SessionFact Fact)> facts)
     {
         if (facts.Count == 0 || facts[0].Fact is not Started { Standing: true }) return 0;
@@ -118,7 +118,7 @@ internal static class StoryRows
         return left;
     }
 
-    /// <summary>Where a standing line's story is built from: its <see cref="SpokeShown"/>th newest message, or its start.</summary>
+    /// <summary>Where a standing session's story is built from: its <see cref="SpokeShown"/>th newest message, or its start.</summary>
     static int Window(IReadOnlyList<(DateTimeOffset At, SessionFact Fact)> facts)
     {
         var seen = 0;
@@ -126,7 +126,7 @@ internal static class StoryRows
         return 0;
     }
 
-    static (Text? Title, Text? Detail) Entry(string line, string sessionTitle, SessionFact fact, Func<string?, Words> who) => fact switch
+    static (Text? Title, Text? Detail) Entry(string session, string sessionTitle, SessionFact fact, Func<string?, Words> who) => fact switch
     {
         Started => (Say(SessionManagerWords.StoryStarted, ("title", sessionTitle)), null),
         PartOpened p => (Say(SessionManagerWords.StoryPartOpened, ("agent", p.Agent), ("account", p.Account)), null),
