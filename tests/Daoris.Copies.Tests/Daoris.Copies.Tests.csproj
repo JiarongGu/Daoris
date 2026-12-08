@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\..\src\Rebuild.props" />
+  <Import Project="..\..\src\Banned.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
