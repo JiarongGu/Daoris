@@ -12,7 +12,7 @@
       ],
       "ceiling": {
         "production": 2801,
-        "tests": 1726,
+        "tests": 1729,
         "ratio": 0.63
       }
     },
@@ -88,7 +88,7 @@
       ],
       "ceiling": {
         "production": 3246,
-        "tests": 4066,
+        "tests": 4064,
         "ratio": 1.26
       }
     },
@@ -123,8 +123,8 @@
       ],
       "ceiling": {
         "production": 498,
-        "tests": 1045,
-        "ratio": 2.1
+        "tests": 1025,
+        "ratio": 2.06
       }
     },
     {
