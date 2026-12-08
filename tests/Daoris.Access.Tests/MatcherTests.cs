@@ -50,13 +50,8 @@ public class MatcherTests
     [InlineData("*", "*", false)]
     public void A_rule_matches_argv_token_by_token_a_last_star_any_remaining_tokens_but_the_ones_it_excludes(string pattern, string argv, bool matches) => Assert.Equal(matches, Is(pattern, argv));
 
-    [Theory]
-    [InlineData("rm -r {repo}/**", "rm -r build/out", true)]   // a place inside the work area
-    [InlineData("Edit {repo}/src/*.cs", "Edit src/a.cs", true)]
-    [InlineData("Edit {repo}/src/*.cs", "Edit src/deeper/a.cs", false)]
-    [InlineData("cat {repo}/**", "cat", false)]   // a token with no word to name it
-    public void A_repo_token_is_a_place_inside_the_work_area_by_the_areas_own_reading_of_the_word(string pattern, string argv, bool matches) =>
-        Assert.Equal(matches, Is(pattern, argv));
+    [Fact]
+    public void A_repo_token_with_no_word_to_name_it_matches_nothing() => Assert.False(Is("cat {repo}/**", "cat"));   // a place inside the copy is the classifier's (PatternsTests)
 
     [Fact]
     public void The_copy_root_is_a_place_only_to_a_search_tool_and_the_exception_is_case_sensitive() =>
@@ -89,7 +84,6 @@ public class MatcherTests
     [InlineData("npm test -- --watch", "npm test *")]   // a tool of subcommands: its prefix to the subcommand, then `*`
     [InlineData("GIT.exe log -n 3", "git log *")]
     [InlineData("npm run build --prod", "npm run build *")]
-    [InlineData("git commit -m ab", "git commit *")]
     [InlineData("git -C . push", "git -C . push")]   // any other command exactly as it was asked
     [InlineData("rm build/tmp.txt", "rm build/tmp.txt")]
     [InlineData("./tools/git push", "./tools/git push")]   // a path in the first word: never a prefix
@@ -105,5 +99,6 @@ public class MatcherTests
     public void The_card_suggests_the_narrow_pattern_Claude_Code_would_for_a_simple_command_or_none(string argv, string? suggested) => Assert.Equal(suggested, Matcher.Suggest(argv.Split(' ')));
 
     [Fact]
-    public void A_word_with_a_space_has_no_pattern() => Assert.Null(Matcher.Suggest(["echo", "a b"]));
+    public void A_word_with_a_space_has_no_pattern_unless_it_falls_after_a_subcommand_under_the_star() =>
+        Assert.Equal(((string?)null, "git commit *"), (Matcher.Suggest(["echo", "a b"]), Matcher.Suggest(["git", "commit", "-m", "a b"])));
 }

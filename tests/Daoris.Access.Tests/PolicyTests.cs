@@ -15,7 +15,7 @@ public sealed class PolicyTests : IDisposable
 
     static Decision Acted(Gate gate, string act, string place = Place, string? role = null, params string[] paths) => gate.Decide(Act.Of(act, place, "agent-1", role, paths));
 
-    /// <summary>A command asked by a role: each string is one simple command, its words split at spaces (an empty one is an empty argv); none is a command that could not be lowered.</summary>
+    /// <summary>A command asked by a role: each string is one simple command, its words split at spaces (an empty one is an empty argv); none is a command of no parts.</summary>
     static Decision Run(Gate gate, string role, string place, params string[] commands) =>
         gate.Decide(Act.Running(role, place, "line:l", [.. commands.Select(c => (IReadOnlyList<string>)c.Split(' ', StringSplitOptions.RemoveEmptyEntries))], cwd: "/copy", root: "/copy"));
 
@@ -44,8 +44,7 @@ public sealed class PolicyTests : IDisposable
 
         Assert.Equal(Effect.Allow, Run(work, "builder", Place, "Read a.cs").Effect);   // the builder's file tools in its copy, and its served tools
         Assert.Equal(Effect.Allow, Run(work, "builder", Place, "mcp__daoris__commit x", "Edit a.cs").Effect);
-        string[] shell = ["Grep", "Glob", "ls", "ls a.cs", "pwd"];
-        Assert.Equal(Effect.Ask, Run(work, "builder", Place, shell).Effect);   // no shell, nor a search naming no place
+        Assert.All(new[] { "Grep", "Glob", "ls", "ls a.cs", "git status --short" }, command => Assert.Equal(Effect.Ask, Run(work, "builder", Place, command).Effect));   // no shell, nor a search naming no place: each its own act, so a seed that allowed one would show
         Assert.Equal(Effect.Ask, Run(work, "reader", Place, "Read a.cs").Effect);   // a rule is its role's
     }
 
@@ -97,7 +96,8 @@ public sealed class PolicyTests : IDisposable
         Assert.Equal(IReviews.Root, Run(work, "builder", Place, "npm publish --tag x").Resolver);
         Assert.Equal(Effect.Allow, Run(work, "builder", "machine/other", "npm publish").Effect);   // a rule holds at its place and below
         Assert.Equal(Effect.Ask, Run(work, "builder", Place, "npm test", "npm publish").Effect);
-        Assert.All(new[] { Run(work, "builder", Place, "npm test", ""), Run(work, "builder", Place), Run(work, "reader", Place, "npm test") }, d => Assert.Equal((Effect.Ask, IReviews.Root), (d.Effect, d.Resolver)));   // a part nothing matches, a call that could not be lowered
+        Assert.All(new[] { Run(work, "builder", Place, "npm test", ""), Run(work, "builder", Place), work.Decide(Act.Of(Act.Run, Place, "line:l", "builder")), Run(work, "reader", Place, "npm test") },
+            d => Assert.Equal((Effect.Ask, IReviews.Root, Decision.Unmatched), (d.Effect, d.Resolver, d.Reason)));   // a part nothing matches, a command of no parts, one that could not be lowered (no command), a role no rule names
         Assert.Equal((Effect.Allow, Effect.Allow), (Run(work, "reader", Place, "date").Effect, Run(work, "builder", Place, "date").Effect));
     }
 
@@ -105,7 +105,7 @@ public sealed class PolicyTests : IDisposable
     public async Task A_run_rule_and_an_act_never_cross_a_catch_all_pattern_catches_no_act_and_the_star_act_passes_no_command()
     {
         var work = s.Policy();
-        await Set(work, Rule("run", "machine", Effect.Ask, pattern: "*"));   // a pattern for every command
+        await Set(work, Rule("run", "machine", Effect.Ask, pattern: "*"));   // a bare star, which matches no command (what it should mean is 1c's)
         Assert.Equal(Effect.Allow, Acted(work, "land").Effect);   // the pattern `*` is no act's
         var named = Run(work, "builder", Place, "*");   // a tool named so is a run: the allow of the `*` act does not pass it, and a bare star matches no command
         Assert.Equal((Effect.Ask, Decision.Unmatched), (named.Effect, named.Reason));
@@ -172,7 +172,7 @@ public sealed class PolicyTests : IDisposable
         Assert.Equal(Effect.Deny, Run(work, "builder", Place, "rm x", "unknown").Effect);   // a part nothing matches
         Assert.Equal(Effect.Deny, Run(work, "builder", Place, "ls", "rm x").Effect);
         Func<int> uses =() => work.Standing().Rules.Single(x => x.Pattern == "ls").Uses;
-        Assert.Equal(0, uses());   // a denied call counts no use of a rule that matched one of its parts
+        Assert.Equal(0, uses());   // a denied command counts no use of a rule that matched one of its parts
         Assert.Equal(Effect.Allow, Run(work, "builder", Place, "ls").Effect);
         Assert.Equal(1, uses());
     }
@@ -182,27 +182,27 @@ public sealed class PolicyTests : IDisposable
     {
         var work = s.Policy();
         await Set(work, Rule("land", "machine", Effect.Ask, "supervisor"));
-        var call = Act.Of("land", Place, "line:l", "builder", ["a.cs"]);
-        work.Decide(call, "run1/c1", again: true);
-        work.Decide(call, "run1/c1", again: true);   // a recheck, a retry, a conflict answered
+        var act = Act.Of("land", Place, "line:l", "builder", ["a.cs"]);
+        work.Decide(act, "run1/c1", again: true);
+        work.Decide(act, "run1/c1", again: true);   // a recheck, a retry, a conflict answered
         Assert.Single(Decided(s));
-        work.Decide(call, "run1/c2", again: true);
+        work.Decide(act, "run1/c2", again: true);
         await Set(work, Rule("land", "machine", Effect.Ask));
-        work.Decide(call, "run1/c2", again: true);
+        work.Decide(act, "run1/c2", again: true);
         Assert.Equal(["run1/c1", "run1/c2", "run1/c2"], Decided(s).Select(f => (string)f["verdict"]!["subject"]!));
         Assert.DoesNotContain(File.ReadAllLines(Path.Combine(s.Path, "rules.jsonl")), l => l.Contains("\"type\":\"decided\""));
     }
 
     [Fact]
-    public void A_call_decided_under_a_subject_of_its_own_is_written_and_nothing_of_it_is_kept_so_the_gate_does_not_grow_with_every_ask()
+    public void An_act_decided_under_a_subject_of_its_own_is_written_and_nothing_of_it_is_kept_so_the_gate_does_not_grow_with_every_ask()
     {
         var work = s.Policy();
         var agent = s.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
-        var call = Act.Of("land", Place, agent.Id, "builder", ["daoris.json"]);   // root's to answer: written each time it is decided
-        foreach (var ask in new[] { "builder:ask-1", "builder:ask-2", "builder:ask-3" }) work.Decide(agent, call, ask);
+        var act = Act.Of("land", Place, agent.Id, "builder", ["daoris.json"]);   // root's to answer: written each time it is decided
+        foreach (var ask in new[] { "builder:ask-1", "builder:ask-2", "builder:ask-3" }) work.Decide(agent, act, ask);
         Assert.Equal(["builder:ask-1", "builder:ask-2", "builder:ask-3"], Decided(s).Select(f => (string)f["verdict"]!["subject"]!));
         Assert.Equal(0, work.Told);   // an ask's subject is never decided again: nothing is held to know it
-        work.Decide(call, "run1/c1", again: true);
+        work.Decide(act, "run1/c1", again: true);
         Assert.Equal(1, work.Told);   // a landing's recheck is
     }
 

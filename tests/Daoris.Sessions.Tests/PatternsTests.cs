@@ -49,6 +49,7 @@ public class PatternsTests
 
     [Theory]
     [InlineData("Edit", "build/out.txt", "Edit build/out.txt")]
+    [InlineData("Bash", "npm test && npm run lint", "npm test * ; npm run lint *")]   // a rule a part
     [InlineData("Bash", "echo 'a b'", null)]   // a word no pattern can say
     [InlineData("Bash", "a && b && c && d && e && f", null)]   // more than five parts
     [InlineData("Bash", "npm test > out.txt", null)]   // one that could not be lowered

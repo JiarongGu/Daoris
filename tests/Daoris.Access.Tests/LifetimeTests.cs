@@ -4,7 +4,7 @@ using Xunit;
 namespace Daoris.Access.Tests;
 
 /// <summary>How long a permission lasts (29-lifetimes.md): a rule's `Until` and `Session` are read at the act by the one filter every list is made through; a dead rule is swept at the next rule write with a fact; a
-/// grant's end is bounded like the grant itself; a candidate rule is tried against the call before a card offers it.</summary>
+/// grant's end is bounded like the grant itself; a candidate rule is tried against the act before a card offers it.</summary>
 public sealed class LifetimeTests : IDisposable
 {
     static readonly CancellationToken Ct = CancellationToken.None;
@@ -54,7 +54,7 @@ public sealed class LifetimeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_session_allow_decides_only_calls_of_its_open_session_for_a_held_act_and_a_command_and_when_the_session_closes_it_matches_nothing_and_leaves_the_standing_rules_and_the_next_write_sweeps_it_with_a_fact()
+    public async Task A_session_allow_decides_only_acts_of_its_open_session_for_a_held_act_and_a_command_and_when_the_session_closes_it_matches_nothing_and_leaves_the_standing_rules_and_the_next_write_sweeps_it_with_a_fact()
     {
         HashSet<string> open = ["s-1", "s-2"];
         var gate = new Gate(s.Path, clock, id => open.Contains(id));
@@ -92,7 +92,7 @@ public sealed class LifetimeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_call_a_dead_rule_covered_carries_when_it_ended_until_the_sweep_and_a_call_a_live_rule_decides_carries_nothing()
+    public async Task An_act_a_dead_rule_covered_carries_when_it_ended_until_the_sweep_and_an_act_a_live_rule_decides_carries_nothing()
     {
         var gate = s.Policy(clock);
         var until = clock.Now.AddHours(1);
@@ -105,7 +105,7 @@ public sealed class LifetimeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_candidate_allow_tried_against_a_call_names_the_stricter_rule_that_still_decides_and_allows_where_there_is_none()
+    public async Task A_candidate_allow_tried_against_an_act_names_the_stricter_rule_that_still_decides_and_allows_where_there_is_none()
     {
         var gate = s.Policy(clock);
         await gate.SetAsync(new("builder", Act.Run, "git *", "machine", null, Effect.Ask, "supervisor", default, ""), s.Root, Ct);
@@ -149,8 +149,7 @@ public sealed class LifetimeTests : IDisposable
         await gate.SetAsync(Allow("sitter", Acts.Grant, "machine"), s.Root, Ct);
         await gate.SetAsync(Allow("sitter", Act.Run, "machine/ws", session: "s-9", pattern: "*"), s.Root, Ct);
         var sitter = Agent("sitter", "s-9");
-        await gate.SetAsync(Allow("sitter", Act.Run, "machine/ws", session: "s-9", pattern: "ls *"), s.Root, Ct);
-        Assert.Equal(Effect.Allow, gate.Decide(Act.Running("sitter", Repo, "a", [["ls", "x"]], "s-9")).Effect);   // it holds in its session (a bare `*` matches no command: its rule is the hold, an `ls *` beside it the allow)
+        Assert.Contains(gate.Standing().Rules, r => r is { Role: "sitter", Act: Act.Run, Pattern: "*", Session: "s-9" });   // in force while its session is open: the hold (a bare `*` matches no command, so no decision shows it)
         Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("other", Act.Run, Repo, until, pattern: "cat *"), sitter, Ct)));   // and hands nothing on
     }
 
