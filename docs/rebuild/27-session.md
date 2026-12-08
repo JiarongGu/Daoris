@@ -45,7 +45,7 @@ as a line today) carry it too; they only ask. A reader or holder is minted with 
 
 **Root’s words open one.** Until slice 7 the door is still `Verbs.cs:139` and `Intake`: `SayAsync(words, by)`
 writes `said`; `OpenAsync(said, repo, title, brief)` (since slice 7, `Work.PartAsync`) writes `opened` with a new id; the host hands it to
-`Lines.StartAsync(session)`, which takes the copy and writes its first fact. No take stands between.
+`SessionManager.StartAsync(session)`, which takes the copy and writes its first fact. No take stands between.
 
 ## 2. The map
 
@@ -58,7 +58,7 @@ writes `said`; `OpenAsync(said, repo, title, brief)` (since slice 7, `Work.PartA
 | `AskFact`, `AskState`, `AskId` (`Ledger.cs:7`, `:12`, `Contracts.cs:17`) | `Said(Id, Words, By)` | rename (b) |
 | `Requirement`, `Briefed`, the `need` rows (`Contracts.cs:19`, `Ledger.cs:91`, `WorkRows.cs:228-249`) | nothing | delete (b) |
 | `QuestFact`, `QuestState` (`Ledger.cs:9`, `:13`) | `Opened(Session, Said, Repo, Title, Brief, From?)` and `Exited(Session, Landed?, Reason?)` | merge (b) |
-| `Phase`, `taken`, `Ledger.TakeAsync`, `IWork.TakeAsync`, `Lines.Taker`, `Work.Held` (`Ledger.cs:5`, `:94`, `Contracts.cs:63`, `Lines.cs:117`, `Work.cs:353`) | open is "opened, not exited" | delete (b) |
+| `Phase`, `taken`, `Ledger.TakeAsync`, `IWork.TakeAsync`, `SessionManager.Taker`, `Work.Held` (`Ledger.cs:5`, `:94`, `Contracts.cs:63`, `Lines.cs:117`, `Work.cs:353`) | open is "opened, not exited" | delete (b) |
 | `Closing`, `BoundWitness`, `CloseAsync` (`Contracts.cs:28-33`, `Identities.cs:13`, `Work.cs:188`) | `ExitAsync(session, landed line@tip, or reason, or neither)` | merge (b) |
 | two logs, two locks, the version sum (`Ledger.cs:23-24`, `:38-45`) | one log, `ledger.jsonl` | merge (b) |
 | `Started.Title`, `.Brief`, `.AskWords` | read from `Opened`, handed to the line once | delete (b) |
@@ -67,7 +67,7 @@ writes `said`; `OpenAsync(said, repo, title, brief)` (since slice 7, `Work.PartA
 | `IDelivery.StartAsync`, `SubmitAsync` (`Delivery/Contract.cs:22-24`) | `LandAsync(session, repo, branch, commit)` | merge (c) |
 | `Taken` (`Delivery/Facts.cs:21`) | `Land(Repo, Branch, Line)`, written at the first candidate | shrink (c) |
 | `Step.Build`, `Step.Return`, `Returned`, `Freed`, `ReturnAsync` (`Contract.cs:12`, `Judgement.cs:11-15`, `Facts.cs:35`, `Delivery.cs:271`) | steps `Prove`, `Land`; ends `Landed`, `Red`, `Stopped` | delete (c) |
-| `Lines.TakenAsync`, `retaken`, `ReturnRetakenAsync` (`Lines.cs:243`, `Line.cs:53`, `:710`) | the session takes and returns its own copy | delete (c) |
+| `SessionManager.TakenAsync`, `retaken`, `ReturnRetakenAsync` (`Lines.cs:243`, `Line.cs:53`, `:710`) | the session takes and returns its own copy | delete (c) |
 | `IDelivery.CheckAsync` reading `Taken.CopyPath` (`DeliveryChecks.cs:34`) | the caller passes its copy's path | keep (c) |
 | `Watch`, `Candidate`, `Requested`, `Red`, `Deciding`, `Routed`, `Landed`, `Stopped` | the land act's own record | keep |
 
@@ -84,7 +84,7 @@ Four, not three. Each lands on its own.
 files); `Delivery.StartAsync(session, repo)` names its log by the id, with no hash; the copy's holder and branch are the
 id; the actor change of section 1. Folders become `sessions/` and `landings/`. **Deletes:** `QuestId`, `RunId`,
 `LineId`, `Actor.Line`, `inheritSession`, `MakersOfRun` and its late wiring, three `Started` fields. Not here: the names
-of the unit and its classes (`Lines`, `Line`). That is a rename-only landing after (c), so this diff shows the id alone.
+of the unit and its classes (`SessionManager`, `Line`). That is a rename-only landing after (c), so this diff shows the id alone.
 
 **(b) The ledger** (Work, Lines, Host, Views, Page). One log of `said`, `opened`, `exited`. `ExitAsync` is today's
 close: the same landed reference never exits two sessions (`Ledger.cs:117`), the same exit twice is one, a different one
@@ -92,7 +92,7 @@ is refused (`Work.cs:167-193`), and it ends the part's request. At its start the
 exited, that has no log (in place of `Units.cs:98`). `Intake` stays over the new ledger until slice 7. **Deletes:** the
 rows marked (b) above, `need.tsx`, `work.waits.taker` and the `need` words.
 
-**(c) The land act** (Delivery, Lines). `Lines.StartAsync` takes the copy itself, on `IDelivery.LineOf(repo)` (new: the
+**(c) The land act** (Delivery, Lines). `SessionManager.StartAsync` takes the copy itself, on `IDelivery.LineOf(repo)` (new: the
 declared line), and writes `Started(Base, CopyId, CopyPath, Agent)`. Each new commit is `LandAsync`; the first writes
 `Land`. A session that never commits has no landing log, and `StopAsync` of one is a no-op. A red ends the act for that
 candidate; the next commit is the next candidate in the same log. The session returns its copy at its exit and tidies
@@ -146,21 +146,21 @@ accounts, repositories and plugins are untouched. Root says the words again. Lan
 
 **What an old home loses (landing (b), as built):** Work's ledger. Between (a) and (b) its asks and quests (ids `q-…`) were still read and a taken one started
 again as a new session; (b) reads neither `asks.jsonl` nor `quests.jsonl`, so every ask, every quest (taken ones included) and the asks page's rows of them are
-gone, so the host's start restarts no session of an old home. `Lines.Restore` asks the ledger once: a line in flight in an (a)-era home has no open session in the new ledger, so it is held, resumed by nothing, and a look of it (a saved timer, an account change) opens nothing (it did fault on its exit, a wait retried every sixteen minutes, until the restart walk asked the ledger once). "Land with no session in flight" is still the guard; an old
+gone, so the host's start restarts no session of an old home. `SessionManager.Restore` asks the ledger once: a line in flight in an (a)-era home has no open session in the new ledger, so it is held, resumed by nothing, and a look of it (a saved timer, an account change) opens nothing (it did fault on its exit, a wait retried every sixteen minutes, until the restart walk asked the ledger once). "Land with no session in flight" is still the guard; an old
 home is emptied of in-flight lines first. The old files stay on disk for the developer to delete, and root says the words again.
 
 **Landing (b), as built, and the word clean-up after (c).** (b) left `started` carrying `title`, `brief` and `askWords`, and the lane, row and page ids with their old
 names (`lane/…`, `Shape.Lane`, row kind `quest`): only the words changed. The clean-up after (c) finished both. `Started` is `(Repo, Base, CopyId, CopyPath, Agent, Line, Standing)` (a session's line has `Standing` false; a standing line, which has no session, repository or copy, is `docs/rebuild/05-lines.md`'s):
-the ledger's `opened` and `said` hold the title, brief and words, and `Lines` reads them once into a `SessionWords` (`Work.SessionOf`) that the line is made with, at its
+the ledger's `opened` and `said` hold the title, brief and words, and `SessionManager` reads them once into a `SessionWords` (`Work.SessionOf`) that the line is made with, at its
 start and at a restart (a log whose session the ledger does not hold is not read). The pure folds are handed them: `Brief.Standing(branch, title)`,
-`Brief.Of(state, words, bound)`, `LineRows.Describe(line, title, state, …)` and `StoryRows.Of(line, title, facts, who, parts)`. The words `quest`, `run` (for a landing) and `lane`
+`Brief.Of(state, words, bound)`, `SessionRows.Describe(line, title, state, …)` and `StoryRows.Of(line, title, facts, who, parts)`. The words `quest`, `run` (for a landing) and `lane`
 are gone from code, rows and both catalogues: Work's row kind and id prefix are `session`, Delivery's kind is `landing` (`LandingFact`, `LandingState`, `Shape.Landing`),
 the asks page's row is `session/<id>` of kind `session` (`Shape.Session`, group `session-group/…`), a landing's card is `landing-card` in the page, and a builder's ask is
-asked as `session:<id>`. The rest is as written: the ledger is `said`, `opened`, `exited` in one `ledger.jsonl`; `Lines` refuses to start a session that exited (the
+asked as `session:<id>`. The rest is as written: the ledger is `said`, `opened`, `exited` in one `ledger.jsonl`; `SessionManager` refuses to start a session that exited (the
 take's one other job); `Shape.Need` and the `need` and `proof` rows went with the page's `need.tsx`.
 
 **What an old home loses (the word clean-up, as built):** a pending question's asker `line:<id>` (a question asked since is `session:<id>`); no reader for it. A session
-log whose session the ledger lacks (an older home's, from before (b)) is skipped by `Lines.Restore`, which reads the ledger once for all of them: the line is not held, not
+log whose session the ledger lacks (an older home's, from before (b)) is skipped by `SessionManager.Restore`, which reads the ledger once for all of them: the line is not held, not
 drawn and not tidied; delete such files by hand (`lines/sessions/`). A session log written since (b), whose `started` still holds the three copies, reads on: the reader
 ignores them.
 

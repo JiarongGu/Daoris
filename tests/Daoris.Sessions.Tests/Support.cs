@@ -15,7 +15,7 @@ using WorkUnit = Daoris.Work.Work;
 
 namespace Daoris.Sessions.Tests;
 
-/// <summary>The real copies, except that where <see cref="Says"/> is set the proof that a candidate is on a line is that answer: what Lines sees when the line does not hold the commit.</summary>
+/// <summary>The real copies, except that where <see cref="Says"/> is set the proof that a candidate is on a line is that answer: what SessionManager sees when the line does not hold the commit.</summary>
 sealed class ProofCopies(ICopies inner) : ICopies
 {
     public Landing? Says;
@@ -190,7 +190,7 @@ sealed class World : IDisposable
     public SpyAgents Spy = null!;
     public IActors Actors = null!;
     public readonly FlakyAgents Flaky;
-    public Lines Lines = null!; public Bus Bus = null!;
+    public SessionManager SessionManager = null!; public Bus Bus = null!;
     /// <summary>The account root picked for every line, if any.</summary>
     public AccountId? Pick { get; set; }
     /// <summary>What the builder role is cast to, wherever a repository sits; none: what the work unit's casting says.</summary>
@@ -215,7 +215,7 @@ sealed class World : IDisposable
 
     /// <summary>Until the line's row says its next part waits for the machine: the ticket's live reason, which no fact keeps.</summary>
     public Task<Row> Waiting(SessionId line) =>
-        RowWhere(Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
+        RowWhere(SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
     CancellationTokenSource holders = null!;
 
     /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
@@ -252,7 +252,7 @@ sealed class World : IDisposable
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing root's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Start = (session, repo) => { if (!Quiet) _ = Lines.StartPart(session, repo); }, Scheduler = Scheduler });
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Start = (session, repo) => { if (!Quiet) _ = SessionManager.StartPart(session, repo); }, Scheduler = Scheduler });
         Taking = new MovingCopies(Copies, () => { }) { Hold = HeldTakes?.Task };
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
             Scheduler, Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));
@@ -261,7 +261,7 @@ sealed class World : IDisposable
         _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
         Actors = work.Actors; Bus = work.Bus;
         Work = new FlakyWork(work);
-        Lines = new Lines(new LinesOptions(Work, Delivery, SeenCopies = new ProofCopies(Taking), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
+        SessionManager = new SessionManager(new SessionManagerOptions(Work, Delivery, SeenCopies = new ProofCopies(Taking), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
             Clock = Clock, Bus = work.Bus, Turn = () => work.Turn, Scheduler = Scheduler,
             AccountTag = id => Accounts.List().Single(a => a.Id == id).Tag,
@@ -277,7 +277,7 @@ sealed class World : IDisposable
     public void Reopen()
     {
         Delivery.Dispose();
-        Lines.Life.Cancel();
+        SessionManager.Life.Cancel();
         holders.Cancel();
         foreach (var record in Directory.GetFiles(Scratch.Sub("held")))
         {
@@ -326,24 +326,24 @@ sealed class World : IDisposable
         finally { Quiet = false; }
     }
 
-    public async Task<SessionId> Start(string title, string brief) => await Lines.StartAsync(await Session(title, brief), Id, Bound);
+    public async Task<SessionId> Start(string title, string brief) => await SessionManager.StartAsync(await Session(title, brief), Id, Bound);
 
     /// <summary>Where a standing line works: a folder of its own, no repository.</summary>
     public string StandingHome => Directory.CreateDirectory(Path.Combine(Scratch.Path, "standing-home")).FullName;
 
     /// <summary>A standing line (a role's conversation with no copy, repository or ledger row) whose brief is the words given, serving one tool, `note`; stood again after a restart it resumes.</summary>
     public Task<SessionId> Stand(string brief, string id = "assistant") =>
-        Lines.StandAsync(new StandingLine(id, "Assistant", "assistant", StandingHome, _ => [new Tool("note", "Keeps a note.", [], (_, _) => Task.FromResult("noted"))], () => brief), Bound);
+        SessionManager.StandAsync(new StandingSession(id, "Assistant", "assistant", StandingHome, _ => [new Tool("note", "Keeps a note.", [], (_, _) => Task.FromResult("noted"))], () => brief), Bound);
 
     /// <summary>A standing line stood and spoken to: its first word opens its first part, briefed.</summary>
     public async Task<SessionId> Begin(string brief, string id = "assistant")
     {
         var line = await Stand(brief, id);
-        await Lines.SayAsync(line, "begin", Level.Ordinary, Actors.Root, Bound);
+        await SessionManager.SayAsync(line, "begin", Level.Ordinary, Actors.Root, Bound);
         return line;
     }
 
-    public IReadOnlyList<LineFact> Facts(SessionId line) => Lines.Facts(line);
+    public IReadOnlyList<SessionFact> Facts(SessionId line) => SessionManager.Facts(line);
 
 
     public string Turns(SessionId line)
@@ -354,7 +354,7 @@ sealed class World : IDisposable
     }
 
     /// <summary>Waits for what the line's facts will show; a wait that never ends fails the test instead of hanging it.</summary>
-    public async Task Until(SessionId line, Func<IReadOnlyList<LineFact>, bool> done, string what)
+    public async Task Until(SessionId line, Func<IReadOnlyList<SessionFact>, bool> done, string what)
     {
         using var stop = new CancellationTokenSource(Patience);
         while (!done(Facts(line)))
@@ -366,7 +366,7 @@ sealed class World : IDisposable
 
     /// <summary>Until the line's one timer on the bus is due at <paramref name="at"/>: what a "not before" asks, read where it is kept.</summary>
     public Task UntilDue(SessionId line, DateTimeOffset at) =>
-        Until(line, _ => Lines.Options.Bus!.Pending("line.due@1", line.Value) is [var due] && due == at, $"the line's timer due at {at:u}");
+        Until(line, _ => SessionManager.Options.Bus!.Pending("line.due@1", line.Value) is [var due] && due == at, $"the line's timer due at {at:u}");
 
     /// <summary>The first row of a kind that satisfies the test, from the snapshot or a later change.</summary>
     public static async Task<Row> RowWhere(IRowSource source, Func<Row, bool> match)
@@ -382,7 +382,7 @@ sealed class World : IDisposable
     public void Dispose()
     {
         holders.Cancel();
-        Lines.Dispose();
+        SessionManager.Dispose();
         Fleet.Dispose();
         Copies.Dispose();
         Scratch.Dispose();

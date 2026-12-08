@@ -11,7 +11,7 @@ public class StoryRowsTests
     /// <summary>The one wording of an actor, for the speakers these facts name: `root`, else a role.</summary>
     internal static Words Who(string? by) => by == "root" ? new Words("actor.root") : Daoris.Kernel.Actors.Worded(Daoris.Kernel.ActorKind.Agent, by, true);
 
-    static IReadOnlyList<Row> Rows(params LineFact[] facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (At, f))], Who)];
+    static IReadOnlyList<Row> Rows(params SessionFact[] facts) => [.. StoryRows.Of("l", "T", [.. facts.Select(f => (At, f))], Who)];
 
     // A word the agent's door has for root as a part runs (Codex preparing its Windows sandbox) stands in the story in the reader's language, by its catalogue key.
     [Fact]
@@ -35,7 +35,7 @@ public class StoryRowsTests
     public void A_word_Daoris_said_itself_is_worded_and_never_named_by_its_raw_author_and_a_relayed_red_names_what_is_red_over_its_output(string named, string key, string? gate)
     {
         var (red, said) = named.EndsWith(":review") ? (named[..^7], "red:2:review") : (named, null);   // a review is told from a check by the red's own mark, never by its name
-        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Line.NudgeKey), new Said(2, $"{red} is red: boom", Level.Ordinary, "delivery", said, red), new Said(3, "hi", Level.Ordinary, "reviewer", null));
+        var rows = Rows(new Said(1, "carry on", Level.Ordinary, "lines", Session.NudgeKey), new Said(2, $"{red} is red: boom", Level.Ordinary, "delivery", said, red), new Said(3, "hi", Level.Ordinary, "reviewer", null));
 
         Assert.Equal((Shape.Fold, "lines.story.nudge.commit", "carry on"), (rows[0].Shape, rows[0].Title.Words!.Key, rows.Single(r => r.Id == rows[0].Children.Single()).Title.Authored));   // what Daoris reminded the builder of, the words it was told under it as written
         Assert.Equal(["lines.story.said-lines", key, "lines.story.said"], rows.Skip(1).Select(r => r.Detail!.Words!.Key));   // a relayed red: what is red named in words (a gate by its name), its output as written
@@ -46,7 +46,7 @@ public class StoryRowsTests
     public void The_roots_word_names_root_through_the_one_wording_of_an_actor_and_a_sessions_end_a_runs_stop_a_moved_gates_red_and_a_says_answer_are_the_catalogues_words()
     {
         var rows = Rows(new Said(1, "carry on", Level.Ordinary, "root", null), new PartEnded(1, "Done"), new Stopped("reader: Refused from the role's holder", new Words("delivery.stop.holder")),
-            new Said(2, "syntax is red: boom\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once root moves it on the line.", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", LineState.HeardKey("root", "q0")));
+            new Said(2, "syntax is red: boom\n\nThe check runs as the line declares it; your change to it in daoris.json takes effect only once root moves it on the line.", Level.Ordinary, "delivery", "red:4:moved", "syntax", "lines/l.red-1.txt"), new Said(3, "Go on", Level.Ordinary, "lines", SessionState.HeardKey("root", "q0")));
 
         Assert.Equal(("lines.story.said", "actor.root", "lines.end.done", "delivery.stop.holder"), (rows[0].Detail!.Words!.Key, rows[0].Detail!.Words!.Parts!["by"].Key, rows[1].Title.Words!.Parts!["how"].Key, rows[2].Title.Words!.Parts!["why"].Key));
         Assert.Equal(("lines.story.red.check-moved", "boom…"), (rows[3].Detail!.Words!.Key, rows[3].Title.Authored));   // the line's declaration runs it, said in words (the builder's English is its own); the rest of its output is in a file only the builder is told
@@ -69,8 +69,8 @@ public class StoryRowsTests
     [Fact]
     public void A_message_of_her_line_counts_as_a_message_in_the_digest_and_a_turns_end_as_a_turn()
     {
-        var facts = new List<(DateTimeOffset, LineFact)> { (At, new Started("", "", "", "", "stub", "", Standing: true)), (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new Spoke(1, "one")), (At, new Spoke(1, "two"))};
-        var builder = new List<(DateTimeOffset, LineFact)> { (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new TurnEnded(1, "done")) };
+        var facts = new List<(DateTimeOffset, SessionFact)> { (At, new Started("", "", "", "", "stub", "", Standing: true)), (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new Spoke(1, "one")), (At, new Spoke(1, "two"))};
+        var builder = new List<(DateTimeOffset, SessionFact)> { (At, new PartOpened(1, "stub", "a", "acc", "c", "start")), (At, new TurnEnded(1, "done")) };
 
         Assert.Equal(["message", "message"], StoryRows.Of("l", "T", facts, Who).Where(r => r.Shape == Shape.SaidAgent).Select(r => r.Class));
         Assert.Equal(["turn"], StoryRows.Of("l", "T", builder, Who).Where(r => r.Shape == Shape.SaidAgent).Select(r => r.Class));

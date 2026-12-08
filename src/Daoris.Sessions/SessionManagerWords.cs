@@ -4,7 +4,7 @@ namespace Daoris.Sessions;
 
 /// <summary>Every catalogue key this unit emits; Words.json holds each in English and Chinese. What a part is told is Daoris's one English
 /// (Brief.cs), not chrome.</summary>
-internal static class LinesWords
+internal static class SessionManagerWords
 {
     public const string WaitsLanding = "lines.waits.landing", WaitsParked = "lines.waits.parked", WaitsWord = "lines.waits.word", WaitsPart = "lines.waits.part", WaitsSay = "lines.waits.say", WaitsNobody = "lines.waits.nobody", WaitsSupervisor = "lines.waits.supervisor", WaitsStalled = "lines.waits.stalled",
         WaitsEnded = "lines.waits.ended", WaitsFault = "lines.waits.fault", WaitsUncertain = "lines.waits.uncertain", WaitsPlace = "lines.waits.place", WaitsRetry = "lines.waits.retry", WaitsRetryAccount = "lines.waits.retry.account", WaitsTransient = "lines.waits.transient", WaitsTransientSpent = "lines.waits.transient-spent", WaitsPermission = "lines.waits.permission", WaitsLimit = "lines.waits.limit",
@@ -33,7 +33,7 @@ internal static class LinesWords
         EndLost = "lines.end.lost", EndLimit = "lines.end.limit", EndAccess = "lines.end.access", EndTransient = "lines.end.transient", EndFatal = "lines.end.fatal", StoryTurnStopped = "lines.story.turn-stopped", StoryFinishing = "lines.story.finishing", StoryTakenBack = "lines.story.taken-back",
         StoryHeardRoot = "lines.story.heard.root", StoryHeardPart = "lines.story.heard.part", StoryHeardPartLate = "lines.story.heard.part-late", StoryHeardSupervisor = "lines.story.heard.supervisor", StoryHeardTimeout = "lines.story.heard.timeout", StoryEnded = "lines.story.ended";
     public const string RefusedVerb = "lines.refused.verb", RefusedRow = "lines.refused.row";
-    /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="LineRefusedException.Reason"/>), or the words a press lacks.</summary>
+    /// <summary>Each act's refusals, `lines.refused.&lt;verb&gt;.&lt;reason&gt;`: the reason a line gives (<see cref="SessionRefusedException.Reason"/>), or the words a press lacks.</summary>
     public const string RefusedSayWords = "lines.refused.say.words", RefusedSayNowWords = "lines.refused.say-now.words", RefusedEditWords = "lines.refused.edit.words",
         RefusedEditGone = "lines.refused.edit.gone", RefusedRemoveGone = "lines.refused.remove.gone", RefusedSendNowGone = "lines.refused.send-now.gone",
         RefusedStopTurnIdle = "lines.refused.stop-turn.idle", RefusedFinishOver = "lines.refused.finish.over", RefusedFinishAsked = "lines.refused.finish.asked", RefusedFinishPermission = "lines.refused.finish.permission", RefusedEditPermission = "lines.refused.edit.permission", RefusedRemovePermission = "lines.refused.remove.permission",

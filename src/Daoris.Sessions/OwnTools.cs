@@ -12,7 +12,7 @@ namespace Daoris.Sessions;
 /// A path is read by the ruler's own place classifier (`Patterns.Inside`), and one that names no place in the copy is refused with nothing run. Every call is a
 /// `Called` fact (its arguments worded, its outcome, its output as rows show it and folded); a refusal or a failure reaches the agent as a tool error in a sentence
 /// it can act on.</summary>
-internal sealed class OwnTools(LinesOptions options, SessionId session, Func<CopyLease> copy, Action<LineFact> append, Func<bool> mayWrite)
+internal sealed class OwnTools(SessionManagerOptions options, SessionId session, Func<CopyLease> copy, Action<SessionFact> append, Func<bool> mayWrite)
 {
     internal static readonly string[] Names = ["git_status", "git_diff", "git_log", "run_check", "commit", "run_script"];
     /// <summary>The tools that write or run the copy's code: the tools are fixed when a part opens, before its agent says the mode it runs in, so a part that reports
@@ -47,7 +47,7 @@ internal sealed class OwnTools(LinesOptions options, SessionId session, Func<Cop
             (a, ct) => CallAsync("run_check", a, a["name"], async ct =>
             {
                 try { return await options.Delivery.CheckAsync(session, copy().Repo, copy().Path, a["name"], Limit(a), ct); }
-                catch (ArgumentException e) { throw new Refused(LinesWords.RefusedCheck, e.Message); }
+                catch (ArgumentException e) { throw new Refused(SessionManagerWords.RefusedCheck, e.Message); }
             }, r => Told($"Check \"{a["name"]}\"", r, a), ct)),
         new("commit", "Commits everything changed in the copy (changes, deletions and new files not ignored) on this line's branch, with `message` as written.\n"
             + "Use this instead of running git add and git commit in the shell.\nIt commits on the copy's branch only and runs no hook; a copy with nothing changed is refused.",
@@ -71,7 +71,7 @@ internal sealed class OwnTools(LinesOptions options, SessionId session, Func<Cop
         Ran ran;
         try
         {
-            if (Writes.Contains(tool) && !mayWrite()) throw new Refused(LinesWords.RefusedReadOnly, "This part runs read-only, so it may not commit, run a script or run a check.");
+            if (Writes.Contains(tool) && !mayWrite()) throw new Refused(SessionManagerWords.RefusedReadOnly, "This part runs read-only, so it may not commit, run a script or run a check.");
             ran = await act(ct);
         }
         catch (Refused e) { append(new Called(tool, asked, Outcome.Refused, Reason: e.Key)); throw new ArgumentException(e.Message); }
@@ -99,7 +99,7 @@ internal sealed class OwnTools(LinesOptions options, SessionId session, Func<Cop
         given.TryGetValue("paths", out var list) ? [.. (JsonSerializer.Deserialize<string[]>(list) ?? []).Select(Place)] : [];
 
     string Place(string path) => Patterns.Inside(path, CopyPaths.Real(copy().Path), CopyPaths.Real(copy().Path))
-        ?? throw new Refused(LinesWords.RefusedPlace, $"\"{path}\" is not a place inside this copy (a file or folder in it, off .git, .claude, .codex and .mcp.json).");
+        ?? throw new Refused(SessionManagerWords.RefusedPlace, $"\"{path}\" is not a place inside this copy (a file or folder in it, off .git, .claude, .codex and .mcp.json).");
 
     string Worded(string? first, IReadOnlyDictionary<string, string> given) => string.Join(": ", new[] { first,
         given.TryGetValue("paths", out var list) && JsonSerializer.Deserialize<string[]>(list) is { Length: > 0 } paths ? Patterns.Shown(paths, copy().Path) : null }.OfType<string>());

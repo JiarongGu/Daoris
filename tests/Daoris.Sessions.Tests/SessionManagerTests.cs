@@ -10,25 +10,25 @@ using Xunit;
 namespace Daoris.Sessions.Tests;
 
 [Trait("Category", "Process")]
-public class LinesTests
+public class SessionManagerTests
 {
     static CancellationToken Bound => World.Bound;
 
     /// <summary>A line's state from its facts, after its start.</summary>
-    static LineState Of(params LineFact[] facts) =>
-        LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)new Started("r", "base", "c", "p", "stub", "main"))));
+    static SessionState Of(params SessionFact[] facts) =>
+        SessionState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (SessionFact)new Started("r", "base", "c", "p", "stub", "main"))));
 
     [Fact]
     public void A_session_root_stopped_is_drawn_stopped_and_one_Daoris_gave_up_on_is_drawn_failed_and_a_retry_for_want_of_an_account_has_its_own_words()
     {
         var by = (Func<string?, Words>)(id => new Words(id == "root-1" ? "actor.root" : "actor.job"));
-        Assert.Equal(RowState.Stopped, LineRows.Describe("q", "T", Of(new Stopped("stopped", null, Actor: "root-1")), who: by).First().State);
-        Assert.Equal(RowState.Failed, LineRows.Describe("q", "T", Of(new Stopped("gave up", null, Actor: "job-1")), who: by).First().State);
+        Assert.Equal(RowState.Stopped, SessionRows.Describe("q", "T", Of(new Stopped("stopped", null, Actor: "root-1")), who: by).First().State);
+        Assert.Equal(RowState.Failed, SessionRows.Describe("q", "T", Of(new Stopped("gave up", null, Actor: "job-1")), who: by).First().State);
 
         var waiting = Of(new MoveFailed("no account of claude-code is ready to start", "claude-code"), new Waits("place"));
-        var row = LineRows.Describe("q", "T", waiting).First();
+        var row = SessionRows.Describe("q", "T", waiting).First();
         Assert.Equal(("lines.waits.retry.account", "claude-code"), (row.WaitsOn!.Words!.Key, row.WaitsOn.Words.Args!["agent"]));   // the exception's English is not a sentence of the window
-        Assert.Equal("lines.waits.retry", LineRows.Describe("q", "T", Of(new MoveFailed("disk full"), new Waits("place"))).First().WaitsOn!.Words!.Key);
+        Assert.Equal("lines.waits.retry", SessionRows.Describe("q", "T", Of(new MoveFailed("disk full"), new Waits("place"))).First().WaitsOn!.Words!.Key);
     }
 
     [Fact]
@@ -36,9 +36,9 @@ public class LinesTests
     {
         using var world = new World();
         world.SignInSecond();
-        var plain = await world.Lines.StartAsync(await world.Session("Add a", "stub:say done"), World.Id, Bound);
+        var plain = await world.SessionManager.StartAsync(await world.Session("Add a", "stub:say done"), World.Id, Bound);
         world.BuilderCast = new Seat("builder", "machine", "stub-second", "any");
-        var cast = await world.Lines.StartAsync(await world.Session("Add b", "stub:say done"), World.Id, Bound);
+        var cast = await world.SessionManager.StartAsync(await world.Session("Add b", "stub:say done"), World.Id, Bound);
 
         Assert.Equal("stub", world.Facts(plain).OfType<Started>().Single().Agent);
         Assert.Equal(("stub-second", "stub-second"), (world.Facts(cast).OfType<Started>().Single().Agent, world.Facts(cast).OfType<PartOpened>().First().Agent));
@@ -49,7 +49,7 @@ public class LinesTests
     {
         using var world = new World();
         var session = await world.Session("Add b", "stub:wait");
-        var line = await world.Lines.StartAsync(session, World.Id, Bound);
+        var line = await world.SessionManager.StartAsync(session, World.Id, Bound);
         Assert.Matches("^s-[0-9a-f]{8}$", line.Value);
         Assert.Equal((true, 0), (File.Exists(Path.Combine(world.Scratch.Sub("lines-state"), "sessions", line.Value + ".jsonl")), world.Landings().Length));   // no commit, no landing log
         Assert.Contains($"refs/heads/{line.Value}", world.Repo.Git("worktree", "list", "--porcelain"));   // the session took its copy itself: its branch is its id
@@ -62,9 +62,9 @@ public class LinesTests
     public async Task A_landing_whose_proof_says_the_line_does_not_hold_the_commit_never_exits_the_session_as_landed(Landing proof)
     {
         using var world = new World();
-        world.SeenCopies.Says = proof;   // what Lines is told, whatever Delivery landed
+        world.SeenCopies.Says = proof;   // what SessionManager is told, whatever Delivery landed
         var session = await world.Session("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(session, World.Id, Bound);
+        var line = await world.SessionManager.StartAsync(session, World.Id, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
 
@@ -81,9 +81,9 @@ public class LinesTests
         var session = await world.Session("Add b", "stub:wait");
         await world.Work.ExitAsync(session, null, "not wanted", world.Actors.Root, Bound);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Lines.StartAsync(session, World.Id, Bound));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.SessionManager.StartAsync(session, World.Id, Bound));
         Assert.Empty(Directory.Exists(world.Scratch.Sub("root")) ? Directory.GetFileSystemEntries(world.Scratch.Sub("root"), "*", SearchOption.AllDirectories) : []);   // no line, and no copy was made for it
-        await world.Lines.StartPart(session, World.Id).WaitAsync(World.Patience);   // no wait is set by the clock, which never moves here
+        await world.SessionManager.StartPart(session, World.Id).WaitAsync(World.Patience);   // no wait is set by the clock, which never moves here
         Assert.Empty(world.Logged);   // a second exit would be refused and logged
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.ExitAsync(session, null, "another", world.Actors.Root, Bound));   // the first exit stands
     }
@@ -95,13 +95,13 @@ public class LinesTests
         world.Accounts.Switch(world.A, false);   // no account is ready at their start
         var session = await world.Session("Add b", "stub:wait");
         var gone = await world.Session("Add c", "stub:wait");
-        await world.Lines.StartPart(session, World.Id).WaitAsync(World.Patience);
-        await world.Lines.StartPart(gone, World.Id).WaitAsync(World.Patience);
+        await world.SessionManager.StartPart(session, World.Id).WaitAsync(World.Patience);
+        await world.SessionManager.StartPart(gone, World.Id).WaitAsync(World.Patience);
         await world.Work.ExitAsync(gone, null, "not wanted", world.Actors.Root, Bound);
 
         Assert.Contains((session, World.Id), world.Work.Open());   // given up by nobody: the line's own timer is the one retry
         world.Accounts.Switch(world.A, true);
-        world.Clock.Now += Line.Backoff(1);   // both saved timers come due
+        world.Clock.Now += Session.Backoff(1);   // both saved timers come due
         await world.Until(session, f => f.OfType<PartOpened>().Any(), "the builder opens");
         Assert.DoesNotContain(world.Facts(gone), f => f is PartOpened);   // the exited session's line, woken the same way, opens nothing
     }
@@ -141,8 +141,8 @@ public class LinesTests
         using var world = new World();
         var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);   // the landing waits for its line: delivery asks for the land at once, and would land before the say stands
         var session = await world.Session("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(session, World.Id, Bound);
-        Assert.Equal(line, await world.Lines.StartAsync(session, World.Id, Bound));   // heard again: nothing more starts
+        var line = await world.SessionManager.StartAsync(session, World.Id, Bound);
+        Assert.Equal(line, await world.SessionManager.StartAsync(session, World.Id, Bound));   // heard again: nothing more starts
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
         Assert.Equal((Step.Land, 1, 1), (world.Delivery.Judge(line).Step, world.Facts(line).OfType<Started>().Count(), Directory.GetFiles(Path.Combine(world.Scratch.Sub("delivery"), "landings"), "*.jsonl").Length));   // one line, one run
@@ -156,11 +156,11 @@ public class LinesTests
         world.Machine.Disk = 1;   // no new slot is made now
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the slot was returned
 
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Done);
-        var part = await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.State == RowState.Done);
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line" && r.State == RowState.Done);
+        var part = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "part" && r.State == RowState.Done);
         Assert.Equal(("Add b", part.Id, "stub-small", "stub 1"), (row.Title.Authored, row.Children.Single(), part.Evidence.Tier, part.Detail!.Words!.Args!["account"]));
         Assert.Equal("built b.txt", world.Facts(line).OfType<TurnEnded>().Single().Last);   // the whole last message, said in several chunks
-        var landed = await World.RowWhere(world.Lines.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
+        var landed = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "change" && r.Class == "file" && r.Subject == line.Value);   // read from the landed commit, its copy returned
         Assert.Equal(("b.txt", 1L), (landed.Title.Authored, landed.Figures!["added"]));
         await world.Until(line, _ => world.Repo.Git("branch", "--list", line.Value).Trim() == "", "the landed line's branch removed");
         Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(world.Questions(line).Single(), Bound)).Words);   // the landing withdrew the builder's say still open
@@ -214,26 +214,26 @@ public class LinesTests
 
         var facts = world.Facts(line);
         Assert.Equal((2, 1), (facts.OfType<TurnEnded>().Count(), facts.OfType<Delivered>().Count()));
-        Assert.Equal(Line.NudgeKey, facts.OfType<Said>().Single(s => s.By == "lines").Key);   // one nudge, which its story line words by what it reminded of
+        Assert.Equal(Session.NudgeKey, facts.OfType<Said>().Single(s => s.By == "lines").Key);   // one nudge, which its story line words by what it reminded of
         Assert.Null(Assert.Single(facts.OfType<Requested>()).Question);   // nobody is seated: said at once, and nothing is put to Work
         Assert.Equal("2", world.Turns(line));   // nothing went on silently after the ask
 
         var opening = facts.OfType<TurnEnded>().First().Last;   // the stub echoes the first prompt
         foreach (var told in new[] { "not your memory", "\"Think\"", "branch `" + line.Value + "`", "Add a file.", "Only think about it." })
             Assert.Contains(told, opening);
-        Assert.Contains(Line.NudgeWords, facts.OfType<TurnEnded>().Last().Last);
-        Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou)).WaitsOn!.Words!.Key);
-        var context = await World.RowWhere(world.Lines.Rows, r => r.Id == $"context/{line.Value}/1");
+        Assert.Contains(Session.NudgeWords, facts.OfType<TurnEnded>().Last().Last);
+        Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou)).WaitsOn!.Words!.Key);
+        var context = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"context/{line.Value}/1");
         Assert.Equal([$"context/{line.Value}/1/brief", $"context/{line.Value}/1/tools", $"context/{line.Value}/1/own"], context.Children);   // the nudge is Daoris's own words, with the brief: root said none
 
-        var counted = World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Figures?.GetValueOrDefault("questions-earlier") == 1);   // watched from before, the line quiet: Work's change counts it
+        var counted = World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.Figures?.GetValueOrDefault("questions-earlier") == 1);   // watched from before, the line quiet: Work's change counts it
         var asker = world.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));; for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), line.Value) { ActKind = Daoris.Access.Call.Run }, asker, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Root, Bound);
         await counted;
 
-        await world.Lines.SayAsync(line, "think some more", Level.Ordinary, world.Actors.Root, Bound);   // the supervisor is asked once for a streak of commitless turns
+        await world.SessionManager.SayAsync(line, "think some more", Level.Ordinary, world.Actors.Root, Bound);   // the supervisor is asked once for a streak of commitless turns
         await world.Until(line, f => f.OfType<Settled>().Count() == 3, "a third commitless turn, dealt with");
         Assert.Single(world.Facts(line).OfType<Requested>());
-        Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).WaitsOn!.Words!.Key);   // still said, though not asked again
+        Assert.Equal("lines.waits.nobody", (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line")).WaitsOn!.Words!.Key);   // still said, though not asked again
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public class LinesTests
         var facts = world.Facts(line);
         Assert.Single(facts.OfType<TurnEnded>());
         Assert.False(facts.OfType<Submitted>().Any());
-        Assert.NotEqual(RowState.Working, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "line")).State);   // the part is idle, the line says so
+        Assert.NotEqual(RowState.Working, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line")).State);   // the part is idle, the line says so
         world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the fault's timer retries it, no look is asked for
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the retried submit");
         Assert.Single(world.Facts(line).OfType<TurnEnded>());   // retried, not re-ended
@@ -259,7 +259,7 @@ public class LinesTests
         using var world = new World();
         world.Work.FailNextExit = true;
         var session = await world.Session("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(session, World.Id, Bound);
+        var line = await world.SessionManager.StartAsync(session, World.Id, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Waits>().Any(), "the close's wait");
@@ -276,8 +276,8 @@ public class LinesTests
     {
         using var world = new World();
         var session = await world.Session("Never mind", "stub:wait");
-        var line = await world.Lines.StartAsync(session, World.Id, Bound);
-        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
+        var line = await world.SessionManager.StartAsync(session, World.Id, Bound);
+        await world.SessionManager.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
 
         await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);   // every session of the said is over
         Assert.Empty(world.Landings());   // no commit, no landing log: stopping one is a no-op for Delivery
@@ -294,7 +294,7 @@ public class LinesTests
         world.Reopen();
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part after the restart, on the copy taken again");
 
-        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
+        await world.SessionManager.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
 
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), Bound);   // the only copy there is was returned, by the session
         Assert.Empty(world.Landings());
@@ -306,13 +306,13 @@ public class LinesTests
         using var world = new World();
         var session = await world.Session("Add w", "stub:wait");
         world.Taking.FailNextHead = true;   // the fault between the take and the first fact
-        await Assert.ThrowsAsync<IOException>(() => world.Lines.StartAsync(session, World.Id, Bound));
+        await Assert.ThrowsAsync<IOException>(() => world.SessionManager.StartAsync(session, World.Id, Bound));
         using var bound = new CancellationTokenSource(World.Patience);   // a second slot would never come
 
-        var line = await world.Lines.StartAsync(session, World.Id, bound.Token);
+        var line = await world.SessionManager.StartAsync(session, World.Id, bound.Token);
 
         Assert.Equal(session.Value, line.Value);
-        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
+        await world.SessionManager.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
         world.Machine.Disk = 1;   // no new slot is made now
         await world.Copies.TakeAsync(new CopyRequest(World.Id, "next", "main", "test"), bound.Token);   // the one copy was the session's, and went back once
     }
@@ -324,7 +324,7 @@ public class LinesTests
         var line = await world.Start("Add w", "stub:wait");
         world.Repo.Commit("daoris.json", """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", "the old form");   // main's declaration now refuses
 
-        await world.Lines.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
+        await world.SessionManager.StopAsync(line, "not wanted any more", world.Actors.Root, Bound);
 
         await world.Until(line, f => f.OfType<Tidied>().Any(), "the tidy, from the line the session recorded");
         using var stop = new CancellationTokenSource(World.Patience);
@@ -345,7 +345,7 @@ public class LinesTests
         var word = world.Facts(line).OfType<Said>().Single(s => s.By == "delivery").Words;
         Assert.InRange(word.Length, 4_000, 4_500);
         var file = Directory.GetFiles(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), "*.red-*.txt").Single();
-        Assert.Equal((false, true, true), (word.Contains(file), LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))).Words.Single(w => w.By == "delivery").Words.Contains(file), File.ReadAllText(file).Length >= 10_000));   // the builder is told the file, no row shows it
+        Assert.Equal((false, true, true), (word.Contains(file), SessionState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))).Words.Single(w => w.By == "delivery").Words.Contains(file), File.ReadAllText(file).Length >= 10_000));   // the builder is told the file, no row shows it
 
         // The run waits on the builder, which ends its turns with no commit: nudged once, then its supervisor is asked, and the line waits for its holder's turn.
         await world.Until(line, f => f.OfType<Requested>().Any(), "the supervisor asked");
@@ -354,14 +354,14 @@ public class LinesTests
         var supervisor = world.Actors.Get(world.Bus.Journal().Last(p => p.Kind == "question.asked@1").Actor)!;
         Assert.Equal((ActorKind.Job, "lines", line.Value), (supervisor.Kind, supervisor.Role, supervisor.Session));   // the line's own job asks as its session
         Assert.Null(world.Bus.Request(stall.Request!)!.End);   // the question's request stands open while the holder's turn is out
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Deadline is not null);
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.Deadline is not null);
         Assert.Equal(("lines.waits.supervisor", (DateTimeOffset?)until, world.Clock.Now.AddMinutes(5)), (row.WaitsOn!.Words!.Key, row.Deadline, until));
-        world.Lines.Options.Bus!.Wake("line.due@1", line.Value, world.Clock.Now.AddMinutes(1), world.Actors.Mint(ActorKind.Job, null, new ActorScope("lines")));   // a sooner wake takes the line's one timer
+        world.SessionManager.Options.Bus!.Wake("line.due@1", line.Value, world.Clock.Now.AddMinutes(1), world.Actors.Mint(ActorKind.Job, null, new ActorScope("lines")));   // a sooner wake takes the line's one timer
         world.Clock.Now += TimeSpan.FromMinutes(1);
         await world.UntilDue(line, until);   // the look it brings sets the stall's again
         world.Clock.Now = until;
-        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn!.Words!.Key == "lines.waits.stalled");
-        await world.Lines.StopAsync(line, "done", world.Actors.Root, Bound);
+        await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn!.Words!.Key == "lines.waits.stalled");
+        await world.SessionManager.StopAsync(line, "done", world.Actors.Root, Bound);
         Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(world.Questions(line).Single(), Bound)).Words);   // the line's end ended the request
     }
 
@@ -370,7 +370,7 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");   // the first turn is held until `release` exists
-        await world.Lines.SayAsync(line, "stub:build w.txt hello", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "stub:build w.txt hello", Level.Ordinary, world.Actors.Root, Bound);
         await world.Until(line, _ => world.Turns(line) == "1", "the held turn begun: the stub counts it when its prompt arrives, after the word was said");
         Assert.False(world.Facts(line).OfType<Delivered>().Any());
 
@@ -390,14 +390,14 @@ public class LinesTests
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         Assert.Equal("second", world.Facts(line).OfType<TurnEnded>().First().Last.Trim());   // a call between two messages ends the first
 
-        await world.Lines.SayAsync(line, "stub:say " + new string('y', 5_000), Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "stub:say " + new string('y', 5_000), Level.Ordinary, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Count() == 3, "the long message's turn");
         var turn = world.Facts(line).OfType<TurnEnded>().Last();
         Assert.Equal((4_000, 5_000), (turn.Last.Length, File.ReadAllText(turn.Rest!).Length));
-        var output = await World.RowWhere(world.Lines.Rows, r => r.Kind == "output" && r.Title.Authored?.Length > 4_000);
-        Assert.Equal((new string('y', 4_000) + "…", true), (output.Title.Authored, Brief.Of(LineState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))), World.Told, 100_000).Contains(turn.Rest!)));   // no row names the file
+        var output = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "output" && r.Title.Authored?.Length > 4_000);
+        Assert.Equal((new string('y', 4_000) + "…", true), (output.Title.Authored, Brief.Of(SessionState.Of(world.Facts(line).Select(f => (world.Clock.Now, f))), World.Told, 100_000).Contains(turn.Rest!)));   // no row names the file
 
-        await world.Lines.SayAsync(line, "stub:quiet", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "stub:quiet", Level.Ordinary, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Count() == 4, "a turn that says nothing");
         Assert.Equal("", world.Facts(line).OfType<TurnEnded>().Last().Last);   // never the last message of the turn before
     }
@@ -407,11 +407,11 @@ public class LinesTests
     {
         using var world = new World();
         var line = await world.Start("Add n", "stub:wait");   // the turn runs until it is cancelled
-        await world.Lines.SayAsync(line, "a claim", Level.Now, world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper")), Bound);
+        await world.SessionManager.SayAsync(line, "a claim", Level.Now, world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper")), Bound);
         Assert.Equal(Level.Ordinary, world.Facts(line).OfType<Said>().Single().Level);
         Assert.False(world.Facts(line).OfType<PartEnded>().Any());
 
-        await world.Lines.SayAsync(line, "stub:build n.txt now", Level.Now, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "stub:build n.txt now", Level.Now, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Any() && f.OfType<PartEnded>().Count() == 2, "the work after the stop submitted, and its part parked");
 
         var facts = world.Facts(line);
@@ -427,7 +427,7 @@ public class LinesTests
     public void Each_trigger_comes_to_one_decision_a_pure_function_of_the_facts()
     {
         var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start");
-        LineFact[] ended() => [new TurnEnded(1, "")];
+        SessionFact[] ended() => [new TurnEnded(1, "")];
 
         Assert.IsType<Decision.Hold>(Decider.Decide(Of(open, new Closed("tip")), Trigger.TurnEnded));
         Assert.IsType<Decision.Hold>(Decider.Decide(Of(open, new Stopped("why")), Trigger.WordKept));
@@ -439,7 +439,7 @@ public class LinesTests
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, .. ended()]), Trigger.TurnEnded));
         Assert.Equal(new Decision.Ask(), Decider.Decide(Of([open, .. ended(), .. ended()]), Trigger.TurnEnded));
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, .. ended(), .. ended(), new Requested("stall"), .. ended()]), Trigger.TurnEnded));   // asked once for the streak
-        LineFact[] red(string about) => [new Said(1, "red", Level.Ordinary, "delivery", "red:1", Commit: about), new Sending(1), new Delivered(1), .. ended()];
+        SessionFact[] red(string about) => [new Said(1, "red", Level.Ordinary, "delivery", "red:1", Commit: about), new Sending(1), new Delivered(1), .. ended()];
         Assert.IsType<Decision.Nudge>(Decider.Decide(Of([open, new Submitted("c1"), .. red("c1")]), Trigger.TurnEnded));   // a red said: the landing waits on the build again
         Assert.IsType<Decision.Wait>(Decider.Decide(Of([open, new Submitted("c1"), new Submitted("c2"), .. red("c1")]), Trigger.TurnEnded));   // a stale red marks nothing of the next candidate
     }
@@ -454,14 +454,14 @@ public class LinesTests
         Assert.Empty(sent.Pending);
         Assert.Single(sent.Uncertain);
         Assert.IsNotType<Decision.Resume>(Decider.Decide(sent with { Running = false }, Trigger.TurnEnded));   // the uncertain word is not among what goes
-        var row = LineRows.Describe("q", "T", sent with { Running = false }).First();
+        var row = SessionRows.Describe("q", "T", sent with { Running = false }).First();
         Assert.Equal((RowState.NeedsYou, "lines.waits.uncertain"), (row.State, row.WaitsOn!.Words!.Key));
         Assert.Equal("q", row.Subject);   // the key a landing and a question about the line name, so the window joins them by it
 
         Assert.Single(Of(open, said, new Sending(1), new Unsent(1)).Pending);   // saying it failed: held for the next turn's end
         Assert.Empty(Of(open, said, new Sending(1), new Delivered(1)).Uncertain);
 
-        var (live, over) = (LineRows.Describe("q", "T", Of()).First(), LineRows.Describe("q", "T", Of(new Stopped("done with it"))).First());   // a live line states the form it takes words in
+        var (live, over) = (SessionRows.Describe("q", "T", Of()).First(), SessionRows.Describe("q", "T", Of(new Stopped("done with it"))).First());   // a live line states the form it takes words in
         Assert.Equal(("say", "words", true, false), (live.Form!.Send.Verb, live.Form.Field, live.Offers("say") && live.Offers("stop"), live.Acts.Any(a => a.Verb == "say")));   // the send is the form's, the window draws the other acts where it likes
         Assert.Equal((null, false), (over.Form, over.Offers("say")));
     }
@@ -484,7 +484,7 @@ public class LinesTests
 
         var words = new SessionWords(new string('t', 5_000), new string('b', 100_000), new string('a', 100_000));
         var started = new Started("r", "base", "c", "p", "stub", "main");
-        var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
+        var state = SessionState.Of([(DateTimeOffset.UnixEpoch, (SessionFact)started)]);
         var prompt = Brief.Prompt(Brief.Standing("q", words.Title), Brief.Of(state, words, 40_000), _ => "brief.md");
         Assert.True(prompt.Length < Brief.PromptLimit);
         Assert.Contains("characters left out", Brief.Of(state, words, 40_000));
@@ -510,10 +510,10 @@ public class LinesTests
     [Fact]
     public void Every_catalogue_key_the_unit_emits_is_in_both_languages()
     {
-        var assembly = typeof(Lines).Assembly;
+        var assembly = typeof(SessionManager).Assembly;
         using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Words.json", StringComparison.Ordinal)))!;
         var catalogue = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
-        var named = typeof(Lines).Assembly.GetType("Daoris.Sessions.LinesWords")!.GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetRawConstantValue()!).Order().ToList();
+        var named = typeof(SessionManager).Assembly.GetType("Daoris.Sessions.SessionManagerWords")!.GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetRawConstantValue()!).Order().ToList();
         Assert.Equal(named, catalogue.Keys.Order());
         foreach (var (key, texts) in catalogue)
         {

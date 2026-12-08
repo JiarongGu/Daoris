@@ -16,12 +16,12 @@ public class EndingTests
         world.Work.Exited += () => Interlocked.Increment(ref ended);
         var line = await world.Start("Add b", "stub:build b.txt feature");
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the commit submitted");
-        Assert.Null(world.Lines.EndOf(line));   // nothing landed yet: no end
+        Assert.Null(world.SessionManager.EndOf(line));   // nothing landed yet: no end
         await world.Delivery.LookAsync(Bound);
         await world.Until(line, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "the line closed and tidied");
 
         var landed = world.Facts(line).OfType<LandedOn>().Single();
-        var end = world.Lines.EndOf(line)!;
+        var end = world.SessionManager.EndOf(line)!;
         Assert.Equal(("landed", landed.Line, landed.Tip), (end.Kind, end.Line, end.Tip));
         Assert.Equal("built b.txt", end.Closing);   // what the stub builder last said
         Assert.Equal(1, ended);
@@ -36,13 +36,13 @@ public class EndingTests
         var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
         await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Daoris.Kernel.Acts.Close, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
 
-        await world.Lines.StopAsync(stopped, null, world.Actors.Root, Bound);
-        await world.Lines.StopAsync(given, "not needed any more", helper, Bound);
+        await world.SessionManager.StopAsync(stopped, null, world.Actors.Root, Bound);
+        await world.SessionManager.StopAsync(given, "not needed any more", helper, Bound);
         await world.Until(stopped, f => f.OfType<Released>().Any(), "root's stop released");
         await world.Until(given, f => f.OfType<Released>().Any(), "the other stop released");
 
-        Assert.Equal("stopped", world.Lines.EndOf(stopped)!.Kind);
-        var end = world.Lines.EndOf(given)!;
+        Assert.Equal("stopped", world.SessionManager.EndOf(stopped)!.Kind);
+        var end = world.SessionManager.EndOf(given)!;
         Assert.Equal(("given-up", "not needed any more"), (end.Kind, end.Cause!.Authored));
     }
 
@@ -57,8 +57,8 @@ public class EndingTests
         await world.Delivery.StopAsync(line, "the checks were refused", Bound);
         await world.Until(line, f => f.OfType<Released>().Any(), "the stop released the line");
 
-        Assert.Equal("refused", world.Lines.EndOf(line)!.Kind);
-        world.Reopen();   // Lines' own actor is minted again: the stop it wrote before is still its own
-        Assert.Equal("refused", world.Lines.EndOf(line)!.Kind);
+        Assert.Equal("refused", world.SessionManager.EndOf(line)!.Kind);
+        world.Reopen();   // SessionManager' own actor is minted again: the stop it wrote before is still its own
+        Assert.Equal("refused", world.SessionManager.EndOf(line)!.Kind);
     }
 }

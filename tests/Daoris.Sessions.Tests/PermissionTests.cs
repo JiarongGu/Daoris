@@ -44,7 +44,7 @@ public class PermissionTests
         Assert.StartsWith("?\ntitle: Edit notes.txt\n", well.Title.Authored);   // the tool stays `?` as judged; the title is the agent's own line
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
         Assert.Equal(ReplyKind.Deny, (await asking).Kind);
-        Assert.Equal("?", (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission")).Title.Words!.Args!["tool"]);   // never the title, which anyone may write
+        Assert.Equal("?", (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Class == "permission")).Title.Words!.Args!["tool"]);   // never the title, which anyone may write
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class PermissionTests
         foreach (var served in new[] { "ask", "ask_part", "say", "git_status", "git_diff", "git_log", "run_check", "commit", "run_script" })   // a builder's own served tools, which an ask mode asks about, are seeded
             Assert.Equal(ReplyKind.AllowOnce, (await ask(new PermissionAsk("mcp__daoris__" + served, """{"title":"t"}"""))).Kind);
 
-        var counted = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
+        var counted = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "3");
         Assert.Equal(("Write", 0), (counted.Title.Words!.Args!["tool"], world.Facts(line).OfType<Called>().Count()));
     }
 
@@ -105,7 +105,7 @@ public class PermissionTests
         var question = await QuestionAbout(world, System.Text.Json.Nodes.JsonNode.Parse(detail)!.AsObject().Single().Value!.GetValue<string>());   // its argument as written, never escaped
         Assert.Equal(RowState.NeedsYou, question.State);
         Assert.Equal((true, false), (question.Title.Words!.Key.StartsWith("work.headline.", StringComparison.Ordinal), System.Text.Json.JsonSerializer.Serialize(question).Contains("YES")));   // root's card speaks the policy's words; YES and NO are the holder's
-        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
+        await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou);
         Assert.False(asking.IsCompleted);
 
         await world.Work.AnswerAsync(new QuestionId(question.Id["question/".Length..]), Outcome.Refused, "not this one", world.Actors.Root, World.Bound);
@@ -114,7 +114,7 @@ public class PermissionTests
         var grant = world.Facts(line).OfType<Requested>().Single(r => r.Topic == "grant");
         Assert.Equal((Outcome.Refused, grant.Question), (Assert.Single(world.Facts(line).OfType<Replied>()).Outcome, Assert.Single(world.Facts(line).OfType<Replied>()).Question));   // the line heard root's no on the question its own fact names
         Assert.Equal(world.Actors.Root.Id, world.Facts(line).OfType<Called>().Single(c => c.Verdict == "root").By);   // and who said it
-        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission");
+        var call = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Class == "permission");
         Assert.Equal(("lines.call.answered.bare", "outcome.refused"), (call.Detail!.Words!.Key, call.Detail.Words.Parts!["outcome"].Key));   // root's press is said by its outcome alone
         Assert.All(new[] { detail[12..^2], @"\\outside" }, never => Assert.DoesNotContain(never, System.Text.Json.JsonSerializer.Serialize(call)));   // its tool and its places, never the raw arguments nor a machine path
     }
@@ -141,7 +141,7 @@ public class PermissionTests
         Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-repository", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
         Assert.Equal(ReplyKind.AllowOnce, (await again).Kind);
         Assert.Equal(ReplyKind.AllowOnce, (await ask(new PermissionAsk("Bash", """{"command":"rm build/tmp.txt"}"""))).Kind);   // no card: the rule passed it
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "1");
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Class == "allowed" && r.Title.Words!.Args!["count"] == "1");
         var home = ask(new PermissionAsk("Bash", """{"command":"rm -rf ~"}"""));   // never passed by it: nothing matches, so root answers
         var deleting = await QuestionAbout(world, "rm -rf ~");
         await world.Work.AnswerAsync(new QuestionId(deleting.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
@@ -159,8 +159,8 @@ public class PermissionTests
         Assert.Equal(ReplyKind.AllowOnce, (await always).Kind);
         var made = Gate.IdOf(Assert.Single(world.Work.Access.Standing().Rules, r => r.Pattern == "rm build/tmp.txt"));
 
-        var call = await World.RowWhere(world.Lines.Rows, r => r is { Kind: "call", Class: "permission" } && r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));
-        var see = await World.RowWhere(world.Lines.Rows, r => r.Id == call.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal)));
+        var call = await World.RowWhere(world.SessionManager.Rows, r => r is { Kind: "call", Class: "permission" } && r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));
+        var see = await World.RowWhere(world.SessionManager.Rows, r => r.Id == call.Children.Single(c => c.EndsWith("/rule", StringComparison.Ordinal)));
         Assert.Equal(("rule.see", "settings/risk", made), (see.Title.Words!.Key, see.Opens, see.Subject));   // *See the rule*: Permissions, opened at the rule the answer made
     }
 
@@ -173,12 +173,12 @@ public class PermissionTests
         var card = await QuestionAbout(world, "rm build/tmp.txt");
         Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "always-repository", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
         Assert.Equal(ReplyKind.AllowOnce, (await always).Kind);
-        await World.RowWhere(world.Lines.Rows, r => r is { Kind: "call", Class: "permission" } && r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));
+        await World.RowWhere(world.SessionManager.Rows, r => r is { Kind: "call", Class: "permission" } && r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));
         var made = Assert.Single(world.Work.Access.Standing().Rules, r => r.Pattern == "rm build/tmp.txt");
 
         await world.Work.Access.RemoveAsync(made.Role, made.Act, made.Pattern, made.Place, made.Paths, world.Actors.Root, World.Bound);
 
-        await World.RowWhere(world.Lines.Rows, r => r is { Kind: "call", Class: "permission" } && !r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));   // a rule that no longer stands is linked to nowhere
+        await World.RowWhere(world.SessionManager.Rows, r => r is { Kind: "call", Class: "permission" } && !r.Children.Any(c => c.EndsWith("/rule", StringComparison.Ordinal)));   // a rule that no longer stands is linked to nowhere
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public class PermissionTests
         Assert.Equal(expected, (await ask(new PermissionAsk("exec_command", Rm("build/out")))).Kind);
         Assert.NotEqual(RowState.NeedsYou, (await QuestionAbout(world, "build/out")).State);   // a role's question never needed root
         // The Decisions pane: the ask with the ruler's verdict (the role it gave the ask to) and who settled it, the holder's own actor.
-        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "permission" && r.Title.Words!.Parts!["verdict"].Key == "lines.verdict.role");
+        var call = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Class == "permission" && r.Title.Words!.Parts!["verdict"].Key == "lines.verdict.role");
         Assert.Equal(("exec_command", "reviewer"), (call.Title.Words!.Args!["tool"], call.Title.Words.Parts!["verdict"].Parts!["role"].Args!["role"]));
         Assert.Equal(("actor.holder", expected == ReplyKind.AllowOnce ? "outcome.pass" : "outcome.red"), (call.Detail!.Words!.Parts!["by"].Key, call.Detail.Words.Parts["outcome"].Key));
         Assert.Equal(expected == ReplyKind.AllowOnce ? RowState.Done : RowState.Failed, call.State);
@@ -286,7 +286,7 @@ public class PermissionTests
         var answer = await ask.Handler(new Dictionary<string, string> { ["role"] = "reviewer", ["words"] = $"is it sound? stub:say {said} fine" }, World.Bound).WaitAsync(World.Patience);
 
         Assert.Equal((true, true), (answer.StartsWith(expected, StringComparison.Ordinal), answer.Contains("fine")));
-        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the Decisions pane
+        var call = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Class == "tool");   // the tool served, with its answer, on the Decisions pane
         Assert.Equal(("lines.call.tool", "ask", "actor.holder"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"], call.Detail!.Words!.Parts!["by"].Key));
         Assert.Equal((said == "YES" ? "outcome.pass" : "outcome.red", "lines.call.answered"), (call.Detail.Words.Parts["outcome"].Key, call.Detail.Words.Key));
         Assert.Contains("fine", call.Detail.Words.Args!["words"]);   // the holder's own words
@@ -308,12 +308,12 @@ public class PermissionTests
         Assert.Equal((Outcome.Refused, "withdrawn by its asker"), (world.Bus.Find("review", question.Id["question/".Length..])!.End!.Outcome, world.Bus.Find("review", question.Id["question/".Length..])!.End!.Words));   // by ending its request
         Task<string> Panel() => ask.Handler(new Dictionary<string, string> { ["role"] = "panel", ["words"] = """How to key it? stub:say YES [{"idea":"by tree","reason":"r","effort":"small","risk":"low","reversible":true}]""" }, World.Bound).WaitAsync(World.Patience);
         Assert.Contains("no panel is cast here", await Panel());
-        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.no-panel")).State);
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.no-panel")).State);
         Cast(world, """{"role":"panel","place":"machine","agent":"stub","account":"any"},{"role":"supervisor","place":"machine","agent":"stub","account":"any"}""");
 
         Assert.Contains("1 of 1", await Panel());
 
-        var call = await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Children.Count == 2);   // the panel holder's request, then the synthesis's
+        var call = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Children.Count == 2);   // the panel holder's request, then the synthesis's
         Assert.Equal(("lines.call.tool", "ask"), (call.Title.Words!.Key, call.Title.Words.Args!["tool"]));
         Assert.DoesNotContain("answered", world.Facts(line).OfType<Called>().Last().Words);   // the synthesiser's own words; the count is Daoris's, said to the builder alone
     }
@@ -345,11 +345,11 @@ public class PermissionTests
         Assert.Equal("write the docs\nstub:hold", world.Work.WordsOfSessions()[part.Value].Brief);   // the brief is the builder's own words, nothing of an ask's requirements added
 
         // The part's own builder, in its own line, asks back into the asker's repository: refused, nothing asked.
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(part.Value, StringComparison.Ordinal));   // its line is open
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "part" && r.Id.Contains(part.Value, StringComparison.Ordinal));   // its line is open
         var copy = world.Facts(new SessionId(part.Value)).OfType<Started>().Single().CopyPath;
         var back = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools.Single(t => t.Name == "ask_part");
         Assert.Contains("cycle", await Ask(back, World.Id.Value, "back to you", "Back"));
-        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.cycle")).State);
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.cycle")).State);
         Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key?.StartsWith("heard.part/", StringComparison.Ordinal) == true);   // nothing landed yet
 
         world.Reopen();   // the host ends with the part still open; the reply is written to the host that starts
@@ -377,7 +377,7 @@ public class PermissionTests
         await world.Taking.Failures.WaitAsync(World.Bound);
         world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
         var docs = Titled(world, "Docs");
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Value, StringComparison.Ordinal));   // its line started on the retry
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Value, StringComparison.Ordinal));   // its line started on the retry
 
         world.Taking.TakeFails.Enqueue(new InvalidOperationException("already taken"));   // not a failure that may pass: given up at once
         await Ask("More");
@@ -439,17 +439,17 @@ public class PermissionTests
         Assert.Equal((ActorKind.Agent, "builder", line.Value, false), (builder.Kind, builder.Role, builder.Session, !Separation.Allows(builder, world.Actors.Root.Session)));   // whether it still runs is not read: its turn settled, and a part with nothing to tell parks
         var say = world.Spy.Started.Last().Tools.Single(t => t.Name == "say");
         Assert.Equal(("words", "told"), (string.Join(",", say.Fields.Select(f => f.Name)), await say.Handler(new Dictionary<string, string> { ["words"] = $"stuck at {Path.Combine(copy, "src")}" }, World.Bound)));   // nobody holds the role: it waits for its exit
-        Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
+        Assert.Equal(("stuck at src", "lines.call.told"), (world.Facts(line).OfType<Called>().Single().Asked, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call")).Detail!.Words!.Key));   // as rows show it; a key, never the English the agent reads
 
         world.Reopen();   // the host ends before the answer comes, and root answers it at its exit
         var heard = world.Questions(line)[0];
         await world.Answer(line, Outcome.Refused, "not yet");
-        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == LineState.HeardKey("root", heard.Value) && s.Words.Contains("wait for")),
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == SessionState.HeardKey("root", heard.Value) && s.Words.Contains("wait for")),
             "root's no told to the builder as its card says a no does");
-        Assert.Single(world.Facts(line).OfType<Said>(), s => s.Key == LineState.HeardKey("root", heard.Value));   // told once, after the restart, from the request the line's own fact names
+        Assert.Single(world.Facts(line).OfType<Said>(), s => s.Key == SessionState.HeardKey("root", heard.Value));   // told once, after the restart, from the request the line's own fact names
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the restarted part");
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "one more" }, World.Bound));
-        await world.Lines.StopAsync(line, "done", world.Actors.Root, World.Bound);
+        await world.SessionManager.StopAsync(line, "done", world.Actors.Root, World.Bound);
         Assert.Equal("withdrawn by its asker", (await world.Work.HeardAsync(world.Questions(line)[1], World.Bound)).Words);   // the open say withdrawn by the line's end
         await world.Until(line, f => f.OfType<PartEnded>().Count() == 2, "the part ended");
         Assert.NotNull(world.Actors.Get(world.Facts(line).OfType<PartOpened>().Last().Actor!)!.Ended);
@@ -466,7 +466,7 @@ public class PermissionTests
 
         world.Clock.Now += TimeSpan.FromDays(2);
 
-        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == LineState.HeardKey("timeout", asked.Value) && s.Words.StartsWith("Nobody answered", StringComparison.Ordinal) && !s.Words.Contains("NO")), "the deadline told");
+        await world.Until(line, f => f.OfType<Said>().Any(s => s.Key == SessionState.HeardKey("timeout", asked.Value) && s.Words.StartsWith("Nobody answered", StringComparison.Ordinal) && !s.Words.Contains("NO")), "the deadline told");
     }
 
     [Fact]
@@ -536,7 +536,7 @@ public class PermissionTests
         var session = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         Assert.Contains("denied by a rule", await session.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound).WaitAsync(World.Patience));
         Assert.Empty(world.Work.PartsOf(new SessionId(line.Value)));   // nothing was asked of the repository
-        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Detail?.Words?.Key == "lines.call.refused.denied")).State);
     }
 
     [Fact]
@@ -562,7 +562,7 @@ public class PermissionTests
 
         await Assert.ThrowsAnyAsync<Exception>(() => tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "write the docs" }, World.Bound));
 
-        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == "ask_part")).State);
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == "ask_part")).State);
     }
 
     [Fact]
@@ -580,7 +580,7 @@ public class PermissionTests
         await Assert.ThrowsAnyAsync<Exception>(() => calling);
 
         Assert.Equal(Outcome.Pass, world.Facts(line).OfType<Replied>().Single().Outcome);
-        Assert.Equal(RowState.Failed, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == "ask_part")).State);
+        Assert.Equal(RowState.Failed, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == "ask_part")).State);
     }
 
     [Fact]

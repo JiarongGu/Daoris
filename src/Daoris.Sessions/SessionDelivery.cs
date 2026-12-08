@@ -8,12 +8,12 @@ using DeliveryStopped = Daoris.Delivery.Stopped;
 
 namespace Daoris.Sessions;
 
-/// <summary>The delivery half of a builder's line, held by its <see cref="Line"/>: the copy the builder works in (taken again after a restart, returned at the line's exit), the head it submits
+/// <summary>The delivery half of a builder's line, held by its <see cref="Session"/>: the copy the builder works in (taken again after a restart, returned at the line's exit), the head it submits
 /// to Delivery, and the tools that act on that copy. The conversation (parts, words, moves) stays in the line, which calls in here and is called back through its internal members.</summary>
-internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease copy)
+internal sealed class SessionDelivery(Session line, SessionManager lines, string id, CopyLease copy)
 {
-    SessionId Session => new(id);
-    LinesOptions Options => line.Options;
+    SessionId Key => new(id);
+    SessionManagerOptions Options => line.Options;
     CancellationToken Life => line.Life;
     const int FindingsCap = 4_000;
     internal string CopyPath => copy.Path;
@@ -27,7 +27,7 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
                 var why = CopyPaths.Scrubbed(a["why"], copy.Path);
                 if (!await UnchangedAsync(ct))
                 {
-                    line.Append(new Called("done", why, Daoris.Kernel.Outcome.Refused, Reason: LinesWords.RefusedCommitted));
+                    line.Append(new Called("done", why, Daoris.Kernel.Outcome.Refused, Reason: SessionManagerWords.RefusedCommitted));
                     return "Not noted: your copy holds a change, committed or not. Commit what is wanted (it lands through delivery) and discard the rest.";
                 }
                 line.Append(new SaidDone(why));
@@ -46,15 +46,15 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
 
     OwnTools? own;
     /// <summary>Daoris's own tools on this line's copy and run alone.</summary>
-    OwnTools Own => own ??= new OwnTools(Options, Session, () => copy, line.Append, () => line.State.Parts.LastOrDefault()?.Access != "readonly");
+    OwnTools Own => own ??= new OwnTools(Options, Key, () => copy, line.Append, () => line.State.Parts.LastOrDefault()?.Access != "readonly");
 
     /// <summary>The copy's head: a commit beyond the last submitted is the builder's, and goes to Delivery.</summary>
-    internal async Task<bool> SubmitHeadAsync(LineState state)
+    internal async Task<bool> SubmitHeadAsync(SessionState state)
     {
         if (!CopyHeld()) return false;   // the take's end looks again
         var head = await Options.Copies.HeadOfAsync(copy, Life);
         if (head == (state.Submitted ?? state.Started.Base)) return true;
-        await Options.Delivery.LandAsync(Session, new RepoId(state.Started.Repo), head, Life);
+        await Options.Delivery.LandAsync(Key, new RepoId(state.Started.Repo), head, Life);
         line.Append(new Submitted(head));
         return true;
     }
@@ -127,19 +127,19 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
     internal async Task FinishAsync(Actor by, CancellationToken ct)
     {
         line.Require(by, Acts.Close);
-        if (line.State.Over) throw Line.Refused("over", "the line is over");
+        if (line.State.Over) throw Session.Refused("over", "the line is over");
         if (!Held)   // outside the gate: nothing of the line waits behind this act, and it waits for the take alone
         {
             var taking = Taking;
             await taking.WaitAsync(ct);
-            if (!Held) throw Line.Refused("copy", "the line's copy could not be taken again: wait for its next try");
+            if (!Held) throw Session.Refused("copy", "the line's copy could not be taken again: wait for its next try");
         }
-        Line.Part? ending = null;
+        Session.Part? ending = null;
         var unchanged = false;
         await line.WithGate(async () =>
         {
             var state = line.State;
-            if (state.Over) throw Line.Refused("over", "the line is over");
+            if (state.Over) throw Session.Refused("over", "the line is over");
             if (state is { Running: false } && (state.SaidDone || line.Waiting && state.Open is null) && await UnchangedAsync(ct))   // nothing to wrap up: the builder said done, or no part runs while the next waits for the machine
             {
                 line.Withdraw();
@@ -180,7 +180,7 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
         var seen = 0;
         try
         {
-            await foreach (var fact in Options.Delivery.Watch(Session, over))
+            await foreach (var fact in Options.Delivery.Watch(Key, over))
             {
                 seen++;
                 try
@@ -225,7 +225,7 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
             await ReturnCopyAsync();
             var proof = await Options.Copies.IsOnAsync(new RepoId(state.Started.Repo), landing.Candidate, landing.Line, Life);
             if (proof.Answer != Landing.Landed) throw new InvalidOperationException($"{landing.Line}@{landing.Tip} is not on the line: {proof.Answer}");
-            await Options.Work.ExitAsync(Session, $"{landing.Line}@{landing.Tip}", null, lines.Self, Life);
+            await Options.Work.ExitAsync(Key, $"{landing.Line}@{landing.Tip}", null, lines.Self, Life);
             if (!state.Changed && await Options.Copies.WorkOfAsync(new RepoId(state.Started.Repo), landing.Tip, landing.Before ?? state.Started.Base, Life) is var work)   // the line before it landed to after
                 line.Append(new LandedFiles(work.Commit, work.Message, [.. work.Files.Select(f => new LandedChange(f.Path, f.Added, f.Removed, f.Binary))]));
             line.Append(new Closed(landing.Tip));
@@ -251,7 +251,7 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
     /// or the window gave them.</summary>
     internal async Task StopAsync(string reason, CancellationToken ct, Actor by, Daoris.Kernel.Rows.Words? said = null)
     {
-        Line.Part? part;
+        Session.Part? part;
         await line.Gate.WaitAsync(ct);
         try
         {
@@ -267,7 +267,7 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
 
     /// <summary>A line just stopped or finished unchanged: its part ends, then its landing, copy and session are released (declined, or closed with nothing landed); what
     /// its release could not do, the fault's timer does again.</summary>
-    async Task EndedAsync(Line.Part? part, CancellationToken ct)
+    async Task EndedAsync(Session.Part? part, CancellationToken ct)
     {
         await line.EndPartAsync(part);
         await line.Guarded(() => ReleaseAsync(ct));
@@ -280,8 +280,8 @@ internal sealed class LineDelivery(Line line, Lines lines, string id, CopyLease 
         if (!state.Released)
         {
             await ReturnCopyAsync();
-            await Options.Delivery.StopAsync(Session, reason, ct);
-            await Options.Work.ExitAsync(Session, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, Options.Actors.Get(state.StoppedBy ?? "") ?? lines.Self, ct);
+            await Options.Delivery.StopAsync(Key, reason, ct);
+            await Options.Work.ExitAsync(Key, null, state.UnchangedBy is not null ? null : string.IsNullOrWhiteSpace(reason) ? "stopped" : reason, Options.Actors.Get(state.StoppedBy ?? "") ?? lines.Self, ct);
             await line.WithdrawUnwantedAsync();
             line.Append(new Released());
         }

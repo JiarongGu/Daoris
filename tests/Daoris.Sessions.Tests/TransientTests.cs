@@ -30,8 +30,8 @@ public class TransientTests
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the transient end and its first wait");
         var down = Path.Combine(world.StubHome, "provider-down");
         File.WriteAllText(down, "");   // down for the next try, whether that part ends at its open (the word stays held) or after taking the word: which of the two is the run's timing
-        await world.Lines.SayAsync(line, "remember the second file", Level.Ordinary, world.Actors.Root, Bound);   // held
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Waiting);
+        await world.SessionManager.SayAsync(line, "remember the second file", Level.Ordinary, world.Actors.Root, Bound);   // held
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line" && r.State == RowState.Waiting);
 
         async Task Parts(TimeSpan wait, int count)   // only the clock moves: the bus's timer opens the try, no look is asked for
         {
@@ -56,11 +56,11 @@ public class TransientTests
     }
 
     /// <summary>A line that failed transient and is waiting its first try, then the host ending (what a crash leaves) and starting again.</summary>
-    static async Task<SessionId> FailedAndReopened(World world, string brief, Action<Daoris.Kernel.FactLog<LineFact>>? tamper = null)
+    static async Task<SessionId> FailedAndReopened(World world, string brief, Action<Daoris.Kernel.FactLog<SessionFact>>? tamper = null)
     {
         var line = await world.Start("Add w", brief);
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the transient end and its first wait");
-        tamper?.Invoke(new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), line.Value, world.Clock));
+        tamper?.Invoke(new Daoris.Kernel.FactLog<SessionFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), line.Value, world.Clock));
         world.Reopen();
         return line;
     }
@@ -83,7 +83,7 @@ public class TransientTests
         using var world = new World();
         var session = await world.Session("Add b", "Only think about it.");
         var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, session.Value, "main", session.Value), Bound);   // the session's own copy, as its start takes it
-        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), session.Value, world.Clock);
+        var log = new Daoris.Kernel.FactLog<SessionFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), session.Value, world.Clock);
         log.Append(new Started(World.Id.Value, await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
         log.Append(new PartOpened(1, "stub", "a", world.A.Value, "", "start"));   // the session never opened: no conversation
         log.Append(new PartEnded(1, "Transient", "API Error: 529 overloaded_error"));
@@ -107,7 +107,7 @@ public class TransientTests
     {
         using var world = new World();
         var line = await FailedAndReopened(world, "stub:overloaded");
-        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
+        await world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
 
         world.Clock.Now += TimeSpan.FromSeconds(61);   // only the clock moves: the bus's timer wakes the line
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the part after the wait");
@@ -159,13 +159,13 @@ public class TransientTests
         var first = world.Facts(line).OfType<Requested>().Where(a => a.Topic == "transient").Select(a => new Asked(a.Question!, a.Request!)).Single();
 
         File.Delete(down);
-        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);   // only the word: no look, no clock
+        await world.SessionManager.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);   // only the word: no look, no clock
         await world.Until(line, f => f.OfType<Settled>().Any(), "the word's try, ending well");
         await world.Work.HeardAsync(first, Bound);   // returns once the line withdrew the question
         await Assert.ThrowsAsync<WorkRefusedException>(() => world.Work.AnswerAsync(first, Outcome.Pass, "try again", world.Actors.Root, Bound));   // a late yes, to the episode that turn ended: its question was taken
 
         File.WriteAllText(down, "");
-        await world.Lines.SayAsync(line, "and the next", Level.Ordinary, world.Actors.Root, Bound);   // a new episode
+        await world.SessionManager.SayAsync(line, "and the next", Level.Ordinary, world.Actors.Root, Bound);   // a new episode
         await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next episode's first wait");
         await SpendAsync(world, line);
         await world.Until(line, f => f.OfType<Requested>().Count(a => a.Topic == "transient") == 2, "the supervisor asked again");
@@ -184,7 +184,7 @@ public class TransientTests
         await world.Until(line, f => f.OfType<Retrying>().Any(), "the first wait");
         await SpendAsync(world, line);
         await world.Until(line, f => f.OfType<Requested>().Any(a => a.Topic == "transient"), "the supervisor asked");
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.Waiting);   // the supervisor has it, not root
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line" && r.State == RowState.Waiting);   // the supervisor has it, not root
 
         await world.Answer(line, Outcome.Pass, "try again");   // yes: another round of tries
         await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next round's first wait");
@@ -192,7 +192,7 @@ public class TransientTests
         await world.Until(line, f => f.OfType<Requested>().Count(a => a.Topic == "transient") == 2, "the supervisor asked again");
         await world.Answer(line, Outcome.Refused, "enough");   // no: root, the final exit
 
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
         Assert.Equal(10, world.Facts(line).OfType<Retrying>().Count());
         Assert.Equal([Outcome.Pass, Outcome.Refused], world.Facts(line).OfType<Replied>().Select(r => r.Outcome));   // each answer the line took is its one fact
     }
@@ -212,10 +212,10 @@ public class TransientTests
         await world.Until(line, f => f.OfType<Replied>().Any(), "the no taken");
 
         File.Delete(down);
-        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<Settled>().Any(), "the word's try, ending well");
         File.WriteAllText(down, "");
-        await world.Lines.SayAsync(line, "and the next", Level.Ordinary, world.Actors.Root, Bound);   // a new episode
+        await world.SessionManager.SayAsync(line, "and the next", Level.Ordinary, world.Actors.Root, Bound);   // a new episode
         await world.Until(line, f => f.OfType<Retrying>().Count() == 6, "the next episode's first wait");
         await SpendAsync(world, line);
         await world.Until(line, f => f.OfType<Requested>().Count(a => a.Topic == "transient") == 2, "the next episode asks the supervisor");

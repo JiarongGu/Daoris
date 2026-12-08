@@ -7,32 +7,32 @@ using Daoris.Work;
 
 namespace Daoris.Sessions;
 
-/// <summary>How a session ended (<see cref="Lines.EndOf"/>): its kind (landed, finished, stopped, refused, given-up, failed), where it landed (the line and the full tip), what stopped it or failed it, and what the builder last said.</summary>
-public sealed record LineEnd(string Kind, string? Line = null, string? Tip = null, Text? Cause = null, string? Closing = null);
+/// <summary>How a session ended (<see cref="SessionManager.EndOf"/>): its kind (landed, finished, stopped, refused, given-up, failed), where it landed (the line and the full tip), what stopped it or failed it, and what the builder last said.</summary>
+public sealed record SessionEnd(string Kind, string? Line = null, string? Tip = null, Text? Cause = null, string? Closing = null);
 
-/// <summary>Lines: one session's work carried across agent sessions. A fact log each; the builder opens on the session's copy, each turn's commit
+/// <summary>SessionManager: one session's work carried across agent sessions. A fact log each; the builder opens on the session's copy, each turn's commit
 /// is submitted to Delivery, a red's findings and every word reach the part at a turn's end, and the session closes on code's proof.</summary>
-public sealed class Lines : IDisposable
+public sealed class SessionManager : IDisposable
 {
-    internal readonly LinesOptions Options;
+    internal readonly SessionManagerOptions Options;
     internal readonly TimeProvider Clock;
     internal readonly CancellationTokenSource Life = new();
     internal readonly string Folder;
-    readonly LineRows rows;
+    readonly SessionRows rows;
     readonly object sync = new();
-    readonly Dictionary<string, Line> lines = [];
+    readonly Dictionary<string, Session> lines = [];
     /// <summary>The bus timer that wakes a line, its subject the line.</summary>
     const string DueKind = "line.due@1";
     static readonly TimeSpan ReleaseBound = TimeSpan.FromSeconds(10);   // what the host waits for every open part to let go, in all
-    internal readonly Actor Self;   // Lines' own: its acts on a session (its timer, a landing's exit) are by it
+    internal readonly Actor Self;   // SessionManager' own: its acts on a session (its timer, a landing's exit) are by it
     readonly IDisposable? woken;
 
-    public Lines(LinesOptions options)
+    public SessionManager(SessionManagerOptions options)
     {
         Options = options;
         Clock = options.Clock ?? TimeProvider.System;
         Folder = Path.Combine(options.State, "sessions");
-        rows = new LineRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures, l.Machine, l.AskedOf); })], new Deeds(this), Clock, options.Actors.Describe, StandingRules, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
+        rows = new SessionRows(() => [.. Open().Select(l => { var (facts, state) = l.Folded; return (l.Id, l.Opened.Title, state, facts, l.Allowed, l.Figures, l.Machine, l.AskedOf); })], new Deeds(this), Clock, options.Actors.Describe, StandingRules, line => options.Work.QuestionsEarlier(line));   // each line folded once a change, not once a refresh
         Self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));
         Restore();
         // A line's timer wakes it: what it does then runs on its own (opening a part may take a minute). A timer for a line this home does not hold stalls its subject.
@@ -68,10 +68,10 @@ public sealed class Lines : IDisposable
     void AccountsChanged() => _ = Task.Run(() =>
     {
         foreach (var line in Open())
-            if (line.State is { Over: false } state && (state.Waits == Line.PlaceWait || state.HandingTo is not null || line.Machine is not null)) Wake(line);
+            if (line.State is { Over: false } state && (state.Waits == Session.PlaceWait || state.HandingTo is not null || line.Machine is not null)) Wake(line);
     });
 
-    internal void Wake(Line line) => _ = line.LookAsync(Life.Token);
+    internal void Wake(Session line) => _ = line.LookAsync(Life.Token);
 
     /// <summary>The line is looked at again at the time, on the bus's timer (kept across a restart): the line's one, which a sooner one already set
     /// stands for; none without a bus.</summary>
@@ -89,10 +89,10 @@ public sealed class Lines : IDisposable
         foreach (var file in Directory.GetFiles(Folder, "*.jsonl"))
         {
             var session = Path.GetFileNameWithoutExtension(file);
-            var log = new FactLog<LineFact>(Folder, session, Clock);
+            var log = new FactLog<SessionFact>(Folder, session, Clock);
             if (log.Read().FirstOrDefault().Fact is not Started started || started.Standing) continue;   // a standing line is stood again by its owner (StandAsync), with the arguments only the owner holds
             if (!known.TryGetValue(session, out var words)) continue;   // a log whose session the ledger does not hold has nothing to carry on
-            lines[session] = new Line(this, session, words, LineKind.Builder(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath)), log) { Unheld = true };
+            lines[session] = new Session(this, session, words, SessionKind.Builder(this, session, words, new CopyLease(started.CopyId, new RepoId(started.Repo), session, started.CopyPath)), log) { Unheld = true };
         }
         foreach (var line in lines.Values.Where(l => open.Contains(l.Id) || l.State.Over || l.State.Landing is not null)) line.Resume();   // an over or landed line still closes and tidies what a kill left
     }
@@ -100,7 +100,7 @@ public sealed class Lines : IDisposable
     public IRowSource Rows => rows;
 
     /// <summary>What the rows' presses do: root's own acts on a line, and what the accounts say of a line that waits on one.</summary>
-    sealed class Deeds(Lines lines) : ILineDeeds
+    sealed class Deeds(SessionManager lines) : ISessionDeeds
     {
         public Task SayAsync(string line, string words, Level level, Actor by, CancellationToken ct, string? place = null) => lines.SayAsync(new SessionId(line), words, level, by, ct, place);
         public Task StopAsync(string line, Actor by, CancellationToken ct) => lines.StopAsync(new SessionId(line), null, by, ct);
@@ -118,9 +118,9 @@ public sealed class Lines : IDisposable
         public IReadOnlyList<string> ReadyAgents() =>
             [.. lines.Options.Agents.Known.Select(k => k.Id.Value).Where(agent => lines.Options.Accounts.Of(new AgentId(agent)).Any(a => a.Ready))];
 
-        public LimitView? Limit(string line, LineState state)
+        public LimitView? Limit(string line, SessionState state)
         {
-            if (!LineRows.AtLimit(state)) return null;
+            if (!SessionRows.AtLimit(state)) return null;
             var last = state.Parts[^1];
             var readings = lines.Options.Accounts.Of(new AgentId(last.Agent));
             var own = readings.FirstOrDefault(a => a.Id.Value == last.AccountId);
@@ -165,7 +165,7 @@ public sealed class Lines : IDisposable
                 if (!Options.Work.Open().Any(o => o.Session == part)) return;   // it exited: nothing to start, nothing to give up
                 last = e;
                 if (e is not (IOException or TimeoutException) || tries == 4) break;   // only a failure that may pass is tried again
-                if (!await Paused(at + Line.Backoff(tries))) return;
+                if (!await Paused(at + Session.Backoff(tries))) return;
             }
         }
         for (var tries = 1; last is not null && tries <= 4; tries++)   // the decline is written on the same schedule, each failure logged
@@ -175,7 +175,7 @@ public sealed class Lines : IDisposable
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 Options.Log($"session {part.Value} could not be given up (try {tries}): {e.Message}");
-                if (tries == 4 || !await Paused(at + Line.Backoff(tries))) return;
+                if (tries == 4 || !await Paused(at + Session.Backoff(tries))) return;
             }
         }
     });
@@ -198,7 +198,7 @@ public sealed class Lines : IDisposable
         if (!Options.Work.WordsOfSessions().TryGetValue(session.Value, out var words) || !Options.Work.Open().Any(o => o.Session == session)) throw new InvalidOperationException($"{session.Value} has exited: it is not started");
         var declared = Options.Delivery.LineOf(repo);
         var copy = await Options.Copies.TakeAsync(new CopyRequest(repo, session.Value, declared, session.Value), ct);   // the session's own copy: holder and branch are its id; a start heard again finds it held
-        var line = new Line(this, session.Value, words, LineKind.Builder(this, session.Value, words, copy), new FactLog<LineFact>(Folder, session.Value, Clock));
+        var line = new Session(this, session.Value, words, SessionKind.Builder(this, session.Value, words, copy), new FactLog<SessionFact>(Folder, session.Value, Clock));
         line.Append(new Started(repo.Value, await Options.Copies.HeadOfAsync(copy, ct),
             copy.Id, copy.Path, Options.Seats.Of(CastRoles.Builder, repo)?.Agent ?? Options.Builder.Value, declared));   // the builder row covering the repository, else the default
         lock (sync) lines[session.Value] = line;   // found by a look only once its first fact is written
@@ -209,10 +209,10 @@ public sealed class Lines : IDisposable
 
     /// <summary>Stands a conversation that has no delivery: new, it writes its first fact and opens no part (its first word opens it, briefed: no turn is spent before anyone speaks); found in its log (a restart), it resumes where it was. A line stood already is that line.
     /// The owner gives the arguments each start (the line keeps none), so the line has no ledger session and no copy, and nothing in the ledger names it.</summary>
-    public Task<SessionId> StandAsync(StandingLine spec, CancellationToken ct)
+    public Task<SessionId> StandAsync(StandingSession spec, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var line = new Line(this, spec.Id, new Daoris.Work.SessionWords(spec.Title, "", ""), LineKind.Of(spec, Options), new FactLog<LineFact>(Folder, spec.Id, Clock));
+        var line = new Session(this, spec.Id, new Daoris.Work.SessionWords(spec.Title, "", ""), SessionKind.Of(spec, Options), new FactLog<SessionFact>(Folder, spec.Id, Clock));
         try
         {
             lock (sync)   // one stand of an id writes its first fact
@@ -239,13 +239,13 @@ public sealed class Lines : IDisposable
     /// <summary>The newest word root (or anyone but Daoris itself) put to the line, with its number; none before one, and none for a line not held.</summary>
     public (int Word, string Words)? LastWord(SessionId line)
     {
-        Line? found;
+        Session? found;
         lock (sync) lines.TryGetValue(line.Value, out found);
         return found?.LastWord();
     }
 
     /// <summary>Whether this home has a log for the line: a standing line stood before is not new.</summary>
-    public bool Knows(string id) => new FactLog<LineFact>(Folder, id, Clock).Exists;
+    public bool Knows(string id) => new FactLog<SessionFact>(Folder, id, Clock).Exists;
 
     public Task HandOverAsync(SessionId line, AgentId agent, Actor by, CancellationToken ct) => Find(line).HandOverAsync(agent, by, ct);
 
@@ -256,25 +256,25 @@ public sealed class Lines : IDisposable
         found.Require(by, Acts.Close);
         if (reason is not null) return found.Delivered.StopAsync(reason, ct, by);
         return found.Delivered.StopAsync($"{by.Called} stopped this line.", ct, by,
-            new Words(LinesWords.StoppedBy, null, new Dictionary<string, Words> { ["by"] = Options.Actors.Describe(by.Id) }));
+            new Words(SessionManagerWords.StoppedBy, null, new Dictionary<string, Words> { ["by"] = Options.Actors.Describe(by.Id) }));
     }
 
     /// <summary>How a session ended, once the ledger holds its exit, and null before: landed (its line and tip), finished with nothing to land, stopped by root, refused at its landing (Delivery stopped it),
     /// given up (another actor stopped it, with a reason) or failed (its line never started), with the cause and the builder's last words.</summary>
-    public LineEnd? EndOf(SessionId session)
+    public SessionEnd? EndOf(SessionId session)
     {
         var (exited, landed, reason) = Options.Work.ExitOf(session);
         if (!exited) return null;
-        Line? line;
+        Session? line;
         lock (sync) lines.TryGetValue(session.Value, out line);
         var closing = line?.Closing();
-        if (landed is not null) return new LineEnd("landed", landed[..landed.IndexOf('@')], landed[(landed.IndexOf('@') + 1)..], null, closing);
-        if (reason is null) return new LineEnd("finished", null, null, null, closing);
-        if (line?.Facts().OfType<Stopped>().LastOrDefault() is not { } stop) return new LineEnd("failed", null, null, Text.Written(reason), closing);
+        if (landed is not null) return new SessionEnd("landed", landed[..landed.IndexOf('@')], landed[(landed.IndexOf('@') + 1)..], null, closing);
+        if (reason is null) return new SessionEnd("finished", null, null, null, closing);
+        if (line?.Facts().OfType<Stopped>().LastOrDefault() is not { } stop) return new SessionEnd("failed", null, null, Text.Written(reason), closing);
         var cause = stop.Said is { } said ? new Text(said, null) : Text.Written(stop.Reason);
-        var by = Options.Actors.Get(stop.Actor ?? "");   // Lines is told apart by what it is: its own actor is minted again at each start, so a stop an earlier start wrote is not `Self`
+        var by = Options.Actors.Get(stop.Actor ?? "");   // SessionManager is told apart by what it is: its own actor is minted again at each start, so a stop an earlier start wrote is not `Self`
         var kind = by?.Kind == ActorKind.Root ? "stopped" : by is { Kind: ActorKind.Job, Role: "lines" } ? "refused" : "given-up";
-        return new LineEnd(kind, null, null, cause, closing);
+        return new SessionEnd(kind, null, null, cause, closing);
     }
 
     /// <summary>Ends the parts still open, as the end of the process would.</summary>
@@ -290,14 +290,14 @@ public sealed class Lines : IDisposable
         catch (AggregateException) { }   // a part that failed to let go is let go by the process's end: the host's stop goes on   // together under one bound, as the host stops: a cancel that drains its record is never waited for part by part
     }
 
-    internal IReadOnlyList<LineFact> Facts(SessionId line) => Find(line).Facts();
+    internal IReadOnlyList<SessionFact> Facts(SessionId line) => Find(line).Facts();
 
-    IReadOnlyList<Line> Open()
+    IReadOnlyList<Session> Open()
     {
         lock (sync) return [.. lines.Values];
     }
 
-    Line Find(SessionId line)
+    Session Find(SessionId line)
     {
         lock (sync) return lines.TryGetValue(line.Value, out var found) ? found : throw new ArgumentException($"no line {line.Value}", nameof(line));
     }

@@ -18,7 +18,7 @@ public class OwnToolsTests
         var tools = world.Spy.Started.First(r => r.WorkingDirectory == copy).Tools;
         Assert.Equal(["ask", "ask_part", "say", "done", "git_status", "git_diff", "git_log", "run_check", "commit", "run_script"], tools.Select(t => t.Name));
         Task<string> Call(string tool, Dictionary<string, string> given) => tools.Single(t => t.Name == tool).Handler(given, World.Bound);
-        Task<Row> Row(string tool, RowState state) => World.RowWhere(world.Lines.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == tool && r.State == state);
+        Task<Row> Row(string tool, RowState state) => World.RowWhere(world.SessionManager.Rows, r => r.Kind == "call" && r.Title.Words?.Args?["tool"] == tool && r.State == state);
 
         File.WriteAllText(Path.Combine(copy, "where.mjs"), "console.log(process.cwd());");
         Assert.Contains("?? where.mjs", await Call("git_status", []));

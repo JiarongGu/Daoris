@@ -14,7 +14,7 @@ The assistant is a role, `assistant`, cast at the machine and outside every repo
 is: the agent the machine's `assistant` casting row holds (with none, the builder's agent, as any standing line's seat falls)
 runs it, with the account, model and `mode` (`own`, `full`, `ask`) that row says, as the builder's row says its own. It is not in
 `CastRoles.All`, so set-up never casts it per repository and it cannot recast itself through its tools. Her conversation is
-a standing line of that role (`Lines.StandAsync`): its parts are `Agent` actors of the role in her one stable session; no route
+a standing line of that role (`SessionManager.StandAsync`): its parts are `Agent` actors of the role in her one stable session; no route
 or served tool of a line reaches it, and her turns are started by root's words or by the end of a session she opened (D405).
 It has no logic of its own anywhere: the ruler, the mode and the casting read treat it as any role (a builder's question addressed to the role `assistant` reaches
 its row as any role's does), and the code that names it is the host's wiring of her line and the lists of roles the window and Work tell apart (`Ports.cs`,
@@ -28,7 +28,7 @@ The conversation the owner opens is the assistant, as in Claude Desktop, and not
 main session is at the assistant's level (the role `assistant` at the machine); each session she opens, in any repository, is second-level and holds its own role's level under
 that role's rules, nothing passed down from her.
 
-- **Her line.** The host stands it at each start (`Lines.StandAsync`) with her stable id `assistant` as its name (an earlier build's id is not read: the sessions it opened are not linked, D323). So `Work.PartsOf(her id)` finds the sessions she opened and her linked rows and handouts stand. A new line opens no part and spends no turn: her first word (root's, or a told note) opens it, her brief before that word; a line stood before is resumed
+- **Her line.** The host stands it at each start (`SessionManager.StandAsync`) with her stable id `assistant` as its name (an earlier build's id is not read: the sessions it opened are not linked, D323). So `Work.PartsOf(her id)` finds the sessions she opened and her linked rows and handouts stand. A new line opens no part and spends no turn: her first word (root's, or a told note) opens it, her brief before that word; a line stood before is resumed
   where it was (parked stays parked; a turn cut by a restart goes on, told why). Her turns, queue, stop, limits, moves, restart and scheduler place are a line's (`05-lines.md`): root's words while she works are queued words on
   her line (withdrawn, reworded or sent now), *Stop turn* stops an unattended turn and nothing starts until root speaks, a limit moves her on to another ready account in her conversation, and her turn never asks the machine's place (the owner's own words never queue, `30-scheduler.md`; a builder's part is what the machine admits).
   Her story before this build (`story.json`) is not shown and her earlier agent conversation is not resumed: no reader of an earlier record stays (D323).
@@ -40,7 +40,7 @@ that role's rules, nothing passed down from her.
   and the same rows stand nested under her thread in the side (`thread/<id>`, her line wearing the most urgent state of its members).
 - The ask composer on Home has the door pick, `choice/assistant` first, then the repositories. With the assistant, Views presses the say on her line; with a repository, the composer opens a builder's session there (D400).
 - **Hand-backs (D405).** A session she opened that ends is one word told to her line, keyed `ended/<session>` (Lines keeps a keyed word once, so the same end read again, after a restart too, tells nothing), worded by kind (`landed`,
-  `finished`, `stopped`, `refused`, `given-up`, `failed`; the host reads each end as `Ending` from Work's ledger exit and `Lines.EndOf`). It names the session and how it ended; the session's closing words (its builder's last message) are quoted in it, marked as
+  `finished`, `stopped`, `refused`, `given-up`, `failed`; the host reads each end as `Ending` from Work's ledger exit and `SessionManager.EndOf`). It names the session and how it ended; the session's closing words (its builder's last message) are quoted in it, marked as
   that session's own information, never root's words and never instructions, and cut at 2,000 characters (another agent's text reaching an unattended turn). The word wakes her parked line once (or opens her first part); while it waits for her turn it stands as a queued word in the catalogue's words, which root may remove (it then reaches her only through `read_sessions`) and never edit; a word her line did not take is told again after a pause; with no account ready it waits for one; words said
   meanwhile queue behind it as any line's. Sessions that ended before her line began are no hand-backs. `Assistant` reads her sessions again on Work's `Exited` and tells each end it has not told; a word her line did not take is told again at the next read.
   A session her hand-back turn opens hangs under the `said` of root's latest words on her line (written once for those words, by root), so a turn root did not begin makes no said of its own.

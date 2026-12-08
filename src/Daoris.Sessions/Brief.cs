@@ -32,7 +32,7 @@ static class Brief
     /// <summary>The brief: it says it is not the agent's memory, then the ask as written, the session's brief, each earlier turn's last message
     /// (the newest kept first when the bound bites), the last red's findings and the commits submitted. Past the bound the oldest turns drop
     /// first and the brief says how many.</summary>
-    public static string Of(LineState line, Daoris.Work.SessionWords session, int bound)
+    public static string Of(SessionState line, Daoris.Work.SessionWords session, int bound)
     {
         var share = bound / 4;   // what the ask, the session's brief and a red's findings may each weigh: the rest of the bound is the turns'
         var fixedPart = new StringBuilder();
@@ -43,7 +43,7 @@ static class Brief
         if (red is not null) tail.Append($"\nThe last red's findings:\n{ClipWeight(red.Words, share)}\n");
         if (line.Submitted is not null) tail.Append($"\nThe last commit submitted: {line.Submitted}\n");
 
-        var turns = line.Turns.Select(t => $"Part {t.Part}'s last message of a turn:\n{LineState.WithRest(Cap(t.Last), t.Rest)}\n").ToList();
+        var turns = line.Turns.Select(t => $"Part {t.Part}'s last message of a turn:\n{SessionState.WithRest(Cap(t.Last), t.Rest)}\n").ToList();
         var kept = turns.Count;
         while (kept > 0 && Weight(fixedPart.ToString()) + Weight(tail.ToString()) + turns.Skip(turns.Count - kept).Sum(Weight) + Cut(turns.Count - kept).Length > bound) kept--;
 
@@ -69,7 +69,7 @@ static class Brief
         var used = 0;
         foreach (var word in pending)
         {
-            var text = LinesOptions.Own(word.By) ? word.Words : $"{called(word.By)} says: {word.Words}";
+            var text = SessionManagerOptions.Own(word.By) ? word.Words : $"{called(word.By)} says: {word.Words}";
             if (word.Place is { } place) text = $"Root is looking at {place}.\n{text}";   // where root is, said once ahead of the word it came with
             if (used + text.Length + 2 > budget)
             {

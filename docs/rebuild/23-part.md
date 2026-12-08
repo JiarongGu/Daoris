@@ -26,7 +26,7 @@ section 6): if a kind-specific record or port proves necessary, the slice stops 
   word in both languages), publishes, starts the part's line itself, and returns at once. The start is tried again at 1, 4 and 16 minutes where it fails in a way that may pass (IO, a timeout); any other failure, or the last, gives the session up with its reason, so the asker is told; a first part that cannot open (no account is ready) is no failed start, the line holds and its own timer is the one retry (the host's restart of an open session takes the same path; one that exited is left alone). A decline that cannot be written is logged and tried on the same schedule. The parts a line is owed a reply for are read from the ledger (`PartsOf`: the sessions whose `From` is the line), those without a heard word, so a kill before the call's fact loses none. The line waits on `ReplyAsync` for each (again after a
   restart, from its look) and keeps the reply as a `Said` word keyed `heard.part/<quest>` (given up once in its words; a term past is a first word of no answer yet, keyed `heard.part-late/<quest>`), as it does a `say`'s answer:
   the asker's next word, written once, whatever the order of a kill.
-- **Deleted.** `LinkAsync`, `Linked`, `LinesOptions.StartQuest` and the host's wiring of it, the "lane" of the tool's
+- **Deleted.** `LinkAsync`, `Linked`, `SessionManagerOptions.StartQuest` and the host's wiring of it, the "lane" of the tool's
   words, the `ask.quest` act and its word (the act was `quest.publish` before slice 1; no kind of that name is left).
   The asks page keeps its session rows (the part is a session of the asker's said, under its repository, with its state).
 

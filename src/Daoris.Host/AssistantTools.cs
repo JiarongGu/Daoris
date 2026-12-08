@@ -9,7 +9,7 @@ using Daoris.Work;
 
 namespace Daoris.Host;
 
-/// <summary>The Daoris assistant as this host composes it (`17-assistant.md`): her conversation is a standing line of Lines, stood at each start under her stable id (the one her earlier build kept, else `assistant`), cast as the
+/// <summary>The Daoris assistant as this host composes it (`17-assistant.md`): her conversation is a standing line of SessionManager, stood at each start under her stable id (the one her earlier build kept, else `assistant`), cast as the
 /// casting's `assistant` row at the machine says; her asks go to the one ruler a line's do; and her tools are decided as her role (`configure`, `ask.part`; a change to the declaration also as a landing) and then act, each through the very writer
 /// the window and the console use (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in, the set-up rows' press), answering with what was done or
 /// the writer's refusal. *Get started* reads the machine from the home, the set-up's declarations, the casting and Work's asks. Its read tools answer a set-up question
@@ -117,7 +117,7 @@ static class AssistantTools
         {
             var (repo, title, brief) = (Registered(f), f["title"], f["brief"]);
             Check(string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief) ? "a session has a title and a brief" : null);
-            var said = SaidOf(units.Lines.LastWord(her) ?? throw new ArgumentException("root has asked you nothing yet"));
+            var said = SaidOf(units.SessionManager.LastWord(her) ?? throw new ArgumentException("root has asked you nothing yet"));
             var ask = new PartAsk(new RepoId(repo), title, brief)
             {
                 Said = said.IsValueCreated ? await said.Value : null, Saying = () => said.Value, From = new SessionId(by.Session),   // the said is written at the first open the gate lets pass
@@ -186,8 +186,8 @@ static class AssistantTools
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
         string Scrubbed(string text) => units.Scrubbed(text);   // a repository, the copies and the user's home read as relative or `~`
-        // How a session of hers ended, as Lines reads it from Work's exit (its words scrubbed of machine paths): what the word told her line, her next turn and read_sessions are made of; null while it runs.
-        Ending? EndingOf((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p) => units.Lines.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
+        // How a session of hers ended, as SessionManager reads it from Work's exit (its words scrubbed of machine paths): what the word told her line, her next turn and read_sessions are made of; null while it runs.
+        Ending? EndingOf((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p) => units.SessionManager.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
             end.Kind, end.Line, end.Tip, end.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : end.Cause, end.Closing is { } closing ? Scrubbed(closing) : null);
         string Standing((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p, bool open) =>
             EndingOf(p) is { } end ? HandBacks.Said(end) : open && units.Work.ReplyOf(p.Part) is { } reply ? $"{reply.Outcome}: {Scrubbed(reply.Words)}" : "running";
@@ -213,16 +213,16 @@ static class AssistantTools
         front = new Assistant(her.Value, units.Accounts, clock, new AssistantOptions(Read,
             () => { var said = units.Work.WordsOfSessions(); return [.. Opened().Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title, said.GetValueOrDefault(p.Part.Value)?.Said, p.Opened))]; },
             wanted => [.. Opened().Where(p => wanted(p.Part.Value)).Select(EndingOf).OfType<Ending>()],   // only those the assistant asks about are read to the end
-            (key, words, ct) => units.Lines.TellAsync(her, key, words, ct))
+            (key, words, ct) => units.SessionManager.TellAsync(her, key, words, ct))
             {
-                Spoken = () => units.Lines.LastWord(her) is not null, Fresh = !units.Lines.Knows(her.Value), Log = log,
-                Disposed = () => { setup.Pressed -= refresh; units.Work.Exited -= refresh; units.Lines.Moved -= poke; },
+                Spoken = () => units.SessionManager.LastWord(her) is not null, Fresh = !units.SessionManager.Knows(her.Value), Log = log,
+                Disposed = () => { setup.Pressed -= refresh; units.Work.Exited -= refresh; units.SessionManager.Moved -= poke; },
             });
         // Her conversation is a standing line: stood now (a line stood before goes on where it was), the casting's `assistant` row at the machine its cast, her served tools and her brief its own.
-        var standing = units.Lines.StandAsync(new StandingLine(her.Value, Assistant.TitleKey, Assistant.Role, folder, by => [.. Served(by), .. Reads(by)], front.Brief), life);
+        var standing = units.SessionManager.StandAsync(new StandingSession(her.Value, Assistant.TitleKey, Assistant.Role, folder, by => [.. Served(by), .. Reads(by)], front.Brief), life);
         setup.Pressed += refresh;   // an Apply moves what Get started reads
         units.Work.Exited += refresh;   // the ledger wrote a session's exit: her line is told
-        units.Lines.Moved += poke;
+        units.SessionManager.Moved += poke;
         _ = Task.Run(front.Refresh);   // an ending that waited before this start is told now
         return (front, standing);
     }

@@ -38,7 +38,7 @@ public class MovesTests
     {
         using var world = new World(reader: "stub-second", declaration: Declared("node gate.mjs"), files: Repository);
         var session = await world.Session("Add b", "stub:build b.txt feature");
-        var line = await world.Lines.StartAsync(session, World.Id, Bound);
+        var line = await world.SessionManager.StartAsync(session, World.Id, Bound);
         var started = world.Facts(line).OfType<Started>().Single();
 
         await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
@@ -70,7 +70,7 @@ public class MovesTests
         try
         {
             var session = await world.Session("Add b", "stub:build b.txt feature");
-            var line = await world.Lines.StartAsync(session, World.Id, Bound);
+            var line = await world.SessionManager.StartAsync(session, World.Id, Bound);
             await world.Until(line, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
 
             var looking = world.Delivery.LookAsync(Bound);
@@ -107,7 +107,7 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
         await world.Until(line, f => f.OfType<PartEnded>().Count(e => e.How == "Parked") == 2, "the red's turn, and the park after it");   // the red woke the parked builder: part 2, in its conversation
-        await world.Lines.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // it wakes part 3, whose turn ends limited
+        await world.SessionManager.SayAsync(line, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // it wakes part 3, whose turn ends limited
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 4), "the next part's first turn");
 
         var facts = world.Facts(line);
@@ -131,7 +131,7 @@ public class MovesTests
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");   // the first turn is held; `release` never exists
-        await world.Lines.SayAsync(line, "remember the second file", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "remember the second file", Level.Ordinary, world.Actors.Root, Bound);
         Assert.Empty(world.Facts(line).OfType<Delivered>());
 
         world.Reopen();
@@ -145,7 +145,7 @@ public class MovesTests
         Assert.Equal("Lost", facts.OfType<PartEnded>().First().How);   // the old part ended before the new opened (the new one may have parked since)
         Assert.InRange(int.Parse(world.Turns(line)), 2, 3);   // the same conversation took a second turn (and perhaps the nudge after it)
         var told = facts.OfType<TurnEnded>().First().Last;
-        Assert.Contains(Line.RestartWords, told);
+        Assert.Contains(Session.RestartWords, told);
         Assert.Contains("remember the second file", told);
         Assert.DoesNotContain("not your memory", told);   // resumed, not briefed
         Assert.Single(facts.OfType<Delivered>(), d => d.Word == 1);   // once
@@ -157,7 +157,7 @@ public class MovesTests
         using var world = new World();
         var session = await world.Session("Add b", "stub:build b.txt feature");
         var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, session.Value, "main", session.Value), Bound);   // the session's own copy, as its start takes it
-        new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), session.Value, world.Clock).Append(new Started(World.Id.Value,            await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
+        new Daoris.Kernel.FactLog<SessionFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), session.Value, world.Clock).Append(new Started(World.Id.Value,            await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
 
         world.Reopen();
         var line = new SessionId(session.Value);
@@ -174,7 +174,7 @@ public class MovesTests
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");
-        await world.Lines.SayAsync(line, "remember the second file", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "remember the second file", Level.Ordinary, world.Actors.Root, Bound);
         var first = world.Facts(line).OfType<PartOpened>().Single();
         File.Delete(Path.Combine(world.StubHome, "conversations", first.Conversation));   // a conversation the agent no longer has: its resume is refused
         world.Reopen();
@@ -189,7 +189,7 @@ public class MovesTests
         Assert.DoesNotContain(facts.OfType<Waits>(), w => w.Why.StartsWith("fault", StringComparison.Ordinal));
         // The briefed part's first turn. A nudge may end a second turn before the facts are read; any turn beyond the first is a nudge's.
         var ends = facts.OfType<TurnEnded>().ToList();
-        Assert.InRange(ends.Count, 1, 1 + facts.OfType<Said>().Count(s => s.Words == Line.NudgeWords));
+        Assert.InRange(ends.Count, 1, 1 + facts.OfType<Said>().Count(s => s.Words == Session.NudgeWords));
         var told = ends[0].Last;
         Assert.Contains("not your memory", told);
         Assert.Contains("remember the second file", told);
@@ -202,11 +202,11 @@ public class MovesTests
         world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));   // a has the room: the line starts there
         var line = await world.Start("Add w", "stub:hold");
         var first = world.Facts(line).OfType<PartOpened>().Single();
-        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "stop-turn", null), Bound)).Refusal);
+        Assert.Null((await world.SessionManager.Rows.PressAsync(new Press($"line/{line.Value}", "stop-turn", null), Bound)).Refusal);
         File.Delete(Path.Combine(world.StubHome, "conversations", first.Conversation));   // its resume is refused
         world.Accounts.Record(world.A, new Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
         File.WriteAllText(Path.Combine(world.Scratch.Sub("stub-home-b"), "release"), "");   // the briefed part is told the session's brief too, which holds the turn until this exists
-        await world.Lines.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "go on", Level.Ordinary, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Any(), "a turn after the refused resume");
 
         var parts = world.Facts(line).OfType<PartOpened>().ToList();
@@ -223,7 +223,7 @@ public class MovesTests
         world.Reopen();
         await world.Until(line, f => f.OfType<MoveFailed>().Any(), "the first failure");
 
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line");
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line");
         Assert.Equal((RowState.Waiting, "lines.waits.retry"), (row.State, row.WaitsOn!.Words!.Key));
         async Task Failures(TimeSpan backoff, int count)   // only the clock moves: the bus's timer tries again, no look is asked for
         {
@@ -247,7 +247,7 @@ public class MovesTests
     {
         using var world = new World();
         var line = await world.Start("Think", "stub:limit");   // the first turn ends at the only account's limit
-        await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Line.PlaceWait), "the wait for a place");
+        await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Session.PlaceWait), "the wait for a place");
         var reset = world.Accounts.Of(TestAgents.Stub).Single().LimitedUntil!.Value;
 
         await world.UntilDue(line, reset);   // nothing sooner: no recheck polls the accounts
@@ -265,9 +265,9 @@ public class MovesTests
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
         world.Accounts.Switch(world.A, false);
-        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);   // no account of it is ready
-        await world.Lines.SayAsync(line, "stub:say hello", Level.Ordinary, world.Actors.Root, Bound);   // the parked line has no part to tell: the word waits for an account
-        await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Line.PlaceWait), "the wait for an account");
+        await world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);   // no account of it is ready
+        await world.SessionManager.SayAsync(line, "stub:say hello", Level.Ordinary, world.Actors.Root, Bound);   // the parked line has no part to tell: the word waits for an account
+        await world.Until(line, f => f.OfType<Waits>().Any(w => w.Why == Session.PlaceWait), "the wait for an account");
 
         Assert.Equal([1], world.Facts(line).OfType<Delivered>().Select(d => d.Word));
         Assert.Single(world.Facts(line).OfType<PartOpened>());
@@ -284,9 +284,9 @@ public class MovesTests
         world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Requested>().Any(), "two commitless turns");
-        await world.Lines.SayAsync(line, "stub:hold stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // a turn that ends limited, once released
+        await world.SessionManager.SayAsync(line, "stub:hold stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // a turn that ends limited, once released
         await world.Until(line, f => f.OfType<Delivered>().Count() == 2, "the turn running");
-        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
+        await world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 3, "the next part");   // the word woke the parked builder (part 2), whose limited turn is handed over
 
@@ -303,10 +303,10 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         var helper = world.Actors.Mint(ActorKind.Agent, null, new ActorScope("helper"));
 
-        var refused = await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.StubSecond, helper, Bound));
+        var refused = await Assert.ThrowsAsync<SessionRefusedException>(() => world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, helper, Bound));
         Assert.Equal(("permission", "no permission for operate"), (refused.Reason, refused.Message));
         await world.Work.Access.SetAsync(new Daoris.Access.Rule("helper", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
-        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, helper, Bound);
+        await world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, helper, Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Count() == 2, "the hand-over of a caller holding operate");
     }
 
@@ -319,7 +319,7 @@ public class MovesTests
         await world.Until(line, f => f.OfType<Waits>().Any(), "the failed submit");
         Assert.Empty(world.Facts(line).OfType<Submitted>());
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
+        await world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         var facts = world.Facts(line).ToList();
         Assert.InRange(facts.FindIndex(f => f is Submitted), 0, facts.FindIndex(f => f is PartOpened { Part: 2 }) - 1);
     }
@@ -329,8 +329,8 @@ public class MovesTests
     {
         using var world = new World();
         var line = await world.Start("Add w", "stub:hold");
-        await world.Lines.SayAsync(line, "first", Level.Ordinary, world.Actors.Root, Bound);
-        var log = new Daoris.Kernel.FactLog<LineFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), line.Value, world.Clock);
+        await world.SessionManager.SayAsync(line, "first", Level.Ordinary, world.Actors.Root, Bound);
+        var log = new Daoris.Kernel.FactLog<SessionFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), line.Value, world.Clock);
         log.Append(new Said(2, "half sent", Level.Ordinary, "root", null));   // the crash fell between the two receipts
         log.Append(new Sending(2));
 
@@ -341,7 +341,7 @@ public class MovesTests
         Assert.DoesNotContain(facts.OfType<TurnEnded>(), t => t.Last.Contains("half sent", StringComparison.Ordinal));
         Assert.Equal(1, facts.OfType<Delivered>().Count(d => d.Word == 1));
         Assert.DoesNotContain(facts.OfType<Delivered>(), d => d.Word == 2);
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "line" && r.State == RowState.NeedsYou);
         Assert.Equal(("lines.waits.uncertain", "1"), (row.WaitsOn!.Words!.Key, row.WaitsOn.Words.Args!["count"]));
     }
 
@@ -351,9 +351,9 @@ public class MovesTests
         using var world = new World();
         var line = await world.Start("Think", "Only think about it.");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
-        Assert.Equal("same", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, world.Actors.Root, Bound))).Reason);   // it already is on that agent and account
+        Assert.Equal("same", (await Assert.ThrowsAsync<SessionRefusedException>(() => world.SessionManager.HandOverAsync(line, TestAgents.Stub, world.Actors.Root, Bound))).Reason);   // it already is on that agent and account
 
-        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
+        await world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the next part's first turn");
 
         var facts = world.Facts(line);
@@ -366,8 +366,8 @@ public class MovesTests
         Assert.Equal(["stub", "stub-second"], makers.Select(m => m.Agent));
         Assert.Equal([line.Value], makers.Select(m => m.Session).Distinct());   // a hand-over is minted with the session id, so the part handed over to cannot check the work either
 
-        await world.Lines.StopAsync(line, "enough", world.Actors.Root, Bound);
-        Assert.Equal("stopped", (await Assert.ThrowsAsync<LineRefusedException>(() => world.Lines.HandOverAsync(line, TestAgents.Stub, world.Actors.Root, Bound))).Reason);
+        await world.SessionManager.StopAsync(line, "enough", world.Actors.Root, Bound);
+        Assert.Equal("stopped", (await Assert.ThrowsAsync<SessionRefusedException>(() => world.SessionManager.HandOverAsync(line, TestAgents.Stub, world.Actors.Root, Bound))).Reason);
     }
 
     [Fact]
@@ -375,7 +375,7 @@ public class MovesTests
     {
         var now = DateTimeOffset.UnixEpoch;
         var started = new Started("r", "base", "c", "p", "stub", "main");
-        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (now, f)).Prepend((now, (LineFact)started)));
+        SessionState Of(params SessionFact[] facts) => SessionState.Of(facts.Select(f => (now, f)).Prepend((now, (SessionFact)started)));
         var limited = Of(new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new PartEnded(1, "Limit"));
         AccountReading Ready(string id) => new(new AccountId(id), true, null);
         AccountReading Cool(string id, int hours) => new(new AccountId(id), false, now.AddHours(hours));
@@ -401,7 +401,7 @@ public class MovesTests
     public void A_brief_whose_ask_and_session_are_in_han_characters_still_fits_the_bound_by_weight_and_says_what_it_cut()
     {
         var started = new Started("r", "base", "c", "p", "stub", "main");
-        var state = LineState.Of([(DateTimeOffset.UnixEpoch, (LineFact)started)]);
+        var state = SessionState.Of([(DateTimeOffset.UnixEpoch, (SessionFact)started)]);
         var brief = Brief.Of(state, new SessionWords("T", new string('简', 8_000), new string('问', 8_000)), 10_000);
         Assert.True(Brief.Weight(brief) <= 10_000);
         Assert.Contains("characters left out", brief);

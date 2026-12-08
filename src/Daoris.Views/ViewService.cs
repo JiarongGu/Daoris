@@ -248,7 +248,7 @@ public sealed class ViewService : IDisposable
                 var ready = known.Values.Count(r => r.Kind == "account" && r.State == RowState.Idle);
                 Put(Make("status/accounts", Text.Of("views.status.accounts", new Dictionary<string, string> { ["ready"] = ready.ToString(System.Globalization.CultureInfo.InvariantCulture), ["total"] = around.Accounts.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, ready == 0 && around.Accounts > 0 ? RowState.Waiting : RowState.Idle, opens: "settings/accounts"));
                 // The open session, on the right, each field its own item so a missing one leaves no gap; the tier is always said while the session has a part. This reads Lines' part row (the line's
-                // last child): its detail's args `account` and `tier` and its `actor` part (LineRows.PartRow); no structured field carries them, so Lines must keep these keys.
+                // last child): its detail's args `account` and `tier` and its `actor` part (SessionRows.PartRow); no structured field carries them, so Lines must keep these keys.
                 if (place.StartsWith(Places.SessionPrefix, StringComparison.Ordinal) && known.Values.FirstOrDefault(r => r.Kind == "line" && r.Subject == place[Places.SessionPrefix.Length..]) is { } open
                     && open.Children.Count > 0 && known.TryGetValue(open.Children[^1], out var part) )
                 {

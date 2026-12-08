@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Daoris.Access;
 
-/// <summary>The one glob of the policy's rules and Lines' patterns: over a place's path from the repository (`**` any path, `*` and `?` within one name; on Windows, any case), or
+/// <summary>The one glob of the policy's rules and Sessions' patterns: over a place's path from the repository (`**` any path, `*` and `?` within one name; on Windows, any case), or
 /// over a word (`*` any letters), in a time bound.</summary>
 public static class Globs
 {

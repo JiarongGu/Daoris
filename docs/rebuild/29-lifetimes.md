@@ -61,7 +61,7 @@ ledger holds that session open (`opened`, not `exited`): a rule keyed to somethi
 - *A role holder answering*: the rule is keyed by the asker's session, never the answerer's. A holder answers yes or
   no in words and has no menu (`WorkRows.cs:173`), so its yes is once.
 
-**Ending.** A session rule matches only calls of its session, and an exited session makes none (`Lines` refuses to
+**Ending.** A session rule matches only calls of its session, and an exited session makes none (`SessionManager` refuses to
 start one), so the attribute is authoritative and removal is housekeeping. Work gives the gate `open(session)`, a reader
 of its ledger's open sessions, and one test, `Gate.Gone` (the time has come, or the session is not open), ends a rule
 everywhere: `Alive` leaves it out of every decision, `Standing` out of Settings, and the write path's one sweep

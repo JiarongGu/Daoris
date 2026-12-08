@@ -47,7 +47,7 @@ static class Decider
     /// <summary>The wait before the next try when <paramref name="made"/> were made in a row; null once the five are spent.</summary>
     public static TimeSpan? RetryDelay(int made) => made < RetryDelays.Length ? RetryDelays[made] : null;
 
-    public static Decision Decide(LineState line, Trigger trigger, Reach? reach = null)
+    public static Decision Decide(SessionState line, Trigger trigger, Reach? reach = null)
     {
         if (line.Tip is not null) return new Decision.Hold();
         if (line.Stopped is not null) return new Decision.Hold();
@@ -83,12 +83,12 @@ static class Decider
     }
 
     /// <summary>A hand-over asked for goes ahead when an account of the named agent is ready; until then the line goes on as it was, words included.</summary>
-    static Decision.Move? HandOver(LineState line, Reach? reach) =>
+    static Decision.Move? HandOver(SessionState line, Reach? reach) =>
         line.HandingTo is { } to && reach?.Named.FirstOrDefault(a => a.Ready) is { } named ? new Decision.Move(new AgentId(to), named.Id, "agent") : null;
 
     /// <summary>Where a part that cannot go on goes: the agent a hand-over names, where an account of it is ready; its own account where it is ready again, another ready account of the same agent, the
     /// role's next agent; else the earliest reset of any of them. A line root picked an account for has that account only.</summary>
-    static Decision Place(LineState line, Reach reach)
+    static Decision Place(SessionState line, Reach reach)
     {
         var last = line.Parts.LastOrDefault();
         var agent = new AgentId(last?.Agent ?? line.Started.Agent);

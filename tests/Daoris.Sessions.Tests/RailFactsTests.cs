@@ -11,35 +11,35 @@ public class RailFactsTests
     public void A_line_states_its_repository_the_access_its_builder_runs_with_and_where_it_landed_each_about_the_line()
     {
         var started = new Started("r", "base", "c", "p", "stub", "main");
-        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
+        SessionState Of(params SessionFact[] facts) => SessionState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (SessionFact)started)));
         var open = new PartOpened(1, "stub", "a", "a-id", "conv", "start", null, "full", "bypassPermissions");
 
-        var facts = LineRows.Describe("q", "T", Of(open, new LandedOn("tip", "main", "cand"))).Where(r => r.Kind == "fact").ToDictionary(r => r.Class!);
-        var before = LineRows.Describe("q", "T", Of()).Where(r => r.Kind == "fact").Select(r => r.Class).ToList();
+        var facts = SessionRows.Describe("q", "T", Of(open, new LandedOn("tip", "main", "cand"))).Where(r => r.Kind == "fact").ToDictionary(r => r.Class!);
+        var before = SessionRows.Describe("q", "T", Of()).Where(r => r.Kind == "fact").Select(r => r.Class).ToList();
 
         Assert.All(facts.Values, f => Assert.Equal("q", f.Subject));
         Assert.Equal("r", facts["repo"].Detail!.Authored);
         // The mode that ran, in words; the agent's own id for it, as reported, only in the row under it
         Assert.Equal(("lines.access.full", null, "bypassPermissions"), (facts["access"].Detail!.Words!.Key, facts["access"].Detail!.Words!.Args, facts.Values.Single(f => f.Id == facts["access"].Children.Single()).Title.Authored));
-        Assert.Equal("lines.access.asks-allowed", LineRows.Describe("q", "T", Of(open with { Access = "asks", Mode = "default", PreAllowed = true })).Single(r => r.Class == "access").Detail!.Words!.Key);
-        Assert.Equal(("lines.access.review", "agent"), LineRows.Describe("q", "T", Of(open, new PartMode(1, "review", "agent", false))) is var later ? (later.Single(r => r.Class == "access").Detail!.Words!.Key, later.Single(r => r.Id == "fact/q/access/said").Title.Authored) : default);   // the mode it reported later; Codex's own
+        Assert.Equal("lines.access.asks-allowed", SessionRows.Describe("q", "T", Of(open with { Access = "asks", Mode = "default", PreAllowed = true })).Single(r => r.Class == "access").Detail!.Words!.Key);
+        Assert.Equal(("lines.access.review", "agent"), SessionRows.Describe("q", "T", Of(open, new PartMode(1, "review", "agent", false))) is var later ? (later.Single(r => r.Class == "access").Detail!.Words!.Key, later.Single(r => r.Id == "fact/q/access/said").Title.Authored) : default);   // the mode it reported later; Codex's own
         Assert.Equal("main", facts["landed"].Detail!.Authored);
         Assert.Equal(["repo"], before);   // no part has opened and nothing has landed: only what is known is stated
         var work = new LandedFiles("abc1234def", "add b", [new LandedChange("b.txt", 1, 0, false)]);
-        Assert.DoesNotContain(LineRows.Describe("q", "T", Of(open, new LandedOn("tip", "main", "cand"), work)), r => r.Kind == "change");   // its copy still states them: never twice
-        Assert.Equal(["landed/q/commit", "landed/q/file/b.txt"], LineRows.Describe("q", "T", Of(open, new LandedOn("tip", "main", "cand"), work, new Tidied())).Where(r => r.Kind == "change").Select(r => r.Id));
+        Assert.DoesNotContain(SessionRows.Describe("q", "T", Of(open, new LandedOn("tip", "main", "cand"), work)), r => r.Kind == "change");   // its copy still states them: never twice
+        Assert.Equal(["landed/q/commit", "landed/q/file/b.txt"], SessionRows.Describe("q", "T", Of(open, new LandedOn("tip", "main", "cand"), work, new Tidied())).Where(r => r.Kind == "change").Select(r => r.Id));
     }
 
     [Fact]
     public void A_part_states_its_context_its_tokens_summed_over_its_turns_by_model_the_servers_given_with_their_calls_and_when_it_is_in_a_tool()
     {
         var started = new Started("r", "base", "c", "p", "stub", "main");
-        LineState Of(params LineFact[] facts) => LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (LineFact)started)));
+        SessionState Of(params SessionFact[] facts) => SessionState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)).Prepend((DateTimeOffset.UnixEpoch, (SessionFact)started)));
         var (open, at) = (new PartOpened(1, "stub", "a", "a-id", "conv", "start", "actor-1", "full"), DateTimeOffset.UnixEpoch);
         var calling = new RunFact[] { new ServerGiven(at, "daoris", false), new ServerGiven(at, "daoris", true), new ServerGiven(at, "files", false), new ContextNow(at, 250, 1000), new ToolCalled(at, "c1", "daoris", "ask", CallState.Open), new ToolCalled(at, "c2", "clock", "t", CallState.Done) }
             .Aggregate(new PartFigures().Sent("brief", 0) with { Tools = 40 }, (f, fact) => f.Take(fact));
-        Dictionary<string, Row> Rows(LineState state, PartFigures figures, int part = 1) =>
-            LineRows.Describe("q", "T", state, null, new Dictionary<int, PartFigures> { [part] = figures }, _ => new Words("actor.agent")).ToDictionary(r => r.Id);
+        Dictionary<string, Row> Rows(SessionState state, PartFigures figures, int part = 1) =>
+            SessionRows.Describe("q", "T", state, null, new Dictionary<int, PartFigures> { [part] = figures }, _ => new Words("actor.agent")).ToDictionary(r => r.Id);
 
         var during = Rows(Of(open), calling);
         Assert.Equal(("lines.part.tool", "actor.agent", "lines.tier.untold", "r"), (during["part/q/1"].WaitsOn!.Words!.Key, during["part/q/1"].Detail!.Words!.Parts!["actor"].Key, during["part/q/1"].Detail!.Words!.Parts!["tier"].Key, during["line/q"].Detail!.Authored));   // a tier not reported is said so; a line is named by its repository, never its id

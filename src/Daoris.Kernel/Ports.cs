@@ -38,7 +38,7 @@ public sealed record SeatTable(IReadOnlyList<Seat> Rows, bool Fresh = false, boo
 }
 
 /// <summary>Where a repository sits and who fills a role there, as a start, a set-up and the assistant read it: the narrowest row that covers the place. Work implements it; the
-/// composition wires it into Lines, Delivery and the host. Every member answers nobody seated unless it is given, so a stand-in gives only what it uses.</summary>
+/// composition wires it into Sessions, Delivery and the host. Every member answers nobody seated unless it is given, so a stand-in gives only what it uses.</summary>
 public interface ISeats
 {
     /// <summary>The place ("machine/group/repository") the policy and the seats read a repository at.</summary>

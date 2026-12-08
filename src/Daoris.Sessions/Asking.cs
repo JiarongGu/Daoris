@@ -11,7 +11,7 @@ namespace Daoris.Sessions;
 /// builder's own `ask` to a role. The wait is on the question's answer, woken by its fact and ended by its deadline, never under the line's gate;
 /// a question to root is a fact of the line while it stands, so its row says it needs them. An ask a rule allows writes no fact: it is counted by its tool, in
 /// memory, one row a tool.</summary>
-internal sealed class Asking(Lines lines, string line, LineKind kind, Func<string> folder, Func<LineState> state, Action<LineFact> append, Action<string> hearPart)
+internal sealed class Asking(SessionManager lines, string line, SessionKind kind, Func<string> folder, Func<SessionState> state, Action<SessionFact> append, Action<string> hearPart)
 {
     readonly Dictionary<string, (int Count, DateTimeOffset Last)> allowed = [];
     readonly CancellationTokenSource over = new();
@@ -20,7 +20,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
     public void End() => over.Cancel();
     public bool Ended => over.IsCancellationRequested || state().Over;   // nothing more is asked of the supervisor or taken from the builder
 
-    LinesOptions Options => lines.Options;
+    SessionManagerOptions Options => lines.Options;
 
     /// <summary>The asks a rule allowed since this host began, by tool: how many and when the last came.</summary>
     public IReadOnlyList<(string Tool, int Count, DateTimeOffset Last)> Allowed
@@ -52,7 +52,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
                 lock (allowed) allowed[lowered.Tool] = (allowed.GetValueOrDefault(lowered.Tool).Count + 1, lines.Clock.GetUtcNow());
                 lines.Changed();
             }
-            else append(new Called(lowered.Tool, lowered.Act.Places!, Outcome.Refused, Reason: LinesWords.RefusedDenied, Opener: ask.Opener));   // nobody is asked
+            else append(new Called(lowered.Tool, lowered.Act.Places!, Outcome.Refused, Reason: SessionManagerWords.RefusedDenied, Opener: ask.Opener));   // nobody is asked
         }
         else append(new Called(lowered.Tool, lowered.Act.Places!, answered.Outcome, Own(answered), acted.Resolver is null ? "root" : $"role:{acted.Resolver}", answered.By, answered.Tier, answered.Requests, Opener: ask.Opener, Rule: answered.Rule));
         return RoleAsk.Mapped(acted);
@@ -82,7 +82,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
         {
             var round = await Options.Work.PanelAsync(Asked(role, place, $"Line {line}'s builder asks: {words}"), asker, ct);
             append(new Called("ask", words, round.Outcome, round.Said, By: round.By, Tier: round.Tier, Requests: round.Requests,
-                Reason: round.Requests.Count == 0 ? LinesWords.RefusedNoPanel : null));   // a round nothing was asked in: no panel is cast here
+                Reason: round.Requests.Count == 0 ? SessionManagerWords.RefusedNoPanel : null));   // a round nothing was asked in: no panel is cast here
             return round.Words;
         }
         var answered = await Options.Work.PutAsync(Asked(role, place, $"Line {line}'s builder asks: {words}"), asker, ct);
@@ -103,7 +103,7 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
     {
         if (string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(brief)) throw new ArgumentException("a part names its repository, its title and its brief");
         var (asked, repo) = ($"{repository}: {title}", new RepoId(repository));
-        if (!Options.Known(repository)) { append(new Called("ask_part", asked, Outcome.Refused, Reason: LinesWords.RefusedUnknown)); return $"not asked: {repository} is not a repository this home knows"; }   // nothing was asked
+        if (!Options.Known(repository)) { append(new Called("ask_part", asked, Outcome.Refused, Reason: SessionManagerWords.RefusedUnknown)); return $"not asked: {repository} is not a repository this home knows"; }   // nothing was asked
         string? reason = null;
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
@@ -117,14 +117,14 @@ internal sealed class Asking(Lines lines, string line, LineKind kind, Func<strin
             (part, outcome, answered) = (parted.Session, parted.Outcome, parted.Answered);
             if (part is null)   // nobody was asked, or the answer was no
             {
-                if (answered is null) { reason = LinesWords.RefusedDenied; return "not asked: denied by a rule"; }
+                if (answered is null) { reason = SessionManagerWords.RefusedDenied; return "not asked: denied by a rule"; }
                 return $"not asked: {outcome}: {answered.Words}";
             }
             return $"asked part {part.Value} of {repository}; its line starts, and how it ended comes to you as a word";
         }
         catch (WorkRefusedException e) when (e.Reason.Key == WorkRefusedException.Cycle)
         {
-            (outcome, reason) = (Outcome.Refused, repository == state().Started.Repo ? LinesWords.RefusedOwn : LinesWords.RefusedCycle);   // the first of the chain is its own
+            (outcome, reason) = (Outcome.Refused, repository == state().Started.Repo ? SessionManagerWords.RefusedOwn : SessionManagerWords.RefusedCycle);   // the first of the chain is its own
             return repository == state().Started.Repo ? $"not asked: {repository} is this line's own repository: its work is yours" : "not asked: " + e.Message;
         }
         finally

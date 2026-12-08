@@ -9,14 +9,14 @@ using Daoris.Plugins;
 using Daoris.Work;
 using Slots = Daoris.Copies.Copies;
 using DeliveryUnit = Daoris.Delivery.Delivery;
-using LinesUnit = Daoris.Sessions.Lines;
+using SessionManager = Daoris.Sessions.SessionManager;
 using PluginsUnit = Daoris.Plugins.Plugins;
 using WorkUnit = Daoris.Work.Work;
 
 namespace Daoris.Host;
 
-/// <summary>The units composed over one home: Work's implementations of the kernel's ports wired into Delivery and Lines. Opening them is
-/// the recovery: Copies reconciles the slots it kept, and Lines reopens the lines its home holds (a run's own look resumes it).</summary>
+/// <summary>The units composed over one home: Work's implementations of the kernel's ports wired into Delivery and SessionManager. Opening them is
+/// the recovery: Copies reconciles the slots it kept, and SessionManager reopens the lines its home holds (a run's own look resumes it).</summary>
 sealed class Units : IDisposable
 {
     /// <summary>The agent a line builds with where its repository's casting names none.</summary>
@@ -38,7 +38,7 @@ sealed class Units : IDisposable
     /// <summary>Text with the machine's paths (the repositories, the copies, the home, the user's) taken out: what any message that leaves for an agent or a row is passed through.</summary>
     public readonly Func<string, string> Scrubbed;
     readonly Scheduler machine;
-    public readonly LinesUnit Lines;
+    public readonly SessionManager SessionManager;
     /// <summary>Runs the role holders Work's casting names (a read-only inquiry each), so a question to a role is answered by its agent.</summary>
     public readonly HolderRunner Holders;
     /// <summary>Every actor of this home: the one place identities are minted.</summary>
@@ -77,7 +77,7 @@ sealed class Units : IDisposable
             Gone = run => Delivery?.Gone(run) == true,   // a run's ended questions leave with its row
             PlaceOf = repo => $"machine/{repo.Value}",   // a repository's place, where its set-up casts its roles and the gate decides its parts
             Machine = ([Assistant.Role], Offers),   // the assistant is cast at the machine, by the Settings form
-            Start = (session, repo) => Lines!.StartPart(session, repo),   // outside the bus's handler (a start may take minutes), for the host's life; a start that fails is tried again, or the session given up
+            Start = (session, repo) => SessionManager!.StartPart(session, repo),   // outside the bus's handler (a start may take minutes), for the host's life; a start that fails is tried again, or the session given up
             Scheduler = machine,   // a holder waiting for the machine says so on its question's row
         });
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
@@ -93,7 +93,7 @@ sealed class Units : IDisposable
             Self = Actors.Mint(ActorKind.Job, null, new ActorScope("delivery")),
             Routes = Plugins,
         });
-        Lines = new LinesUnit(new LinesOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
+        SessionManager = new SessionManager(new SessionManagerOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
             Clock = clock,
             Turn = () => Work.Turn,   // a line asks the supervisor at its repository's place, for a holder's turn
@@ -118,18 +118,18 @@ sealed class Units : IDisposable
         RefreshMap();
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
-        foreach (var (session, repo) in Work.Open()) Lines.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
+        foreach (var (session, repo) in Work.Open()) SessionManager.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
         AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed, OpenLink = openLink };
         Jobs.Changed += () => _ = Task.Run(AccountRows.Refresh);   // an adapter installed or removed changes what a card offers
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);
-        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, Lines.Rows, mapRows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock), new MachineRows(machine, clock, id => Work.WordsOfSessions().GetValueOrDefault(id)?.Title)];
+        Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, SessionManager.Rows, mapRows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock), new MachineRows(machine, clock, id => Work.WordsOfSessions().GetValueOrDefault(id)?.Title)];
     }
 
     /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
     public void Dispose()
     {
         mapRows.Dispose();
-        Lines.Dispose();
+        SessionManager.Dispose();
         Delivery.Dispose();
         Plugins.DisposeAsync().AsTask().GetAwaiter().GetResult();   // ends the plugins' processes
         Work.Dispose();

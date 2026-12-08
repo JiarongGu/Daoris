@@ -25,7 +25,7 @@ internal static class AssistantWords
 /// <summary>A session her tools opened: its id, the repository, the role it is cast as there, the title it was given and the words of the ask it comes of (`Said`: the sessions of one ask stand in one handout).</summary>
 public sealed record Handout(string Session, string Repository, string Role, string Title, string? Said = null, DateTimeOffset Opened = default);
 
-/// <summary>How a session she opened ended, as the host reads it from Work's exit and Lines' end: its kind (landed, finished, stopped, refused, given-up, failed), where it landed (`Line` and the full `Tip`), the cause where there is one,
+/// <summary>How a session she opened ended, as the host reads it from Work's exit and Sessions' end: its kind (landed, finished, stopped, refused, given-up, failed), where it landed (`Line` and the full `Tip`), the cause where there is one,
 /// and what the session's builder last said (`Closing`).</summary>
 public sealed record Ending(Handout Part, string Kind, string? Line = null, string? Tip = null, Text? Cause = null, string? Closing = null);
 
@@ -47,7 +47,7 @@ public sealed record AssistantOptions(Func<SetupStatus> SetupStatus, Func<IReadO
     public Action? Disposed { get; init; }
 }
 
-/// <summary>What only the Daoris assistant has beside her line (`17-assistant.md`): her conversation is a standing line of Lines (named by <c>id</c>), and the assistant keeps the rest. The word a session's end is,
+/// <summary>What only the Daoris assistant has beside her line (`17-assistant.md`): her conversation is a standing session of Sessions (named by <c>id</c>), and the assistant keeps the rest. The word a session's end is,
 /// told to her line under the session's key (the six kinds, the closing words quoted as that session's own and cut at 2,000, a read told again telling nothing); a link row for each session recorded as opened by her and a
 /// handout entry of her story for those of one ask (read at each refresh, never on each word she says); her brief; and *Get started* (`start/1` to `start/5`: an account signed in, a repository, set up, its builder cast, an ask),
 /// the floor that needs no model, judged by `GetStarted` from what the assistant reads.</summary>
@@ -99,7 +99,7 @@ public sealed class Assistant : IRowSource, IDisposable
 
     public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
 
-    /// <summary>The assistant publishes no act: her line's are Lines'.</summary>
+    /// <summary>The assistant publishes no act: her session's are Sessions'.</summary>
     public Task<Answer> PressAsync(Press press, CancellationToken ct) => Task.FromResult(new Answer(null, new Words(AssistantWords.RefusedVerb)));
 
     /// <summary>Reads the steps and the sessions she opened again, tells her line the end of each that has ended since, and sends what changed.</summary>

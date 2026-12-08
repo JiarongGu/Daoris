@@ -55,7 +55,7 @@ actor ends with it, as at any part's end; no question of an agent actor is open 
 - **A restart while parked** finds no open part: nothing is ended `Lost`, nothing opens, nothing is told. The look
   re-arms what it re-arms today (the `say`s and parts it hears, the stall's timer, `Line.cs:1041-1043`).
 - **A finish that throws** still ends the run (`AgentFleet.cs:144`); the fault's timer has nothing left to redo.
-- `LineState.Parked` is `Open is null`, not over, and the last part ended `Parked`. Nothing else is stored.
+- `SessionState.Parked` is `Open is null`, not over, and the last part ended `Parked`. Nothing else is stored.
 
 ## 3. Waking
 
@@ -81,10 +81,10 @@ A session thus never holds a place while it asks for one: the turn's hand-over p
 ## 4. The window
 
 The session's row says what it waits for; its last part's row says it is parked. The row's default arm
-(`LineRows.cs:113`) gains parked arms, split by what is open (an asked part not yet heard is read by the caller, as `limit` is), and the default itself says what is true of a line
+(`SessionRows.cs:113`) gains parked arms, split by what is open (an asked part not yet heard is read by the caller, as `limit` is), and the default itself says what is true of a line
 that is not parked (its part between turns). The arms
 that already name their wait (supervisor, nobody, stalled, done) keep their words. The part row of a `Parked` end is
-Done, not Failed (`LineRows.cs:241`). `Lines/Words.json`:
+Done, not Failed (`SessionRows.cs:241`). `Lines/Words.json`:
 
 | Key | English | Chinese |
 |---|---|---|

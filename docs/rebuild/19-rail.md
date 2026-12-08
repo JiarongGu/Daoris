@@ -26,7 +26,7 @@ says *Not reported*. No figure of nothing stands ("0 at work", "0 open" are not 
 
 One anatomy in every pane: a mark, words, a detail line, how long, a chevron. Five rows then *Show {n} more*. A press opens the row in place: its acts, how it is
 known, the rows it names (a start's output, context, servers and tokens), and where it goes (*Open* a session, the audit). Rows of a start are the part row's own
-children (`Lines` names `output/`, `context/`, `mcp/`, `usage/`); a session handed out is its line's row, so its *Stop* is the line's act.
+children (`SessionManager` names `output/`, `context/`, `mcp/`, `usage/`); a session handed out is its line's row, so its *Stop* is the line's act.
 
 ## Width and kept state
 

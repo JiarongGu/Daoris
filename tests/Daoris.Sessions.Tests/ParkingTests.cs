@@ -14,7 +14,7 @@ public class ParkingTests
 {
     static CancellationToken Bound => World.Bound;
 
-    static bool Parked(IReadOnlyList<LineFact> facts, int count = 1) => facts.OfType<PartEnded>().Count(e => e.How == "Parked") >= count;
+    static bool Parked(IReadOnlyList<SessionFact> facts, int count = 1) => facts.OfType<PartEnded>().Count(e => e.How == "Parked") >= count;
 
     /// <summary>A line whose builder said its ask needs no commit, so the end of its turn tells nothing: it parks, with its process and place gone.</summary>
     static async Task<SessionId> AtRest(World world)
@@ -36,12 +36,12 @@ public class ParkingTests
         return (line, landing);
     }
 
-    static Task Say(World world, SessionId line, string words) => world.Lines.SayAsync(line, words, Level.Ordinary, world.Actors.Root, Bound);
+    static Task Say(World world, SessionId line, string words) => world.SessionManager.SayAsync(line, words, Level.Ordinary, world.Actors.Root, Bound);
 
     static async Task Press(World world, string row, string verb) =>
-        Assert.Null((await world.Lines.Rows.PressAsync(new Press(row, verb, null, By: world.Actors.Root), Bound)).Refusal);
+        Assert.Null((await world.SessionManager.Rows.PressAsync(new Press(row, verb, null, By: world.Actors.Root), Bound)).Refusal);
 
-    static bool Faulted(IReadOnlyList<LineFact> facts) => facts.OfType<Waits>().Any(w => w.Why.StartsWith("fault:", StringComparison.Ordinal));
+    static bool Faulted(IReadOnlyList<SessionFact> facts) => facts.OfType<Waits>().Any(w => w.Why.StartsWith("fault:", StringComparison.Ordinal));
 
     [Fact]
     public async Task A_turn_that_ends_with_nothing_to_tell_ends_its_part_parked_gives_its_place_to_a_session_waiting_for_memory_and_its_row_says_what_it_waits_for()
@@ -60,9 +60,9 @@ public class ParkingTests
         var facts = world.Facts(first);
         Assert.Equal(["Parked"], facts.OfType<PartEnded>().Select(e => e.How));
         Assert.Single(facts.OfType<PartOpened>());
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{first.Value}" && r.WaitsOn?.Words?.Key == "lines.waits.landing");
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{first.Value}" && r.WaitsOn?.Words?.Key == "lines.waits.landing");
         Assert.Equal(RowState.Waiting, row.State);
-        var part = await World.RowWhere(world.Lines.Rows, r => r.Id == $"part/{first.Value}/1" && r.State == RowState.Done);
+        var part = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"part/{first.Value}/1" && r.State == RowState.Done);
         Assert.Equal("lines.end.parked", part.Detail!.Words!.Parts!["kind"].Key);
         await landing.DisposeAsync();
     }
@@ -107,7 +107,7 @@ public class ParkingTests
         Assert.Contains("first word", told.Prompt);
         Assert.Contains("second word", told.Prompt);
         Assert.DoesNotContain("not your memory", told.Prompt);   // resumed, never briefed
-        Assert.DoesNotContain(Line.RestartWords, told.Prompt);
+        Assert.DoesNotContain(Session.RestartWords, told.Prompt);
         await landing.DisposeAsync();
     }
 
@@ -124,7 +124,7 @@ public class ParkingTests
         var facts = world.Facts(line);
         Assert.Equal(["start", "wake"], facts.OfType<PartOpened>().Select(p => p.Why));   // no restart part in between
         Assert.DoesNotContain(facts.OfType<PartEnded>(), e => e.How == "Lost");
-        Assert.DoesNotContain(world.Spy.Started, r => r.Prompt.Contains(Line.RestartWords));
+        Assert.DoesNotContain(world.Spy.Started, r => r.Prompt.Contains(Session.RestartWords));
         Assert.Single(world.Spy.Started);   // this host started one agent: the woken part's
     }
 
@@ -137,7 +137,7 @@ public class ParkingTests
         world.Accounts.Record(world.A, new Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
         await Say(world, line, "go on");
 
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == "lines.waits.limit");
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == "lines.waits.limit");
         Assert.Equal((RowState.Waiting, "stub 1"), (row.State, row.WaitsOn!.Words!.Args!["account"]));
         Assert.Single(world.Facts(line).OfType<PartOpened>());
         var reset = world.Accounts.Of(TestAgents.Stub).Single().LimitedUntil!.Value;
@@ -176,7 +176,7 @@ public class ParkingTests
         world.Reopen();   // the restart freed the line's copy
         world.SignInSecond();
         File.WriteAllText(Path.Combine(world.Scratch.Sub("second-home"), "release"), "");   // the brief's hold lets go at once
-        await world.Lines.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
+        await world.SessionManager.HandOverAsync(line, TestAgents.StubSecond, world.Actors.Root, Bound);
         await world.Until(line, f => Parked(f, 2) || Faulted(f), "the handed-over part's turn settled");
 
         var facts = world.Facts(line);
@@ -256,7 +256,7 @@ public class ParkingTests
         await Press(world, $"line/{line.Value}", "finish");
         await world.Until(line, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the woken part's turn");
         Assert.Equal(["start", "wake"], world.Facts(line).OfType<PartOpened>().Select(p => p.Why));
-        Assert.Contains(Line.FinishWords, world.Spy.Started.Last().Prompt);
+        Assert.Contains(Session.FinishWords, world.Spy.Started.Last().Prompt);
         await landing.DisposeAsync();
     }
 
@@ -267,10 +267,10 @@ public class ParkingTests
         var line = await AtRest(world);
         world.Accounts.Record(world.A, new Limited(world.Clock.Now, null, world.Clock.Now + TimeSpan.FromHours(2), "limit"));
         await Say(world, line, "go on");
-        Assert.Contains(world.Facts(line).OfType<Waits>(), w => w.Why == Line.PlaceWait);
+        Assert.Contains(world.Facts(line).OfType<Waits>(), w => w.Why == Session.PlaceWait);
 
         await Press(world, $"word/{line.Value}/1", "remove");
-        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == LinesWords.WaitsDone);   // the builder said done: the row waits for root, not for a place
+        await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == SessionManagerWords.WaitsDone);   // the builder said done: the row waits for root, not for a place
     }
 
     [Fact]
@@ -287,9 +287,9 @@ public class ParkingTests
     [Fact]
     public void A_word_marked_sending_for_a_part_that_never_opened_leaves_a_parked_line_idle()
     {
-        LineFact[] facts = [new Started("r", "base", "c", "p", "stub", "main"), new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new TurnEnded(1, "done"), new Settled(1),
+        SessionFact[] facts = [new Started("r", "base", "c", "p", "stub", "main"), new PartOpened(1, "stub", "a", "a-id", "conv", "start"), new TurnEnded(1, "done"), new Settled(1),
             new PartEnded(1, "Parked"), new Said(1, "go on", Level.Ordinary, "root", null), new Sending(1)];   // a kill before the woken part's PartOpened
-        var state = LineState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)));
+        var state = SessionState.Of(facts.Select(f => (DateTimeOffset.UnixEpoch, f)));
         Assert.Equal((true, false), (state.Parked, state.Running));   // a turn runs only in an open part
     }
 
@@ -301,7 +301,7 @@ public class ParkingTests
         world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);   // the take is inside the keeper's make: nothing stops it now
         world.Reopen();
 
-        await world.Lines.StopAsync(line, "stopped", world.Actors.Root, Bound).WaitAsync(World.Patience);
+        await world.SessionManager.StopAsync(line, "stopped", world.Actors.Root, Bound).WaitAsync(World.Patience);
         world.HeldTakes.SetResult();
         world.Machine.Disk = 1;   // no new slot: the one the line's take made or found must be free again
         await world.Copies.TakeAsync(new Daoris.Copies.CopyRequest(new RepoId("r"), "other-branch", "main", "other"), Bound).WaitAsync(World.Patience);
@@ -315,7 +315,7 @@ public class ParkingTests
         world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);
         world.Reopen();
 
-        var finishing = world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound);
+        var finishing = world.SessionManager.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound);
         await Assert.ThrowsAsync<TimeoutException>(() => finishing.WaitAsync(TimeSpan.FromMilliseconds(500)));   // the take is not done
         world.HeldTakes.SetResult();
         Assert.Null((await finishing.WaitAsync(World.Patience)).Refusal);
@@ -333,11 +333,11 @@ public class ParkingTests
         world.HeldTakes.SetException(new IOException("git would not do that"));
         await world.Until(line, Faulted, "the failed take");
 
-        Assert.NotNull((await world.Lines.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound)).Refusal);   // its copy cannot be read: refused, never a Finishing word
+        Assert.NotNull((await world.SessionManager.Rows.PressAsync(new Press($"line/{line.Value}", "finish", null, By: world.Actors.Root), Bound)).Refusal);   // its copy cannot be read: refused, never a Finishing word
         Assert.Empty(world.Facts(line).OfType<Finishing>());
         world.Taking.Hold = null;
         world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
-        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == LinesWords.WaitsDone);
+        await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.WaitsOn?.Words?.Key == SessionManagerWords.WaitsDone);
     }
 
     [Fact]

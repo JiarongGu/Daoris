@@ -23,12 +23,12 @@ public class FlowTests
         var line = await world.Start("Hold", "stub:hold");   // the first turn is held until `release` exists
         var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
         await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", Daoris.Kernel.Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
-        await world.Lines.SayAsync(line, "from the assistant", Level.Now, helper, Bound);
+        await world.SessionManager.SayAsync(line, "from the assistant", Level.Now, helper, Bound);
         var said = world.Facts(line).OfType<Said>().Single(s => s.Words == "from the assistant");
         Assert.Equal((helper.Id, Level.Ordinary), (said.By, said.Level));
         await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
-        var row = await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.Acts.Any(a => a.Verb == "stop-turn"));
-        Assert.Null((await world.Lines.Rows.PressAsync(new Press(row.Id, "stop-turn", null, row.Version, helper), Bound)).Refusal);
+        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.Acts.Any(a => a.Verb == "stop-turn"));
+        Assert.Null((await world.SessionManager.Rows.PressAsync(new Press(row.Id, "stop-turn", null, row.Version, helper), Bound)).Refusal);
         Assert.Equal(helper.Id, world.Facts(line).OfType<TurnStopped>().Single().By);
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
     }
@@ -46,18 +46,18 @@ public class FlowTests
         await world.Until(line, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the stop told to the builder");
         Assert.Equal((Step.Red, 0), (world.Delivery.Judge(session).Step, world.Facts(line).OfType<Stopped>().Count()));   // the line goes on
         await world.Until(line, f => f.OfType<Settled>().Count() == 2, "the builder's turn on it");
-        Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // not a red the streak counts: it waits for root's word
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.red.stopped");   // said in the catalogue's words
-        await world.Lines.SayAsync(line, "stub:build c.txt again", Level.Ordinary, world.Actors.Root, Bound);
+        Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Session.NudgeKey);   // not a red the streak counts: it waits for root's word
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.red.stopped");   // said in the catalogue's words
+        await world.SessionManager.SayAsync(line, "stub:build c.txt again", Level.Ordinary, world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<Submitted>().Count() == 2, "the builder submitted again");
 
         world.Repo.Git("branch", "prove/" + session.Value, world.Facts(line).OfType<Submitted>().Last().Commit);   // the proof copy's branch a gate leaves, its tip unlanded
-        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop")).Refusal);
+        Assert.Null((await Press(world, world.SessionManager.Rows, $"line/{line.Value}", "stop")).Refusal);
         await world.Until(line, f => f.OfType<Tidied>().Any(), "the stopped line tidied");
 
         Assert.Equal(("", line.Value), (world.Repo.Git("branch", "--list", "prove/" + session.Value).Trim(), world.Repo.Git("branch", "--list", line.Value).Trim().TrimStart('*', '+', ' ')));   // its proof goes, its work stays
-        Assert.Equal(line.Value, (await World.RowWhere(world.Lines.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
-        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.stopped.by")).Title.Words!;
+        Assert.Equal(line.Value, (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "fact" && r.Title.Words?.Key == "lines.fact.kept")).Title.Words!.Args!["branch"]);
+        var why = (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.stopped.by")).Title.Words!;
         Assert.Equal(("lines.stopped.by", "actor.root"), (why.Key, why.Parts!["by"].Key));   // worded by who stopped it, one wording for every actor, which the window translates
     }
 
@@ -71,14 +71,14 @@ public class FlowTests
         var line = await world.Start("Hold", "stub:hold");
         var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
 
-        var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal!;
+        var refused = (await Press(world, world.SessionManager.Rows, $"line/{line.Value}", "stop", helper)).Refusal!;
 
         Assert.Equal(("lines.refused.stop.permission", "close"), (refused.Key, refused.Args!["act"]));
         Assert.DoesNotContain(world.Facts(line), f => f is Stopped);
 
         await Grant(world, "close", "machine");
-        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
-        var why = (await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.stopped.by")).Title.Words!;
+        Assert.Null((await Press(world, world.SessionManager.Rows, $"line/{line.Value}", "stop", helper)).Refusal);
+        var why = (await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.stopped.by")).Title.Words!;
         Assert.Equal(("lines.stopped.by", "actor.holder.alone"), (why.Key, why.Parts!["by"].Key));
     }
 
@@ -89,14 +89,14 @@ public class FlowTests
         var line = await world.Start("Wait", "stub:wait");
         var helper = world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("assistant"));
         await Grant(world, Daoris.Kernel.Acts.Operate, "machine");
-        await world.Lines.SayAsync(line, "later", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, "later", Level.Ordinary, world.Actors.Root, Bound);
 
-        var refused = (await world.Lines.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal!;
+        var refused = (await world.SessionManager.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal!;
         Assert.Equal(("lines.refused.send-now.permission", "interrupt"), (refused.Key, refused.Args!["act"]));
 
         await Grant(world, "interrupt", "machine/ws/r");   // a rule at the repository's place
-        Assert.Null((await world.Lines.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal);
-        await world.Lines.SayAsync(line, "now", Level.Now, helper, Bound);
+        Assert.Null((await world.SessionManager.Rows.PressAsync(new Press($"word/{line.Value}/1", "send-now", null, null, helper), Bound)).Refusal);
+        await world.SessionManager.SayAsync(line, "now", Level.Now, helper, Bound);
         Assert.Equal(Level.Now, world.Facts(line).OfType<Said>().Single(s => s.Words == "now").Level);
     }
 
@@ -110,7 +110,7 @@ public class FlowTests
             await world.Work.Access.SetAsync(new Daoris.Access.Rule("assistant", act, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
         await world.Until(line, f => f.OfType<PartOpened>().Any(), "the part opened");
 
-        await world.Lines.SayAsync(line, "stop what you do", Level.Now, helper, Bound);
+        await world.SessionManager.SayAsync(line, "stop what you do", Level.Now, helper, Bound);
 
         Assert.Equal(Level.Now, world.Facts(line).OfType<Said>().Single(s => s.Words == "stop what you do").Level);
         await world.Until(line, f => f.OfType<TurnStopped>().Any(), "the turn stopped");
@@ -128,14 +128,14 @@ public class FlowTests
         File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
         await world.Until(line, f => f.OfType<Settled>().Any(), "the turn's end");
 
-        Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Line.NudgeKey);   // it said it is done: no word asks it to commit
-        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn?.Words?.Key == "lines.waits.done");   // root is told Finish ends it
-        var refused = (await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("builder")))).Refusal!;
+        Assert.DoesNotContain(world.Facts(line).OfType<Said>(), s => s.Key == Session.NudgeKey);   // it said it is done: no word asks it to commit
+        await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.NeedsYou && r.WaitsOn?.Words?.Key == "lines.waits.done");   // root is told Finish ends it
+        var refused = (await Press(world, world.SessionManager.Rows, $"line/{line.Value}", "finish", world.Actors.Mint(Daoris.Kernel.ActorKind.Agent, null, new Daoris.Kernel.ActorScope("builder")))).Refusal!;
         Assert.Equal(("lines.refused.finish.permission", "close"), (refused.Key, refused.Args!["act"]));   // no permission for close
-        Assert.Null((await Press(world, world.Lines.Rows, $"line/{line.Value}", "finish")).Refusal);
+        Assert.Null((await Press(world, world.SessionManager.Rows, $"line/{line.Value}", "finish")).Refusal);
         await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
-        await World.RowWhere(world.Lines.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
-        await World.RowWhere(world.Lines.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.unchanged");
+        await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{line.Value}" && r.State == RowState.Done);
+        await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "story" && r.Title.Words?.Key == "lines.story.unchanged");
         Assert.Empty(world.Facts(line).OfType<Requested>());
     }
 
@@ -162,7 +162,7 @@ public class FlowTests
         await world.Until(line, f => f.OfType<Settled>().Any(), "the first turn's end");
         Assert.Equal("told", await world.Spy.Started.Last().Tools.Single(t => t.Name == "say").Handler(new Dictionary<string, string> { ["words"] = "done, I think" }, Bound));
         var said = world.Questions(line).Single();
-        await world.Lines.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Root, Bound);
+        await world.SessionManager.SayAsync(line, """stub:ask Bash {"command":"rm -rf out"}""", Level.Ordinary, world.Actors.Root, Bound);
         var card = await World.RowWhere(world.WorkRows("question"), r => r.Kind == "question" && r.State == RowState.NeedsYou);
         await landing.DisposeAsync();
         await world.Delivery.LookAsync(Bound);
