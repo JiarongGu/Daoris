@@ -96,7 +96,7 @@ public sealed class FileStore
     }
 
     /// <summary>What a lock file this process takes says: its pid and its start time, since a pid alone can be another process's by now.</summary>
-    static readonly string Mine = $"pid:{Environment.ProcessId} start:{HeldProcesses.StartOf(Environment.ProcessId)?.ToString("O")}";
+    static readonly string Mine = $"pid:{Environment.ProcessId} start:{ProcessLiveness.StartOf(Environment.ProcessId)?.ToString("O")}";
 
     static TimeoutException Timeout(string name, int? holder) =>
         new($"'{name}' is locked by process {holder?.ToString() ?? "unknown"}");
@@ -124,7 +124,7 @@ public sealed class FileStore
                 if (text is null) return null;
                 var owner = Parse(text);
                 holder = owner?.Pid;
-                if ((owner is null || !HeldProcesses.IsRunning(owner.Value.Pid, owner.Value.Start, whenUnreadable: true)) && TryDelete(path)) continue;
+                if ((owner is null || !ProcessLiveness.IsRunning(owner.Value.Pid, owner.Value.Start, whenUnreadable: true)) && TryDelete(path)) continue;
                 return null;
             }
         }

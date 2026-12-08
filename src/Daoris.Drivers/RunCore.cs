@@ -24,7 +24,7 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
     public Task Settled { get { lock (gate) return settled.Task; } }
 
     /// <summary>The process this run's lease is for, so its peak is what the lease has taken.</summary>
-    public void Watch(HeldProcess process) => lease?.Watch(process);
+    public void Watch(IProcess process) => lease?.Watch(process);
 
     /// <summary>The run's seal, over the values Daoris holds as it starts and since: the stream of the agent's words passes it here; the transport seals the words it puts together
     /// with it, passes its error stream through another stream of it, and refuses an ask it finds a value in.</summary>

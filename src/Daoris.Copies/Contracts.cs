@@ -13,6 +13,8 @@ public sealed record CopiesOptions(Func<RepoId, string> Locate, string Root, str
     public TimeSpan Patience { get; init; } = TimeSpan.FromMinutes(15);
     /// <summary>Opens a slot's folder for root on the desktop; where none is given the copy rows offer no such act. A row never carries the path.</summary>
     public Action<string>? OpenFolder { get; init; }
+    /// <summary>Starts the network git and a builder's scripts (the Host's process port); a unit given none starts neither.</summary>
+    public IProcesses? Processes { get; init; }
     /// <summary>The oldest Node major a builder's script runs under: Node 26 closes the network under its permission model.</summary>
     public int LeastNode { get; init; } = 26;
     /// <summary>A test's seam: called with the slot's number from the thread that makes it, outside the gate, before git begins.</summary>

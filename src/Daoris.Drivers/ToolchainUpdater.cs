@@ -7,7 +7,7 @@ namespace Daoris.Drivers;
 /// <summary>Updates the agents' programs: installs a version into `toolchain/<kind>/<version>/`, starts it for an ACP `initialize` handshake
 /// and nothing more (no session, no model turn), and only when the handshake passes switches the record, keeping the version it replaces
 /// for a rollback and removing every older one. A failure of the install or the handshake leaves the record as it was and says why.</summary>
-public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller installer, HeldProcesses held, TimeProvider clock, TimeSpan? handshakeBound = null)
+public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller installer, IProcesses held, TimeProvider clock, TimeSpan? handshakeBound = null)
 {
     readonly TimeSpan bound = handshakeBound ?? TimeSpan.FromSeconds(30);
     // One change of a kind at a time (a console `agent update`, a sign-in's install, a rollback): the second waits, then reads the record the first left.
@@ -135,12 +135,12 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         var cli = entry.Cli is null ? null : toolchain.Full(entry.Cli);
         var home = Path.Combine(toolchain.Folder, ".check", adapter.Id.Value);
         var spec = LaunchEnvironment.Prepare(adapter, new LaunchInput(home, folder, LaunchEnvironment.Own(), cli, program, Scratch: home + "-launch"));   // a launch's own files beside its check home
-        HeldProcess process;
+        IProcess process;
         try { process = held.Start(spec, $"toolchain:{adapter.Id.Value}"); }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { return $"it could not be started: {e.Message}"; }
         await using var _ = process;
         var stderr = new Stderr(process);
-        var peer = new JsonLinesPeer(process, (_, _) => { });   // the one way JSON-RPC is spoken; what the agent asks of the handshake is not answered
+        var peer = new JsonLinesPeer(process.Pipe, process.Exited, (_, _) => { });   // the one way JSON-RPC is spoken; what the agent asks of the handshake is not answered
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(bound);
         try

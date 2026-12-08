@@ -59,7 +59,7 @@ public sealed class AdmissionLease : IAsyncDisposable
     public TimeSpan Stretch(TimeSpan span) => span * Factor;
 
     /// <summary>The process this lease is for: its peak memory and processor time, read from its job, are what it has taken so far.</summary>
-    public void Watch(HeldProcess process)
+    public void Watch(IProcess process)
     {
         var granted = Item.GrantedAt;
         Item.Used = () => process.Usage is { } u ? new Cost(u.PeakMemory, u.Cpu.TotalSeconds / Math.Max((owner.Now - granted).TotalSeconds, 1)) : null;

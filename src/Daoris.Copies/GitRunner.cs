@@ -18,13 +18,13 @@ sealed class GitRunner
         "GIT_PREFIX", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM", "GIT_CONFIG", "GIT_CONFIG_COUNT",
     ];
 
-    readonly HeldProcesses processes;
+    readonly IProcesses processes;
     readonly Scheduler scheduler;
     readonly TimeSpan timeout;
     readonly IReadOnlyDictionary<string, string?> inherited;
     readonly (string File, IReadOnlyDictionary<string, string> Env) git;
 
-    public GitRunner(HeldProcesses processes, Scheduler scheduler, TimeSpan timeout, IReadOnlyDictionary<string, string?>? inherited = null)
+    public GitRunner(IProcesses processes, Scheduler scheduler, TimeSpan timeout, IReadOnlyDictionary<string, string?>? inherited = null)
     {
         this.processes = processes;
         this.scheduler = scheduler;

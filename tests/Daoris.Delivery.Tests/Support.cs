@@ -152,7 +152,7 @@ sealed class Rig : IDisposable
         this.minute = minute ?? TimeSpan.FromMinutes(1);
         Repo = Repo.Seeded(Scratch, declaration, files);
         Scheduler = new Scheduler(Machine, Clock);
-        Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
+        Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler, Processes = new HeldProcesses(Scratch.Sub("copies-held")) });
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Drivers.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("agent-records")), Clock, new AgentFleetOptions
@@ -212,7 +212,7 @@ sealed class Rig : IDisposable
         return Delivery = new Delivery(new DeliveryOptions(Wrap(Slots), Locate, Scratch.Sub("state"), Scheduler, Clock)
         {
             Reviews = Reviews, Permits = Permits, Seats = Seats, Minute = minute, Inquirer = new AgentInquirer(Spy),
-            Bus = Bus, Self = self, Actors = Actors, Routes = Routes,
+            Bus = Bus, Self = self, Actors = Actors, Routes = Routes, Processes = new HeldProcesses(Path.Combine(Scratch.Sub("state"), "processes")),
         });
     }
 

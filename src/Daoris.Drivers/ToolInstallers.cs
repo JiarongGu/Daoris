@@ -35,7 +35,7 @@ static class NpmLayout
 
 /// <summary>npm, started as a program with no shell: `npm view <package> version` and `npm install --prefix <folder> <package>@<version>`, each
 /// bound by a timeout and every line it printed written to the log. Install scripts do not run: an adapter needs none.</summary>
-public sealed class NpmInstaller(HeldProcesses held, Action<string> log, TimeSpan? viewBound = null, TimeSpan? installBound = null) : IToolInstaller
+public sealed class NpmInstaller(IProcesses held, Action<string> log, TimeSpan? viewBound = null, TimeSpan? installBound = null) : IToolInstaller
 {
     readonly TimeSpan viewBound = viewBound ?? TimeSpan.FromSeconds(60), installBound = installBound ?? TimeSpan.FromMinutes(10);
 
@@ -74,7 +74,7 @@ public sealed class NpmInstaller(HeldProcesses held, Action<string> log, TimeSpa
     async Task<(int Exit, string Out, string Error)> RunAsync(string[] arguments, string cwd, TimeSpan bound, CancellationToken ct)
     {
         var spec = new ProcessSpec(Locate((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)), arguments, cwd, new Dictionary<string, string?> { ["NPM_CONFIG_UPDATE_NOTIFIER"] = "false" }, false, null);
-        HeldProcess process;
+        IProcess process;
         try { process = held.Start(spec, "toolchain:npm"); }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException)
         {

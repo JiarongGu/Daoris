@@ -42,7 +42,7 @@ public sealed partial class Delivery
     /// <summary>The session a landing's reading of a role is to the scheduler: what it is asked under, and what its requirement row reads its wait by.</summary>
     static string ReaderSession(string id, string role) => $"{id}:{role}";
 
-    /// <summary>A check's run through the one bounded run (`HeldProcesses.RunAsync`): each line as rows may show it into the landing's log (none for a check, which
+    /// <summary>A check's run through the one bounded run (`RunAsync` over the process port): each line as rows may show it into the landing's log (none for a check, which
     /// passes no tree) and its last lines; ended at the limit.</summary>
     async Task<Result> RunCheckAsync(string id, Check check, string copyPath, string? tree, TimeSpan limit, CancellationToken ct, AdmissionLease? lease = null, Action<string>? heard = null)
     {

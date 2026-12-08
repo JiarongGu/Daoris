@@ -387,7 +387,7 @@ public class PluginsTests
         rig.Plugins.Add(source, rig.Root);
         var row = await rig.Row("stub");
         File.WriteAllText(Path.Combine(source, "plugin.json"), Rig.Manifest("ok", "2.0.0", """[ { "name": "land" }, { "name": "release" } ]"""));
-        await using (var cli = new Plugins(new PluginOptions(rig.Sub("plugins"), rig.Bus, rig.Actors, rig.Reads, rig.Permits)))   // the command line: another process over the same folder
+        await using (var cli = new Plugins(new PluginOptions(rig.Sub("plugins"), rig.Bus, rig.Actors, rig.Reads, rig.Permits) { Processes = new HeldProcesses(rig.Sub("plugins/held")) }))   // the command line: another process over the same folder
             cli.Accept("stub", cli.Update("stub", rig.Root).Digest, rig.Root);
 
         var refused = (await rig.Plugins.Rows.PressAsync(new Press(row.Id, "on", null, row.Version, rig.Root), Rig.Bound)).Refusal;
@@ -532,7 +532,7 @@ sealed class Rig : IAsyncDisposable
         Bus.Attach("unit", publicFacts);
     }
 
-    Plugins Open() => new(shape(new PluginOptions(Sub("plugins"), Bus, Actors, Reads, Permits) { Log = words => { lock (Logged) Logged.Add(words); } }));
+    Plugins Open() => new(shape(new PluginOptions(Sub("plugins"), Bus, Actors, Reads, Permits) { Log = words => { lock (Logged) Logged.Add(words); }, Processes = new HeldProcesses(Sub("plugins/held")) }));
 
     /// <summary>The unit opened again over the same folders, as a start of the host opens it.</summary>
     public async Task Restart()
@@ -543,7 +543,7 @@ sealed class Rig : IAsyncDisposable
 
     public Actor Root => Actors.Root;
 
-    public HeldProcesses Held => Plugins.Held;
+    public IProcesses Held => Plugins.Held;
 
     public string Sub(string name) => Path.Combine(root, name);
 

@@ -23,7 +23,7 @@ internal interface ITransport
     ModeRan? Mode { get; }
 }
 
-internal sealed record TransportStart(HeldProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
+internal sealed record TransportStart(IProcesses Held, RunCore Core, AgentAdapter Adapter, TimeZoneInfo Zone, Func<ProcessSpec> Spec,
     string Owner, string WorkingDirectory, string? Model, string? Effort, string? Resume, Func<PermissionAsk, CancellationToken, Task<PermissionReply>> Ask,
     string? ModeId = null, IReadOnlyList<Tool>? Tools = null, TimeSpan StatusWait = default,
     Func<string, ModeRan>? Ran = null, RunMode Mode = RunMode.Own, bool MachineSignIn = false, TimeSpan QuietWait = default, Func<string?>? Key = null)
@@ -49,7 +49,7 @@ internal sealed class Stderr
     const int Last = 4000;
     readonly StringBuilder text = new();
 
-    public Stderr(HeldProcess process, Seal? seal = null) => Done = Task.Run(async () =>
+    public Stderr(IProcess process, Seal? seal = null) => Done = Task.Run(async () =>
     {
         await foreach (var line in process.ErrorLines)
             lock (text) Keep(seal?.Take(line + Environment.NewLine) ?? line + Environment.NewLine);

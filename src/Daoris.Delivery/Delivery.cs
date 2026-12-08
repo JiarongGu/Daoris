@@ -9,8 +9,8 @@ namespace Daoris.Delivery;
 /// <summary>Where landings keep their facts and how their repositories are found. The scheduler is the machine's one queue: a landing's turn on its line is a key of it, and each command check is a request it admits from what the machine reads.</summary>
 public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Scheduler Scheduler, TimeProvider? Clock = null)
 {
-    /// <summary>Starts the checks; null keeps one under State.</summary>
-    public HeldProcesses? Held { get; init; }
+    /// <summary>Starts the checks (the Host's process port).</summary>
+    public required IProcesses Processes { get; init; }
     /// <summary>The way a reading agent is asked a question; null: a reading is root's, as for a seat nobody holds.</summary>
     public IInquirer? Inquirer { get; init; }
     /// <summary>The reviews whose record is Work's question: a role's or root's review of a landing, a landing's decision, and root's card for a check not given.</summary>
@@ -49,7 +49,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
 
     readonly DeliveryOptions options;
     readonly TimeProvider clock;
-    readonly HeldProcesses held;
+    readonly IProcesses held;
     readonly string folder;
     readonly DeliveryRows rows;
     readonly object sync = new();
@@ -66,7 +66,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     {
         this.options = options;
         clock = options.Clock ?? TimeProvider.System;
-        held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
+        held = options.Processes;
         folder = Path.Combine(options.State, "landings");
         rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Land.Repo))), clock);
         options.Scheduler.Changed += rows.Refresh;   // a lease granted or a reason moved: the rows say so

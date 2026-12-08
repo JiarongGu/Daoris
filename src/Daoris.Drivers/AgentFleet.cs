@@ -30,7 +30,7 @@ public sealed record AgentFleetOptions
 }
 
 /// <summary>The agents over the protocol transport. It decides nothing about where a session goes next or whether a permission is granted.</summary>
-public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvider clock, AgentFleetOptions? options = null) : IAgents, IDisposable
+public sealed class AgentFleet(Accounts accounts, IProcesses held, TimeProvider clock, AgentFleetOptions? options = null) : IAgents, IDisposable
 {
     static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5), RecordBound = TimeSpan.FromSeconds(15);   // RecordBound: what a run's end gives its last facts to reach the account
 
@@ -356,7 +356,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         await using var process = held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), probe.Command),
             Owner(adapter, new AccountId(fact.Id)));
         var stderr = new Stderr(process, new Seal(() => accounts.Secrets.Values()));
-        foreach (var line in probe.Input) process.Input.WriteLine(line);
+        foreach (var line in probe.Input) process.Pipe.Output.WriteLine(line);
         // Both answers are waited for in either order. Usage alone stands if the bound ends first.
         Used? used = null;
         Told? who = null;

@@ -31,12 +31,12 @@ public sealed partial class Plugins
 
     sealed record Emitted(string Kind, string Subject);
 
-    sealed class Running(string id, Actor actor, HeldProcess process, int queue, DateTimeOffset since)
+    sealed class Running(string id, Actor actor, IProcess process, int queue, DateTimeOffset since)
     {
         public readonly string Id = id;
         public readonly DateTimeOffset Since = since;
         public readonly Actor Actor = actor;
-        public readonly HeldProcess Process = process;
+        public readonly IProcess Process = process;
         public readonly HashSet<string> Open = [];
         /// <summary>The messages its writer sends, in order: what is delivered to it, and the replies to its requests.</summary>
         public readonly Channel<JsonObject> Outbox = Channel.CreateBounded<JsonObject>(new BoundedChannelOptions(queue) { SingleReader = true });
@@ -178,9 +178,9 @@ public sealed partial class Plugins
             ["TEMP"] = temp, ["TMP"] = temp, ["DAORIS_PLUGIN_ID"] = id, ["DAORIS_PLUGIN_DATA"] = data, ["DAORIS_PLUGIN_WIRE"] = $"{Manifest.SpokenWire}",
         };
         foreach (var name in manifest.Of("cli").Count > 0 ? [.. Kept, .. Profile] : Kept) if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
-        var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
+        var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null);
         var actor = options.Actors.Mint(ActorKind.Plugin, self, new ActorScope(Answerer + id));
-        HeldProcess process;
+        IProcess process;
         try { process = Held.Start(spec, Answerer + id); }
         catch
         {
@@ -188,14 +188,14 @@ public sealed partial class Plugins
             throw;
         }
         var r = new Running(id, actor, process, options.Queue, options.Clock.GetUtcNow());
-        r.Peer = new JsonLinesPeer(process, (method, message) => Heard(r, method, message), options.Log);
+        r.Peer = new JsonLinesPeer(process.Pipe, process.Exited, (method, message) => Heard(r, method, message), options.Log, MaxLine);
         r.Done = r.Peer.Ended.ContinueWith(read => EndedAsync(r, read), TaskScheduler.Default).Unwrap();
         _ = Task.Run(() => WriteAsync(r));
         _ = Task.Run(async () =>
         {
             try
             {
-                await foreach (var line in process.ErrorLines)
+                await foreach (var line in new LineReader(process.Error, MaxLine).Lines())
                 {
                     if (!Within(ref r.Said)) { Break(r, $"it wrote more than {options.Rate} lines to its error stream in a second"); return; }
                     options.Log($"plugin {id}: {line}");

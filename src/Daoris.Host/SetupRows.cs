@@ -7,7 +7,7 @@ using Daoris.Kernel.Rows;
 namespace Daoris.Host;
 
 /// <summary>The doctrine command shipped with Daoris (`doctrine/` beside the host), run in a repository's main checkout as a held process with a deadline.</summary>
-sealed class DoctrineCommand(HeldProcesses held, string? program = null) : IDoctrine
+sealed class DoctrineCommand(IProcesses held, string? program = null) : IDoctrine
 {
     static readonly TimeSpan Deadline = TimeSpan.FromMinutes(2);
     readonly string path = program ?? Path.Combine(AppContext.BaseDirectory, "doctrine", OperatingSystem.IsWindows() ? "daoris.exe" : "daoris");

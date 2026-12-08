@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.IO.Pipelines;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -13,33 +14,34 @@ public sealed class PeerError(string words, bool fromExit = false, long? code = 
     public long? Code { get; set; } = code;
 }
 
-/// <summary>The one line peer (D387): JSON-RPC 2.0, one message per line, over a held process's input and output. Requests it sends are matched to
+/// <summary>The one line peer (D387): JSON-RPC 2.0, one message per line, over a duplex pipe (a process's output and input, or an in-memory pair). Requests it sends are matched to
 /// their replies by id; a message the other side sends with a method (a request or a notification) is told to <c>incoming</c> in the order read, on
 /// the reading loop, so a handler that takes time runs its work on its own. A message that cannot be acted on (a handler that throws among them) is
-/// logged and passed over, and the loop reads on. Every reply still owed when the loop ends (the process's exit, or output it could not read) fails.
+/// logged and passed over, and the loop reads on. Every reply still owed when the loop ends (the end of the output, or output it could not read) fails. The peer knows
+/// no process: it is given the pipe, the end it waits for once the output ended (a process's exit code), and the longest line it reads.
 /// The ACP transport speaks it to an agent, and the plugins unit to a plugin (`deliver` to it, `answer` and `emit` from it).</summary>
 public sealed class JsonLinesPeer
 {
     readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> pending = new();
     readonly object write = new();
-    readonly HeldProcess process;
+    readonly PipeWriter output;
     long next;
 
-    public JsonLinesPeer(HeldProcess process, Action<string, JsonObject> incoming, Action<string>? log = null)
+    public JsonLinesPeer(IDuplexPipe pipe, Task<int> end, Action<string, JsonObject> incoming, Action<string>? log = null, int maxLine = int.MaxValue)
     {
-        this.process = process;
+        output = pipe.Output;
         log ??= words => Trace.TraceError(words);
         Ended = Task.Run(async () =>
         {
             var why = "the process's output could not be read";
             try
             {
-                await foreach (var line in process.Lines)
+                await foreach (var line in new LineReader(pipe.Input, maxLine).Lines())
                 {
                     try { Take(line, incoming); }
                     catch (Exception e) { log($"line peer: a message it could not act on was passed over ({e.GetType().Name}: {e.Message})"); }
                 }
-                var code = await process.Exited;
+                var code = await end;
                 why = $"the process exited with code {code}";
                 return code;
             }
@@ -85,7 +87,7 @@ public sealed class JsonLinesPeer
     public void Send(JsonObject message)
     {
         message["jsonrpc"] = "2.0";
-        lock (write) process.Input.WriteLine(message.ToJsonString());
+        lock (write) output.WriteLine(message.ToJsonString());
     }
 
     public static JsonObject? Parse(string line)

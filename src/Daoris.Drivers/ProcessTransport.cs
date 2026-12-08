@@ -25,7 +25,7 @@ internal abstract class ProcessTransport : ITransport
     /// <summary>The conversation's id: the one resumed, else the one the open is given.</summary>
     protected string conversation;
 
-    protected HeldProcess? process;
+    protected IProcess? process;
     /// <summary>What the process was started as: its program, arguments and environment.</summary>
     protected ProcessSpec? spec;
     protected JsonLinesPeer? peer;
@@ -45,7 +45,7 @@ internal abstract class ProcessTransport : ITransport
         try { process = Start.Held.Start(spec = Start.Spec(), Start.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process, Start.Core.Seal.Another());
-        peer = new JsonLinesPeer(process, incoming);
+        peer = new JsonLinesPeer(process.Pipe, process.Exited, incoming);
         Start.Core.Watch(process);
         return null;
     }

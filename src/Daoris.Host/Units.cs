@@ -70,7 +70,7 @@ sealed class Units : IDisposable
         // A sign-in never installs: the adapter is installed first, from the provider list (the toolchain's own update).
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Log = log, Scheduler = machine, Scratch = home.Sub("agents/launch") });   // a launch's own files: no home's, no copy's
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");
-        Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder, Scheduler = machine });
+        Copies = new Slots(new CopiesOptions(locate, home.Sub("copies/slots"), home.Sub("copies/state"), clock) { OpenFolder = openFolder, Scheduler = machine, Processes = new HeldProcesses(home.Sub("copies/held"), log) });
         Actors = new Actors(home.Sub("actors"), clock);   // a new epoch: the actors of the one before are ended as interrupted
         Bus = new Bus(home.Sub("bus"), clock, Actors.Mint(ActorKind.Job, null, new ActorScope("bus")), log);
         Work = new WorkUnit(new WorkOptions(home.Sub("work"), Bus, clock, Actors) {
@@ -83,10 +83,10 @@ sealed class Units : IDisposable
         });
         Accounts.Changed += () => _ = Task.Run(Work.RefreshSettings);   // never inside the writer's call
         var seats = new Seats(Work);
-        Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log });
+        Plugins = new PluginsUnit(new PluginOptions(home.Sub("plugins"), Bus, Actors, clock, Work.Access) { Log = log, Processes = new HeldProcesses(home.Sub("plugins/held"), log) });
         Delivery = new DeliveryUnit(new DeliveryOptions(Copies, locate, home.Sub("delivery"), machine, clock)
         {
-            Held = new HeldProcesses(home.Sub("delivery/held"), log),
+            Processes = new HeldProcesses(home.Sub("delivery/held"), log),
             Reviews = new Reviews(Work, seats, clock), Permits = Work.Access, Actors = Actors,   // a review asked, and a landing judged, at the place of the run's repository
             Seats = seats,
             Inquirer = new AgentInquirer(Fleet),

@@ -85,7 +85,8 @@ internal static class BuilderTools
         return ToolOutput.Bound(string.Join('\n', commits.Take(Math.Clamp(count, 1, MostLog)).Select(c => $"{c.Sha[..7]} {c.Author.When:yyyy-MM-dd} {c.Author.Name}: {c.MessageShort}")), false);
     });
 
-    /// <summary>A script of the copy (`run_script`), run by the one Node Copies resolved (PATH's first), with `--permission`: it reads the copy alone and writes within
+    /// <summary>A script of the copy (`run_script`), run by `node` as the process port finds it on the script's PATH (the toolchain keeps no Node of its own, so
+    /// PATH's first, as the agents' programs find it), with `--permission`: it reads the copy alone and writes within
     /// each entry at its top but the places the ruler guards (Node has no denial, so the grant is entry by entry: none goes to `.git`, `.claude`, `.codex` or
     /// `.mcp.json` there, where git and the agents read them, and no new entry is made at the top), and is granted no child process, worker, addon, WASI, inspector
     /// or network, with `node:sqlite` switched off (its files are opened past the model), in an environment of only PATH and SystemRoot (so no NODE_OPTIONS).
@@ -94,7 +95,7 @@ internal static class BuilderTools
     /// `module.registerHooks`) with refusals, synced into the builtins' named exports. Node calls its model a seat belt for trusted code, not a sandbox against
     /// malicious code: it checks a path as named, so a link in the copy that leads out of it would carry a read or a write past it, and none runs while one stands
     /// anywhere in the copy, an ignored folder too. Ended, its tree with it, at the timeout.</summary>
-    public static async Task<Ran> RunAsync(HeldProcesses processes, string node, int least, string copy, string path, TimeSpan timeout, CancellationToken ct)
+    public static async Task<Ran> RunAsync(IProcesses processes, int least, string copy, string path, TimeSpan timeout, CancellationToken ct)
     {
         var file = Path.Combine(copy, path);
         if (!Scripts.Contains(Path.GetExtension(file).ToLowerInvariant()) || !File.Exists(file))
@@ -102,7 +103,7 @@ internal static class BuilderTools
         if (LinkOut(copy) is { } link) throw CopyWords.Refuse($"\"{link}\" is a link that leads out of this copy, so no script runs while it stands.", CopyWords.RefusedLinkOut);
         var environment = new Dictionary<string, string?> { ["PATH"] = Environment.GetEnvironmentVariable("PATH"), ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot") };
         var writable = new DirectoryInfo(copy).EnumerateFileSystemInfos().Where(e => !CopyPaths.Guarded(e.Name)).Select(e => $"--allow-fs-write={e.FullName}");
-        var spec = new ProcessSpec(node, ["--permission", "--no-experimental-sqlite", "--import=data:text/javascript," + Uri.EscapeDataString(Preload(least)),
+        var spec = new ProcessSpec("node", ["--permission", "--no-experimental-sqlite", "--import=data:text/javascript," + Uri.EscapeDataString(Preload(least)),
             $"--allow-fs-read={copy}", .. writable, file], copy, environment, true, "") { MaxLine = ToolOutput.Inline };
         var output = new ToolOutput();
         var code = await processes.RunAsync(spec, "copies:script", timeout, line => output.Add(line + "\n"), ct);

@@ -15,6 +15,8 @@ public sealed record PluginOptions(string Folder, Bus Bus, IActors Actors, TimeP
     public int Queue { get; init; } = 256;
     /// <summary>How long one frame's write may take; past it the plugin is not reading, and is ended Broken.</summary>
     public TimeSpan WriteBound { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>Starts the plugins' processes and keeps their records while they live (the Host's process port).</summary>
+    public required IProcesses Processes { get; init; }
 }
 
 /// <summary>An installed plugin: its version, the folder it was added from, the surface digest root granted, and its one switch.</summary>
@@ -27,7 +29,8 @@ public sealed record PluginUpdate(bool Applied, string Version, string Digest, I
 /// <summary>A home's plugins (D387, `docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
 /// data folder of its own (`&lt;id&gt;/data`) an update never touches. Each act is held by the caller (`plugin.accept` adds, updates and accepts, `plugin.switch` switches; D397) and the unit records who acted; it is added off,
 /// its surface granted by the digest root saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
-/// ended when idle (`Running.cs`); its process's record is kept in `held`, and what it emits in `emitted`, the unit's own folders beside the plugins'.</summary>
+/// ended when idle (`Running.cs`); its process's record is kept in `held` (by the process port the Host gives it there), and what it emits in `emitted`, the
+/// unit's own folders beside the plugins'.</summary>
 public sealed partial class Plugins : IRoutes, IAsyncDisposable
 {
     sealed record PluginFact(string Type, string Id, string By, string? Source = null, string? Version = null, string? Digest = null, bool? On = null);
@@ -39,14 +42,13 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
     readonly PluginRows rows;
     readonly ServedRows served;
 
-    /// <summary>The records of the plugins' processes while they live.</summary>
-    internal HeldProcesses Held { get; }
+    /// <summary>The plugins' processes, as the options gave them.</summary>
+    internal IProcesses Held => options.Processes;
 
     public Plugins(PluginOptions options)
     {
         this.options = options;
         Directory.CreateDirectory(options.Folder);
-        Held = new HeldProcesses(Path.Combine(options.Folder, "held"));
         facts = new FactLog<PluginFact>(options.Folder, "plugins", options.Clock);
         self = options.Actors.Mint(ActorKind.Job, null, new ActorScope("plugins"));
         rows = new PluginRows(this, options.Clock);

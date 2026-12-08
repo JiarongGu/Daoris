@@ -110,7 +110,7 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
     // The login program run as the agent is (its account's home and nothing else of the host's); the first https address it writes, on either stream, is the owner's to open.
     async Task RunLoginAsync(Command login, CancellationToken ct)
     {
-        HeldProcess held;
+        IProcess held;
         try { held = s.Held.Start(s.Spec() with { Program = login.Program, Arguments = login.Arguments }, s.Owner); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { throw new SignInStopped(s.Adapter.Id, SignInWhy.LoginFailed, "the login program could not start"); }
         await using var disposing = held;

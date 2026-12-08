@@ -13,9 +13,6 @@ public sealed class Copies : ICopies, ISnapshots, IDisposable
     readonly Dictionary<string, Keeper> keepers = [];
     readonly CopyRows rows;
     readonly Lazy<GitRunner> runner;
-    readonly Lazy<HeldProcesses> scripts;
-    /// <summary>The Node a builder's script runs under, resolved once: the toolchain keeps no Node of its own, so PATH's first, as the agents' programs find it.</summary>
-    readonly Lazy<string> node = new(() => ProgramResolution.Resolve("node", [], Environment.GetEnvironmentVariable("PATH"), AppContext.BaseDirectory).File);
 
     /// <summary>Repositories this machine kept slots or a log for before are known at once; each is reconciled at its first use.</summary>
     public Copies(CopiesOptions options)
@@ -23,8 +20,7 @@ public sealed class Copies : ICopies, ISnapshots, IDisposable
         this.options = options;
         clock = options.Clock ?? TimeProvider.System;
         scheduler = options.Scheduler;
-        runner = new Lazy<GitRunner>(() => new GitRunner(new HeldProcesses(Path.Combine(options.State, ".network", "held")), scheduler, TimeSpan.FromMinutes(2)));
-        scripts = new Lazy<HeldProcesses>(() => new HeldProcesses(Path.Combine(options.State, ".scripts", "held")));
+        runner = new Lazy<GitRunner>(() => new GitRunner(Processes(), scheduler, TimeSpan.FromMinutes(2)));
         rows = new CopyRows(StartAllAsync, Keepers, clock, options.OpenFolder);
         foreach (var folder in new[] { options.Root, options.State }.Where(Directory.Exists).SelectMany(Directory.GetDirectories))
             if (Valid(Path.GetFileName(folder))) For(new RepoId(Path.GetFileName(folder)));
@@ -139,7 +135,9 @@ public sealed class Copies : ICopies, ISnapshots, IDisposable
 
     /// <summary>The copy is checked as held under the keeper's gate, and the script runs outside it: a run of minutes never holds the repository's other acts.</summary>
     public async Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) =>
-        await BuilderTools.RunAsync(scripts.Value, node.Value, options.LeastNode, await For(copy.Repo).OnHeldAsync(copy, folder => folder, ct), path, timeout, ct);
+        await BuilderTools.RunAsync(Processes(), options.LeastNode, await For(copy.Repo).OnHeldAsync(copy, folder => folder, ct), path, timeout, ct);
+
+    IProcesses Processes() => options.Processes ?? throw new InvalidOperationException("this copies unit was given no process port: it starts no network git and no script");
 
     static bool Valid(string name) => name.Length > 0 && !name.StartsWith('.') && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 
