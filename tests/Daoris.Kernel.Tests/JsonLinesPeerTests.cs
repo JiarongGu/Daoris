@@ -13,6 +13,7 @@ public class JsonLinesPeerTests
     {
         public readonly Pipe In = new(), Out;   // In: the other side writes, the peer reads; Out: the peer writes, the other side reads
         public readonly TaskCompletionSource<int> Exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly FakeClock Clock = new();
         public readonly List<string> Heard = [], Logged = [];
         public readonly CancellationToken Token = new CancellationTokenSource(Guard).Token;
         public readonly JsonLinesPeer Peer;
@@ -21,7 +22,7 @@ public class JsonLinesPeerTests
         public Wire(Action<string>? incoming = null, int maxLine = int.MaxValue, PipeOptions? output = null)
         {
             Out = new Pipe(output ?? PipeOptions.Default);
-            Peer = new JsonLinesPeer(new LineReader(In.Reader, maxLine), Out.Writer, Exit.Task, (method, _) => { lock (Heard) Heard.Add(method); incoming?.Invoke(method); },
+            Peer = new JsonLinesPeer(new LineReader(In.Reader, maxLine), Out.Writer, Exit.Task, Clock, (method, _) => { lock (Heard) Heard.Add(method); incoming?.Invoke(method); },
                 words => { lock (Logged) Logged.Add(words); });
             sent = new LineReader(Out.Reader).GetAsyncEnumerator(Token);
         }
@@ -65,12 +66,13 @@ public class JsonLinesPeerTests
     }
 
     [Fact]
-    public async Task Once_the_program_has_exited_and_its_output_ends_every_owed_reply_fails_naming_its_exit_code_and_a_later_request_fails_at_once()
+    public async Task Once_the_output_ends_and_the_program_then_exits_every_owed_reply_fails_naming_its_exit_code_and_a_later_request_fails_at_once()
     {
         var w = new Wire();
         var owed = w.Peer.RequestAsync("owed", new JsonObject(), w.Token);
+        w.In.Writer.Complete();   // the real order: a program's output ends as it exits, a moment before its exit is known
+        await w.Clock.UntilWaiting(w.Clock.Now + JsonLinesPeer.ExitGrace, w.Token);
         w.Exit.SetResult(3);
-        w.In.Writer.Complete();
         var error = await Assert.ThrowsAsync<PeerError>(() => owed.WaitAsync(Guard));
         Assert.True(error.FromExit);
         Assert.Contains("3", error.Message);
@@ -79,11 +81,15 @@ public class JsonLinesPeerTests
     }
 
     [Fact]
-    public async Task A_program_that_closes_its_output_and_runs_on_fails_every_owed_reply_then_and_a_later_request_at_once()
+    public async Task A_program_that_closes_its_output_and_runs_on_fails_every_owed_reply_once_its_exit_is_past_due_and_a_later_request_at_once()
     {
         var w = new Wire();
         var owed = w.Peer.RequestAsync("owed", new JsonObject(), w.Token);
         w.In.Writer.Complete();   // and it never exits
+        var due = w.Clock.Now + JsonLinesPeer.ExitGrace;
+        await w.Clock.UntilWaiting(due, w.Token);
+        Assert.False(owed.IsCompleted);   // its exit may yet come
+        w.Clock.Now = due;
         Assert.True((await Assert.ThrowsAsync<PeerError>(() => owed.WaitAsync(Guard))).FromExit);
         Assert.True((await Assert.ThrowsAsync<PeerError>(() => w.Peer.RequestAsync("later", new JsonObject(), w.Token).WaitAsync(Guard))).FromExit);
         Assert.False(w.Peer.Ended.IsCompleted);   // its end is the exit's

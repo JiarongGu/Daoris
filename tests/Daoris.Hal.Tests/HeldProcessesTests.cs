@@ -75,6 +75,7 @@ public sealed class HeldProcessesTests : ProcessContract
     {
         var p = Start(Says("", "", 0));
         await p.Exited.WaitAsync(Guard);
+        await p.EndTreeAsync().WaitAsync(Guard);   // nothing left to end: it waits for what follows the exit, the record dropped last
         Assert.Empty(Records());
     }
 

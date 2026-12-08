@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { projectInputs, selection, skippedLines } from "../rebuild-checks.ts";
 
 // The test step's selection (owner 12-08: the slow suites off the land): the solution's projects and the files a branch changed in, the projects that run
@@ -27,6 +27,7 @@ function tree(items: Record<string, string[]>) {
     mkdirSync(join(root, p, ".."), { recursive: true });
     writeFileSync(join(root, p), `<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n${(items[p] ?? []).map((i) => `    ${i}`).join("\n")}\n  </ItemGroup>\n</Project>\n`);
   }
+  after(() => rmSync(root, { recursive: true, force: true }));   // the scratch tree is read while the cases run, and goes with them
   return projectInputs(root);
 }
 const inputs = tree({

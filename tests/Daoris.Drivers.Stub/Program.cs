@@ -404,6 +404,13 @@ static class Acp
         CountTurns(conversation, turns);
         if (text.Contains("stub:mode ")) Send(new JsonObject { ["method"] = "session/update", ["params"] = new JsonObject { ["sessionId"] = conversation, ["update"] = new JsonObject
             { ["sessionUpdate"] = "current_mode_update", ["currentModeId"] = text[(text.IndexOf("stub:mode ", StringComparison.Ordinal) + "stub:mode ".Length)..].Split('\n')[0].TrimEnd('\r') } } });
+        if (text.Contains("stub:deaf"))   // asks a thousand times and reads none of the answers, as an agent that stopped reading leaves them
+            for (var asked = 0; asked < 1000; asked++)
+                Send(new JsonObject { ["id"] = 10_000 + asked, ["method"] = "session/request_permission", ["params"] = new JsonObject
+                {
+                    ["sessionId"] = conversation, ["options"] = new JsonArray(new JsonObject { ["optionId"] = "no", ["name"] = "Reject", ["kind"] = "reject_once" }),
+                    ["toolCall"] = new JsonObject { ["title"] = "Edit a.txt", ["kind"] = "edit", ["_meta"] = new JsonObject { ["claudeCode"] = new JsonObject { ["toolName"] = "Write" } } },
+                } });
         if (text.Contains("stub:hold")) while (!File.Exists(Path.Combine(home, "release"))) Thread.Sleep(10);
         if (text.Contains("stub:crash")) { Console.Error.WriteLine("stub crashed"); throw new Exit(3); }
         if (text.Contains("stub:internal")) throw new Refusal(-32000, "internal error");

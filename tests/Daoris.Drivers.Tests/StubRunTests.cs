@@ -114,6 +114,29 @@ public class StubRunTests : IDisposable
         Assert.Equal(AccountState.Ready, StateOf(account));
     }
 
+    // An agent that stopped reading mid-turn while its answers piled up past what its input holds: the stop's interrupt waits behind them no longer than its grace
+    // on the run's clock, and the run is reaped.
+    [Fact]
+    public async Task An_agent_that_stopped_reading_is_still_reaped_when_its_run_is_stopped()
+    {
+        await h.SignedIn(TestAgents.Stub, "a");
+        var judged = 0;
+        var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (run, _) = await h.Start(h.Request("stub:deaf stub:hold", ask: (_, _) =>
+        {
+            if (Interlocked.Increment(ref judged) == 1000) answered.TrySetResult();
+            return Task.FromResult(PermissionReply.Deny("no"));
+        }));
+        await answered.Task.WaitAsync(Harness.Guard);
+        var stopping = run.CancelAsync();
+        var due = h.Clock.Now + ProcessTransport.StopGrace;
+        await h.Clock.UntilWaiting(due, Patience.Token);
+        Assert.False(stopping.IsCompleted);   // the interrupt waits behind the answers the agent reads none of
+        h.Clock.Now = due;
+        await stopping.WaitAsync(Harness.Guard);
+        Assert.Empty(new HeldProcesses(h.Dir.Sub("records")).LivePrograms());
+    }
+
     [Fact]
     public async Task The_next_turn_continues_the_same_conversation_and_may_not_start_while_one_runs()
     {
