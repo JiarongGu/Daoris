@@ -18,7 +18,9 @@ public class TidyTests
     public async Task A_landed_lines_work_is_read_from_the_line_before_it_to_after_and_tidying_removes_daoris_landed_branches_and_keeps_every_copy_and_unlanded_work()
     {
         using var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch.Sub("repo"), ("old.txt", "same\n", "base"), ("gone.txt", "a\nb\n", "more"));
+        var repo = new Repo(scratch);
+        repo.Commit("old.txt", "same\n", "base");
+        repo.Commit("gone.txt", "a\nb\n", "more");
         using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
         var lease = await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound);
         await copies.ReturnAsync(await copies.TakeAsync(new CopyRequest(Id, "prove/run-1", "main", "test:prove"), Bound), Bound);
@@ -55,7 +57,8 @@ public class TidyTests
     public async Task A_copy_removed_is_saved_first_and_one_whose_folder_will_not_go_is_left_unusable_never_free()
     {
         using var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch.Sub("repo"), ("a.txt", "a\n", "base"));
+        var repo = new Repo(scratch);
+        repo.Commit("a.txt", "a\n", "base");
         using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler() });
         var first = await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound);
         var second = await copies.TakeAsync(new CopyRequest(Id, "q-2", "main", "test"), Bound);

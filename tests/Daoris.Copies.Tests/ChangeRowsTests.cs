@@ -13,7 +13,10 @@ public class ChangeRowsTests
     public async Task A_held_copy_states_its_folder_its_commits_and_the_files_that_differ_from_its_base_with_their_counts_each_about_its_branch()
     {
         using var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch.Sub("repo"), ("a.txt", "one\n", "base"), ("old.txt", "same\n", "old"), ("gone.txt", "g\n", "gone"));
+        var repo = new Repo(scratch);
+        repo.Commit("a.txt", "one\n", "base");
+        repo.Commit("old.txt", "same\n", "old");
+        repo.Commit("gone.txt", "g\n", "gone");
         string? opened = null;
         using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("copies"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler(), OpenFolder = path => opened = path });
         var lease = await copies.TakeAsync(new CopyRequest(new RepoId("r"), "work", "main", "test"), Guard());
@@ -58,7 +61,8 @@ public class ChangeRowsTests
     public async Task A_watched_held_copy_is_read_again_a_beat_later_so_work_in_its_folder_that_told_the_keeper_nothing_shows()
     {
         using var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch.Sub("repo"), ("a.txt", "one\n", "base"));
+        var repo = new Repo(scratch);
+        repo.Commit("a.txt", "one\n", "base");
         var clock = new FakeClock();
         using var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("copies"), scratch.Sub("state"), clock) { Scheduler = Quiet.Scheduler() });
         var lease = await copies.TakeAsync(new CopyRequest(new RepoId("r"), "work", "main", "test"), Guard());

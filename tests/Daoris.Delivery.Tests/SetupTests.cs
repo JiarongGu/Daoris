@@ -65,7 +65,7 @@ public class SetupTests
     public async Task A_plan_is_computed_and_writes_nothing()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var (tree, head) = (Tree(repo.Folder), repo.Git("rev-parse", "HEAD"));
 
         var plan = await Make().PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
@@ -83,7 +83,7 @@ public class SetupTests
     public async Task A_checkout_with_uncommitted_work_stops_the_plan_and_refuses_apply()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         Save(repo.Folder, "mine.txt");
         var (tree, head) = (Tree(repo.Folder), repo.Git("rev-parse", "HEAD"));
         var setup = Make();
@@ -102,7 +102,7 @@ public class SetupTests
     public async Task Apply_writes_exactly_the_plan_and_commits_it_once_on_the_line()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var head = repo.Git("rev-parse", "HEAD").Trim();
         var setup = Make();
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
@@ -123,7 +123,7 @@ public class SetupTests
     public async Task A_plan_that_moved_since_it_was_shown_refuses_and_writes_nothing()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
         var setup = Make(cast: cast);
         var shown = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
@@ -145,7 +145,7 @@ public class SetupTests
     public async Task A_plan_of_casting_rows_alone_passes_a_checkout_with_uncommitted_work_and_commits_nothing()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         Save(repo.Folder, "mine.txt");
         var head = repo.Git("rev-parse", "HEAD");
         var cast = new FakeCast();
@@ -167,7 +167,7 @@ public class SetupTests
     public async Task A_roles_mode_is_picked_in_set_up_and_written_to_its_casting_row_and_a_mode_no_harness_has_stops_it()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
         cast.Own["builder"] = new("builder", "machine/r", "claude-code", "acc-1", "m", null);
         var setup = Make(cast: cast);
@@ -193,7 +193,7 @@ public class SetupTests
     public async Task Casting_writes_only_the_rows_the_plan_shows_and_keeps_the_model_of_an_agent_that_stays()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var cast = new FakeCast();
         cast.Own["builder"] = new("builder", "machine/r", "claude-code", "acc-1", null, null);
         cast.Own["supervisor"] = new("supervisor", "machine/r", "claude-code", "any", null, null);
@@ -215,7 +215,7 @@ public class SetupTests
     public async Task A_file_root_saves_during_apply_is_left_alone_and_named_and_nothing_is_committed()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var head = repo.Git("rev-parse", "HEAD");
         var setup = Make(new FakeDoctrine(meanwhile: main => Save(main, "notes.txt")));
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
@@ -234,7 +234,7 @@ public class SetupTests
     public async Task A_failing_doctrine_puts_back_the_files_the_plan_and_the_doctrine_name_and_leaves_the_rest_named()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var setup = Make(new FakeDoctrine(["AGENTS.md", ".claude/skills/x/SKILL.md"], main => Save(main, "notes.txt"), fails: true));
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
 
@@ -251,7 +251,7 @@ public class SetupTests
     public async Task A_fault_after_the_check_is_a_refused_step_and_the_plan_files_are_put_back()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var head = repo.Git("rev-parse", "HEAD");
         var setup = Make(new FakeDoctrine(meanwhile: _ => throw new IOException("the disk is full")));
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
@@ -269,7 +269,7 @@ public class SetupTests
     public async Task A_declaration_in_the_old_form_is_planned_as_a_rename_and_apply_writes_it_keeping_every_other_key()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Old, null);
+        var repo = Repo.Seeded(scratch, Old, null);
         var setup = Make();
 
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
@@ -290,7 +290,7 @@ public class SetupTests
     public async Task A_reading_chosen_with_nobody_seated_is_a_warning_in_the_plan_and_none_where_the_role_is_held()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var draft = new Dictionary<string, string?> { ["reader"] = "yes" };
         var held = new FakeCast();
         held.Own["reader"] = new Seat("reader", "machine/r", "codex-acp", "any");
@@ -311,7 +311,7 @@ public class SetupTests
     public async Task A_declaration_holding_both_forms_or_an_old_key_that_cannot_be_rewritten_stops_the_plan_in_words(string declaration)
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, declaration, null);
+        var repo = Repo.Seeded(scratch, declaration, null);
 
         var plan = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
 
@@ -323,7 +323,7 @@ public class SetupTests
     public async Task A_chosen_command_named_like_a_check_the_declaration_holds_is_a_stop_never_a_duplicate()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, """{ "checks": [ { "name": "reader", "role": "reader" } ] }""", null);
+        var repo = Repo.Seeded(scratch, """{ "checks": [ { "name": "reader", "role": "reader" } ] }""", null);
 
         var plan = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["checks"] = "reader: node t.ts" }, Rig.Bound);
 
@@ -334,7 +334,7 @@ public class SetupTests
     public async Task A_malformed_value_is_a_stop_in_words()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
 
         var gates = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["checks"] = "checks node t.ts" }, Rig.Bound);
         var line = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["line"] = "" }, Rig.Bound);
@@ -347,7 +347,7 @@ public class SetupTests
     public async Task A_planned_path_the_repository_ignores_stops_the_plan_naming_it_and_its_rule()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, [(".gitignore", ".claude/\n")]);
+        var repo = Repo.Seeded(scratch, Declared, [(".gitignore", ".claude/\n")]);
 
         var plan = await Make(new FakeDoctrine(["AGENTS.md", ".claude/skills/x/SKILL.md"])).PlanAsync(Rig.Id, repo.Folder, Draft, Rig.Bound);
 
@@ -361,7 +361,7 @@ public class SetupTests
     public async Task A_repository_with_no_git_identity_of_its_own_is_committed_to_as_daoris_never_by_the_machines_global_one()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         repo.Git("config", "user.name", "");
         var setup = Make();
 
@@ -375,7 +375,7 @@ public class SetupTests
     public async Task A_value_says_where_it_comes_from_and_clearing_it_sets_the_default_back()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var setup = Make();
 
         var chosen = await setup.PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?> { ["push"] = "yes" }, Rig.Bound);
@@ -392,7 +392,7 @@ public class SetupTests
     public async Task A_repository_with_no_declaration_is_planned_one_with_every_choice_at_its_default_and_apply_is_offered()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, null, null);
+        var repo = Repo.Seeded(scratch, null, null);
 
         var plan = await Make().PlanAsync(Rig.Id, repo.Folder, new Dictionary<string, string?>(), Rig.Bound);
 
@@ -404,7 +404,7 @@ public class SetupTests
     public async Task Apply_of_a_later_change_commits_a_message_that_says_what_it_changes()
     {
         using var scratch = new Scratch();
-        var repo = Rig.Seed(scratch, Declared, null);
+        var repo = Repo.Seeded(scratch, Declared, null);
         var draft = new Dictionary<string, string?> { ["checks"] = "syntax: node --check a.js" };
         var setup = Make();
         var plan = await setup.PlanAsync(Rig.Id, repo.Folder, draft, Rig.Bound);

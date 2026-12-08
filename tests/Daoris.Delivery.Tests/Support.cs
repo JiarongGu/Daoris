@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Daoris.Drivers;
 using Daoris.Drivers.Tests;
 using Daoris.Copies;
@@ -28,15 +29,96 @@ sealed class Scratch : IDisposable
     }
 }
 
+/// <summary>A scratch repository driven by the plain git command line (the tests' fixture maker, not the unit's way).</summary>
+sealed class Repo
+{
+    public string Folder { get; }
+
+    static readonly Dictionary<string, Lazy<string>> templates = [];
+    static readonly List<Scratch> templateScratches = [];
+
+    Repo(string folder) => Folder = folder;
+
+    /// <summary>A repository with the declaration and files given committed, then the base commit, made as a file copy of one built once per
+    /// process for those contents: a case that starts git two dozen times to lay the same history spent most of its seconds there.</summary>
+    public static Repo Seeded(Scratch scratch, string? declaration, (string, string)[]? files)
+    {
+        var key = declaration + "\0" + string.Join("\0", (files ?? []).Select(f => f.Item1 + "\0" + f.Item2));
+        Lazy<string> template;
+        lock (templates)
+        {
+            if (!templates.TryGetValue(key, out template!))
+            {
+                templates[key] = template = new Lazy<string>(() =>
+                {
+                    var made = new Scratch();
+                    lock (templateScratches)
+                    {
+                        if (templateScratches.Count == 0) AppDomain.CurrentDomain.ProcessExit += (_, _) => { foreach (var s in templateScratches) s.Dispose(); };
+                        templateScratches.Add(made);
+                    }
+                    var repo = new Repo(made);
+                    if (declaration is not null) repo.Commit("daoris.json", declaration, "declare");
+                    foreach (var (file, text) in files ?? []) repo.Commit(file, text, "add " + file);
+                    repo.Commit("a.txt", "one\n", "base");
+                    return repo.Folder;
+                }, LazyThreadSafetyMode.ExecutionAndPublication);
+            }
+        }
+        var folder = scratch.Sub("repo");
+        var from = template.Value;
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var to = System.IO.Path.Combine(folder, System.IO.Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+        return new Repo(folder);
+    }
+
+    public Repo(Scratch scratch)
+    {
+        Folder = scratch.Sub("repo");
+        Directory.CreateDirectory(Folder);
+        Git("init", "-q", "-b", "main");
+        Git("config", "user.name", "t");
+        Git("config", "user.email", "t@example.invalid");
+        Git("config", "commit.gpgsign", "false");
+        Git("config", "core.autocrlf", "false");
+    }
+
+    public string Commit(string file, string text, string message) => CommitIn(Folder, file, text, message);
+
+    public static string CommitIn(string folder, string file, string text, string message)
+    {
+        File.WriteAllText(System.IO.Path.Combine(folder, file), text);
+        GitIn(folder, "add", "-A");
+        GitIn(folder, "commit", "-q", "-m", message);
+        return GitIn(folder, "rev-parse", "HEAD").Trim();
+    }
+
+    public string Git(params string[] args) => GitIn(Folder, args);
+
+    public static string GitIn(string folder, params string[] args)
+    {
+        var info = new ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var name in info.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList())
+            info.Environment.Remove(name);
+        foreach (var a in args) info.ArgumentList.Add(a);
+        using var process = Process.Start(info)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        if (!process.WaitForExit(Patience.Span)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
+        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
+        return output;
+    }
+}
+
 /// <summary>A scratch repository `r` on the line `main` (a base commit, and the declaration when given), the copies over it, and a delivery.</summary>
 sealed class Rig : IDisposable
 {
     public static readonly RepoId Id = new("r");
     public static CancellationToken Bound => Patience.Token;
-
-    /// <summary>A repository in the scratch's `repo` with the declaration and each file given committed apart, then the base commit.</summary>
-    public static Repo Seed(Scratch scratch, string? declaration, (string, string)[]? files) => Repo.Seeded(scratch.Sub("repo"),
-        [.. declaration is null ? [] : new[] { ("daoris.json", declaration, "declare") }, .. (files ?? []).Select(f => (f.Item1, f.Item2, "add " + f.Item1)), ("a.txt", "one\n", "base")]);
 
     public readonly Scratch Scratch = new();
     public readonly FakeClock Clock = new();
@@ -44,7 +126,7 @@ sealed class Rig : IDisposable
     readonly Scratch refusing = new();
     /// <summary>Where a repository sits: `bad` is one whose declaration is in the old form, every other name is the one `r`.</summary>
     string? badFolder;
-    string Locate(RepoId repo) => repo.Value == "bad" ? badFolder ??= Seed(refusing,"""{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", null).Folder : Repo.Folder;
+    string Locate(RepoId repo) => repo.Value == "bad" ? badFolder ??= Repo.Seeded(refusing, """{ "gates": [ { "name": "checks", "run": "node gate.mjs" } ] }""", null).Folder : Repo.Folder;
     public readonly Daoris.Copies.Copies Slots;
     public Delivery Delivery;
     public readonly Accounts Accounts;
@@ -68,7 +150,7 @@ sealed class Rig : IDisposable
     {
         if (reader is not null) Seats = new CastOnce("reader", new Seat("reader", "machine", reader, "any"));
         this.minute = minute ?? TimeSpan.FromMinutes(1);
-        Repo = Seed(Scratch, declaration, files);
+        Repo = Repo.Seeded(Scratch, declaration, files);
         Scheduler = new Scheduler(Machine, Clock);
         Slots = new Daoris.Copies.Copies(new CopiesOptions(_ => Repo.Folder, Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler });
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
@@ -217,7 +299,7 @@ sealed class Rig : IDisposable
     }
 
     /// <summary>One more commit in the copy that holds the branch.</summary>
-    public string Commit(string branch, string file, string text) => Repo.CommitIn(CopyPath(branch), "work on " + branch, (file, text));
+    public string Commit(string branch, string file, string text) => Repo.CommitIn(CopyPath(branch), file, text, "work on " + branch);
 
     public async Task<List<LandingFact>> Facts(SessionId session, int count)
     {

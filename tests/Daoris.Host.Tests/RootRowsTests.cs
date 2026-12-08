@@ -11,7 +11,7 @@ public class RootRowsTests
     public async Task A_composer_press_runs_the_verb_as_the_actor_who_pressed_never_as_root_and_the_anonymous_rows_show_no_composer()
     {
         using var scratch = new Scratch();
-        var repo = Home.RepoAt(scratch.Sub("repo"));
+        var repo = new Repo(scratch.Sub("repo"));
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
@@ -61,7 +61,7 @@ public class RootRowsTests
     public async Task Words_at_a_repository_with_no_account_ready_are_refused_up_front_naming_the_place_that_mends_it_and_open_no_session()
     {
         using var scratch = new Scratch();
-        var repo = Home.RepoAt(scratch.Sub("repo"));
+        var repo = new Repo(scratch.Sub("repo"));
         var home = new Daoris.Host.Home(scratch.Sub("home"));
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var verbs = new Verbs(home, units, () => { });
@@ -148,7 +148,7 @@ public class RootRowsTests
     {
         using var scratch = new Scratch();
         var home = new Daoris.Host.Home(scratch.Sub("home"));
-        var repo = Home.RepoAt(scratch.Sub("orchard")).Folder;
+        var repo = new Repo(scratch.Sub("orchard")).Folder;
         home.AddRepository("orchard", repo);
         using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
         var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
@@ -178,7 +178,7 @@ public class RootRowsTests
         Assert.Null(added.Refusal);
         Assert.Equal(units.Accounts.List().Single().Id.Value, added.Made);   // the window brings that account into view
 
-        var repo = Home.RepoAt(scratch.Sub("orchard")).Folder;
+        var repo = new Repo(scratch.Sub("orchard")).Folder;
         var made = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "orchard", path = repo }), null, units.Actors.Root), Patience.Token);
         Assert.Equal("repository/orchard", made.Made);
     }

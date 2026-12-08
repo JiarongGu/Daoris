@@ -15,13 +15,11 @@
     <ProjectReference Include="..\Daoris.Drivers.Stub\Daoris.Drivers.Stub.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The stand-in agents, the scratch repository and the test clock are the Drivers, Copies and Kernel tests' own files, not second copies. -->
+    <!-- The stand-in agents and the test clock are the Drivers and Kernel tests' own files, not second copies. -->
     <Compile Include="..\Daoris.Drivers.Tests\TestAgents.cs" Link="TestAgents.cs" />
-    <Compile Include="..\Daoris.Copies.Tests\Repo.cs" Link="Repo.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
-    <Using Include="Daoris.Copies.Tests" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

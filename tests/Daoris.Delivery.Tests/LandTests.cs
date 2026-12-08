@@ -100,8 +100,8 @@ public class LandTests
 
         // The builder rebases and submits again: the session lands.
         var copy = rig.CopyPath("work");
-        Repo.GitIn(copy, true, "merge", "-X", "theirs", "main");
-        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, true, "rev-parse", "HEAD").Trim(), Bound);
+        Repo.GitIn(copy, "merge", "-X", "theirs", "main");
+        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
         await rig.Delivery.LookAsync(Bound);
         Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
     }
@@ -140,8 +140,8 @@ public class LandTests
         Assert.Equal((Step.Red, ""), (rig.Delivery.Judge(session).Step, rig.Delivery.Judge(session).On));
 
         var copy = rig.CopyPath("work");   // the builder rebases this time
-        Repo.GitIn(copy, true, "merge", "-X", "theirs", "main");
-        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, true, "rev-parse", "HEAD").Trim(), Bound);
+        Repo.GitIn(copy, "merge", "-X", "theirs", "main");
+        await rig.Delivery.LandAsync(session, Rig.Id, Repo.GitIn(copy, "rev-parse", "HEAD").Trim(), Bound);
         await rig.Delivery.LookAsync(Bound);
         Assert.Equal(Step.Done, rig.Delivery.Judge(session).Step);
     }
@@ -190,9 +190,9 @@ public class LandTests
 
         await Submit(commit);   // conflicts
         await Submit(rig.Commit("work", "bad.txt", "x"));   // red on its gate, not a conflict: the count starts again
-        Repo.GitIn(copy, true, "rm", "-q", "bad.txt");
-        Repo.GitIn(copy, true, "commit", "-q", "-m", "fix");
-        await Submit(Repo.GitIn(copy, true, "rev-parse", "HEAD").Trim());   // conflicts
+        Repo.GitIn(copy, "rm", "-q", "bad.txt");
+        Repo.GitIn(copy, "commit", "-q", "-m", "fix");
+        await Submit(Repo.GitIn(copy, "rev-parse", "HEAD").Trim());   // conflicts
         var again = rig.Open();   // a restart in the middle of the count
         await Submit(rig.Commit("work", "a.txt", "theirs 2\n"), again);   // conflicts: the second in a row, still sent back
 

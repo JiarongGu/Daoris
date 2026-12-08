@@ -20,7 +20,7 @@ public class RemoteTests
     public async Task The_push_remote_is_named_without_its_user_info_and_one_that_is_no_hosts_address_is_refused_with_why(string? url, string? named, string? refused)
     {
         using var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch.Sub("repo"));
+        var repo = new Repo(scratch);
         var origin = url switch { "pushed apart" => "https://example.test/org/r.git", "a folder here" => scratch.Sub("elsewhere"), _ => url };
         if (origin is not null) repo.Git("remote", "add", "origin", origin);
         if (url == "pushed apart") repo.Git("remote", "set-url", "--push", "origin", "https://someone:a-token@example.test/org/pushed.git");
@@ -38,8 +38,8 @@ public class RemoteTests
     public async Task Fetching_the_line_fast_forwards_it_and_its_checkout_to_origins_and_never_moves_one_that_diverged(bool diverged)
     {
         using var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch.Sub("repo"), ("a.txt", "one\n", "base"));
-        var here = repo.Git("rev-parse", "HEAD").Trim();
+        var repo = new Repo(scratch);
+        var here = repo.Commit("a.txt", "one\n", "base");
         var host = scratch.Sub("host.git");
         Repo.GitIn(scratch.Path, true, "clone", "-q", "--bare", repo.Folder, host);
         repo.Git("remote", "add", "origin", host);

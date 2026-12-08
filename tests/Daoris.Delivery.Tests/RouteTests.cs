@@ -15,7 +15,7 @@ public class RouteTests
     static async Task<(Rig Rig, SessionId Run, string Commit)> Routing(Func<Bus, IRoutes> routes, bool hosted = true)
     {
         var rig = new Rig($$"""{ "delivery": { "route": "stub/land", "push": {{(hosted ? "false" : "true")}} } }""", bus: true);
-        Repo.GitIn(rig.Scratch.Path, true, "clone", "-q", "--bare", rig.Repo.Folder, Host(rig));
+        Repo.GitIn(rig.Scratch.Path, "clone", "-q", "--bare", rig.Repo.Folder, Host(rig));
         rig.Repo.Git("remote", "add", "origin", Host(rig));
         if (hosted) rig.Repo.Git("remote", "set-url", "--push", "origin", Token);
         rig.Routes = routes(rig.Bus!);
@@ -152,7 +152,7 @@ public class RouteTests
 
         Assert.Empty(((StatedRoutes)rig.Routes!).Asked);
         Assert.DoesNotContain(rig.All(session), f => f is Routed);
-        Assert.Equal("", Repo.GitIn(Host(rig), true, "branch", "--list", "work").Trim());   // the branch was never pushed
+        Assert.Equal("", Repo.GitIn(Host(rig), "branch", "--list", "work").Trim());   // the branch was never pushed
     }
 
     [Fact]

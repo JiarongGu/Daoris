@@ -27,6 +27,39 @@ sealed class Scratch : IDisposable
     }
 }
 
+/// <summary>A scratch repository on `main`, made with the plain git command line (the tests' fixture maker).</summary>
+sealed class Repo
+{
+    public string Folder { get; }
+
+    public Repo(string folder)
+    {
+        Folder = folder;
+        Directory.CreateDirectory(Folder);
+        Git("init", "-q", "-b", "main");
+        Git("config", "user.name", "t");
+        Git("config", "user.email", "t@example.invalid");
+        Git("config", "commit.gpgsign", "false");
+        Git("config", "core.autocrlf", "false");
+        File.WriteAllText(System.IO.Path.Combine(Folder, "a.txt"), "one\n");
+        Git("add", "-A");
+        Git("commit", "-q", "-m", "base");
+    }
+
+    public string Git(params string[] args)
+    {
+        var info = new ProcessStartInfo("git") { WorkingDirectory = Folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var name in info.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList()) info.Environment.Remove(name);
+        foreach (var a in args) info.ArgumentList.Add(a);
+        using var process = Process.Start(info)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEndAsync();
+        if (!process.WaitForExit(Patience.Span)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
+        if (process.ExitCode != 0) throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.WaitAsync(Patience.Span).GetAwaiter().GetResult()}");
+        return output.WaitAsync(Patience.Span).GetAwaiter().GetResult();
+    }
+}
+
 /// <summary>What a finished client or refused host said.</summary>
 sealed record Ran(int Exit, string Out, string Error);
 
@@ -83,9 +116,7 @@ sealed class Home : IDisposable
 
     public string Toolchain => File.ReadAllText(System.IO.Path.Combine(Folder, "toolchain.json"));
 
-    /// <summary>A scratch repository on `main` holding one base commit: in the folder given, or in the work folder by its name.</summary>
-    public static Repo RepoAt(string folder) => Repo.Seeded(folder, ("a.txt", "one\n", "base"));
-    public Repo NewRepo(string name = "r") => RepoAt(System.IO.Path.Combine(Work, name));
+    public Repo NewRepo(string name = "r") => new(System.IO.Path.Combine(Work, name));
 
     Process Launch(IEnumerable<string> args, IDictionary<string, string>? env)
     {

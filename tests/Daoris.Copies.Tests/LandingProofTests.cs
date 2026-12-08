@@ -13,8 +13,8 @@ public class LandingProofTests
     // main: base, then a feature branch with one commit adding b.txt
     static (Repo Repo, string Base, string Feature) Fork(Scratch scratch)
     {
-        var repo = Repo.Seeded(scratch.Sub("repo"), ("a.txt", "one\n", "base"));
-        var start = repo.Git("rev-parse", "HEAD").Trim();
+        var repo = new Repo(scratch);
+        var start = repo.Commit("a.txt", "one\n", "base");
         repo.Git("switch", "-q", "-c", "feature");
         var feature = repo.Commit("b.txt", "feature\n", "feature work");
         repo.Git("switch", "-q", "main");

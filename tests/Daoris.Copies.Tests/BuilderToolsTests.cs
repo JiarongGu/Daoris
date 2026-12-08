@@ -18,7 +18,9 @@ public class BuilderToolsTests
     static async Task<(Scratch Scratch, Copies Copies, CopyLease Lease)> Held(int leastNode = 26)
     {
         var scratch = new Scratch();
-        var repo = Repo.Seeded(scratch.Sub("repo"), (".gitignore", "dep\n", "ignore"), ("a.txt", "one\n", "base"));
+        var repo = new Repo(scratch);
+        repo.Commit(".gitignore", "dep\n", "ignore");
+        repo.Commit("a.txt", "one\n", "base");
         var copies = new Copies(new CopiesOptions(_ => repo.Folder, scratch.Sub("root"), scratch.Sub("state")) { Scheduler = Quiet.Scheduler(), LeastNode = leastNode });
         return (scratch, copies, await copies.TakeAsync(new CopyRequest(Id, "q-1", "main", "test"), Bound));
     }

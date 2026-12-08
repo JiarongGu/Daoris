@@ -15,9 +15,7 @@
     <!-- The executable under test: its build lands beside the tests, as the stand-in agent's does. The window's module is exercised in process, over the host's own runtime. -->
     <ProjectReference Include="..\..\src\Daoris.Host\Daoris.Host.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Views\Daoris.Views.csproj" />
-    <Compile Include="..\Daoris.Copies.Tests\Repo.cs" Link="Repo.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
-    <Using Include="Daoris.Copies.Tests" />
     <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
 </Project>

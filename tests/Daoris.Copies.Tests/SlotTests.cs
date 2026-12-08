@@ -37,7 +37,9 @@ public class SlotTests
 
         public Rig()
         {
-            Repo = Repo.Seeded(Scratch.Sub("repo"), (".gitignore", "dep\n", "ignore"), ("a.txt", "one\n", "base"));
+            Repo = new Repo(Scratch);
+            Repo.Commit(".gitignore", "dep\n", "ignore");
+            Repo.Commit("a.txt", "one\n", "base");
             Scheduler = new Scheduler(Machine, Clock);
         }
 
