@@ -38,6 +38,43 @@ public class HostTests
     }
 
     [Fact]
+    public async Task A_host_served_without_the_console_seat_answers_a_press_on_its_input_that_it_has_no_seat_and_does_not_run_it()
+    {
+        using var home = new Home();
+        await home.ServeAsync(consoleSeat: false);
+
+        var reply = await home.SeatAsync("account", "add", "claude-code");
+
+        Assert.False(reply["ok"]!.GetValue<bool>());
+        Assert.Contains("no console seat", reply["text"]!.GetValue<string>());
+        TryRead(Path.Combine(home.Folder, "agents", "accounts", "accounts.json"), out var accounts);   // an add that ran is written before its answer
+        Assert.DoesNotContain("claude-code", accounts);
+    }
+
+    [Fact]
+    public async Task A_verb_typed_at_the_seat_is_roots_and_the_same_verb_from_another_process_is_anonymous_and_refused_roots()
+    {
+        using var home = new Home();
+        await home.ServeAsync();
+
+        Assert.Contains("Claude Code 1", await home.OkAsync("account", "add", "claude-code"));
+
+        var elsewhere = await home.RunAsync("account", "add", "claude-code");   // the same verb, from the command line
+        Assert.Equal(1, elsewhere.Exit);
+        Assert.Contains("no permission for operate", elsewhere.Error);
+        Assert.Contains("Claude Code 2", await home.OkAsync("account", "add", "claude-code"));   // the refused add made no account
+        foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "ask.part", "machine"], ["open", "r", "words"], ["stop", "l", "why"] })
+        {
+            var refused = await home.RunAsync(verb);
+            Assert.Equal(1, refused.Exit);
+            Assert.Contains("no permission for operate", refused.Error);
+        }
+        var anonymousPipe = await home.RootPressAsync("policy", "set", "ask.part", "machine", "root");
+        Assert.False(anonymousPipe["ok"]!.GetValue<bool>());   // the pipe is no root's door whatever it says
+        Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // reads are anonymous's
+    }
+
+    [Fact]
     public async Task A_stopped_runtime_refuses_a_press_with_words_and_has_let_the_home_go()
     {
         using var home = new Home();

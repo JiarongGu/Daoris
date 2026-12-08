@@ -97,6 +97,86 @@ public partial class ViewsTests
     static JsonNode? WaitingQuestion(JsonNode snapshot) =>
         snapshot["rows"]!.AsArray().FirstOrDefault(r => (string?)r!["kind"] == "question" && (string?)r["state"] == "NeedsYou");
 
+    /// <summary>Her session asks to add an account, which no rule lets her do (`configure`): its card is root's. Returns Home's snapshot holding it.</summary>
+    static async Task<JsonNode> AskedAsync(Page page)
+    {
+        foreach (var step in new[] { new[] { "account", "add", "claude-code" }, ["account", "sign-in", "claude-code #1"] }) await Root(page, step);
+        await AssistantSay(page, $"stub:tool add_account {JsonSerializer.Serialize(new { agent = "claude-code" })}");
+        return await page.OpenShowingAsync("home", "a question that needs root", r => (string?)r["kind"] == "question" && (string?)r["state"] == "NeedsYou");
+    }
+
+    [Fact]
+    public async Task Opening_Home_answers_a_snapshot_holding_a_question_that_needs_root()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+
+        var snapshot = await AskedAsync(page);
+
+        var waiting = snapshot["rows"]!.AsArray().Single(r => (string?)r!["id"] == "section/waiting");   // Waiting on you holds the wait that holds the question
+        var asked = (string?)WaitingQuestion(snapshot)!["id"];
+        var held = waiting!["children"]!.AsArray().Select(c => (string?)c).SelectMany(c => snapshot["rows"]!.AsArray().Where(r => (string?)r!["id"] == c).SelectMany(r => (r!["children"]?.AsArray() ?? []).Select(k => (string?)k).Append(c)));   // the wait that holds the question, or the card itself while its session is not yet published
+        Assert.Contains(asked, held);
+        Assert.Equal("home", (string?)snapshot["place"]);
+        Assert.Contains(WaitingQuestion(snapshot)!["acts"]!.AsArray(), a => (string?)a!["verb"] == "yes");
+    }
+
+    [Fact]
+    public async Task A_press_of_yes_answers_the_question_as_root_and_the_change_that_follows_shows_it_answered()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var snapshot = await AskedAsync(page);
+        var question = WaitingQuestion(snapshot)!;
+        var id = (string)question["id"]!;
+        var from = page.Changes.Count;
+
+        var reply = await page.PressAsync(id, "yes", (long)question["version"]!);
+
+        Assert.Equal("Done", (string?)reply["row"]!["state"]);
+        var change = await page.ChangeAsync("the question answered in a change (it leaves the wait it stood in)", c => c.ToJsonString().Contains(id), from);
+        Assert.True((long)change["seq"]! > (long)snapshot["seq"]!);
+    }
+
+    [Fact]
+    public async Task A_press_is_refused_when_it_names_a_stale_version_comes_from_the_anonymous_seat_or_is_on_a_row_outside_the_open_place()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var question = WaitingQuestion(await AskedAsync(page))!;
+        var id = (string)question["id"]!;
+        var version = (long)question["version"]!;
+
+        var stale = await page.PressAsync(id, "yes", version - 1);
+        var anonymous = await page.Runtime.OwnerSurface.Views.PressAsync(Actor.Anonymous, new Kernel.Rows.Press(id, "yes", null, version), Patience.Token);
+        await page.OpenAsync("settings/repositories");
+        var elsewhere = await page.PressAsync(id, "yes", version);
+
+        Assert.Equal("work.refused.version", (string?)stale["refusal"]!["key"]);
+        Assert.Equal("views.refused.permission", anonymous.Refusal!.Key);
+        Assert.Equal("views.refused.place", (string?)elsewhere["refusal"]!["key"]);
+        Assert.Equal(version, (long)WaitingQuestion(await page.OpenAsync())!["version"]!);   // none of them answered it
+    }
+
+    [Fact]
+    public async Task A_change_after_a_gap_is_answered_by_a_fresh_snapshot_that_holds_the_state_as_it_is()
+    {
+        using var home = new Home();
+        await using var page = new Page(home);
+        var first = await AskedAsync(page);
+        var question = WaitingQuestion(first)!;
+        var id = (string)question["id"]!;
+        var from = page.Changes.Count;
+        await page.PressAsync(id, "yes", (long)question["version"]!);
+        await page.ChangeAsync("the question answered in a change", c => c.ToJsonString().Contains(id), from);   // the question, answered, is upserted or leaves its thread
+
+        var fresh = await page.OpenAsync();   // the page missed that change (a gap in `seq`) and asks again
+
+        Assert.True((long)fresh["seq"]! > (long)first["seq"]!);
+        Assert.Null(WaitingQuestion(fresh));
+        Assert.DoesNotContain(fresh["rows"]!.AsArray(), r => (string?)r!["id"] == id && (string?)r["state"] == "NeedsYou");   // answered: it no longer waits in its thread
+    }
+
     [Fact]
     public async Task An_account_is_added_and_signed_in_from_a_provider_s_row_with_no_name_asked_and_the_card_is_named_by_its_provider_until_it_is_signed_in()
     {
@@ -142,6 +222,39 @@ public partial class ViewsTests
         var folders = JsonNode.Parse(File.ReadAllText(Directory.GetFiles(home.Folder, "accounts.json", SearchOption.AllDirectories).Single()))!["accounts"]!.AsArray().Select(a => (string)a!["folder"]!).ToList();
         Assert.Equal(1, folders.Count(f => f.StartsWith(home.Folder, StringComparison.Ordinal)));
         Assert.Contains(Path.Combine(Page.Profile(home), ".claude"), folders);   // the scratch profile's, not the user's own
+    }
+
+    // What leaves the window carries a provider and a number and never who the account is signed in as nor the label the owner gave it: the console's rows, the assistant's
+    // reads and brief, and everything the home keeps (logs, facts, bus records) but the accounts' own file, which holds the label.
+    [Theory]
+    [InlineData("the console's rows")]
+    [InlineData("the assistant's read_accounts")]
+    [InlineData("the assistant's brief")]
+    [InlineData("everything the home keeps beside the accounts' file")]
+    public async Task What_leaves_the_window_names_an_account_by_its_provider_and_number_and_never_by_its_identity_or_label(string path)
+    {
+        const string Label = "Zed-Private-Label", Who = "owner@example.invalid";
+        using var home = new Home();
+        await using var page = new Page(home);
+        Directory.CreateDirectory(Page.Profile(home));
+        File.WriteAllText(Path.Combine(Page.Profile(home), ".claude.json"), "{\"oauthAccount\":{\"displayName\":\"Owner\",\"emailAddress\":\"" + Who + "\"}}");
+        foreach (var step in new[] { new[] { "account", "add", "claude-code", "--machine" }, ["account", "sign-in", "claude-code #1"] }) await Root(page, step);
+        var card = Row(await page.OpenShowingAsync("settings/accounts", "the account", r => Is(r, "account")), r => Is(r, "account"))!;
+        Assert.Null((await page.PressAsync((string)card["id"]!, "rename", new { label = Label }))["refusal"]);
+        var briefed = await AssistantHeard(page, await AssistantSay(page, "stub:echo"));   // her first turn, under the account (its facts and bus records), is briefed, and the stub says its prompt back
+        string Kept(string f) { try { using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return new StreamReader(s).ReadToEnd(); } catch (IOException) { return ""; } }
+
+        var out_ = path switch
+        {
+            "the console's rows" => await page.Runtime.PressAsync(["rows"], page.Runtime.OwnerSurface.Root, Patience.Token),
+            "the assistant's read_accounts" => await AssistantCall(page, "read_accounts", new { }),
+            "the assistant's brief" => briefed,
+            _ => string.Join("\n", Directory.GetFiles(home.Folder, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith("accounts.json", StringComparison.Ordinal)).Select(Kept)),
+        };
+
+        Assert.DoesNotContain(Label, out_);
+        Assert.DoesNotContain(Who, out_);
+        if (path != "everything the home keeps beside the accounts' file") Assert.Contains("Claude Code 1", out_);
     }
 
 
@@ -219,22 +332,7 @@ public partial class ViewsTests
         throw new InvalidOperationException("her turn never ended");
     }
 
-    /// <summary>The card a turn of hers waits on, as root is shown it, answered by the verb.</summary>
-    static async Task<JsonNode> CardAsync(Page page, string verb, Func<Task>? between = null)
-    {
-        var card = WaitingQuestion(await page.OpenShowingAsync("home", "a card for root", r => (string?)r["kind"] == "question" && (string?)r["state"] == "NeedsYou"))!;
-        if (between is not null) await between();   // root's card waits while something else happens
-        var from = page.Changes.Count;
-        var pressed = await page.PressAsync((string)card["id"]!, verb, (long)card["version"]!);
-        if (pressed["refusal"] is not null)   // the card's present state is read only for a refusal's message: a press that passes opens nothing more
-            Assert.Fail($"{verb} on {card.ToJsonString()} was refused: {pressed["refusal"]!.ToJsonString()}; the card now: {Row(await page.OpenAsync("home"), r => (string?)r["id"] == (string)card["id"]!)?.ToJsonString()}");
-        await page.ChangeAsync("the card answered", c => c["remove"]!.AsArray().Any(r => (string?)r!["id"] == (string)card["id"]!) || c["upsert"]!.AsArray().Any(r => (string?)r!["id"] == (string)card["id"]! && (string?)r["state"] != "NeedsYou"), from);   // the next card is not this one, which the view still shows waiting until its answer is pushed: it leaves, or is drawn settled
-        return card;
-    }
-
     static async Task Root(Page page, params string[] words) => await page.Runtime.PressAsync(words, page.Runtime.OwnerSurface.Root, Patience.Token);
-
-    static bool Note(JsonNode? r) => ((string?)r?["title"]?["authored"])?.StartsWith("A session you opened has ended", StringComparison.Ordinal) == true;
 
     [Fact]
     public async Task A_fresh_home_spends_no_turn_on_her_before_anyone_speaks_and_her_session_waits_for_no_account()
