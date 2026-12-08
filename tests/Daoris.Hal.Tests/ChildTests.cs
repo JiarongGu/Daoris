@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Xunit;
 
-namespace Daoris.Kernel.Tests;
+namespace Daoris.Hal.Tests;
 
 // The programs started here are the shell's own no-op; no agent is ever started.
 [Trait(Category.Name, Category.Process)]

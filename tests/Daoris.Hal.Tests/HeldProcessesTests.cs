@@ -1,0 +1,99 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Daoris.Kernel;
+using Xunit;
+
+namespace Daoris.Hal.Tests;
+
+// The process contract's real side: its programs are `node -e` one-liners the test itself writes; no agent is ever started. Below the overrides, what only
+// the real side has: the job's usage, a failed record, and the program a name resolves to.
+[Trait(Category.Name, Category.Process)]
+public sealed class HeldProcessesTests : ProcessContract
+{
+    const string Idle = "setInterval(()=>{},1000)";
+
+    readonly HeldProcesses held;
+
+    public HeldProcessesTests() => held = new HeldProcesses(Dir.Sub("records"));
+
+    protected override IProcesses Processes => held;
+
+    static string Quoted<T>(T value) => JsonSerializer.Serialize(value);
+
+    ProcessSpec Node(string script) => new("node", ["-e", script], Dir.Path, new Dictionary<string, string?>(), false, null);
+
+    protected override ProcessSpec Says(string output, string error, int code) =>
+        Node($"process.stdout.write({Quoted(output)}); process.stderr.write({Quoted(error)}); process.exitCode = {code}");
+
+    protected override ProcessSpec Echoes() => Node("process.stdin.pipe(process.stdout)");
+
+    protected override ProcessSpec Hexes() => Node("process.stdin.on('data', d => console.log(d.toString('hex')))");
+
+    protected override ProcessSpec Prints(params string[] variables) => Node($"console.log({Quoted(variables)}.map(n => String(process.env[n])).join('|'))");
+
+    protected override ProcessSpec Where() => Node("console.log(process.cwd())");
+
+    protected override ProcessSpec Parent() => Node($"const c=require('child_process').spawn(process.execPath,['-e','{Idle}'],{{stdio:'ignore'}});console.log(c.pid);{Idle}");
+
+    protected override ProcessSpec Idles() => Node(Idle);
+
+    protected override async Task Ended(string named)
+    {
+        Process grandchild;
+        try { grandchild = Process.GetProcessById(int.Parse(named)); }
+        catch (ArgumentException) { return; }   // gone already
+        using (grandchild)
+        {
+            using var cts = new CancellationTokenSource(Guard);
+            await grandchild.WaitForExitAsync(cts.Token);
+        }
+    }
+
+    [Fact]
+    public async Task A_process_reports_its_peak_memory_and_processor_time_from_its_job_while_it_ran_and_after_it_ended()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // the job object is Windows'
+        var p = Start(Node("let x = 0; const end = Date.now() + 300; while (Date.now() < end) x++; console.log(x > 0)"));
+        await All(p.Lines);
+        await p.Exited.WaitAsync(Guard);
+        Assert.True(p.Usage is { PeakMemory: > 1_000_000 } usage && usage.Cpu > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void A_failure_after_the_start_ends_the_process_and_is_thrown()
+    {
+        var pidFile = Dir.Sub("pid.txt");
+        Directory.Delete(Dir.Sub("records"), true);
+        Assert.ThrowsAny<IOException>(() => held.Start(Node($"require('fs').writeFileSync('pid.txt',String(process.pid));{Idle}"), "tests"));
+        if (!File.Exists(pidFile)) return;
+        using var child = Process.GetProcessById(int.Parse(File.ReadAllText(pidFile)));
+        Assert.True(child.WaitForExit(Guard));
+    }
+
+    [Fact]
+    public async Task An_npm_program_starts_as_node_plus_its_script_never_the_shim()
+    {
+        var bin = Dir.Sub("npm-bin");
+        Directory.CreateDirectory(Path.Combine(bin, "node_modules", "tool"));
+        File.WriteAllText(Path.Combine(bin, "node_modules", "tool", "cli.js"), "console.log(JSON.stringify(process.argv.slice(2)))");
+        File.WriteAllText(Path.Combine(bin, "tool.cmd"), """
+            @ECHO off
+            SETLOCAL
+            IF EXIST "%dp0%\node.exe" (SET "_prog=%dp0%\node.exe") ELSE (SET "_prog=node")
+            endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\node_modules\tool\cli.js" %*
+            """);
+        var env = new Dictionary<string, string?> { ["PATH"] = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH") };
+        var p = Start(new ProcessSpec("tool", ["a", "b c"], Dir.Path, env, false, null));
+        Assert.Equal("[\"a\",\"b c\"]", await First(p.Lines));
+    }
+
+    [Fact]
+    public void A_bare_name_with_only_a_cmd_that_is_not_an_npm_shim_is_refused()
+    {
+        var bin = Dir.Sub("cmd-bin");
+        Directory.CreateDirectory(bin);
+        File.WriteAllText(Path.Combine(bin, "plain.cmd"), "@echo hi");
+        var env = new Dictionary<string, string?> { ["PATH"] = bin };
+        Assert.Throws<FileNotFoundException>(() => held.Start(new ProcessSpec("plain", [], Dir.Path, env, false, null), "tests"));
+    }
+}

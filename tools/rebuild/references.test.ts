@@ -96,9 +96,26 @@ test("a unit that declares no references fails, so a field left out never skips 
   assert.match(violations(tree({ "Daoris.Work": ["Daoris.Kernel"] }), { units: silent, testStub: stub }).join("\n"), /work.*declares no references/);
 });
 
-test("the shipped table gives the kernel nothing to reference", () => {
+test("the system layer is referenced by the composing unit and by tests outside the core; a core unit's projects and tests never reference it", () => {
+  const hal = { id: "hal", references: ["kernel"], paths: ["src/Daoris.Hal/"], tests: ["tests/Daoris.Hal.Tests/"] };
+  const config = { units: [...units, hal], testStub: stub, core: ["kernel", "work"], system: "hal" };
+  const ok = tree({
+    "Daoris.Kernel": [], "Daoris.Hal": ["Daoris.Kernel"], "Daoris.Hal.Tests": ["Daoris.Hal"], "Daoris.Drivers": ["Daoris.Kernel"],
+    "Daoris.Drivers.Tests": ["Daoris.Drivers", "Daoris.Hal"], "Daoris.Host": ["Daoris.Hal", "Daoris.Drivers"],
+  });
+  assert.deepEqual(violations(ok, config), []);
+  const planted = tree({ "Daoris.Kernel": [], "Daoris.Hal": ["Daoris.Kernel"], "Daoris.Kernel.Tests": ["Daoris.Kernel", "Daoris.Hal"], "Daoris.Drivers": ["Daoris.Kernel", "Daoris.Hal"] });
+  const found = violations(planted, config).join("\n");
+  assert.match(found, /Daoris\.Kernel\.Tests references Daoris\.Hal/);
+  assert.match(found, /Daoris\.Drivers references Daoris\.Hal/);   // a production project outside the host never does
+  const listed = { ...config, units: config.units.map((u) => (u.id === "work" ? { ...u, references: ["kernel", "hal"] } : u)) };
+  assert.match(violations(tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel", "Daoris.Hal"] }), listed).join("\n"), /Daoris\.Work references Daoris\.Hal.*core/);   // listed or not
+});
+
+test("the shipped table gives the kernel nothing to reference, and holds the kernel in the core away from a system layer it names", () => {
   const shipped = JSON.parse(readFileSync(join(import.meta.dirname, "..", "units.json"), "utf8"));
   assert.deepEqual(shipped.units.find((u: { id: string }) => u.id === "kernel").references, []);
+  assert.ok(shipped.core.includes("kernel") && shipped.units.some((u: { id: string }) => u.id === shipped.system));
 });
 
 test("the stub is the config's testStub, and the table is the units' own references", () => {
