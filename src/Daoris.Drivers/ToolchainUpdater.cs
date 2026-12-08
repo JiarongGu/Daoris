@@ -140,7 +140,7 @@ public sealed class ToolchainUpdater(Toolchain toolchain, IToolInstaller install
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException) { return $"it could not be started: {e.Message}"; }
         await using var _ = process;
         var stderr = new Stderr(process);
-        var peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, (_, _) => { });   // the one way JSON-RPC is spoken; what the agent asks of the handshake is not answered
+        var peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, clock, (_, _) => { });   // the one way JSON-RPC is spoken; what the agent asks of the handshake is not answered
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(bound);
         try

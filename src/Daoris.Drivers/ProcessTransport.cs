@@ -15,6 +15,9 @@ internal abstract class ProcessTransport : ITransport
         served = new ServedTools(start.Tools, () => start.Core.Report(new ServerGiven(start.Core.Now, ServedTools.Name, true)));
     }
 
+    /// <summary>How long a stop waits on the agent (its interrupt written, or answered) before the process is ended anyway, on the run's clock.</summary>
+    internal static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(5);
+
     protected TransportStart Start { get; }
 
     /// <summary>Under `turn`: which turn runs and whether it has been settled; whichever of a turn's endings comes first settles it.</summary>
@@ -45,7 +48,7 @@ internal abstract class ProcessTransport : ITransport
         try { process = Start.Held.Start(spec = Start.Spec(), Start.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process, Start.Core.Seal.Another());
-        peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, incoming);
+        peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, Start.Core.Clock, incoming);
         Start.Core.Watch(process);
         return null;
     }
@@ -71,12 +74,16 @@ internal abstract class ProcessTransport : ITransport
         _ = Task.Run(() => request(id));
     }
 
-    /// <summary>One message to the agent, awaited; an agent that no longer reads changes nothing an answer to it could (its end is read from its exit).</summary>
-    protected async Task SendQuietly(JsonObject message)
+    /// <summary>One message to the agent, awaited until <paramref name="ct"/>; an agent that no longer reads, or reads none of it in time, changes nothing an answer
+    /// to it could (its end is read from its exit).</summary>
+    protected async Task SendQuietly(JsonObject message, CancellationToken ct = default)
     {
-        try { await peer!.SendAsync(message, CancellationToken.None); }
-        catch (IOException) { }
+        try { await peer!.SendAsync(message, ct); }
+        catch (Exception e) when (e is IOException or OperationCanceledException) { }
     }
+
+    /// <summary>A stop's grace on the run's clock: what it waits on the agent for, before the process is ended anyway.</summary>
+    protected CancellationTokenSource Grace() => new(StopGrace, Start.Core.Clock);
 
     public async Task ReapAsync()
     {

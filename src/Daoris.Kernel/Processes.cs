@@ -24,13 +24,13 @@ public interface IProcesses
 }
 
 /// <summary>A started process: its input as a pipe (written with <see cref="PipeText.WriteLineAsync"/>, which waits without a thread while the program does
-/// not read), its output and its error stream each as the one line reader it keeps for its life (bounded by the spec's MaxLine), its exit, and the end of it
-/// with everything it started. Disposing it ends that tree.</summary>
+/// not read), its output and its error stream each as the one line reader it keeps for its life (bounded by the spec's MaxLine; a later enumeration goes on
+/// where the last stopped, so the bounded run reads on past a cut line), its exit, and the end of it with everything it started. Disposing it ends that tree.</summary>
 public interface IProcess : IAsyncDisposable
 {
     PipeWriter Input { get; }
-    LineReader Lines { get; }
-    LineReader ErrorLines { get; }
+    IAsyncEnumerable<string> Lines { get; }
+    IAsyncEnumerable<string> ErrorLines { get; }
     /// <summary>Its exit code, once it ended.</summary>
     Task<int> Exited { get; }
     /// <summary>What it and everything it started have used so far, kept after it ended; null where the side measures none.</summary>
@@ -52,7 +52,7 @@ public static class ProcessRuns
     {
         await using var process = processes.Start(spec, owner);
         lease?.Watch(process);
-        async Task Pump(LineReader lines)
+        async Task Pump(IAsyncEnumerable<string> lines)
         {
             for (var read = true; read;)
                 try { await foreach (var line in lines) heard(line); read = false; }

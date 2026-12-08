@@ -84,14 +84,16 @@ public sealed class HeldProcesses : IProcesses
         records.Write(child.Id.ToString(), new ProcessRecord(child.Id, child.Started, owner, spec.Program));
 }
 
-/// <summary>A started child: its input written through an in-memory pipe that a pump copies to the child's own (an anonymous pipe has no asynchronous write, so
-/// only the pump waits on a child that does not read, never a writer's thread), each output stream read by one line reader for its life, its exit, and its
-/// job, which ends the tree and says what it used.</summary>
+/// <summary>A started child: its input written through an in-memory pipe that a pump on a thread of its own copies to the child's (an anonymous pipe has no
+/// asynchronous write, so only that thread waits on a child that does not read, never a writer's or a pool thread; the pipe pauses its writer as soon as the
+/// pump has not taken a byte, so a writer feels the child's stall where the child's own pipe fills), each output stream read by one line reader for its life,
+/// its exit, known the moment it exits, and its job, which ends the tree and says what it used once it has.</summary>
 sealed class HeldProcess : IProcess
 {
     readonly Child child;
     readonly JobObject? job;
-    readonly Pipe input = new();
+    readonly Pipe input = new(new PipeOptions(readerScheduler: PipeScheduler.Inline, pauseWriterThreshold: 1, resumeWriterThreshold: 1));
+    readonly Task closed;   // what follows the exit: the job's usage read, the job closed, the record dropped, the pump stopped
     volatile ProcessUsage? used;   // kept when the job closes, for the cost of what ran
 
     /// <param name="stdin">The child's input; none where the spec's text was written and the input closed at the start.</param>
@@ -100,40 +102,49 @@ sealed class HeldProcess : IProcess
         this.child = child;
         this.job = job;
         if (stdin is null) input.Writer.Complete();
-        else _ = Pump(input.Reader, stdin);
+        else Task.Factory.StartNew(() => Pump(input.Reader, stdin), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         Lines = new LineReader(PipeReader.Create(child.Output.BaseStream), maxLine);
         ErrorLines = new LineReader(PipeReader.Create(child.Error.BaseStream), maxLine);
-        Exited = Task.Run(async () =>
+        Exited = child.Exited;
+        closed = Task.Run(async () =>
         {
-            var code = await child.Exited;
+            await child.Exited;
             used = job?.Read();
             job?.Dispose();
             dropRecord();
             input.Reader.CancelPendingRead();   // the pump stops, and a write after the exit is told the input no longer reads
-            return code;
         });
     }
 
     // What is written, copied to the child's input until the child no longer reads or has ended; then the input closes and the pipe tells its writer so.
-    static async Task Pump(PipeReader from, Stream to)
+    static void Pump(PipeReader from, Stream to)
     {
-        try { await from.CopyToAsync(to); }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
+        try
+        {
+            while (from.ReadAsync().AsTask().GetAwaiter().GetResult() is { IsCanceled: false } read)
+            {
+                foreach (var piece in read.Buffer) to.Write(piece.Span);
+                from.AdvanceTo(read.Buffer.End);
+                if (read.IsCompleted) break;
+            }
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException) { }
         finally
         {
-            await from.CompleteAsync();
-            await to.DisposeAsync();
+            from.Complete();
+            to.Dispose();
         }
     }
 
     public PipeWriter Input => input.Writer;
-    public LineReader Lines { get; }
-    public LineReader ErrorLines { get; }
+    public IAsyncEnumerable<string> Lines { get; }
+    public IAsyncEnumerable<string> ErrorLines { get; }
     public Task<int> Exited { get; }
 
     /// <summary>What the process and everything it started have used: the peak memory and the processor time, read from its job while it runs and kept after; null where no job is (not Windows).</summary>
     public ProcessUsage? Usage => used ?? job?.Read();
 
+    /// <summary>Ends it and everything it started, then waits for its exit and what follows it (the record dropped last).</summary>
     public async Task EndTreeAsync()
     {
         if (!Exited.IsCompleted)
@@ -141,7 +152,7 @@ sealed class HeldProcess : IProcess
             job?.Terminate();
             child.Kill();
         }
-        await Exited;
+        await closed;
     }
 
     public async ValueTask DisposeAsync()

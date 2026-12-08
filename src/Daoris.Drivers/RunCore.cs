@@ -18,6 +18,8 @@ internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider
 
     public ChannelReader<RunFact> Reader => channel.Reader;
     public DateTimeOffset Now => clock.GetUtcNow();
+    /// <summary>The run's clock (the units'), which a stop's grace runs on.</summary>
+    public TimeProvider Clock => clock;
     public bool EndedAtOpen { get { lock (gate) return ended && !turned; } }
 
     /// <summary>Completes once the turn running now has ended (its TurnEnded handed on), or the run has. It is complete when no turn runs.</summary>

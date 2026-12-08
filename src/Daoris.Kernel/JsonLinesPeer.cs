@@ -17,10 +17,11 @@ public sealed class PeerError(string words, bool fromExit = false, long? code = 
 /// <summary>The one line peer (D387): JSON-RPC 2.0, one message per line, over the lines the other side writes and a pipe it reads (a process's output reader
 /// and input, or an in-memory pair). Requests it sends are matched to their replies by id; a message the other side sends with a method (a request or a
 /// notification) is told to <c>incoming</c> in the order read, on the reading loop, so a handler that takes time runs its work on its own. A message that
-/// cannot be acted on (a handler that throws among them) is logged and passed over, and the loop reads on. Every reply still owed when the loop ends (the end of
-/// the output, though the program runs on, or output it could not read) fails then, and so does every request after. Writes wait without holding a thread. The
-/// peer knows no process: it is given the lines, the pipe and the end it waits for once the output ended (a process's exit code). The ACP transport speaks it
-/// to an agent, and the plugins unit to a plugin (`deliver` to it, `answer` and `emit` from it).</summary>
+/// cannot be acted on (a handler that throws among them) is logged and passed over, and the loop reads on. Every reply still owed when the output ends fails at
+/// the program's exit, named by its code, or at the exit's grace where the program runs on (<see cref="ExitGrace"/>); output it could not read fails them at
+/// once; and so does every request after. Writes wait without holding a thread. The peer knows no process: it is given the lines, the pipe and the end it
+/// waits for once the output ended (a process's exit code). The ACP transport speaks it to an agent, and the plugins unit to a plugin (`deliver` to it,
+/// `answer` and `emit` from it).</summary>
 public sealed class JsonLinesPeer
 {
     readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> pending = new();
@@ -29,7 +30,12 @@ public sealed class JsonLinesPeer
     volatile string? closed;   // why no reply can come any more, once the output ended or could not be read
     long next;
 
-    public JsonLinesPeer(IAsyncEnumerable<string> lines, PipeWriter output, Task<int> end, Action<string, JsonObject> incoming, Action<string>? log = null)
+    /// <summary>How long after its output ends the peer waits for the program's exit before it fails what is owed: a program's output ends as it exits, a
+    /// moment before its exit is known, and the words name the code; one that closes its output and runs on is failed at it.</summary>
+    internal static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(5);
+
+    /// <param name="clock">The clock the exit's grace runs on (the units').</param>
+    public JsonLinesPeer(IAsyncEnumerable<string> lines, PipeWriter output, Task<int> end, TimeProvider clock, Action<string, JsonObject> incoming, Action<string>? log = null)
     {
         this.output = output;
         log ??= words => Trace.TraceError(words);
@@ -48,7 +54,9 @@ public sealed class JsonLinesPeer
                 Close("the process's output could not be read");
                 throw;
             }
-            Close(end.IsCompletedSuccessfully ? $"the process exited with code {end.Result}" : "the process ended its output");
+            try { await end.WaitAsync(ExitGrace, clock); }
+            catch (Exception e) when (e is TimeoutException || end.IsCompleted) { }   // past its grace, or an end that failed: said below, thrown by Ended
+            Close(end.IsCompletedSuccessfully ? $"the process exited with code {end.Result}" : "the process ended its output and runs on");
             return await end;
         });
     }

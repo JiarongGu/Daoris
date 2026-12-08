@@ -66,7 +66,12 @@ sealed class Harness : IDisposable
 
     public void Dispose()
     {
-        foreach (var run in runs) run.CancelAsync().Wait(Guard);
+        foreach (var run in runs)
+        {
+            var stopping = run.CancelAsync();
+            Clock.Now += ProcessTransport.StopGrace;   // a stop waits on its agent no longer than its grace, on this clock: past it, the run is reaped
+            stopping.Wait(Guard);
+        }
         Fleet.Dispose();
         Scheduler.Dispose();
         Dir.Dispose();

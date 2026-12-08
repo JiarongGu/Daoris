@@ -395,9 +395,12 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
         return SendQuietly(new JsonObject { ["id"] = id, ["result"] = new JsonObject { ["outcome"] = outcome } });
     }
 
-    public override Task InterruptAsync() =>
-        process is null ? Task.CompletedTask   // an agent that never started has nothing to cancel
-            : SendQuietly(new JsonObject { ["method"] = "session/cancel", ["params"] = new JsonObject { ["sessionId"] = conversation } });
+    public override async Task InterruptAsync()
+    {
+        if (process is null) return;   // an agent that never started has nothing to cancel
+        using var grace = Grace();
+        await SendQuietly(new JsonObject { ["method"] = "session/cancel", ["params"] = new JsonObject { ["sessionId"] = conversation } }, grace.Token);
+    }
 
     /// <summary>The protocol's own code for a session refused until the owner signs in.</summary>
     const long AuthRequired = -32000;

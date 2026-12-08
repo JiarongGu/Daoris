@@ -188,7 +188,7 @@ public sealed partial class Plugins
             throw;
         }
         var r = new Running(id, actor, process, options.Queue, options.Clock.GetUtcNow());
-        r.Peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, (method, message) => Heard(r, method, message), options.Log);
+        r.Peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, options.Clock, (method, message) => Heard(r, method, message), options.Log);
         r.Done = r.Peer.Ended.ContinueWith(read => EndedAsync(r, read), TaskScheduler.Default).Unwrap();
         _ = Task.Run(() => WriteAsync(r));
         _ = Task.Run(async () =>

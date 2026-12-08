@@ -10,9 +10,6 @@ namespace Daoris.Drivers;
 /// A turn ends by `turn/completed`; a limit, a sign-out or an overload is the error it ends with, never words. What the process starts, reaps and fails with is the base's.</summary>
 internal sealed class CodexTransport(TransportStart start) : ProcessTransport(start)
 {
-    /// <summary>How long a stop waits for the server to say the turn is interrupted before the process is ended anyway.</summary>
-    static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(5);
-
     TransportStart s => Start;
 
     // Under `turn`: the message so far (cut where a call begins), and the baseline the thread's running token total is read from for this turn.
@@ -119,7 +116,7 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
         catch (OperationCanceledException) when (login is not null)
         {
             while (logins.Reader.TryRead(out var done)) if (Ends(done, login)) return LoggedIn(done, phase);   // the login ended as the cancel came: its end stands
-            using var grace = new CancellationTokenSource(StopGrace);
+            using var grace = Grace();
             try { await Request("account/login/cancel", new JsonObject { ["loginId"] = login }, grace.Token); }
             catch (Exception e) when (e is PeerError or IOException or OperationCanceledException) { }
             throw;
@@ -210,7 +207,7 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
     public override async Task InterruptAsync()
     {
         if (peer is null || turnOf is not { } running) return;   // an agent that never started, or between turns, has nothing to interrupt
-        using var grace = new CancellationTokenSource(StopGrace);
+        using var grace = Grace();
         try { await Request("turn/interrupt", new JsonObject { ["threadId"] = conversation, ["turnId"] = running }, grace.Token); }
         catch (Exception e) when (e is PeerError or IOException or OperationCanceledException) { }
     }
