@@ -59,6 +59,25 @@ public sealed class HeldProcessesTests : ProcessContract
         Assert.True(p.Usage is { PeakMemory: > 1_000_000 } usage && usage.Cpu > TimeSpan.Zero);
     }
 
+    string[] Records() => Directory.GetFiles(Dir.Sub("records"), "*.json");
+
+    [Fact]
+    public async Task One_record_exists_while_it_runs_naming_its_owner_and_goes_when_its_tree_is_ended()
+    {
+        var p = Start(Idles());
+        Assert.Contains("tests", File.ReadAllText(Assert.Single(Records())));
+        await p.EndTreeAsync().WaitAsync(Guard);
+        Assert.Empty(Records());
+    }
+
+    [Fact]
+    public async Task A_process_that_ends_by_itself_drops_its_record()
+    {
+        var p = Start(Says("", "", 0));
+        await p.Exited.WaitAsync(Guard);
+        Assert.Empty(Records());
+    }
+
     [Fact]
     public void A_failure_after_the_start_ends_the_process_and_is_thrown()
     {

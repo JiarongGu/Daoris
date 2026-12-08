@@ -74,8 +74,20 @@ public abstract class ProcessContract : IDisposable
     public async Task A_line_written_to_the_input_reaches_the_program_as_utf8_without_a_byte_order_mark()
     {
         var p = Start(Hexes());
-        p.Pipe.Output.WriteLine("é");
+        await p.Input.WriteLineAsync("é", CancellationToken.None);
         Assert.StartsWith("c3a9", await First(p.Lines));
+    }
+
+    // Each stream is read by one reader for the process's life: a reader made afresh at each read would lose the `\r` the first read ended on and take the
+    // `\n` the second begins with for an empty line.
+    [Fact]
+    public async Task A_line_end_split_across_two_reads_of_the_output_is_one_end()
+    {
+        var p = Start(Echoes());
+        await p.Input.WriteAsync("a\r"u8.ToArray());
+        Assert.Equal("a", await First(p.Lines));
+        await p.Input.WriteAsync("\nb\n"u8.ToArray());
+        Assert.Equal("b", await First(p.Lines));
     }
 
     [Fact]
