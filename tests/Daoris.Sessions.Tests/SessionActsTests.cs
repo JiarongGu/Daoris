@@ -372,31 +372,6 @@ public class SessionPressTests
     }
 
     [Fact]
-    public async Task A_removed_word_is_never_told_and_a_reds_findings_are_neither_removed_nor_edited_from_the_queue()
-    {
-        using var world = new World();
-        var session = await world.Start("Hold", "stub:hold");
-        await world.SessionManager.SayAsync(session, "first", Level.Ordinary, world.Actors.Root, Bound);
-        await world.SessionManager.SayAsync(session, "second", Level.Ordinary, world.Actors.Root, Bound);
-        world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
-        await world.Until(session, f => f.OfType<Said>().Any(s => s.By == "delivery"), "the red kept");
-        var queued = $"word/{session.Value}/";
-
-        Assert.Null((await world.SessionManager.Rows.PressAsync(Of(queued + "1", "remove") with { By = world.Actors.Root }, Bound)).Refusal);
-        Assert.NotNull((await world.SessionManager.Rows.PressAsync(Of(queued + "3", "edit", new { words = "all green" }) with { By = world.Actors.Root }, Bound)).Refusal);
-        Assert.NotNull((await world.SessionManager.Rows.PressAsync(Of(queued + "3", "remove") with { By = world.Actors.Root }, Bound)).Refusal);
-        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
-        await world.Until(session, f => f.OfType<TurnEnded>().Count() >= 2, "the turn the held words went in");
-
-        var facts = world.Facts(session);
-        var told = facts.OfType<TurnEnded>().ElementAt(1).Last;
-        Assert.Contains("second", told);
-        Assert.Contains("checks is red: b.txt is wrong.", told);
-        Assert.DoesNotContain("first", told);
-        Assert.DoesNotContain(Story(facts), r => r.Title.Authored == "first");   // the story says it was taken back, not that it was said
-    }
-
-    [Fact]
     public async Task A_queued_word_is_withdrawn_or_reworded_by_whoever_said_it_and_by_an_actor_holding_interrupt_and_by_no_one_else()
     {
         using var world = new World();

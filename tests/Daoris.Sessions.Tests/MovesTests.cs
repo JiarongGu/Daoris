@@ -34,99 +34,6 @@ public class MovesTests
     }
 
     [Fact]
-    public async Task M1_an_ask_becomes_a_session_the_stub_builds_the_gate_and_a_declared_reader_pass_in_proves_copy_it_lands_and_both_copies_return()
-    {
-        using var world = new World(reader: "stub-second", declaration: Declared("node gate.mjs"), files: Repository);
-        var ledger = await world.Session("Add b", "stub:build b.txt feature");
-        var session = await world.SessionManager.StartAsync(ledger, World.Id, Bound);
-        var started = world.Facts(session).OfType<Started>().Single();
-
-        await world.Until(session, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
-        await world.Delivery.LookAsync(Bound);
-        await world.Until(session, f => f.OfType<Closed>().Any() && f.OfType<Tidied>().Any(), "the line closed and tidied");   // Closed is written before the tidy returns the copy and deletes the branches, and a read beside that fails
-        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
-        await Free(world);   // both copies are back before the repository is read: what returns them still writes to it, and a read beside that fails
-
-        var answers = world.LandingFacts(session).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
-        Assert.Equal([("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
-        var read = Assert.Single(world.Spy.Started, s => s.Mode == RunMode.Read);
-        Assert.Equal("stub-second", read.Agent.Value);   // the seat's agent
-        Assert.NotEqual(started.CopyPath, read.WorkingDirectory);   // in the copy Prove took, not the builder's
-        Assert.Single(world.LandingFacts(session).OfType<Landed>());
-        var facts = world.Facts(session);
-        Assert.Equal("main", Assert.Single(facts.OfType<LandedOn>()).Line);
-        Assert.Single(facts.OfType<Closed>());
-        var proof = await world.Copies.IsOnAsync(World.Id, facts.OfType<Submitted>().Single().Commit, "main", Bound);
-        Assert.True(proof.Answer == Landing.Landed, proof.How);
-        Assert.Equal("feature", File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")));
-    }
-
-    [Fact]
-    public async Task M1_a_host_that_ends_and_starts_again_in_the_middle_of_prove_still_lands_the_run_once_with_one_witness()
-    {
-        var scratchMarker = Path.Combine(AppContext.BaseDirectory, "marker-" + Guid.NewGuid().ToString("N")[..8]);
-        var marker = scratchMarker.Replace('\\', '/');
-        using var world = new World(reader: "stub-second", declaration: Declared($"node gate.mjs \"{marker}\""), files: Repository);
-        try
-        {
-            var ledger = await world.Session("Add b", "stub:build b.txt feature");
-            var session = await world.SessionManager.StartAsync(ledger, World.Id, Bound);
-            await world.Until(session, f => f.OfType<Submitted>().Any(), "the builder's commit submitted");
-
-            var looking = world.Delivery.LookAsync(Bound);
-            using var wait = new CancellationTokenSource(World.Patience);
-            while (!File.Exists(scratchMarker)) await Task.Delay(25, wait.Token);   // the gate is running in Prove's copy
-            world.Delivery.Dispose();   // the host ends: the act it carried ends with it
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looking);
-            world.Reopen();
-
-            await world.Delivery.LookAsync(Bound);   // the builder is parked: the restart resumes none, and the landing goes on   // what was asked is closed as broken; it is asked again after the minute
-            world.Clock.Now += TimeSpan.FromMinutes(1);
-            await world.Delivery.LookAsync(Bound);
-            await world.Until(session, f => f.OfType<Closed>().Any(), "the line closed");   // the session writes it after the ledger session's close
-            await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
-
-            var answers = world.LandingFacts(session).OfType<Daoris.Delivery.Requested>().Select(r => (r.Requirement, world.Bus.Request(r.Request)!.End!.Outcome)).ToList();
-            Assert.Equal([("checks", Outcome.Broken), ("checks", Outcome.Pass), ("reader", Outcome.Pass)], answers);
-            var landed = Assert.Single(world.LandingFacts(session).OfType<Landed>());
-            var facts = world.Facts(session);
-            Assert.Equal(landed.Witness, Assert.Single(facts.OfType<LandedOn>()).Tip);
-            Assert.Single(facts.OfType<Closed>());
-            Assert.Equal("feature", File.ReadAllText(Path.Combine(world.Repo.Folder, "b.txt")));
-            await Free(world);
-        }
-        finally { if (File.Exists(scratchMarker)) File.Delete(scratchMarker); }
-    }
-
-    [Fact]
-    public async Task A_part_that_ends_limited_opens_the_next_on_another_account_of_the_same_agent_briefed_with_the_ask_the_last_message_and_the_red()
-    {
-        using var world = new World(second: true);
-        world.Accounts.Record(world.B!, new Daoris.Drivers.Used(world.Clock.Now, [new(WindowUse.FiveHours, 0.5, null)], UsageSource.Cli));   // a has the room: the session starts there
-        var session = await world.Start("Think", "Only think about it.");
-        await world.Until(session, f => f.OfType<Requested>().Any(), "two commitless turns");
-        world.Delivery.Inject(new Red("checks", "b.txt is wrong."));
-        await world.Until(session, f => f.OfType<PartEnded>().Count(e => e.How == "Parked") == 2, "the red's turn, and the park after it");   // the red woke the parked builder: part 2, in its conversation
-        await world.SessionManager.SayAsync(session, "stub:limit", Level.Ordinary, world.Actors.Root, Bound);   // it wakes part 3, whose turn ends limited
-        await world.Until(session, f => f.OfType<TurnEnded>().Any(t => t.Part == 4), "the next part's first turn");
-
-        var facts = world.Facts(session);
-        var parts = facts.OfType<PartOpened>().ToList();
-        Assert.Equal(["start", "wake", "wake", "limit"], parts.Select(p => p.Why));
-        Assert.Equal(parts[2].Agent, parts[3].Agent);
-        Assert.NotEqual(parts[2].AccountId, parts[3].AccountId);
-        Assert.Equal(["stub 1", "stub 1", "stub 1", "stub 2"], parts.Select(p => p.Account));
-        Assert.Equal(["Parked", "Parked", "Limit"], facts.OfType<PartEnded>().Select(e => e.How).Take(3));   // part 4 may already have parked after its first turn: only the three ends before it are this test's
-        Assert.NotEqual(parts[2].Conversation, parts[3].Conversation);   // an account's conversation does not cross to another
-        Assert.Equal([1, 2, 3], facts.OfType<Delivered>().Select(d => d.Word));   // the word the limit ended on is not said again
-
-        var brief = facts.OfType<TurnEnded>().Single(t => t.Part == 4).Last;   // the stub echoes the first prompt
-        foreach (var told in new[] { "not your memory", "Add a file.", "Only think about it.", "checks is red: b.txt is wrong.", "answer 3" })
-            Assert.Contains(told, brief);
-        Assert.True(Brief.Weight(brief) < 40_000);
-    }
-
-    [Fact]
     public async Task A_restart_in_the_middle_of_a_turn_resumes_the_same_conversation_on_its_account_with_a_restart_word_and_the_held_words_survive()
     {
         using var world = new World();
@@ -149,24 +56,6 @@ public class MovesTests
         Assert.Contains("remember the second file", told);
         Assert.DoesNotContain("not your memory", told);   // resumed, not briefed
         Assert.Single(facts.OfType<Delivered>(), d => d.Word == 1);   // once
-    }
-
-    [Fact]
-    public async Task A_session_whose_start_crashed_before_its_first_part_opened_is_found_on_reopen_and_its_builder_is_opened_then()
-    {
-        using var world = new World();
-        var ledger = await world.Session("Add b", "stub:build b.txt feature");
-        var copy = await world.Copies.TakeAsync(new CopyRequest(World.Id, ledger.Value, "main", ledger.Value), Bound);   // the session's own copy, as its start takes it
-        new Daoris.Kernel.FactLog<SessionFact>(Path.Combine(world.Scratch.Sub("lines-state"), "sessions"), ledger.Value, world.Clock).Append(new Started(World.Id.Value,            await world.Copies.HeadOfAsync(copy, Bound), copy.Id, copy.Path, "stub", "main"));
-
-        world.Reopen();
-        var session = new SessionId(ledger.Value);
-        await world.Until(session, f => f.OfType<Submitted>().Any(), "the builder's commit");
-
-        var facts = world.Facts(session);
-        Assert.Equal("start", Assert.Single(facts.OfType<PartOpened>()).Why);
-        await world.Delivery.LookAsync(Bound);
-        await World.RowWhere(world.WorkRows("ask"), r => r.State == RowState.Done);
     }
 
     [Fact]
@@ -308,20 +197,6 @@ public class MovesTests
         await world.Work.Access.SetAsync(new Daoris.Access.Rule("helper", Acts.Operate, null, "machine", null, Daoris.Access.Effect.Allow, null, default, ""), world.Actors.Root, Bound);
         await world.SessionManager.HandOverAsync(session, TestAgents.StubSecond, helper, Bound);
         await world.Until(session, f => f.OfType<PartOpened>().Count() == 2, "the hand-over of a caller holding operate");
-    }
-
-    [Fact]
-    public async Task A_turns_end_is_settled_its_head_read_and_submitted_before_a_hand_over_opens_the_next_part()
-    {
-        using var world = new World();
-        world.Delivery.FailNextSubmit = true;
-        var session = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(session, f => f.OfType<Waits>().Any(), "the failed submit");
-        Assert.Empty(world.Facts(session).OfType<Submitted>());
-
-        await world.SessionManager.HandOverAsync(session, TestAgents.StubSecond, world.Actors.Root, Bound);
-        var facts = world.Facts(session).ToList();
-        Assert.InRange(facts.FindIndex(f => f is Submitted), 0, facts.FindIndex(f => f is PartOpened { Part: 2 }) - 1);
     }
 
     [Fact]

@@ -1,87 +1,160 @@
 using System.Runtime.CompilerServices;
-using System.Threading.Channels;
 using Daoris.Drivers;
 using Daoris.Drivers.Tests;
-using Channel = System.Threading.Channels.Channel;
 using Daoris.Copies;
 using Daoris.Delivery;
-using Daoris.Delivery.Tests;
 using Daoris.Kernel;
 using Daoris.Kernel.Rows;
 using Daoris.Work;
-using Slots = Daoris.Copies.Copies;
-using DeliveryUnit = Daoris.Delivery.Delivery;
 using WorkUnit = Daoris.Work.Work;
 
 namespace Daoris.Sessions.Tests;
 
-/// <summary>The real copies, except that where <see cref="Says"/> is set the proof that a candidate is on a line is that answer: what SessionManager sees when the line does not hold the commit.</summary>
-sealed class ProofCopies(ICopies inner) : ICopies
+/// <summary>A folder of a test's own under the test output's `scratch`, removed with it as far as it will go.</summary>
+sealed class Scratch : IDisposable
 {
-    public Landing? Says;
-    public Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct) => inner.TakeAsync(request, ct);
-    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct) => inner.HeadOfAsync(copy, ct);
-    public Task ReturnAsync(CopyLease copy, CancellationToken ct) => inner.ReturnAsync(copy, ct);
-    public async Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) =>
-        Says is { } said ? new Proof(said, "said", "", []) : await inner.IsOnAsync(repo, candidate, line, ct, generated);
-    public Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => inner.MergeResultAsync(repo, candidate, line, ct, generated);
-    public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) => inner.MergeToLineAsync(repo, candidate, line, ct, generated, onTip);
-    public Task PushAsync(RepoId repo, string line, CancellationToken ct) => inner.PushAsync(repo, line, ct);
-    public Task FetchLineAsync(RepoId repo, string line, CancellationToken ct) => inner.FetchLineAsync(repo, line, ct);
-    public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => inner.RemoteAsync(repo, ct);
-    public Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct) => inner.WorkOfAsync(repo, commit, from, ct);
-    public Task<IReadOnlyList<string>> TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, CancellationToken ct) => inner.TidyAsync(repo, line, branches, spare, ct);
-    public Task<string> StatusAsync(CopyLease copy, CancellationToken ct) => inner.StatusAsync(copy, ct);
-    public Task<string> DiffAsync(CopyLease copy, bool staged, IReadOnlyList<string> paths, CancellationToken ct) => inner.DiffAsync(copy, staged, paths, ct);
-    public Task<string> LogAsync(CopyLease copy, int count, IReadOnlyList<string> paths, CancellationToken ct) => inner.LogAsync(copy, count, paths, ct);
-    public Task<string> CommitAsync(CopyLease copy, string message, CancellationToken ct) => inner.CommitAsync(copy, message, ct);
-    public Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) => inner.ScriptAsync(copy, path, timeout, ct);
-    public IRowSource Rows => inner.Rows;
+    public string Path { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "scratch", Guid.NewGuid().ToString("N"));
+
+    public Scratch() => Directory.CreateDirectory(Path);
+
+    public string Sub(string name) => System.IO.Path.Combine(Path, name);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(Path, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 }
 
-/// <summary>A delivery that also lets a test say what a check answered, as the proof being built beside this unit will: every other call is
-/// the real one's. Disposing it is the host's end, which ends the acts it carries.</summary>
-sealed class WatchedDelivery(IDelivery inner) : IDelivery, IDisposable
+/// <summary>The fleet over the stub, noting each start so a test can see what a part was given.</summary>
+sealed class SpyAgents(IAgents inner) : IAgents
 {
-    public void Dispose() => (inner as IDisposable)?.Dispose();
+    public List<StartRequest> Started { get; } = [];
+    public IReadOnlyList<AgentInfo> Known => inner.Known;
+    public Task<Run> StartAsync(StartRequest request, CancellationToken ct) { lock (Started) Started.Add(request); return inner.StartAsync(request, ct); }
+    public Ticket Admit(StartRequest request, Seating seat) => inner.Admit(request, seat);
+    public Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct) => inner.ReadUsageAsync(account, ct);
+    public Task<bool?> SignInAsync(AccountId account, CancellationToken ct, Action<SignInPhase>? phase = null, Action<SignInAsk>? asked = null) => inner.SignInAsync(account, ct, phase, asked);
+}
 
-    readonly List<Channel<LandingFact>> subscribers = [];
-    /// <summary>Released as each watch of a landing ends: a session that is over holds none.</summary>
-    public readonly SemaphoreSlim WatchEnded = new(0);
+/// <summary>Copies with no history (owner 12-09: the sessions' tests lay no repository): a copy is a slot folder under the root, a holder that holds one is given
+/// it again, any other the first slot nobody holds (a new one where all are held); its head is always the base, so nothing a session does is a commit and
+/// nothing lands. A restart (<see cref="Restart"/>) holds nothing, so a session takes its copy again, perhaps into another slot. The next takes can be made to
+/// fail (<see cref="TakeFails"/>, one each, <see cref="Failures"/> counting those thrown) or to wait (<see cref="Hold"/>).</summary>
+sealed class FolderCopies(string root) : ICopies
+{
+    public const string Base = "0000000000000000000000000000000000000000";
+    readonly Dictionary<string, CopyLease> held = [];
+    readonly List<string> slots = [];
 
-    public void Inject(LandingFact fact)
+    public readonly Queue<Exception> TakeFails = new();
+    public readonly SemaphoreSlim Failures = new(0);
+    /// <summary>While set and not complete, a session's take waits for it: a copy no free slot is there for.</summary>
+    public Task? Hold { get; set; }
+
+    /// <summary>The holders of the copies held now.</summary>
+    public IReadOnlyList<string> Held() { lock (held) return [.. held.Keys]; }
+
+    /// <summary>The host starts again: it holds no copy until one is taken.</summary>
+    public void Restart() { lock (held) held.Clear(); }
+
+    /// <summary>A copy taken at once for a holder that is no session (another taker meanwhile), past any hold or failure.</summary>
+    public CopyLease Occupy(string holder) => Lease(new CopyRequest(new RepoId("r"), holder, "main", holder));
+
+    public async Task<CopyLease> TakeAsync(CopyRequest request, CancellationToken ct)
     {
-        lock (subscribers) foreach (var s in subscribers) s.Writer.TryWrite(fact);
+        lock (TakeFails) if (TakeFails.TryDequeue(out var fail)) { Failures.Release(); throw fail; }
+        if (Hold is { } hold) await hold.WaitAsync(ct);
+        return Lease(request);
     }
 
-    public async IAsyncEnumerable<LandingFact> Watch(SessionId session, [EnumeratorCancellation] CancellationToken ct)
+    CopyLease Lease(CopyRequest request)
     {
-        var merged = Channel.CreateUnbounded<LandingFact>();
-        lock (subscribers) subscribers.Add(merged);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _ = Task.Run(async () =>
+        lock (held)
         {
-            try { await foreach (var fact in inner.Watch(session, stop.Token)) merged.Writer.TryWrite(fact); }
-            catch (OperationCanceledException) { }
-        }, CancellationToken.None);
-        try { await foreach (var fact in merged.Reader.ReadAllAsync(ct)) yield return fact; }
-        finally
-        {
-            stop.Cancel();
-            lock (subscribers) subscribers.Remove(merged);
-            WatchEnded.Release();
+            if (held.TryGetValue(request.Holder, out var lease)) return lease;
+            var path = slots.FirstOrDefault(s => held.Values.All(h => h.Path != s));
+            if (path is null)
+            {
+                slots.Add(path = Directory.CreateDirectory(Path.Combine(root, "slot-" + (slots.Count + 1))).FullName);
+                // The one git a session still reads of its copy is who a commit in its own shell is by (CommitIdentity.In, in the builder's kind): a slot is an
+                // empty repository made in-process, with no commit and no git process, until the builder's delivery half leaves the core (design 52's route, slice 4).
+                LibGit2Sharp.Repository.Init(path);
+            }
+            return held[request.Holder] = new CopyLease($"{request.Holder}@{path}", request.Repo, request.Branch, path);
         }
     }
 
-    public string LineOf(RepoId repo) => inner.LineOf(repo);
-    public bool FailNextSubmit, FailSubmits;   // the next submit fails, or every one until this fake is replaced (a reopen)
-    public Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct) =>
-        FailNextSubmit || FailSubmits ? Task.Run(() => { FailNextSubmit = false; throw new IOException("the submit failed once"); }) : inner.LandAsync(session, repo, commit, ct);
-    public Task StopAsync(SessionId session, string reason, CancellationToken ct) => inner.StopAsync(session, reason, ct);
-    public Waiting Judge(SessionId session) => inner.Judge(session);
-    public Task LookAsync(CancellationToken ct) => inner.LookAsync(ct);
-    public Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct) => inner.CheckAsync(session, repo, copyPath, name, timeout, ct);
-    public IRowSource Rows => inner.Rows;
+    /// <summary>Makes the next read of a copy's head fail once: a fault between a start's take and its first fact.</summary>
+    public bool FailNextHead;
+
+    /// <summary>The base, for a copy held now; a copy this host does not hold (a restart's) is refused as not held, as the real keeper refuses it.</summary>
+    public Task<string> HeadOfAsync(CopyLease copy, CancellationToken ct)
+    {
+        if (FailNextHead)
+        {
+            FailNextHead = false;
+            return Task.FromException<string>(new IOException("the head could not be read once"));
+        }
+        lock (held)
+            return held.Values.Any(h => h.Id == copy.Id) ? Task.FromResult(Base)
+                : Task.FromException<string>(new CopyRefusedException(new Words(CopyRefusedException.NotHeld), "the copy is not held"));
+    }
+
+    public Task ReturnAsync(CopyLease copy, CancellationToken ct)
+    {
+        lock (held) foreach (var holder in held.Where(h => h.Value.Id == copy.Id).Select(h => h.Key).ToList()) held.Remove(holder);
+        return Task.CompletedTask;
+    }
+
+    public Task<string> StatusAsync(CopyLease copy, CancellationToken ct) => Task.FromResult($"## {copy.Branch}");   // clean: its branch alone, as a copy with no change says it
+    public Task<Proof> IsOnAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => Task.FromResult(new Proof(Landing.NotLanded, "nothing lands", Base, []));
+    public Task<IReadOnlyList<string>> TidyAsync(RepoId repo, string line, IReadOnlyList<string> branches, IReadOnlyList<string> spare, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(branches);
+    public Task<MergeResult> MergeResultAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null) => throw Lands();
+    public Task<string> MergeToLineAsync(RepoId repo, string candidate, string line, CancellationToken ct, PathGlobs? generated = null, string? onTip = null) => throw Lands();
+    public Task PushAsync(RepoId repo, string line, CancellationToken ct) => throw Lands();
+    public Task FetchLineAsync(RepoId repo, string line, CancellationToken ct) => throw Lands();
+    public Task<string> RemoteAsync(RepoId repo, CancellationToken ct) => throw Lands();
+    public Task<LandedWork> WorkOfAsync(RepoId repo, string commit, string from, CancellationToken ct) => throw Lands();
+    public Task<string> DiffAsync(CopyLease copy, bool staged, IReadOnlyList<string> paths, CancellationToken ct) => throw Lands();
+    public Task<string> LogAsync(CopyLease copy, int count, IReadOnlyList<string> paths, CancellationToken ct) => throw Lands();
+    public Task<string> CommitAsync(CopyLease copy, string message, CancellationToken ct) => throw Lands();
+    public Task<Ran> ScriptAsync(CopyLease copy, string path, TimeSpan timeout, CancellationToken ct) => throw Lands();
+    public IRowSource Rows { get; } = new NoRows("copy");
+
+    static NotSupportedException Lands() => new("these copies hold no repository: nothing is committed, proved or landed");
+}
+
+/// <summary>A delivery that lands nothing: the line is `main`, no commit ever reaches it (the copies make none), a stop is kept, and a watch of a landing holds
+/// nothing until its session lets it go (<see cref="WatchEnded"/> counts those let go: a session that is over holds none).</summary>
+sealed class NoDelivery : IDelivery
+{
+    public readonly SemaphoreSlim WatchEnded = new(0);
+    public readonly List<(SessionId Session, string Reason)> Stops = [];
+
+    public string LineOf(RepoId repo) => "main";
+    public Task LandAsync(SessionId session, RepoId repo, string commit, CancellationToken ct) => throw new NotSupportedException("nothing lands");
+    public Task StopAsync(SessionId session, string reason, CancellationToken ct) { lock (Stops) Stops.Add((session, reason)); return Task.CompletedTask; }
+    public Waiting Judge(SessionId session) => new(Step.Prove, "code", DateTimeOffset.MinValue, null);
+    public Task LookAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task<Ran> CheckAsync(SessionId session, RepoId repo, string copyPath, string name, TimeSpan timeout, CancellationToken ct) => throw new NotSupportedException("no check is declared");
+    public IRowSource Rows { get; } = new NoRows("landing");
+
+    public async IAsyncEnumerable<LandingFact> Watch(SessionId session, [EnumeratorCancellation] CancellationToken ct)
+    {
+        try { await Task.Delay(Timeout.Infinite, ct); }
+        catch (OperationCanceledException) { }
+        finally { WatchEnded.Release(); }
+        yield break;
+    }
+}
+
+/// <summary>A row source of the kind that publishes nothing.</summary>
+sealed class NoRows(string kind) : IRowSource
+{
+    readonly RowFeed feed = new(0);
+    public string Kind => kind;
+    public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);
+    public Task<Answer> PressAsync(Press press, CancellationToken ct) => Task.FromResult(new Answer(null, new Words("rows.refused.none")));
 }
 
 /// <summary>The real work, except that an exit can be made to fail once.</summary>
@@ -90,12 +163,9 @@ sealed class FlakyWork(IWork inner) : IWork
     public bool FailNextExit;
     /// <summary>When set, the next exit is written and then fails: a kill between the ledger session's exit and the session's close.</summary>
     public bool FailAfterExit;
-    /// <summary>While set, an exit waits for it: the slow call a landing makes under its session's lock.</summary>
-    public Task? HoldExit;
 
     public async Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct)
     {
-        if (HoldExit is { } hold) await hold.WaitAsync(ct);
         if (FailNextExit) { FailNextExit = false; throw new IOException("the close failed once"); }
         await inner.ExitAsync(session, landed, reason, by, ct);
         if (FailAfterExit) { FailAfterExit = false; throw new IOException("the line ended after the exit"); }
@@ -146,7 +216,7 @@ sealed class FlakyAgents(Func<IAgents> inner) : IAgents
     public Task<InquiryAnswer> InquireAsync(Inquiry inquiry, CancellationToken ct) => Inquiries.AskAsync(this, inquiry, ct);
 }
 
-/// <summary>A scratch repository `r` on `main`, the real copies, delivery and work over it, the stub agent behind an account, and sessions.</summary>
+/// <summary>A repository `r` known by name alone (no git: the copies are folders and nothing lands), work over it, the stub agent behind an account, and sessions.</summary>
 sealed class World : IDisposable
 {
     public static readonly RepoId Id = new("r");
@@ -156,15 +226,12 @@ sealed class World : IDisposable
     public static readonly TimeSpan Patience = Daoris.Kernel.Tests.Patience.Span;
 
     public readonly Scratch Scratch = new();
-    readonly Scratch otherScratch = new();
     /// <summary>What the sessions unit logged, and a count of it.</summary>
     public readonly List<string> Logged = [];
     public readonly SemaphoreSlim LoggedSignal = new(0);
-    Repo? other;
-    /// <summary>Where a repository sits: `other` has a repository of its own, every other name is the one `r`.</summary>
-    string Locate(string name) => name == "other" ? (other ??= Repo.Seeded(otherScratch, null, null)).Folder : Repo.Folder;
     public readonly FakeClock Clock = new();
-    public readonly Repo Repo;
+    /// <summary>The folder role holders run in, where a repository's checkout would be.</summary>
+    public string Place => Directory.CreateDirectory(Scratch.Sub("place")).FullName;
     /// <summary>Whether the supervisor role is seated for the sessions (nobody holds it in Work, so what a session asks it stands vacant: root answers).</summary>
     public bool Supervised { get; set; }
     /// <summary>Where the sessions' repository sits for their seats, where not the default.</summary>
@@ -178,13 +245,12 @@ sealed class World : IDisposable
     public readonly AccountId A;
     public readonly AccountId? B;
     public readonly string StubHome;
-    public Slots Copies = null!;
-    public ProofCopies SeenCopies = null!;
-    /// <summary>The copies as the sessions take them: the next takes can be made to throw (TakeFails, one each; Failures counts those thrown).</summary>
-    public MovingCopies Taking = null!;
+    /// <summary>The copies as the sessions take them, kept across a restart as a home's are: the next takes can be made to throw (TakeFails, one each;
+    /// Failures counts those thrown).</summary>
+    public FolderCopies Copies;
     /// <summary>While set before a restart, every take of the host that starts waits for it (set its result to let them go).</summary>
     public TaskCompletionSource? HeldTakes;
-    public WatchedDelivery Delivery = null!;
+    public NoDelivery Delivery = null!;
     public FlakyWork Work = null!;
     public AgentFleet Fleet = null!;
     public SpyAgents Spy = null!;
@@ -218,15 +284,15 @@ sealed class World : IDisposable
         RowWhere(SessionManager.Rows, r => r.Id == $"line/{session.Value}" && r.WaitsOn?.Words?.Key == MachineWords.WaitsMemory);
     CancellationTokenSource holders = null!;
 
-    /// <summary>A repository with the declaration and files given (committed before the base); a second account of the stub when asked.</summary>
     /// <summary>The agent the reader role is cast to, where a test reads; the home's casting otherwise.</summary>
     public string? ReaderAgent { get; set; }
 
-    public World(string? declaration = null, (string, string)[]? files = null, bool second = false, string? reader = null)
+    /// <summary>A second account of the stub when asked.</summary>
+    public World(bool second = false, string? reader = null)
     {
         ReaderAgent = reader;
         Flaky = new FlakyAgents(() => Spy);
-        Repo = Repo.Seeded(Scratch, declaration, files);
+        Copies = new FolderCopies(Scratch.Sub("root"));
         Accounts = new Accounts(new FileStore(Scratch.Sub("accounts")), Clock, TestAgents.All);
         StubHome = Scratch.Sub("stub-home");
         A = Accounts.Add(TestAgents.Stub, StubHome);
@@ -240,7 +306,7 @@ sealed class World : IDisposable
     void Open()
     {
         Scheduler = new Scheduler(Machine, Clock);
-        Copies = new Slots(new CopiesOptions(repo => Locate(repo.Value), Scratch.Sub("root"), Scratch.Sub("copies-state"), Clock) { Scheduler = Scheduler, Processes = new HeldProcesses(Scratch.Sub("copies-held")) });
+        Copies.Hold = HeldTakes?.Task;
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Drivers.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
         Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
         {
@@ -250,18 +316,15 @@ sealed class World : IDisposable
             Scheduler = Scheduler,
         });
         Spy = new SpyAgents(Fleet);
-        // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing root's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
         var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Area = new CopyArea(), Start = (session, repo) => { if (!Quiet) _ = SessionManager.StartPart(session, repo); }, Scheduler = Scheduler });
-        Taking = new MovingCopies(Copies, () => { }) { Hold = HeldTakes?.Task };
-        Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
-            Scheduler, Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors, Processes = new HeldProcesses(Path.Combine(Scratch.Sub("delivery"), "processes")) }));
+        Delivery = new NoDelivery();
         // Work's bus runs its timers, and its role holders are run by Agents' inquirer over the same fleet: the composition wires the port.
         holders = new CancellationTokenSource();
-        _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Repo.Folder)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
+        _ = Task.WhenAll(work.Bus.RunAsync(holders.Token), new HolderRunner(work, new AgentInquirer(Spy), Clock, new HolderOptions(_ => Place)).RunAsync(holders.Token)).ContinueWith(_ => { }, TaskScheduler.Default);
         Actors = work.Actors; Bus = work.Bus;
         Work = new FlakyWork(work);
-        SessionManager = new SessionManager(new SessionManagerOptions(Work, Delivery, SeenCopies = new ProofCopies(Taking), Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
+        SessionManager = new SessionManager(new SessionManagerOptions(Work, Delivery, Copies, Flaky, Scratch.Sub("lines-state"), TestAgents.Stub, work.Actors)
         {
             Clock = Clock, Bus = work.Bus, Turn = () => work.Turn, Scheduler = Scheduler,
             AccountTag = id => Accounts.List().Single(a => a.Id == id).Tag,
@@ -276,7 +339,6 @@ sealed class World : IDisposable
     /// and the sessions left behind write no more (their life is over), as a dead process writes nothing.</summary>
     public void Reopen()
     {
-        Delivery.Dispose();
         SessionManager.Life.Cancel();
         holders.Cancel();
         foreach (var record in Directory.GetFiles(Scratch.Sub("held")))
@@ -300,16 +362,9 @@ sealed class World : IDisposable
         }
         Accounts = new Accounts(next, Clock, TestAgents.All);
         foreach (var account in Accounts.List()) Accounts.Switch(account.Id, true);
-        Copies.Dispose();
+        Copies.Restart();
         Open();
     }
-
-    /// <summary>The landing logs on disk: a session that never committed has none.</summary>
-    public string[] Landings() => Directory.Exists(Path.Combine(Scratch.Sub("delivery"), "landings")) ? Directory.GetFiles(Path.Combine(Scratch.Sub("delivery"), "landings"), "*.jsonl") : [];
-
-    /// <summary>The landing's facts as its log holds them.</summary>
-    public IReadOnlyList<LandingFact> LandingFacts(SessionId session) =>
-        [.. new FactLog<LandingFact>(Path.Combine(Scratch.Sub("delivery"), "landings"), session.Value, Clock).Read().Select(e => e.Fact)];
 
     /// <summary>The words a fold of a session's facts is handed where a test needs none of its own.</summary>
     public static readonly SessionWords Told = new("T", "B", "A");
@@ -384,9 +439,7 @@ sealed class World : IDisposable
         holders.Cancel();
         SessionManager.Dispose();
         Fleet.Dispose();
-        Copies.Dispose();
         Scratch.Dispose();
-        otherScratch.Dispose();
     }
 }
 

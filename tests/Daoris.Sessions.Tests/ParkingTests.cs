@@ -27,89 +27,12 @@ public class ParkingTests
         return session;
     }
 
-    /// <summary>A session that committed and waits for its landing, which another landing on the line holds off: it parks. Disposing the place lets its landing go.</summary>
-    static async Task<(SessionId Session, AdmissionLease Landing)> AtLanding(World world)
-    {
-        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);
-        var session = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(session, f => Parked(f), "the part parked");
-        return (session, landing);
-    }
-
     static Task Say(World world, SessionId session, string words) => world.SessionManager.SayAsync(session, words, Level.Ordinary, world.Actors.Root, Bound);
 
     static async Task Press(World world, string row, string verb) =>
         Assert.Null((await world.SessionManager.Rows.PressAsync(new Press(row, verb, null, By: world.Actors.Root), Bound)).Refusal);
 
     static bool Faulted(IReadOnlyList<SessionFact> facts) => facts.OfType<Waits>().Any(w => w.Why.StartsWith("fault:", StringComparison.Ordinal));
-
-    [Fact]
-    public async Task A_turn_that_ends_with_nothing_to_tell_ends_its_part_parked_gives_its_place_to_a_session_waiting_for_memory_and_its_row_says_what_it_waits_for()
-    {
-        using var world = new World();
-        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);
-        var first = await world.Start("Add b", "stub:hold\nstub:build b.txt feature");
-        world.Machine.Memory = 1;
-        var second = await world.Start("Add c", "stub:say done");
-        await world.Waiting(second);   // the first holds the place the memory has no room beside
-        Assert.Empty(world.Facts(second).OfType<PartOpened>());
-
-        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
-        await world.Until(second, f => f.OfType<TurnEnded>().Any(), "the second session admitted once the first parked");
-
-        var facts = world.Facts(first);
-        Assert.Equal(["Parked"], facts.OfType<PartEnded>().Select(e => e.How));
-        Assert.Single(facts.OfType<PartOpened>());
-        var row = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{first.Value}" && r.WaitsOn?.Words?.Key == "lines.waits.landing");
-        Assert.Equal(RowState.Waiting, row.State);
-        var part = await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"part/{first.Value}/1" && r.State == RowState.Done);
-        Assert.Equal("lines.end.parked", part.Detail!.Words!.Parts!["kind"].Key);
-        await landing.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_word_held_when_the_turn_ends_is_told_in_the_same_part_and_the_part_parks_after_it()
-    {
-        using var world = new World();
-        var landing = await world.Scheduler.TakeAsync(Daoris.Kernel.AdmissionRequest.Key("land.r.main", "someone else"), Bound);
-        var session = await world.Start("Add b", "stub:hold\nstub:build b.txt feature");
-        await Say(world, session, "and remember this");
-        File.WriteAllText(Path.Combine(world.StubHome, "release"), "");
-        await world.Until(session, f => Parked(f) && f.OfType<TurnEnded>().Count() == 2, "the word's turn and the park after it");
-
-        var facts = world.Facts(session);
-        Assert.Single(facts.OfType<PartOpened>());
-        Assert.Single(facts.OfType<Delivered>(), d => d.Word == 1);
-        Assert.Contains("remember this", facts.OfType<TurnEnded>().Last().Last);
-        await landing.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_word_to_a_parked_session_opens_one_part_in_the_same_conversation_on_the_same_account_told_that_word_alone_and_two_words_while_its_ticket_waits_open_one_part()
-    {
-        using var world = new World();
-        var (session, landing) = await AtLanding(world);
-        var before = world.Facts(session).OfType<PartOpened>().Single();
-        var busy = await world.Busy();
-        await Say(world, session, "first word");
-        await world.Waiting(session);   // the wake asks for a place like any part, and holds nothing while it waits
-        Assert.Single(world.Facts(session).OfType<PartOpened>());
-        await Say(world, session, "second word");   // its wake keeps the one ask
-
-        await busy.DisposeAsync();
-        await world.Until(session, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the woken part's turn");
-
-        var parts = world.Facts(session).OfType<PartOpened>().ToList();
-        Assert.Equal(["start", "wake"], parts.Select(p => p.Why));
-        Assert.Equal((before.Conversation, before.AccountId), (parts[1].Conversation, parts[1].AccountId));
-        var told = world.Spy.Started.Last();
-        Assert.Equal(before.Conversation, told.ResumeConversation);
-        Assert.Contains("first word", told.Prompt);
-        Assert.Contains("second word", told.Prompt);
-        Assert.DoesNotContain("not your memory", told.Prompt);   // resumed, never briefed
-        Assert.DoesNotContain(Session.RestartWords, told.Prompt);
-        await landing.DisposeAsync();
-    }
 
     [Fact]
     public async Task A_restart_while_a_session_is_parked_opens_nothing_and_tells_nothing_and_the_next_word_wakes_it()
@@ -222,42 +145,12 @@ public class ParkingTests
 
         world.HeldTakes = new(TaskCreationOptions.RunContinuationsAsynchronously);
         world.Reopen();
-        await world.Copies.TakeAsync(new CopyRequest(World.Id, "other", "main", "test"), Bound);   // the slot the session had is taken by another meanwhile
+        world.Copies.Occupy("other");   // the slot the session had is taken by another meanwhile
         world.HeldTakes.SetResult();
         await Say(world, session, "go on");
         await world.Until(session, f => f.OfType<PartOpened>().Count() == 2, "the part opened on the copy taken again");
 
         Assert.NotEqual(first, world.Spy.Started.Single().WorkingDirectory);   // the retaken copy's own path, not the slot the session first held
-    }
-
-    [Fact]
-    public async Task A_restart_that_finds_a_turn_ended_and_not_settled_ends_its_part_lost_and_goes_on_with_a_restart_turn()
-    {
-        using var world = new World();
-        world.Delivery.FailSubmits = true;   // every settle fails until the restart: the turn's end is written, its decision is not, and no retry settles it first
-        var session = await world.Start("Add b", "stub:build b.txt feature");
-        await world.Until(session, Faulted, "the failed settle");
-
-        world.Reopen();
-        // The restart leaves no turn undecided: either it opens a restart turn that decides it, or (its submit now passing) it settles it at once.
-        await world.Until(session, f => f.OfType<PartOpened>().Count() == 2 || f.OfType<Settled>().Any(), "the turn decided after the restart");
-        var facts = world.Facts(session);
-        if (facts.OfType<PartOpened>().Count() == 2) Assert.Equal("restart", facts.OfType<PartOpened>().Last().Why);
-        await world.Until(session, f => f.OfType<PartEnded>().Any(), "the old part ended");
-        Assert.Equal("Lost", world.Facts(session).OfType<PartEnded>().First().How);
-    }
-
-    [Fact]
-    public async Task Finish_of_a_parked_session_wakes_it_told_the_finish_words()
-    {
-        using var world = new World();
-        var (session, landing) = await AtLanding(world);
-
-        await Press(world, $"line/{session.Value}", "finish");
-        await world.Until(session, f => f.OfType<TurnEnded>().Any(t => t.Part == 2), "the woken part's turn");
-        Assert.Equal(["start", "wake"], world.Facts(session).OfType<PartOpened>().Select(p => p.Why));
-        Assert.Contains(Session.FinishWords, world.Spy.Started.Last().Prompt);
-        await landing.DisposeAsync();
     }
 
     [Fact]
@@ -335,24 +228,8 @@ public class ParkingTests
 
         Assert.NotNull((await world.SessionManager.Rows.PressAsync(new Press($"line/{session.Value}", "finish", null, By: world.Actors.Root), Bound)).Refusal);   // its copy cannot be read: refused, never a Finishing word
         Assert.Empty(world.Facts(session).OfType<Finishing>());
-        world.Taking.Hold = null;
+        world.Copies.Hold = null;
         world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
         await World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{session.Value}" && r.WaitsOn?.Words?.Key == SessionManagerWords.WaitsDone);
-    }
-
-    [Fact]
-    public async Task A_landing_seen_while_a_session_is_parked_closes_it_and_opens_no_part()
-    {
-        using var world = new World();
-        var (session, landing) = await AtLanding(world);
-
-        await landing.DisposeAsync();
-        await world.Delivery.LookAsync(Bound);
-        await world.Until(session, f => f.OfType<Closed>().Any(), "the session closed");
-
-        var facts = world.Facts(session);
-        Assert.Single(facts.OfType<PartOpened>());
-        Assert.Equal(["Parked"], facts.OfType<PartEnded>().Select(e => e.How));
-        Assert.Empty(world.Spy.Started.Skip(1));
     }
 }

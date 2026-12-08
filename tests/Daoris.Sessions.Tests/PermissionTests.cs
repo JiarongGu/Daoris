@@ -372,14 +372,14 @@ public class PermissionTests
         await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, CancellationToken.None);
         Task<string> Ask(string title) => tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = title, ["brief"] = "stub:hold" }, World.Bound);
 
-        world.Taking.TakeFails.Enqueue(new IOException("git would not do that"));
+        world.Copies.TakeFails.Enqueue(new IOException("git would not do that"));
         await Ask("Docs");
-        await world.Taking.Failures.WaitAsync(World.Bound);
+        await world.Copies.Failures.WaitAsync(World.Bound);
         world.Clock.Now += TimeSpan.FromMinutes(2);   // the usual first try again
         var docs = Titled(world, "Docs");
         await World.RowWhere(world.SessionManager.Rows, r => r.Kind == "part" && r.Id.Contains(docs.Value, StringComparison.Ordinal));   // its session started on the retry
 
-        world.Taking.TakeFails.Enqueue(new InvalidOperationException("already taken"));   // not a failure that may pass: given up at once
+        world.Copies.TakeFails.Enqueue(new InvalidOperationException("already taken"));   // not a failure that may pass: given up at once
         await Ask("More");
         var more = Titled(world, "More");
         var reply = await world.Work.ReplyAsync(more, World.Bound);
@@ -398,14 +398,14 @@ public class PermissionTests
         var (session, own, _) = await Open(world);
         var tool = world.Spy.Started.First(r => r.WorkingDirectory == own).Tools.Single(t => t.Name == "ask_part");
         await world.Work.Access.SetAsync(new Rule("builder", "ask.part", null, "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, CancellationToken.None);
-        for (var i = 1; i <= 4; i++) world.Taking.TakeFails.Enqueue(new IOException($"try {i}"));
-        world.Taking.TakeFails.Enqueue(new IOException("a fifth, never asked for"));
+        for (var i = 1; i <= 4; i++) world.Copies.TakeFails.Enqueue(new IOException($"try {i}"));
+        world.Copies.TakeFails.Enqueue(new IOException("a fifth, never asked for"));
         await tool.Handler(new Dictionary<string, string> { ["repository"] = "other", ["title"] = "Docs", ["brief"] = "stub:hold" }, World.Bound);
         var docs = Titled(world, "Docs");
         world.Work.FailNextExit = true;   // the decline's own close fails once
         for (var i = 1; i <= 4; i++)
         {
-            await world.Taking.Failures.WaitAsync(World.Bound);
+            await world.Copies.Failures.WaitAsync(World.Bound);
             world.Clock.Now += TimeSpan.FromMinutes(20);   // past each wait the unit sets
         }
         await world.LoggedSignal.WaitAsync(World.Bound);   // the decline failed once and was logged
@@ -413,7 +413,7 @@ public class PermissionTests
         var reply = await world.Work.ReplyAsync(docs, World.Bound);
         Assert.Equal(Outcome.Refused, reply.Outcome);
         Assert.Contains("try 4", reply.Words);   // the last reason
-        Assert.Single(world.Taking.TakeFails);   // no fifth try
+        Assert.Single(world.Copies.TakeFails);   // no fifth try
         await world.Until(session, f => f.OfType<Said>().Any(s => s.Key == $"heard.part/{docs.Value}"), "the asker told");
     }
 
