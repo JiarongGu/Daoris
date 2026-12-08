@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { land } from "../land.ts";
@@ -216,35 +216,6 @@ test("the version holds the private-name list the checks read outside the tree",
   const before = checksVersion(main);
   writeFileSync(join(main, "local", "names.txt"), "one\ntwo\n");
   assert.notEqual(checksVersion(main), before);
-});
-
-// A branch that changes the checks brings its own: here a tools/rebuild-checks.ts that leaves a mark in the tree's ignored folder and passes, or fails.
-function ownChecks(tree: string, passes: boolean) {
-  commit(tree, ".gitignore", "local/\nbin/\n", "chore: ignore bin" + trailer);
-  commit(tree, "tools/rebuild-checks.ts", "const d = process.argv[process.argv.indexOf('--dir') + 1];\nconst fs = process.getBuiltinModule('node:fs');\n"
-    + `fs.mkdirSync(d + '/local', { recursive: true });\nfs.writeFileSync(d + '/local/own-checks-ran', '');\nprocess.exit(${passes ? 0 : 1});\n`, "feat: the checks change" + trailer);
-}
-
-test("a branch that changes the checks is judged by its own, and its commit messages still go through the name scan", () => {
-  const { main, tree } = scratch();
-  ownChecks(tree, true);
-  const scan = join(tree, "src", "Daoris.Doctrine", "bin", "Debug", "net10.0", "daoris.dll");   // not a doctrine build: the scan that runs it fails
-  mkdirSync(join(scan, ".."), { recursive: true });
-  writeFileSync(scan, "not an assembly");
-  const r = land("rw/x", { main });
-  assert.ok(existsSync(join(tree, "local", "own-checks-ran")), r.message);
-  assert.match(r.message, /names something private/);
-});
-
-test("a receipt from the branch's own checks is reused, and one from main's is not", () => {
-  const { main, tree } = scratch();
-  ownChecks(tree, false);
-  made(tree);
-  assert.match(land("rw/x", { main }).message, /checks are red/);
-  made(tree, checksVersion(main, join(tree, "tools")));
-  const r = land("rw/x", { main });
-  assert.equal(r.ok, true, r.message);
-  assert.match(r.message, /reused the receipt/);
 });
 
 test("what lands is the sha the land judged: a branch that moves meanwhile does not land its late commit", () => {

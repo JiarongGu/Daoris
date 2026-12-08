@@ -246,7 +246,11 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
             case "turn/started":
                 turnOf = Str(p?["turn"]?["id"]);
                 break;
-            case "turn/completed":
+            case "turn/completed":   // settled here, in the order read: the exit of a server that ends after it finds the turn over, never one of its own to fail
+                int ending;
+                lock (turn) ending = turnId;
+                if (!Settle(ending)) break;
+                turnOf = null;
                 _ = Task.Run(() => Completed(p?["turn"]));
                 break;
         }
@@ -300,12 +304,9 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
         }
     }
 
+    /// <summary>A turn's end, the turn settled by its frame (<see cref="Incoming"/>): what it spent, then how it ended.</summary>
     async Task Completed(JsonNode? ended)
     {
-        int id;
-        lock (turn) id = turnId;
-        if (!Settle(id)) return;
-        turnOf = null;
         Tokens spent;
         lock (turn) spent = new(seen.Input - before.Input, seen.Cached - before.Cached, seen.Output - before.Output);
         if (baselined) s.Core.Report(new TurnTokens(s.Core.Now, spent, model is null ? new Dictionary<string, Tokens>() : new Dictionary<string, Tokens> { [model] = spent }));
