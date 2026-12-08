@@ -32,10 +32,10 @@ static class AssistantTools
         ISeats seats = new Seats(units.Work);
         var her = new SessionId("assistant");
         Assistant? front = null;
-        Machine Read()
+        SetupStatus Read()
         {
             var repositories = home.Repositories().OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
-            return new Machine([.. repositories.Select(r => r.Key)],
+            return new SetupStatus([.. repositories.Select(r => r.Key)],
                 [.. repositories.Where(r => !File.Exists(Path.Combine(r.Value, "daoris.json")) && !File.Exists(Path.Combine(r.Value, "daoris.lock"))).Select(r => r.Key)],
                 [.. repositories.Where(r => seats.Of("builder", new RepoId(r.Key)) is null).Select(r => r.Key)], units.Work.Asked);
         }

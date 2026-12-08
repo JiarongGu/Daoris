@@ -29,10 +29,10 @@ public sealed record Handout(string Session, string Repository, string Role, str
 /// and what the session's builder last said (`Closing`).</summary>
 public sealed record Ending(Handout Part, string Kind, string? Line = null, string? Tip = null, Text? Cause = null, string? Closing = null);
 
-/// <summary>What the assistant reads and does through the host: `Machine` for *Get started* and her brief; `Opened` the sessions recorded as opened by her, which her linked rows and handouts are read from;
+/// <summary>What the assistant reads and does through the host: `SetupStatus` for *Get started* and her brief; `Opened` the sessions recorded as opened by her, which her linked rows and handouts are read from;
 /// `Ended` those among them that have ended, each once the host can read how (the argument says which sessions are wanted, so the end of no other is read); `Tell` a word to her line, under a key,
 /// which her line keeps once (a key told again tells nothing). `Spoken` is whether root has said anything to her. `Fresh` is her line being new: what ended before it began is no hand-back.</summary>
-public sealed record AssistantOptions(Func<Machine> Machine, Func<IReadOnlyList<Handout>> Opened, Func<Func<string, bool>, IReadOnlyList<Ending>> Ended, Func<string, string, CancellationToken, Task> Tell)
+public sealed record AssistantOptions(Func<SetupStatus> SetupStatus, Func<IReadOnlyList<Handout>> Opened, Func<Func<string, bool>, IReadOnlyList<Ending>> Ended, Func<string, string, CancellationToken, Task> Tell)
 {
     public Func<bool>? Spoken { get; init; }
     public bool Fresh { get; init; }
@@ -163,7 +163,7 @@ public sealed class Assistant : IRowSource, IDisposable
     /// <summary>The machine as the agent reads it: what it has, with no folder named.</summary>
     public string Brief()
     {
-        var m = o.Machine();
+        var m = o.SetupStatus();
         static string Listed(IEnumerable<string> names) => string.Join(", ", names.DefaultIfEmpty("none"));
         return "You are the Daoris assistant, which runs AI coding agents for the person on this machine. You help them add repositories and accounts, set a "
             + "repository up and change its settings by calling your tools: each does what it says at once, and answers with what was done or why it was refused. Do only "
@@ -191,7 +191,7 @@ public sealed class Assistant : IRowSource, IDisposable
     IEnumerable<Row> Started()
     {
         heard = o.Spoken?.Invoke() ?? false;
-        return GetStarted.Rows(o.Machine(), accounts.List().Any(a => a.On && a.State is not (AccountState.SignedOut or AccountState.Off)), heard, clock.GetUtcNow());
+        return GetStarted.Rows(o.SetupStatus(), accounts.List().Any(a => a.On && a.State is not (AccountState.SignedOut or AccountState.Off)), heard, clock.GetUtcNow());
     }
 
     /// <summary>Her links and handouts as last read and the steps as last read (the feed's build, under its lock).</summary>

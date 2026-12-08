@@ -13,7 +13,7 @@ public sealed class AssistantTests : IDisposable
     readonly List<Ending> ended = [];
     readonly List<(string Key, string Words)> told = [];
     readonly Dictionary<string, Row> latest = [];
-    Machine machine = new([], [], [], false);
+    SetupStatus machine = new([], [], [], false);
     bool spoken;
     int fail;   // the next tells that fail
     readonly SemaphoreSlim taken = new(0);
