@@ -90,6 +90,43 @@ public sealed class HeldProcessesTests : ProcessContract
         Assert.True(child.WaitForExit(Guard));
     }
 
+    // A host that ends while it starts processes (a test host ending while the fleet's reads after a turn start their agents: the strays of 12-08 and 12-09,
+    // `Daoris.Drivers.Stub.exe usage` and `app-server`, their parents gone) leaves none of them running. The program is a copy of ping under a name of this
+    // case's own, so what is left is found by its name; one left is waited for to the guard, so one held outside every job fails the case. At most ten hosts,
+    // and past the third only while twenty seconds have not passed.
+    [Fact]
+    public async Task A_host_that_ends_while_it_starts_processes_leaves_none_of_them_running()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // the job object is Windows'
+        var name = "daoris-started-" + Guid.NewGuid().ToString("N")[..8];
+        var program = Dir.Sub(name + ".exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), program);
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            for (var round = 0; round < 10 && (round < 3 || clock.Elapsed < TimeSpan.FromSeconds(20)); round++)
+            {
+                using (var host = Process.Start(new ProcessStartInfo("dotnet", [typeof(Program).Assembly.Location, "starts", Dir.Sub("records"), program, "-n", "600", "127.0.0.1"])
+                    { UseShellExecute = false, CreateNoWindow = true })!)
+                {
+                    using var bound = new CancellationTokenSource(Guard);
+                    await host.WaitForExitAsync(bound.Token);
+                }
+                foreach (var left in Process.GetProcessesByName(name))
+                    using (left)
+                    {
+                        using var bound = new CancellationTokenSource(Guard);
+                        try { await left.WaitForExitAsync(bound.Token); }   // ended with its job, or never: held outside every job, suspended, nothing resumes it
+                        catch (OperationCanceledException) { Assert.Fail($"host {round + 1} left a process it was starting running ({left.Threads[0].WaitReason})"); }
+                    }
+            }
+        }
+        finally
+        {
+            foreach (var left in Process.GetProcessesByName(name)) using (left) left.Kill();
+        }
+    }
+
     [Fact]
     public async Task An_npm_program_starts_as_node_plus_its_script_never_the_shim()
     {
