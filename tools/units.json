@@ -80,8 +80,8 @@
       ],
       "ceiling": {
         "production": 1939,
-        "tests": 1360,
-        "ratio": 0.71
+        "tests": 71,
+        "ratio": 0.04
       }
     },
     {
@@ -99,8 +99,8 @@
       ],
       "ceiling": {
         "production": 1986,
-        "tests": 2454,
-        "ratio": 1.25
+        "tests": 226,
+        "ratio": 0.12
       }
     },
     {
@@ -121,8 +121,8 @@
       ],
       "ceiling": {
         "production": 3244,
-        "tests": 4065,
-        "ratio": 1.26
+        "tests": 3372,
+        "ratio": 1.04
       }
     },
     {
@@ -139,8 +139,8 @@
       ],
       "ceiling": {
         "production": 930,
-        "tests": 672,
-        "ratio": 0.73
+        "tests": 109,
+        "ratio": 0.12
       }
     },
     {
@@ -206,8 +206,8 @@
       ],
       "ceiling": {
         "production": 1620,
-        "tests": 1898,
-        "ratio": 1.21
+        "tests": 940,
+        "ratio": 0.59
       }
     },
     {
