@@ -21,6 +21,48 @@ sessions, how one starts and ends, not bound to git (slices 4, 8 and 3); then th
 names what already does a job before adding a piece, deletes what it replaces in the same landing, and tests the outside
 on fakes except each boundary's own contract on its real side.
 
+## Slice 1b: the git tests gone, the in-memory process for tests (built)
+
+- **The git tests go first** (the owner, 12-09: "正确的做法是 先删了这些测试 因为不会用这些git测试"): every case of Copies',
+  Delivery's and Map's tests that lays a repository or calls git, and the cases of Sessions' and Host's that test the
+  builder's delivery flow (submit, nudge, done, landing, tidy, the builder's own git tools) or lay a repository, each named
+  in its commit for the programs' redesign. What the programs' tests keep reads no repository: globs and catalogues, the
+  landing's judge and rows, the map's readers. The programs' production is untouched.
+- **Sessions' World** lays no repository and links no file of Delivery's tests: `FolderCopies` (a slot folder a holder
+  keeps, taken again after a restart, perhaps into another slot; its head always the base, so nothing commits or lands)
+  and `NoDelivery` stand where the real Copies and Delivery were. The one git the core still reads of a copy is the
+  builder kind's commit identity (`CommitIdentity.In`), so a slot is an empty repository made in-process, with no commit
+  and no git process: route slice 4 removes that read with the builder's delivery half (moving it behind `ICopies` would
+  change the frozen Copies' contract).
+- **`tests/Daoris.Testing`**, the one testing project (`testStub` in `tools/units.json`; its lines count in the drivers
+  unit's tests, where the stub agent's were): `MemoryProcesses`, the process port's fake side, runs a program's logic on a
+  thread of its own over a `Pipe` each way, with the spec's environment and folder, ends what it started with it and at its
+  own exit as a job does, measures no usage, and crashes as a host's death ends its jobs; `StubAgent`, the stub agent's
+  one logic over a `ProgramIo` (streams, variables, folder, id, starting itself again, exit, waits that end with the
+  process), which the project's executable runs over its own console and the in-memory host runs in the test's process;
+  `ProcessContract`, run on both sides (`HeldProcessesTests` in Hal's tests, `MemoryProcessesTests` in the kernel's);
+  `Scratch`. `Daoris.Drivers.Stub` and the twin scratch folders went. No production code serves the fake.
+- **On it**: Drivers' `Harness` runs the stub in memory; `real: true` starts it through Hal for what only a real process
+  shows (two stub-run cases on both sides: the executable's console and a cancel that ends the agent's child by its job;
+  and the memory a session teaches, read from a job). Sessions' World runs its parts in memory and a restart crashes
+  them; no crash case needed a real agent. Sessions' tests reference no Hal: Sessions is in the census's `core` and off
+  `onChange`.
+- **Held by the build**: the test projects that start no process import `Banned.props` (the kernel's, Access', Work's,
+  Views', Sessions' and the programs' Copies, Delivery and Map); Sessions' keep one start under a suppression that names
+  why (a junction, which no .NET call makes).
+- **The stray stubs** (seen 12-08 and 12-09, their test hosts gone): a usage read the fleet starts on its own after a turn
+  or a sign-in, under way as its test host ended. A child was made suspended and joined to its job after; a host that
+  ended between the two left it suspended in no job. `Child.StartIn` now names the job at the creation
+  (`PROC_THREAD_ATTRIBUTE_JOB_LIST`), proved by a host the test assembly runs and lets end while it starts processes.
+- **The checks** (owner 12-09): the test step's selection runs every suite only for the shared test settings or the
+  solution's project list (a props file, the banned list and the ceilings are judged by the build and the censuses), and
+  a branch that changes the checks is landed by its own, its receipt keyed by their version.
+- **The trial** (design 52, section 7) against the time account on main before 1a (`0fb6772`, every suite at once): the
+  test step 552.7 s to 61.6 s; Sessions 478.2 s to 55.9 s (238 cases to 200), Drivers 362.7 s to 51.9 s (380 to 383); alone,
+  Sessions' remaining 200 cases took 85 s with the stub as a process and 27 s in memory, Drivers' 54 s and about 20 s.
+  The contract green on both sides in each run; the core's production needs no suppression; production beyond the moves
+  changed by 8 lines (Hal's job named at the creation, the land's own checks). Kept.
+
 ## Slice 1a: the process port and the system layer (built)
 
 - **The port** (`src/Daoris.Kernel/Processes.cs`, beside `ProcessSpec`), shaped from what the callers read today:
@@ -67,23 +109,14 @@ on fakes except each boundary's own contract on its real side.
   `Marshal.GetDelegateForFunctionPointer`, the native doors), RS0030 an error,
   imported by Kernel, Access, Work, Sessions and Drivers; a planted project proves it (`tools/rebuild/bans.test.ts`). The
   references census reads `core` and `system` in `tools/units.json`: a core unit's projects and test projects never
-  reference the system layer, a test project outside the core may. Sessions is core by the route but not yet in the list:
-  its tests start the stub agent through the real host (its own rig and Delivery's, which it links) until 1b moves them
-  onto the in-memory process; it joins when they start no real process.
-- **Tests**: the process contract (`tests/Daoris.Hal.Tests/ProcessContract.cs`) is an abstract class over the port, its
+  reference the system layer, a test project outside the core may. Sessions is core by the route and joined the list in 1b
+  (above), once its tests ran the stub agent in memory; until then they started it through the real host.
+- **Tests**: the process contract (`ProcessContract`, in Hal's tests until 1b moved it to the testing project) is an abstract class over the port, its
   programs named by what they do; `HeldProcessesTests` is its real side, with what only the real side has (the job's
   usage, the record file, a failed record, the npm shim). The line reader and the peer are tested over in-memory pipes in
   the kernel, the line bound by a table of byte splits.
 - **The slow suites off the land** (the owner, 12-08): the test step runs the tests of the units `onChange` lists (Copies,
-  Delivery, Map, Plugins, Host, Sessions) only when the branch changes what a project builds from (its folder, its unit,
+  Delivery, Map, Plugins, Host, and Sessions until 1b) only when the branch changes what a project builds from (its folder, its unit,
   the files it links and the projects it references, read from its `.csproj`), through one solution filter; the shared
   test settings, the solution's project list or `--all` runs all (1b: a props file, the banned list and the ceilings
   are judged by the build step and the censuses, not by every suite).
-
-## Left to 1b
-
-`tests/Daoris.Testing` (the one testing project, `testStub` widened to it): an in-memory process host that runs a
-program's logic over `Pipe` pairs, the stub agent's logic as one class its executable and the in-memory process share,
-the contract's fake side; Drivers' transport tests and Sessions' tests on it (a crash case that needs a real agent keeps
-it with a suppression naming why, until slice 3); the process bans in each test project that then starts no process.
-Measured against the time account on main before 1a; kept or retired by the trial's criteria (design 52, section 7).
