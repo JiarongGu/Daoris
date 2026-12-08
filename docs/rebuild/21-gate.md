@@ -12,7 +12,7 @@ Root is the seat's actor: the window, or a headless host's console seat; no othe
 |---|---|
 | `Pdp` | `Gate` |
 | `Statement(Principal, Action, Resource, Paths?, Effect, Reviewer?, ...)` | `Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)` |
-| `Request` (two forms: `Act`, `Harness`) | `Call(Role?, Actor, Act, Place, Parts?, Paths?)`: one form |
+| `Request` (two forms: `Act`, `Harness`) | the kernel's `Act(Kind, Role?, Actor, Place, Session?)` with a `Command?` and `Paths?` (D412): one form |
 | `Effect { Allow, Review, Root }` | `Effect { Allow, Ask, Deny }`; an ask names its resolver, a role or `root` |
 | `daoris:<kind>`, `daoris:*`, `permission.ask` | `land`, `ask.part`, `run`, and `*` |
 | `Evaluate` | `Decide` (writes the fact) and `Explain` (the same walk, writes nothing: Settings and a re-check read it) |
@@ -37,7 +37,7 @@ of act `*` applies to every act that carries no pattern (today's `daoris:*`).
 ## The prefix and the two forms
 
 The `daoris:` prefix and the two forms go. The verb tells what a rule is about, so the prefix says nothing more, and one
-`Call` carries what either form carried: `Parts` for a `run`, `Paths` for a `land`. What matches still differs by act (a part
+`Act` (D412, `34-acts.md`; it was `Call` here) carries what either form carried: a `Command` of argv parts for a `run`, `Paths` for a `land`. What matches still differs by act (a part
 against a pattern, a path against a glob); that is the walk's one branch on the act, not a second form. A pattern belongs to
 `run` alone, paths to `land` alone, both refused at the write otherwise, so a pattern is never mistaken for an act.
 

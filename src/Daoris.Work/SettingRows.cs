@@ -87,7 +87,7 @@ sealed class SettingRows
     static List<string> Offered() => ["none", "root", "deny", .. CastRoles.All.Where(r => r != Panel.Role).Select(r => $"role:{r}")];
 
     /// <summary>The role an act's own row is the rule of: the builder's for a part (the starting rule names it), any role's for the rest.</summary>
-    static string RowRole(string kind) => kind == Call.Part ? CastRoles.Builder : "*";
+    static string RowRole(string kind) => kind == Act.Part ? CastRoles.Builder : "*";
 
     static bool Own(Rule s, string kind) => s.Role == RowRole(kind) && s.Act == kind && s.Place == Machine && s.Paths is not { Count: > 0 };
 
@@ -95,10 +95,10 @@ sealed class SettingRows
     /// rule too). A landing, whose acts name the files they change, has a second entry for the files of its rule with files, a line a glob.</summary>
     IEnumerable<Row> PolicyRows(string kind, IReadOnlyList<Rule> rules)
     {
-        var decision = policy.Explain(Call.Of(kind, Machine, "settings", kind == Call.Part ? CastRoles.Builder : null));
-        foreach (var role in rules.Where(s => s.Role != "*" && s.Act != Call.Run).Select(s => s.Role).Distinct())   // the strictest any role meets: a rule of one role is no "none"
-            if (policy.Explain(Call.Of(kind, Machine, "settings", role)) is var d && Gate.Strictness(d.Effect, d.Resolver) > Gate.Strictness(decision.Effect, decision.Resolver)) decision = d;
-        var title = Text.Of(kind == Call.Part ? "work.setting.policy.builder.part" : $"work.kind.{kind}");   // the part's row is the builder's rule: her parts are governed by the rules for her role
+        var decision = policy.Explain(Act.Of(kind, Machine, "settings", kind == Act.Part ? CastRoles.Builder : null));
+        foreach (var role in rules.Where(s => s.Role != "*" && s.Act != Act.Run).Select(s => s.Role).Distinct())   // the strictest any role meets: a rule of one role is no "none"
+            if (policy.Explain(Act.Of(kind, Machine, "settings", role)) is var d && Gate.Strictness(d.Effect, d.Resolver) > Gate.Strictness(decision.Effect, decision.Resolver)) decision = d;
+        var title = Text.Of(kind == Act.Part ? "work.setting.policy.builder.part" : $"work.kind.{kind}");   // the part's row is the builder's rule: her parts are governed by the rules for her role
         var source = decision.Rule is { } by
             ? new Text(new Words(by.Role == "*" ? WorkWords.PolicySource : WorkWords.PolicySource + ".role", new Dictionary<string, string> { ["kind"] = kind },
                 new Dictionary<string, Words> { ["action"] = new($"work.kind.{by.Act}"), ["place"] = Wording.Place(by.Place), ["role"] = Wording.Role(by.Role) }), null)
@@ -110,7 +110,7 @@ sealed class SettingRows
         var form = new FormSpec(new RowAct("set", Say("work.setting.act.set"), false), "value", Say("work.setting.policy.field"), 0, "value", Say("work.setting.policy.pick"), Initial: $"{id}/{value}");
         yield return Made(new Row(id, "setting", 0, title, source, RowState.Idle, null, null, null,
             rules.Any(s => Own(s, kind)) ? [new RowAct("clear", Say("work.setting.act.clear"), false)] : [], read, [.. options.Select(o => $"{id}/{o}")], Shape.Setting, "risk", null, form, value));
-        if (kind != Call.Land) yield break;
+        if (kind != Act.Land) yield break;
         var named = Landing(rules, kind);
         if (named is not null)   // the rule for some files, beside the act's own: the files it names and its effect
             yield return Made(new Row($"{id}/paths", "setting", 0, new Text(new Words("work.setting.policy.paths", new Dictionary<string, string> { ["paths"] = Words.List(named.Paths!) },
@@ -140,7 +140,7 @@ sealed class SettingRows
             var answers = new[] { Policy.Allow, Policy.Root, Policy.Deny }.Concat(cast[s.Place].Select(x => Policy.Reviewed + x)).Where(a => a != current && s.Until is null && s.Session is null)   // only an allow may end, and an ask or a deny cannot
                 .Select(a => new RowAct(Answering + a, new Words(WorkWords.RuleAnswerAct, null, new Dictionary<string, Words> { ["answer"] = WorkRows.AnswerWords(a) }), true,
                     Menu: Say(WorkWords.RuleAnswerMenu)));
-            var harness = s.Act == Call.Run;
+            var harness = s.Act == Act.Run;
             return Made(new Row(Gate.IdOf(s), "rule", 0, new Text(harness ? WorkRows.RuleWords(current, s.Role, s.Place, pattern: s.Pattern) : DaorisWords(s, current), null), new Text(detail, null),
                 RowState.Idle, null, s.Made, s.Until, [.. answers, new RowAct("remove", Say(WorkWords.RuleRemove), true)], read, [], Shape.Entry, "risk",
                 Form: harness && s.Until is null && s.Session is null ? WorkRows.PatternForm(new RowAct("set", Say(WorkWords.RuleSet), false), [s.Pattern!]) : null, Class: "fold quiet",
@@ -217,7 +217,7 @@ sealed class SettingRows
         var (place, role) = (row.Id["mode/".Length..row.Id.LastIndexOf('/')], row.Id[(row.Id.LastIndexOf('/') + 1)..]);
         if (Field(press) is not { } picked || !picked.StartsWith(row.Id + "/", StringComparison.Ordinal) || !CastRoles.Modes.Contains(picked[(row.Id.Length + 1)..])) return Say(WorkWords.RefusedField);
         if (casting.Read().Rows.FirstOrDefault(r => r.Place == place && r.Role == role) is not { } h) return Say(WorkWords.RefusedRow);
-        if ((h.Mode ?? "ask") == "ask" && picked[(row.Id.Length + 1)..] != "ask" && policy.WhyNot(by, new Rule(role, Call.Run, null, place, null, Effect.Allow, null, default, "")) is not null) return WorkWords.WiderWords(role);   // the gate would decide none of the role's commands: a loosening of `run`, which the bound decides
+        if ((h.Mode ?? "ask") == "ask" && picked[(row.Id.Length + 1)..] != "ask" && policy.WhyNot(by, new Rule(role, Act.Run, null, place, null, Effect.Allow, null, default, "")) is not null) return WorkWords.WiderWords(role);   // the gate would decide none of the role's commands: a loosening of `run`, which the bound decides
         return casting.Write(place, [h with { Mode = picked[(row.Id.Length + 1)..] }], []) ? null : Say("work.setting.refused.unreadable");
     }
 
@@ -280,7 +280,7 @@ sealed class SettingRows
         var typed = press.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(WorkRows.PatternField, out var v) ? v.GetString()?.Trim() : null;
         var answer = press.Verb.StartsWith(Answering, StringComparison.Ordinal) ? Policy.Unwire(press.Verb[Answering.Length..]) : null;
         var pattern = press.Verb == "set" ? Policy.Checked(typed ?? "") : null;
-        if (pattern is not null && rule.Act != Call.Run) return Say(WorkWords.RefusedField);   // a Daoris act is no pattern
+        if (pattern is not null && rule.Act != Act.Run) return Say(WorkWords.RefusedField);   // a Daoris act is no pattern
         Func<Rule?, Rule?> change = press.Verb == "remove" ? _ => null   // each a change of the policy's own copy, its uses counted once
             : stored => stored! with { Pattern = pattern ?? stored.Pattern, Effect = answer?.Effect ?? stored.Effect, Resolver = answer is null ? stored.Resolver : answer.Value.Resolver, By = by.Id };
         await policy.ChangeAsync(rule, change, by, ct);

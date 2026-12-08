@@ -121,7 +121,7 @@ static class AssistantTools
             var ask = new PartAsk(new RepoId(repo), title, brief)
             {
                 Said = said.IsValueCreated ? await said.Value : null, Saying = () => said.Value, From = new SessionId(by.Session),   // the said is written at the first open the gate lets pass
-                Card = new ActAsk(Daoris.Access.Call.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", by.Agent ?? Assistant.Role, RoleAsk.Within, $"{repo}: {title}\n{brief}"),
+                Card = new ActAsk(Daoris.Kernel.Act.Part, new RepoId(repo), $"{Deciding.Who(by)} asks {repo} for a part: {title}", by.Agent ?? Assistant.Role, RoleAsk.Within, $"{repo}: {title}\n{brief}"),
             };
             var parted = await units.Work.PartAsync(ask, by, ct);
             if (parted.Session is not null) front!.Refresh();   // her stream lists it, and the sidebar nests it under her

@@ -108,7 +108,7 @@ internal sealed class Asking(SessionManager manager, string session, SessionKind
         QuestionAnswer? answered = null;
         Outcome? outcome = null;
         SessionId? part = null;
-        var card = Carded(new ActAsk(Call.Part, repo, $"Line {session}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", folder())));
+        var card = Carded(new ActAsk(Act.Part, repo, $"Line {session}'s builder asks {repository} for a part: {title}\n{brief}", Agent, RoleAsk.Within, CopyPaths.Scrubbed($"{repository}: {title}\n{brief}", folder())));
         try
         {
             var ask = new PartAsk(repo, title, brief) { From = new SessionId(session), Card = card };

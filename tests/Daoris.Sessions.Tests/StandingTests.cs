@@ -178,8 +178,8 @@ public class StandingTests
         await world.Until(session, f => Parked(f), "the first turn settled");
         var ask = world.Spy.Started.Last().AskPermission;
         Task<PermissionReply> Ask(string command) => ask(new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""), Bound);
-        await world.Work.Access.SetAsync(new Rule("assistant", Call.Run, "npm test *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, Bound);
-        await world.Work.Access.SetAsync(new Rule("builder", Call.Run, "git *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, Bound);
+        await world.Work.Access.SetAsync(new Rule("assistant", Act.Run, "npm test *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, Bound);
+        await world.Work.Access.SetAsync(new Rule("builder", Act.Run, "git *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, Bound);
 
         Assert.Equal(ReplyKind.AllowOnce, (await Ask("npm test x").WaitAsync(World.Patience)).Kind);   // its role's rule at the machine answers: nobody is asked
         var asking = Ask("git status");   // the builder's rule is not its role's

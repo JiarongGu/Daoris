@@ -20,12 +20,12 @@ sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string
 /// another unit: its callers (the enforcement points) ask, and say a refusal in their own words.</summary>
 public sealed class Gate : IPermits
 {
-    const string Record = "policy", Writing = "policy-write", Star = Call.Any;
+    const string Record = "policy", Writing = "policy-write", Star = Act.Any;
     public const string Seeded = "seed", Root = "root";
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
 
     /// <summary>The closed list of the acts a rule may name besides `run`, `*` and the held acts (`Acts.Held`), compared exactly; a call outside it is root's, before any rule. A later slice adds its own here.</summary>
-    static readonly string[] Kinds = [Call.Land, Call.Part];
+    static readonly string[] Kinds = [Act.Land, Act.Part];
 
     /// <summary>The acts root may set, in order.</summary>
     public static IReadOnlyList<string> Actions { get; } = [.. Kinds.Order(StringComparer.Ordinal)];
@@ -39,12 +39,12 @@ public sealed class Gate : IPermits
     static readonly IReadOnlyList<Rule> Starting =
     [
         Seed(Star, Star, "machine", Effect.Allow),
-        Seed(CastRoles.Builder, Call.Part, "machine", Effect.Ask, "supervisor"),
-        Seed(Star, Call.Land, "machine", Effect.Ask, Root, paths: ["daoris.json", "daoris.lock", "**/.claude/**", "**/.codex/**", ".mcp.json"]),
+        Seed(CastRoles.Builder, Act.Part, "machine", Effect.Ask, "supervisor"),
+        Seed(Star, Act.Land, "machine", Effect.Ask, Root, paths: ["daoris.json", "daoris.lock", "**/.claude/**", "**/.codex/**", ".mcp.json"]),
         .. new[]
         {
             "Edit {repo}/**", "Write {repo}/**", "MultiEdit {repo}/**", "NotebookEdit {repo}/**", "Read {repo}/**", "Grep {repo}/**", "Glob {repo}/**", "mcp__daoris__ask *", "mcp__daoris__ask_part *", "mcp__daoris__say *", "mcp__daoris__git_status *", "mcp__daoris__git_diff *", "mcp__daoris__git_log *", "mcp__daoris__run_check *", "mcp__daoris__commit *", "mcp__daoris__run_script *",
-        }.Select(p => Seed(CastRoles.Builder, Call.Run, "machine", Effect.Allow, pattern: p)),
+        }.Select(p => Seed(CastRoles.Builder, Act.Run, "machine", Effect.Allow, pattern: p)),
     ];
 
     static IReadOnlyList<Rule> RulesOf(PolicyFile file) => file.Rules ?? Starting;
@@ -55,6 +55,7 @@ public sealed class Gate : IPermits
     readonly HashSet<string> told = [];
     readonly TimeProvider clock;
     readonly Func<string, bool> open;
+    readonly IWorkArea? places;
     readonly Dictionary<string, (int Uses, DateTimeOffset Last)> uses = [];
     DateTimeOffset written = DateTimeOffset.MinValue;
     bool unreadableSaid;
@@ -66,11 +67,12 @@ public sealed class Gate : IPermits
     sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable);
 
     /// <summary>`open` says whether a session is open (Work's reader of its sessions), so a closed session's rules are never in force; a reader that fails says it is not.</summary>
-    public Gate(string folder, TimeProvider clock, Func<string, bool> open)
+    public Gate(string folder, TimeProvider clock, Func<string, bool> open, IWorkArea? places = null)
     {
         this.folder = folder;
         this.clock = clock;
         this.open = open;
+        this.places = places;
         home = new FileStore(folder);
         journal = new FactLog<PolicyFact>(folder, "rules", clock);
         ledger = new FactLog<PolicyFact>(folder, "decided", clock);
@@ -158,15 +160,15 @@ public sealed class Gate : IPermits
     /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest, whose matched rules' uses are counted; a call refused or asked counts none). The
     /// subject is what the fact names (an ask's question, which the audit joins). A subject decided `again` (a landing's recheck) is written once for that subject and rule, wherever it is first acted on;
     /// it is marked told only once its fact is written, so a failed write is tried again. Any other is decided once and nothing of it is held, so the gate does not grow with every ask.</summary>
-    public Decision Decide(Call call, string? subject = null, bool again = false)
+    public Decision Decide(Act act, string? subject = null, bool again = false)
     {
         var used = new List<Rule>();
-        var decision = Walk(call, used);
-        if (decision.Effect != Effect.Allow) decision = decision with { Ended = EndedOf(call) };
-        if (call.Act == Call.Run && decision.Effect == Effect.Allow) { foreach (var rule in used) Used(rule); return decision; }
+        var decision = Walk(act, used);
+        if (decision.Effect != Effect.Allow) decision = decision with { Ended = EndedOf(act) };
+        if (act.Kind == Act.Run && decision.Effect == Effect.Allow) { foreach (var rule in used) Used(rule); return decision; }
         var key = decision.Rule is null ? null : Key(decision.Rule).Replace('\n', ' ');
         var subjectKey = $"{subject}|{key}|{decision.Effect}|{decision.Resolver}";
-        var fact = new PolicyFact("decided", Verdict: new(call.Role, call.Actor, call.Act, call.Place, call.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject, call.Session, decision.Rule?.Until));
+        var fact = new PolicyFact("decided", Verdict: new(act.Role, act.Actor, act.Kind, act.Place, act.Paths, decision.Effect, decision.Resolver, decision.Reason, key, subject, act.Session, decision.Rule?.Until));
         if (!again) ledger.Append(fact);   // the log locks itself: only a recheck's once-only needs the gate's lock
         else lock (told)
         {
@@ -182,7 +184,7 @@ public sealed class Gate : IPermits
     internal int Told { get { lock (told) return told.Count; } }
 
     /// <summary>The decision of a call by this caller: the seat's actor is allowed every act, and no rule is read against it; anyone else's is `Decide`'s.</summary>
-    public Decision Decide(Actor by, Call call, string? subject = null) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(call, subject);
+    public Decision Decide(Actor by, Act act, string? subject = null) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(act, subject);
 
     /// <summary>One line of the audit: a decision (its verdict) or a rule made, changed or removed (its rule and who wrote it), with its id (d or r and the log's sequence) and when.</summary>
     public sealed record Audited(string Id, DateTimeOffset At, string Type, Decided? Verdict, Rule? Rule, string? By);
@@ -200,44 +202,45 @@ public sealed class Gate : IPermits
     public static string IdOf(Rule rule) => "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Key(rule))))[..12].ToLowerInvariant();
 
     /// <summary>When the allow a call would have had ended, the latest end, where only rules that have ended stand between it and an allow: what a card says of an earlier grant.</summary>
-    DateTimeOffset? EndedOf(Call call)
+    DateTimeOffset? EndedOf(Act act)
     {
         var used = new List<Rule>();
-        var counted = Walk(call, used, null, true);
+        var counted = Walk(act, used, null, true);
         return counted.Effect == Effect.Allow ? used.Append(counted.Rule!).Where(s => s.Until is { } end && end <= clock.GetUtcNow()).Max(s => s.Until) : null;
     }
 
     /// <summary>The decision the call would get with these rules added (one of a key replaces the rule of it), written nowhere: what a card asks before it offers an allow, so none is offered that a stricter rule would leave without effect.</summary>
-    public Decision With(Call call, IReadOnlyList<Rule> candidates) => Walk(call, null, candidates);
+    public Decision With(Act act, IReadOnlyList<Rule> candidates) => Walk(act, null, candidates);
 
     /// <summary>The same decision, written nowhere: what Settings reads to say which rule decides, and a question's re-check of the decision its asker made.</summary>
-    public Decision Explain(Call call) => Walk(call, null);
+    public Decision Explain(Act act) => Walk(act, null);
 
     /// <summary>The one evaluation: of the rules whose role, act, place and paths match the call, the strictest wins (deny, then an ask of root, then of a role, then allow), root where
     /// none does, for an act the closed list does not name (before any rule) and where the policy cannot be read. A `run` meets only rules of the act `run`, a Daoris act only the others.
     /// Every simple command of a compound must be matched; the strictest part decides the whole. A pattern or glob that overruns its time matches only a rule stricter than allow. The rules
     /// that matched a `run` are put in <paramref name="used"/>.</summary>
-    Decision Walk(Call call, List<Rule>? used, IReadOnlyList<Rule>? extra = null, bool ended = false)
+    Decision Walk(Act act, List<Rule>? used, IReadOnlyList<Rule>? extra = null, bool ended = false)
     {
-        var run = call.Act == Call.Run;
-        var held = Acts.Held.Contains(call.Act);
-        if (!run && !held && !Kinds.Contains(call.Act)) return new(Effect.Ask, Root, null, Decision.Unknown);
-        var rules = Readable() is { } file ? Alive(RulesOf(file), call.Session, ended) : null;
+        var run = act.Kind == Act.Run;
+        var held = Acts.Held.Contains(act.Kind);
+        if (!run && !held && !Kinds.Contains(act.Kind)) return new(Effect.Ask, Root, null, Decision.Unknown);
+        var rules = Readable() is { } file ? Alive(RulesOf(file), act.Session, ended) : null;
         if (rules is null) return new(Effect.Ask, Root, null, Decision.Unreadable);
         if (extra is not null) rules = [.. rules.Where(s => extra.All(c => Key(c) != Key(s) || !Replaces(c, s))), .. extra.Where(c => rules.All(s => Key(s) != Key(c) || Replaces(c, s)))];   // a candidate that ends adds beside a rule it may not replace: it is dropped, and that rule decides
-        if (held) return Held(call.Role, call.Act, call.Place, rules);
-        var here = rules.Where(s => (s.Act == Call.Run) == run && (s.Role == Star || s.Role == call.Role) && Under(call.Place, s.Place)).ToList();
-        if (!run) return Decided(here.Where(s => s.Act == Star || s.Act == call.Act).Where(s => Fits(s, call.Paths)).MaxBy(Rank));
-        var ruled = (call.Parts ?? []).Select(part => here.Where(s => Matches(part, s)).MaxBy(Rank)).ToList();   // each part's strictest rule
+        if (held) return Held(act.Role, act.Kind, act.Place, rules);
+        var here = rules.Where(s => (s.Act == Act.Run) == run && (s.Role == Star || s.Role == act.Role) && Under(act.Place, s.Place)).ToList();
+        if (!run) return Decided(here.Where(s => s.Act == Star || s.Act == act.Kind).Where(s => Fits(s, act.Paths)).MaxBy(Rank));
+        var resolved = new Resolution(act.Command, places);   // asked afresh at each evaluation, so a link changed since the ask is seen
+        var ruled = (act.Command?.Parts ?? []).Select(part => here.Where(s => Matches(part, s, resolved)).MaxBy(Rank)).ToList();   // each part's strictest rule
         used?.AddRange(ruled.OfType<Rule>());
         if (ruled.FirstOrDefault(r => r?.Effect == Effect.Deny) is { } denied) return Decided(denied);   // a denied part denies the whole, whatever the others match or miss
         if (ruled.Count == 0 || ruled.Any(r => r is null)) return Decided(null);
         return Decided(ruled.MaxBy(r => Rank(r!)));
     }
 
-    static bool Matches(Func<string, bool> part, Rule rule)
+    static bool Matches(IReadOnlyList<string> part, Rule rule, Resolution resolved)
     {
-        try { return part(rule.Pattern!); }
+        try { return Matcher.Matches(rule.Pattern!, part, resolved); }
         catch (RegexMatchTimeoutException) { return Rank(rule) >= 2; }   // what cannot be read applies only where its rule asks root or denies: never where it passes, and never as an ask of a role, which would answer for root
     }
 
@@ -288,16 +291,16 @@ public sealed class Gate : IPermits
     static bool Valid(Rule? s) =>
         s is { Role.Length: > 0, Act.Length: > 0, Place.Length: > 0, By.Length: > 0 }
         && Enum.IsDefined(s.Effect) && (s.Effect == Effect.Ask) == !string.IsNullOrWhiteSpace(s.Resolver) && s.Resolver?.Trim() is not ("deny" or "allow")   // those two are the words of an effect, never of a resolver
-        && (s.Act == Call.Run) == !string.IsNullOrWhiteSpace(s.Pattern) && (s.Act is Call.Run or Star || Kinds.Contains(s.Act) || Acts.Held.Contains(s.Act)) && !(s.Effect == Effect.Ask && Acts.Held.Contains(s.Act))
-        && (s.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g)) && (s.Paths is not { Count: > 0 } || s.Act == Call.Land)
+        && (s.Act == Act.Run) == !string.IsNullOrWhiteSpace(s.Pattern) && (s.Act is Act.Run or Star || Kinds.Contains(s.Act) || Acts.Held.Contains(s.Act)) && !(s.Effect == Effect.Ask && Acts.Held.Contains(s.Act))
+        && (s.Paths ?? []).All(g => !string.IsNullOrWhiteSpace(g)) && (s.Paths is not { Count: > 0 } || s.Act == Act.Land)
         && (s.Effect == Effect.Allow || s.Until is null && s.Session is null) && s.Session is not { Length: 0 };   // only an allow may end: a restriction that lapsed would be a loosening nobody pressed
 
     /// <summary>What root may write: a valid rule in its clean form. Only a landing's rule names files, only a `run` rule a pattern.</summary>
     static Rule Admitted(Rule s)
     {
         var made = s with { Role = s.Role.Trim(), Act = s.Act.Trim(), Pattern = s.Pattern?.Trim() is { Length: > 0 } p ? p : null, Place = s.Place.Trim(), Paths = Clean(s.Paths), Resolver = s.Effect == Effect.Ask ? s.Resolver?.Trim() : null };
-        if (made.Act == Call.Run && made.Pattern is null) throw new AccessRefusedException(Refusal.Field, "a rule for a run needs a pattern");
-        if (made.Paths is not null && made.Act != Call.Land) throw new AccessRefusedException(Refusal.Paths, "only a landing's rule names files");
+        if (made.Act == Act.Run && made.Pattern is null) throw new AccessRefusedException(Refusal.Field, "a rule for a run needs a pattern");
+        if (made.Paths is not null && made.Act != Act.Land) throw new AccessRefusedException(Refusal.Paths, "only a landing's rule names files");
         if (!Valid(made with { By = "-" })) throw new AccessRefusedException(Refusal.Row, "a rule names a known act, a place and an effect");
         return made;
     }

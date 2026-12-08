@@ -13,7 +13,7 @@ public class QuestionTests
     static Question ToRole(string role = "reader", string place = "machine/ws/repo", string asker = "builder-1", string what = "Is this change sound?") =>
         new(asker, "sonnet", role, false, what, "", "", "", "", Deadline, "run-1") { Place = place };
 
-    static Question ToRoot(string what = "Force-push main?", string? act = Call.Run) =>
+    static Question ToRoot(string what = "Force-push main?", string? act = Act.Run) =>
         new("session-1", "opus", null, true, what, "it ships", "it stays", "the run's row", "read from the diff", Deadline, "run-1") { Place = "machine/ws/repo", ActKind = act };
 
     static void Cast(Scratch s, params string[] rows) =>
@@ -487,7 +487,7 @@ public class QuestionTests
         using var s = new Scratch();
         Cast(s, Row("reader", "machine"));   // a vacancy of a day: the exit is not waited for
         var work = s.Work();
-        var id = await work.AskAsync(ToRole() with { ActKind = Daoris.Access.Call.Run, Evidence = "npm test" }, Ct);   // a grant ruled `ask(role)`
+        var id = await work.AskAsync(ToRole() with { ActKind = Daoris.Kernel.Act.Run, Evidence = "npm test" }, Ct);   // a grant ruled `ask(role)`
         await work.FailedAsync(id, work.Unanswered().Single().Holder!, "the reader could not start", Ct);
 
         var row = await TheRow(work, id);

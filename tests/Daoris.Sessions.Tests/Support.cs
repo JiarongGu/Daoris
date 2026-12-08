@@ -252,7 +252,7 @@ sealed class World : IDisposable
         Spy = new SpyAgents(Fleet);
         // The composition: Work answers Delivery's port (nobody holds a role here, and no policy makes a landing root's).
         var actors = new Actors(Path.Combine(Scratch.Sub("work"), "actors"), Clock);
-        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Start = (session, repo) => { if (!Quiet) _ = SessionManager.StartPart(session, repo); }, Scheduler = Scheduler });
+        var work = new WorkUnit(new WorkOptions(Scratch.Sub("work"), new Bus(Path.Combine(Scratch.Sub("work"), "bus"), Clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus"))), Clock, actors) { PlaceOf = repo => $"machine/{repo.Value}", Area = new CopyArea(), Start = (session, repo) => { if (!Quiet) _ = SessionManager.StartPart(session, repo); }, Scheduler = Scheduler });
         Taking = new MovingCopies(Copies, () => { }) { Hold = HeldTakes?.Task };
         Delivery = new WatchedDelivery(new DeliveryUnit(new DeliveryOptions(Copies, repo => Locate(repo.Value), Scratch.Sub("delivery"),
             Scheduler, Clock) { Inquirer = new AgentInquirer(Spy), Reviews = new Daoris.Work.Reviews(work, new NobodySeats(), Clock), Permits = work.Access, Seats = new BuilderCastOver(() => null, () => false, () => null, new NobodySeats(), () => ReaderAgent), Bus = work.Bus, Self = actors.Mint(ActorKind.Job, null, new ActorScope("delivery")), Actors = actors }));

@@ -20,12 +20,12 @@ sealed class Area(params string[] forbidden) : IWorkArea
 
 /// <summary>Access alone matches an act's command against a rule's pattern, token by token, purely: the program by its name, any other token as written, `{repo}/glob` a place inside the work area, a last
 /// `*` any remaining tokens none of which may match a `!glob`; where a glob overruns its bound the match throws, and the gate applies it only where it is stricter than allow.</summary>
-public class MatchTests
+public class MatcherTests
 {
     const string Root = "/copy";
 
     static bool Is(string pattern, string argv, Area? area = null) =>
-        Match.Matches(pattern, argv.Split(' '), new Resolution(new ActCommand([argv.Split(' ')], Root, Root), area ?? new Area()));
+        Matcher.Matches(pattern, argv.Split(' '), new Resolution(new ActCommand([argv.Split(' ')], Root, Root), area ?? new Area()));
 
     [Theory]
     [InlineData("npm test *", "npm test -- --watch=false", true)]
@@ -68,8 +68,8 @@ public class MatchTests
     [Fact]
     public void A_work_area_with_no_root_places_nothing_and_neither_does_a_gate_with_none()
     {
-        Assert.False(Match.Matches("rm {repo}/**", ["rm", "a"], new Resolution(new ActCommand([["rm", "a"]], null, null), new Area())));
-        Assert.False(Match.Matches("rm {repo}/**", ["rm", "a"], new Resolution(new ActCommand([["rm", "a"]], Root, Root), null)));
+        Assert.False(Matcher.Matches("rm {repo}/**", ["rm", "a"], new Resolution(new ActCommand([["rm", "a"]], null, null), new Area())));
+        Assert.False(Matcher.Matches("rm {repo}/**", ["rm", "a"], new Resolution(new ActCommand([["rm", "a"]], Root, Root), null)));
     }
 
     [Fact]
@@ -78,9 +78,9 @@ public class MatchTests
         var area = new Area();
         var command = new ActCommand([["Edit", "a.cs"]], Root, Root);
         var one = new Resolution(command, area);
-        Assert.True(Match.Matches("Edit {repo}/*.cs", ["Edit", "a.cs"], one) && Match.Matches("Edit {repo}/**", ["Edit", "a.cs"], one));
+        Assert.True(Matcher.Matches("Edit {repo}/*.cs", ["Edit", "a.cs"], one) && Matcher.Matches("Edit {repo}/**", ["Edit", "a.cs"], one));
         Assert.Equal(1, area.Asked);
-        Assert.True(Match.Matches("Edit {repo}/*.cs", ["Edit", "a.cs"], new Resolution(command, area)));
+        Assert.True(Matcher.Matches("Edit {repo}/*.cs", ["Edit", "a.cs"], new Resolution(command, area)));
         Assert.Equal(2, area.Asked);
     }
 
@@ -105,8 +105,8 @@ public class MatchTests
     [InlineData("Set-Location src", null)]
     [InlineData("pushd src", null)]
     [InlineData("rm !x", null)]
-    public void The_card_suggests_the_narrow_pattern_Claude_Code_would_for_a_simple_command_or_none(string argv, string? suggested) => Assert.Equal(suggested, Match.Suggest(argv.Split(' ')));
+    public void The_card_suggests_the_narrow_pattern_Claude_Code_would_for_a_simple_command_or_none(string argv, string? suggested) => Assert.Equal(suggested, Matcher.Suggest(argv.Split(' ')));
 
     [Fact]
-    public void A_word_with_a_space_has_no_pattern() => Assert.Null(Match.Suggest(["echo", "a b"]));
+    public void A_word_with_a_space_has_no_pattern() => Assert.Null(Matcher.Suggest(["echo", "a b"]));
 }

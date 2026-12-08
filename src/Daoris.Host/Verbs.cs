@@ -196,7 +196,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
         return $"removed {action} at {place}";
     }
 
-    static (string Act, string? Pattern) Acted(string word) => word.StartsWith("run:", StringComparison.Ordinal) ? (Call.Run, word["run:".Length..]) : (word, null);
+    static (string Act, string? Pattern) Acted(string word) => word.StartsWith("run:", StringComparison.Ordinal) ? (Act.Run, word["run:".Length..]) : (word, null);
 
     static (string Role, string[] Tail) Principal(string[] words) => words is ["--role", var role, .. var rest] ? (role, rest) : ("*", words);
 }

@@ -39,7 +39,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - **verdict**: a check's or a reviewer's judged answer (Doctrine `Verdict`, the reviewer patterns). The stored
   `Called.Verdict` keeps its name but holds who a permission ask was put to (`root` or `role:<r>`); its answer is the
   call's `Outcome`.
-- **act**: the operation named in a rule (`Call.Act`, `Rule.Act`) and Map's stored `Act`.
+- **act**: the operation one actor asks, as data (D412, `docs/rebuild/34-acts.md`): the kernel's immutable `Act` (its OS twin is a system call's arguments as the kernel reads them; Cedar's request); `Rule.Act` names the kind a rule is for, the kernel's static `Acts` holds the held act names, and Map's stored `Act` is its own enum.
 - **machine**: the kernel's `IMachine` (to move to the system layer), the "machine" place, `WorkOptions.Machine`.
 - **usage**: `AccountUsage` is a provider's limits and spend; `Tokens`, `Spent` and the fact `Used` are clear.
 - **press**: the row's press, a button's act, and the kernel row `Press`.

@@ -29,7 +29,7 @@ public sealed class Reviews(Work work, ISeats seats, TimeProvider? clock = null)
             ? new Question($"delivery:{session.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the landing stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths root's", deadline, subject)
                 { ActKind = IReviews.Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths,
-                    Named = work.Access.Explain(Call.Of(IReviews.Land, place, $"delivery:{session.Value}", CastRoles.Builder, paths ?? [])).Rule?.Paths is { Count: > 0 } }
+                    Named = work.Access.Explain(Act.Of(IReviews.Land, place, $"delivery:{session.Value}", CastRoles.Builder, paths ?? [])).Rule?.Paths is { Count: > 0 } }
             : new Question($"delivery:{session.Value}", "none", role, false, notGiven ? why : $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
                 { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = notGiven };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit; root's has no holder to walk to
         question = question with { Place = place };
@@ -38,7 +38,7 @@ public sealed class Reviews(Work work, ISeats seats, TimeProvider? clock = null)
 
     public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
-        var call = Call.Of(IReviews.Land, seats.PlaceOf(repo), $"line:{line}", CastRoles.Builder, paths);   // a landing is the line's builder's act
+        var call = Act.Of(IReviews.Land, seats.PlaceOf(repo), $"line:{line}", CastRoles.Builder, paths);   // a landing is the line's builder's act
         return (once is null ? work.Access.Explain(call) : work.Access.Decide(call, once, again: true)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IReviews.Denied : decision.Resolver;
     }
 

@@ -30,7 +30,7 @@ public class SettingsTests
         using var s = new Scratch();
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
-        Effect Spend() => work.Access.Decide(Call.Of("land", "machine/ws/repo", "a")).Effect;
+        Effect Spend() => work.Access.Decide(Act.Of("land", "machine/ws/repo", "a")).Effect;
         var spend = await Shown(settings, "policy/land");
         Assert.Equal(("none", "work.setting.policy.source", "work.kind.*"), (spend.Class, spend.Detail!.Words!.Key, spend.Detail.Words.Parts!["action"].Key));   // the starting statement decides
 
@@ -44,7 +44,7 @@ public class SettingsTests
         Assert.Equal(Effect.Ask, Spend());   // at once: no card, no accept
         Assert.Equal("work.refused.field", (await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/nonsense"), set.Row.Version, work.Actors.Root), Ct)).Refusal!.Key);
         set = await settings.PressAsync(new Press(spend.Id, "set", Said("policy/land/deny"), set.Row.Version, work.Actors.Root), Ct);   // a deny is a pick like the others, and root's press is not refused by it
-        Assert.Equal(("deny", Effect.Deny), (set.Row!.Class, work.Access.Decide(Call.Of("land", "machine/ws/repo", "a")).Effect));
+        Assert.Equal(("deny", Effect.Deny), (set.Row!.Class, work.Access.Decide(Act.Of("land", "machine/ws/repo", "a")).Effect));
 
         var cleared = await settings.PressAsync(new Press(spend.Id, "clear", null, set.Row.Version, work.Actors.Root), Ct);
         Assert.Equal(("none", "work.kind.*"), (cleared.Row!.Class, cleared.Row.Detail!.Words!.Parts!["action"].Key));
@@ -172,8 +172,8 @@ public class SettingsTests
         using var work = s.Work();
         var settings = work.Rows.Single(r => r.Kind == "setting");
         async Task Press(string id, string verb, JsonElement? said = null) { var row = await Shown(settings, id); await settings.PressAsync(new Press(id, verb, said, row.Version, work.Actors.Root), Ct); }
-        Effect Publish() => work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Effect;   // what a builder's part actually gets
-        string Landing(string path) => work.Access.Decide(Call.Of("land", "machine/ws/repo", "a", null, [path])) is var d && d.Effect == Effect.Allow ? "allow" : d.Resolver!;
+        Effect Publish() => work.Access.Decide(Act.Of("ask.part", "machine/ws/repo", "a", "builder")).Effect;   // what a builder's part actually gets
+        string Landing(string path) => work.Access.Decide(Act.Of("land", "machine/ws/repo", "a", null, [path])) is var d && d.Effect == Effect.Allow ? "allow" : d.Resolver!;
 
         Assert.Equal(("none", "daoris.json\ndaoris.lock\n**/.claude/**\n**/.codex/**\n.mcp.json"), ((await Shown(settings, "policy/land")).Class, (await Shown(settings, "policy/land/paths/files")).Form!.Initial));
         var named = await Shown(settings, "policy/land/paths");   // the landing's statement for files is shown beside the act's own row
@@ -190,7 +190,7 @@ public class SettingsTests
 
         Assert.Equal(Effect.Ask, Publish());
         await Press("policy/ask.part", "set", Said("policy/ask.part/root"));   // the row writes the builder's own rule, the seed's key
-        Assert.Equal(IReviews.Root, work.Access.Decide(Call.Of("ask.part", "machine/ws/repo", "a", "builder")).Resolver);
+        Assert.Equal(IReviews.Root, work.Access.Decide(Act.Of("ask.part", "machine/ws/repo", "a", "builder")).Resolver);
         await Press("policy/ask.part", "clear");   // nothing is out of root's reach
         Assert.Equal(Effect.Allow, Publish());   // `*` applies again, and the row says which statement gave it
         var publish = await Shown(settings, "policy/ask.part");
@@ -207,8 +207,8 @@ public class SettingsTests
         var clock = new FakeClock();
         using var work = s.Work(clock);
         var session = await work.Opened(await work.SayAsync("go", work.Actors.Root, Ct), new RepoId("alpha"), "the api", "b");
-        await work.Access.SetAsync(new Rule("builder", Call.Run, "npm test *", "machine/ws", null, Effect.Allow, null, default, "", Until: clock.Now.AddHours(1)), work.Actors.Root, Ct);
-        await work.Access.SetAsync(new Rule("builder", Call.Run, "npm run *", "machine/ws", null, Effect.Allow, null, default, "", Session: session.Value), work.Actors.Root, Ct);
+        await work.Access.SetAsync(new Rule("builder", Act.Run, "npm test *", "machine/ws", null, Effect.Allow, null, default, "", Until: clock.Now.AddHours(1)), work.Actors.Root, Ct);
+        await work.Access.SetAsync(new Rule("builder", Act.Run, "npm run *", "machine/ws", null, Effect.Allow, null, default, "", Session: session.Value), work.Actors.Root, Ct);
         var settings = work.Rows.Single(r => r.Kind == "setting");
         async Task<Row> RuleOf(string pattern)
         {
@@ -231,9 +231,9 @@ public class SettingsTests
         using var s = new Scratch();
         var clock = new FakeClock();
         using var work = s.Work(clock);
-        await work.Access.SetAsync(new Rule("builder", Call.Run, "make docs *", "machine/ws/repo", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
+        await work.Access.SetAsync(new Rule("builder", Act.Run, "make docs *", "machine/ws/repo", null, Effect.Allow, null, default, ""), work.Actors.Root, Ct);
         var id = await work.AskRun(new Question("line:l:t", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
-            { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["make docs *", "make lint *"]) }, Ct);
+            { Place = "machine/ws/repo", ActKind = Act.Run, Suggestion = new("builder", ["make docs *", "make lint *"]) }, Ct);
         var card = await Shown(work.Rows.Single(r => r.Kind == "question"), $"question/{id.Value}");
         Assert.Null((await work.Rows.Single(r => r.Kind == "question").PressAsync(new Press(card.Id, "for-60", null, card.Version, work.Actors.Root), Ct)).Refusal);
         var rules = work.Access.Standing().Rules;
@@ -248,12 +248,12 @@ public class SettingsTests
         var clock = new FakeClock();
         using var work = s.Work(clock);
         File.WriteAllText(System.IO.Path.Combine(s.Path, "casting.json"), """{"roles":[{"role":"supervisor","place":"machine","agent":"stub","account":"any"}]}""");
-        Decision Asked(string command, string place = "machine/ws/repo") => work.Access.Decide(Call.Running("builder", place, "line:l", [p => p == command || p.EndsWith(" *") && (command + " ").StartsWith(p[..^1])]));
+        Decision Asked(string command, string place = "machine/ws/repo") => work.Access.Decide(Act.Running("builder", place, "line:l", [command.Split(' ')]));
         var questions = work.Rows.Single(r => r.Kind == "question");
         async Task<Row> Always(string verb, string pattern, params string[] suggested)
         {
             var id = await work.AskRun(new Question("line:l:" + verb, "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
-                { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", suggested is [] ? ["npm test *"] : suggested) }, Ct);
+                { Place = "machine/ws/repo", ActKind = Act.Run, Suggestion = new("builder", suggested is [] ? ["npm test *"] : suggested) }, Ct);
             var card = await Shown(questions, $"question/{id.Value}");
             Assert.Equal((suggested is [] ? "npm test *" : string.Join('\n', suggested), "pattern"), (card.Form!.Initial, card.Form.Field));   // the narrow suggestions, a line each, which root may widen
             Assert.Equal("work.refused.permission", (await questions.PressAsync(new Press(card.Id, verb, Said(pattern, "pattern"), card.Version, work.Holder()), Ct)).Refusal!.Key);   // root's channel alone
@@ -263,11 +263,11 @@ public class SettingsTests
         }
         Assert.Equal("work.answer.broad", (await Always("always-repository", "npm *")).Detail!.Words!.Key);   // an allow broader than any suggestion is said on the card
         Assert.NotEqual("work.answer.broad", (await Always("always-repository", "npm test *")).Detail!.Words!.Key);
-        await work.Access.SetAsync(new Rule("builder", Call.Run, "npm test *", "machine/ws/repo", null, Effect.Ask, "supervisor", default, ""), work.Actors.Root, Ct);   // a role's review, set in Settings
+        await work.Access.SetAsync(new Rule("builder", Act.Run, "npm test *", "machine/ws/repo", null, Effect.Ask, "supervisor", default, ""), work.Actors.Root, Ct);   // a role's review, set in Settings
         await Always("always-repository", "", "make docs *", "make lint *");   // a compound's always: a statement a part, the suggestions kept where the field says none
         Assert.Equal((Effect.Allow, Effect.Allow), (Asked("make docs html").Effect, Asked("make lint").Effect));
         var many = await Shown(questions, "question/" + (await work.AskRun(new Question("line:l:many", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
-            { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["yarn test *"]) }, Ct)).Value);
+            { Place = "machine/ws/repo", ActKind = Act.Run, Suggestion = new("builder", ["yarn test *"]) }, Ct)).Value);
         var six = new Press(many.Id, "always-repository", Said("a\nb\nc\nd\ne\nf", "pattern"), many.Version, work.Actors.Root);
         Assert.Equal("work.rule.refused.many", (await questions.PressAsync(six, Ct)).Refusal!.Key);   // never cut short in silence
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));

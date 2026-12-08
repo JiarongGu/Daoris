@@ -12,7 +12,7 @@ public class CardTests
 
     static Row Card(Question q) => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true).Single(r => r.Kind == "question");
 
-    static Question Asked(string? act = Call.Run, string place = "machine/ws/repo") =>
+    static Question Asked(string? act = Act.Run, string place = "machine/ws/repo") =>
         new("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddMinutes(8), "l") { ActKind = act, Place = place, Principal = "builder", Evidence = "npm test", AskerActor = "builder" };
 
     [Fact]

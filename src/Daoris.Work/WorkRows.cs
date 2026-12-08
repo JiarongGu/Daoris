@@ -81,7 +81,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>Root's answers: yes and no, worded Yes and No where the card is a judgement; to a permission ask Once, *From now on* (the <paramref name="granted"/> allows and the link to the rules in Settings), No, then *Never* (its denies), in that order. A card that changes
     /// the rules or the roles (`grant`, `configure`) or has none left to offer is Once and No alone: a standing power is given in Settings.</summary>
     static IReadOnlyList<Kernel.Rows.RowAction> Answers(Question a, IReadOnlyList<Kernel.Rows.RowAction> granted) => a.ActKind is Acts.Configure or Acts.Grant ? [new("yes", WorkWords.Say(WorkWords.ActOnce), true), YesNo[1]]
-        : a.ActKind != Call.Run && a.Suggestion is null ? YesNo
+        : a.ActKind != Act.Run && a.Suggestion is null ? YesNo
         : [new("yes", WorkWords.Say(WorkWords.ActOnce), true, Tip: WorkWords.Say(WorkWords.OnceTip)), .. granted.Where(g => !g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal)), YesNo[1] with { Tip = WorkWords.Say(WorkWords.NoTip) }, .. granted.Where(g => g.Verb.StartsWith(Policy.Never, StringComparison.Ordinal))];
 
     /// <summary>The answers that write a rule, each a rule for the asking role: <see cref="Policy.Offers"/>, in its order (for the asking session only where the ledger holds it open: <paramref name="session"/>; then the items of one menu, *Always…*), only the verbs
@@ -155,7 +155,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : a.ActKind == Question.Say ? [WorkWords.SayExit, WorkWords.SayExit, WorkWords.SayExit] : null;
             var held = q.Held switch { "exit" => new Dictionary<string, DateTimeOffset> { ["since"] = q.Since }, "vacant" when q.VacantUntil is { } until => new Dictionary<string, DateTimeOffset> { ["until"] = until }, _ => null };   // typed times, drawn in the reader's local time
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
-                : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Call.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
+                : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Act.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
             var granted = Grants(a, sessionOpen?.Invoke(a.AskerActor) == true, effective?.Invoke(a));   // what a card may offer to write a rule, each answer only where it changes the decision
             var lapsed = kinded && a.Ended is not null && does is WorkWords.PermissionDetail or WorkWords.PermissionDetailBare or WorkWords.ConfigureDetail;   // an earlier grant ended: the detail begins by saying so
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is root's card.
@@ -167,7 +167,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
                 : q.Withdrawn ? Text.Of(WorkWords.WithdrawnDetail)
                 : decided is null && q.Held is "exit" or "vacant" ? new Text(WithTried(new Words(q.Held == "exit" ? WorkWords.ExitDetail : WorkWords.VacantDetail, null, null, held)), null)
                 : a.Suggestion?.Beneath is { } stricter && granted.Count == 0 ? new Text(Beneath(stricter, asker), null)
-                : a.ActKind == Call.Run && decided is null ? a.Ended is { } ended0 ? new Text(new Words(WorkWords.PermissionEnded, null, null, new Dictionary<string, DateTimeOffset> { ["until"] = ended0 }), null) : null   // the headline and the answers' tips say it all
+                : a.ActKind == Act.Run && decided is null ? a.Ended is { } ended0 ? new Text(new Words(WorkWords.PermissionEnded, null, null, new Dictionary<string, DateTimeOffset> { ["until"] = ended0 }), null) : null   // the headline and the answers' tips say it all
                 : new Text(WithTried(new Words(kinded ? does + (lapsed ? ".ended" : "") : WorkWords.QuestionDetail, decided is null && does == WorkWords.PermissionDetail && kinded ? args(("places", a.Places!)) : null, asker,
                     decided is not null ? held : lapsed ? new Dictionary<string, DateTimeOffset> { ["until"] = a.Ended!.Value } : null)), null);
             var state = q.Answer is { } ended ? ended.Outcome is Kernel.Outcome.Pass or Kernel.Outcome.Refused ? RowState.Done : RowState.Failed
@@ -186,7 +186,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             static string n(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (a.Evidence is { } evidence)   // whole, or past its bound saying how long it was; captioned by what is decided on: a commit to land, a piece, else what was asked to run
                 rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(new Words(a.ActKind switch { IReviews.Land or Reviews.Check => a.EvidenceLength is null ? WorkWords.EvidenceLand : WorkWords.EvidenceLandCut,
-                    Call.Part => a.EvidenceLength is null ? WorkWords.EvidencePiece : WorkWords.EvidencePieceCut, Question.Say => a.EvidenceLength is null ? WorkWords.EvidenceSaid : WorkWords.EvidenceSaidCut, _ => a.EvidenceLength is null ? WorkWords.Evidence : WorkWords.EvidenceCut },
+                    Act.Part => a.EvidenceLength is null ? WorkWords.EvidencePiece : WorkWords.EvidencePieceCut, Question.Say => a.EvidenceLength is null ? WorkWords.EvidenceSaid : WorkWords.EvidenceSaidCut, _ => a.EvidenceLength is null ? WorkWords.Evidence : WorkWords.EvidenceCut },
                     args(("lines", n(evidence.Count(c => c == (char)10) + 1)), ("length", n(a.EvidenceLength ?? 0)), ("shown", n(evidence.Length))), asker), null)));   // its lines counted, so none can hide past the well's end; past its bound each kind's caption has its cut variant
             var requests = (q.Requests ?? []).Select(r => $"request/{r}").ToList();
             if (talking && q.Answer is { } told)   // the answer's words stand here once, where they are its answerer's own, the row saying who answered beneath them; else the row says it
@@ -198,7 +198,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var parts = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, agent: h.Agent) : Kernel.Actors.Worded(ActorKind.Agent, a.Role) };
             if (q.Answer is { } o) parts["outcome"] = o.Outcome.Worded();
             var title = talking && !kinded ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null)   // a say's talk keeps its kind's title
-                : a is { ActKind: IReviews.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : a.ActKind == Call.Run ? new Text(Headline(a), null) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
+                : a is { ActKind: IReviews.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : a.ActKind == Act.Run ? new Text(Headline(a), null) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
             var answers = open && q.Held is "root" or "exit" ? Answers(a, granted) : [];
             var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, machined?.Until ?? (open && q.Held == "vacant" ? q.VacantUntil : a.Deadline), answers,

@@ -29,7 +29,7 @@ public class RecordsTests
         using var work = s.Work(clock);
         var questions = work.Rows.Single(r => r.Kind == "question");
         var id = await work.AskRun(new Question("line:l:never", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l")
-            { Place = "machine/ws/repo", ActKind = Call.Run, Suggestion = new("builder", ["npm publish *"]) }, Ct);
+            { Place = "machine/ws/repo", ActKind = Act.Run, Suggestion = new("builder", ["npm publish *"]) }, Ct);
         var card = await Waiting(questions);
         clock.Now = clock.Now.AddMinutes(5);
         Assert.Null((await questions.PressAsync(new Press(card.Id, "never-repository", null, card.Version, work.Actors.Root), Ct)).Refusal);

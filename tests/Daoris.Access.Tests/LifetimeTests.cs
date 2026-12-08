@@ -17,7 +17,7 @@ public sealed class LifetimeTests : IDisposable
     static Rule Allow(string role, string act, string place, DateTimeOffset? until = null, string? session = null, string? pattern = null) =>
         new(role, act, pattern, place, null, Effect.Allow, null, default, "", Until: until, Session: session);
 
-    Decision Configure(Gate gate, string? session = null) => gate.Decide(Call.Of(Acts.Configure, Repo, "a", "assistant", session: session));
+    Decision Configure(Gate gate, string? session = null) => gate.Decide(Act.Of(Acts.Configure, Repo, "a", "assistant", session: session));
 
     int Facts(string log, string type) => File.ReadAllLines(Path.Combine(s.Path, log + ".jsonl")).Count(l => l.Contains($"\"{type}\""));
 
@@ -60,9 +60,9 @@ public sealed class LifetimeTests : IDisposable
         var gate = new Gate(s.Path, clock, id => open.Contains(id));
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo, session: "s-1"), s.Root, Ct);
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo, session: "s-2"), s.Root, Ct);   // a rule of its own beside the first
-        await gate.SetAsync(Allow("builder", Call.Run, "machine", session: "s-1", pattern: "ls *"), s.Root, Ct);
+        await gate.SetAsync(Allow("builder", Act.Run, "machine", session: "s-1", pattern: "ls *"), s.Root, Ct);
         Assert.Equal([Effect.Allow, Effect.Allow, Effect.Ask, Effect.Ask], [Configure(gate, "s-1").Effect, Configure(gate, "s-2").Effect, Configure(gate, "s-3").Effect, Configure(gate).Effect]);
-        Decision Ran(string session) => gate.Decide(Call.Running("builder", Repo, "a", [p => p == "ls *"], session));
+        Decision Ran(string session) => gate.Decide(Act.Running("builder", Repo, "a", [["ls", "x"]], session));
         Assert.Equal([Effect.Allow, Effect.Ask], [Ran("s-1").Effect, Ran("s-2").Effect]);
         Assert.Contains("s-1", File.ReadAllText(Path.Combine(s.Path, "decided.jsonl")));   // the decision says whose session it was
 
@@ -79,7 +79,7 @@ public sealed class LifetimeTests : IDisposable
         var gate = new Gate(s.Path, clock, _ => throw new IOException("the ledger cannot be read"));
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo), s.Root, Ct);
         await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/other", session: "s-1"), s.Root, Ct);
-        Assert.Equal([Effect.Allow, Effect.Allow, Effect.Ask], [Configure(gate).Effect, Configure(gate, "s-2").Effect, gate.Decide(Call.Of(Acts.Configure, "machine/other", "a", "assistant", session: "s-1")).Effect]);
+        Assert.Equal([Effect.Allow, Effect.Allow, Effect.Ask], [Configure(gate).Effect, Configure(gate, "s-2").Effect, gate.Decide(Act.Of(Acts.Configure, "machine/other", "a", "assistant", session: "s-1")).Effect]);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class LifetimeTests : IDisposable
         var gate = s.Policy(clock);
         var until = clock.Now.AddHours(1);
         Assert.Equal(Refusal.Row, await Refused(gate.SetAsync(new("assistant", Acts.Configure, null, Repo, null, Effect.Deny, null, default, "", Until: until), s.Root, Ct)));
-        Assert.Equal(Refusal.Row, await Refused(gate.SetAsync(new("builder", Call.Part, null, Repo, null, Effect.Ask, "supervisor", default, "", Session: "s-1"), s.Root, Ct)));
+        Assert.Equal(Refusal.Row, await Refused(gate.SetAsync(new("builder", Act.Part, null, Repo, null, Effect.Ask, "supervisor", default, "", Session: "s-1"), s.Root, Ct)));
     }
 
     [Fact]
@@ -108,14 +108,14 @@ public sealed class LifetimeTests : IDisposable
     public async Task A_candidate_allow_tried_against_a_call_names_the_stricter_rule_that_still_decides_and_allows_where_there_is_none()
     {
         var gate = s.Policy(clock);
-        await gate.SetAsync(new("builder", Call.Run, "git *", "machine", null, Effect.Ask, "supervisor", default, ""), s.Root, Ct);
-        IReadOnlyList<Rule> Candidates(params string[] patterns) => [.. patterns.Select(p => Allow("builder", Call.Run, Repo, pattern: p))];
-        var git = Call.Running("builder", Repo, "a", [p => p is "git *" or "git status *"]);
+        await gate.SetAsync(new("builder", Act.Run, "git *", "machine", null, Effect.Ask, "supervisor", default, ""), s.Root, Ct);
+        IReadOnlyList<Rule> Candidates(params string[] patterns) => [.. patterns.Select(p => Allow("builder", Act.Run, Repo, pattern: p))];
+        var git = Act.Running("builder", Repo, "a", [["git", "status"]]);
         var beneath = gate.With(git, Candidates("git status *"));
         Assert.Equal((Effect.Ask, "git *"), (beneath.Effect, beneath.Rule!.Pattern));   // the rule a card names
-        var free = gate.With(Call.Running("builder", Repo, "a", [p => p == "ls *"]), Candidates("ls *"));
+        var free = gate.With(Act.Running("builder", Repo, "a", [["ls", "x"]]), Candidates("ls *"));
         Assert.Equal(Effect.Allow, free.Effect);
-        Assert.NotEqual(Effect.Allow, gate.Explain(Call.Running("builder", Repo, "a", [p => p == "ls *"])).Effect);   // written nowhere
+        Assert.NotEqual(Effect.Allow, gate.Explain(Act.Running("builder", Repo, "a", [["ls", "x"]])).Effect);   // written nowhere
     }
 
     [Fact]
@@ -124,11 +124,11 @@ public sealed class LifetimeTests : IDisposable
         var gate = s.Policy(clock);
         await gate.SetAsync(Allow("writer", Acts.Grant, "machine"), s.Root, Ct);
         var until = clock.Now.AddHours(1);
-        await gate.SetAsync(Allow("helper", Call.Run, "machine", until, pattern: "ls *"), s.Root, Ct);
+        await gate.SetAsync(Allow("helper", Act.Run, "machine", until, pattern: "ls *"), s.Root, Ct);
         var writer = Agent("writer");
-        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("helper", Call.Run, "machine", pattern: "ls *"), writer, Ct)));   // an always
-        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("helper", Call.Run, "machine", until.AddHours(1), pattern: "ls *"), writer, Ct)));   // later
-        await gate.SetAsync(Allow("helper", Call.Run, "machine", until.AddMinutes(-30), pattern: "ls *"), writer, Ct);   // sooner
+        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("helper", Act.Run, "machine", pattern: "ls *"), writer, Ct)));   // an always
+        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("helper", Act.Run, "machine", until.AddHours(1), pattern: "ls *"), writer, Ct)));   // later
+        await gate.SetAsync(Allow("helper", Act.Run, "machine", until.AddMinutes(-30), pattern: "ls *"), writer, Ct);   // sooner
         Assert.Equal(until.AddMinutes(-30), gate.Standing().Rules.Single(r => r.Pattern == "ls *" && r.Role == "helper").Until);
     }
 
@@ -138,42 +138,43 @@ public sealed class LifetimeTests : IDisposable
         var gate = s.Policy(clock);
         var until = clock.Now.AddHours(1);
         await gate.SetAsync(Allow("keeper", Acts.Grant, "machine"), s.Root, Ct);
-        await gate.SetAsync(Allow("keeper", Call.Run, "machine/ws", until, pattern: "*"), s.Root, Ct);   // every command at the place, for an hour
+        await gate.SetAsync(Allow("keeper", Act.Run, "machine/ws", until, pattern: "*"), s.Root, Ct);   // every command at the place, for an hour
         var keeper = Agent("keeper");
-        Rule Hand(DateTimeOffset? end) => Allow("other", Call.Run, Repo, end, pattern: "ls *");
+        Rule Hand(DateTimeOffset? end) => Allow("other", Act.Run, Repo, end, pattern: "ls *");
         await gate.SetAsync(Hand(until.AddMinutes(-30)), keeper, Ct);
         await gate.SetAsync(Hand(until), keeper, Ct);
         Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Hand(until.AddMinutes(1)), keeper, Ct)));
         Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Hand(null), keeper, Ct)));
 
         await gate.SetAsync(Allow("sitter", Acts.Grant, "machine"), s.Root, Ct);
-        await gate.SetAsync(Allow("sitter", Call.Run, "machine/ws", session: "s-9", pattern: "*"), s.Root, Ct);
+        await gate.SetAsync(Allow("sitter", Act.Run, "machine/ws", session: "s-9", pattern: "*"), s.Root, Ct);
         var sitter = Agent("sitter", "s-9");
-        Assert.Equal(Effect.Allow, gate.Decide(Call.Running("sitter", Repo, "a", [p => p == "*"], "s-9")).Effect);   // it holds in its session
-        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("other", Call.Run, Repo, until, pattern: "cat *"), sitter, Ct)));   // and hands nothing on
+        await gate.SetAsync(Allow("sitter", Act.Run, "machine/ws", session: "s-9", pattern: "ls *"), s.Root, Ct);
+        Assert.Equal(Effect.Allow, gate.Decide(Act.Running("sitter", Repo, "a", [["ls", "x"]], "s-9")).Effect);   // it holds in its session (a bare `*` matches no command: its rule is the hold, an `ls *` beside it the allow)
+        Assert.Equal(Refusal.Wider, await Refused(gate.SetAsync(Allow("other", Act.Run, Repo, until, pattern: "cat *"), sitter, Ct)));   // and hands nothing on
     }
 
     [Fact]
     public async Task A_lifetime_rule_never_replaces_a_same_key_rule_that_is_not_one_of_the_same_kind_so_a_restriction_and_an_always_stand_and_a_candidate_beneath_a_same_key_ask_is_beneath()
     {
         var gate = s.Policy(clock);
-        var ask = new Rule("builder", Call.Run, "npm publish *", Repo, null, Effect.Ask, "supervisor", default, "");
+        var ask = new Rule("builder", Act.Run, "npm publish *", Repo, null, Effect.Ask, "supervisor", default, "");
         await gate.SetAsync(ask, s.Root, Ct);
-        await gate.SetAsync(Allow("builder", Call.Run, "machine", pattern: "npm *"), s.Root, Ct);   // the broader always
-        var timed = Allow("builder", Call.Run, Repo, clock.Now.AddHours(1), pattern: "npm publish *");
+        await gate.SetAsync(Allow("builder", Act.Run, "machine", pattern: "npm *"), s.Root, Ct);   // the broader always
+        var timed = Allow("builder", Act.Run, Repo, clock.Now.AddHours(1), pattern: "npm publish *");
         Assert.Equal(Refusal.Row, await Refused(gate.SetAsync(timed, s.Root, Ct)));   // never in place of the ask, even for root
-        var publish = Call.Running("builder", Repo, "a", [p => p is "npm *" or "npm publish *"]);
+        var publish = Act.Running("builder", Repo, "a", [["npm", "publish"]]);
         Assert.Equal("npm publish *", gate.With(publish, [timed]).Rule!.Pattern);   // the card is told it is beneath the ask
         clock.Now = clock.Now.AddHours(2);
-        await gate.SetAsync(Allow("builder", Call.Run, "machine/other", pattern: "ls *"), s.Root, Ct);   // a write after the end: the sweep
+        await gate.SetAsync(Allow("builder", Act.Run, "machine/other", pattern: "ls *"), s.Root, Ct);   // a write after the end: the sweep
         Assert.Equal((Effect.Ask, "supervisor"), (gate.Decide(publish).Effect, gate.Decide(publish).Resolver));   // the restriction stands
         Assert.Contains(gate.Standing().Rules, r => r.Effect == Effect.Ask && r.Pattern == "npm publish *");
 
-        var always = Allow("builder", Call.Run, Repo, pattern: "make docs *");
+        var always = Allow("builder", Act.Run, Repo, pattern: "make docs *");
         await gate.SetAsync(always, s.Root, Ct);
         var downgrade = always with { Until = clock.Now.AddHours(1) };
         await gate.SetAsync(downgrade, s.Root, Ct);   // over an equal always it changes nothing
         Assert.Null(gate.Standing().Rules.Single(r => r.Pattern == "make docs *").Until);
-        Assert.Equal(Effect.Allow, gate.With(Call.Running("builder", Repo, "a", [p => p == "make docs *"]), [downgrade]).Effect);   // already allowed: nothing to add
+        Assert.Equal(Effect.Allow, gate.With(Act.Running("builder", Repo, "a", [["make", "docs"]]), [downgrade]).Effect);   // already allowed: nothing to add
     }
 }

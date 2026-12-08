@@ -14,11 +14,11 @@ public sealed class PolicyTests : IDisposable
     public void Dispose() => s.Dispose();
     const string Place = "machine/ws/repo", Overrun = "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b";
 
-    static Decision Act(Gate gate, string act, string place = Place, string? role = null, params string[] paths) => gate.Decide(Call.Of(act, place, "agent-1", role, paths));
+    static Decision Acted(Gate gate, string act, string place = Place, string? role = null, params string[] paths) => gate.Decide(Act.Of(act, place, "agent-1", role, paths));
 
-    static Decision Run(Gate gate, string role, string place, params Func<string, bool>[] parts) => gate.Decide(Call.Running(role, place, "line:l", parts));
-
-    static Func<string, bool> Part(params string[] patterns) => p => patterns.Contains(p);
+    /// <summary>A command asked by a role: each string is one simple command, its words split at spaces (an empty one is an empty argv); none is a command that could not be lowered.</summary>
+    static Decision Run(Gate gate, string role, string place, params string[] commands) =>
+        gate.Decide(Act.Running(role, place, "line:l", [.. commands.Select(c => (IReadOnlyList<string>)c.Split(' ', StringSplitOptions.RemoveEmptyEntries))], cwd: "/copy", root: "/copy"));
 
     static Rule Rule(string act, string place, Effect effect, string? resolver = null, string[]? paths = null, string role = "*", string? pattern = null) =>
         new(role, act, pattern, place, paths, effect, effect == Effect.Ask ? resolver ?? IReviews.Root : null, default, "");
@@ -30,24 +30,24 @@ public sealed class PolicyTests : IDisposable
     {
         var work = s.Policy();
         Assert.Equal([Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Ask, Effect.Allow, Effect.Allow, Effect.Allow],
-            [Act(work, "land", Place, null, "sub/.claude/settings.json").Effect, Act(work, "land", Place, null, ".claude/settings.json").Effect, Act(work, "land", Place, null, "x.cs", ".codex/config.toml").Effect, Act(work, "land", Place, null, ".mcp.json").Effect,
-             Act(work, "land", Place, null, "daoris.json").Effect, Act(work, "land", Place, null, "a.cs", "daoris.lock").Effect, Act(work, "land", Place, null, "a.cs").Effect, Act(work, "land", Place, null, "x/daoris.json").Effect, Act(work, "land").Effect]);
-        var session = Act(work, "ask.part", Place, "builder");   // the seed names the role it was written for; any other role falls to the `*` allow
+            [Acted(work, "land", Place, null, "sub/.claude/settings.json").Effect, Acted(work, "land", Place, null, ".claude/settings.json").Effect, Acted(work, "land", Place, null, "x.cs", ".codex/config.toml").Effect, Acted(work, "land", Place, null, ".mcp.json").Effect,
+             Acted(work, "land", Place, null, "daoris.json").Effect, Acted(work, "land", Place, null, "a.cs", "daoris.lock").Effect, Acted(work, "land", Place, null, "a.cs").Effect, Acted(work, "land", Place, null, "x/daoris.json").Effect, Acted(work, "land").Effect]);
+        var session = Acted(work, "ask.part", Place, "builder");   // the seed names the role it was written for; any other role falls to the `*` allow
         Assert.Equal((Effect.Ask, "supervisor"), (session.Effect, session.Resolver));
-        Assert.Equal(Effect.Allow, Act(work, "ask.part", Place, "assistant").Effect);
+        Assert.Equal(Effect.Allow, Acted(work, "ask.part", Place, "assistant").Effect);
 
         foreach (var unknown in new[] { "work.done", "anything.else", "Land", "daoris:land" })   // a closed list: `*` allows none of them
         {
-            var d = Act(work, unknown);
+            var d = Acted(work, unknown);
             Assert.Equal((Effect.Ask, IReviews.Root, Decision.Unknown), (d.Effect, d.Resolver, d.Reason));
         }
         Assert.False(File.Exists(Path.Combine(s.Path, "policy.json")));   // asking writes no policy
 
-        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("Read {repo}/**")).Effect);   // the builder's file tools in its copy, and its served tools
-        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("mcp__daoris__commit *"), Part("Edit {repo}/**")).Effect);
-        string[] shell = ["Grep", "Glob", "ls", "ls {repo}/**", "git status * !--output* !--no-index"];
-        Assert.Equal(Effect.Ask, Run(work, "builder", Place, Part(shell)).Effect);   // no shell, nor a search naming no place
-        Assert.Equal(Effect.Ask, Run(work, "reader", Place, Part("Read {repo}/**")).Effect);   // a rule is its role's
+        Assert.Equal(Effect.Allow, Run(work, "builder", Place, "Read a.cs").Effect);   // the builder's file tools in its copy, and its served tools
+        Assert.Equal(Effect.Allow, Run(work, "builder", Place, "mcp__daoris__commit x", "Edit a.cs").Effect);
+        string[] shell = ["Grep", "Glob", "ls", "ls a.cs", "pwd"];
+        Assert.Equal(Effect.Ask, Run(work, "builder", Place, shell).Effect);   // no shell, nor a search naming no place
+        Assert.Equal(Effect.Ask, Run(work, "reader", Place, "Read a.cs").Effect);   // a rule is its role's
     }
 
     [Fact]
@@ -65,15 +65,15 @@ public sealed class PolicyTests : IDisposable
         await Set(work, Rule("land", "machine/g", Effect.Ask));
         await Set(work, Rule("land", "machine/g", Effect.Allow, paths: ["docs/**"]));   // paths do not beat a pathless rule
 
-        var role = Act(work, "ask.part", "machine/a/x");
+        var role = Acted(work, "ask.part", "machine/a/x");
         Assert.Equal((Effect.Ask, "supervisor"), (role.Effect, role.Resolver));
-        var root = Act(work, "ask.part", "machine/a/b");
+        var root = Acted(work, "ask.part", "machine/a/b");
         Assert.Equal((Effect.Ask, IReviews.Root), (root.Effect, root.Resolver));   // root over a role
-        var denied = Act(work, "ask.part", "machine/a/b/c/d");
+        var denied = Acted(work, "ask.part", "machine/a/b/c/d");
         Assert.Equal((Effect.Deny, "machine/a/b/c"), (denied.Effect, denied.Rule!.Place));
-        Assert.Equal(Effect.Ask, Act(work, "land", "machine/e").Effect);
-        Assert.Equal(Effect.Allow, Act(work, "land", "machine/f").Effect);   // replaced, not stacked
-        var land = Act(work, "land", "machine/g", null, "docs/a.md");
+        Assert.Equal(Effect.Ask, Acted(work, "land", "machine/e").Effect);
+        Assert.Equal(Effect.Allow, Acted(work, "land", "machine/f").Effect);   // replaced, not stacked
+        var land = Acted(work, "land", "machine/g", null, "docs/a.md");
         Assert.Equal(Effect.Ask, land.Effect);
         Assert.Null(land.Rule!.Paths);
     }
@@ -84,22 +84,22 @@ public sealed class PolicyTests : IDisposable
         var work = s.Policy();
         await Set(work, Rule("land", "machine/r", Effect.Ask, role: "builder"));
         await Set(work, Rule("ask.part", "machine/r", Effect.Deny, role: "reader"));
-        Assert.Equal([Effect.Ask, Effect.Allow], [Act(work, "land", "machine/r", "builder").Effect, Act(work, "land", "machine/r", "reader").Effect]);
-        Assert.Equal([Effect.Deny, Effect.Ask], [Act(work, "ask.part", "machine/r", "reader").Effect, Act(work, "ask.part", "machine/r", "builder").Effect]);
+        Assert.Equal([Effect.Ask, Effect.Allow], [Acted(work, "land", "machine/r", "builder").Effect, Acted(work, "land", "machine/r", "reader").Effect]);
+        Assert.Equal([Effect.Deny, Effect.Ask], [Acted(work, "ask.part", "machine/r", "reader").Effect, Acted(work, "ask.part", "machine/r", "builder").Effect]);
 
         await Set(work, Rule("run", "machine", Effect.Allow, role: "builder", pattern: "npm *"));
         await Set(work, Rule("run", "machine/ws", Effect.Ask, "supervisor", role: "builder", pattern: "npm publish *"));
         await Set(work, Rule("run", "machine/ws/repo", Effect.Ask, role: "builder", pattern: "npm publish --tag x"));
         await Set(work, Rule("run", "machine", Effect.Allow, pattern: "date"));   // any role
 
-        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("npm *")).Effect);
-        var review = Run(work, "builder", Place, Part("npm *", "npm publish *"));   // both match: the stricter
+        Assert.Equal(Effect.Allow, Run(work, "builder", Place, "npm test").Effect);
+        var review = Run(work, "builder", Place, "npm publish");   // both match: the stricter
         Assert.Equal((Effect.Ask, "supervisor"), (review.Effect, review.Resolver));
-        Assert.Equal(IReviews.Root, Run(work, "builder", Place, Part("npm *", "npm publish *", "npm publish --tag x")).Resolver);
-        Assert.Equal(Effect.Allow, Run(work, "builder", "machine/other", Part("npm *", "npm publish *")).Effect);   // a rule holds at its place and below
-        Assert.Equal(Effect.Ask, Run(work, "builder", Place, Part("npm *"), Part("npm *", "npm publish *")).Effect);
-        Assert.All(new[] { Run(work, "builder", Place, Part("npm *"), Part()), Run(work, "builder", Place), Run(work, "reader", Place, Part("npm *")) }, d => Assert.Equal((Effect.Ask, IReviews.Root), (d.Effect, d.Resolver)));   // a part nothing matches, a call that could not be lowered
-        Assert.Equal((Effect.Allow, Effect.Allow), (Run(work, "reader", Place, Part("date")).Effect, Run(work, "builder", Place, Part("date")).Effect));
+        Assert.Equal(IReviews.Root, Run(work, "builder", Place, "npm publish --tag x").Resolver);
+        Assert.Equal(Effect.Allow, Run(work, "builder", "machine/other", "npm publish").Effect);   // a rule holds at its place and below
+        Assert.Equal(Effect.Ask, Run(work, "builder", Place, "npm test", "npm publish").Effect);
+        Assert.All(new[] { Run(work, "builder", Place, "npm test", ""), Run(work, "builder", Place), Run(work, "reader", Place, "npm test") }, d => Assert.Equal((Effect.Ask, IReviews.Root), (d.Effect, d.Resolver)));   // a part nothing matches, a call that could not be lowered
+        Assert.Equal((Effect.Allow, Effect.Allow), (Run(work, "reader", Place, "date").Effect, Run(work, "builder", Place, "date").Effect));
     }
 
     [Fact]
@@ -107,13 +107,13 @@ public sealed class PolicyTests : IDisposable
     {
         var work = s.Policy();
         await Set(work, Rule("run", "machine", Effect.Ask, pattern: "*"));   // a pattern for every command
-        Assert.Equal(Effect.Allow, Act(work, "land").Effect);   // the pattern `*` is no act's
-        var named = Run(work, "builder", Place, p => p == "*");   // a tool named so is a run: the allow of the `*` act does not pass it
-        Assert.Equal((Effect.Ask, Decision.Matched), (named.Effect, named.Reason));
-        var other = Run(work, "reader", Place, p => p == "land");
+        Assert.Equal(Effect.Allow, Acted(work, "land").Effect);   // the pattern `*` is no act's
+        var named = Run(work, "builder", Place, "*");   // a tool named so is a run: the allow of the `*` act does not pass it, and a bare star matches no command
+        Assert.Equal((Effect.Ask, Decision.Unmatched), (named.Effect, named.Reason));
+        var other = Run(work, "reader", Place, "land");
         Assert.Equal((Effect.Ask, Decision.Unmatched, null), (other.Effect, other.Reason, other.Rule));
         await work.RemoveAsync("*", "*", null, "machine", null, s.Root, Ct);
-        var none = Act(work, "land");   // with no rule for acts an act is root's, and the pattern `*` is not one
+        var none = Acted(work, "land");   // with no rule for acts an act is root's, and the pattern `*` is not one
         Assert.Equal((Effect.Ask, Decision.Unmatched), (none.Effect, none.Reason));
     }
 
@@ -121,7 +121,7 @@ public sealed class PolicyTests : IDisposable
     public async Task A_rule_with_paths_applies_only_when_one_of_the_acts_paths_matches_a_renamed_file_under_both_names_and_a_match_that_overruns_applies_only_where_it_is_stricter_than_allow()
     {
         var work = s.Policy();
-        Effect Land(string place, params string[] paths) => Act(work, "land", place, null, paths).Effect;
+        Effect Land(string place, params string[] paths) => Acted(work, "land", place, null, paths).Effect;
         await Set(work, Rule("land", "machine/p", Effect.Ask, "supervisor", [".\\canon\\**"]));   // paths are made forward-slashed and without a leading ./
         Assert.Equal([Effect.Ask, Effect.Allow, Effect.Allow], [Land("machine/p", "canon/x.md"), Land("machine/p", "src/x.cs"), Land("machine/p")]);
         Assert.Equal(Effect.Ask, Land("machine/p", "old/a.md", "canon/b.md"));   // a rename: the file under both names
@@ -129,12 +129,12 @@ public sealed class PolicyTests : IDisposable
         var huge = new string('a', 60);
         await Set(work, Rule("land", "machine/q", Effect.Deny, paths: [Overrun]));
         await Set(work, Rule("land", "machine/r", Effect.Allow, paths: [Overrun]));
-        var stricter = Act(work, "land", "machine/q", null, huge);
+        var stricter = Acted(work, "land", "machine/q", null, huge);
         Assert.Equal((Effect.Deny, Overrun), (stricter.Effect, Assert.Single(stricter.Rule!.Paths!)));   // what cannot be read applies where its rule denies or asks root
-        Assert.Null(Act(work, "land", "machine/r", null, huge).Rule!.Paths);   // never where it passes: it is no loosening
+        Assert.Null(Acted(work, "land", "machine/r", null, huge).Rule!.Paths);   // never where it passes: it is no loosening
 
-        await Set(work, Rule("run", "machine/h", Effect.Allow, role: "builder", pattern: "Edit {repo}/**"));
-        Assert.Equal(Effect.Ask, Run(work, "builder", "machine/h", _ => throw new RegexMatchTimeoutException()).Effect);   // a pattern that overran passes nothing either
+        await Set(work, Rule("run", "machine/h", Effect.Allow, role: "builder", pattern: "x * !" + Overrun));
+        Assert.Equal(Effect.Ask, Run(work, "builder", "machine/h", "x " + huge).Effect);   // a pattern that overran passes nothing either
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("ask.part", "machine", Effect.Ask, paths: ["a"])));   // only a landing's rule names files
         await Assert.ThrowsAsync<AccessRefusedException>(() => Set(work, Rule("land", "machine", Effect.Ask, pattern: "a")));   // only a run's rule names a pattern
     }
@@ -144,9 +144,9 @@ public sealed class PolicyTests : IDisposable
     {
         var work = s.Policy();
         await Set(work, Rule("ask.part", "machine", Effect.Deny));
-        var denied = Act(work, "ask.part");
+        var denied = Acted(work, "ask.part");
         Assert.Equal((Effect.Deny, null, Decision.Matched), (denied.Effect, denied.Resolver, denied.Reason));
-        Assert.Equal(Effect.Deny, Act(work, "ask.part", "machine/x", "builder").Effect);   // a `*` role
+        Assert.Equal(Effect.Deny, Acted(work, "ask.part", "machine/x", "builder").Effect);   // a `*` role
     }
 
     [Fact]
@@ -154,12 +154,12 @@ public sealed class PolicyTests : IDisposable
     {
         var work = s.Policy();
         await Set(work, Rule("run", "machine", Effect.Deny, pattern: "rm *"));
-        work.Explain(Call.Of("land", Place, "a"));
+        work.Explain(Act.Of("land", Place, "a"));
         Assert.Equal(0, Said(s, "decided"));
-        Act(work, "land", Place, "builder", "a.cs");   // an allow of an act is a decision
-        Run(work, "builder", Place, Part("Read {repo}/**"));   // a plain allow of a run is not
-        Run(work, "builder", Place, Part("rm *"));
-        Act(work, "work.done");
+        Acted(work, "land", Place, "builder", "a.cs");   // an allow of an act is a decision
+        Run(work, "builder", Place, "Read a.cs");   // a plain allow of a run is not
+        Run(work, "builder", Place, "rm x");
+        Acted(work, "work.done");
         var decided = Decided(s);
         Assert.Equal(["land", "run", "work.done"], decided.Select(f => (string)f["verdict"]!["act"]!));
         Assert.Equal([("allow", "builder", "agent-1"), ("deny", "builder", "line:l")], decided.Take(2).Select(f => (((string)f["verdict"]!["effect"]!).ToLowerInvariant(), (string)f["verdict"]!["role"]!, (string)f["verdict"]!["actor"]!)));
@@ -172,11 +172,11 @@ public sealed class PolicyTests : IDisposable
         var work = s.Policy();
         await Set(work, Rule("run", "machine", Effect.Deny, pattern: "rm *"));
         await Set(work, Rule("run", "machine", Effect.Allow, pattern: "ls"));
-        Assert.Equal(Effect.Deny, Run(work, "builder", Place, Part("rm *"), Part("unknown")).Effect);   // a part nothing matches
-        Assert.Equal(Effect.Deny, Run(work, "builder", Place, Part("ls"), Part("rm *")).Effect);
+        Assert.Equal(Effect.Deny, Run(work, "builder", Place, "rm x", "unknown").Effect);   // a part nothing matches
+        Assert.Equal(Effect.Deny, Run(work, "builder", Place, "ls", "rm x").Effect);
         Func<int> uses =() => work.Standing().Rules.Single(x => x.Pattern == "ls").Uses;
         Assert.Equal(0, uses());   // a denied call counts no use of a rule that matched one of its parts
-        Assert.Equal(Effect.Allow, Run(work, "builder", Place, Part("ls")).Effect);
+        Assert.Equal(Effect.Allow, Run(work, "builder", Place, "ls").Effect);
         Assert.Equal(1, uses());
     }
 
@@ -185,7 +185,7 @@ public sealed class PolicyTests : IDisposable
     {
         var work = s.Policy();
         await Set(work, Rule("land", "machine", Effect.Ask, "supervisor"));
-        var call = Call.Of("land", Place, "line:l", "builder", ["a.cs"]);
+        var call = Act.Of("land", Place, "line:l", "builder", ["a.cs"]);
         work.Decide(call, "run1/c1", again: true);
         work.Decide(call, "run1/c1", again: true);   // a recheck, a retry, a conflict answered
         Assert.Single(Decided(s));
@@ -201,7 +201,7 @@ public sealed class PolicyTests : IDisposable
     {
         var work = s.Policy();
         var agent = s.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder"));
-        var call = Call.Of("land", Place, agent.Id, "builder", ["daoris.json"]);   // root's to answer: written each time it is decided
+        var call = Act.Of("land", Place, agent.Id, "builder", ["daoris.json"]);   // root's to answer: written each time it is decided
         foreach (var ask in new[] { "builder:ask-1", "builder:ask-2", "builder:ask-3" }) work.Decide(agent, call, ask);
         Assert.Equal(["builder:ask-1", "builder:ask-2", "builder:ask-3"], Decided(s).Select(f => (string)f["verdict"]!["subject"]!));
         Assert.Equal(0, work.Told);   // an ask's subject is never decided again: nothing is held to know it
@@ -226,13 +226,13 @@ public sealed class PolicyTests : IDisposable
         File.WriteAllText(Path.Combine(s.Path, "policy.json.spare"), """{"revision":1,"rules":[]}""");
         File.WriteAllText(Path.Combine(s.Path, "policy.json"), text);
         var work = s.Policy();
-        Assert.Equal([Effect.Ask, Effect.Ask, Effect.Ask], [Act(work, "ask.part").Effect, Act(work, "land").Effect, Run(work, "builder", Place, Part("Read {repo}/**")).Effect]);
+        Assert.Equal([Effect.Ask, Effect.Ask, Effect.Ask], [Acted(work, "ask.part").Effect, Acted(work, "land").Effect, Run(work, "builder", Place, "Read a.cs").Effect]);
         Assert.Equal(1, Said(s, "policy.unreadable"));
         File.WriteAllText(Path.Combine(s.Path, "policy.json"), """{"revision":2,"rules":[{"role":"*","act":"*","place":"machine","effect":"allow","made":"2026-01-01T00:00:00Z","by":"root"}]}""");
-        Assert.Equal(Effect.Allow, Act(work, "ask.part").Effect);   // mended by hand: read at once
+        Assert.Equal(Effect.Allow, Acted(work, "ask.part").Effect);   // mended by hand: read at once
         Assert.Equal(1, Said(s, "policy.restored"));
         File.Delete(Path.Combine(s.Path, "policy.json"));
-        Assert.Equal(Decision.Unreadable, Act(s.Policy(), "ask.part").Reason);   // a spare without its policy is not the policy either
+        Assert.Equal(Decision.Unreadable, Acted(s.Policy(), "ask.part").Reason);   // a spare without its policy is not the policy either
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class PolicyTests : IDisposable
         var deciding = Task.Run(() =>
         {
             var asked = 0;
-            while (!stop.IsCancellationRequested && asked < 200_000) { if (Act(work, "ask.part").Effect != Effect.Allow) return (Exception?)new InvalidOperationException("an ask met the policy mid write"); asked++; }
+            while (!stop.IsCancellationRequested && asked < 200_000) { if (Acted(work, "ask.part").Effect != Effect.Allow) return (Exception?)new InvalidOperationException("an ask met the policy mid write"); asked++; }
             return null;
         });
         for (var i = 0; i < 300 && !deciding.IsCompleted; i++) await Set(work, Rule("land", $"machine/w{i}", Effect.Allow));   // each write replaces the file under the readers
@@ -266,10 +266,10 @@ public sealed class PolicyTests : IDisposable
             Assert.Equal(Refusal.Permission, refused.Reason);
             await Assert.ThrowsAsync<AccessRefusedException>(() => work.RemoveAsync("*", "*", null, "machine", null, channel, Ct));
         }
-        Assert.Equal(Effect.Allow, Act(work, "land").Effect);   // nothing written
+        Assert.Equal(Effect.Allow, Acted(work, "land").Effect);   // nothing written
 
         await work.SetAsync(made, s.Root, Ct);
-        Assert.Equal(Effect.Ask, Act(work, "land").Effect);   // at once, with no accept
+        Assert.Equal(Effect.Ask, Acted(work, "land").Effect);   // at once, with no accept
         var written = Rules(s);
         var stored = written.Single(r => (string)r["act"]! == "land" && r["paths"] is null);
         Assert.Equal(s.Root.Id, (string)stored["by"]!);
@@ -277,13 +277,13 @@ public sealed class PolicyTests : IDisposable
         Assert.Contains(written, r => (string)r["act"]! == "*");
 
         await work.SetAsync(made with { Resolver = "supervisor" }, s.Root, Ct);
-        Assert.Equal("supervisor", Act(work, "land").Resolver);
+        Assert.Equal("supervisor", Acted(work, "land").Resolver);
         Assert.Single(Rules(s), r => (string)r["act"]! == "land" && r["paths"] is null);   // replaced, not added
         await work.RemoveAsync("*", "land", null, "machine", null, s.Root, Ct);
-        Assert.Equal(Effect.Allow, Act(work, "land").Effect);   // gone, and `*` applies again
+        Assert.Equal(Effect.Allow, Acted(work, "land").Effect);   // gone, and `*` applies again
         await Assert.ThrowsAsync<AccessRefusedException>(() => work.RemoveAsync("*", "land", null, "machine", null, s.Root, Ct));   // nothing there
         await work.RemoveAsync("*", "*", null, "machine", null, s.Root, Ct);   // the starting rules are root's to delete like any
-        Assert.Equal(Effect.Ask, Act(work, "ask.part").Effect);
+        Assert.Equal(Effect.Ask, Acted(work, "ask.part").Effect);
 
         var facts = Facts(s);
         Assert.Equal(["rule.made", "rule.changed", "rule.removed", "rule.removed"], facts.Select(f => (string)f["type"]!));
@@ -304,8 +304,8 @@ public sealed class PolicyTests : IDisposable
         var clock = new FakeClock();
         var work = s.Policy(clock);
         await Set(work, Rule("run", "machine", Effect.Allow, role: "builder", pattern: "make *"));
-        Run(work, "builder", Place, Part("make *"));   // counted in memory: the first write was within the minute
-        Run(work, "builder", Place, Part("make *"));
+        Run(work, "builder", Place, "make x");   // counted in memory: the first write was within the minute
+        Run(work, "builder", Place, "make x");
         Assert.Equal(2, work.Standing().Rules.Single(x => x.Pattern == "make *").Uses);
 
         await Set(work, Rule("run", "machine", Effect.Allow, role: "builder", pattern: "make *"));

@@ -80,7 +80,7 @@ public class PermissionTests
     public async Task A_compound_script_in_a_login_shell_is_judged_part_by_part_so_an_allow_of_its_first_part_does_not_pass_the_second()
     {
         using var world = new World();
-        await world.Work.Access.SetAsync(new Rule("builder", Call.Run, "npm test *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, World.Bound);
+        await world.Work.Access.SetAsync(new Rule("builder", Act.Run, "npm test *", "machine", null, Effect.Allow, null, default, ""), world.Actors.Root, World.Bound);
         var (_, _, ask) = await Open(world);
         var asking = ask(new PermissionAsk("exec_command", """{"command":["bash","-lc","npm test a && rm -rf /"]}"""));
         var question = await QuestionAbout(world, "rm -rf /");
@@ -185,7 +185,7 @@ public class PermissionTests
     public async Task A_builders_ask_with_one_part_under_a_stricter_rule_reaches_root_offering_only_once_and_no_and_naming_it_while_one_with_every_part_unmatched_offers_the_lifetimes()
     {
         using var world = new World();
-        await world.Work.Access.SetAsync(new Rule("builder", Call.Run, "git *", "machine", null, Effect.Ask, "supervisor", default, ""), world.Actors.Root, World.Bound);
+        await world.Work.Access.SetAsync(new Rule("builder", Act.Run, "git *", "machine", null, Effect.Ask, "supervisor", default, ""), world.Actors.Root, World.Bound);
         var (_, _, ask) = await Open(world);
 
         var covered = ask(new PermissionAsk("Bash", """{"command":"git status && npm test"}"""));   // one part a rule asks a role for, one nothing matches: root
@@ -210,7 +210,7 @@ public class PermissionTests
         var place = world.Work.PlaceOf(new RepoId(world.Facts(session).OfType<Started>().Single().Repo));
         async Task<IReadOnlyList<string>> VerbsWith(string at, string command)
         {
-            await world.Work.Access.SetAsync(new Rule("builder", Call.Run, command, at, null, Effect.Ask, "root", default, ""), world.Actors.Root, World.Bound);
+            await world.Work.Access.SetAsync(new Rule("builder", Act.Run, command, at, null, Effect.Ask, "root", default, ""), world.Actors.Root, World.Bound);
             var asking = ask(new PermissionAsk("Bash", $$"""{"command":"{{command}}"}"""));
             var card = await QuestionAbout(world, command);
             await world.Work.AnswerAsync(new QuestionId(card.Id["question/".Length..]), Outcome.Refused, "no", world.Actors.Root, World.Bound);
@@ -238,7 +238,7 @@ public class PermissionTests
         var first = ask(new PermissionAsk("exec_command", Rm("build/x")));
         var card = await QuestionAbout(world, "build/x");   // nothing matches: root's, who widens the rule to a review
         // a review is a rule root made in Settings
-        await world.Work.Access.SetAsync(new Daoris.Access.Rule("builder", Daoris.Access.Call.Run, "rm -r {repo}/**", "machine", null, Daoris.Access.Effect.Ask, "reviewer", default, ""), world.Actors.Root, World.Bound);
+        await world.Work.Access.SetAsync(new Daoris.Access.Rule("builder", Daoris.Kernel.Act.Run, "rm -r {repo}/**", "machine", null, Daoris.Access.Effect.Ask, "reviewer", default, ""), world.Actors.Root, World.Bound);
         card = await QuestionAbout(world, "build/x");   // setting the rule changes the card, so it is read again
         Assert.Null((await world.WorkRows("question").PressAsync(new Press(card.Id, "yes", null, card.Version, world.Actors.Root), World.Bound)).Refusal);
         Assert.Equal(ReplyKind.AllowOnce, (await first).Kind);

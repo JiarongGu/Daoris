@@ -35,7 +35,7 @@ public sealed class Work : IWork, IDisposable
     {
         clock = options.Clock ?? TimeProvider.System;
         ledger = new Ledger(options.Home, clock);
-        policy = new Gate(options.Home, clock, id => Folded().Sessions.Any(s => s.Id == id && !s.Exited));   // a rule of a session the ledger does not hold open is never in force
+        policy = new Gate(options.Home, clock, id => Folded().Sessions.Any(s => s.Id == id && !s.Exited), options.Area);   // a rule of a session the ledger does not hold open is never in force
         gone = options.Gone;
         start = options.Start;
         placeOf = options.PlaceOf;
@@ -146,7 +146,7 @@ public sealed class Work : IWork, IDisposable
     public async Task<Acted> ActAsync(ActAsk ask, Actor by, CancellationToken ct)
     {
         var place = PlaceOf(ask.Repo);
-        var call = new Call(by.Role, by.Id, ask.Act, place, ask.Act == Call.Run ? ask.Parts ?? [] : null, ask.Paths, by.Session);
+        var call = new Act(ask.Act, by.Role, by.Id, place, by.Session) { Command = ask.Act == Act.Run ? ask.Command : null, Paths = ask.Paths };
         var role = by.Role ?? "caller";
         var asker = $"{ask.Label ?? role}:ask-{Guid.NewGuid().ToString("N")[..8]}";
         var decision = policy.Decide(by, call, asker);   // the question's asker is the decision's subject: the audit joins its answer
@@ -167,7 +167,7 @@ public sealed class Work : IWork, IDisposable
     }
 
     /// <summary>The card's suggestion of a held act (the role's allow at the place) or a command (its narrow patterns); where even the repository's always would not allow the call, the stricter rule that still decides is named.</summary>
-    Suggestion? Suggest(ActAsk ask, Actor by, Call call)
+    Suggestion? Suggest(ActAsk ask, Actor by, Act call)
     {
         var held = Acts.Held.Contains(ask.Act);
         if (by.Role is not { } role || !held && ask.Patterns is not { Count: > 0 } || ask.Act is Acts.Configure or Acts.Grant) return null;   // a standing power over the rules or the roles is given in Settings, never by a press on a card that names one act
@@ -175,13 +175,13 @@ public sealed class Work : IWork, IDisposable
         return new Suggestion(role, held ? [] : ask.Patterns!, held ? ask.Act : null) { Beneath = always.Effect == Effect.Allow ? null : always.Rule };
     }
 
-    readonly ConcurrentDictionary<string, Call> calls = [];
+    readonly ConcurrentDictionary<string, Act> calls = [];
 
     /// <summary>A test's seam: the call a question put without `ActAsync` is judged by.</summary>
-    internal void Hold(Question question, Call call) => calls[question.Asker] = call;
+    internal void Hold(Question question, Act call) => calls[question.Asker] = call;
 
     /// <summary>Whether an answer that writes rules takes effect for the call it answers, tried as it would be written: an allow must allow the call, a review must change who decides it. The one test, read where a card is drawn (<see cref="Effective"/>) and where a press is judged.</summary>
-    bool Takes(Call call, Policy.Offer offer) => policy.With(call, offer.Rules) is var tried && (offer.Effect == Effect.Allow ? tried.Effect == Effect.Allow : policy.Explain(call) is var now && (tried.Effect, tried.Resolver) != (now.Effect, now.Resolver));
+    bool Takes(Act call, Policy.Offer offer) => policy.With(call, offer.Rules) is var tried && (offer.Effect == Effect.Allow ? tried.Effect == Effect.Allow : policy.Explain(call) is var now && (tried.Effect, tried.Resolver) != (now.Effect, now.Resolver));
 
     /// <summary>The verbs of a card's answers that take effect now, with the roles cast now and the session open now; none for a question whose call this run does not hold (a restart), which offers once and no.</summary>
     IReadOnlySet<string> Effective(Question a) => a.Suggestion is { } s && calls.TryGetValue(a.Asker, out var call)
@@ -202,7 +202,7 @@ public sealed class Work : IWork, IDisposable
         QuestionAnswer? answered = null;
         if (found is null)
         {
-            var acted = await ActAsync(ask.Card is { } card ? card with { Act = Call.Part, Repo = ask.Repo } : new ActAsk(Call.Part, ask.Repo, "", "", default), by, ct);
+            var acted = await ActAsync(ask.Card is { } card ? card with { Act = Act.Part, Repo = ask.Repo } : new ActAsk(Act.Part, ask.Repo, "", "", default), by, ct);
             if (acted.Outcome != Outcome.Pass) return new Parted(null, acted.Answered, acted.Outcome);
             answered = acted.Answered;
         }

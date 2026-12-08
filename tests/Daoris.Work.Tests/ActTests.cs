@@ -124,7 +124,7 @@ public class ActTests
         using var work = s.Work();
         await work.Access.SetAsync(new Rule("assistant", Acts.Configure, null, "machine/r", null, Effect.Allow, null, default, "", Session: "s-desk0001"), work.Actors.Root, Ct);   // its session never opened here
         Assert.DoesNotContain(work.Access.Standing().Rules, r => r.Session is not null);
-        Assert.Equal(Effect.Ask, work.Access.Decide(Call.Of(Acts.Configure, "machine/r", "a", "assistant", session: "s-desk0001")).Effect);
+        Assert.Equal(Effect.Ask, work.Access.Decide(Act.Of(Acts.Configure, "machine/r", "a", "assistant", session: "s-desk0001")).Effect);
     }
 
     [Fact]
@@ -133,13 +133,13 @@ public class ActTests
         using var s = new Scratch();
         var work = s.Work();
         var by = Assistant(work);
-        ActAsk Run(string command) => new(Call.Run, null, $"asks to run {command}", "stub", TimeSpan.FromMinutes(5), command) { Parts = [p => p == command], Patterns = [command] };
-        Task Rule(string pattern, Effect effect, string? resolver = null) => work.Access.SetAsync(new Rule("assistant", Call.Run, pattern, "machine", null, effect, resolver, default, ""), work.Actors.Root, Ct);
+        ActAsk Run(string command) => new(Act.Run, null, $"asks to run {command}", "stub", TimeSpan.FromMinutes(5), command) { Command = new ActCommand([command.Split(' ')]), Patterns = [command] };
+        Task Rule(string pattern, Effect effect, string? resolver = null) => work.Access.SetAsync(new Rule("assistant", Act.Run, pattern, "machine", null, effect, resolver, default, ""), work.Actors.Root, Ct);
 
         await Rule("ls", Effect.Allow);
         await Rule("rm *", Effect.Deny);
         Assert.Equal((Outcome.Pass, false), await Acted(work.ActAsync(Run("ls"), by, Ct)));   // allowed: no card
-        Assert.Equal((Outcome.Refused, false), await Acted(work.ActAsync(Run("rm *"), by, Ct)));   // denied: no card
+        Assert.Equal((Outcome.Refused, false), await Acted(work.ActAsync(Run("rm -rf x"), by, Ct)));   // denied: no card
 
         var unruled = work.ActAsync(Run("make docs"), by, Ct);   // no rule: root, and every answer would change the decision
         var card = await Card(work);
@@ -213,7 +213,7 @@ public class ActTests
         var from = new SessionId(by.Session);
         var written = 0;
         Task<SaidId> Saying() { written++; return work.SayAsync("words", work.Actors.Root, Ct); }
-        await work.Access.SetAsync(new Rule("assistant", Call.Part, null, "machine/denied", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);
+        await work.Access.SetAsync(new Rule("assistant", Act.Part, null, "machine/denied", null, Effect.Deny, null, default, ""), work.Actors.Root, Ct);
 
         var refused = await work.PartAsync(new PartAsk(new RepoId("denied"), "x", "y") { Saying = Saying, From = from }, by, Ct);
         Assert.Equal((Outcome.Refused, 0, false), (refused.Outcome, written, work.Asked));
@@ -259,7 +259,7 @@ public class ActTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        ActAsk Run(string command) => new(Call.Run, null, $"asks to run {command}", "stub", TimeSpan.FromMinutes(5), command) { Parts = [p => p == command], Patterns = [command] };
+        ActAsk Run(string command) => new(Act.Run, null, $"asks to run {command}", "stub", TimeSpan.FromMinutes(5), command) { Command = new ActCommand([command.Split(' ')]), Patterns = [command] };
 
         var scoped = work.ActAsync(Run("make docs"), Assistant(work), Ct);   // an actor of the session s-desk0001
         var card = await Card(work);

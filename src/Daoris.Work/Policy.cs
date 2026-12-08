@@ -29,7 +29,7 @@ static class Policy
     {
         var scopes = Scopes(Casting.Normalize(place));
         Offer Make(string verb, (string Scope, string Place) at, Effect effect, string? resolver, DateTimeOffset? until = null, string? ofSession = null) => new(verb, at.Scope, at.Place, effect, resolver,
-            [.. (act is null ? patterns.Select(p => (string?)Checked(p)) : [null]).Select(pattern => new Rule(effect == Effect.Deny ? AnyRole : role, act ?? Call.Run, pattern, at.Place, null, effect, resolver, default, "", Until: until, Session: ofSession))]);
+            [.. (act is null ? patterns.Select(p => (string?)Checked(p)) : [null]).Select(pattern => new Rule(effect == Effect.Deny ? AnyRole : role, act ?? Act.Run, pattern, at.Place, null, effect, resolver, default, "", Until: until, Session: ofSession))]);
         return
         [
             .. session is null ? [] : new[] { Make(Session, scopes[0], Effect.Allow, null, ofSession: session) },

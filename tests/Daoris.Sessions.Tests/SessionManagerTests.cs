@@ -227,7 +227,7 @@ public class SessionManagerTests
         Assert.Equal([$"context/{session.Value}/1/brief", $"context/{session.Value}/1/tools", $"context/{session.Value}/1/own"], context.Children);   // the nudge is Daoris's own words, with the brief: root said none
 
         var counted = World.RowWhere(world.SessionManager.Rows, r => r.Id == $"line/{session.Value}" && r.Figures?.GetValueOrDefault("questions-earlier") == 1);   // watched from before, the session quiet: Work's change counts it
-        var asker = world.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));; for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), session.Value) { ActKind = Daoris.Access.Call.Run }, asker, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Root, Bound);
+        var asker = world.Actors.Mint(ActorKind.Job, null, new ActorScope("lines"));; for (var i = 0; i < 21; i++) await world.Work.AnswerAsync(await world.Work.AskAsync(new Question($"t{i}", "m", null, true, "?", "y", "n", "l", "h", world.Clock.Now.AddHours(1), session.Value) { ActKind = Daoris.Kernel.Act.Run }, asker, Bound), Daoris.Kernel.Outcome.Pass, "yes", world.Actors.Root, Bound);
         await counted;
 
         await world.SessionManager.SayAsync(session, "think some more", Level.Ordinary, world.Actors.Root, Bound);   // the supervisor is asked once for a streak of commitless turns

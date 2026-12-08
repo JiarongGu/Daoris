@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Daoris.Access;
 using Daoris.Delivery.Tests;
+using Daoris.Kernel;
 using Xunit;
 
 namespace Daoris.Sessions.Tests;
@@ -34,36 +36,11 @@ public class PatternsTests
     static string? Lowered(CommandText asked) => asked.Parts is { } parts ? string.Join(" ; ", parts.Select(p => string.Join("|", p))) : null;
 
     [Theory]
-    [InlineData("Bash", "npm test -- --watch", "npm|test|--|--watch")]
-    [InlineData("Bash", "git add -A && git commit -m 'a b'", "git|add|-A ; git|commit|-m|a b")]   // quotes decoded, parts split at && || ; |
-    [InlineData("Bash", "echo \"hi there\" | grep hi || ls; pwd", "echo|hi there ; grep|hi ; ls ; pwd")]
-    [InlineData("Bash", "ls 'a$b'", "ls|a$b")]
-    [InlineData("Bash", "FOO=1 npm test", "FOO=1|npm|test")]   // lowered, so no rule naming npm matches it
-    [InlineData("PowerShell", "Get-ChildItem -Path src", "Get-ChildItem|-Path|src")]
-    [InlineData("PowerShell", "Write-Output 'it''s' && dir C:\\src", "Write-Output|it's ; dir|C:\\src")]
-    [InlineData("exec_command", "[\"bash\",\"-c\",\"npm test && npm run lint\"]", "npm|test ; npm|run|lint")]   // a shell tool's own argv: exactly a shell and its script
-    [InlineData("exec_command", "[\"bash\",\"-lc\",\"npm test && rm -rf /\"]", "npm|test ; rm|-rf|/")]   // a login shell reads its script as -c does
-    [InlineData("exec_command", "[\"zsh\",\"-c\",\"npm test && rm -rf /\"]", "npm|test ; rm|-rf|/")]
-    [InlineData("exec_command", "[\"powershell.exe\",\"-NoProfile\",\"-Command\",\"Get-ChildItem src\"]", "Get-ChildItem|src")]
     [InlineData("Grep", "src", "Grep|src")]   // a file tool and its place
     [InlineData("WebFetch", "https://example.invalid/x", "WebFetch|https://example.invalid/x")]   // any other tool and its arguments
-    [InlineData("Bash", "ls \"a$b\"", null)]   // nothing outside the literal subset lowers
-    [InlineData("Bash", "=cmd x", null)]
-    [InlineData("Bash", "npm test &", null)]
     [InlineData("Bash", "npm test > out.txt", null)]
-    [InlineData("Bash", "npm test $(rm -rf ~)", null)]
-    [InlineData("Bash", "ls &&", null)]
-    [InlineData("Bash", "npm test\rRemove-Item -Recurse -Force ~", null)]
-    [InlineData("Bash", "ls 'x’; Remove-Item -Recurse -Force ~; ’y'", null)]
-    [InlineData("PowerShell", "Get-ChildItem -Path:src", null)]
-    [InlineData("PowerShell", "Remove-Item $env:TEMP", null)]
-    [InlineData("PowerShell", "Get-Content a, b", null)]
-    [InlineData("PowerShell", "git commit -m ''", null)]   // an empty word, which Windows PowerShell drops
-    [InlineData("exec_command", "[\"git\",\"status\"]", null)]   // any other argv is opaque, cmd's among them
-    [InlineData("exec_command", "[\"cmd\",\"/c\",\"dir\"]", null)]
-    [InlineData("exec_command", "[\"bash\",\"-x\",\"ls\"]", null)]   // a shell with any other flag is opaque
     [InlineData("", "{\"command\":\"ls\"}", null)]   // a tool with no name
-    public void A_shells_text_lowers_to_argv_only_in_the_literal_subset_its_recogniser_reads_its_own_argv_only_as_exactly_a_shell_and_its_script(string tool, string said, string? argv) =>
+    public void A_file_tool_is_read_as_the_tool_and_its_place_any_other_as_its_arguments_a_shell_text_that_cannot_be_lowered_and_a_tool_with_no_name_are_opaque(string tool, string said, string? argv) =>
         Assert.Equal(argv, Lowered(Read(tool, said, null)));
 
     [Fact]
@@ -71,36 +48,14 @@ public class PatternsTests
         Assert.Equal(OperatingSystem.IsWindows() ? "Write-Output|it's" : "Write-Output|its", Lowered(Read("exec_command", "Write-Output 'it''s'")));
 
     [Theory]
-    [InlineData("Bash", "npm test -- --watch", "npm test *")]   // a tool of subcommands: its prefix to the subcommand, then `*`
-    [InlineData("Bash", "GIT.exe log -n 3", "git log *")]
-    [InlineData("Bash", "npm run build --prod", "npm run build *")]
-    [InlineData("Bash", "git commit -m 'a b'", "git commit *")]
-    [InlineData("Bash", "git -C . push", "git -C . push")]   // any other command exactly as it was asked
-    [InlineData("Bash", "rm build/tmp.txt", "rm build/tmp.txt")]
-    [InlineData("Bash", "./tools/git push", "./tools/git push")]   // a path in the first word: never a prefix
-    [InlineData("Bash", "npm test && npm run lint", "npm test * ; npm run lint *")]   // a rule a part
     [InlineData("Edit", "build/out.txt", "Edit build/out.txt")]
     [InlineData("Bash", "echo 'a b'", null)]   // a word no pattern can say
-    [InlineData("Bash", "rm '*'", null)]
-    [InlineData("Bash", "xargs rm -rf", null)]   // one that runs another
-    [InlineData("Bash", "find . -name x -delete", null)]
-    [InlineData("Bash", "npm exec some-tool", null)]
-    [InlineData("Bash", "cd src", null)]   // one that moves the shell's directory
-    [InlineData("PowerShell", "Set-Location src", null)]
-    [InlineData("Bash", "pushd src && popd", null)]
     [InlineData("Bash", "a && b && c && d && e && f", null)]   // more than five parts
     [InlineData("Bash", "npm test > out.txt", null)]   // one that could not be lowered
     public void The_card_suggests_the_narrow_pattern_Claude_Code_would_a_part_each_or_none(string tool, string said, string? suggested) =>
         Assert.Equal(suggested, Read(tool, said, null).Suggested is { } all ? string.Join(" ; ", all) : null);
 
     [Theory]
-    [InlineData("npm test *", "Bash", "npm test -- --watch=false", true)]
-    [InlineData("npm test *", "Bash", "npm test", true)]
-    [InlineData("npm test *", "Bash", "npm testing", false)]
-    [InlineData("git push *", "Bash", "GIT.exe push origin work", true)]
-    [InlineData("git push *", "Bash", "./tools/git push origin work", false)]   // a program given by its path matches only a rule naming that path
-    [InlineData("rm build/tmp.txt", "Bash", "rm build/tmp.txt", true)]
-    [InlineData("rm build/tmp.txt", "Bash", "rm -rf build", false)]
     [InlineData("rm -r {repo}/**", "exec_command", "rm -r build/out", true)]   // a place inside the session's copy
     [InlineData("rm -r {repo}/**", "exec_command", "rm -r ../other", false)]
     [InlineData("rm -r {repo}/**", "exec_command", "rm -r .git/hooks", false)]   // the copy's git, the agents' settings and servers are not the work
@@ -134,7 +89,6 @@ public class PatternsTests
     [Theory]
     [InlineData("Bash", @"git status \""; echo PWNED; \""", "git status *")]
     [InlineData("Bash", @"ls \""; rm -rf ~; \""", "ls *")]
-    [InlineData("PowerShell", "dir ^\"& echo PWNED ^\"", "dir *")]
     [InlineData("Bash", "cat {x,~/.ssh/id_rsa}", "cat *")]
     [InlineData("Bash", "cat src/{,../../../x}", "cat {repo}/**")]
     [InlineData("exec_command", "cat src/{a,..}/../x", "cat {repo}/**")]   // bash reads `src/a/../x src/../../x`; one path read whole stays in the copy
@@ -142,13 +96,7 @@ public class PatternsTests
     [InlineData("Edit", ".mcp.json::$DATA", "Edit {repo}/**")]
     [InlineData("Edit", ".git::$INDEX_ALLOCATION/config", "Edit {repo}/**")]
     [InlineData("Write", ".claude::$INDEX_ALLOCATION/settings.local.json", "Write {repo}/**")]
-    [InlineData("PowerShell", "git log -1 '--format=tformat:a b\" --output=../x \"HEAD'", "git log *")]   // Windows PowerShell splits a word holding a quote
-    [InlineData("PowerShell", "git log -1 \"--format=tformat:c d\"\" --output=../x \"\"HEAD\"", "git log *")]
     [InlineData("mcp__ops__deploy", "{\"command\":[\"ls\"]}", "ls")]   // argv only from a shell tool, and only as exactly a shell and its script
-    [InlineData("exec_command", "[\"powershell\",\"-File\",\"evil.ps1\",\"-Command\",\"ls\"]", "ls")]
-    [InlineData("exec_command", "[\"bash\",\"-co\",\"pipefail\",\"-c\",\"ls\"]", "ls")]
-    [InlineData("exec_command", "[\"./bash\",\"-c\",\"ls\"]", "ls")]
-    [InlineData("exec_command", "[\"C:/tmp/pwsh.exe\",\"-Command\",\"ls\"]", "ls")]
     [InlineData("exec_command", "ls 'u?\\*'", "ls {repo}/**")]   // a wildcard the program expands, through a junction
     [InlineData("exec_command", "Get-Content 'u?\\secret.txt'", "Get-Content {repo}/**")]
     [InlineData("exec_command", "cat link/../secret.txt", "cat {repo}/**")]   // `..` taken after a link
@@ -236,4 +184,10 @@ public class PatternsTests
         Assert.Equal("exec_command\ngit status && ls", Patterns.Readable("exec_command", """{"command":["bash","-c","git status && ls"]}"""));
         Assert.Equal("exec_command\nbash -x ls\ncwd: x", Patterns.Readable("exec_command", """{"command":["bash","-x","ls"],"cwd":"x"}"""));
     }
+}
+
+static class CommandTextMatching
+{
+    /// <summary>Whether a rule's pattern matches one of the ask's parts, as the gate matches the act it makes: Access's matcher over the copy's own work area.</summary>
+    public static bool Matches(this CommandText asked, IReadOnlyList<string> part, string pattern) => Matcher.Matches(pattern, part, new Resolution(asked.Command, new CopyArea()));
 }

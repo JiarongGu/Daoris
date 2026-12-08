@@ -12,7 +12,7 @@ production. Builders read this note and `06-work-harvest.md`.
 
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
 - **One gate for every yes** (D394, D396; the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
-  and puts what it says to a role or root. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the `Call`
+  and puts what it says to a role or root. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the kernel's `Act` (D412)
   `land` or `ask.part` at a place (machine, group, repository), made in a role (the builder's); the rules that match decide,
   the strictest effect winning: `allow` (passes), `ask(resolver)` (a role answers, never from a session that made the work, or root) or `deny` (refused, nobody asked); no rule
   matching is root’s, as is an act the closed list does not name and an unreadable policy. A rule names a role or `*` for any act. A rule's paths (globs from the repository; a
@@ -53,7 +53,7 @@ production. Builders read this note and `06-work-harvest.md`.
 public sealed record SaidId(string Value);                               // what root said: the ledger's `said` fact
 public sealed record SessionId(string Value);                             // Kernel's: `s-<8 hex>`, minted here when a session is opened; the one id of the piece of work
 public sealed record QuestionId(string Value);
-// `Rule`, `Call`, `Decision` and `Effect` are Access's (D394, `18-policy.md`); `IWork.Access` is the one decision point this unit asks.
+// `Rule`, `Decision` and `Effect` are Access's (D394, `18-policy.md`); `IWork.Access` is the one decision point this unit asks.
 
 public sealed record Question(string Asker, string Model, string? Role, bool ToRoot, string What, string IfYes,
     string IfNo, string WhereToLook, string HowKnown, DateTimeOffset Deadline, string Subject);   // all required when ToRoot

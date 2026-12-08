@@ -127,7 +127,7 @@ public class HolderRowsTests
     {
         static IReadOnlyList<Row> Card(Question q, string held = "root") => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, held, null, [], null, 1, T, null, held == "vacant" ? T.AddHours(1) : null)], id => new Words("actor." + id), _ => true, _ => true);
         var asked = new Question("line:l:ask-1", "m", null, true, "Line l's builder asks to use Bash. Answer YES to allow it or NO to refuse it.\nrm -rf build", "on", "off", "line/l", "door", T.AddHours(1), "l")
-            { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
+            { ActKind = Act.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder" };
         var rows = Card(asked);
         var (card, well) = (rows.Single(r => r.Kind == "question"), rows.Single(r => r.Kind == "evidence"));
         Assert.Equal((null, RowState.NeedsYou), (card.Detail, card.State));   // a permission card says no sentence about its buttons
@@ -162,10 +162,10 @@ public class HolderRowsTests
     {
         static IReadOnlyList<Row> Card(Question q, Func<string?, bool>? open = null, Func<Question, IReadOnlySet<string>>? effective = null) => WorkRows.QuestionRows([new QuestionState("q1", "q1", q, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, open, effective);
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
-            { ActKind = Call.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) };
+            { ActKind = Act.Run, Places = "build", Evidence = "rm -rf build", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["rm -rf build"]) };
         Assert.DoesNotContain("session", Card(asked)[0].Acts.Select(a => a.Verb));
         Assert.Equal(["yes", "session", "for-60", "for-1440"], Card(asked, id => id == "builder")[0].Acts.Select(a => a.Verb).Take(4));
-        var stricter = new Rule("builder", Call.Run, "rm *", "machine", null, Effect.Ask, "supervisor", default, "seed");
+        var stricter = new Rule("builder", Act.Run, "rm *", "machine", null, Effect.Ask, "supervisor", default, "seed");
         var beneath = Card(asked with { Suggestion = new Suggestion("builder", ["rm -rf build"]) { Beneath = stricter } }, _ => true, _ => new HashSet<string>())[0];   // no answer takes effect
         Assert.Equal(["yes", "no"], beneath.Acts.Select(a => a.Verb));
         Assert.Null(beneath.Form);
@@ -177,7 +177,7 @@ public class HolderRowsTests
     public void A_card_leaves_out_each_answer_the_suggestion_lists_as_changing_nothing()
     {
         var asked = new Question("line:l:ask-1", "m", null, true, "w", "on", "off", "line/l", "door", T.AddHours(1), "l")
-            { ActKind = Call.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) };
+            { ActKind = Act.Run, Places = "build", Evidence = "x", AskerActor = "builder", Place = "machine/ws/repo", Suggestion = new("builder", ["x"]) };
         var card = WorkRows.QuestionRows([new QuestionState("q1", "q1", asked, "root", null, [], null, 1, T, null, null)], id => new Words("actor." + id), _ => true, _ => true, _ => true, _ => new HashSet<string> { "session", "always-repository", "always-machine" })[0];
         Assert.Equal(["yes", "session", "always-repository", "always-machine", "to-role", "no"], card.Acts.Select(a => a.Verb));
     }
@@ -188,6 +188,6 @@ public class HolderRowsTests
         var asked = new Question("asker", "m", null, true, "w", "y", "n", "there", "read", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
         string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "root", null, [], null, 1, T, null)], id => new Words("actor." + id), _ => true, _ => true)
             .Single(r => r.Kind == "evidence").Detail!.Words!.Key;
-        Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { Call.Run, IReviews.Land, Call.Part }.Select(Caption));
+        Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { Act.Run, IReviews.Land, Act.Part }.Select(Caption));
     }
 }

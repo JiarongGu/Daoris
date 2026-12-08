@@ -19,6 +19,9 @@ public sealed record WorkOptions(string Home, Bus Bus, TimeProvider? Clock = nul
     /// <summary>Where a repository sits ("machine/group/repository"), which the gate decides `ask.part` at; the machine where the composition names no more.</summary>
     public Func<RepoId, string>? PlaceOf { get; init; }
 
+    /// <summary>What the work area says of a word a rule's `{repo}/` token is matched against, read afresh at each decision; none: no word names a place.</summary>
+    public IWorkArea? Area { get; init; }
+
     /// <summary>What admits a holder's session (its key is the question's id): a question held at a role whose holder waits for the machine says why on its row.</summary>
     public required Scheduler Scheduler { get; init; }
 }
@@ -45,11 +48,11 @@ public sealed record Parted(SessionId? Session, QuestionAnswer? Answered, Daoris
 /// <summary>An act of a caller, decided as its own role at its repository's place (the machine where it names none) and, where the gate says ask, put as a card: `Words` and `Evidence` are what the card says, `Agent` the model behind the caller, `Within` how long the answer may take.</summary>
 public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent, TimeSpan Within, string? Evidence = null)
 {
-    /// <summary>The places and paths the act names; for a `run`, each simple command's test of a rule's pattern (<see cref="Call.Parts"/>) and the narrow patterns its card suggests (<see cref="Suggestion"/>).</summary>
+    /// <summary>The places and paths the act names; for a `run`, the command it lowers to (<see cref="Daoris.Kernel.Act.Command"/>) and the narrow patterns its card suggests (<see cref="Suggestion"/>).</summary>
     public string? Places { get; init; }
     public string? Tool { get; init; }
     public IReadOnlyList<string>? Paths { get; init; }
-    public IReadOnlyList<Func<string, bool>>? Parts { get; init; }
+    public ActCommand? Command { get; init; }
     public IReadOnlyList<string>? Patterns { get; init; }
     /// <summary>What names the question: the asker's label (its id's front; the asking role where none) and the subject its row counts under (the role where none).</summary>
     public string? Label { get; init; }

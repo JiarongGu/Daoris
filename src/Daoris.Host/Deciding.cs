@@ -16,7 +16,7 @@ static class Deciding
         var evidence = what + (plan is null ? "" : "\n" + plan);
         var acted = await work.ActAsync(new ActAsk(act, id, $"{who} asks to change {(act == Acts.Grant ? "a rule" : "configuration")} at {at}: {what}", agent, RoleAsk.Within, evidence), by, ct);
         if (acted.Outcome == Outcome.Pass && declares)
-            acted = await work.ActAsync(new ActAsk(Daoris.Access.Call.Land, id, $"{who} asks to change what {at} declares: {what}", agent, RoleAsk.Within, evidence) { Paths = [Declaration.File, "daoris.lock"] }, by, ct);
+            acted = await work.ActAsync(new ActAsk(Daoris.Kernel.Act.Land, id, $"{who} asks to change what {at} declares: {what}", agent, RoleAsk.Within, evidence) { Paths = [Declaration.File, "daoris.lock"] }, by, ct);
         return acted.Outcome == Outcome.Pass ? null : acted.Answered is { } no ? $"{no.Outcome}: {no.Words}" : "denied by a rule";
     }
 
