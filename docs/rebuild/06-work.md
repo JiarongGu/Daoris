@@ -96,7 +96,7 @@ its inquiry as its own session and must be the one bound to the question.
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
   naming who wrote it and the old and the new rule) and whether the policy could be read (`policy.unreadable`, `policy.restored`); the decisions are one `decided` fact each but a plain allow of a `run`, in `decided.jsonl`, a log of their own (a landing's once for its run, candidate and rule, at the act's start, where Delivery first acts on it).
 - **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
-  Codex's rules are, on argv: Lines lowers the ask (`Patterns`) and supplies the predicates, Access keeps the rules and decides. A shell tool's text (Claude's `Bash` and
+  Codex's rules are, on argv: Lines reads the ask (`Patterns`, lowering by the kernel's `Shell`) into the act's argv, Access keeps the rules, matches the act and decides (D412). A shell tool's text (Claude's `Bash` and
   `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as
   `rawInput {command, cwd}` with the command a string, read in the machine's shell, PowerShell on Windows) lowers to its simple
   commands, each an argv, only when it is all Codex's literal subset, which a small recogniser per shell reads with no parser:

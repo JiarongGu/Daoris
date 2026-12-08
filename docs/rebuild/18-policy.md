@@ -12,12 +12,12 @@ below.
 
 ## The model
 
-Since D396 (`21-gate.md`) the words are `Gate`, `Rule`, `Call` and the effects allow, ask(resolver) and deny; the section "After D396" at the end wins over the lines below
-where they differ.
+Since D396 (`21-gate.md`) the words are `Gate`, `Rule`, `Call` (since D412 the kernel's `Act`, `34-acts.md`) and the effects allow, ask(resolver) and deny; the section "After D396" at
+the end wins over the lines below where they differ.
 
 ```
 Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)
-Call(Role?, Actor, Act, Place, Parts?, Paths?)            // what is being decided
+Act(Kind, Role?, Actor, Place, Session?) { Command?, Paths? }   // what is being decided: the kernel's (D412), once Access's Call
 Decision(Effect, Resolver?, Rule?, Reason)                // what the evaluation says
 enum Effect { Allow, Ask, Deny }                          // an ask names a role or root; deny is the strictest
 ```
@@ -219,7 +219,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
     (27-207) and Lines Support.cs (80-81).
 
 ## After D396 (`21-gate.md`); these lines win over those above
-1. **Words.** `Pdp` is `Gate`, `Statement` is `Rule`, Access's `Request` is `Call`, `Evaluate` is `Decide` (writes the fact) and `Explain` (writes none).
+1. **Words.** `Pdp` is `Gate`, `Statement` is `Rule`, Access's `Request` is `Call` (since D412 the kernel's `Act`, which Access matches), `Evaluate` is `Decide` (writes the fact) and `Explain` (writes none).
 2. **Acts.** `land`, `ask.part` and `run` (a command or a tool, with a `Pattern`), and `*` for every act with no pattern. The ten acts nothing enforced, the `daoris:` prefix, the
    two forms and `Pathed` are gone: paths belong to `land`, a pattern to `run`. "Two forms, never crossing" holds as a rule of `run` meeting only commands.
 3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.

@@ -52,8 +52,8 @@ internal static class Patterns
     /// <summary>The path classifier: a word names a place inside the copy only when it is a literal path, never a provider's (`env:`, `HKLM:`), a stream's `:` past
     /// the drive, a device, long or network path (`\\?\`, `\\.\`, `\\host`), a home's `~`, a variable, a wildcard the program expands (`* ? [ ]`), a `..` (taken
     /// after any link on the way), nor one with a part ending in a dot or a space (which Windows drops); a relative one only from the directory the ask says. Then
-    /// its full path, links and junctions followed, must lie in the copy's root (any case on Windows), off its `.git`, `.claude`, `.codex` and `.mcp.json`, where
-    /// the glob matches it. The copy's root is no place but a search tool's own folder (`Grep`, `Glob`): never a shell word, never a write.</summary>
+    /// its full path, links and junctions followed, must lie in the copy's root (any case on Windows), off its `.git`, `.claude`, `.codex` and `.mcp.json`; the
+    /// place is that path from the root with `/`, which a rule's glob is then matched against (`Matcher`). The copy's root is no place but a search tool's own folder (`Grep`, `Glob`): never a shell word, never a write.</summary>
     internal static string? Inside(string word, string? cwd, string? root, bool rootCounts = false)
     {
         if (root is null || word.Length == 0 || word.StartsWith('-') || word.IndexOfAny(['~', '$', '%', '*', '?', '[', ']']) >= 0 || word.Length > 2 && word.IndexOf(':', 2) >= 0

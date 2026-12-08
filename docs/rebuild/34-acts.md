@@ -9,15 +9,18 @@ table. Slice 1 makes the act data; it changes no decision. It lands in three bra
 
 - **`Act`** (`src/Daoris.Kernel/Acts/Act.cs`): an immutable record: `Kind` (`run`, `land`, `ask.part`, a held act), `Role`,
   `Actor`, `Place`, `Session`, for a `run` its `Command` (`ActCommand`: the parts, each a raw argv, the `Cwd` the ask says
-  or none, the work area's `Root`), for a `land` its `Paths`. A `run` with no command is `Opaque`: it matches no rule and root
-  answers. Fields no decision reads (act id, cause, door, deadline, effect class, the tool it came from) come with the
-  slice that reads them.
+  or none, the work area's `Root`), for a `land` its `Paths`. A command that cannot be lowered has no parts and matches no
+  rule: root answers (unmatched). Fields no decision reads (act id, cause, door, deadline, effect class, the tool it came
+  from) come with the slice that reads them.
 - **`Shell`** (`Acts/Shell.cs`): the pure lowering of a shell's text or a shell tool's own argv to argv, in the literal
   subset of the shell's recogniser; moved whole from Sessions, so every driver lowers by one grammar.
 - **`IWorkArea` and `Resolution`** (`Acts/Act.cs`): the kernel's port for what a word names inside the work area, and one
-  evaluation's memo of it. Each `Decide`, `With` and `Explain` makes a fresh `Resolution`, so a link changed between the ask,
-  the drawing of the card and its press is seen; nothing resolved is kept on the act. Sessions fills the port (`CopyArea`,
-  over `Patterns.Inside`, the classifier Daoris's own tools use), and the host wires it through `WorkOptions.Area` to the gate.
+  evaluation's memo of it. The act keeps each argv raw, with its `Cwd` and `Root` as they were resolved (links followed) when
+  asked, as before; what a word of an argv names is resolved afresh: each `Decide`, `With` and `Explain` makes a fresh
+  `Resolution`, so a link changed between the ask, the drawing of the card and its press is seen (a directory changed after
+  the ask is left to the recheck before release that design 46's slice 2 adds). Within one evaluation every rule reads the
+  same memo, so one decision rests on one reading of the disk. Sessions fills the port (`CopyArea`, over `Patterns.Inside`,
+  the classifier Daoris's own tools use), and the host wires it through `WorkOptions.Area` to the gate.
 - **`Matcher`** (`src/Daoris.Access/Matcher.cs`): the pattern grammar and its matching over the argv and the resolution, and
   `Suggest` (a card's narrow pattern), beside `Globs`. Kept as they were and pinned by tests: a bare `*` matches no argv yet
   carries the delegation; `!` tokens are collected from anywhere in the pattern and checked only against the surplus tokens
