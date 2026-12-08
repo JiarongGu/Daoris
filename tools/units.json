@@ -87,9 +87,9 @@
         "tests/Daoris.Sessions.Tests/"
       ],
       "ceiling": {
-        "production": 3369,
-        "tests": 4112,
-        "ratio": 1.23
+        "production": 3246,
+        "tests": 4066,
+        "ratio": 1.26
       }
     },
     {
