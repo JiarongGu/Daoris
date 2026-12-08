@@ -7,7 +7,7 @@ public record QuestionId(string Value);
 /// <summary>A question asked: its id, and the id of the bus request opened with it, which its asker waits on and ends to withdraw it.</summary>
 public sealed record Asked(string Value, string Request) : QuestionId(Value);
 
-///<summary>A question to a role's holder or to root. Subject is what it is about (a run, a line); with its asker, role and place it
+///<summary>A question to a role's holder or to root. Subject is what it is about (a run, a session); with its asker, role and place it
 /// is the question's identity. One to root is refused at construction unless it says what it is, what yes does, what no does,
 /// where to look, how it is known, who asked and on which model, and is asked only for an act the policy classes root.</summary>
 public sealed record Question

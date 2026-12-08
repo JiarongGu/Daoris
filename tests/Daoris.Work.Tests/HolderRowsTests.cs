@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Daoris.Work.Tests;
 
-/// <summary>Work's rows as pure folds: the holder of a role asked about a line, a question's card with its requests, and what a said row reads (how many of its sessions ended, the repository of a session, and when it was said).</summary>
+/// <summary>Work's rows as pure folds: the holder of a role asked about a session, a question's card with its requests, and what a said row reads (how many of its sessions ended, the repository of a session, and when it was said).</summary>
 public class HolderRowsTests
 {
     static readonly DateTimeOffset T = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
@@ -21,13 +21,13 @@ public class HolderRowsTests
         Row Of(params SessionState[] sessions) => WorkRows.AskRows([Said], sessions).Single();
         Assert.Equal((RowState.Idle, T), (Of().State, Of().Since));   // no session was opened for it: nothing waits
         var mixed = Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs"));
-        Assert.Equal((RowState.Working, 1L, 2L, "line/s1,line/s2", T.AddMinutes(9)), (mixed.State, mixed.Figures!["done"], mixed.Figures["total"], string.Join(",", mixed.Children), mixed.Evidence.AsOf));   // its sessions by the line each runs as; known as of its newest session, never the moment it was read
+        Assert.Equal((RowState.Working, 1L, 2L, "line/s1,line/s2", T.AddMinutes(9)), (mixed.State, mixed.Figures!["done"], mixed.Figures["total"], string.Join(",", mixed.Children), mixed.Evidence.AsOf));   // its sessions by the row each runs as; known as of its newest session, never the moment it was read
         Assert.Null(mixed.Detail);   // the thread says its own progress
         Assert.Equal(RowState.Done, Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs", true)).State);
     }
 
     [Fact]
-    public void A_holder_asked_about_a_line_is_an_actor_of_that_line_while_the_question_stands_and_none_once_it_is_answered()
+    public void A_holder_asked_about_a_session_is_an_actor_of_that_session_while_the_question_stands_and_none_once_it_is_answered()
     {
         var t = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         var question = new Question("asker", "m", "reviewer", false, "is it right?", "", "", "", "", t.AddHours(1), "line-1");
@@ -116,7 +116,7 @@ public class HolderRowsTests
         var asked = new Question("asker", "m", "reviewer", false, "is it right?", "", "", "", "", T.AddHours(1), "a1");
         QuestionState State(int n, string subject = "a1", string? by = null) => new($"q{n}", $"q{n}", asked with { Subject = subject, Asker = by ?? "asker" }, "role", null, [], n == 1 ? null : new(new QuestionId($"q{n}"), Outcome.Pass, "yes", "h", "m"), n, T, null, Last: n, Requests: [$"r{n}"]);
         var (shown, earlier) = WorkRows.Bounded([.. Enumerable.Range(1, 25).Select(n => State(n, n % 2 == 0 ? "a1/piece" : "a1")), State(26, "a2"), State(27, "run-1/c1", "delivery:run-1"), State(28, "run-1/c2", "delivery:run-1"), State(29, "run-1", "line:run-1")], run => run == "run-1");
-        var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).Append(29).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; the reviews of run-1 left with its row, a question of the session's line (the same first segment) stays while the line's row stands
+        var kept = new[] { 1 }.Concat(Enumerable.Range(6, 21)).Append(29).ToList();   // the open one, the newest twenty of a1 (what it was asked about among them) and a2's one; the reviews of run-1 left with its row, a question of the session (the same first segment) stays while the session's row stands
         Assert.Equal(kept.Select(n => $"question/q{n}").ToHashSet(), WorkRows.QuestionRows(shown, id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
         Assert.Equal(kept.Select(n => $"request/r{n}").ToHashSet(), WorkRows.RequestRows(shown, id => new RequestState(id, new Daoris.Kernel.Request("role:reviewer@m", T, "q"), null, T), id => new Words("actor." + id), _ => false, _ => false).Select(r => r.Id).ToHashSet());
         Assert.Equal((4L, false), (WorkRows.AskRows([Said], [], earlier).Single().Figures!["questions-earlier"], earlier.ContainsKey("run-1")));

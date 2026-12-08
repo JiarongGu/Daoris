@@ -55,7 +55,7 @@ public class LedgerTests
     public async Task A_session_opened_and_never_started_is_open_after_a_restart_and_stays_so_until_it_exits()
     {
         using var s = new Scratch();
-        var (work, _, session) = await Opened(s);   // the host ended before anything took it: no line, no take
+        var (work, _, session) = await Opened(s);   // the host ended before anything took it: no session, no take
         work.Dispose();
 
         var again = s.Work();

@@ -122,7 +122,7 @@ public sealed class Work : IWork, IDisposable
 
     bool Own(string? id) => actors.Get(id ?? "")?.Speaks == true;
 
-    /// <summary>Whether an actor is a line's agent (its session is one the ledger holds), whose asks are agents' talk and calls of its line.</summary>
+    /// <summary>Whether an actor is a session's agent (its session is one the ledger holds), whose asks are agents' talk and calls of its session.</summary>
     bool Talk(string? id) => actors.Get(id ?? "") is { Kind: ActorKind.Agent, InSession: true } actor && Folded().Sessions.Any(s => s.Id == actor.Session);   // a session of the ledger's, not a role cast outside any
 
     /// <summary>Whether root has asked for anything in this home (the Daoris assistant place's last step of *Get started*).</summary>
@@ -279,7 +279,7 @@ public sealed class Work : IWork, IDisposable
     internal Task FailedAsync(QuestionId id, Seat failed, string why, CancellationToken ct, string reason = "fault") => Moved(() => questions.FailedAsync(id, failed, why, ct, reason: reason));
 
     /// <summary>How many of a subject's ended questions no row shows (<see cref="WorkRows.Bounded"/>): its row counts them. Read from the count the last change
-    /// made, so a refresh of every line reads no log.</summary>
+    /// made, so a refresh of every session reads no log.</summary>
     public long QuestionsEarlier(string subject) => Earlier().GetValueOrDefault(subject);
 
     /// <summary>How many times the question log was read: a test's seam, read by nothing else.</summary>

@@ -9,8 +9,8 @@ using Daoris.Work;
 
 namespace Daoris.Host;
 
-/// <summary>The Daoris assistant as this host composes it (`17-assistant.md`): her conversation is a standing line of SessionManager, stood at each start under her stable id (the one her earlier build kept, else `assistant`), cast as the
-/// casting's `assistant` row at the machine says; her asks go to the one ruler a line's do; and her tools are decided as her role (`configure`, `ask.part`; a change to the declaration also as a landing) and then act, each through the very writer
+/// <summary>The Daoris assistant as this host composes it (`17-assistant.md`): her conversation is a standing session of SessionManager, stood at each start under her stable id (the one her earlier build kept, else `assistant`), cast as the
+/// casting's `assistant` row at the machine says; her asks go to the one ruler a session's do; and her tools are decided as her role (`configure`, `ask.part`; a change to the declaration also as a landing) and then act, each through the very writer
 /// the window and the console use (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in, the set-up rows' press), answering with what was done or
 /// the writer's refusal. *Get started* reads the machine from the home, the set-up's declarations, the casting and Work's asks. Its read tools answer a set-up question
 /// (a repository's declaration and who holds each role there, the accounts) with nothing changed.</summary>
@@ -26,7 +26,7 @@ static class AssistantTools
         return steps.Any(s => s.Outcome == StepOutcome.Refused) ? $"apply of {repo} stopped, with what it did: {told}; the repository's set-up page says why" : $"done: {repo}'s plan is applied: {told}";
     }
 
-    /// <summary>The assistant, and the task that stands her line (it ends once her first part opened, or at once where her line was stood before).</summary>
+    /// <summary>The assistant, and the task that stands her session (it ends once her first part opened, or at once where her session was stood before).</summary>
     public static (Assistant Assistant, Task Standing) Open(Home home, Units units, Verbs verbs, SetupRows setup, TimeProvider clock, Action<string> log, CancellationToken life)
     {
         ISeats seats = new Seats(units.Work);
@@ -106,7 +106,7 @@ static class AssistantTools
             return await Deciding.ActAsync(units.Work, Acts.Grant, repo, $"{name} {string.Join(", ", f.Select(p => $"{p.Key}: {p.Value}"))}", null, false, by, ct) is { } why ? "not done: " + why : await run();
         }
 
-        // Her sessions that come of one ask of root's hang under one said, the words of that ask (root's latest on her line), written at the first open that passes and by root, who spoke them. A hand-back's turn opens under the said
+        // Her sessions that come of one ask of root's hang under one said, the words of that ask (root's latest on her session), written at the first open that passes and by root, who spoke them. A hand-back's turn opens under the said
         // already made: it comes of root's earlier ask. After a restart the said is written once more at the next open.
         var saids = new Dictionary<int, Lazy<Task<SaidId>>>();
         Lazy<Task<SaidId>> SaidOf((int Word, string Words) word)
@@ -186,7 +186,7 @@ static class AssistantTools
         static Task<string> Answer(Func<string> read) { try { return Task.FromResult(read()); } catch (ArgumentException e) { return Task.FromResult("not read: " + e.Message); } }
         // How a part stands: the ledger's exit first (landed, or its reason, scrubbed of machine paths), a reply of its request only while it is open.
         string Scrubbed(string text) => units.Scrubbed(text);   // a repository, the copies and the user's home read as relative or `~`
-        // How a session of hers ended, as SessionManager reads it from Work's exit (its words scrubbed of machine paths): what the word told her line, her next turn and read_sessions are made of; null while it runs.
+        // How a session of hers ended, as SessionManager reads it from Work's exit (its words scrubbed of machine paths): what the word told her session, her next turn and read_sessions are made of; null while it runs.
         Ending? EndingOf((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p) => units.SessionManager.EndOf(p.Part) is not { } end ? null : new Ending(new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title),
             end.Kind, end.Line, end.Tip, end.Cause?.Authored is { } cause ? Text.Written(Scrubbed(cause)) : end.Cause, end.Closing is { } closing ? Scrubbed(closing) : null);
         string Standing((SessionId Part, string Repo, string Title, DateTimeOffset Opened) p, bool open) =>
@@ -208,7 +208,7 @@ static class AssistantTools
         var folder = Directory.CreateDirectory(home.Sub("assistant")).FullName;   // where her agent runs: a folder of its own
 
         Action refresh = () => _ = Task.Run(() => front!.Refresh());   // never inside the caller's press or write
-        Action poke = () => front!.Poke();   // her line moved: the assistant reads what follows root's speaking, once
+        Action poke = () => front!.Poke();   // her session moved: the assistant reads what follows root's speaking, once
         IReadOnlyList<(SessionId Part, string Repo, string Title, DateTimeOffset Opened)> Opened() => units.Work.PartsOf(her);
         front = new Assistant(her.Value, units.Accounts, clock, new AssistantOptions(Read,
             () => { var said = units.Work.WordsOfSessions(); return [.. Opened().Select(p => new Handout(p.Part.Value, p.Repo, CastRoles.Builder, p.Title, said.GetValueOrDefault(p.Part.Value)?.Said, p.Opened))]; },
@@ -218,10 +218,10 @@ static class AssistantTools
                 Spoken = () => units.SessionManager.LastWord(her) is not null, Fresh = !units.SessionManager.Knows(her.Value), Log = log,
                 Disposed = () => { setup.Pressed -= refresh; units.Work.Exited -= refresh; units.SessionManager.Moved -= poke; },
             });
-        // Her conversation is a standing line: stood now (a line stood before goes on where it was), the casting's `assistant` row at the machine its cast, her served tools and her brief its own.
+        // Her conversation is a standing session: stood now (a session stood before goes on where it was), the casting's `assistant` row at the machine its cast, her served tools and her brief its own.
         var standing = units.SessionManager.StandAsync(new StandingSession(her.Value, Assistant.TitleKey, Assistant.Role, folder, by => [.. Served(by), .. Reads(by)], front.Brief), life);
         setup.Pressed += refresh;   // an Apply moves what Get started reads
-        units.Work.Exited += refresh;   // the ledger wrote a session's exit: her line is told
+        units.Work.Exited += refresh;   // the ledger wrote a session's exit: her session is told
         units.SessionManager.Moved += poke;
         _ = Task.Run(front.Refresh);   // an ending that waited before this start is told now
         return (front, standing);

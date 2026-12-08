@@ -11,16 +11,16 @@ public class PinnedPlaceTests
     static Row Of(string id, string kind, int minutes, RowState state = RowState.Idle, Shape shape = Shape.Inline, string? subject = null, string? @class = null, params string[] children) =>
         new(id, kind, 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon.AddMinutes(minutes), null), children, shape, subject, null, null, @class);
 
-    static Row Line(params string[] parts) => Of("line/q1", "line", 0, RowState.Working, subject: "q1", children: parts);
+    static Row SessionRow(params string[] parts) => Of("line/q1", "line", 0, RowState.Working, subject: "q1", children: parts);
 
     static Region Region(Layout layout, string id) => layout.Regions.Single(r => r.Id == id);
 
     [Fact]
-    public void An_open_wait_of_the_line_is_pinned_above_the_composer_oldest_first_and_once_settled_stands_in_the_story_where_it_arose()
+    public void An_open_wait_of_the_session_is_pinned_above_the_composer_oldest_first_and_once_settled_stands_in_the_story_where_it_arose()
     {
         var rows = new[]
         {
-            Line(), Of("story/q1/000000", "story", 1), Of("story/q1/000001", "story", 9),
+            SessionRow(), Of("story/q1/000000", "story", 1), Of("story/q1/000001", "story", 9),
             Of("question/b", "question", 6, RowState.NeedsYou, Shape.Card, "q1"), Of("question/a", "question", 3, RowState.NeedsYou, Shape.Card, "q1"),
             Of("question/c", "question", 5, RowState.Done, Shape.Card, "q1"), Of("question/other", "question", 2, RowState.NeedsYou, Shape.Card, "q2"),
         };
@@ -36,7 +36,7 @@ public class PinnedPlaceTests
     {
         var rows = new[]
         {
-            Line(), Of("story/q1/000000", "story", 1, @class: "turn"), Of("story/q1/000001", "story", 2, @class: "told"),
+            SessionRow(), Of("story/q1/000000", "story", 1, @class: "turn"), Of("story/q1/000001", "story", 2, @class: "told"),
             Of("story/q1/000002", "story", 11, @class: "turn"), Of("story/q1/000003", "story", 12, @class: "turn"), Of("story/q1/000004", "story", 13, @class: "failure"),
         };
 
@@ -48,14 +48,14 @@ public class PinnedPlaceTests
         Assert.Equal(Shape.Digest, digest.Shape);
         var lines = digest.Children.Select(c => layout.Extra.Single(r => r.Id == c)).ToList();
         Assert.Equal([("story/q1/000002", "2"), ("story/q1/000004", "1")], lines.Select(l => (l.Children.Single(), l.Title.Words!.Args!["count"])));
-        Assert.All(lines, l => Assert.Equal("q1", l.Subject));   // a digest line is about the line; the entry it jumps to is what it names
+        Assert.All(lines, l => Assert.Equal("q1", l.Subject));   // a digest line is about the session; the entry it jumps to is what it names
         Assert.DoesNotContain(Places.Of("session/q1", rows, DateTimeOffset.MinValue, Places.Tail).Extra, r => r.Kind == "digest");   // never left: no read mark, no digest
     }
 
     [Fact]
     public void The_panel_beside_the_session_holds_the_agents_pane_with_the_parts_of_the_line()
     {
-        var rows = new[] { Line("part/q1/1", "part/q1/2"), Of("part/q1/1", "part", 1, RowState.Done), Of("part/q1/2", "part", 2, RowState.Working) };
+        var rows = new[] { SessionRow("part/q1/1", "part/q1/2"), Of("part/q1/1", "part", 1, RowState.Done), Of("part/q1/2", "part", 2, RowState.Working) };
 
         var layout = Places.Of("session/q1", rows, Noon, Places.Tail);
 

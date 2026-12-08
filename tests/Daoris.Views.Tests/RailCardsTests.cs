@@ -13,7 +13,7 @@ public class RailCardsTests
 
     static Dictionary<string, long> Counts(int added, int removed) => new() { ["added"] = added, ["removed"] = removed };
 
-    static Row Line(params string[] parts) => R("line/q1", "line", 0, RowState.Working, children: parts);
+    static Row SessionRow(params string[] parts) => R("line/q1", "line", 0, RowState.Working, children: parts);
 
     static Layout Of(string place, IEnumerable<Row> rows) => Places.Of(place, [.. rows], Noon, Places.Tail, Noon.AddMinutes(30));
 
@@ -29,11 +29,11 @@ public class RailCardsTests
         var main = R("line/m", "line", subject: "m", @class: "main");
         var machine = R("machine", "machine", shape: Shape.Region, subject: null);
 
-        Assert.Equal(["pane/changes", "pane/checks", "pane/agents", "pane/decisions"], Panes(Of("session/q1", [Line()])).Select(s => s.Id));
+        Assert.Equal(["pane/changes", "pane/checks", "pane/agents", "pane/decisions"], Panes(Of("session/q1", [SessionRow()])).Select(s => s.Id));
         Assert.Equal(["pane/sessions", "pane/decisions"], Panes(Of("session/m", [main])).Select(s => s.Id));
         Assert.Equal(["pane/machine", "pane/usage"], Panes(Of("home", [machine])).Select(s => s.Id));
-        Assert.All(new[] { "session/q1", "session/m", "home" }, p => Assert.All(Panes(Of(p, [Line(), main, machine])), s => Assert.Equal("pane", s.Class)));
-        Assert.All(new[] { "settings", "repository/orchard" }, p => Assert.DoesNotContain(Of(p, [Line()]).Regions, r => r.Id == "region/rail"));   // Settings and a set-up have no panel
+        Assert.All(new[] { "session/q1", "session/m", "home" }, p => Assert.All(Panes(Of(p, [SessionRow(), main, machine])), s => Assert.Equal("pane", s.Class)));
+        Assert.All(new[] { "settings", "repository/orchard" }, p => Assert.DoesNotContain(Of(p, [SessionRow()]).Regions, r => r.Id == "region/rail"));   // Settings and a set-up have no panel
         Assert.Empty(Of("home", [machine]).Regions.Single(r => r.Id == Places.Main).Own);   // the machine stands in its pane, not beside the list
     }
 
@@ -42,7 +42,7 @@ public class RailCardsTests
     {
         var rows = new[]
         {
-            Line(), R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/commit/b", "change", 6, @class: "commit"), R("r/k-1/commit/a", "change", 5, @class: "commit"),
+            SessionRow(), R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/commit/b", "change", 6, @class: "commit"), R("r/k-1/commit/a", "change", 5, @class: "commit"),
             R("r/k-1/file/2", "change", 0, @class: "file", figures: Counts(10, 2)), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(3, 0)),
             R("fact/q1/landed", "fact", @class: "landed"), R("fact/q1/repo", "fact", @class: "repo"),
         };
@@ -51,18 +51,18 @@ public class RailCardsTests
 
         Assert.Equal(["r/k-1/folder", "r/k-1/commit/a", "r/k-1/commit/b", "r/k-1/file/1", "r/k-1/file/2", "fact/q1/landed"], pane.Members);   // the repository and the access go to the bar's cast line
         Assert.Equal(("views.rail.changes", "13", "2"), (pane.Detail!.Words!.Key, Arg(pane.Detail, "added"), Arg(pane.Detail, "removed")));
-        Assert.Equal("views.pane.changes.none", Pane([Line(), R("r/k-1/folder", "fact", @class: "folder")], "changes").Detail!.Words!.Key);   // a copy is held and nothing differs
-        Assert.Equal("views.rail.not-reported", Pane([Line()], "changes").Detail!.Words!.Key);
-        Assert.Equal("views.rail.changes.landing", Pane([Line(), R("fact/q1/landed", "fact", @class: "landed")], "changes").Detail!.Words!.Key);   // landed, its copy not yet returned
-        Assert.Equal("views.rail.changes.landing", Pane([Line(), R("r/k-1/folder", "fact", @class: "folder"), R("fact/q1/landed", "fact", @class: "landed")], "changes").Detail!.Words!.Key);   // landed with its copy still held: its diff is empty, and "nothing changed" would be false
+        Assert.Equal("views.pane.changes.none", Pane([SessionRow(), R("r/k-1/folder", "fact", @class: "folder")], "changes").Detail!.Words!.Key);   // a copy is held and nothing differs
+        Assert.Equal("views.rail.not-reported", Pane([SessionRow()], "changes").Detail!.Words!.Key);
+        Assert.Equal("views.rail.changes.landing", Pane([SessionRow(), R("fact/q1/landed", "fact", @class: "landed")], "changes").Detail!.Words!.Key);   // landed, its copy not yet returned
+        Assert.Equal("views.rail.changes.landing", Pane([SessionRow(), R("r/k-1/folder", "fact", @class: "folder"), R("fact/q1/landed", "fact", @class: "landed")], "changes").Detail!.Words!.Key);   // landed with its copy still held: its diff is empty, and "nothing changed" would be false
     }
 
     [Fact]
-    public void The_checks_pane_is_the_requirements_of_the_lines_run_in_the_run_order_and_says_it_waits_for_a_landing_apart_from_a_landing_that_has_none()
+    public void The_checks_pane_is_the_requirements_of_the_sessions_run_in_the_run_order_and_says_it_waits_for_a_landing_apart_from_a_landing_that_has_none()
     {
         var rows = new[]
         {
-            Line(), R("landing-1", "landing", 1, RowState.Working, Shape.Landing, children: ["landing-1/reader", "landing-1/checks"]),
+            SessionRow(), R("landing-1", "landing", 1, RowState.Working, Shape.Landing, children: ["landing-1/reader", "landing-1/checks"]),
             R("landing-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("landing-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("landing-9/checks", "requirement", 3, RowState.Done, Shape.Requirement, "q2"),
         };
@@ -71,8 +71,8 @@ public class RailCardsTests
 
         Assert.Equal(["landing-1/reader", "landing-1/checks"], pane.Members);
         Assert.Equal(("views.rail.progress", "1", "2", RowState.Working), (pane.Detail!.Words!.Key, Arg(pane.Detail, "done"), Arg(pane.Detail, "total"), pane.State));
-        Assert.Equal("views.pane.checks.waiting", Pane([Line()], "checks").Detail!.Words!.Key);   // no landing yet: what it will check is not known
-        Assert.Equal("views.pane.checks.none", Pane([Line(), R("landing-2", "landing", 1, RowState.Working, Shape.Landing)], "checks").Detail!.Words!.Key);
+        Assert.Equal("views.pane.checks.waiting", Pane([SessionRow()], "checks").Detail!.Words!.Key);   // no landing yet: what it will check is not known
+        Assert.Equal("views.pane.checks.none", Pane([SessionRow(), R("landing-2", "landing", 1, RowState.Working, Shape.Landing)], "checks").Detail!.Words!.Key);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class RailCardsTests
     {
         var rows = new[]
         {
-            Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
+            SessionRow("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
             R("landing-1/reader/agent", "reader", 5, RowState.Working, Shape.Agent), R("holder/x", "holder", 3, RowState.Working, Shape.Agent),
             R("landing-1/checks/process", "process", 4, RowState.Working, Shape.Agent), R("holder/other", "holder", 2, RowState.Working, Shape.Agent, "q2"),
             R("fact/q1/account/a", "fact", 1, @class: "account", children: "a"), R("a", "account", shape: Shape.Account, subject: null, children: "a/window/five_hour"), R("a/window/five_hour", "window", subject: "a"),
@@ -91,12 +91,12 @@ public class RailCardsTests
         Assert.Equal(["part/q1/1", "holder/x", "landing-1/checks/process", "landing-1/reader/agent", "fact/q1/account/a"], pane.Members);
         Assert.Equal(["a/window/five_hour"], Of("session/q1", rows).Extra.Single(r => r.Id == "fact/q1/account/a").Children);   // the account's windows open under it, not the account's own card
         Assert.Equal((RowState.Working, "views.rail.working", "4"), (pane.State, pane.Detail!.Words!.Key, Arg(pane.Detail, "count")));
-        Assert.Null(Pane([Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Done, Shape.Agent)], "agents").Detail);   // nothing at work: no "0 at work"
+        Assert.Null(Pane([SessionRow("part/q1/1"), R("part/q1/1", "part", 1, RowState.Done, Shape.Agent)], "agents").Detail);   // nothing at work: no "0 at work"
         Assert.Equal(RowState.NeedsYou, Pane([.. rows, R("holder/y", "holder", 6, RowState.NeedsYou, Shape.Agent)], "agents").State);   // an actor that needs root outranks the ones at work
     }
 
     [Fact]
-    public void The_decisions_pane_holds_this_lines_calls_oldest_first_a_call_once_counts_those_open_and_says_how_many_came_before_and_the_audit_link_closes_it()
+    public void The_decisions_pane_holds_this_sessions_calls_oldest_first_a_call_once_counts_those_open_and_says_how_many_came_before_and_the_audit_link_closes_it()
     {
         var rows = new[]
         {
@@ -143,7 +143,7 @@ public class RailCardsTests
     }
 
     [Fact]
-    public void A_session_she_handed_out_whose_line_is_not_there_stands_in_the_sessions_pane_as_its_link_and_the_pane_is_not_reported()
+    public void A_session_she_handed_out_whose_row_is_not_there_stands_in_the_sessions_pane_as_its_link_and_the_pane_is_not_reported()
     {
         var sessions = Pane([R("line/m", "line", subject: "m", @class: "main"), R("link/x", "link", subject: "x", @class: "linked"), R("link/b", "link", subject: "b", @class: "linked"), R("line/b", "line", subject: "b")], "sessions", "session/m");
 
@@ -152,7 +152,7 @@ public class RailCardsTests
     }
 
     [Fact]
-    public void A_link_with_no_line_that_wears_how_its_session_ended_is_reported_and_one_with_neither_is_not()
+    public void A_link_with_no_row_that_wears_how_its_session_ended_is_reported_and_one_with_neither_is_not()
     {
         var worn = Pane([R("line/m", "line", subject: "m", @class: "main"), R("link/x", "link", state: RowState.Done, subject: "x", @class: "linked")], "sessions", "session/m");
         var bare = Pane([R("line/m", "line", subject: "m", @class: "main"), R("link/x", "link", subject: "x", @class: "linked")], "sessions", "session/m");
@@ -183,7 +183,7 @@ public class RailCardsTests
     {
         var rows = new[]
         {
-            Line("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
+            SessionRow("part/q1/1"), R("part/q1/1", "part", 1, RowState.Working, Shape.Agent),
             R("landing-1", "landing", 1, RowState.Working, Shape.Landing, children: ["landing-1/checks", "landing-1/reader"]),
             R("landing-1/checks", "requirement", 2, RowState.Done, Shape.Requirement, @class: "check"), R("landing-1/reader", "requirement", 3, RowState.Working, Shape.Requirement, @class: "reader"),
             R("r/k-1/folder", "fact", @class: "folder"), R("r/k-1/file/1", "change", 0, @class: "file", figures: Counts(120, 30)),
@@ -205,7 +205,7 @@ public class RailCardsTests
         Row Window(string account, string name, int share, int hours) => R($"{account}/window/{name}", "window", subject: account, shape: Shape.Fact, figures: new Dictionary<string, long> { ["share"] = share }) with { Deadline = Noon.AddHours(hours) };
         var rows = new[]
         {
-            Line("part/q1/1"), R("part/q1/1", "part", 1, shape: Shape.Agent), R("fact/q1/account/b", "fact", 2, @class: "account", children: "b"), R("fact/q1/account/a", "fact", 1, @class: "account", children: "a"),
+            SessionRow("part/q1/1"), R("part/q1/1", "part", 1, shape: Shape.Agent), R("fact/q1/account/b", "fact", 2, @class: "account", children: "b"), R("fact/q1/account/a", "fact", 1, @class: "account", children: "a"),
             R("a", "account", shape: Shape.Account, subject: null, children: "a/window/five_hour"), Window("a", "five_hour", 90, 1),
             R("b", "account", shape: Shape.Account, subject: null, children: ["b/window/five_hour", "b/window/seven_day"]), Window("b", "five_hour", 30, 2), Window("b", "seven_day", 60, 90),
         };

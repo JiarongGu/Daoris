@@ -29,7 +29,7 @@ public sealed record AgentFleetOptions
     public Action<string> Log { get; init; } = _ => { };
 }
 
-/// <summary>The agents over the protocol transport. It decides nothing about where a line goes next or whether a permission is granted.</summary>
+/// <summary>The agents over the protocol transport. It decides nothing about where a session goes next or whether a permission is granted.</summary>
 public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvider clock, AgentFleetOptions? options = null) : IAgents, IDisposable
 {
     static readonly TimeSpan AfterTurnEvery = TimeSpan.FromMinutes(5), RecordBound = TimeSpan.FromSeconds(15);   // RecordBound: what a run's end gives its last facts to reach the account
@@ -52,7 +52,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
 
     public void Dispose() => life.Cancel();
 
-    /// <summary>The scheduler's ticket for a session (the machine's room only: an account's limit is its caller's, a line's placement or a reader's refusal), never awaited here. What the
+    /// <summary>The scheduler's ticket for a session (the machine's room only: an account's limit is its caller's, a session's placement or a reader's refusal), never awaited here. What the
     /// start will be refused for is refused first, a start with no account named or owed and none of its agent open among it, as it would be at the start. The place is held until the
     /// process ends; the start given it gives it back where it fails.</summary>
     public Ticket Admit(StartRequest request, Seating seat)
@@ -93,7 +93,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
         if (lives is not null && lives != account)
             throw new ArgumentException($"conversation '{request.ResumeConversation}' lives in the home of account '{NameOf(lives)}', not '{NameOf(account)}'; "
                 + "a conversation lives in its account's home and is resumed under that account only", nameof(request));
-        if (accounts.Find(account.Value) is null) throw new InvalidOperationException($"account {account.Value} was removed");   // gone as one switched off is: refused, and the line that cast it goes elsewhere
+        if (accounts.Find(account.Value) is null) throw new InvalidOperationException($"account {account.Value} was removed");   // gone as one switched off is: refused, and the session that cast it goes elsewhere
         var fact = accounts.Fact(account);
         if (fact.Agent != adapter.AccountKey) throw new ArgumentException($"account {TagOf(fact)} belongs to {fact.Agent}, not {request.Agent.Value}", nameof(request));
         if (!fact.On) throw new InvalidOperationException($"account {TagOf(fact)} is switched off");

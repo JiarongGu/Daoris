@@ -27,7 +27,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
 
     public void Refresh() => feed.Refresh();
 
-    /// <summary>The holder of a role a question stands at is an actor of the line the question is about, for as long as it stands: its role, the agent and account it is cast to,
+    /// <summary>The holder of a role a question stands at is an actor of the session the question is about, for as long as it stands: its role, the agent and account it is cast to,
     /// and since when. The row goes with the answer.</summary>
     public static IReadOnlyList<Row> HolderRows(IReadOnlyList<QuestionState> questions) =>
         questions.Where(q => q.Answer is null && q.Held == "role" && q.Holder is not null).Select(q =>
@@ -41,9 +41,9 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>The figure on a subject's row that counts its ended questions no row shows.</summary>
     public const string QuestionsEarlier = "questions-earlier";
 
-    /// <summary>What a question is counted against: the first segment of what it is about, its line (with what the line's supervisor was asked `about` it) or its ask
+    /// <summary>What a question is counted against: the first segment of what it is about, its session (with what the session's supervisor was asked `about` it) or its ask
     /// (with its pieces); a review Delivery asked (its asker `delivery:<session>`, its subject `<session>/<commit>/…`) is counted apart as `review/<session>`, since the
-    /// session's line shares the first segment and outlives the landing's row.</summary>
+    /// session's row shares the first segment and outlives the landing's row.</summary>
     public static string SubjectOf(QuestionState q) => (q.Asked.Asker.StartsWith("delivery:", StringComparison.Ordinal) ? "review/" : "") + q.Asked.Subject.Split('/')[0];
 
     /// <summary>The questions that stand as rows, so a home's rows do not grow with its life: each open one, and of each subject's (<see cref="SubjectOf"/>)
@@ -58,8 +58,8 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     }
 
     /// <summary>What was said with the sessions opened for it, known as of the newest of it and them (never the moment it is read, so a row nothing changed is not sent
-    /// again): its sessions as the lines they run as (`line/<id>`, which Lines publishes) and the figures `done` and `total` of them, counting the questions about it no row shows.
-    /// The window draws it as a thread; a session whose line is not published is counted and has no child.</summary>
+    /// again): its sessions as the rows they run as (`line/<id>`, which Sessions publishes) and the figures `done` and `total` of them, counting the questions about it no row shows.
+    /// The window draws it as a thread; a session whose row is not published is counted and has no child.</summary>
     public static IReadOnlyList<Row> AskRows(IReadOnlyList<SaidState> asks, IReadOnlyList<SessionState> sessions, IReadOnlyDictionary<string, long>? earlier = null) =>
         asks.Select(a =>
         {
@@ -135,7 +135,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// card then says why, until when.
     /// A question that names an act kind is said in the policy's words: the kind as its title (a landing's decision a title of its own) and, as its detail, what yes and no do (a
     /// landing's, a decision's, a review's, a publishing's, else the places a permission ask names); its <see cref="Question.What"/> and the asker's English (what yes and no do, where to look, how it is known) are its holder's prompt's,
-    /// never a row's. An agent's ask to a role (<paramref name="talk"/> says its asker is a line's agent) is agents' talk: one folded line, the asker, who answered and the
+    /// never a row's. An agent's ask to a role (<paramref name="talk"/> says its asker is a session's agent) is agents' talk: one folded line, the asker, who answered and the
     /// outcome, opening to what was put to the holder, its requests and the answer, whose words stand there once, and only where they are an agent's or a plugin's own;
     /// one nobody could answer is root's card.</summary>
     public static IReadOnlyList<Row> QuestionRows(IReadOnlyList<QuestionState> questions, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk,
@@ -238,11 +238,11 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     static Text Ended(string key, string bare, Kernel.Outcome outcome, string words, string by, Func<string?, Words> who, bool said) =>
         new(new Words(said ? key : bare, said ? new Dictionary<string, string> { ["words"] = words } : null, new Dictionary<string, Words> { ["outcome"] = outcome.Worded(), ["by"] = who(by) }), null);
 
-    /// <summary>Each request the bus opened for a question (kind `request`, about the question's line or landing, under its question's row), read from the bus, never re-derived:
+    /// <summary>Each request the bus opened for a question (kind `request`, about the question's session or landing, under its question's row), read from the bus, never re-derived:
     /// whom it asked; while open, who answers, then root and until when; once ended, the outcome and who ended it, and
     /// the words only where they are not the answer's (the answer's row or card says those). A request is a row while its question is (<see cref="Bounded"/>); the
-    /// Decisions pane and the line's story show them. One whose question a line's agent asked (<paramref name="talk"/>) and had answered is of class `call`: the call
-    /// the line wrote of it holds it, so where that call is no longer shown it is counted with it, not again.</summary>
+    /// Decisions pane and the session's story show them. One whose question a session's agent asked (<paramref name="talk"/>) and had answered is of class `call`: the call
+    /// the session wrote of it holds it, so where that call is no longer shown it is counted with it, not again.</summary>
     public static IReadOnlyList<Row> RequestRows(IReadOnlyList<QuestionState> questions, Func<string, RequestState?> request, Func<string?, Words> who, Func<string?, bool> own, Func<string?, bool> talk) =>
         [.. questions.SelectMany(q => (q.Requests ?? []).Select(request).OfType<RequestState>().Select(r => (Q: q, R: r))).Select(x =>
         {

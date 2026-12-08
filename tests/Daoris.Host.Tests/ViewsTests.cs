@@ -94,7 +94,7 @@ public partial class ViewsTests
         }
     }
 
-    /// <summary>A line whose builder asks a role nobody holds: its question reaches root. Returns the snapshot that holds it.</summary>
+    /// <summary>A session whose builder asks a role nobody holds: its question reaches root. Returns the snapshot that holds it.</summary>
     static async Task<JsonNode> AskedAsync(Page page)
     {
         var repo = page.Home.NewRepo();
@@ -126,7 +126,7 @@ public partial class ViewsTests
 
         var waiting = snapshot["rows"]!.AsArray().Single(r => (string?)r!["id"] == "section/waiting");   // Waiting on you holds the wait that holds the question
         var asked = (string?)WaitingQuestion(snapshot)!["id"];
-        var held = waiting!["children"]!.AsArray().Select(c => (string?)c).SelectMany(c => snapshot["rows"]!.AsArray().Where(r => (string?)r!["id"] == c).SelectMany(r => (r!["children"]?.AsArray() ?? []).Select(k => (string?)k).Append(c)));   // the wait that holds the question, or the card itself while its line is not yet published
+        var held = waiting!["children"]!.AsArray().Select(c => (string?)c).SelectMany(c => snapshot["rows"]!.AsArray().Where(r => (string?)r!["id"] == c).SelectMany(r => (r!["children"]?.AsArray() ?? []).Select(k => (string?)k).Append(c)));   // the wait that holds the question, or the card itself while its session is not yet published
         Assert.Contains(asked, held);
         Assert.Equal("home", (string?)snapshot["place"]);
         Assert.Contains(WaitingQuestion(snapshot)!["acts"]!.AsArray(), a => (string?)a!["verb"] == "yes");
@@ -308,7 +308,7 @@ public partial class ViewsTests
     }
 
     [Fact]
-    public async Task An_ask_pressed_for_a_repository_starts_a_session_and_a_line_that_Home_lists_the_lines_panel_holds_its_parts_and_no_row_the_Chinese_window_shows_says_an_id()
+    public async Task An_ask_pressed_for_a_repository_starts_a_ledger_session_and_a_session_that_Home_lists_the_sessions_panel_holds_its_parts_and_no_row_the_Chinese_window_shows_says_an_id()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -325,17 +325,17 @@ public partial class ViewsTests
         var made = (string?)reply["made"];   // the act names what it made, the session the words opened, which the window opens
         Assert.StartsWith("session/", made);
         var place = made!;
-        var shown = await page.OpenShowingAsync("home", "the session's row in the side list", r => (string?)r["id"] == "line/" + place["session/".Length..] && r["opens"] is not null);   // its line arrives a moment after it
+        var shown = await page.OpenShowingAsync("home", "the session's row in the side list", r => (string?)r["id"] == "line/" + place["session/".Length..] && r["opens"] is not null);   // its session arrives a moment after it
         Assert.NotNull(Row(shown, r => ((string?)r["id"])!.StartsWith("side/") && r["children"]!.AsArray().Any(c => (string?)c == "line/" + place["session/".Length..])));
-        var line = "line/" + place["session/".Length..];
+        var sessionRow = "line/" + place["session/".Length..];
         from = page.Changes.Count;
         var panel = await page.OpenAsync(place);
-        if (Row(panel, r => Is(r, "part")) is null)   // the part and its story come after the line's: the part opens when the scheduler admits its session and its agent answers
+        if (Row(panel, r => Is(r, "part")) is null)   // the part and its story come after the session's: the part opens when the scheduler admits its session and its agent answers
         {
             await page.ChangeAsync("the line's part", c => c["upsert"]!.AsArray().Any(r => Is(r, "part")), from);
             panel = await page.OpenAsync(place);
         }
-        Assert.Contains(line, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));
+        Assert.Contains(sessionRow, Row(panel, "section/session")!["children"]!.AsArray().Select(c => (string?)c));
         Assert.NotNull(Row(panel, r => Is(r, "part")));
         Assert.NotEmpty(Row(panel, "section/story")!["children"]!.AsArray());
         // The Chinese window shows a row's words with their arguments in place: none is a role's, an end's, a place's, a tier's or a copy's id.
@@ -420,7 +420,7 @@ public partial class ViewsTests
     /// <summary>One tool call of the assistant a turn: what the agent heard of it.</summary>
     static async Task<string> AssistantCall(Page page, string tool, object fields) => await AssistantHeard(page, await AssistantSay(page, $"stub:tool {tool} {JsonSerializer.Serialize(fields)}"));
 
-    /// <summary>Her line between turns: waiting for a word, its part parked.</summary>
+    /// <summary>Her session between turns: waiting for a word, its part parked.</summary>
     static bool Parked(JsonNode? r, string sid) => (string?)r?["id"] == $"line/{sid}" && (string?)r["state"] == "Waiting" && (string?)r["waitsOn"]?["words"]?["key"] == "lines.waits.parked";
 
     /// <summary>Her session's id as the side list stands it, first: the thread of her main session.</summary>
@@ -444,7 +444,7 @@ public partial class ViewsTests
         return before;
     }
 
-    /// <summary>What the agent heard of the turn, once it ended: her session read again at each change of her line or her story until a new answer of hers stands and she is idle.</summary>
+    /// <summary>What the agent heard of the turn, once it ended: her session read again at each change of her session or her story until a new answer of hers stands and she is idle.</summary>
     static async Task<string> AssistantHeard(Page page, int before)
     {
         Hers.TryGetValue(page, out var sid);
@@ -576,7 +576,7 @@ public partial class ViewsTests
     }
 
     [Fact]
-    public async Task A_session_that_ends_is_told_to_her_line_once_and_a_host_started_again_shows_her_conversation_and_that_note_once()
+    public async Task A_session_that_ends_is_told_to_her_session_once_and_a_host_started_again_shows_her_conversation_and_that_note_once()
     {
         using var home = new Home();
         var one = home.NewRepo("r1");
@@ -598,14 +598,14 @@ public partial class ViewsTests
         await again.OpenShowingAsync($"session/{sid}", "her conversation again, her line parked", r => Parked(r, sid));
         var rows = (await again.OpenAsync($"session/{sid}"))["rows"]!.AsArray();
         Assert.Single(rows, Note);   // the note, once
-        Assert.DoesNotContain(rows, r => ((string?)r!["title"]?["authored"])?.Contains("The part you asked for") == true);   // and no second telling: the line hears no part of its own
+        Assert.DoesNotContain(rows, r => ((string?)r!["title"]?["authored"])?.Contains("The part you asked for") == true);   // and no second telling: the session hears no part of its own
         Assert.Contains(rows, r => (string?)r!["class"] == "message");   // and what she said before
     }
 
     static bool Note(JsonNode? r) => ((string?)r?["title"]?["authored"])?.StartsWith("A session you opened has ended", StringComparison.Ordinal) == true;
 
     [Fact]
-    public async Task A_fresh_home_spends_no_turn_on_her_before_anyone_speaks_and_her_line_waits_for_no_account()
+    public async Task A_fresh_home_spends_no_turn_on_her_before_anyone_speaks_and_her_session_waits_for_no_account()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -619,7 +619,7 @@ public partial class ViewsTests
     }
 
     [Fact]
-    public async Task Root_s_words_while_she_works_are_queued_on_her_line_and_a_stopped_turn_holds_until_root_speaks_and_words_withdrawn_never_reach_her()
+    public async Task Root_s_words_while_she_works_are_queued_on_her_session_and_a_stopped_turn_holds_until_root_speaks_and_words_withdrawn_never_reach_her()
     {
         using var home = new Home();
         await using var page = new Page(home);
@@ -637,7 +637,7 @@ public partial class ViewsTests
         var removed = await page.PressAsync((string)withdrawn["id"]!, "remove", new { });
         Assert.True(removed["refusal"] is null, removed["refusal"]?.ToJsonString());
         var cut = await page.PressAsync($"line/{sid}", "stop-turn", new { });
-        Assert.True(cut["refusal"] is null, cut["refusal"]?.ToJsonString());   // root stops her turn from her line
+        Assert.True(cut["refusal"] is null, cut["refusal"]?.ToJsonString());   // root stops her turn from her session
 
         var stopped = await page.OpenShowingAsync($"session/{sid}", "the stop held", r => (string?)r["id"] == $"line/{sid}" && (string?)r["waitsOn"]?["words"]?["key"] == "lines.waits.stopped");
         Assert.DoesNotContain(stopped["rows"]!.AsArray(), r => (string?)r!["kind"] == "word" && (string?)r["title"]?["authored"] == "withdrawn-word");   // taken back: no word of it stands

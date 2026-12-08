@@ -300,6 +300,6 @@ public sealed class Accounts
         Changed?.Invoke();
     }
 
-    /// <summary>Raised after every write, for the rows that show these accounts and the lines that wait on one.</summary>
+    /// <summary>Raised after every write, for the rows that show these accounts and the sessions that wait on one.</summary>
     public event Action? Changed;
 }

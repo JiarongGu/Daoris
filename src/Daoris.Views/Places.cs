@@ -13,7 +13,7 @@ public sealed record Section(string Id, string Title, IReadOnlyList<string> Memb
 public sealed record Region(string Id, IReadOnlyList<Section> Sections, IReadOnlyList<string> Own);
 
 /// <summary>A place: its root row, its regions, what the shell around every place says (what waits on root, what moves, how many accounts there are) and, for the
-/// conversations it lists, the place each opens and the activity it belongs to (a line's transcript belongs to Home, whose side lists the conversations).</summary>
+/// conversations it lists, the place each opens and the activity it belongs to (a session's transcript belongs to Home, whose side lists the conversations).</summary>
 public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Regions, int Waiting, int Moving, int Accounts, IReadOnlyDictionary<string, string> Opens, string Belongs, string? Greeting = null, IReadOnlyDictionary<string, string>? TitleArgs = null)
 {
     /// <summary>The place of the oldest of what waits on root, which the strip's count opens; none where nothing names one.</summary>
@@ -24,16 +24,16 @@ public sealed record Layout(string Root, string Title, IReadOnlyList<Region> Reg
 }
 
 /// <summary>The places as pure functions over the rows the units judged: which rows stand in which region and section, in what order. Nothing here computes a
-/// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;line&gt;` (one
-/// line's transcript), the six sections of `settings` and `repository/&lt;name&gt;` (a repository's set-up and dependencies, a place of Settings'). Home and a line's transcript list the conversations in their side (the lines by where each stands); Settings'
+/// state, a wait, a deadline or an act; it chooses, orders and counts by the fields the rows already carry. The places are `home`, `session/&lt;session&gt;` (one
+/// session's transcript), the six sections of `settings` and `repository/&lt;name&gt;` (a repository's set-up and dependencies, a place of Settings'). Home and a session's transcript list the conversations in their side (the sessions by where each stands); Settings'
 /// side links to its sections, with no count.</summary>
 public static class Places
 {
-    /// <summary>How many of a line's story entries its panel shows, the newest; the page asks for more.</summary>
+    /// <summary>How many of a session's story entries its panel shows, the newest; the page asks for more.</summary>
     public const int Tail = 50;
     internal const string SessionPrefix = "session/", RepositoryPrefix = "repository/";
-    /// <summary>The class of her line, the Daoris assistant's session (published by the assistant, which the host composes), the door of the ask composer that puts words to it, and the key of the payload that carries the
-    /// place in view, which Views stamps on the words said to her and her line tells her and root.</summary>
+    /// <summary>The class of her session's row, the Daoris assistant's session (published by the assistant, which the host composes), the door of the ask composer that puts words to it, and the key of the payload that carries the
+    /// place in view, which Views stamps on the words said to her and her session tells her and root.</summary>
     public const string MainClass = "main", AssistantChoice = "choice/assistant", PlaceField = "place";
     public const string Side = "region/side", Main = "region/main", Composer = "region/composer", Beside = "region/rail", Earlier = "side/earlier";
 
@@ -89,7 +89,7 @@ public static class Places
     static Region SideOf(HomePlace.Chosen chosen, IReadOnlyCollection<Row> rows)
     {
         var nested = OfKind(rows, "link").Select(r => r.Subject).ToHashSet();
-        IReadOnlyList<Row> Alone(IReadOnlyList<Row> lines) => [.. lines.Where(l => l.Subject is null || !nested.Contains(l.Subject))];
+        IReadOnlyList<Row> Alone(IReadOnlyList<Row> sessions) => [.. sessions.Where(l => l.Subject is null || !nested.Contains(l.Subject))];
         var held = new[]
         {
             Of("side/main", "views.side.main", [.. (chosen.Made ?? []).Where(r => r.Kind == "thread")]) with { Class = "thread" },
@@ -155,7 +155,7 @@ public static class Places
         return (side, sections);
     }
 
-    /// <summary>The place's layout; `seen` is root's seen mark (Home's "finished since you left"), `tail` how many story entries a line's panel shows and `now` the moment that says which day is today (Sessions' footer).</summary>
+    /// <summary>The place's layout; `seen` is root's seen mark (Home's "finished since you left"), `tail` how many story entries a session's panel shows and `now` the moment that says which day is today (Sessions' footer).</summary>
     public static Layout Of(string place, IReadOnlyCollection<Row> rows, DateTimeOffset seen, int tail, DateTimeOffset now = default)
     {
         IReadOnlyList<string> Own(string id) => Ids(rows.Where(r => r.Id == id));
@@ -199,31 +199,31 @@ public static class Places
                     Of(HomePlace.Waiting, "views.home.waiting", chosen.Waiting, waits: true),   // the whole of what the strip counts; Running, Finished and Earlier are the side list's
                 ], Own("composer/ask"), "greeting", rail: SessionRail.Home(rows.FirstOrDefault(r => r.Id == "machine"), accounts));   // the machine and the accounts stand in the panel's panes
             default:
-                var line = place[SessionPrefix.Length..];
-                var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{line}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+                var session = place[SessionPrefix.Length..];
+                var story = rows.Where(r => r.Kind == "story" && r.Id.StartsWith($"story/{session}/", StringComparison.Ordinal)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var earlier = Math.Max(0, story.Count - tail);
-                // The line's landing is one row among its story, at the time it began (a landing's Since is its start): it names its line by Subject, the key a line
+                // The session's landing is one row among its story, at the time it began (a landing's Since is its start): it names its session by Subject, the key a session
                 // is published under, so no wording joins them. Its requirements (the checks, the reader, each with state, findings and the tier that ran) stand under it as its children.
                 // What waited on root and is settled stands where it arose; what still waits is pinned above the composer, the oldest first.
                 var mine = chosen.Opens.Where(o => o.Value == place).Select(o => o.Key).ToHashSet();
                 var cards = rows.Where(r => r.Shape == Shape.Card && mine.Contains(r.Id)).ToList();
                 // An ask stands once, where it was asked: settled, as its question (an agent's ask folded with its answer, a decision card) with the requests it opened
                 // under it; while its question waits, each of its requests on its own (who answers, then who, until when). Nothing a row shown holds is shown again.
-                var asks = rows.Where(r => r.Subject == line && (r.Kind == "request" || r.Kind == "question" && r.Shape == Shape.Fold && r.State != RowState.Waiting));
-                var steps = story.Skip(earlier).Concat(OfKind(rows, "landing").Where(r => r.Subject == line)).Concat(cards.Where(c => c.State != RowState.NeedsYou)).Concat(asks).ToList();
+                var asks = rows.Where(r => r.Subject == session && (r.Kind == "request" || r.Kind == "question" && r.Shape == Shape.Fold && r.State != RowState.Waiting));
+                var steps = story.Skip(earlier).Concat(OfKind(rows, "landing").Where(r => r.Subject == session)).Concat(cards.Where(c => c.State != RowState.NeedsYou)).Concat(asks).ToList();
                 var held = steps.SelectMany(r => r.Children).ToHashSet();
                 var told = steps.Where(r => !held.Contains(r.Id)).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
                 var waits = cards.Where(c => c.State == RowState.NeedsYou).OrderBy(At).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
-                var queued = rows.Where(r => r.Kind == "word" && r.Subject == line).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
-                var parts = Own($"line/{line}").SelectMany(id => rows.First(r => r.Id == id).Children).Where(c => rows.Any(r => r.Id == c && r.Kind == "part")).ToList();
-                var (members, digest) = Digested(line, told, seen);
-                var (rail, railRows) = rows.Any(r => r.Id == $"line/{line}" && r.Class == MainClass) ? SessionRail.Main(line, rows, now) : SessionRail.Of(line, rows, parts);   // her session has the sessions she handed out; no copy, no landing
+                var queued = rows.Where(r => r.Kind == "word" && r.Subject == session).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+                var parts = Own($"line/{session}").SelectMany(id => rows.First(r => r.Id == id).Children).Where(c => rows.Any(r => r.Id == c && r.Kind == "part")).ToList();
+                var (members, digest) = Digested(session, told, seen);
+                var (rail, railRows) = rows.Any(r => r.Id == $"line/{session}" && r.Class == MainClass) ? SessionRail.Main(session, rows, now) : SessionRail.Of(session, rows, parts);   // her session has the sessions she handed out; no copy, no landing
                 return Place(place, "views.place.session",
                 [
-                    new Section("section/session", "views.session.header", Own($"line/{line}")),
+                    new Section("section/session", "views.session.header", Own($"line/{session}")),
                     new Section("section/story", "views.session.story", members,
                         earlier == 0 ? null : Text.Of("views.session.earlier", new Dictionary<string, string> { ["count"] = earlier.ToString(System.Globalization.CultureInfo.InvariantCulture) })),
-                ], [.. railRows.Where(r => r.Kind == "ring").Select(r => r.Id)], pinned:   // the ring under the composer: the fullest window of the account the line runs on
+                ], [.. railRows.Where(r => r.Kind == "ring").Select(r => r.Id)], pinned:   // the ring under the composer: the fullest window of the account the session runs on
                 [
                     new Section("section/waits", "views.session.waits", Ids(waits), State: waits.Count > 0 ? RowState.NeedsYou : RowState.Idle, Draw: Shape.Card),
                     new Section("section/queued", "views.session.queued", Ids(queued)),
@@ -232,19 +232,19 @@ public static class Places
     }
 
     /// <summary>The story with its digest at the read mark: where root left (the window's one seen mark, not one per session), a row that counts what happened since
-    /// by the class the units gave each entry (root's own words and acts and what has no class are not counted), each line about the line (Subject) and naming the first
+    /// by the class the units gave each entry (root's own words and acts and what has no class are not counted), each line about the session (Subject) and naming the first
     /// entry of its class as its child, which the window brings into view. None when root never left, or nothing stands before or after the mark. No model, no wording
     /// of its own beyond the counted classes.</summary>
-    static (IReadOnlyList<string> Members, IReadOnlyList<Row> Digest) Digested(string line, IReadOnlyList<Row> told, DateTimeOffset seen)
+    static (IReadOnlyList<string> Members, IReadOnlyList<Row> Digest) Digested(string session, IReadOnlyList<Row> told, DateTimeOffset seen)
     {
         var at = told.TakeWhile(r => At(r) <= seen).Count();
         if (seen == DateTimeOffset.MinValue || at == 0 || at == told.Count) return (Ids(told), []);
         var since = told.Skip(at).Where(r => r.Class is not (null or "told")).GroupBy(r => r.Class!.Split(' ')[0]).ToList();   // a class is its first word (the others say how it is drawn)
         if (since.Count == 0) return (Ids(told), []);
         var when = new Evidence("measured", told.Skip(at).Max(At), null);
-        var lines = since.Select(g => new Row($"digest/{line}/{g.Key}", "digest", 1, Text.Of($"views.digest.{g.Key}", new Dictionary<string, string> { ["count"] = g.Count().ToString(System.Globalization.CultureInfo.InvariantCulture) }),
-            null, RowState.Idle, null, At(g.First()), null, [], when, [g.First().Id], Shape.Inline, line)).ToList();
-        var head = new Row($"digest/{line}", "digest", 1, Text.Of("views.digest.title"), null, RowState.Idle, null, seen, null, [], when, [.. lines.Select(l => l.Id)], Shape.Digest, line);
+        var lines = since.Select(g => new Row($"digest/{session}/{g.Key}", "digest", 1, Text.Of($"views.digest.{g.Key}", new Dictionary<string, string> { ["count"] = g.Count().ToString(System.Globalization.CultureInfo.InvariantCulture) }),
+            null, RowState.Idle, null, At(g.First()), null, [], when, [g.First().Id], Shape.Inline, session)).ToList();
+        var head = new Row($"digest/{session}", "digest", 1, Text.Of("views.digest.title"), null, RowState.Idle, null, seen, null, [], when, [.. lines.Select(l => l.Id)], Shape.Digest, session);
         return ([.. Ids(told.Take(at)), head.Id, .. Ids(told.Skip(at))], [head, .. lines]);
     }
 }

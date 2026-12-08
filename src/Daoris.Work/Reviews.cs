@@ -6,7 +6,7 @@ namespace Daoris.Work;
 
 /// <summary>Delivery's port, answered by this unit: a question to the holder of the role that answers a requirement (through the cast and up the
 /// line; vacant where nobody holds it, until its exit reaches root, its deadline a day past that; the `root` requirement theirs at once: whether to
-/// land the change, with the line's session as where to look; root's card for a check not given, theirs at once too), at the place of the session's repository (the composition's places), and who the policy makes
+/// land the change, with the session as where to look; root's card for a check not given, theirs at once too), at the place of the session's repository (the composition's places), and who the policy makes
 /// review a landing (root, or a role), judged at that place. Each question has one bus request, opened with it and ended with its answer (who answered, the tier), whose id the port returns; the
 /// request ended first withdraws the question. The asking session is the landing's session, so no actor of it answers. A session's landing questions are asked as the session's own actor
 /// (a job scoped to Delivery and carrying the session, minted once per session in this process), each about one candidate and what is asked of it (its subject is `session/commit/requirement`, or `/land` for a decision).</summary>

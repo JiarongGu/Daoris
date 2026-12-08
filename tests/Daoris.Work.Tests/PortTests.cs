@@ -205,18 +205,18 @@ public class PortTests
     {
         using var s = new Scratch();
         var work = s.Work();
-        var builder = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "l1"));   // the line's session: its supervisor asks, its builder served
-        var line = work.Actors.Mint(ActorKind.Job, null, new ActorScope("lines", "l1"));
+        var builder = work.Actors.Mint(ActorKind.Agent, null, new ActorScope("builder", "l1"));   // the session l1: its supervisor asks, its builder served
+        var sessionJob = work.Actors.Mint(ActorKind.Job, null, new ActorScope("lines", "l1"));
         Question Say(string words) => new("line:l1", "none", "supervisor", false, $"builder: {words}", "the builder is told you agree and goes on", "the builder is told you do not, and waits for your word in its line",
             "line/l1", "", new FakeClock().Now.AddDays(30), $"l1/say-{Guid.NewGuid():N}") { Place = "machine", ActKind = Question.Say, Evidence = words };
         File.WriteAllText(Path.Combine(s.Path, "casting.json"), """{"roles":[],"vacancyHours":0}""");   // a vacancy whose exit comes at once
-        var told = (await work.AskAsync(Say("the gate names a file this change removes"), line, Ct)).Value;   // a builder's say waits on no holder: its exit is root's card
+        var told = (await work.AskAsync(Say("the gate names a file this change removes"), sessionJob, Ct)).Value;   // a builder's say waits on no holder: its exit is root's card
         var (said, card) = (await Rows.Of(work, "question", 3), $"question/{told}");   // the card, who was tried, and the words; the exit's lead, then what was tried
         Assert.Equal((Daoris.Kernel.Rows.RowState.NeedsYou, "work.kind.line.say", "work.say.exit", true, Daoris.Kernel.Rows.Shape.Card, 2, "the gate names a file this change removes"),
             (said[card].State, said[card].Title.Words!.Key, said[card].Detail!.Words!.Key, said[card].Detail!.Words!.Times!.ContainsKey("since"), said[card].Shape, said[card].Acts.Count, said[$"evidence/{told}"].Title.Authored));
         Cast(s, "supervisor", "machine");
-        await work.AskAsync(Say("two turns, no commit") with { ActKind = null, Evidence = null, Subject = "l1/stall-0" }, line, Ct);   // a stall, asked beside it
-        var id = await work.AskAsync(Say("and another thing"), line, Ct);
+        await work.AskAsync(Say("two turns, no commit") with { ActKind = null, Evidence = null, Subject = "l1/stall-0" }, sessionJob, Ct);   // a stall, asked beside it
+        var id = await work.AskAsync(Say("and another thing"), sessionJob, Ct);
         var talk = (await Rows.Of(work, "question", 6))[$"question/{id.Value}"];   // while a supervisor holds it, it is agents' talk
         Assert.Equal((Daoris.Kernel.Rows.Shape.Fold, null, "work.kind.line.say"), (talk.Shape, talk.Detail, talk.Title.Words!.Key));
         await work.BindHolderAsync(id, builder.Id, work.Unanswered().Single(q => q.Id == id.Value).Holder!, Ct);   // even a maker bound as the holder

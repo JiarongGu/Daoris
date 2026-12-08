@@ -53,7 +53,7 @@ public class QuestionTests
         Assert.Equal((RowState.Waiting, "role.reader"), (row.State, (await Waits(work)).Parts!["who"].Parts!["role"].Key));
         Assert.Empty(row.Acts);
         Assert.Equal(Shape.Card, row.Shape);   // a question is drawn as the decision card, said by its source
-        Assert.Equal(ToRole().Subject, row.Subject);   // and names what it is about, so it stands on that line
+        Assert.Equal(ToRole().Subject, row.Subject);   // and names what it is about, so it stands on that session
 
         await work.BindAsync(id, "reader-1");
         await work.AnswerAsync(await Held(work, ToRole(asker: "builder-2")), Outcome.Pass, "x", work.Holder(), Ct);   // another question's answer is its own
@@ -186,18 +186,18 @@ public class QuestionTests
     }
 
     [Fact]
-    public void A_subjects_earlier_questions_are_counted_once_a_change_so_asking_for_each_lines_count_reads_no_log()
+    public void A_subjects_earlier_questions_are_counted_once_a_change_so_asking_for_each_sessions_count_reads_no_log()
     {
         using var s = new Scratch();
         var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
         var facts = Enumerable.Range(0, 300).SelectMany(i => new[] { new QuestionFact("asked", $"n{i}", $"k{i}", ToRoot() with { Subject = $"l{i % 4}/{i}" }, "root"), new QuestionFact("opened", $"n{i}", Review: $"rq-{i}"),
-            new QuestionFact("answered", $"n{i}", Outcome: Outcome.Pass, Words: "yes", By: "root", Tier: "root") });   // three hundred questions as the log holds them, about four lines
+            new QuestionFact("answered", $"n{i}", Outcome: Outcome.Pass, Words: "yes", By: "root", Tier: "root") });   // three hundred questions as the log holds them, about four sessions
         File.WriteAllText(Path.Combine(s.Path, "questions.jsonl"), string.Concat(facts.Select((fact, n) => System.Text.Json.JsonSerializer.Serialize(new { seq = n + 1L, at = Deadline, fact }, web) + "\n")));
         var work = s.Work();
         var start = work.LogReads;   // the start's own reconcile read the log once
         Assert.Equal(220, Enumerable.Range(0, 5).Sum(l => work.QuestionsEarlier($"l{l}")));
         var reads = work.LogReads;
-        Assert.Equal([55L, 55L, 55L, 55L, 0L], Enumerable.Range(0, 5).Select(l => work.QuestionsEarlier($"l{l}")));   // what a refresh of the lines asks, line by line
+        Assert.Equal([55L, 55L, 55L, 55L, 0L], Enumerable.Range(0, 5).Select(l => work.QuestionsEarlier($"l{l}")));   // what a refresh of the sessions asks, session by session
         Assert.Equal((1, 1), (reads - start, work.LogReads - start));
     }
 

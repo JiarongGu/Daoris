@@ -49,7 +49,7 @@ public static class Palette
 
         if (!side)
             foreach (var name in Places.Doors) Add($"command/place/{name}", Text.Of($"views.place.{name}"), null, RowState.Idle, [], name, $"{Say(Text.Of($"views.place.{name}"))} {name}");
-        // A line, or a wait that stands on one, opens its session.
+        // A session's row, or a wait that stands on one, opens its session.
         foreach (var entry in chosen.Waiting.Concat(chosen.Moving).Concat(chosen.Finished).Concat(chosen.Earlier))
             if (chosen.Opens.TryGetValue(entry.Id, out var opens)) Add($"command/entry/{entry.Id}", entry.Title, entry.Detail, entry.State, [], opens, words.Search(entry, lang));
         if (!side)

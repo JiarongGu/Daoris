@@ -42,9 +42,9 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 ("agent", ["rollback", .. var rest]) when rest.Length <= 1 => await RollBackAgentsAsync(rest, ct),
                 ("open", [var repo, var words]) => $"session {(await OpenAsync(repo, words, by, ct)).Session.Value}",
                 ("answer", [var question, var yesNo, var words]) => await AnswerAsync(question, yesNo, words, by, ct),
-                ("say", [var line, var words]) => await Done(units.SessionManager.SayAsync(new SessionId(line), words, Level.Ordinary, by, ct), "said"),
-                ("stop", [var line, var why]) => await Done(units.SessionManager.StopAsync(new SessionId(line), why, by, ct), "stopped"),
-                ("hand-over", [var line, var agent]) => await Done(units.SessionManager.HandOverAsync(new SessionId(line), new AgentId(agent), by, ct), "handed over"),
+                ("say", [var session, var words]) => await Done(units.SessionManager.SayAsync(new SessionId(session), words, Level.Ordinary, by, ct), "said"),
+                ("stop", [var session, var why]) => await Done(units.SessionManager.StopAsync(new SessionId(session), why, by, ct), "stopped"),
+                ("hand-over", [var session, var agent]) => await Done(units.SessionManager.HandOverAsync(new SessionId(session), new AgentId(agent), by, ct), "handed over"),
                 ("policy", ["set", .. var statement]) => await SetPolicyAsync(statement, by, ct),
                 ("policy", ["remove", .. var statement]) => await RemovePolicyAsync(statement, by, ct),
                 ("map", ["refresh", .. var only]) when only.Length <= 1 => await RefreshedMapAsync(only, ct),
@@ -57,7 +57,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
                 _ => throw new Refusal($"not a verb of the host: {verb} {string.Join(' ', args)}; the verbs are {List}"),
             });
 
-    /// <summary>`open` as Home's composer sends it, under the same guard as the console's: the session they opened, which the window brings into view as its line.</summary>
+    /// <summary>`open` as Home's composer sends it, under the same guard as the console's: the session they opened, which the window brings into view as its row.</summary>
     internal async Task<SessionId> OpenedAsync(string repo, string words, Actor by, CancellationToken ct) => (await Guarded("open", by, () => OpenAsync(repo, words, by, ct))).Session;
 
     /// <summary>A verb run for its actor: only the seat's but `rows`, a unit's refusal said as the host's, and what changed told once it ran.</summary>
@@ -156,7 +156,7 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> RollBackAgentsAsync(string[] rest, CancellationToken ct) =>
         await units.Updater.RollbackAsync(rest.Length == 1 ? new AgentId(rest[0]) : null, ct);
 
-    /// <summary>`open`: root's words at a registered repository, said, then one session there by Work's one path, its line started at once (no question is asked and no agent runs before the builder's). The window's composer and the console read the session back.</summary>
+    /// <summary>`open`: root's words at a registered repository, said, then one session there by Work's one path, its session started at once (no question is asked and no agent runs before the builder's). The window's composer and the console read the session back.</summary>
     internal async Task<(SaidId Said, SessionId Session)> OpenAsync(string repo, string words, Actor by, CancellationToken ct)
     {
         if (!home.Repositories().ContainsKey(repo)) throw new Refusal($"no repository named {repo}");

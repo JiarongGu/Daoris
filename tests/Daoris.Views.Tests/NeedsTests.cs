@@ -51,7 +51,7 @@ public class NeedsTests
         Assert.All(entries, e => Assert.Equal((Shape.Entry, RowState.NeedsYou), (e.Shape, e.State)));
         Assert.Equal(["stated fold-open", "stated fold", "stated fold", "stated fold"], entries.Select(e => e.Class));
         Assert.Equal(["session/c", "session/b", "session/a"], entries.Take(3).Select(e => home.Opens[e.Id]));   // a title opens the session it is about
-        Assert.Equal(["question/c"], entries[0].Children);   // the card stands inside its line, not beside it
+        Assert.Equal(["question/c"], entries[0].Children);   // the card stands inside its session, not beside it
     }
 
     [Fact]

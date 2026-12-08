@@ -16,10 +16,10 @@ using WorkUnit = Daoris.Work.Work;
 namespace Daoris.Host;
 
 /// <summary>The units composed over one home: Work's implementations of the kernel's ports wired into Delivery and SessionManager. Opening them is
-/// the recovery: Copies reconciles the slots it kept, and SessionManager reopens the lines its home holds (a run's own look resumes it).</summary>
+/// the recovery: Copies reconciles the slots it kept, and SessionManager reopens the sessions its home holds (a run's own look resumes it).</summary>
 sealed class Units : IDisposable
 {
-    /// <summary>The agent a line builds with where its repository's casting names none.</summary>
+    /// <summary>The agent a session builds with where its repository's casting names none.</summary>
     public static readonly AgentId Builder = AgentId.ClaudeCode;
 
     public readonly Accounts Accounts;
@@ -96,10 +96,10 @@ sealed class Units : IDisposable
         SessionManager = new SessionManager(new SessionManagerOptions(Work, Delivery, Copies, Fleet, home.Sub("lines"), Builder, Actors)
         {
             Clock = clock,
-            Turn = () => Work.Turn,   // a line asks the supervisor at its repository's place, for a holder's turn
+            Turn = () => Work.Turn,   // a session asks the supervisor at its repository's place, for a holder's turn
             Seats = seats,
             Accounts = new FleetAccounts(Accounts),
-            Scheduler = machine,   // a line whose next part waits for the machine looks again at its change
+            Scheduler = machine,   // a session whose next part waits for the machine looks again at its change
             AccountTag = id => Accounts.List().FirstOrDefault(a => a.Id == id)?.Tag ?? id.Value,
             Bus = Bus,
             Log = log,
@@ -118,14 +118,14 @@ sealed class Units : IDisposable
         RefreshMap();
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
-        foreach (var (session, repo) in Work.Open()) SessionManager.StartPart(session, repo);   // every session opened and not exited: one with no line yet (a host's end cut short its start, or nobody began it) starts, one with a line is that line
+        foreach (var (session, repo) in Work.Open()) SessionManager.StartPart(session, repo);   // every session opened and not exited: one with no session yet (a host's end cut short its start, or nobody began it) starts, one with a session is that session
         AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed, OpenLink = openLink };
         Jobs.Changed += () => _ = Task.Run(AccountRows.Refresh);   // an adapter installed or removed changes what a card offers
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);
         Sources = [AccountRows, Copies.Rows, .. Work.Rows, Delivery.Rows, SessionManager.Rows, mapRows, Plugins.Rows, Plugins.Served, new StalledRows(Bus, clock), new MachineRows(machine, clock, id => Work.WordsOfSessions().GetValueOrDefault(id)?.Title)];
     }
 
-    /// <summary>Ends the lines' parts as the end of the process would, and lets go of what the units hold.</summary>
+    /// <summary>Ends the sessions' parts as the end of the process would, and lets go of what the units hold.</summary>
     public void Dispose()
     {
         mapRows.Dispose();

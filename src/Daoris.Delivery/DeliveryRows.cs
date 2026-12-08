@@ -61,7 +61,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         };
         IReadOnlyList<RowAction> acts = waiting.Step is Step.Prove or Step.Land ? Stops : [];   // a candidate in hand: stopping sends it back to the session
         // The landing is headed by its own words (which attempt, and the short commit it judges), names its session by Subject, and keeps in Since the moment its first
-        // candidate was submitted (its Land, till there is one): what it waits on moves with each step, so where it stands in the line's story must not.
+        // candidate was submitted (its Land, till there is one): what it waits on moves with each step, so where it stands in the session's story must not.
         var title = Text.Of(DeliveryWords.LandingTitle, new Dictionary<string, string> { ["attempt"] = Math.Max(1, landing.Attempts).ToString(CultureInfo.InvariantCulture) });
         Text? commit = landing.Candidate is { } candidate ? Text.Of(DeliveryWords.LandingCommit, new Dictionary<string, string> { ["commit"] = candidate.Commit[..Math.Min(7, candidate.Commit.Length)] }) : null;
         return new Row(id, RowKind, 0, title, commit, state, waits, landing.FirstSubmittedAt ?? landing.LandAt, waiting.Deadline,
@@ -101,7 +101,7 @@ internal sealed class DeliveryRows(Func<IReadOnlyList<Row>> build, Func<string, 
         return rows;
     }
 
-    /// <summary>The route call the landing made last (kind `call`, class `route`, in its line's Decisions pane): the route, perform or state, and how its request
+    /// <summary>The route call the landing made last (kind `call`, class `route`, in its session's Decisions pane): the route, perform or state, and how its request
     /// ended, read from the bus.</summary>
     public static Row? Route(string id, LandingState landing, Func<string, RequestState?> request) =>
         landing.Routing is { Request: { } rid } routed && request(rid) is { } asked

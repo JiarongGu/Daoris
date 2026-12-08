@@ -19,7 +19,7 @@ public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate
     public required Bus Bus { get; init; }
     /// <summary>The minted job actor that opens the checks, ends a declared one, and sets the landing's timers.</summary>
     public required Actor Self { get; init; }
-    /// <summary>The actors of the home: a reader is minted as a session of its own, never the landing's (a landing, a line and a session have one id).</summary>
+    /// <summary>The actors of the home: a reader is minted as a session of its own, never the landing's (a landing, a session and a ledger session have one id).</summary>
     public required IActors Actors { get; init; }
     /// <summary>Whether a presser holds an act: a press that stops a landing holds `close`, as it declines the work with nothing landed.</summary>
     public required IPermits Permits { get; init; }
@@ -124,7 +124,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
     public const string RootStop = "stopped";
 
     /// <summary>A press on a landing, by whoever pressed it: its candidate goes back to its builder as a red naming who sent it back, what proves or lands it ends, and what it asked is withdrawn. The session
-    /// goes on with the session's next commit: the session is not stopped; only the line's own stop ends it.</summary>
+    /// goes on with the session's next commit: the session is not stopped; only the session's own stop ends it.</summary>
     async Task SendBackAsync(string id, Actor by, CancellationToken ct)
     {
         if (Fold(id) is { Stopped: null, Landed: null, Red: null, Candidate: { } candidate })

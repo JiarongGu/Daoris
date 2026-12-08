@@ -13,7 +13,7 @@ public sealed record WorkOptions(string Home, Bus Bus, TimeProvider? Clock = nul
     /// <summary>The roles the host casts at the machine outside any repository's set-up, and the agents and accounts each may be cast to, read when the rows are built so a new account shows (an offer is an agent and one of its accounts: `Account` is the account's id, or `any`; `Name` the account's name as root gave it where it is one); the window's Settings offers a form for each.</summary>
     public (IReadOnlyList<string> Roles, Func<IReadOnlyList<(string Agent, string Account, string? Name)>> Offers)? Machine { get; init; }
 
-    /// <summary>Starts the line of a session just opened (or found again, where a part is asked twice), outside the caller: the composition wires it to Lines. None: nothing is started.</summary>
+    /// <summary>Starts the session of a ledger session just opened (or found again, where a part is asked twice), outside the caller: the composition wires it to SessionManager. None: nothing is started.</summary>
     public Action<SessionId, RepoId>? Start { get; init; }
 
     /// <summary>Where a repository sits ("machine/group/repository"), which the gate decides `ask.part` at; the machine where the composition names no more.</summary>
@@ -54,7 +54,7 @@ public sealed record ActAsk(string Act, RepoId? Repo, string Words, string Agent
     /// <summary>What names the question: the asker's label (its id's front; the asking role where none) and the subject its row counts under (the role where none).</summary>
     public string? Label { get; init; }
     public string? Subject { get; init; }
-    /// <summary>Told when the question is put, with whether it stands at root: a caller's facts around the wait (a builder's line while root's card stands).</summary>
+    /// <summary>Told when the question is put, with whether it stands at root: a caller's facts around the wait (a builder's session while root's card stands).</summary>
     public Action<Asked, bool>? OnAsked { get; init; }
     /// <summary>Told once, however the wait came to an end, with the answer's outcome where there was one: before anything the answer lets go on.</summary>
     public Action<Daoris.Kernel.Outcome?>? OnEnded { get; init; }
@@ -86,7 +86,7 @@ public interface IWork
 {
     /// <summary>What <paramref name="by"/> said, verbatim: the ledger's `said`.</summary>
     Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);
-    /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a line to start. A session is open until it exits, and nobody takes it.</summary>
+    /// <summary>The sessions opened and not exited, each with its repository: what a host's start looks at for a session to start. A session is open until it exits, and nobody takes it.</summary>
     IReadOnlyList<(SessionId Session, RepoId Repo)> Open();
     /// <summary>The parts <paramref name="from"/> asked, each with its repository and title: what its session is owed a reply for, read from the ledger.</summary>
     IReadOnlyList<(SessionId Part, string Repo, string Title, DateTimeOffset Opened)> PartsOf(SessionId from);
@@ -98,7 +98,7 @@ public interface IWork
     IReadOnlyDictionary<string, SessionWords> WordsOfSessions();
     /// <summary>The one path that opens a session at a repository: the cycle refusal; then, for a caller that is not root, the gate's decision of `ask.part` at the repository's place
     /// (allow goes on, deny refuses with no card, an ask is put as <see cref="PartAsk.Card"/> says); then `opened` (of root's said, or of the asking session's, whose part it is),
-    /// the line's start (<see cref="WorkOptions.Start"/>) and, for a part asked, its one `part` request (a term of a week). The same part asked again is the one it asked.</summary>
+    /// the session's start (<see cref="WorkOptions.Start"/>) and, for a part asked, its one `part` request (a term of a week). The same part asked again is the one it asked.</summary>
     Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct);
     /// <summary>The one path that decides an act as the caller's own role at a place and puts it: root goes on, allow goes on, deny refuses with no card, an ask is put as a card and its answer decides (the card offers
     /// each rule that would change the decision: a held act's an allow, a command's its patterns').</summary>
@@ -121,7 +121,7 @@ public interface IWork
     /// the minted actor of whoever asks (a session's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus
     /// request of kind `review`, ended with its answer or its withdrawal, whose id comes back with the question's: the same ask while the question waits is the same request.</summary>
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);
-    /// <summary>How many of a subject's ended questions (a line's, an ask's) no row shows: its row counts them. Counted once a change, so asking line by line reads nothing.</summary>
+    /// <summary>How many of a subject's ended questions (a session's, an ask's) no row shows: its row counts them. Counted once a change, so asking session by session reads nothing.</summary>
     long QuestionsEarlier(string subject);
     /// <summary>Raised after a change of the questions moved a subject's count of earlier questions, so a row that shows it is built again then.</summary>
     event Action? EarlierChanged;

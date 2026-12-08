@@ -28,7 +28,7 @@ public sealed class HostRuntime : IAsyncDisposable
         held = home.TakeLock();
         try
         {
-            units = new Units(home, log.Write, life.Token, profile, openFolder, openLink);   // opening the units is the recovery: each line is looked at once
+            units = new Units(home, log.Write, life.Token, profile, openFolder, openLink);   // opening the units is the recovery: each session is looked at once
             RootRows? root = null;
             Assistant? front = null;
             var setup = new SetupRows(home, units, TimeProvider.System, log.Write);
@@ -36,7 +36,7 @@ public sealed class HostRuntime : IAsyncDisposable
             // Each long-running task says its own fault the moment it ends with one, not when the host stops.
             Task Said(string name, Task task) =>
                 task.ContinueWith(t => { if (t.IsFaulted) log.Write($"{name}: {t.Exception!.GetBaseException()}"); }, TaskScheduler.Default);
-            // Each open run is judged once at the start; from then on a fact, a holder's answer or a bus timer wakes a run or a line, never a period.
+            // Each open run is judged once at the start; from then on a fact, a holder's answer or a bus timer wakes a run or a session, never a period.
             starting = Said("delivery", units.Delivery.LookAsync(life.Token));
             listening = Said("pipe", ListenAsync(home.Pipe, verbs, log, life.Token));
  root = new RootRows(home, units, verbs, TimeProvider.System, openFolder);

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Daoris.Drivers.Tests;
 
-/// <summary>What only the assistant has beside her line: the word a session's end is, her handouts and linked rows, and *Get started*. Her conversation is a standing line's (Lines' tests).</summary>
+/// <summary>What only the assistant has beside her session: the word a session's end is, her handouts and linked rows, and *Get started*. Her conversation is a standing session's (Sessions' tests).</summary>
 public sealed class AssistantTests : IDisposable
 {
     readonly Harness h = new();
@@ -63,7 +63,7 @@ public sealed class AssistantTests : IDisposable
     [InlineData("refused", "refused at its landing (the why)")]
     [InlineData("given-up", "given up (the why)")]
     [InlineData("failed", "failed (the why)")]
-    public async Task A_session_s_end_is_one_word_to_her_line_keyed_by_the_session_in_the_words_of_its_kind_and_the_same_end_read_again_tells_nothing(string kind, string said)
+    public async Task A_session_s_end_is_one_word_to_her_session_keyed_by_the_session_in_the_words_of_its_kind_and_the_same_end_read_again_tells_nothing(string kind, string said)
     {
         ended.Add(Landed("s-orchard", "all done", kind));
         assistant.Refresh();
@@ -78,7 +78,7 @@ public sealed class AssistantTests : IDisposable
     }
 
     [Fact]
-    public async Task A_word_her_line_did_not_take_is_told_again_after_a_pause_with_no_other_event_to_wake_the_assistant()
+    public async Task A_word_her_session_did_not_take_is_told_again_after_a_pause_with_no_other_event_to_wake_the_assistant()
     {
         fail = 1;
         ended.Add(Landed("s-orchard"));
@@ -94,7 +94,7 @@ public sealed class AssistantTests : IDisposable
     [InlineData("finished", RowState.Done)]
     [InlineData("stopped", RowState.Stopped)]
     [InlineData("refused", RowState.Failed)]
-    public async Task A_link_wears_how_its_session_ended_where_its_line_is_not_there_to_say_it(string kind, RowState state)
+    public async Task A_link_wears_how_its_session_ended_where_its_row_is_not_there_to_say_it(string kind, RowState state)
     {
         opened.Add(new Handout("s-orchard", "atlas", "builder", "orchard", "ask"));
         ended.Add(Landed("s-orchard", null, kind));
@@ -118,7 +118,7 @@ public sealed class AssistantTests : IDisposable
     }
 
     [Fact]
-    public async Task Sessions_that_ended_before_her_line_began_are_no_hand_backs_and_one_that_ends_later_is()
+    public async Task Sessions_that_ended_before_her_session_began_are_no_hand_backs_and_one_that_ends_later_is()
     {
         ended.Add(Landed("s-old"));
         var (fresh, _) = Make(true);
@@ -142,7 +142,7 @@ public sealed class AssistantTests : IDisposable
         Assert.Equal(["link/s-1,link/s-2", "link/s-3"], cards.Select(c => string.Join(",", c.Children)));
         Assert.All(cards, c => Assert.Equal((Shape.Entry, "agents.assistant.handout", "her"), (c.Shape, c.Title.Words!.Key, c.Subject)));
         Assert.All(cards, c => Assert.StartsWith("story/her/", c.Id));
-        Assert.Contains("quiet", cards[0].Class!.Split(' '));   // a handout bears no state of its own: each line inside has its own
+        Assert.Contains("quiet", cards[0].Class!.Split(' '));   // a handout bears no state of its own: each session inside has its own
         var link = latest["link/s-1"];
         Assert.Equal([0L, 1L, 2L], new[] { "link/s-1", "link/s-2", "link/s-3" }.Select(id => latest[id].Figures!["order"]));
         Assert.Equal(("link", "s-1", "agents.assistant.link", "orchard", "role.builder", "First"), (link.Kind, link.Subject, link.Title.Words!.Key, link.Title.Words.Args!["repository"], link.Title.Words.Parts!["role"].Key, link.Detail!.Authored));
@@ -171,7 +171,7 @@ public sealed class AssistantTests : IDisposable
         assistant.Refresh();
         Assert.NotEqual(RowState.Done, (await Seen(r => r.Id == "start/5")).State);
         spoken = true;
-        assistant.Poke();   // her line changed: root has said words to her
+        assistant.Poke();   // her session changed: root has said words to her
         Assert.Equal(RowState.Done, (await Seen(r => r.Id == "start/5" && r.State == RowState.Done)).State);
     }
 

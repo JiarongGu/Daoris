@@ -19,7 +19,7 @@ internal static class DeliveryWords
         SetupMoved = "delivery.setup.moved", SetupRefusedDoctrine = "delivery.setup.refused.doctrine", SetupRefusedLate = "delivery.setup.refused.late", SetupUnplanned = "delivery.setup.refused.unplanned",
         SetupFault = "delivery.setup.refused.fault", SetupRefusedCasting = "delivery.setup.refused.casting", SetupRefusedPush = "delivery.setup.refused.push", SetupWarnReader = "delivery.setup.warn.reader";
     public const string RefusedVerb = "delivery.refused.verb", RefusedRow = "delivery.refused.row", RefusedPermission = "delivery.refused.permission";
-    /// <summary>Why Delivery stopped a landing, as the line's story says it.</summary>
+    /// <summary>Why Delivery stopped a landing, as the session's story says it.</summary>
     public const string StopHolder = "delivery.stop.holder", StopConflict = "delivery.stop.conflict",
         StopAbandoned = "delivery.stop.abandoned", RequirementCheck = "delivery.requirement.check", RequirementReview = "delivery.requirement.review";
 

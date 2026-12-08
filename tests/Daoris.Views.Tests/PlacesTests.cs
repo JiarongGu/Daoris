@@ -10,8 +10,8 @@ public class PlacesTests
     static Row Of(string id, string kind, RowState state, int minutes = 0, Shape shape = Shape.Inline, string? subject = null, params string[] children) =>
         new(id, kind, 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), children, shape, subject);
 
-    /// <summary>Lines in each state; root's question about line a (it waits on the same thing the line does); a question held by a role; and what stands under or
-    /// beside a line (its landing and part, a copy slot, an ask, an account), none of which is a conversation.</summary>
+    /// <summary>Sessions in each state; root's question about session a (it waits on the same thing the session does); a question held by a role; and what stands under or
+    /// beside a session (its landing and part, a copy slot, an ask, an account), none of which is a conversation.</summary>
     static IReadOnlyList<Row> Rows() =>
     [
         Of("line/a", "line", RowState.NeedsYou, 1, subject: "a"), Of("line/b", "line", RowState.Working, 2, subject: "b"), Of("line/c", "line", RowState.Done, 3, subject: "c"),
@@ -26,14 +26,14 @@ public class PlacesTests
     static Dictionary<string, IReadOnlyList<string>> Sections(Layout layout, string region) => Region(layout, region).Sections.ToDictionary(s => s.Id, s => s.Members);
 
     [Fact]
-    public void The_side_Homes_sections_and_the_shells_counts_come_from_one_selection_of_lines_and_roots_questions()
+    public void The_side_Homes_sections_and_the_shells_counts_come_from_one_selection_of_sessions_and_roots_questions()
     {
         var home = Places.Of("home", Rows(), Noon, Places.Tail);
 
         Assert.Equal(["region/side", "region/main", "region/composer", "region/rail"], home.Regions.Select(r => r.Id));
         var side = Sections(home, "region/side");
         var main = Sections(home, "region/main");
-        // The question names line a and stands on it, so that wait is one entry; line e waits with no question and stays; a role's question is its holder's, not root's.
+        // The question names session a and stands on it, so that wait is one entry; session e waits with no question and stays; a role's question is its holder's, not root's.
         Assert.Equal(["need/question/1", "need/line/e"], side["side/waiting"]);
         Assert.Equal(["line/b"], side["side/moving"]);
         Assert.Equal(["line/c"], side["side/finished"]);
@@ -55,15 +55,15 @@ public class PlacesTests
     }
 
     [Fact]
-    public void An_entry_opens_the_session_of_the_line_it_is_or_the_line_a_question_or_run_names()
+    public void An_entry_opens_the_session_it_is_or_the_session_a_question_or_run_names()
     {
         var home = Places.Of("home", Rows(), Noon, Places.Tail);
 
         Assert.Equal("session/a", home.Opens["question/1"]);
         Assert.Equal("session/b", home.Opens["line/b"]);
         var said = Places.Of("home", [.. Rows(), Of("question/3", "question", RowState.NeedsYou, 6, Shape.Card, "e/say-1"), Of("question/4", "question", RowState.Done, 6, Shape.Card, "b/c0ffee")], Noon, Places.Tail);
-        Assert.Equal(("session/e", "session/b"), (said.Opens["question/3"], said.Opens["question/4"]));   // by the first segment of what it is about: a line (a session), the same for a question of its landing
-        Assert.DoesNotContain("line/e", Sections(said, "region/side")["side/waiting"]);   // a builder's say at its exit stands for its stalled line: one card
+        Assert.Equal(("session/e", "session/b"), (said.Opens["question/3"], said.Opens["question/4"]));   // by the first segment of what it is about: a session, the same for a question of its landing
+        Assert.DoesNotContain("line/e", Sections(said, "region/side")["side/waiting"]);   // a builder's say at its exit stands for its stalled session: one card
     }
 
     static readonly IReadOnlyList<Row> Studio =
@@ -112,7 +112,7 @@ public class PlacesTests
     }
 
     [Fact]
-    public void Each_place_has_its_own_side_Homes_and_a_lines_the_conversations_and_Settings_its_six_sections_as_links_with_no_count()
+    public void Each_place_has_its_own_side_Homes_and_a_sessions_the_conversations_and_Settings_its_six_sections_as_links_with_no_count()
     {
         var settings = Region(Places.Of("settings/accounts", Studio, Noon, Places.Tail), "region/side").Sections;
         var home = Region(Places.Of("home", Studio, Noon, Places.Tail), "region/side").Sections;
@@ -190,7 +190,7 @@ public class PlacesTests
         var thread = home.Extra.Single(r => r.Id == "thread/m");
         Assert.Equal(("link/b,link/e", "session/m", RowState.NeedsYou), (string.Join(",", thread.Children), thread.Opens, thread.State));   // the glyph rolls up by the judged order
         var linked = home.Extra.Where(r => r.Kind == "link").ToDictionary(r => r.Id);
-        Assert.Equal((RowState.Working, "session/b", RowState.NeedsYou, "session/e"), (linked["link/b"].State, linked["link/b"].Opens, linked["link/e"].State, linked["link/e"].Opens));   // live: each reads its session's own line
+        Assert.Equal((RowState.Working, "session/b", RowState.NeedsYou, "session/e"), (linked["link/b"].State, linked["link/b"].Opens, linked["link/e"].State, linked["link/e"].Opens));   // live: each reads its session's own row
         Assert.Equal(1, home.Moving);   // she is no working conversation of her own, and the status bar's count is the sessions'
     }
 

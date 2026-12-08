@@ -13,9 +13,9 @@ public class SessionPlaceTests
     static Section Story(Layout panel) => panel.Regions.Single(r => r.Id == "region/main").Sections.Single(s => s.Id == "section/story");
 
     [Fact]
-    public void A_lines_place_holds_its_run_as_one_card_row_where_it_began_among_its_story_and_no_other_lines_run()
+    public void A_sessions_place_holds_its_run_as_one_card_row_where_it_began_among_its_story_and_no_other_sessions_run()
     {
-        // A landing names its line by Subject, never by its words: a landing titled anything joins the line its Subject is. Its requirements stand under it as its children.
+        // A landing names its session by Subject, never by its words: a landing titled anything joins the session its Subject is. Its requirements stand under it as its children.
         var rows = new[]
         {
             Of("line/q1", "line", "Add b", subject: "q1"), Of("line/q2", "line", "Add c", subject: "q2"),

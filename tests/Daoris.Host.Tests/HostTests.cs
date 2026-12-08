@@ -145,7 +145,7 @@ public class HostTests
 
         var rows = await home.UntilAsync("the session done", SessionDone, "rows");
         Assert.Matches(@"(?m)^\s*line/[^\t]+\tline\t", rows);
-        Assert.Matches(@"(?m)^\s+part/[^\t]+\tpart\t", rows);   // a line's parts are its children, indented
+        Assert.Matches(@"(?m)^\s+part/[^\t]+\tpart\t", rows);   // a session's parts are its children, indented
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
         var facts = ActorFacts(home);
         Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
@@ -153,7 +153,7 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_check_a_review_statement_puts_to_a_role_is_asked_in_the_session_of_the_runs_line()
+    public async Task A_check_a_review_statement_puts_to_a_role_is_asked_in_the_ledger_session_of_the_runs_session()
     {
         using var home = new Home();
         var repo = home.NewRepo();
@@ -167,7 +167,7 @@ public class HostTests
         await home.Wrote.UntilAsync(() => Task.FromResult(TryRead(path, out var text) && text.Contains("change.check")), () => "the check was never asked");   // the question's fact, written by the host
         TryRead(path, out var asked);
         var asker = Regex.Match(asked.Split('\n').First(l => l.Contains("change.check")), "\"[Aa]skerActor\":\"(actor-[0-9a-f]+)\"").Groups[1].Value;
-        var session = ActorFacts(home).First(f => f["id"]!.GetValue<string>() == asker && f["session"] is not null)["session"]!.GetValue<string>();   // the run, the line and the session have one id: no list of makers carries it
+        var session = ActorFacts(home).First(f => f["id"]!.GetValue<string>() == asker && f["session"] is not null)["session"]!.GetValue<string>();   // the run, the session and the ledger session have one id: no list of makers carries it
         Assert.True(File.Exists(Path.Combine(home.Folder, "lines", "sessions", session + ".jsonl")));
     }
 
@@ -206,20 +206,20 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_host_killed_in_the_middle_of_a_run_and_served_again_recovers_the_run_and_the_line_and_the_run_lands_once()
+    public async Task A_host_killed_in_the_middle_of_a_run_and_served_again_recovers_the_run_and_the_session_and_the_run_lands_once()
     {
         using var home = new Home();
         var repo = home.NewRepo();
         var host = await home.ServeAsync();
         await SetUp(home, repo);
         await home.OkAsync("open", "r", "Add b.txt\nstub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
-        await home.UntilAsync("the builder's turn", rows => Regex.IsMatch(rows, @"^\s*line/\S+\tline\tWorking\t", RegexOptions.Multiline), "rows");   // the ask returns before its line starts
+        await home.UntilAsync("the builder's turn", rows => Regex.IsMatch(rows, @"^\s*line/\S+\tline\tWorking\t", RegexOptions.Multiline), "rows");   // the ask returns before its session starts
         var agents = Path.Combine(home.Folder, "agents");
 
         host.Crash();
         foreach (var folder in Directory.GetDirectories(agents, "conversations", SearchOption.AllDirectories))
         {
-            // The agent no longer has the conversation, so its resume is refused and the line goes on as a briefed new part, whose brief
+            // The agent no longer has the conversation, so its resume is refused and the session goes on as a briefed new part, whose brief
             // holds the turn until `release` exists.
             foreach (var conversation in Directory.GetFiles(folder)) File.Delete(conversation);
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(folder)!, "release"), "");
@@ -262,7 +262,7 @@ public class HostTests
     public async Task A_fact_its_subscriber_cannot_take_is_one_stalled_row_and_the_host_serves_on()
     {
         using var home = new Home();
-        var clock = TimeProvider.System;   // a timer an earlier host left, due now, for a line this home does not hold
+        var clock = TimeProvider.System;   // a timer an earlier host left, due now, for a session this home does not hold
         var actors = new Actors(Path.Combine(home.Folder, "actors"), clock);
         var job = actors.Mint(ActorKind.Job, null, new ActorScope("bus"));
         new Bus(Path.Combine(home.Folder, "bus"), clock, job).Set("line.due@1", "gone", clock.GetUtcNow(), job);

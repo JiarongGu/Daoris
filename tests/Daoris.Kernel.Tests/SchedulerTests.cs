@@ -315,7 +315,7 @@ public class SchedulerTests
     public async Task With_only_a_session_held_a_check_is_admitted_at_once_and_a_second_session_waits()
     {
         using var rig = new Rig(memory: GB / 2);
-        await using var builder = await rig.Scheduler.TakeAsync(Session("builder"), Bound());   // a line's builder mid-turn
+        await using var builder = await rig.Scheduler.TakeAsync(Session("builder"), Bound());   // a session's builder mid-turn
         await using var landing = await rig.Scheduler.TakeAsync(Check("landing"), Bound());   // nothing of checks held: admitted on a reading far under its cost
         var other = rig.Scheduler.TakeAsync(Session("other"), Bound());
         Assert.False(other.IsCompleted);   // a session is judged against the sessions held

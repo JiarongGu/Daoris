@@ -46,7 +46,7 @@ public sealed record RowAction(string Verb, Words Label, bool Confirm, bool Need
 /// <summary>How is one of read, said, measured, guessed. Tier is the model tier that ran, where a model ran.</summary>
 public sealed record Evidence(string How, DateTimeOffset AsOf, string? Tier);
 
-/// <summary>How a row takes root's words (a Form row, a line that listens, a decision card whose answers all read its field): `Send` is the act that sends
+/// <summary>How a row takes root's words (a Form row, a session row that listens, a decision card whose answers all read its field): `Send` is the act that sends
 /// them (on a card the first answer that does; elsewhere it is not among the row's Acts, so a window draws
 /// the others where it likes), `Field` the payload key the words fill with its label and the lines the box grows to, `Pick` the payload key naming one of the row's
 /// children to choose among (the child's id is the pick) with its label, and `Folder` the payload key a folder chosen in the system's dialog fills. `Urgent` is a second send with a verb of its own (one that acts at once), and `Initial` what the
@@ -56,7 +56,7 @@ public sealed record FormSpec(RowAction Send, string Field, Words FieldLabel, in
 /// <summary>An additional input in a composer's form, before its main field. Choices, when present, name child rows by id and give the value the field sends.</summary>
 public sealed record FormField(string Field, Words Label, bool Required = false, IReadOnlyList<string>? Choices = null);
 
-/// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a line's own key is its session's id; a landing and a question name the same
+/// <summary>Subject is the key of what the row is about, set by the unit that publishes it (a session row's own key is its session's id; a landing and a question name the same
 /// key), so the window joins rows by it and never by their words. Class is the unit's own name for what a row is among its kind (a story entry's: root, turn, part, effect, failure, close), which a place counts by and never words. Opens is the place the window shows when the row is opened, set by Views where the row can be. Figures are the numbers a unit states about its row (a file's lines added and removed) which a place sums and never reads back out of words.</summary>
 public sealed record Row(
     string Id, string Kind, long Version,

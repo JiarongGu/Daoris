@@ -470,7 +470,7 @@ public sealed class AccountRows : IRowSource
     /// <summary>What was last read of an account, under its card: its name (the owner's label, else the display name or address of who it is signed in as), then who it is signed in as whole, where its agent's profile says (in the detail alone, authored, with no
     /// Subject: the command line's rows print titles and the session rail reads the account's facts by Subject, so the address stays on the card), the plan its
     /// usage probe names, then each window that holds now with its share and reset (a limit the agent said is one too, worded as a limit), rows of the account,
-    /// Subject its id, so the session rail and its ring show the windows of the account a line runs on. A window past its reset is a row that reads free, since its reset. Each says when it resets in its WaitsOn (a countdown and the clock in the machine's zone, worded by `ResetWords`), and the account says once how long ago it was read (the `age` row); a read in flight,
+    /// Subject its id, so the session rail and its ring show the windows of the account a session runs on. A window past its reset is a row that reads free, since its reset. Each says when it resets in its WaitsOn (a countdown and the clock in the machine's zone, worded by `ResetWords`), and the account says once how long ago it was read (the `age` row); a read in flight,
     /// a read that failed is a row of its own; the account a limit moves to carries a `next` figure on its row.</summary>
     IEnumerable<Row> Read(AccountView a, AccountIdentity? who, DateTimeOffset now, bool reading, Words? failed)
     {

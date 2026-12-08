@@ -9,7 +9,7 @@ public class PaletteTests
 {
     static readonly DateTimeOffset Noon = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    static Row Line(string key, string title, RowState state, int minutes) =>
+    static Row SessionRow(string key, string title, RowState state, int minutes) =>
         new($"line/{key}", "line", 1, Text.Written(title), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Inline, key);
 
     static Row Question(string id, string subject, params RowAction[] acts) =>
@@ -38,7 +38,7 @@ public class PaletteTests
     {
         var finish = new RowAction("finish", new Words("work.act.finish"), false);
         var role = new RowAction("to-role", new Words("work.act.to-role"), false, Opens: "settings/risk");
-        var rows = new[] { Line("a", "Orchard build", RowState.Working, 1), Line("c", "Quiet wait", RowState.NeedsYou, 2) with { Acts = [finish] }, Question("question/1", "a", Yes, role) };
+        var rows = new[] { SessionRow("a", "Orchard build", RowState.Working, 1), SessionRow("c", "Quiet wait", RowState.NeedsYou, 2) with { Acts = [finish] }, Question("question/1", "a", Yes, role) };
 
         var ids = Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words)).ToList();
 
@@ -58,8 +58,8 @@ public class PaletteTests
     [Fact]
     public void An_empty_query_lists_the_places_the_conversations_and_the_acts_a_row_offers_but_never_an_irreversible_one_or_one_that_needs_roots_words()
     {
-        var rows = new[] { Line("a", "Orchard build", RowState.NeedsYou, 1), Line("b", "Weather outage", RowState.Working, 2), Question("question/1", "a", Yes, No, Erase, Name),
-            Line("x", "Stub status", RowState.Idle, 0) with { Id = "plugin-row/stub/status/ready", Kind = "plugin-row", Acts = [Yes] } };   // a plugin's row keeps to where it came from
+        var rows = new[] { SessionRow("a", "Orchard build", RowState.NeedsYou, 1), SessionRow("b", "Weather outage", RowState.Working, 2), Question("question/1", "a", Yes, No, Erase, Name),
+            SessionRow("x", "Stub status", RowState.Idle, 0) with { Id = "plugin-row/stub/status/ready", Kind = "plugin-row", Acts = [Yes] } };   // a plugin's row keeps to where it came from
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "", "en", false, Noon, Words);
 
@@ -74,7 +74,7 @@ public class PaletteTests
     [Fact]
     public void A_query_keeps_what_matches_best_first_and_the_last_row_asks_the_assistant_with_the_words()
     {
-        var rows = new[] { Line("z", "zoo requests", RowState.Working, 1), Line("o", "open query", RowState.Working, 2), Line("w", "weather", RowState.Working, 3), Line("m", "", RowState.Idle, 0) with { Id = "line/m", Class = "main", Subject = "m" } };   // her session takes the words
+        var rows = new[] { SessionRow("z", "zoo requests", RowState.Working, 1), SessionRow("o", "open query", RowState.Working, 2), SessionRow("w", "weather", RowState.Working, 3), SessionRow("m", "", RowState.Idle, 0) with { Id = "line/m", Class = "main", Subject = "m" } };   // her session takes the words
 
         var found = Palette.Find(rows, DateTimeOffset.MinValue, "oq", "en", false, Noon, Words);
 
@@ -102,8 +102,8 @@ public class PaletteTests
     [Fact]
     public void An_account_is_found_by_its_label_its_provider_or_its_plan_and_opens_the_accounts_page_at_it()
     {
-        Row Part(string id, string kind, Text title, Text? detail) => Line("x", "", RowState.Idle, 0) with { Id = id, Kind = kind, Title = title, Detail = detail, Shape = Shape.Fact, Subject = null };
-        Row Account(string id, string provider, params Row[] parts) => Line("x", provider, RowState.Idle, 0) with { Id = id, Kind = "account", Shape = Shape.Account, Subject = null, Children = [.. parts.Select(p => p.Id)] };
+        Row Part(string id, string kind, Text title, Text? detail) => SessionRow("x", "", RowState.Idle, 0) with { Id = id, Kind = kind, Title = title, Detail = detail, Shape = Shape.Fact, Subject = null };
+        Row Account(string id, string provider, params Row[] parts) => SessionRow("x", provider, RowState.Idle, 0) with { Id = id, Kind = "account", Shape = Shape.Account, Subject = null, Children = [.. parts.Select(p => p.Id)] };
         var workName = Part("claude-code-1/name", "name", Text.Written("Name"), Text.Written("Work max"));
         var workPlan = Part("claude-code-1/plan", "plan", Text.Written("Plan: max"), null);
         var teamPlan = Part("codex-acp-1/plan", "plan", Text.Written("Plan: team"), null);
@@ -122,10 +122,10 @@ public class PaletteTests
     [Fact]
     public void A_loose_query_never_puts_an_act_first_while_a_place_matches_and_an_act_that_installs_or_removes_is_never_a_row()
     {
-        Row Part(string id, string kind, Text title, Text? detail) => Line("x", "", RowState.Idle, 0) with { Id = id, Kind = kind, Title = title, Detail = detail, Shape = Shape.Fact, Subject = null };
+        Row Part(string id, string kind, Text title, Text? detail) => SessionRow("x", "", RowState.Idle, 0) with { Id = id, Kind = kind, Title = title, Detail = detail, Shape = Shape.Fact, Subject = null };
         var name = Part("claude-code-1/name", "name", Text.Written("Name"), Text.Written("Work max"));
-        var account = Line("x", "claude-code account", RowState.Idle, 0) with { Id = "claude-code-1", Kind = "account", Shape = Shape.Account, Subject = null, Children = [name.Id] };
-        var adapter = Line("x", "Codex account", RowState.Idle, 0) with { Id = "host/codex", Kind = "adapter", Subject = null, Acts = [new RowAction("install", new Words("host.act.install"), false), new RowAction("remove", new Words("host.act.remove"), false), new RowAction("stop", new Words("host.act.stop"), false)] };
+        var account = SessionRow("x", "claude-code account", RowState.Idle, 0) with { Id = "claude-code-1", Kind = "account", Shape = Shape.Account, Subject = null, Children = [name.Id] };
+        var adapter = SessionRow("x", "Codex account", RowState.Idle, 0) with { Id = "host/codex", Kind = "adapter", Subject = null, Acts = [new RowAction("install", new Words("host.act.install"), false), new RowAction("remove", new Words("host.act.remove"), false), new RowAction("stop", new Words("host.act.stop"), false)] };
 
         var ids = Ids(Palette.Find([adapter, account, name], DateTimeOffset.MinValue, "account", "en", false, Noon, Words)).ToList();
 
@@ -137,7 +137,7 @@ public class PaletteTests
     [Fact]
     public void The_sides_search_is_the_palette_filtered_to_the_sides_own_conversations()
     {
-        var rows = new[] { Line("a", "Orchard build", RowState.Working, 1), Line("b", "Weather outage", RowState.Working, 2) };
+        var rows = new[] { SessionRow("a", "Orchard build", RowState.Working, 1), SessionRow("b", "Weather outage", RowState.Working, 2) };
 
         Assert.Equal(["command/entry/line/a", "command/entry/line/b"], Ids(Palette.Find(rows, DateTimeOffset.MinValue, "", "en", true, Noon, Words)));
         Assert.Equal(["command/entry/line/b"], Ids(Palette.Find(rows, DateTimeOffset.MinValue, "wea", "en", true, Noon, Words)));   // no places, no settings, no ask row
@@ -241,7 +241,7 @@ public class PaletteTests
     [Fact]
     public void What_a_row_is_matched_on_is_said_once_for_its_version_and_again_when_the_row_changes()
     {
-        var row = Line("a", "Orchard build", RowState.Working, 1);
+        var row = SessionRow("a", "Orchard build", RowState.Working, 1);
 
         var first = Words.Search(row, "en");
 

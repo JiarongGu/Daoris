@@ -96,7 +96,7 @@ public sealed class Actors : IActors
     public Words Describe(string? id) => id == Actor.Anonymous.Id ? Worded(ActorKind.Anonymous) : id is null || Get(id) is not { } actor ? new Words("actor.unknown") : Worded(actor.Kind, actor.Role, actor.InSession, actor.Agent);
 
     /// <summary>The one wording of an actor: root, an outside caller, an agent (a holder when it works for no session, else a session's agent) or a job, each with its
-    /// role and the agent behind it where the core knows them. A unit that words an actor it holds no id for (a check's reviewer, a speaker a line's story names) calls this too. The catalogue words
+    /// role and the agent behind it where the core knows them. A unit that words an actor it holds no id for (a check's reviewer, a speaker a session's story names) calls this too. The catalogue words
     /// are `actor.*` in the Kernel's `Words.json`; a job of a unit it names has a key of its own and the rest say their role.</summary>
     public static Words Worded(ActorKind kind, string? role = null, bool inSession = false, string? agent = null)
     {

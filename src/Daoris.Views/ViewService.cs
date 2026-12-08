@@ -168,7 +168,7 @@ public sealed class ViewService : IDisposable
                 var found = Palette.Find(known.Values, since, query, lang, place == Palette.Side, clock.GetUtcNow(), words);
                 routes[place] = found.Routes;
                 var commands = found.Rows.ToDictionary(r => r.Id);
-                // A query that finds nothing (but the line that asks the assistant) is said by the root's detail, so the page decides nothing from an empty list.
+                // A query that finds nothing (but the session that asks the assistant) is said by the root's detail, so the page decides nothing from an empty list.
                 var nothing = found.Rows.All(r => r.Id == Palette.Ask) && query.Trim().Length > 0 ? Text.Of("views.palette.nothing", new Dictionary<string, string> { ["query"] = query.Trim() }) : null;
                 commands[place] = new Row(place, "place", 1, Text.Of("views.region"), nothing, RowState.Idle, null, null, null, [], new Evidence("measured", clock.GetUtcNow(), null), [.. found.Rows.Select(r => r.Id)], Shape.Region);
                 return commands;
@@ -178,7 +178,7 @@ public sealed class ViewService : IDisposable
             void Take(string id)
             {
                 if (rows.ContainsKey(id) || !known.TryGetValue(id, out var row)) return;
-                rows[id] = layout.Opens.TryGetValue(id, out var opens) ? row with { Opens = opens } : row;   // what the place says a row opens (a session's line in a thread) holds where it is drawn
+                rows[id] = layout.Opens.TryGetValue(id, out var opens) ? row with { Opens = opens } : row;   // what the place says a row opens (a session's row in a thread) holds where it is drawn
                 foreach (var child in row.Children) Take(child);
             }
             Row Make(string id, Text title, IReadOnlyList<string> children, string kind, Shape shape = Shape.Region, Text? detail = null, RowState state = RowState.Idle, IReadOnlyList<RowAction>? acts = null, string? opens = null, string? subject = null, string? @class = null, DateTimeOffset? deadline = null, IReadOnlyDictionary<string, long>? figures = null)
@@ -211,7 +211,7 @@ public sealed class ViewService : IDisposable
                     foreach (var member in section.Members)
                     {
                         Take(member);
-                        // A conversation opens its session, and the section that says how it is drawn here draws it so (a line that waits on root as a decision card).
+                        // A conversation opens its session, and the section that says how it is drawn here draws it so (a session that waits on root as a decision card).
                         if (rows.TryGetValue(member, out var taken))
                             rows[member] = taken with { Shape = taken.Shape == Shape.Entry ? taken.Shape : section.Draw ?? taken.Shape, Opens = layout.Opens.GetValueOrDefault(member) ?? taken.Opens };
                     }
@@ -229,7 +229,7 @@ public sealed class ViewService : IDisposable
                 rows[region.Id] = Make(region.Id, Text.Of(title), children, "region");
                 regions.Add(region.Id);
             }
-            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title, layout.TitleArgs), regions, "place", subject: layout.Belongs);   // the activity the place belongs to: a line's transcript belongs to Home
+            rows[layout.Root] = Make(layout.Root, Text.Of(layout.Title, layout.TitleArgs), regions, "place", subject: layout.Belongs);   // the activity the place belongs to: a session's transcript belongs to Home
             rows["place/shell"] = Make("place/shell", Text.Of("views.region"), Shell(layout), "shell");
             return rows;
 
@@ -247,8 +247,8 @@ public sealed class ViewService : IDisposable
                 // Ready is an Idle account row (signed in, or near its limit; a busy account stays Idle, no row says "in use"); NeedsYou, Waiting, a sign-in in flight (Working) and Off are not.
                 var ready = known.Values.Count(r => r.Kind == "account" && r.State == RowState.Idle);
                 Put(Make("status/accounts", Text.Of("views.status.accounts", new Dictionary<string, string> { ["ready"] = ready.ToString(System.Globalization.CultureInfo.InvariantCulture), ["total"] = around.Accounts.ToString(System.Globalization.CultureInfo.InvariantCulture) }), [], "status", Shape.Status, null, ready == 0 && around.Accounts > 0 ? RowState.Waiting : RowState.Idle, opens: "settings/accounts"));
-                // The open session, on the right, each field its own item so a missing one leaves no gap; the tier is always said while the session has a part. This reads Lines' part row (the line's
-                // last child): its detail's args `account` and `tier` and its `actor` part (SessionRows.PartRow); no structured field carries them, so Lines must keep these keys.
+                // The open session, on the right, each field its own item so a missing one leaves no gap; the tier is always said while the session has a part. This reads Sessions' part row (the session's
+                // last child): its detail's args `account` and `tier` and its `actor` part (SessionRows.PartRow); no structured field carries them, so Sessions must keep these keys.
                 if (place.StartsWith(Places.SessionPrefix, StringComparison.Ordinal) && known.Values.FirstOrDefault(r => r.Kind == "line" && r.Subject == place[Places.SessionPrefix.Length..]) is { } open
                     && open.Children.Count > 0 && known.TryGetValue(open.Children[^1], out var part) )
                 {

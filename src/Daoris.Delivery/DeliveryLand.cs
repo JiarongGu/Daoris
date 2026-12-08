@@ -242,12 +242,12 @@ public sealed partial class Delivery
 
     static string Short(string sha) => sha[..Math.Min(8, sha.Length)];
 
-    /// <summary>The way out once the rebases are spent: the line's supervisor decides.</summary>
+    /// <summary>The way out once the rebases are spent: the session's supervisor decides.</summary>
     Task DecideAsync(string id, Conflict conflict, CancellationToken ct) => DecideAsync(id, new Deciding("supervisor", "", conflict.Candidate, conflict.Line, conflict.Tip, conflict.Paths),
         $"the change to '{conflict.Line}' still conflicts with it in {Files(conflict.Paths)} after {RebaseTries} rebases in a row (the line is at {Short(conflict.Tip)})",
         "the builder is sent back to rebase onto the line once more and submit again", "the landing stops with this conflict as its reason, and its copy is saved and freed", ct);
 
-    /// <summary>What code cannot settle (a conflict the rebases did not, a route's landing abandoned) is put to the line's supervisor, through the work
+    /// <summary>What code cannot settle (a conflict the rebases did not, a route's landing abandoned) is put to the session's supervisor, through the work
     /// unit's question with its deadline; where nobody supervises, the question waits vacant and its exit reaches root. The landing waits on the
     /// question as a fact (`Deciding`).</summary>
     async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)

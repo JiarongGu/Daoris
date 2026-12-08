@@ -40,7 +40,7 @@ public class AnnounceTests
 
     static readonly Evidence Known = new("read", Noon, null);
 
-    static Row Line() => new("line/x", "line", 1, Text.Written("Fix the export feed"), null, RowState.Working, null, Noon, null, [], Known, [], Shape.Inline, "x");
+    static Row SessionRow() => new("line/x", "line", 1, Text.Written("Fix the export feed"), null, RowState.Working, null, Noon, null, [], Known, [], Shape.Inline, "x");
 
     static Row Question(string id, long version = 1, RowState state = RowState.NeedsYou, DateTimeOffset? since = null, DateTimeOffset? due = null, string title = "May I merge the feed fix?") =>
         new($"question/{id}", "question", version, Text.Written(title), null, state, null, since ?? Noon, due, [], Known, [], Shape.Card, "x");
@@ -71,7 +71,7 @@ public class AnnounceTests
         var service = new ViewService(new FakePermits(), [unit], folder ?? Scratch(), new FakeClock { Now = Noon }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly])) { Outside = outside };
         if (front is { } said) service.Front(said);
         service.Viewing("settings");   // not Home, where every wait is shown
-        unit.Put(Line());
+        unit.Put(SessionRow());
         return (service, unit, outside);
     }
 

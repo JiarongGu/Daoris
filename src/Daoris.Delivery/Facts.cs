@@ -31,9 +31,9 @@ public sealed record Blocked(Step Step, string On, string Why, IReadOnlyList<str
 /// <summary>The first line commit seen with the candidate on the line; written once. Before is the line's tip before it landed (the one its merge was proved
 /// on, or the one the route was last asked at), what the landing's own work is read from; null where the candidate was found landed with nothing asked.</summary>
 public sealed record Landed(string Witness, string? Before = null) : LandingFact;
-/// <summary>Question, where a decision's no stopped it (the request that carried it). Said is the reason in the catalogue's words, for the line's story, where Delivery stopped it itself; Reason stays the English an agent reads.</summary>
+/// <summary>Question, where a decision's no stopped it (the request that carried it). Said is the reason in the catalogue's words, for the session's story, where Delivery stopped it itself; Reason stays the English an agent reads.</summary>
 public sealed record Stopped(string Reason, string? Question = null, Daoris.Kernel.Rows.Words? Said = null) : LandingFact;
-/// <summary>A landing conflict the rebases did not settle, or a route's landing abandoned (Abandoned: the route's words), put to a role (the line's
+/// <summary>A landing conflict the rebases did not settle, or a route's landing abandoned (Abandoned: the route's words), put to a role (the session's
 /// supervisor, else root) as a review: Question is the bus request Work opened for it, which the landing waits on, with what it was asked about.</summary>
 public sealed record Deciding(string Role, string Question, string Commit, string Line, string Tip, IReadOnlyList<string> Paths, string? Abandoned = null) : LandingFact;
 

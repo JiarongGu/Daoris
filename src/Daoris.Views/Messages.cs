@@ -7,7 +7,7 @@ namespace Daoris.Views;
 // What the page and the Views module exchange over Shenora's IPC (docs/rebuild/13-window.md): requests `OPEN` and `PRESS` with their answers, and the pushed
 // event `CHANGE`. The page's types are generated from these records and the kernel's rows, so the two sides cannot drift.
 
-/// <summary>Request `OPEN`: show a place; answered by its snapshot, which is also the answer to a gap in `Seq`. `Tail` is how many of a line's story entries its panel shows (the newest; the default where none).
+/// <summary>Request `OPEN`: show a place; answered by its snapshot, which is also the answer to a gap in `Seq`. `Tail` is how many of a session's story entries its panel shows (the newest; the default where none).
 /// The palette (`palette`, and `palette/side` for the sidebar's own search) is not a place the window shows: its snapshot holds the command rows `Query` finds, in the reader's `Lang`, and the place open stays open.</summary>
 public sealed record OpenRequest(string Place, int? Tail = null, string? Query = null, string? Lang = null);
 

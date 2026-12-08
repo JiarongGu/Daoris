@@ -21,7 +21,7 @@ public class ViewServiceTests
         public Task<Answer> PressAsync(Press press, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    static Row Line(string id, RowState state, int minutes) =>
+    static Row SessionRow(string id, RowState state, int minutes) =>
         new(id, "line", 1, Text.Written(id), null, state, null, Noon.AddMinutes(minutes), null, [], new Evidence("read", Noon, null), [], Shape.Inline, id["line/".Length..]);
 
     static string Scratch()
@@ -79,7 +79,7 @@ public class ViewServiceTests
     public async Task A_source_that_fails_its_first_build_shows_a_row_that_it_is_retried_and_the_row_goes_when_it_recovers_with_its_rows()
     {
         var again = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var row = Line("line/x", RowState.Working, 1);
+        var row = SessionRow("line/x", RowState.Working, 1);
         using var service = new ViewService(new FakePermits(), [new Failing(1, row)], Scratch(), new FakeClock { Now = Noon }, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]), (_, ct) => again.Task.WaitAsync(ct));
         async Task<Dictionary<string, Row>> Until(Func<Dictionary<string, Row>, bool> shown)
         {
@@ -108,8 +108,8 @@ public class ViewServiceTests
     {
         Row Machine(long running, long waiting) => new Row("machine", "machine", 1, Text.Written("m"), null, waiting > 0 ? RowState.Waiting : RowState.Working, null, Noon, null, [], new Evidence("measured", Noon, null), [], Shape.Region)
             { Figures = new Dictionary<string, long> { ["running"] = running, ["waiting"] = waiting } };
-        Row Account(string id, RowState state) => Line("line/x", state, 0) with { Id = id, Kind = "account", Shape = Shape.Account, Subject = null };
-        using var service = await Started(new FakeClock { Now = Noon }, Machine(2, 1), Account("acct-a", RowState.Idle), Account("acct-b", RowState.NeedsYou), Line("line/z", RowState.Working, 1));
+        Row Account(string id, RowState state) => SessionRow("line/x", state, 0) with { Id = id, Kind = "account", Shape = Shape.Account, Subject = null };
+        using var service = await Started(new FakeClock { Now = Noon }, Machine(2, 1), Account("acct-a", RowState.Idle), Account("acct-b", RowState.NeedsYou), SessionRow("line/z", RowState.Working, 1));
 
         var rows = service.Compose("home", service.Since, 50);
 
@@ -123,11 +123,11 @@ public class ViewServiceTests
     [Fact]
     public async Task The_status_bar_names_the_open_sessions_role_repository_and_account_by_the_fields_it_has_and_always_says_the_tier_or_that_none_was_reported()
     {
-        Row Session(string key, string repository) => Line($"line/{key}", RowState.Working, 0) with { Detail = repository.Length == 0 ? null : Text.Written(repository), Children = [$"part/{key}"] };
-        Row Part(string key, Words detail) => Line("line/x", RowState.Idle, 0) with { Id = $"part/{key}", Kind = "part", Detail = new Text(detail, null), Subject = null };
+        Row Session(string key, string repository) => SessionRow($"line/{key}", RowState.Working, 0) with { Detail = repository.Length == 0 ? null : Text.Written(repository), Children = [$"part/{key}"] };
+        Row Part(string key, Words detail) => SessionRow("line/x", RowState.Idle, 0) with { Id = $"part/{key}", Kind = "part", Detail = new Text(detail, null), Subject = null };
         var role = new Dictionary<string, Words> { ["actor"] = new("lines.actor.builder") };
         using var service = await Started(new FakeClock { Now = Noon }, Session("a", "atlas"), Part("a", new Words("lines.part.running", new Dictionary<string, string> { ["account"] = "Claude Code 1", ["tier"] = "opus" }, role)),
-            Session("b", ""), Part("b", new Words("lines.part.running", new Dictionary<string, string> { ["account"] = "Claude Code 2" })), Line("line/z", RowState.Working, 1));
+            Session("b", ""), Part("b", new Words("lines.part.running", new Dictionary<string, string> { ["account"] = "Claude Code 2" })), SessionRow("line/z", RowState.Working, 1));
 
         string[] Said(string place) { var rows = service.Compose(place, service.Since, 50); return [.. rows["place/shell"].Children.Where(id => id.StartsWith("status/", StringComparison.Ordinal) && rows[id].Class == "right").Select(id => $"{id}={rows[id].Title.Authored ?? rows[id].Title.Words!.Key}")]; }
 
@@ -140,7 +140,7 @@ public class ViewServiceTests
     {
         var clock = new FakeClock { Now = Noon };
         Row Of(string id, string kind) => new(id, kind, 1, Text.Written(id), null, RowState.Idle, null, null, null, [], new Evidence("read", Noon, null), [], kind == "composer" ? Shape.Form : Shape.Account);
-        using var service = await Started(clock, Of("acct-a", "account"), Of("acct-b", "account"), Of("composer/account", "composer"), Line("line/z", RowState.Working, 1));   // the last, which Home shows, tells that every row has arrived
+        using var service = await Started(clock, Of("acct-a", "account"), Of("acct-b", "account"), Of("composer/account", "composer"), SessionRow("line/z", RowState.Working, 1));   // the last, which Home shows, tells that every row has arrived
 
         var rows = service.Compose("settings/repositories", service.Since, 50);
 
@@ -162,7 +162,7 @@ public class ViewServiceTests
         async Task<IReadOnlyDictionary<string, Row>> Page(int accounts, int providers)
         {
             var rows = new List<Row>([.. Ids("acct", accounts).Select(id => Of(id, "account", Shape.Account)), .. Ids("provider", providers).Select(id => Of(id, "provider", Shape.Inline)),
-                Of("composer/account", "composer", Shape.Providers, Ids("provider", providers)), Line("line/z", RowState.Working, 1)]);
+                Of("composer/account", "composer", Shape.Providers, Ids("provider", providers)), SessionRow("line/z", RowState.Working, 1)]);
             using var service = await Started(new FakeClock { Now = Noon }, [.. rows]);
             return service.Compose("settings/accounts", service.Since, 50);
         }
@@ -179,25 +179,25 @@ public class ViewServiceTests
     public async Task Home_and_the_shell_say_what_they_hold_in_rows_the_page_only_draws()
     {
         var clock = new FakeClock { Now = Noon };
-        using var service = await Started(clock, Line("line/a", RowState.NeedsYou, 1), Line("line/b", RowState.Working, 2));
+        using var service = await Started(clock, SessionRow("line/a", RowState.NeedsYou, 1), SessionRow("line/b", RowState.Working, 2));
 
         var rows = service.Compose("home", service.Since, 50);
 
-        var waits = rows["strip/waiting"];   // the title strip's count opens the oldest thing that waits (the line a); the title strip's count is the one count in the window: Home's activity and the status bar no longer wear it
+        var waits = rows["strip/waiting"];   // the title strip's count opens the oldest thing that waits (the session a); the title strip's count is the one count in the window: Home's activity and the status bar no longer wear it
         Assert.Equal((Shape.Status, RowState.NeedsYou, "session/a", "1", "1"), (waits.Shape, waits.State, waits.Opens, waits.Title.Words!.Args!["count"], waits.Detail!.Words!.Args!["count"]));
         Assert.DoesNotContain("status/waiting", rows["place/shell"].Children);
         Assert.Equal(RowState.NeedsYou, rows["section/waiting"].State);
-        Assert.Equal((Shape.Entry, "session/a"), (rows["need/line/a"].Shape, rows["need/line/a"].Opens));   // Home draws what waits on root as a line that opens its session
+        Assert.Equal((Shape.Entry, "session/a"), (rows["need/line/a"].Shape, rows["need/line/a"].Opens));   // Home draws what waits on root as a session row that opens its session
         Assert.Equal(Shape.Inline, rows["line/b"].Shape);
-        Assert.Equal(Shape.Inline, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the line's own place draws the line as it is
+        Assert.Equal(Shape.Inline, service.Compose("session/a", service.Since, 50)["line/a"].Shape);   // and the session's own place draws the session as it is
         Assert.Equal(("home", "home"), (rows["place/home"].Subject, service.Compose("session/a", service.Since, 50)["place/session/a"].Subject));   // a place says which activity it belongs to
     }
 
     [Fact]
     public async Task The_sidebar_head_and_foot_are_rows_of_the_shell()
     {
-        using var service = await Started(new FakeClock { Now = Noon }, Line("line/a", RowState.NeedsYou, 1), Line("line/b", RowState.Working, 2));
-        using var quiet = await Started(new FakeClock { Now = Noon }, Line("line/b", RowState.Working, 1));
+        using var service = await Started(new FakeClock { Now = Noon }, SessionRow("line/a", RowState.NeedsYou, 1), SessionRow("line/b", RowState.Working, 2));
+        using var quiet = await Started(new FakeClock { Now = Noon }, SessionRow("line/b", RowState.Working, 1));
         var rows = service.Compose("home", service.Since, 50);
 
         Assert.Contains("shell/nav", rows["place/shell"].Children);
@@ -213,7 +213,7 @@ public class ViewServiceTests
     {
         var clock = new FakeClock { Now = Noon };
         var part = new Row("part/a/1", "part", 1, Text.Written("p"), null, RowState.Working, null, Noon, null, [], new Evidence("read", Noon, null), [], Shape.Agent, "a");
-        using var service = await Started(clock, part, Line("line/a", RowState.Working, 1) with { Children = ["part/a/1"] });
+        using var service = await Started(clock, part, SessionRow("line/a", RowState.Working, 1) with { Children = ["part/a/1"] });
 
         var home = service.Compose("home", service.Since, 50);
         var session = service.Compose("session/a", service.Since, 50);
@@ -257,7 +257,7 @@ public class ViewServiceTests
         Assert.Equal("views.refused.row", (await service.PressAsync(helper, press, CancellationToken.None)).Refusal?.Key);
     }
 
-    static readonly Row Main = Line("line/m", RowState.Idle, 0) with { Class = "main", Subject = "m", Form = new FormSpec(new RowAction("say", new Words("x"), false), "words", new Words("x")) };
+    static readonly Row Main = SessionRow("line/m", RowState.Idle, 0) with { Class = "main", Subject = "m", Form = new FormSpec(new RowAction("say", new Words("x"), false), "words", new Words("x")) };
 
     static async Task WaitForAsync(ViewService service, params string[] ids)
     {
@@ -290,7 +290,7 @@ public class ViewServiceTests
     {
         var clock = new FakeClock { Now = Noon };
         var assistant = new Queue("line", Main);
-        var ask = new Queue("ask", Line("composer/ask", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form });
+        var ask = new Queue("ask", SessionRow("composer/ask", RowState.Idle, 0) with { Kind = "composer", Shape = Shape.Form });
         using var service = new ViewService(new FakePermits(), [assistant, ask], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         await WaitForAsync(service, "thread/m", "composer/ask");
         service.Viewing("repository/orchard");
@@ -307,8 +307,8 @@ public class ViewServiceTests
     public async Task A_press_on_a_row_goes_to_the_unit_that_published_it_whatever_its_kind()
     {
         var clock = new FakeClock { Now = Noon };
-        var word = Line("word/a/1", RowState.Waiting, 1) with { Kind = "word", Subject = "a" };
-        var unit = new Queue("line", Line("line/a", RowState.Working, 0), word);
+        var word = SessionRow("word/a/1", RowState.Waiting, 1) with { Kind = "word", Subject = "a" };
+        var unit = new Queue("line", SessionRow("line/a", RowState.Working, 0), word);
         var other = new Queue("word");   // a unit named for the row's kind that never published it
         using var service = new ViewService(new FakePermits(), [other, unit], Scratch(), clock, _ => { }, Lexicon.Of([typeof(ViewService).Assembly]));
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -329,7 +329,7 @@ public class ViewServiceTests
     public async Task Pressing_Caught_up_empties_Finished_since_you_left_and_keeps_it_empty()
     {
         var clock = new FakeClock { Now = Noon };
-        using var service = await Started(clock, Line("line/c", RowState.Done, -10), Line("line/d", RowState.Failed, -20));
+        using var service = await Started(clock, SessionRow("line/c", RowState.Done, -10), SessionRow("line/d", RowState.Failed, -20));
         Assert.Equal(["line/c", "line/d"], service.Compose("home", service.Since, 50)[HomePlace.Finished].Children);
         clock.Now = Noon.AddMinutes(1);
 
