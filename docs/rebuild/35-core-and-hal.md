@@ -52,8 +52,11 @@ on fakes except each boundary's own contract on its real side.
   `delivery/held`, `setup/held`, `plugins/held`, and `copies/held`, where Copies' two folders became one) and the machine.
   A child's input is an in-memory `Pipe` a pump on a thread of its own copies to its anonymous pipe, which has no
   asynchronous write: only that thread waits on a child that does not read, never a writer's or a pool thread. The pipe
-  pauses its writer as soon as the pump has not taken a byte, so a writer (the plugins' write bound among them) feels a
-  stall where the child's own pipe fills, as before the port. `ProcessLiveness` (whether a recorded pid and start still run) stays in the
+  pauses its writer at its own threshold, 64 KiB: a write below it completes at once with no thread to wait for (a
+  threshold of one byte made every write wait for a pool thread to resume it, which a loaded machine starves), and a
+  writer feels a child's stall once that much more than the child's own pipe holds is unread, which is acceptable: the
+  plugins' outbox bound (frames queued unread) or their write bound past it still ends a plugin that stopped reading,
+  as their deaf-plugin case shows. `ProcessLiveness` (whether a recorded pid and start still run) stays in the
   kernel while `FileStore`'s lock reads it; it leaves with the files in slice 5. Off Windows the Host gives `Unmeasured`
   the processor count: the kernel reads no machine.
 - **The callers take the port**: Drivers' transports, fleet, installer and updater; Copies (optional: its local acts start

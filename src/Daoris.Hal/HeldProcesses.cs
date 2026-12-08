@@ -85,14 +85,15 @@ public sealed class HeldProcesses : IProcesses
 }
 
 /// <summary>A started child: its input written through an in-memory pipe that a pump on a thread of its own copies to the child's (an anonymous pipe has no
-/// asynchronous write, so only that thread waits on a child that does not read, never a writer's or a pool thread; the pipe pauses its writer as soon as the
-/// pump has not taken a byte, so a writer feels the child's stall where the child's own pipe fills), each output stream read by one line reader for its life,
-/// its exit, known the moment it exits, and its job, which ends the tree and says what it used once it has.</summary>
+/// asynchronous write, so only that thread waits on a child that does not read, never a writer's or a pool thread). The pipe pauses its writer at its own
+/// threshold (64 KiB), so a write below it completes at once with no thread to wait for, and a writer feels a child's stall once that much more than the
+/// child's own pipe holds is unread: a plugin that stops reading is still ended by its outbox's bound or by its write bound past it. Each output stream is read by
+/// one line reader for its life; its exit is known the moment it exits; its job ends the tree and says what it used once it has.</summary>
 sealed class HeldProcess : IProcess
 {
     readonly Child child;
     readonly JobObject? job;
-    readonly Pipe input = new(new PipeOptions(readerScheduler: PipeScheduler.Inline, pauseWriterThreshold: 1, resumeWriterThreshold: 1));
+    readonly Pipe input = new(new PipeOptions(readerScheduler: PipeScheduler.Inline));
     readonly Task closed;   // what follows the exit: the job's usage read, the job closed, the record dropped, the pump stopped
     volatile ProcessUsage? used;   // kept when the job closes, for the cost of what ran
 
