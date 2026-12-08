@@ -58,11 +58,8 @@ public class MatcherTests
         Assert.Equal((true, true, false, false), (Is("Grep {repo}/**", "Grep ."), Is("Glob {repo}/**", "Glob ."), Is("rm {repo}/**", "rm ."), Is("grep {repo}/**", "grep .")));
 
     [Fact]
-    public void A_work_area_with_no_root_places_nothing_and_neither_does_a_gate_with_none()
-    {
+    public void A_work_area_with_no_root_places_nothing() =>
         Assert.False(Matcher.Matches("rm {repo}/**", ["rm", "a"], new Resolution(new ActCommand([["rm", "a"]], null, null), new Area())));
-        Assert.False(Matcher.Matches("rm {repo}/**", ["rm", "a"], new Resolution(new ActCommand([["rm", "a"]], Root, Root), null)));
-    }
 
     [Fact]
     public void A_resolution_asks_the_area_once_a_word_in_one_evaluation_and_afresh_in_the_next()

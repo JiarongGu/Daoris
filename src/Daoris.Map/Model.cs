@@ -38,10 +38,10 @@ public sealed record Edge(EdgeKey Key, Rung Rung, EdgeStatus Status, IReadOnlyLi
 /// <summary>A consume that several repositories provide: shown with its candidates, joined to none of them.</summary>
 public sealed record Ambiguity(Half Consume, IReadOnlyList<RepoId> Candidates);
 
-public enum Act { Add, Suppress, Pin, Restore }
+public enum CorrectionAct { Add, Suppress, Pin, Restore }
 
-/// <summary>A correction of an edge, kept as a fact with who and why; never an edit of what analysis found.</summary>
-public sealed record Correction(Act Act, EdgeKey Edge, string Reason, string By);
+/// <summary>A correction of an edge, kept as a fact with who and why; never an edit of what analysis found. Its `Act` and the values are stored, by name.</summary>
+public sealed record Correction(CorrectionAct Act, EdgeKey Edge, string Reason, string By);
 
 /// <summary>A file a reader claimed and could not read (or a thing it saw and could not use), and why.</summary>
 public sealed record Refused(string Path, string Why);

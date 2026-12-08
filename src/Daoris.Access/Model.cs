@@ -7,8 +7,8 @@ public enum Effect { Allow, Ask, Deny }
 
 /// <summary>One rule of the policy: for a role (or `*` for any) an act on a place (`machine`, a group or a repository's, covering every place under it) and its effect. The act is a verb
 /// of the closed list, or `*` for every act that carries no pattern; `run` carries a pattern of argv tokens (a last `*` any remaining tokens, then `!&lt;glob&gt;` tokens none of them may match;
-/// `{repo}/&lt;glob&gt;` a place inside the session's copy). Paths (globs from the repository, a landing's alone) must match one of the call's paths. An ask names its resolver. Made when and by
-/// whom (`seed` for the starting rules), last used and how often: what tidying reads. An allow may end: at `Until` (read off the clock at each act) or with a session (`Session`, the asker's: it matches only that session's calls); an ask or a deny never does.</summary>
+/// `{repo}/&lt;glob&gt;` a place inside the session's copy). Paths (globs from the repository, a landing's alone) must match one of the act's paths. An ask names its resolver. Made when and by
+/// whom (`seed` for the starting rules), last used and how often: what tidying reads. An allow may end: at `Until` (read off the clock at each act) or with a session (`Session`, the asker's: it matches only that session's acts); an ask or a deny never does.</summary>
 public sealed record Rule(string Role, string Act, string? Pattern, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, DateTimeOffset Made, string By, DateTimeOffset? Used = null, int Uses = 0, DateTimeOffset? Until = null, string? Session = null);
 
 /// <summary>What the evaluation says: the effect, the resolver where it is an ask, the rule that decided (none where none matched) and why, one short word of the four below, and where it is not an allow but a rule that has ended would have made it one, when that rule ended.</summary>

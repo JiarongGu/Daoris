@@ -68,7 +68,7 @@ public sealed class MapRows : IRowSource, IDisposable
             }
             else if (!corrections.TryGetValue(row.Id, out edge!)) return Refuse("act");
 
-            map.Correct(Enum.Parse<Act>(press.Verb, ignoreCase: true), edge, reason, by.Id);
+            map.Correct(Enum.Parse<CorrectionAct>(press.Verb, ignoreCase: true), edge, reason, by.Id);
             var changed = feed.Find(EdgeId(repo, edge));
             return new Answer(changed ?? feed.Find(Pane(repo))!, null)
             {

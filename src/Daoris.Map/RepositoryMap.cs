@@ -225,15 +225,15 @@ public sealed class RepositoryMap
         var halves = o.Repositories().SelectMany(r => Load(r) is { } s ? s.Files.SelectMany(f => f.Halves).Select(h => s.Stale.Contains(h.Evidence.Path) ? h with { Evidence = h.Evidence with { Stale = true } } : h) : []).ToList();
         var (found, unmatched, ambiguous) = Matcher.Match(halves);
         var history = corrections.Read().ToLookup(c => c.Fact.Edge, c => c.Fact);
-        var last = history.Select(h => h.Last()).Where(c => c.Act != Act.Restore).ToDictionary(c => c.Edge);
+        var last = history.Select(h => h.Last()).Where(c => c.Act != CorrectionAct.Restore).ToDictionary(c => c.Edge);
         var edges = new List<Edge>();
         foreach (var key in found.Keys.Concat(last.Keys).Distinct())
         {
             var (pairing, owner) = (found.GetValueOrDefault(key), last.GetValueOrDefault(key));
             IReadOnlyList<Evidence> consumed = pairing?.Consumed ?? [], provided = pairing?.Provided ?? [];
             Edge Made(Rung rung, EdgeStatus status) => new(key, rung, status, consumed, provided, owner?.Reason);
-            if (owner?.Act == Act.Suppress) { if (pairing is not null) edges.Add(Made(pairing.Rung, EdgeStatus.Suppressed)); }
-            else if (owner?.Act == Act.Pin) edges.Add(Made(Rung.Pinned, pairing is null ? EdgeStatus.PinnedNoEvidence : EdgeStatus.Pinned));
+            if (owner?.Act == CorrectionAct.Suppress) { if (pairing is not null) edges.Add(Made(pairing.Rung, EdgeStatus.Suppressed)); }
+            else if (owner?.Act == CorrectionAct.Pin) edges.Add(Made(Rung.Pinned, pairing is null ? EdgeStatus.PinnedNoEvidence : EdgeStatus.Pinned));
             else if (pairing is not null) edges.Add(Made(pairing.Rung, EdgeStatus.Found));
             else if (owner is not null) edges.Add(Made(Rung.Pinned, EdgeStatus.Added));
         }
@@ -253,7 +253,7 @@ public sealed class RepositoryMap
     }
 
     /// <summary>Records a correction of an edge by the actor with id `by`, with why; analysis is never edited.</summary>
-    public void Correct(Act act, EdgeKey edge, string reason, string by)
+    public void Correct(CorrectionAct act, EdgeKey edge, string reason, string by)
     {
         if (string.IsNullOrWhiteSpace(reason)) throw new ArgumentException("a correction gives its reason");
         corrections.Append(new Correction(act, edge, reason, by));

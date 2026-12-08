@@ -50,7 +50,7 @@ public class NeverTests
         var clock = new FakeClock();
         using var work = s.Work(clock);
         var questions = work.Rows.Single(r => r.Kind == "question");
-        var id = await work.AskAsync(new Question("line:l:land", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l") { ActKind = IReviews.Land, Place = "machine/ws/repo" }, Ct);
+        var id = await work.AskAsync(new Question("line:l:land", "m", null, true, "w", "y", "n", "l", "h", clock.Now.AddHours(1), "l") { ActKind = Act.Land, Place = "machine/ws/repo" }, Ct);
 
         var card = await Shown(questions, $"question/{id.Value}");
 

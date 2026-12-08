@@ -252,7 +252,7 @@ public sealed partial class Delivery
     /// question as a fact (`Deciding`).</summary>
     async Task DecideAsync(string id, Deciding asking, string why, string ifYes, string ifNo, CancellationToken ct)
     {
-        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(Fold(id).Land.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, IReviews.Land);
+        var request = await options.Reviews.AskAsync(new SessionId(id), new RepoId(Fold(id).Land.Repo), asking.Commit, asking.Role, why, ct, ifYes, ifNo, Act.Land);
         if (!Standing(id, asking.Commit))   // the landing moved on while it was asked: the question is about what no longer is
         {
             options.Bus.End(request, Outcome.Refused, Withdrawn, options.Self, evidence: Withdrawn);

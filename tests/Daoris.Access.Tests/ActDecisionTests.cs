@@ -46,6 +46,5 @@ public sealed class ActDecisionTests : IDisposable
         area.Out.Add("a.txt");   // the same held act, its word now led out of the copy: a link changed between the ask and its card
         Assert.Equal((Effect.Ask, IReviews.Root), (gate.Explain(act).Effect, gate.Explain(act).Resolver));
         Assert.Equal(Effect.Ask, gate.Decide(act).Effect);
-        Assert.Equal(Effect.Ask, new Gate(s.Path, new FakeClock(), _ => true).Explain(act).Effect);   // a gate with no area places nothing
     }
 }

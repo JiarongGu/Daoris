@@ -264,7 +264,7 @@ public class MapTests
         using var _ = space;
         var routes = Key("web", "infra", "config", "gateway-routes");
 
-        map.Correct(Act.Add, routes, "the web app reads the gateway's route table at start", Who);
+        map.Correct(CorrectionAct.Add, routes, "the web app reads the gateway's route table at start", Who);
         Directory.Delete(space.Sub("map/snapshots"), true);
         var rebuilt = space.Open();
         await rebuilt.RefreshAllAsync(Bound);
@@ -273,7 +273,7 @@ public class MapTests
         Assert.Equal((EdgeStatus.Added, Rung.Pinned, "the web app reads the gateway's route table at start"), (added.Status, added.Rung, added.Reason));
         Assert.Empty(added.Consumed);
         var fact = Assert.Single(rebuilt.Viewed().History[routes]);
-        Assert.Equal((Act.Add, Who), (fact.Act, fact.By));
+        Assert.Equal((CorrectionAct.Add, Who), (fact.Act, fact.By));
     }
 
     [Fact]
@@ -283,17 +283,17 @@ public class MapTests
         using var _ = space;
         var package = Key("web", "api", "package", "npm/@shop/client");
 
-        map.Correct(Act.Suppress, package, "the client is bundled, never called", Who);
+        map.Correct(CorrectionAct.Suppress, package, "the client is bundled, never called", Who);
         var rebuilt = space.Open();
         await rebuilt.RefreshAllAsync(Bound);
         var suppressed = Assert.Single(Uses(rebuilt, Id("web")), e => e.Key == package);
-        rebuilt.Correct(Act.Restore, package, "it is called after all", Who);
+        rebuilt.Correct(CorrectionAct.Restore, package, "it is called after all", Who);
         var restored = Assert.Single(Uses(rebuilt, Id("web")), e => e.Key == package);
 
         Assert.Equal((EdgeStatus.Suppressed, Rung.Resolved), (suppressed.Status, suppressed.Rung));
         Assert.NotEmpty(suppressed.Provided);   // still found: its evidence is there to read
         Assert.Equal((EdgeStatus.Found, "it is called after all"), (restored.Status, rebuilt.Viewed().History[package].Last().Reason));
-        Assert.Equal([Act.Suppress, Act.Restore], rebuilt.Viewed().History[package].Select(f => f.Act));
+        Assert.Equal([CorrectionAct.Suppress, CorrectionAct.Restore], rebuilt.Viewed().History[package].Select(f => f.Act));
     }
 
     [Fact]
@@ -304,12 +304,12 @@ public class MapTests
         var shouted = Key("web", "api", "package", "NPM/@SHOP/CLIENT");
         var routes = Key("web", "infra", "config", "gateway-routes");
 
-        map.Correct(Act.Suppress, shouted, "not called", Who);
+        map.Correct(CorrectionAct.Suppress, shouted, "not called", Who);
         var suppressed = Assert.Single(Uses(map, Id("web")), e => e.Key.Surface.Kind == "package");
-        map.Correct(Act.Add, shouted, "called after all", Who);
+        map.Correct(CorrectionAct.Add, shouted, "called after all", Who);
         var added = Assert.Single(Uses(map, Id("web")), e => e.Key.Surface.Kind == "package");
-        map.Correct(Act.Add, routes, "reads the routes", Who);
-        map.Correct(Act.Suppress, routes, "no longer", Who);
+        map.Correct(CorrectionAct.Add, routes, "reads the routes", Who);
+        map.Correct(CorrectionAct.Suppress, routes, "no longer", Who);
 
         Assert.Equal(EdgeStatus.Suppressed, suppressed.Status);
         Assert.Equal((EdgeStatus.Found, "called after all"), (added.Status, added.Reason));
@@ -323,7 +323,7 @@ public class MapTests
         using var _ = space;
         var image = Key("infra", "api", "infra", "image/shop-api");
 
-        map.Correct(Act.Pin, image, "the stack runs this image", Who);
+        map.Correct(CorrectionAct.Pin, image, "the stack runs this image", Who);
         var pinned = Assert.Single(Uses(map, Id("infra")));
         space.Commit("api", "no declared image", ("daoris.json", "{}\n"));
         var rebuilt = space.Open();

@@ -151,11 +151,11 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             // held, and at an exit or a vacancy leads with since or until and ends naming what was tried, as any question does there. A say is agents' talk until its
             // exit, so only its exit's words are ever drawn.
             string[]? decided = a.ActKind == Reviews.Check ? [WorkWords.CheckDetail, WorkWords.CheckExit, WorkWords.CheckVacant]
-                : a is { ActKind: IReviews.Land, ToRoot: false } ? [WorkWords.LandDecideDetail, WorkWords.LandDecideExit, WorkWords.LandDecideVacant]
+                : a is { ActKind: Act.Land, ToRoot: false } ? [WorkWords.LandDecideDetail, WorkWords.LandDecideExit, WorkWords.LandDecideVacant]
                 : a.ActKind == Question.Say ? [WorkWords.SayExit, WorkWords.SayExit, WorkWords.SayExit] : null;
             var held = q.Held switch { "exit" => new Dictionary<string, DateTimeOffset> { ["since"] = q.Since }, "vacant" when q.VacantUntil is { } until => new Dictionary<string, DateTimeOffset> { ["until"] = until }, _ => null };   // typed times, drawn in the reader's local time
             var does = decided is { } keys ? keys[q.Held switch { "exit" => 1, "vacant" => 2, _ => 0 }]
-                : a.ActKind switch { IReviews.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Act.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
+                : a.ActKind switch { Act.Land => a.Named ? WorkWords.LandDetailNamed : WorkWords.LandDetail, Act.Part => WorkWords.PublishDetail, Acts.Configure => WorkWords.ConfigureDetail, _ => a.Places is { Length: > 0 } ? WorkWords.PermissionDetail : WorkWords.PermissionDetailBare };
             var granted = Grants(a, sessionOpen?.Invoke(a.AskerActor) == true, effective?.Invoke(a));   // what a card may offer to write a rule, each answer only where it changes the decision
             var lapsed = kinded && a.Ended is not null && does is WorkWords.PermissionDetail or WorkWords.PermissionDetailBare or WorkWords.ConfigureDetail;   // an earlier grant ended: the detail begins by saying so
             // An agent's ask to a role, and a builder's say however it is asked, are agents' talk while a holder has it; vacant or at the exit, each is root's card.
@@ -185,7 +185,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             if (q.Prompt is { } prompt) rows.Add(Well($"prompt/{q.Id}", "prompt", prompt, Text.Of(WorkWords.PromptTitle)));
             static string n(int count) => count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (a.Evidence is { } evidence)   // whole, or past its bound saying how long it was; captioned by what is decided on: a commit to land, a piece, else what was asked to run
-                rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(new Words(a.ActKind switch { IReviews.Land or Reviews.Check => a.EvidenceLength is null ? WorkWords.EvidenceLand : WorkWords.EvidenceLandCut,
+                rows.Add(Well($"evidence/{q.Id}", "evidence", evidence, new Text(new Words(a.ActKind switch { Act.Land or Reviews.Check => a.EvidenceLength is null ? WorkWords.EvidenceLand : WorkWords.EvidenceLandCut,
                     Act.Part => a.EvidenceLength is null ? WorkWords.EvidencePiece : WorkWords.EvidencePieceCut, Question.Say => a.EvidenceLength is null ? WorkWords.EvidenceSaid : WorkWords.EvidenceSaidCut, _ => a.EvidenceLength is null ? WorkWords.Evidence : WorkWords.EvidenceCut },
                     args(("lines", n(evidence.Count(c => c == (char)10) + 1)), ("length", n(a.EvidenceLength ?? 0)), ("shown", n(evidence.Length))), asker), null)));   // its lines counted, so none can hide past the well's end; past its bound each kind's caption has its cut variant
             var requests = (q.Requests ?? []).Select(r => $"request/{r}").ToList();
@@ -198,7 +198,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
             var parts = new Dictionary<string, Words> { ["asker"] = who(a.AskerActor), ["holder"] = q.Answer is { } by ? who(by.By) : q.Holder is { } h ? Kernel.Actors.Worded(ActorKind.Agent, h.Role, agent: h.Agent) : Kernel.Actors.Worded(ActorKind.Agent, a.Role) };
             if (q.Answer is { } o) parts["outcome"] = o.Outcome.Worded();
             var title = talking && !kinded ? new Text(new Words(q.Answer is null ? WorkWords.TalkAsking : WorkWords.TalkAsk, null, parts), null)   // a say's talk keeps its kind's title
-                : a is { ActKind: IReviews.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : a.ActKind == Act.Run ? new Text(Headline(a), null) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
+                : a is { ActKind: Act.Land, ToRoot: false } ? Text.Of(WorkWords.LandDecide) : a.ActKind == Act.Run ? new Text(Headline(a), null) : kinded ? Text.Of(WorkWords.Kind + a.ActKind) : Text.Written(a.What);   // a landing's decision has a title of its own
             var children = rows.Where(r => r.Kind is not "answer").Select(r => r.Id).Concat(requests).Concat(rows.Where(r => r.Kind is "answer").Select(r => r.Id));
             var answers = open && q.Held is "root" or "exit" ? Answers(a, granted) : [];
             var card = new Row($"question/{q.Id}", "question", q.Version, title, talking ? null : detail, state, waits, q.Since, machined?.Until ?? (open && q.Held == "vacant" ? q.VacantUntil : a.Deadline), answers,

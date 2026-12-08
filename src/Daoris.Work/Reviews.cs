@@ -23,13 +23,13 @@ public sealed class Reviews(Work work, ISeats seats, TimeProvider? clock = null)
 
     public async Task<string> AskAsync(SessionId session, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, string? requirement = null)
     {
-        var (place, deadline, subject) = (seats.PlaceOf(repo), work.PastVacancy(time.GetUtcNow()), $"{session.Value}/{commit}/{(kind == IReviews.Land ? "land" : requirement ?? role)}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches root
-        var notGiven = role == IReviews.Root && requirement is not null && requirement != role && kind != IReviews.Land;   // root as the role of a check not given (named by its check), not as who the policy made decide
+        var (place, deadline, subject) = (seats.PlaceOf(repo), work.PastVacancy(time.GetUtcNow()), $"{session.Value}/{commit}/{(kind == Act.Land ? "land" : requirement ?? role)}");   // asked whoever holds the role: one nobody holds waits vacant, and its exit reaches root
+        var notGiven = role == IReviews.Root && requirement is not null && requirement != role && kind != Act.Land;   // root as the role of a check not given (named by its check), not as who the policy made decide
         var question = role == IReviews.Root && !notGiven   // the policy made landing these paths root's: theirs at once, never a role's vacancy first
             ? new Question($"delivery:{session.Value}", "none", null, true, $"Land {repo.Value}'s change {commit[..Math.Min(7, commit.Length)]} on its line?", "the change lands on the line",
                 "the change does not land and the landing stops", "the line's session, where its builder made the change", "the risk policy makes landing these paths root's", deadline, subject)
-                { ActKind = IReviews.Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths,
-                    Named = work.Access.Explain(Act.Of(IReviews.Land, place, $"delivery:{session.Value}", CastRoles.Builder, paths ?? [])).Rule?.Paths is { Count: > 0 } }
+                { ActKind = Act.Land, Principal = CastRoles.Builder, Evidence = $"{repo.Value} {commit}", Paths = paths,
+                    Named = work.Access.Explain(Act.Of(Act.Land, place, $"delivery:{session.Value}", CastRoles.Builder, paths ?? [])).Rule?.Paths is { Count: > 0 } }
             : new Question($"delivery:{session.Value}", "none", role, false, notGiven ? why : $"{role}: {why}", ifYes, ifNo, "", "", deadline, subject)
                 { ActKind = kind ?? Check, Evidence = $"{repo.Value} {commit}", NoChecker = notGiven };   // a decision code could not make (a conflict, an abandoned route) is a landing's, a requirement a check, both of this commit; root's has no holder to walk to
         question = question with { Place = place };
@@ -38,8 +38,8 @@ public sealed class Reviews(Work work, ISeats seats, TimeProvider? clock = null)
 
     public string? Resolver(RepoId repo, string line, IReadOnlyList<string> paths, string? once = null)
     {
-        var call = Act.Of(IReviews.Land, seats.PlaceOf(repo), $"line:{line}", CastRoles.Builder, paths);   // a landing is the line's builder's act
-        return (once is null ? work.Access.Explain(call) : work.Access.Decide(call, once, again: true)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IReviews.Denied : decision.Resolver;
+        var act = Act.Of(Act.Land, seats.PlaceOf(repo), $"line:{line}", CastRoles.Builder, paths);   // a landing is the line's builder's act
+        return (once is null ? work.Access.Explain(act) : work.Access.Decide(act, once, again: true)) is var decision && decision.Effect == Effect.Allow ? null : decision.Effect == Effect.Deny ? IReviews.Denied : decision.Resolver;
     }
 
 }

@@ -57,7 +57,7 @@ public sealed class LifetimeTests : IDisposable
     public async Task A_session_allow_decides_only_acts_of_its_open_session_for_a_held_act_and_a_command_and_when_the_session_closes_it_matches_nothing_and_leaves_the_standing_rules_and_the_next_write_sweeps_it_with_a_fact()
     {
         HashSet<string> open = ["s-1", "s-2"];
-        var gate = new Gate(s.Path, clock, id => open.Contains(id));
+        var gate = new Gate(s.Path, clock, id => open.Contains(id), new Area());
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo, session: "s-1"), s.Root, Ct);
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo, session: "s-2"), s.Root, Ct);   // a rule of its own beside the first
         await gate.SetAsync(Allow("builder", Act.Run, "machine", session: "s-1", pattern: "ls *"), s.Root, Ct);
@@ -76,7 +76,7 @@ public sealed class LifetimeTests : IDisposable
     [Fact]
     public async Task A_reader_that_cannot_say_whether_a_session_is_open_counts_that_sessions_rules_as_gone_and_every_other_decision_stands()
     {
-        var gate = new Gate(s.Path, clock, _ => throw new IOException("the ledger cannot be read"));
+        var gate = new Gate(s.Path, clock, _ => throw new IOException("the ledger cannot be read"), new Area());
         await gate.SetAsync(Allow("assistant", Acts.Configure, Repo), s.Root, Ct);
         await gate.SetAsync(Allow("assistant", Acts.Configure, "machine/other", session: "s-1"), s.Root, Ct);
         Assert.Equal([Effect.Allow, Effect.Allow, Effect.Ask], [Configure(gate).Effect, Configure(gate, "s-2").Effect, gate.Decide(Act.Of(Acts.Configure, "machine/other", "a", "assistant", session: "s-1")).Effect]);

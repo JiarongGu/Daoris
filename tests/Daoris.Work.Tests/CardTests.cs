@@ -49,7 +49,7 @@ public class CardTests
     [Fact]
     public void A_judgement_keeps_yes_and_no_and_a_grant_or_a_configure_keeps_once_and_no_each_with_no_menu_and_no_rule_field()
     {
-        var land = Card(Asked(IReviews.Land));
+        var land = Card(Asked(Act.Land));
         Assert.Equal(["work.act.yes", "work.act.no"], land.Acts.Select(a => a.Label.Key));
         var card = Card(Asked(Acts.Grant) with { Suggestion = new("builder", ["x"]) });   // a configure card's Once and No are held by ActTests
         Assert.Equal(["yes", "no"], card.Acts.Select(a => a.Verb));

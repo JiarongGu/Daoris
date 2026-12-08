@@ -49,3 +49,16 @@ public static class Matcher
         || verb == "find" && words.Any(w => w is "-exec" or "-execdir" or "-ok" or "-okdir" or "-delete")
         || Subcommanded.Contains(verb) && words.Count > 1 && words[1] is "exec" or "x" or "dlx");
 }
+
+/// <summary>One evaluation's resolution of an act's words through the work area (the kernel's port): each word is asked once and kept for this evaluation only, so every rule of one walk sees the same answer and none is kept past it.</summary>
+public sealed class Resolution(ActCommand? command, IWorkArea area)
+{
+    readonly Dictionary<(string, bool), string?> asked = [];
+
+    /// <summary>The place the word names, asked of the area once in this evaluation.</summary>
+    public string? Inside(string word, bool rootCounts)
+    {
+        if (!asked.TryGetValue((word, rootCounts), out var inside)) asked[(word, rootCounts)] = inside = area.Inside(word, command?.Cwd, command?.Root, rootCounts);
+        return inside;
+    }
+}

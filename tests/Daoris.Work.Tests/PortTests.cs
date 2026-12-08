@@ -59,7 +59,7 @@ public class PortTests
         var review = await answerers.AskAsync(run, new RepoId("r"), "c1", "supervisor", "no answerer is ready", Ct);
         await work.BindAsync(new QuestionId(Asked(work, review).Id), "supervisor");
         await work.AnswerAsync(new QuestionId(Asked(work, review).Id), Outcome.Pass, "fine", work.Holder(), Ct);
-        var decision = await answerers.AskAsync(run, new RepoId("r"), "c1", "supervisor", "it still conflicts", Ct, "sent back", "stops", IReviews.Land);
+        var decision = await answerers.AskAsync(run, new RepoId("r"), "c1", "supervisor", "it still conflicts", Ct, "sent back", "stops", Act.Land);
         Assert.NotEqual(review, decision);
         Assert.Null(work.Bus.Request(decision)!.End);   // the decision is put to its answerer, not read from the review that passed
     }
@@ -168,7 +168,7 @@ public class PortTests
         Assert.Equal((false, true, "alpha c0ffee1"), (asked.Asked.What.Contains("no answerer"), asked.Asked.WhereToLook.Contains("line's session"), asked.Asked.Evidence));   // Delivery's own state is no words of the holder's; root decides on the candidate
         var card = (await Rows.Of(work, "question", 1)).Values.Single();
         Assert.Equal(("work.kind.land", "work.land.detail", false), (card.Title.Words!.Key, card.Detail!.Words!.Key, System.Text.Json.JsonSerializer.Serialize(card).Contains("lands on the line")));   // the card in the catalogue's words
-        var (decided, reviewed) = (Asked(work, await answerers.AskAsync(new SessionId("r2"), new RepoId("alpha"), "c0ffee2", "supervisor", "it still conflicts", Ct, "sent back", "stops", IReviews.Land)), Asked(work, await answerers.AskAsync(new SessionId("r3"), new RepoId("alpha"), "c0ffee3", "reader", "no answerer is ready", Ct)));
+        var (decided, reviewed) = (Asked(work, await answerers.AskAsync(new SessionId("r2"), new RepoId("alpha"), "c0ffee2", "supervisor", "it still conflicts", Ct, "sent back", "stops", Act.Land)), Asked(work, await answerers.AskAsync(new SessionId("r3"), new RepoId("alpha"), "c0ffee3", "reader", "no answerer is ready", Ct)));
         Assert.Equal(("land", "alpha c0ffee2", "change.check"), (decided.Asked.ActKind, decided.Asked.Evidence, reviewed.Asked.ActKind));   // only the landing decision Delivery puts to a role is a landing's; a requirement passed up is a check
     }
 

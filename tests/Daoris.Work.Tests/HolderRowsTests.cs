@@ -188,6 +188,6 @@ public class HolderRowsTests
         var asked = new Question("asker", "m", null, true, "w", "y", "n", "there", "read", T.AddHours(1), "a1") { Evidence = new string('x', 100), EvidenceLength = 70_000, AskerActor = "builder" };
         string Caption(string? kind) => WorkRows.QuestionRows([new QuestionState("q1", "q1", asked with { ActKind = kind }, "root", null, [], null, 1, T, null)], id => new Words("actor." + id), _ => true, _ => true)
             .Single(r => r.Kind == "evidence").Detail!.Words!.Key;
-        Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { Act.Run, IReviews.Land, Act.Part }.Select(Caption));
+        Assert.Equal(["work.evidence.cut", "work.evidence.land.cut", "work.evidence.piece.cut"], new[] { Act.Run, Act.Land, Act.Part }.Select(Caption));
     }
 }

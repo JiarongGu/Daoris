@@ -437,7 +437,7 @@ sealed class FakeReviews(Bus bus, Actor self, TimeProvider clock) : IReviews
     {
         Asked.Add(role);
         Words.Add((why, ifYes, ifNo, kind));
-        var id = Id(role, commit, kind == IReviews.Land ? "land" : requirement);
+        var id = Id(role, commit, kind == Act.Land ? "land" : requirement);
         string request;
         lock (requests)
         {

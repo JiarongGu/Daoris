@@ -22,13 +22,19 @@ sealed class Scratch : IDisposable
         clock ??= new FakeClock();
         var actors = new Actors(System.IO.Path.Combine(Path, "actors"), clock);
         var bus = new Bus(System.IO.Path.Combine(Path, "bus"), clock, actors.Mint(ActorKind.Job, null, new ActorScope("bus")));
-        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine, Start = start, PlaceOf = repo => $"machine/{repo.Value}", Scheduler = scheduler ?? new Scheduler(new TestMachine(), clock) });
+        return new(new WorkOptions(Path, bus, clock, actors) { Machine = machine, Start = start, PlaceOf = repo => $"machine/{repo.Value}", Area = new NoCopy(), Scheduler = scheduler ?? new Scheduler(new TestMachine(), clock) });
     }
 
     public void Dispose()
     {
         try { Directory.Delete(Path, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
+}
+
+/// <summary>The work area of these tests: their acts carry no copy, so no word names a place in it (the copy's own area is Sessions', tested there).</summary>
+sealed class NoCopy : IWorkArea
+{
+    public string? Inside(string word, string? cwd, string? root, bool rootCounts) => null;
 }
 
 static class WorkExtensions

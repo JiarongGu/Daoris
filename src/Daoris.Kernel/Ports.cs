@@ -5,13 +5,13 @@ namespace Daoris.Kernel;
 /// candidate: a new candidate's is its own, and a review the run no longer wants is ended by the run as withdrawn, which withdraws the question. Work implements it.</summary>
 public interface IReviews
 {
-    /// <summary>The act kind of the one landing decision Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned); a requirement passed up names none, and is asked as a review.</summary>
-    public const string Land = "land", Denied = "deny";
+    /// <summary>The resolver Delivery reads where a rule denies the landing.</summary>
+    public const string Denied = "deny";
     /// <summary>The role of a check not given: root's card, at once, where yes passes the check and no sends the change back.</summary>
     public const string Root = "root";
     /// <summary>Puts a requirement on the run's candidate (its <paramref name="commit"/>) to the holder of the role that answers it at the place of the run's <paramref name="repo"/>: the id of the bus
     /// request Work opened for the question (the one asked before about that candidate, while it waits). A role nobody holds waits vacant until its exit, its deadline past it; `root` is root's question at once, and
-    /// <see cref="Root"/> is root's card for a check not given. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Land"/> for a landing's decision;
+    /// <see cref="Root"/> is root's card for a check not given. IfYes and IfNo, where given, say what a yes and a no do; <paramref name="kind"/> is <see cref="Act.Land"/> for the one landing decision Delivery puts to a role (a conflict its rebases did not settle, a route's landing abandoned), and a requirement passed up names none and is asked as a review;
     /// <paramref name="paths"/> are the paths the change touches, which root's card for a landing reads its words from. The <paramref name="session"/> made the work: no actor of it answers the question. The question's subject names what it is asked for (<paramref name="requirement"/>, else the role; `land` for a landing's decision), so an answer to one is never read for another on the same candidate.</summary>
     Task<string> AskAsync(SessionId session, RepoId repo, string commit, string role, string why, CancellationToken ct, string ifYes = "", string ifNo = "", string? kind = null, IReadOnlyList<string>? paths = null, string? requirement = null);
     /// <summary>Who the policy makes decide landing these paths on the line (an ask of a resolver), judged at the place of the <paramref name="repo"/>: `root`, a role's name, <see cref="Denied"/> where a rule denies it, or null where none must (a string, so neither side sees Access). It is written as a decision only where <paramref name="once"/> (the run and candidate) is given, once for each rule that decided, at the act's start, since a run's requirements read it on every look.</summary>

@@ -15,7 +15,7 @@ sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string
 /// <summary>The gate (D394, D396; XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
 /// algorithm is strictest-wins (allow, then an ask of a role, then an ask of root, then deny; root where no rule matches); the ledger, one `decided` fact per decision but a
 /// plain allow of a `run`; and the held acts (D397: root holds every one, a role only by a rule; decided as any act is, D401) and the one write path (each write at once, a fact, bounded as D401 says: a tightening by a holder of `grant`, a loosening of a held act only where the writer holds it, of a pattern act by root alone). The policy is `policy.json` in the home, held in
-/// memory while the file is as it was read. Unreadable gives every call root, said once. A `run` rule's uses are counted in memory and written by the first use a minute or more past
+/// memory while the file is as it was read. Unreadable gives every act root, said once. A `run` rule's uses are counted in memory and written by the first use a minute or more past
 /// the last write (any write carries them): a use never rewrites the file each time, never waits, and a restart loses at most that minute's uses. It knows no question, row or words of
 /// another unit: its callers (the enforcement points) ask, and say a refusal in their own words.</summary>
 public sealed class Gate : IPermits
@@ -24,7 +24,7 @@ public sealed class Gate : IPermits
     public const string Seeded = "seed", Root = "root";
     static readonly TimeSpan UsesWithin = TimeSpan.FromMinutes(1);
 
-    /// <summary>The closed list of the acts a rule may name besides `run`, `*` and the held acts (`Acts.Held`), compared exactly; a call outside it is root's, before any rule. A later slice adds its own here.</summary>
+    /// <summary>The closed list of the acts a rule may name besides `run`, `*` and the held acts (`Acts.Held`), compared exactly; an act outside it is root's, before any rule. A later slice adds its own here.</summary>
     static readonly string[] Kinds = [Act.Land, Act.Part];
 
     /// <summary>The acts root may set, in order.</summary>
@@ -55,7 +55,7 @@ public sealed class Gate : IPermits
     readonly HashSet<string> told = [];
     readonly TimeProvider clock;
     readonly Func<string, bool> open;
-    readonly IWorkArea? places;
+    readonly IWorkArea places;
     readonly Dictionary<string, (int Uses, DateTimeOffset Last)> uses = [];
     DateTimeOffset written = DateTimeOffset.MinValue;
     bool unreadableSaid;
@@ -66,8 +66,8 @@ public sealed class Gate : IPermits
     /// this policy came before the read.</summary>
     sealed record Memory((DateTime, long, bool) Stamp, int Writes, PolicyFile File, bool Readable);
 
-    /// <summary>`open` says whether a session is open (Work's reader of its sessions), so a closed session's rules are never in force; a reader that fails says it is not.</summary>
-    public Gate(string folder, TimeProvider clock, Func<string, bool> open, IWorkArea? places = null)
+    /// <summary>`open` says whether a session is open (Work's reader of its sessions), so a closed session's rules are never in force; a reader that fails says it is not. `places` is the work area a rule's `{repo}/` token is placed in, required: without it every such rule would go to root unsaid.</summary>
+    public Gate(string folder, TimeProvider clock, Func<string, bool> open, IWorkArea places)
     {
         this.folder = folder;
         this.clock = clock;
@@ -97,7 +97,7 @@ public sealed class Gate : IPermits
         catch (Exception) { return false; }
     }
 
-    /// <summary>The rules in force for a session (29-lifetimes): those not gone which are every session's or this one's; `ended` leaves the end out, to read what a call had before a rule ended. Every list the gate decides on is made through it.</summary>
+    /// <summary>The rules in force for a session (29-lifetimes): those not gone which are every session's or this one's; `ended` leaves the end out, to read what an act had before a rule ended. Every list the gate decides on is made through it.</summary>
     IReadOnlyList<Rule> Alive(IReadOnlyList<Rule> rules, string? session, bool ended = false) =>
         [.. rules.Where(s => (s.Session is null || s.Session == session) && (ended || !Gone(s)))];   // another session's rule is never asked about
 
@@ -157,7 +157,7 @@ public sealed class Gate : IPermits
     static Decision Decided(Rule? rule) => rule is null ? new(Effect.Ask, Root, null, Decision.Unmatched)
         : new(rule.Effect, rule.Effect == Effect.Ask ? rule.Resolver : null, rule, Decision.Matched);
 
-    /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest, whose matched rules' uses are counted; a call refused or asked counts none). The
+    /// <summary>The decision, written as a `decided` fact (none for a plain allow of a `run`, by far the commonest, whose matched rules' uses are counted; a command refused or asked counts none). The
     /// subject is what the fact names (an ask's question, which the audit joins). A subject decided `again` (a landing's recheck) is written once for that subject and rule, wherever it is first acted on;
     /// it is marked told only once its fact is written, so a failed write is tried again. Any other is decided once and nothing of it is held, so the gate does not grow with every ask.</summary>
     public Decision Decide(Act act, string? subject = null, bool again = false)
@@ -183,7 +183,7 @@ public sealed class Gate : IPermits
     /// <summary>A test's seam: how many subjects' decisions are held as told.</summary>
     internal int Told { get { lock (told) return told.Count; } }
 
-    /// <summary>The decision of a call by this caller: the seat's actor is allowed every act, and no rule is read against it; anyone else's is `Decide`'s.</summary>
+    /// <summary>The decision of an act by this caller: the seat's actor is allowed every act, and no rule is read against it; anyone else's is `Decide`'s.</summary>
     public Decision Decide(Actor by, Act act, string? subject = null) => Seated(by) ? new(Effect.Allow, null, null, Decision.Matched) : Decide(act, subject);
 
     /// <summary>One line of the audit: a decision (its verdict) or a rule made, changed or removed (its rule and who wrote it), with its id (d or r and the log's sequence) and when.</summary>
@@ -201,7 +201,7 @@ public sealed class Gate : IPermits
     /// <summary>The id a rule's row stands under in Settings: its key, hashed.</summary>
     public static string IdOf(Rule rule) => "rule/" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Key(rule))))[..12].ToLowerInvariant();
 
-    /// <summary>When the allow a call would have had ended, the latest end, where only rules that have ended stand between it and an allow: what a card says of an earlier grant.</summary>
+    /// <summary>When the allow an act would have had ended, the latest end, where only rules that have ended stand between it and an allow: what a card says of an earlier grant.</summary>
     DateTimeOffset? EndedOf(Act act)
     {
         var used = new List<Rule>();
@@ -209,13 +209,13 @@ public sealed class Gate : IPermits
         return counted.Effect == Effect.Allow ? used.Append(counted.Rule!).Where(s => s.Until is { } end && end <= clock.GetUtcNow()).Max(s => s.Until) : null;
     }
 
-    /// <summary>The decision the call would get with these rules added (one of a key replaces the rule of it), written nowhere: what a card asks before it offers an allow, so none is offered that a stricter rule would leave without effect.</summary>
+    /// <summary>The decision the act would get with these rules added (one of a key replaces the rule of it), written nowhere: what a card asks before it offers an allow, so none is offered that a stricter rule would leave without effect.</summary>
     public Decision With(Act act, IReadOnlyList<Rule> candidates) => Walk(act, null, candidates);
 
     /// <summary>The same decision, written nowhere: what Settings reads to say which rule decides, and a question's re-check of the decision its asker made.</summary>
     public Decision Explain(Act act) => Walk(act, null);
 
-    /// <summary>The one evaluation: of the rules whose role, act, place and paths match the call, the strictest wins (deny, then an ask of root, then of a role, then allow), root where
+    /// <summary>The one evaluation: of the rules whose role, act, place and paths match the act, the strictest wins (deny, then an ask of root, then of a role, then allow), root where
     /// none does, for an act the closed list does not name (before any rule) and where the policy cannot be read. A `run` meets only rules of the act `run`, a Daoris act only the others.
     /// Every simple command of a compound must be matched; the strictest part decides the whole. A pattern or glob that overruns its time matches only a rule stricter than allow. The rules
     /// that matched a `run` are put in <paramref name="used"/>.</summary>
@@ -266,7 +266,7 @@ public sealed class Gate : IPermits
     /// <summary>Tells each time a write changed the policy (a rule made, changed or removed, the uses written), so the rows that show it are read again.</summary>
     public event Action? Changed;
 
-    /// <summary>Told on the deciding thread after a decision was written to the ledger (never for a plain allowed command), so a listener only asks for its rows to be read again and never makes the call wait. Settings is not told: a use never refreshes it.</summary>
+    /// <summary>Told on the deciding thread after a decision was written to the ledger (never for a plain allowed command), so a listener only asks for its rows to be read again and never makes the caller wait. Settings is not told: a use never refreshes it.</summary>
     public event Action? Judged;
 
     /// <summary>The policy as the file holds it, its rules with the uses counted since it was written, and whether it can be read.</summary>
