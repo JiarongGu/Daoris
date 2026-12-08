@@ -7,8 +7,8 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 ## Where new code grows
 
 - New .NET projects live in `src/Daoris.<Unit>/` (`Daoris.Kernel`, `Daoris.Drivers`, `Daoris.Copies`, `Daoris.Delivery`,
-  `Daoris.Sessions`, `Daoris.Work`, `Daoris.Knowledge`, `Daoris.Desktop`, `Daoris.Views`), each with its tests beside it in
-  `src/Daoris.<Unit>.Tests/`, all in one solution, `Daoris.Rebuild.slnx`, at the root. The page is `src/Daoris.Page/`.
+  `Daoris.Sessions`, `Daoris.Work`, `Daoris.Knowledge`, `Daoris.Desktop`, `Daoris.Views`), each with its tests apart in
+  `tests/Daoris.<Unit>.Tests/` (D410), all in one solution, `Daoris.Rebuild.slnx`, at the root. The page is `src/Daoris.Page/`.
 - New projects reference no old project and import nothing from `src/Daoris.Desktop`, `src/Daoris.Service`,
   `src/Daoris.Web`, `src/Daoris.Contracts`, `src/Daoris.Ports` or `src/Daoris.Adapters`. They use the root
   `Directory.Build.props` only if it holds nothing an old project needs; otherwise `src/Rebuild.props` is theirs.

@@ -10,7 +10,7 @@ authorises.
 
 - Shared identities and ports move into `src/Daoris.Kernel` (namespace `Daoris.Kernel`, beside `Outcome` and the rows):
   `RepoId`;
-  Delivery's `IReviews` port (a role's holder, whether a landing needs the owner); Lines' supervisor port.
+  Delivery's `IReviews` port (a role's holder, whether a landing needs the owner); Sessions' supervisor port.
 - Copies, Delivery, Sessions and Work use the kernel's types; Work's project references only the kernel; the composition
   (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Sessions.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
@@ -27,19 +27,19 @@ authorises.
 ## 2. One way to ask an agent a question
 
 Delivery's reader (`DeliveryReader`) starts an agent read-only with a deadline and reads a verdict from its last message;
-the role-holder runner (next slice) would do the same. One mechanism, in Agents:
+the role-holder runner (next slice) would do the same. One mechanism, in Drivers:
 
 ```csharp
 public sealed record Inquiry(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt, TimeSpan Deadline,
     string? Model = null, string? Effort = null, Func<string, Task>? Started = null);   // Started: told the run's session as it exists
 public sealed record InquiryAnswer(Outcome Outcome, string LastMessage, string? Tier, string Raw, string? Session = null);
-// The one way in is the kernel port IInquirer (InquiryAsk -> InquiryReply, in kernel words), implemented by Agents' AgentInquirer: Work's holder runner and Delivery's reader both ask through it.
+// The one way in is the kernel port IInquirer (InquiryAsk -> InquiryReply, in kernel words), implemented by Drivers' AgentInquirer: Work's holder runner and Delivery's reader both ask through it.
 ```
 
 An inquiry (`Inquiries.AskAsync`, reached through `AgentInquirer`) starts in `RunMode.Read`, denies every permission ask, ends the run at the deadline (`TimedOut`), maps a
 limit, sign-out or refusal to `Refused`, a crash to `Broken`, and returns the last message as said. It never interprets
 the words: Delivery reads `PASS` / `RED` from `LastMessage`; the holder runner reads its own form. Delivery's reader
-becomes a thin caller; its tests move to Agents where they test the mechanism, and stay in Delivery where they test the
+becomes a thin caller; its tests move to Drivers where they test the mechanism, and stay in Delivery where they test the
 verdict.
 
 ## Proof

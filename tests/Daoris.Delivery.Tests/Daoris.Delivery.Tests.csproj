@@ -15,7 +15,7 @@
     <ProjectReference Include="..\Daoris.Drivers.Stub\Daoris.Drivers.Stub.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The stand-in agents and the test clock are the Agents and Kernel tests' own files, not second copies. -->
+    <!-- The stand-in agents and the test clock are the Drivers and Kernel tests' own files, not second copies. -->
     <Compile Include="..\Daoris.Drivers.Tests\TestAgents.cs" Link="TestAgents.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />

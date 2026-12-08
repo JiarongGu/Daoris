@@ -47,7 +47,7 @@ public interface IRowSource
   or the source's order for top-level rows of a kind.
 - **Versions only rise.** The page replaces a row when a higher version arrives and ignores a lower one. A source keeps the
   highest version each id has had, a removal's included, so a row that comes back is above all of them.
-- **One feed publishes.** Agents' accounts and front desk, Copies' copies, Delivery's runs, Lines' lines, Work's kinds,
+- **One feed publishes.** Drivers' accounts and front desk, Copies' copies, Delivery's runs, Sessions' lines, Work's kinds,
   the Host's composers, set-up and stalled subjects, Views' preferences, the plugins' own and served rows, and the Map's
   dependencies all publish through the kernel's `RowFeed`. The references census
   is red on a row change made or channelled anywhere else in the units' production code. A source builds its rows and answers

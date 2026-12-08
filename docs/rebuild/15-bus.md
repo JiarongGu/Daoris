@@ -108,7 +108,7 @@ What root settled for plugins:
   in the ask's order (schema root, then API, then UI); a merged pull request is not done. Production release targets are confirmed
   with root before they are declared.
 
-## Agents' talk (Work, Lines, Agents)
+## Agents' talk (Work, Sessions, Drivers)
 
 `ask { role, words }` is a request to a role; `say { words }` is a word. Roles that answer: `helper` (read-only, once),
 `reader` (reviews), `panel` (a brainstorm: a holder of each agent kind cast to the panel answers the same words on its own as a
