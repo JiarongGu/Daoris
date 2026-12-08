@@ -1,5 +1,14 @@
 {
   "testStub": "Daoris.Drivers.Stub",
+  "onChange": [
+    "copies",
+    "delivery",
+    "map",
+    "plugins",
+    "host",
+    "sessions"
+  ],
+  "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route); Host and Sessions are whole-stack suites until the route's slices 3 and 4 rewrite them. The whole set runs with --all at the route's phase ends.",
   "units": [
     {
       "id": "kernel",

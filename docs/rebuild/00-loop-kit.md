@@ -57,11 +57,16 @@ The check set for one landing, in order, stopping at the first red, each step's 
 minutes (`steps` in the file is the list; a step whose input does not exist is skipped):
 
 1. `build`: `dotnet build Daoris.Rebuild.slnx -warnaserror`;
-2. `test`: `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project, writing a trx file a project to
-   the run's own folder under `_fixtures/test-timing/` (earlier runs' folders removed first, as far as they will go, and
-   never read); after it, green or red, the time account, a signal and never a limit: the step's wall time against the
-   five-minute target, each project's run, slowest first (a project whose test host ended before any result is named
-   with no results), and the ten slowest tests;
+2. `test`: `dotnet test --no-build` when the solution holds a test project, writing a trx file a project to the run's
+   own folder under `_fixtures/test-timing/` (earlier runs' folders removed first, as far as they will go, and never
+   read). It runs every project but the test projects of a unit `onChange` in `tools/units.json` names (the frozen
+   programs and the whole-stack suites, owner 12-08: the slow suites off the land) where the branch changed no file under
+   the unit's paths or tests since its merge base with main (uncommitted and untracked files counted): the selection is
+   one solution filter over `Daoris.Rebuild.slnx`, written in the run's folder, so the projects still run side by side;
+   with nothing to skip it is the solution itself. A change elsewhere runs no on-change suite; `--all`, or no merge
+   base with main, runs every project. After it, green or red, the time account, a signal and never a limit: the step's
+   wall time against the five-minute target, each project's run, slowest first (a project whose test host ended before
+   any result is named with no results), the ten slowest tests, and each test project skipped with its unit and why;
 3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;
 4. the censuses: `census` (size), `references`, `sleeps` and `duplicates`;
 5. `decisions`: `tools/decision-status.ts --check`;
@@ -69,7 +74,7 @@ minutes (`steps` in the file is the list; a step whose input does not exist is s
    `passed names:`;
 7. `kit-tests`: `node --test tools/rebuild/` (the kit's own tests).
 
-It takes `--dir <checkout>` (default the current one) and writes a one-line verdict to
+It takes `--dir <checkout>` (default the current one) and `--all`, and writes a one-line verdict to
 `local/land/verdicts.jsonl`: commit, steps, wall, green or the red step.
 
 Two full runs together slow each other more than twice over, so a run takes a lock first and a second waits for it
@@ -107,7 +112,8 @@ Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-
 `tools/rebuild/*.test.ts` and `*.test.mjs` (the worktree helpers') with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
 fails; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
 one gone fails), land's refusals (a dirty main, a commit without the line, a
-conflict) on a scratch repository made under `_fixtures/`, and the time account read from trx text. No test waits on time.
+conflict) on a scratch repository made under `_fixtures/`, the time account read from trx text, and the test step's
+selection (the changed paths in, the projects that run out). No test waits on time.
 
 ## Out of this slice
 

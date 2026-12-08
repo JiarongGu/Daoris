@@ -6,7 +6,8 @@ import { join } from "node:path";
 // ceiling.ratio, where set, caps the unit's tests against its production: tests may grow with the code, never faster (owner 12-05).
 export type Unit = { id: string; references?: string[] | "any"; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
 export type CutOver = { unit: string; at: string; total: number };
-export type Config = { testStub?: string; units: Unit[]; cutOvers: CutOver[]; sleeps?: number };
+// onChange: the units whose test projects the checks' test step runs only when a branch changes them (tools/rebuild-checks.ts `selection`).
+export type Config = { testStub?: string; units: Unit[]; cutOvers: CutOver[]; sleeps?: number; onChange?: string[] };
 export type Row = { id: string; production: number; tests: number; over: boolean; unit: Unit };
 
 const codeFile = /\.(cs|ts|tsx|mjs)$/;

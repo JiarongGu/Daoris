@@ -153,7 +153,9 @@ is built once, in wave 4, against real rows, and `Daoris.Web` is deleted whole i
 - **Builders** (Sonnet, at most three, one a unit) work in worktrees on `rw/<unit>-<slice>`, in disjoint folders, from
   the note. Tests come first by shape: a slice's first commit holds its tests alone, the hand-back quotes their failing
   run, and the land tool refuses a slice whose first commit touches production.
-- **Checks per landing, under five minutes:** the new solution builds; the unit's tests; the size census (a unit over its
+- **Checks per landing, under five minutes:** the new solution builds; every unit's tests but those of the units
+  `tools/units.json` lists under `onChange` (the frozen programs and the whole-stack suites), which run when the branch
+  changes the unit, and all of them with `--all` at the route's phase ends; the size census (a unit over its
   ceiling fails, and the repository total only falls); the private-name scan; catalogue keys in English and Chinese;
   project references as the only layering rule.
 - **Review:** two reviews on every slice, each found blockers through M1: the steward's close reading, and a second

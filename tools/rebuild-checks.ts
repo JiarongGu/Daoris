@@ -1,9 +1,10 @@
 // The check set for one landing. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
 import { spawnTimed } from "./timed.mjs";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { acquireLock, checksVersion, isClean, treeOf, writeReceipt } from "./receipt.ts";
+import { loadConfig, under, type Config, type Unit } from "./size-census.ts";
 
 const kitDir = import.meta.dirname;
 const slnx = "Daoris.Rebuild.slnx";
@@ -21,15 +22,52 @@ type Step = { name: string; cmd: string[]; when?: () => boolean; passes?: (out: 
 const timing = (dir: string) => join(dir, "_fixtures", "test-timing");
 const trxIn = (folder: string) => (existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith(".trx")).map((f) => readFileSync(join(folder, f), "utf8")) : []);
 
-export function steps(dir: string): Step[] {
+type Skipped = { project: string; unit: string };
+
+/** The projects the test step runs (owner 12-08: the slow suites off the land): every project of the solution but the test projects of a unit `onChange` in
+ *  tools/units.json names, where the branch changed nothing under that unit's paths or tests. With no list of changes (`--all`, or no merge base with main)
+ *  every project runs. A change elsewhere (the kernel, say) runs no on-change suite: the whole set runs at the route's phase ends. */
+export function selection(config: Pick<Config, "onChange"> & { units: Pick<Unit, "id" | "paths" | "tests">[] }, projects: string[], changed: string[] | null): { run: string[]; skipped: Skipped[] } {
+  const idle = changed === null ? [] : config.units.filter((u) => config.onChange?.includes(u.id) && !changed.some((f) => [...u.paths, ...u.tests].some((d) => under(f, d))));
+  const skipped = projects.flatMap((project) => idle.filter((u) => u.tests.some((d) => under(project, d))).map((u) => ({ project, unit: u.id })));
+  return { run: projects.filter((p) => !skipped.some((s) => s.project === p)), skipped };
+}
+
+/** The time account's lines for the test projects the selection left out, each with its unit and why. */
+export const skippedLines = (skipped: Skipped[]) =>
+  skipped.map((s) => `  skipped ${basename(s.project, ".csproj")}: ${s.unit} is onChange (tools/units.json) and the branch changes nothing under it`);
+
+const projectsOf = (dir: string) => [...readFileSync(join(dir, slnx), "utf8").matchAll(/<Project\s+Path="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/"));
+
+/** The files the branch changed since its merge base with main, uncommitted and untracked ones included, a rename as both its names; null where
+ *  there is no merge base or git could not say. */
+function changedFiles(dir: string): string[] | null {
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8", timeout: 60_000 });
+  const base = git("merge-base", "main", "HEAD");
+  if (base.status !== 0) return null;
+  const said = [git("diff", "--name-only", "--no-renames", base.stdout.trim()), git("ls-files", "--others", "--exclude-standard")];
+  return said.every((r) => r.status === 0) ? said.flatMap((r) => r.stdout.split(/\r?\n/).filter(Boolean)) : null;
+}
+
+export function steps(dir: string, all = false): Step[] {
   const sln = existsSync(join(dir, slnx));
   const page = existsSync(join(dir, "src", "Daoris.Page", "tsconfig.json"));
   const results = join(timing(dir), String(Date.now()));
+  // The selection goes to the test step as one solution filter over the solution, so its projects still run side by side.
+  const picked = sln ? selection(loadConfig(dir), projectsOf(dir), all ? null : changedFiles(dir)) : { run: [], skipped: [] };
+  const filter = join(results, "selected.slnf");
+  const target = picked.skipped.length > 0 ? filter : slnx;
+  const writeFilter = () => {
+    if (target !== filter) return;
+    mkdirSync(results, { recursive: true });
+    writeFileSync(filter, JSON.stringify({ solution: { path: relative(results, join(dir, slnx)).replaceAll("\\", "/"), projects: picked.run } }, null, 2));
+  };
   return [
     { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], when: () => sln },
     {
-      name: "test", cmd: ["dotnet", "test", slnx, "--no-build", "--logger", "trx", "--results-directory", results], when: () => sln && hasTests(dir), timeoutMs: 20 * 60_000,
-      before: () => rmSync(timing(dir), { recursive: true, force: true }), account: (ms) => timeAccount(trxIn(results), ms),
+      name: "test", cmd: ["dotnet", "test", target, "--no-build", "--logger", "trx", "--results-directory", results], when: () => sln && hasTests(dir), timeoutMs: 20 * 60_000,
+      before: () => { try { rmSync(timing(dir), { recursive: true, force: true }); } finally { writeFilter(); } },
+      account: (ms) => [timeAccount(trxIn(results), ms), ...skippedLines(picked.skipped)].join("\n"),
     },
     // The page: its types come from the .NET records (the desktop's build writes them and builds the page), so it follows the build.
     { name: "page-version", cmd: [process.execPath, join(kitDir, "shenora-version.ts"), dir], when: () => page },
@@ -87,11 +125,11 @@ export function timeAccount(trx: string[], wallMs: number, targetMs = 300_000): 
   ].join("\n");
 }
 
-export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?: string; wall: number; ran: string[]; times: { name: string; ms: number }[] } {
+export function check(dir: string, stepTimeoutMs = 300_000, all = false): { ok: boolean; red?: string; wall: number; ran: string[]; times: { name: string; ms: number }[] } {
   const started = Date.now();
   const ran: string[] = [];
   const times: { name: string; ms: number }[] = [];
-  for (const step of steps(dir)) {
+  for (const step of steps(dir, all)) {
     if (step.when && !step.when()) continue;
     try { step.before?.(); } catch (e) { console.log(`${step.name}: not tidied before it (${(e as Error).message})`); }
     const t = Date.now();
@@ -132,7 +170,7 @@ if (import.meta.main) {
   let release: () => void;
   try { release = acquireLock(dir, { branch, waitMs: wait, say: console.log }); } catch (e) { console.log(`${(e as Error).message}; set DAORIS_CHECKS_WAIT_MS to wait longer`); process.exit(1); }
   let result: ReturnType<typeof check>;
-  try { result = runWithReceipt(dir); } finally { release(); }
+  try { result = runWithReceipt(dir, () => check(dir, undefined, args.includes("--all"))); } finally { release(); }
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
   const v = args.indexOf("--verdicts");
   const verdicts = v >= 0 ? resolve(args[v + 1]) : join(dir, "local", "land", "verdicts.jsonl");
