@@ -57,7 +57,9 @@ The check set for one landing, in order, stopping at the first red, each step's 
 minutes (`steps` in the file is the list; a step whose input does not exist is skipped):
 
 1. `build`: `dotnet build Daoris.Rebuild.slnx -warnaserror`;
-2. `test`: `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project;
+2. `test`: `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project, writing a trx file a project to
+   `_fixtures/test-timing/` (emptied first); after it, green or red, the time account, a signal and never a limit: the
+   step's wall time against the five-minute target, each project's run, slowest first, and the ten slowest tests;
 3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;
 4. the censuses: `census` (size), `references`, `sleeps` and `duplicates`;
 5. `decisions`: `tools/decision-status.ts --check`;
@@ -103,7 +105,7 @@ Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-
 `tools/rebuild/*.test.ts` and `*.test.mjs` (the worktree helpers') with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
 fails; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
 one gone fails), land's refusals (a dirty main, a commit without the line, a
-conflict) on a scratch repository made under `_fixtures/`. No test waits on time.
+conflict) on a scratch repository made under `_fixtures/`, and the time account read from trx text. No test waits on time.
 
 ## Out of this slice
 

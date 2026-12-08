@@ -1,7 +1,7 @@
 // The check set for one landing. See docs/rebuild/00-loop-kit.md.
 import { spawnSync } from "node:child_process";
 import { spawnTimed } from "./timed.mjs";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { acquireLock, checksVersion, isClean, treeOf, writeReceipt } from "./receipt.ts";
 
@@ -13,14 +13,22 @@ const hasTests = (dir: string) => /\.Tests\b/.test(readFileSync(join(dir, slnx),
 
 // timeoutMs: the step's own bound where the default would not do. The test step's guards a hang only: each test carries its own bounds,
 // and another project's load on the same machine can make the whole suite several times slower without anything being wrong.
-type Step = { name: string; cmd: string[]; when?: () => boolean; passes?: (out: string) => boolean; timeoutMs?: number };
+// before: made ready ahead of the step; account: what is printed after it, green or red. Neither can fail the step.
+type Step = { name: string; cmd: string[]; when?: () => boolean; passes?: (out: string) => boolean; timeoutMs?: number; before?: () => void; account?: (ms: number) => string };
+
+/** Where the test step's trx files go (VSTest's logger, one a project): under the tree's ignored `_fixtures/`, emptied before each run. */
+const timing = (dir: string) => join(dir, "_fixtures", "test-timing");
+const trxIn = (folder: string) => (existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith(".trx")).map((f) => readFileSync(join(folder, f), "utf8")) : []);
 
 export function steps(dir: string): Step[] {
   const sln = existsSync(join(dir, slnx));
   const page = existsSync(join(dir, "src", "Daoris.Page", "tsconfig.json"));
   return [
     { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], when: () => sln },
-    { name: "test", cmd: ["dotnet", "test", slnx, "--no-build"], when: () => sln && hasTests(dir), timeoutMs: 20 * 60_000 },
+    {
+      name: "test", cmd: ["dotnet", "test", slnx, "--no-build", "--logger", "trx", "--results-directory", timing(dir)], when: () => sln && hasTests(dir), timeoutMs: 20 * 60_000,
+      before: () => rmSync(timing(dir), { recursive: true, force: true }), account: (ms) => timeAccount(trxIn(timing(dir)), ms),
+    },
     // The page: its types come from the .NET records (the desktop's build writes them and builds the page), so it follows the build.
     { name: "page-version", cmd: [process.execPath, join(kitDir, "shenora-version.ts"), dir], when: () => page },
     { name: "page", cmd: [process.execPath, join("src", "Daoris.Page", "node_modules", "typescript", "bin", "tsc"), "-p", join("src", "Daoris.Page")], when: () => page },
@@ -50,19 +58,48 @@ export function redExcerpt(out: string): string {
   return [...failed, ...(failed.length > 0 ? ["..."] : []), lines.slice(-40).join("\n")].join("\n");
 }
 
+const attributes = (tag = "") => Object.fromEntries([...tag.matchAll(/(\w+)="([^"]*)"/g)].map(([, name, value]) =>
+  [name, value.replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&")]));
+const seconds = (span = "0") => span.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+
+/// The test step's time account, a signal and never a limit: its wall time against the five-minute target (ROADMAP), each project's run (start to
+/// finish, slowest first) and the ten slowest tests, read from the step's trx files. A file without a run's times or its assembly is passed over.
+export function timeAccount(trx: string[], wallMs: number, targetMs = 300_000): string {
+  const projects: { name: string; s: number; tests: number }[] = [];
+  const tests: { name: string; s: number }[] = [];
+  for (const text of trx) {
+    const times = attributes(text.match(/<Times\s[^>]*>/)?.[0]);
+    const assembly = attributes(text.match(/<TestMethod\s[^>]*>/)?.[0]).codeBase;
+    if (!times.start || !times.finish || !assembly) continue;
+    const results = [...text.matchAll(/<UnitTestResult\s[^>]*>/g)].map((m) => attributes(m[0]));
+    projects.push({ name: assembly.split(/[\\/]/).at(-1)!.replace(/\.dll$/i, ""), s: (Date.parse(times.finish) - Date.parse(times.start)) / 1000, tests: results.length });
+    tests.push(...results.map((r) => ({ name: r.testName, s: seconds(r.duration) })));
+  }
+  const line = (s: number, what: string) => `${s.toFixed(1).padStart(8)}s  ${what}`;
+  return [
+    `time account (a signal, not a limit): the test step took ${(wallMs / 1000).toFixed(1)}s against the ${targetMs / 1000}s target`,
+    ...projects.sort((a, b) => b.s - a.s).map((p) => line(p.s, `${p.name} (${p.tests} tests)`)),
+    "  the ten slowest tests:",
+    ...tests.sort((a, b) => b.s - a.s).slice(0, 10).map((t) => line(t.s, t.name)),
+  ].join("\n");
+}
+
 export function check(dir: string, stepTimeoutMs = 300_000): { ok: boolean; red?: string; wall: number; ran: string[]; times: { name: string; ms: number }[] } {
   const started = Date.now();
   const ran: string[] = [];
   const times: { name: string; ms: number }[] = [];
   for (const step of steps(dir)) {
     if (step.when && !step.when()) continue;
+    try { step.before?.(); } catch (e) { console.log(`${step.name}: not made ready (${(e as Error).message})`); }
     const t = Date.now();
     const r = spawnTimed(step.cmd[0], step.cmd.slice(1), { cwd: dir, encoding: "utf8", timeout: step.timeoutMs ?? stepTimeoutMs });
     const out = (r.stdout ?? "") + (r.stderr ?? "");
     const green = r.status === 0 && (step.passes?.(out) ?? true);
-    console.log(`${green ? "ok  " : "RED "} ${step.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);
+    const ms = Date.now() - t;
+    console.log(`${green ? "ok  " : "RED "} ${step.name} ${(ms / 1000).toFixed(1)}s`);
+    if (step.account) try { console.log(step.account(ms)); } catch (e) { console.log(`no time account: ${(e as Error).message}`); }
     ran.push(step.name);
-    times.push({ name: step.name, ms: Date.now() - t });
+    times.push({ name: step.name, ms });
     if (!green) {
       console.log(redExcerpt(out));
       return { ok: false, red: step.name, wall: Date.now() - started, ran, times };
