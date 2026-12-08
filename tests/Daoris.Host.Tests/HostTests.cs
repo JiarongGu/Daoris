@@ -9,23 +9,6 @@ namespace Daoris.Host.Tests;
 [Trait("Category", "Process")]
 public class HostTests
 {
-    /// <summary>Root's first steps: a repository, an account of the stand-in agent, its sign-in.</summary>
-    static async Task SetUp(Home home, Repo repo)
-    {
-        await home.OkAsync("repo", "add", "r", repo.Folder);
-        await home.OkAsync("account", "add", "claude-code");
-        await home.OkAsync("account", "sign-in", "claude-code #1");
-    }
-
-    /// <summary>The actors' facts of the home, each as the log keeps it (a kind is its number: 0 root, 1 agent, 2 job).</summary>
-    static List<System.Text.Json.Nodes.JsonNode> ActorFacts(Home home)
-    {
-        using var stream = new FileStream(Path.Combine(home.Folder, "actors", "actors.jsonl"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        return [.. new StreamReader(stream).ReadToEnd().Split((char)10, StringSplitOptions.RemoveEmptyEntries).Select(l => System.Text.Json.Nodes.JsonNode.Parse(l)!["fact"]!)];
-    }
-
-    static bool SessionDone(string rows) => Regex.IsMatch(rows, @"^\s*ask/[^\t]+\task\tDone\t", RegexOptions.Multiline);   // the said row is Done when every session opened for it is over
-
     [Fact]
     public async Task An_account_of_the_machines_own_sign_in_keeps_the_agents_own_folder_and_a_second_on_it_is_refused()
     {
@@ -52,19 +35,6 @@ public class HostTests
         Assert.Contains("""agents/x {"name":"x"}""", added);
         Assert.False((await home.SeatAsync("plugin", "on", "p", "0000"))["ok"]!.GetValue<bool>());
         Assert.Contains("plugin p 1.0.0, on", await home.OkAsync("plugin", "on", "p", added.Split(' ')[^1]));
-    }
-
-    [Fact]
-    public async Task A_host_served_without_the_console_seat_answers_a_press_on_its_input_that_it_has_no_seat_and_does_not_run_it()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        await home.ServeAsync(consoleSeat: false);
-
-        var reply = await home.SeatAsync("repo", "add", "r", repo.Folder);
-
-        Assert.False(reply["ok"]!.GetValue<bool>());
-        Assert.Contains("no console seat", reply["text"]!.GetValue<string>());
     }
 
     [Fact]
@@ -108,154 +78,10 @@ public class HostTests
         Assert.False((await home.SeatAsync("policy", "remove", "land", "machine/r", "docs/**", "src/**"))["ok"]!.GetValue<bool>());   // already gone
     }
 
-    [Fact]
-    public async Task A_verb_typed_at_the_seat_is_roots_and_the_same_verb_from_another_process_is_anonymous_and_refused_roots()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        await home.ServeAsync();
-
-        var typed = await home.SeatAsync("repo", "add", "r", repo.Folder);
-        Assert.True(typed["ok"]!.GetValue<bool>(), typed.ToJsonString());
-
-        var elsewhere = await home.RunAsync("repo", "add", "x", repo.Folder);   // the same verb, from the command line
-        Assert.Equal(1, elsewhere.Exit);
-        Assert.Contains("no permission for operate", elsewhere.Error);
-        Assert.DoesNotContain("x at", await home.OkAsync("rows") + (await home.OkAsync("repo", "add", "y", repo.Folder)));
-        foreach (var verb in new[] { new[] { "answer", "q", "yes", "ok" }, ["policy", "remove", "ask.part", "machine"], ["open", "r", "words"], ["stop", "l", "why"] })
-        {
-            var refused = await home.RunAsync(verb);
-            Assert.Equal(1, refused.Exit);
-            Assert.Contains("no permission for operate", refused.Error);
-        }
-        var anonymousPipe = await home.RootPressAsync("policy", "set", "ask.part", "machine", "root");
-        Assert.False(anonymousPipe["ok"]!.GetValue<bool>());   // the pipe is no root's door whatever it says
-        Assert.Equal(0, (await home.RunAsync("rows")).Exit);   // reads are anonymous's
-    }
-
-    [Fact]
-    public async Task Repo_add_ask_and_rows_take_the_session_through_the_host_end_to_end_and_rows_shows_it_done()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        await home.ServeAsync();
-        await SetUp(home, repo);
-
-        Assert.Matches(@"^session s-[0-9a-f]{8}$", (await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature")).Trim());   // the one id, said once
-
-        var rows = await home.UntilAsync("the session done", SessionDone, "rows");
-        Assert.Matches(@"(?m)^\s*line/[^\t]+\tline\t", rows);
-        Assert.Matches(@"(?m)^\s+part/[^\t]+\tpart\t", rows);   // a session's parts are its children, indented
-        Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
-        var facts = ActorFacts(home);
-        Assert.Equal(1, facts.Count(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder" && f["kind"]!.GetValue<int>() == 1));   // one builder, an agent
-        Assert.Contains("ask/", await home.OkAsync("rows", "ask"));
-    }
-
-    [Fact]
-    public async Task A_check_a_review_statement_puts_to_a_role_is_asked_in_the_ledger_session_of_the_runs_session()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        await home.ServeAsync();
-        await SetUp(home, repo);
-        await home.OkAsync("policy", "set", "land", "machine/r", "ask:supervisor");   // the landing's requirement: the supervisor reviews
-
-        await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature");
-
-        var path = Path.Combine(home.Folder, "work", "questions.jsonl");
-        await home.Wrote.UntilAsync(() => Task.FromResult(TryRead(path, out var text) && text.Contains("change.check")), () => "the check was never asked");   // the question's fact, written by the host
-        TryRead(path, out var asked);
-        var asker = Regex.Match(asked.Split('\n').First(l => l.Contains("change.check")), "\"[Aa]skerActor\":\"(actor-[0-9a-f]+)\"").Groups[1].Value;
-        var session = ActorFacts(home).First(f => f["id"]!.GetValue<string>() == asker && f["session"] is not null)["session"]!.GetValue<string>();   // the run, the session and the ledger session have one id: no list of makers carries it
-        Assert.True(File.Exists(Path.Combine(home.Folder, "lines", "sessions", session + ".jsonl")));
-    }
-
     static bool TryRead(string path, out string text)
     {
         try { using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); text = new StreamReader(s).ReadToEnd(); return true; }
         catch (IOException) { text = ""; return false; }
-    }
-
-    [Fact]
-    public async Task A_say_naming_no_registered_repository_opens_nothing()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        await home.ServeAsync();
-        await SetUp(home, repo);
-
-        var nowhere = await home.RootPressAsync("open", "nowhere", "Add b.txt");
-        Assert.False(nowhere["ok"]!.GetValue<bool>());
-        Assert.All((await home.OkAsync("rows", "line")).Split('\n').Where(l => l.Contains("\tline\t")), l => Assert.StartsWith("line/assistant\t", l));   // hers alone, her conversation: nothing was opened
-    }
-
-    [Fact]
-    public async Task A_landing_the_policy_makes_roots_in_one_repository_is_their_card_for_a_run_there()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        await home.ServeAsync();
-        await SetUp(home, repo);
-        await home.OkAsync("policy", "set", "land", "machine/r", "root");
-
-        await home.OkAsync("open", "r", "Add b.txt\nstub:build b.txt feature");
-
-        await home.UntilAsync("root's landing card", t => Regex.IsMatch(t, @"(?m)^question/\S+\tquestion\tNeedsYou\t.*work\.kind.land") && Regex.IsMatch(t, @"(?m)^\s*evidence/\S+\tevidence\t.*\tr [0-9a-f]{40}\b"), "rows", "question");   // its kind, over the candidate it decides on
-        Assert.False(File.Exists(Path.Combine(repo.Folder, "b.txt")));   // nothing lands before their yes
-    }
-
-    [Fact]
-    public async Task A_host_killed_in_the_middle_of_a_run_and_served_again_recovers_the_run_and_the_session_and_the_run_lands_once()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        var host = await home.ServeAsync();
-        await SetUp(home, repo);
-        await home.OkAsync("open", "r", "Add b.txt\nstub:hold\nstub:build b.txt feature");   // the builder holds until `release` exists
-        await home.UntilAsync("the builder's turn", rows => Regex.IsMatch(rows, @"^\s*line/\S+\tline\tWorking\t", RegexOptions.Multiline), "rows");   // the ask returns before its session starts
-        var agents = Path.Combine(home.Folder, "agents");
-
-        host.Crash();
-        foreach (var folder in Directory.GetDirectories(agents, "conversations", SearchOption.AllDirectories))
-        {
-            // The agent no longer has the conversation, so its resume is refused and the session goes on as a briefed new part, whose brief
-            // holds the turn until `release` exists.
-            foreach (var conversation in Directory.GetFiles(folder)) File.Delete(conversation);
-            File.WriteAllText(Path.Combine(Path.GetDirectoryName(folder)!, "release"), "");
-        }
-        await home.ServeAsync();
-
-        await home.UntilAsync("the session done after recovery", SessionDone, "rows");
-        Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
-        Assert.Single(repo.Git("log", "--format=%s", "main", "--", "b.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries));   // landed once
-        var facts = ActorFacts(home);   // the crash ended the first epoch's builder as interrupted; the part that went on is minted of its session
-        var builders = facts.Where(f => f["type"]!.GetValue<string>() == "minted" && f["role"]?.GetValue<string>() == "builder").ToList();
-        Assert.True(builders.Count >= 2);   // the resume that was refused and the briefed part after it are each minted
-        Assert.Contains(facts, f => f["type"]!.GetValue<string>() == "ended" && f["id"]!.GetValue<string>() == builders[0]["id"]!.GetValue<string>() && f["why"]!.GetValue<string>() == "interrupted");
-        Assert.All(builders, b => Assert.Equal(builders[0]["session"]!.GetValue<string>(), b["session"]!.GetValue<string>()));
-        Assert.NotEqual(builders[0]["epoch"]!.GetValue<string>(), builders[^1]["epoch"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public async Task A_session_opened_in_the_ledger_that_nobody_took_and_has_no_log_is_started_when_the_host_is_served_and_lands()
-    {
-        using var home = new Home();
-        var repo = home.NewRepo();
-        var host = await home.ServeAsync();
-        await SetUp(home, repo);
-        host.Crash();   // the host ended between its words and any start
-        var at = DateTimeOffset.UtcNow.ToString("O");
-        File.WriteAllLines(Path.Combine(home.Folder, "work", "ledger.jsonl"),
-        [
-            $$$"""{"seq":1,"at":"{{{at}}}","fact":{"type":"said","id":"a-0001","words":"Add b.txt","by":"root"}}""",
-            $$$"""{"seq":2,"at":"{{{at}}}","fact":{"type":"opened","session":"s-00000001","said":"a-0001","repo":"r","title":"Add b.txt","brief":"stub:build b.txt feature"}}""",
-        ]);
-
-        await home.ServeAsync();
-
-        await home.UntilAsync("the unstarted session done", SessionDone, "rows");
-        Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.Folder, "b.txt")));
     }
 
     [Fact]

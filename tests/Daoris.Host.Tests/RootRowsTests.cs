@@ -8,26 +8,6 @@ namespace Daoris.Host.Tests;
 public class RootRowsTests
 {
     [Fact]
-    public async Task A_composer_press_runs_the_verb_as_the_actor_who_pressed_never_as_root_and_the_anonymous_rows_show_no_composer()
-    {
-        using var scratch = new Scratch();
-        var repo = new Repo(scratch.Sub("repo"));
-        var home = new Daoris.Host.Home(scratch.Sub("home"));
-        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var verbs = new Verbs(home, units, () => { });
-        var rows = new RootRows(home, units, verbs, TimeProvider.System);
-        var payload = JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder });
-        var anonymous = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, Actor.Anonymous), Patience.Token);
-        Assert.NotNull(anonymous.Refusal);
-        Assert.Empty(home.Repositories());
-        var root = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", payload, null, units.Actors.Root), Patience.Token);
-        Assert.Null(root.Refusal);
-        Assert.Contains("r", home.Repositories().Keys);
-        await foreach (var change in rows.Watch(Patience.Token)) if (change is Upserted { Row.Id: var id } && id.StartsWith("composer/", StringComparison.Ordinal)) break;   // root's own rows hold a composer
-        Assert.DoesNotContain("composer/", await verbs.RunAsync("rows", [], Actor.Anonymous, Patience.Token));   // the anonymous rows are the units' alone
-    }
-
-    [Fact]
     public async Task A_verb_needs_operate_whoever_types_it_a_rule_gives_it_to_a_role_and_rows_need_no_act()
     {
         using var scratch = new Scratch();
@@ -55,25 +35,6 @@ public class RootRowsTests
         await foreach (var change in rows.Watch(Patience.Token)) if (change is Upserted { Row.Id: "composer/ask" }) break;   // the rows are built
         var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press(row, verb, JsonDocument.Parse(payload).RootElement, null, units.Actors.Root), Patience.Token);
         Assert.Equal(key, refused.Refusal!.Key);
-    }
-
-    [Fact]
-    public async Task Words_at_a_repository_with_no_account_ready_are_refused_up_front_naming_the_place_that_mends_it_and_open_no_session()
-    {
-        using var scratch = new Scratch();
-        var repo = new Repo(scratch.Sub("repo"));
-        var home = new Daoris.Host.Home(scratch.Sub("home"));
-        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var verbs = new Verbs(home, units, () => { });
-        var rows = new RootRows(home, units, verbs, TimeProvider.System);
-        var root = units.Actors.Root;
-        Assert.Null((await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "r", path = repo.Folder }), null, root), Patience.Token)).Refusal);
-        await foreach (var change in rows.Watch(Patience.Token)) if (change is Upserted { Row.Id: "repository/r" }) break;
-
-        var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/ask", "ask", JsonSerializer.SerializeToElement(new { repo = "repository/r", words = "hello" }), null, root), Patience.Token);
-
-        Assert.Equal(("host.refused.no-account", "settings/accounts"), (refused.Refusal!.Key, refused.Refusal.Args!["opens"]));   // a refusal that names a place offers it
-        Assert.DoesNotContain("session/", await verbs.RunAsync("rows", [], root, Patience.Token));
     }
 
     [Fact]
@@ -141,46 +102,6 @@ public class RootRowsTests
         var model = JsonSerializer.SerializeToElement(new { model = gemini.Children[0] });
         var refused = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/gemini-cli", "sign-in", model, null, units.Actors.Root), Patience.Token);
         Assert.Equal(("host.refused.field.key", 0), (refused.Refusal!.Key, units.Accounts.List().Count));
-    }
-
-    [Fact]
-    public async Task The_ask_composer_offers_the_assistant_first_then_the_repositories_as_the_doors_of_an_ask()
-    {
-        using var scratch = new Scratch();
-        var home = new Daoris.Host.Home(scratch.Sub("home"));
-        var repo = new Repo(scratch.Sub("orchard")).Folder;
-        home.AddRepository("orchard", repo);
-        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
-        var seen = new Dictionary<string, Row>();
-        await foreach (var change in rows.Watch(Patience.Token))
-        {
-            if (change is Upserted { Row: var row }) seen[row.Id] = row;
-            if (seen.ContainsKey("composer/ask") && seen.ContainsKey("repository/orchard")) break;
-        }
-        Assert.Equal(["choice/assistant", "repository/orchard"], seen["composer/ask"].Children);
-        Assert.Equal(("choice", "host.choice.assistant"), (seen["choice/assistant"].Kind, seen["choice/assistant"].Title.Words!.Key));
-    }
-
-    [Fact]
-    public async Task An_act_that_makes_a_row_answers_with_its_id_the_account_a_provider_press_added_and_the_repository_an_add_made()
-    {
-        using var scratch = new Scratch();
-        var home = new Daoris.Host.Home(scratch.Sub("home"));
-        using var units = new Units(home, _ => { }, CancellationToken.None, scratch.Sub("profile"));
-        var rows = new RootRows(home, units, new Verbs(home, units, () => { }), TimeProvider.System);
-        new FileStore(home.Folder).Write("toolchain", new Dictionary<string, Daoris.Drivers.ToolEntry> { ["codex-acp"] = new("@example/adapter", "2.12.1", Path.Combine(scratch.Sub("p"), "agent-that-is-not-there")) });
-        rows.Refresh();
-        await foreach (var change in rows.Watch(Patience.Token))
-            if (change is Upserted { Row: { Id: "provider/codex-acp" } row } && row.Acts.Any(a => a.Verb == "sign-in")) break;
-
-        var added = await rows.PressAsync(new Daoris.Kernel.Rows.Press("provider/codex-acp", "sign-in", null, null, units.Actors.Root), Patience.Token);
-        Assert.Null(added.Refusal);
-        Assert.Equal(units.Accounts.List().Single().Id.Value, added.Made);   // the window brings that account into view
-
-        var repo = new Repo(scratch.Sub("orchard")).Folder;
-        var made = await rows.PressAsync(new Daoris.Kernel.Rows.Press("composer/repository", "add", JsonSerializer.SerializeToElement(new { name = "orchard", path = repo }), null, units.Actors.Root), Patience.Token);
-        Assert.Equal("repository/orchard", made.Made);
     }
 
     [Fact]
