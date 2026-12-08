@@ -65,9 +65,11 @@ minutes (`steps` in the file is the list; a step whose input does not exist is s
    unit's paths and tests, and what its `.csproj` takes, each file it links and the folder of each project it references
    (the stub agent among them; a referenced project's own references are not followed). The selection is one solution
    filter over `Daoris.Rebuild.slnx`, written in the run's folder, so the projects still run side by side; with nothing
-   to skip it is the solution itself. A change elsewhere runs no on-change suite; a shared build input (a props or
-   targets file, `src/BannedSymbols.txt`, the solution, `global.json`, `tools/units.json`), `--all`, or no merge base
-   with main runs every project. After it, green or red, the time account, a signal and never a limit: the step's
+   to skip it is the solution itself. A change elsewhere runs no on-change suite: the kernel, a build input every
+   project shares (a props or targets file, `src/BannedSymbols.txt`, `global.json`), which the build step judges, and
+   `tools/units.json`, which every slice's ceiling commit changes and the censuses read (owner 12-09). The test settings
+   every project shares (`src/xunit.runner.json`, a `.runsettings` file), the solution's project list, `--all`, or no
+   merge base with main run every project. After it, green or red, the time account, a signal and never a limit: the step's
    wall time against the five-minute target, each project's run, slowest first (a project whose test host ended before
    any result is named with no results), the ten slowest tests, and each test project skipped with its unit and why;
 3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;

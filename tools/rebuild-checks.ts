@@ -24,9 +24,10 @@ const trxIn = (folder: string) => (existsSync(folder) ? readdirSync(folder).filt
 
 type Skipped = { project: string; unit: string };
 
-// The build inputs every project shares: a change to one runs every test project.
-const shared = [/(^|\/)Directory\.(Build|Packages)\.(props|targets)$/, /^src\/[^/]+\.(props|targets)$/, /^src\/BannedSymbols\.txt$/, /^src\/xunit\.runner\.json$/,
-  /\.slnx?$/, /(^|\/)global\.json$/, /^tools\/units\.json$/];
+// What every test run reads: the test settings every test project shares and the solution's list of projects. A change to one runs every test project. The
+// build inputs every project shares (`.props`, `.targets`, BannedSymbols.txt, global.json) are judged by the build step, and tools/units.json, which every
+// slice's ceiling commit changes, by the censuses: neither runs an on-change suite (owner 12-09).
+const shared = [/^src\/xunit\.runner\.json$/, /\.runsettings$/, /\.slnx?$/];
 
 /** What a test project builds from beyond its own folder, read from its .csproj: each file it links (`Compile Include`) and the folder of each project it
  *  references (the stub agent it starts among them), as repository paths. A referenced project's own references are not followed, so a kernel change runs
@@ -39,8 +40,9 @@ export const projectInputs = (root: string) => (project: string): string[] =>
 
 /** The projects the test step runs (owner 12-08: the slow suites off the land): every project of the solution but the test projects of a unit `onChange` in
  *  tools/units.json names, where the branch changed nothing that project builds from: its own folder, its unit's paths and tests, and the files and projects
- *  its .csproj takes (<paramref name="inputsOf"/>). A shared build input, or no list of changes (`--all`, or no merge base with main), runs every project. A
- *  change elsewhere (the kernel, say) runs no on-change suite: the whole set runs at the route's phase ends. */
+ *  its .csproj takes (<paramref name="inputsOf"/>). The shared test settings or the solution's project list, or no list of changes (`--all`, or no merge base
+ *  with main), runs every project. A change elsewhere (the kernel, a build input every project shares, the ceilings) runs no on-change suite: the whole set
+ *  runs at the route's phase ends. */
 export function selection(config: Pick<Config, "onChange"> & { units: Pick<Unit, "id" | "paths" | "tests">[] }, projects: string[], changed: string[] | null,
   inputsOf: (project: string) => string[]): { run: string[]; skipped: Skipped[] } {
   if (changed === null || changed.some((f) => shared.some((input) => input.test(f)))) return { run: projects, skipped: [] };

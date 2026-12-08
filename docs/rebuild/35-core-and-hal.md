@@ -76,8 +76,9 @@ on fakes except each boundary's own contract on its real side.
   the kernel, the line bound by a table of byte splits.
 - **The slow suites off the land** (the owner, 12-08): the test step runs the tests of the units `onChange` lists (Copies,
   Delivery, Map, Plugins, Host, Sessions) only when the branch changes what a project builds from (its folder, its unit,
-  the files it links and the projects it references, read from its `.csproj`), through one solution filter; a shared
-  build input or `--all` runs all.
+  the files it links and the projects it references, read from its `.csproj`), through one solution filter; the shared
+  test settings, the solution's project list or `--all` runs all (1b: a props file, the banned list and the ceilings
+  are judged by the build step and the censuses, not by every suite).
 
 ## Left to 1b
 
