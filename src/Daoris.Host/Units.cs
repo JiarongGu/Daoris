@@ -67,7 +67,7 @@ sealed class Units : IDisposable
         Jobs = new AdapterJobs(Updater, toolchain, clock, log);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile, OperatingSystem.IsWindows() ? new Dpapi() : null);   // a key the owner pastes is sealed by the system's protection
         // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' fleet.
-        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")));
+        machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(Environment.ProcessorCount), clock, new FileStore(home.Sub("machine")));
         // A sign-in never installs: the adapter is installed first, from the provider list (the toolchain's own update).
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Log = log, Scheduler = machine, Scratch = home.Sub("agents/launch") });   // a launch's own files: no home's, no copy's
         Func<RepoId, string> locate = repo => home.Repositories().TryGetValue(repo.Value, out var path) ? path : throw new ArgumentException($"no repository named {repo.Value}");

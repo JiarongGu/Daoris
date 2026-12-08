@@ -16,10 +16,11 @@ public interface IMachine
     long? DiskFree(string path);
 }
 
-/// <summary>A machine nothing is read of (anywhere but Windows): everything is admitted.</summary>
-public sealed class Unmeasured : IMachine
+/// <summary>A machine nothing is read of (anywhere but Windows): everything is admitted. Its processor count is given (the Host reads it): the kernel reads
+/// no machine.</summary>
+public sealed class Unmeasured(int processors) : IMachine
 {
-    public Reading Read() => new(null, null, Environment.ProcessorCount);
+    public Reading Read() => new(null, null, processors);
 
     public long? DiskFree(string path) => null;
 }
