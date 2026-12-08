@@ -321,28 +321,28 @@ public sealed class AccountRows : IRowSource
             phases[id.Value] = [.. Enum.GetValues<SignInPhase>().Select(p => new PhaseFact(p, p == SignInPhase.Starting ? RowState.Working : RowState.Todo, clock.GetUtcNow()))];
             Refresh();
         }
-        var verdict = new SignInResult(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
+        var result = new SignInResult(false, Say(AccountWords.RefusedSignInUnasked, who));   // what a sign-in that was cut short comes to
         try
         {
-            verdict = await agents.SignInAsync(id, own.Token, phase => Reach(id, phase), ask => Asked(id, ask)) switch
+            result = await agents.SignInAsync(id, own.Token, phase => Reach(id, phase), ask => Asked(id, ask)) switch
             {
                 true => new(true, Say(AccountWords.DoneSignIn, who)),
                 false => new(false, Say(AccountWords.RefusedSignIn, who)),
-                null => verdict,
+                null => result,
             };
         }
         catch (OperationCanceledException)   // the owner's own: a switch-off or a remove ended it, the agent's process with it; no step is left failed
         {
             cancelled = true;
-            verdict = new(false, Say(AccountWords.RefusedSignInCancelled, who));
+            result = new(false, Say(AccountWords.RefusedSignInCancelled, who));
         }
         catch (AgentUnstarted e)   // a short cause in catalogue words on the step it stopped at; the whole text, which may name a machine path, is the log's (the fleet wrote it)
         {
-            verdict = new(false, Say(e.Kind == UnstartedKind.NotInstalled ? AccountWords.RefusedNotInstalled : AccountWords.RefusedNotStarted, who, ("agent", e.Agent.Value)));
+            result = new(false, Say(e.Kind == UnstartedKind.NotInstalled ? AccountWords.RefusedNotInstalled : AccountWords.RefusedNotStarted, who, ("agent", e.Agent.Value)));
         }
         catch (SignInStopped e)   // the agent said nothing of why: Daoris says which of the ways a sign-in ends with no word it was (the agent's own text is the log's)
         {
-            verdict = new(false, Say(e.Why switch
+            result = new(false, Say(e.Why switch
             {
                 SignInWhy.NoMethod => AccountWords.StoppedNoMethod, SignInWhy.DeviceCodeOff => AccountWords.StoppedDeviceOff, SignInWhy.LoginFailed => AccountWords.StoppedLogin,
                 SignInWhy.Ended => AccountWords.StoppedEnded, SignInWhy.Busy => AccountWords.StoppedBusy, SignInWhy.KeyRefused => AccountWords.StoppedKeyRefused,
@@ -351,10 +351,10 @@ public sealed class AccountRows : IRowSource
                 _ => AccountWords.StoppedTimeout,
             }, who, ("agent", e.Agent.Value), ("model", e.Model ?? ""), ("minutes", Math.Max(1, (int)Math.Round((e.Limit ?? TimeSpan.Zero).TotalMinutes)).ToString())));
         }
-        finally { Settle(id, verdict, cancelled); done.TrySetResult(); }
+        finally { Settle(id, result, cancelled); done.TrySetResult(); }
         // Signed in, the plan and windows are read once, now, through the usage probe: the card shows them at the sign-in's end.
-        if (verdict.SignedIn) await ReadAsync(id, ct);
-        return verdict;
+        if (result.SignedIn) await ReadAsync(id, ct);
+        return result;
     }
 
     // Ends the sign-in of an account that is under way and waits, bounded, for it to have ended (its process reaped, its steps cleared).
@@ -618,15 +618,15 @@ public sealed class AccountRows : IRowSource
     }
 
     // A sign-in over: signed in, its steps leave; not, the step in flight is the one that failed, and the steps stay until the next try.
-    void Settle(AccountId id, SignInResult verdict, bool cancelled)
+    void Settle(AccountId id, SignInResult result, bool cancelled)
     {
         lock (gate)
         {
             signingIn.Remove(id.Value);
             asks.Remove(id.Value);
             running.Remove(id.Value);
-            if (verdict.SignedIn || cancelled || !phases.TryGetValue(id.Value, out var list)) phases.Remove(id.Value);
-            else phases[id.Value] = [.. list.Select(f => f.State is RowState.Working or RowState.NeedsYou ? f with { State = RowState.Failed, At = clock.GetUtcNow(), Detail = verdict.Words } : f)];
+            if (result.SignedIn || cancelled || !phases.TryGetValue(id.Value, out var list)) phases.Remove(id.Value);
+            else phases[id.Value] = [.. list.Select(f => f.State is RowState.Working or RowState.NeedsYou ? f with { State = RowState.Failed, At = clock.GetUtcNow(), Detail = result.Words } : f)];
             Refresh();
         }
     }

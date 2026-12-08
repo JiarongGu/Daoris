@@ -384,10 +384,10 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
             isServed && Mode?.Asking != Asking.Asks ? PermissionReply.AllowOnce : null));
     }
 
-    void Choose(JsonNode id, List<JsonObject> options, PermissionReply verdict)
+    void Choose(JsonNode id, List<JsonObject> options, PermissionReply reply)
     {
         // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
-        var wanted = verdict.Kind switch
+        var wanted = reply.Kind switch
         {
             ReplyKind.Deny => new[] { "reject_once", "reject_always" },
             _ => ["allow_once", "reject_once", "reject_always"],   // the agent offered only an always option: denied

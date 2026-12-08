@@ -127,15 +127,15 @@ internal static class CodexShapes
 
     /// <summary>The answer to an ask, in the decision values of its own method: an allow is once (`accept`, `approved`, the permissions for the turn), never for the session; a deny declines,
     /// with the gate's reason where the method carries one.</summary>
-    public static JsonObject Decision(string method, PermissionReply verdict, JsonObject p)
+    public static JsonObject Decision(string method, PermissionReply reply, JsonObject p)
     {
-        var allow = verdict.Kind == ReplyKind.AllowOnce;
+        var allow = reply.Kind == ReplyKind.AllowOnce;
         return method switch
         {
             "item/permissions/requestApproval" => new JsonObject { ["permissions"] = allow ? p["permissions"]?.DeepClone() : new JsonObject(), ["scope"] = "turn" },
             "execCommandApproval" or "applyPatchApproval" => new JsonObject
             {
-                ["decision"] = allow ? "approved" : new JsonObject { ["denied"] = new JsonObject { ["rejection"] = verdict.Reason ?? "denied" } },
+                ["decision"] = allow ? "approved" : new JsonObject { ["denied"] = new JsonObject { ["rejection"] = reply.Reason ?? "denied" } },
             },
             _ => new JsonObject { ["decision"] = allow ? "accept" : "decline" },
         };

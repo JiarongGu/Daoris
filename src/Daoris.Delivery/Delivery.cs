@@ -6,7 +6,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Delivery;
 
-/// <summary>Where landings keep their facts and how their repositories are found. The scheduler is the machine's one queue: a landing's turn on its line is a key of it, and each command check is a place it admits from what the machine reads.</summary>
+/// <summary>Where landings keep their facts and how their repositories are found. The scheduler is the machine's one queue: a landing's turn on its line is a key of it, and each command check is a request it admits from what the machine reads.</summary>
 public sealed record DeliveryOptions(ICopies Copies, Func<RepoId, string> Locate, string State, Scheduler Scheduler, TimeProvider? Clock = null)
 {
     /// <summary>Starts the checks; null keeps one under State.</summary>
@@ -69,7 +69,7 @@ public sealed partial class Delivery : IDelivery, IDisposable
         held = options.Held ?? new HeldProcesses(Path.Combine(options.State, "processes"));
         folder = Path.Combine(options.State, "landings");
         rows = new DeliveryRows(BuildRows, SendBackAsync, (id, by) => options.Permits.Holds(by, Acts.Close, options.Seats.PlaceOf(new RepoId(Fold(id).Land.Repo))), clock);
-        options.Scheduler.Changed += rows.Refresh;   // a place granted or a reason moved: the rows say so
+        options.Scheduler.Changed += rows.Refresh;   // a lease granted or a reason moved: the rows say so
         woken = options.Bus.Subscribe(new Subscriber("delivery", [WakeKind[..WakeKind.IndexOf('@')]], (told, _) =>
         {
             Wake(told.Subject);   // the act runs on its own: a check may take a quarter of an hour, past any handler's bound

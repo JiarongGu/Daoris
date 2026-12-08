@@ -65,7 +65,7 @@ sealed class Units : IDisposable
         Updater = new ToolchainUpdater(toolchain, Knobs.Registry(log) is { } registry ? new FolderRegistry(registry) : new NpmInstaller(tools, log), tools, clock);
         Jobs = new AdapterJobs(Updater, toolchain, clock, log);
         Accounts = new Accounts(new FileStore(home.Sub("agents/accounts")), clock, profile, OperatingSystem.IsWindows() ? new Dpapi() : null);   // a key the owner pastes is sealed by the system's protection
-        // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' door.
+        // What may run now: one in-memory scheduler for this host, asked by Copies, Delivery and the agents' fleet.
         machine = new Scheduler(OperatingSystem.IsWindows() ? new WindowsMachine() : new Unmeasured(), clock, new FileStore(home.Sub("machine")));
         // A sign-in never installs: the adapter is installed first, from the provider list (the toolchain's own update).
         Fleet = new AgentFleet(Accounts, tools, clock, new AgentFleetOptions { Toolchain = toolchain, Log = log, Scheduler = machine, Scratch = home.Sub("agents/launch") });   // a launch's own files: no home's, no copy's
@@ -118,7 +118,7 @@ sealed class Units : IDisposable
         RefreshMap();
         Holders = new HolderRunner(Work, new AgentInquirer(Fleet), clock, new HolderOptions(place =>
             home.Repositories().TryGetValue(place.Split('/').Last(), out var path) ? path : Directory.CreateDirectory(home.Sub("holders")).FullName) { Log = log });   // a holder reads the repository its place names, else a folder of its own
-        foreach (var (session, repo) in Work.Open()) SessionManager.StartPart(session, repo);   // every session opened and not exited: one with no session yet (a host's end cut short its start, or nobody began it) starts, one with a session is that session
+        foreach (var (session, repo) in Work.Open()) SessionManager.StartPart(session, repo);   // every ledger session opened and not exited: one the manager holds no session for yet (a host's end cut short its start, or nobody began it) starts, one it holds is that session
         AccountRows = new AccountRows(Accounts, Fleet, clock) { Installed = Fleet.Installed, OpenLink = openLink };
         Jobs.Changed += () => _ = Task.Run(AccountRows.Refresh);   // an adapter installed or removed changes what a card offers
         Setup = new Setup(new DoctrineCommand(new HeldProcesses(home.Sub("setup/held"), log)), Copies.PushAsync, seats);

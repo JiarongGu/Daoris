@@ -49,7 +49,7 @@ public sealed class Work : IWork, IDisposable
         scheduler = options.Scheduler;
         questionRows = new WorkRows("question", () => WorkRows.QuestionRows(WorkRows.Bounded(questions.States(), gone).Shown, actors.Describe, Own, Talk, id => OpenSession(id) is not null, Effective,
             id => scheduler.Wait(AdmissionRequest.Session, id)), PressQuestion);
-        scheduler.Changed += questionRows.Refresh;   // a holder's place granted or its reason moved: its question's row says so
+        scheduler.Changed += questionRows.Refresh;   // a holder's lease granted or its reason moved: its question's row says so
         requests = new WorkRows("request", () => WorkRows.RequestRows(WorkRows.Bounded(questions.States(), gone).Shown, Bus.Request, actors.Describe, Own, Talk));
         holders = new WorkRows("holder", () => WorkRows.HolderRows(questions.States()));
         settings = new SettingRows(policy, questions.Casting, clock, actors.Describe, Reviewers, id => Folded().Sessions.FirstOrDefault(s => s.Id == id)?.Title, options.Machine);
@@ -410,13 +410,13 @@ public sealed class Work : IWork, IDisposable
     internal bool Seated(string role, string place) => questions.Seated(role, place);
 
     /// <summary>The ledger's saids and sessions, read once per change and shared by the two kinds of rows built from them.</summary>
-    (IReadOnlyList<SaidState> Saids, IReadOnlyList<SessionState> Sessions) Folded()
+    (IReadOnlyList<SaidState> Saids, IReadOnlyList<LedgerState> Sessions) Folded()
     {
         lock (foldGate) return folded ??= ledger.Read();
     }
 
     readonly object foldGate = new();
-    (IReadOnlyList<SaidState> Saids, IReadOnlyList<SessionState> Sessions)? folded;
+    (IReadOnlyList<SaidState> Saids, IReadOnlyList<LedgerState> Sessions)? folded;
 
     /// <summary>A write to the ledger: the saids and sessions are read again, once, and the questions with them (the saids among those).</summary>
     async Task<T> Changed<T>(Func<Task<T>> write)

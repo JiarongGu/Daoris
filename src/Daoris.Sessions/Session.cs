@@ -225,7 +225,7 @@ internal sealed class Session(SessionManager manager, string id, SessionWords op
     /// <summary>The repository of a session the builder asked of another that has not answered yet, the session's wait while parked; none without one.</summary>
     internal string? AskedOf => !kind.AsksOfParts ? null : Options.Work.PartsOf(Key).FirstOrDefault(p => !State.Words.Any(w => w.Key == SessionState.HeardKey("part", p.Part.Value))).Repo;
 
-    /// <summary>Gives back what the ticket holds (its place in the queue, or a place granted and not used), the gate held; the row's wait goes with it.</summary>
+    /// <summary>Gives back what the ticket holds (its place in the queue, or a lease granted and not used), the gate held; the row's wait goes with it.</summary>
     internal void Withdraw()
     {
         if (Interlocked.Exchange(ref ticket, null) is not { } held) return;
@@ -890,7 +890,7 @@ internal sealed class Session(SessionManager manager, string id, SessionWords op
             Volatile.Write(ref looks, 1);
             opening = false;
             await LookOnceAsync(ct);   // a fault is the look's own (Guarded): nothing but the host's end leaves it early
-            await WithGate(() => { if (!opening) Withdraw(); return Task.CompletedTask; });   // a route that opens no part keeps no ask: a granted place goes back
+            await WithGate(() => { if (!opening) Withdraw(); return Task.CompletedTask; });   // a route that opens no part keeps no ask: a granted lease goes back
         } while (Interlocked.CompareExchange(ref looks, 0, 1) == 2);
     }
 

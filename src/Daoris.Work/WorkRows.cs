@@ -60,7 +60,7 @@ sealed class WorkRows(string kind, Func<IReadOnlyList<Row>> build, Func<Row, Pre
     /// <summary>What was said with the sessions opened for it, known as of the newest of it and them (never the moment it is read, so a row nothing changed is not sent
     /// again): its sessions as the rows they run as (`line/<id>`, which Sessions publishes) and the figures `done` and `total` of them, counting the questions about it no row shows.
     /// The window draws it as a thread; a session whose row is not published is counted and has no child.</summary>
-    public static IReadOnlyList<Row> AskRows(IReadOnlyList<SaidState> asks, IReadOnlyList<SessionState> sessions, IReadOnlyDictionary<string, long>? earlier = null) =>
+    public static IReadOnlyList<Row> AskRows(IReadOnlyList<SaidState> asks, IReadOnlyList<LedgerState> sessions, IReadOnlyDictionary<string, long>? earlier = null) =>
         asks.Select(a =>
         {
             var mine = sessions.Where(q => q.Said == a.Id).ToList();

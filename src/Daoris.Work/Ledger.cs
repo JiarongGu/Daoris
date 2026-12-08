@@ -10,7 +10,7 @@ sealed record LedgerFact(string Type, string? Id = null, string? Words = null, s
 sealed record SaidState(string Id, string Words, string By, long Version, DateTimeOffset Since);
 
 /// <summary>A session as the ledger folds it: open from `opened` until `exited`.</summary>
-sealed record SessionState(string Id, string Said, string Repo, string Title, string Brief, string? From, bool Exited, string? Landed, string? Reason, long Version, DateTimeOffset Since, DateTimeOffset Opened);
+sealed record LedgerState(string Id, string Said, string Repo, string Title, string Brief, string? From, bool Exited, string? Landed, string? Reason, long Version, DateTimeOffset Since, DateTimeOffset Opened);
 
 /// <summary>What was said, the sessions opened for it and how each exited, as one fact log; every state is a fold. A write is read, judged and appended under the log's lock, so
 /// two writers (of any process) meet one answer.</summary>
@@ -27,12 +27,12 @@ sealed class Ledger
         log = new FactLog<LedgerFact>(home, "ledger", clock);
     }
 
-    public IReadOnlyList<SessionState> Sessions() => Fold(log.Read()).Sessions;
+    public IReadOnlyList<LedgerState> Sessions() => Fold(log.Read()).Sessions;
 
     public IReadOnlyList<SaidState> Saids() => Read().Saids;
 
     /// <summary>Both folds from one read of the log; a said's version rises with its own fact and every fact of its sessions.</summary>
-    public (IReadOnlyList<SaidState> Saids, IReadOnlyList<SessionState> Sessions) Read() => Fold(log.Read());
+    public (IReadOnlyList<SaidState> Saids, IReadOnlyList<LedgerState> Sessions) Read() => Fold(log.Read());
 
     public SaidId Say(string words, string by)
     {
@@ -107,19 +107,19 @@ sealed class Ledger
         log.Append(new LedgerFact("exited", By: by, Session: session.Value, Landed: landed, Reason: reason));
     }
 
-    SessionState Find(SessionId session) =>
+    LedgerState Find(SessionId session) =>
         Sessions().FirstOrDefault(s => s.Id == session.Value) ?? throw WorkWords.Refuse($"no session {session.Value}", WorkWords.RefusedSession);
 
     /// <summary>Said, then opened under it, then exited once: a fact out of that order changes nothing.</summary>
-    static (List<SaidState> Saids, List<SessionState> Sessions) Fold(IReadOnlyList<(long Seq, DateTimeOffset At, LedgerFact Fact)> facts)
+    static (List<SaidState> Saids, List<LedgerState> Sessions) Fold(IReadOnlyList<(long Seq, DateTimeOffset At, LedgerFact Fact)> facts)
     {
         var saids = new List<SaidState>();
-        var sessions = new List<SessionState>();
+        var sessions = new List<LedgerState>();
         foreach (var (seq, at, f) in facts)
         {
             if (f is { Type: "said", Id: { } id } && saids.All(s => s.Id != id)) saids.Add(new SaidState(id, f.Words ?? "", f.By ?? "", seq, at));
             else if (f is { Type: "opened", Session: { } session, Said: { } said } && sessions.All(s => s.Id != session) && saids.Any(s => s.Id == said))
-                sessions.Add(new SessionState(session, said, f.Repo!, f.Title!, f.Brief ?? "", f.From, false, null, null, seq, at, at));
+                sessions.Add(new LedgerState(session, said, f.Repo!, f.Title!, f.Brief ?? "", f.From, false, null, null, seq, at, at));
             else if (f is { Type: "exited", Session: { } exit } && sessions.FindIndex(s => s.Id == exit) is var i and >= 0 && !sessions[i].Exited)
                 sessions[i] = sessions[i] with { Exited = true, Landed = f.Landed, Reason = f.Reason, Version = seq, Since = at };
             else continue;

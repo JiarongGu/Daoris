@@ -3,7 +3,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Drivers;
 
-/// <summary>What the transports that speak JSON-RPC lines to the agent's process share (D380, D387): starting it under the run's place, the tools the run serves, the turn that is
+/// <summary>What the transports that speak JSON-RPC lines to the agent's process share (D380, D387): starting it under the run's lease, the tools the run serves, the turn that is
 /// settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. The ACP transport and the Codex transport are the two; each adds its protocol's own
 /// open, turn and answers.</summary>
 internal abstract class ProcessTransport : ITransport
@@ -100,7 +100,7 @@ internal abstract class ProcessTransport : ITransport
         return Start.Read(words);
     }
 
-    /// <summary>The verdict on one ask of the agent's, <paramref name="request"/> as it sent it. One that carries a value Daoris holds, anywhere in its serialized text (its title, its
+    /// <summary>The reply to one ask of the agent's, <paramref name="request"/> as it sent it. One that carries a value Daoris holds, anywhere in its serialized text (its title, its
     /// arguments, a property's name), is refused at once: the seal stops a disclosure and never rewrites the act the gate decides on (design 46), and no agent needs its key in a
     /// command or a path. Else the run's mode answers it where its driver says the mode does (<paramref name="answer"/>), else the gate; an ask that fails is denied.</summary>
     protected async Task<PermissionReply> Ask(JsonNode? request, PermissionAsk ask, PermissionReply? answer = null)

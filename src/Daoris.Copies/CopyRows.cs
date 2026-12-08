@@ -101,7 +101,7 @@ internal sealed class CopyRows : IRowSource
                     s.Refused.Key == CopyWords.Unusable ? [new RowAction("remove", CopyWords.Say(CopyWords.ActRemove), true)] : [], evidence, []);
             else if (s.Held)
             {
-                // A held copy is about its branch (the key a line is published under) and states where it is and what it holds against its base, for the session rail.
+                // A held copy is about its branch (the key a session is published under) and states where it is and what it holds against its base, for the session rail.
                 yield return new Row(id, RowKind, 0, title, Text.Written(s.Branch ?? ""), RowState.Working, null, s.Since, null, [], evidence, [], Subject: s.Branch);
                 yield return new Row($"{id}/folder", "fact", 0, Text.Of(CopyWords.FactFolder), Text.Of(CopyWords.FactFolderHeld), RowState.Idle, null, s.Since, null,   // the copy's id is no row's text
                     open is null ? [] : [new RowAction(OpenFolder, CopyWords.Say(CopyWords.ActOpenFolder), false)], evidence, [], Shape.Fact, s.Branch, Class: "folder");

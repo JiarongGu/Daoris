@@ -138,9 +138,9 @@ sealed class Verbs(Home home, Units units, Action pressed)
     async Task<string> SignInAsync(string account, CancellationToken ct)
     {
         var found = units.Accounts.Find(account) ?? throw new Refusal($"no account {account}");
-        var verdict = await units.AccountRows.SignInAsync(found.Id, ct);   // Agents judges it and words it, as it does for the window's press
-        var said = RowsText.Say(verdict.Words);
-        return verdict.SignedIn ? said : throw new Refusal(said);
+        var result = await units.AccountRows.SignInAsync(found.Id, ct);   // Agents judges it and words it, as it does for the window's press
+        var said = RowsText.Say(result.Words);
+        return result.SignedIn ? said : throw new Refusal(said);
     }
 
     /// <summary>`agent update [kind] [--version v]`: the seat's own press, never evaluated (root is not).</summary>

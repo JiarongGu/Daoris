@@ -76,7 +76,7 @@ sealed class PluginRows(Plugins plugins, TimeProvider clock) : IRowSource
 /// <summary>Kind `plugin-row`: what each entry of a switched-on plugin's `rows` section shows, as its last answer to `rows.read@1` gave it, each row under the id
 /// it named (`plugin-row/&lt;plugin&gt;/&lt;entry&gt;/&lt;its id&gt;`), and one `plugin-entry` row an entry whose children are its rows in the order given. Its
 /// words are the plugin's, as written and never translated (an act's label too, through `plugins.row.act`, which says only the label); the detail says from which
-/// plugin, the evidence the asking that last changed it. A plugin draws a row as an `Inline`, an `Item` or a `Well` (a line where it names none) and sets only Idle, Working, Done
+/// plugin, the evidence the asking that last changed it. A plugin draws a row as an `Inline`, an `Item` or a `Well` (`Inline` where it names none) and sets only Idle, Working, Done
 /// or Failed (idle where it names none): what waits on root, and root's colour, are the core's. A row may instead be a form (`form { verb, label, field,
 /// prompt, confidential }`): one field root fills under the row's title (`Titled`), its words as written, `confidential` (true or false, or the answer is refused) drawing it masked and never shown back. An answer is bounded: at
 /// most 50 rows, 3 acts a row and 200 characters a title. A press on an act or a form's send, at the version the presser read, returns to the plugin with what it

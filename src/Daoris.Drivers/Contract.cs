@@ -55,7 +55,7 @@ public enum Asking { Asks, Full, ReadOnly, Own, Review }
 /// reviewer in its words), never the one asked for; PreAllowed where the settings the agent loads from the account's home allow some acts without asking.</summary>
 public sealed record ModeRan(string Id, Asking Asking, bool PreAllowed);
 
-/// <summary>A start. Admitted is the place the scheduler granted it. A run that has nothing to tell is finished by its starter (a session parks
+/// <summary>A start. Admitted is the lease the scheduler granted it. A run that has nothing to tell is finished by its starter (a session parks
 /// its part); a say to an agent that exited between turns reads the exit and ends the run.</summary>
 public sealed record StartRequest(AgentId Agent, AccountId? Account, string WorkingDirectory, string Prompt,
     string? Model, string? Effort, string? ResumeConversation, IReadOnlyList<Tool> Tools,
@@ -73,7 +73,7 @@ public interface IAgents
     IReadOnlyList<AgentInfo> Known { get; }
     Task<Run> StartAsync(StartRequest request, CancellationToken ct);
     /// <summary>The scheduler's ticket for a session's start, which nobody need await: what the start will be refused for is refused first, then it is queued under its seat. Once
-    /// granted, its place is given to the start (<see cref="StartRequest.Admitted"/>).</summary>
+    /// granted, its lease is given to the start (<see cref="StartRequest.Admitted"/>).</summary>
     Ticket Admit(StartRequest request, Seating seat);
     Task<Used?> ReadUsageAsync(AccountId account, CancellationToken ct);
     /// <summary>The owner's own read (a press): never refused for the failure backoff or the account's limit, and a sign-in near expiry is renewed first, as a start does. Where an agents

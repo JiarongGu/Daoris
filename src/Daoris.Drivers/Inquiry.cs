@@ -26,7 +26,7 @@ public static class Inquiries
         {
             var asked = new StartRequest(inquiry.Agent, inquiry.Account, inquiry.WorkingDirectory, inquiry.Prompt, inquiry.Model, inquiry.Effort, null, [],
                 (_, _) => Task.FromResult(PermissionReply.Deny("an inquiry reads and changes nothing")), RunMode.Read);
-            if (inquiry.For is { } seat) asked = asked with { Admitted = await agents.Admit(asked, seat).GrantedAsync(ct) };   // a one-shot run awaits its place, its patience its own; the run's deadline starts at the grant
+            if (inquiry.For is { } seat) asked = asked with { Admitted = await agents.Admit(asked, seat).GrantedAsync(ct) };   // a one-shot run awaits its lease, its patience its own; the run's deadline starts at the grant
             deadline.CancelAfter(inquiry.Deadline);
             reading = await agents.StartAsync(asked, deadline.Token);
         }

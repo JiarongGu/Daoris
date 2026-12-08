@@ -246,7 +246,7 @@ internal sealed class SessionRows : IRowSource
     static Row PartRow(string session, PartView part, SessionState state, LimitView? limit, PartFigures? figures, Func<string?, Words>? who)
     {
         var args = new Dictionary<string, string> { ["account"] = part.Account };
-        // The actor's own session (its role and agent, `Actors.Describe`) heads the part's detail; a tier not reported and how it ended are the catalogue's words.
+        // The actor's own line (its role and agent, `Actors.Describe`) heads the part's detail; a tier not reported and how it ended are the catalogue's words.
         var said = new Dictionary<string, Words>();
         if (part.Tier is { } tier) args["tier"] = tier;
         else said["tier"] = new Words(SessionManagerWords.TierUntold);

@@ -37,7 +37,7 @@ public sealed record Listed(string Kind, string Holder, string Name, string Repo
 /// <summary>Where an ask stands under a key: Position is 0 while held, else the 1-based position in the queue.</summary>
 public sealed record Standing(string Holder, int Position);
 
-/// <summary>A place taken: disposing it gives it back. A check granted short of the machine has a longer span (<see cref="Stretch"/>); one that waited past its patience is <see cref="Squeezed"/>.
+/// <summary>A lease taken: disposing it gives it back. A check granted short of the machine has a longer span (<see cref="Stretch"/>); one that waited past its patience is <see cref="Squeezed"/>.
 /// What the work took is learned only where its caller says it ended on its own (<see cref="Teach"/>): a kill or an early red teaches nothing.</summary>
 public sealed class AdmissionLease : IAsyncDisposable
 {
@@ -58,7 +58,7 @@ public sealed class AdmissionLease : IAsyncDisposable
     /// <summary>The span a work granted short of the processors or memory it needs runs under: its own, times need over room, at most three times.</summary>
     public TimeSpan Stretch(TimeSpan span) => span * Factor;
 
-    /// <summary>The process this place is for: its peak memory and processor time, read from its job, are what it has taken so far.</summary>
+    /// <summary>The process this lease is for: its peak memory and processor time, read from its job, are what it has taken so far.</summary>
     public void Watch(HeldProcess process)
     {
         var granted = Item.GrantedAt;
@@ -68,7 +68,7 @@ public sealed class AdmissionLease : IAsyncDisposable
     /// <summary>What the work has taken so far, where the caller measured it (a copy's disk).</summary>
     public void Spent(Cost used) => Item.Used = () => used;
 
-    /// <summary>The work ended on its own: what it took is learned when the place is given back.</summary>
+    /// <summary>The work ended on its own: what it took is learned when the lease is given back.</summary>
     public void Teach() => Item.Teach = true;
 
     public ValueTask DisposeAsync()
@@ -87,17 +87,17 @@ public sealed class Ticket
 
     internal Ticket(Scheduler owner, Scheduler.Item item) => (this.owner, this.item) = (owner, item);
 
-    /// <summary>The place once granted; null while the ask waits.</summary>
+    /// <summary>The lease once granted; null while the ask waits.</summary>
     public AdmissionLease? Lease => item.Source.Task.IsCompletedSuccessfully ? item.Source.Task.Result : null;
 
-    /// <summary>The place, awaited (a one-shot run's); cancelled, the ask leaves the queue.</summary>
+    /// <summary>The lease, awaited (a one-shot run's); cancelled, the ask leaves the queue.</summary>
     public Task<AdmissionLease> GrantedAsync(CancellationToken ct)
     {
         if (ct.CanBeCanceled && !item.Source.Task.IsCompleted) { var withdrawn = ct.Register(() => owner.Withdraw(item, ct)); _ = item.Source.Task.ContinueWith(_ => withdrawn.Dispose(), TaskScheduler.Default); }
         return item.Source.Task;   // itself: granted at a look, it is complete when the look returns
     }
 
-    /// <summary>Gives back what the ticket holds: its place in the queue, or the place it was granted and nobody used.</summary>
+    /// <summary>Gives back what the ticket holds: its place in the queue, or the lease it was granted and nobody used.</summary>
     public void Withdraw()
     {
         if (!owner.Withdraw(item, CancellationToken.None) && Lease is { } lease) _ = lease.DisposeAsync();
@@ -107,7 +107,7 @@ public sealed class Ticket
 /// <summary>The one scheduler of a host's work, in memory (docs/rebuild/30-scheduler.md): what may run now is the machine's reading against what that work took the last time it
 /// ran, and nothing is stored but those costs. Daoris first, everyone squeezes: nothing is reserved for what is not Daoris's, so with nothing of its own held an ask is
 /// admitted whatever the reading, and an ask past its patience is admitted over a busy reading. A look runs at each ask and release and, while anything but a key waits and only then,
-/// at a beat of its own: load outside Daoris changes with no event. An owner awaits its place (<see cref="TakeAsync"/>), or holds a ticket it does not await (<see cref="Queue"/>) and looks again when told <see cref="Changed"/>.</summary>
+/// at a beat of its own: load outside Daoris changes with no event. An owner awaits its lease (<see cref="TakeAsync"/>), or holds a ticket it does not await (<see cref="Queue"/>) and looks again when told <see cref="Changed"/>.</summary>
 public sealed class Scheduler : IDisposable
 {
     /// <summary>What a check is judged on until its own key has run: measured on this repository's own check.</summary>
@@ -164,7 +164,7 @@ public sealed class Scheduler : IDisposable
 
     internal DateTimeOffset Now => clock.GetUtcNow();
 
-    /// <summary>The place at once if the ask may start, else when it may; cancelled, it leaves the queue. A disk that stayed short past the patience refuses (<see cref="Refused"/>).</summary>
+    /// <summary>The lease at once if the ask may start, else when it may; cancelled, it leaves the queue. A disk that stayed short past the patience refuses (<see cref="Refused"/>).</summary>
     public Task<AdmissionLease> TakeAsync(AdmissionRequest ask, CancellationToken ct) => ct.IsCancellationRequested ? Task.FromCanceled<AdmissionLease>(ct) : Queue(ask).GrantedAsync(ct);
 
     /// <summary>The ask put in the queue and judged at once; its ticket keeps its place until it is granted or withdrawn, and nobody need await it.</summary>
@@ -266,7 +266,7 @@ public sealed class Scheduler : IDisposable
         }
         var (why, factor) = Short(w, cost, reading, now);
         if (why is null) return (AdmissionDecision.Admit, null, 1);
-        if (!held.Any(h => h.Measured && h.Sessional == w.Sessional)) return (AdmissionDecision.Admit, null, factor);   // nothing of its own family held (a builder holds its place only while it works, a check for its run): whatever the reading
+        if (!held.Any(h => h.Measured && h.Sessional == w.Sessional)) return (AdmissionDecision.Admit, null, factor);   // nothing of its own family held (a builder holds its lease only while it works, a check for its run): whatever the reading
         return (past ? AdmissionDecision.Squeeze : AdmissionDecision.Wait, why, factor);
     }
 

@@ -12,13 +12,13 @@ public class HolderRowsTests
     static readonly SaidState Said = new("a1", "export it and say so", "root", 1, T);
 
     // s1 was opened first and moved last: the order of the rows is the order of opening, not of the last move.
-    static SessionState Session(string id, string repo, bool exited = false, string? landed = null, string? reason = null) =>
+    static LedgerState Session(string id, string repo, bool exited = false, string? landed = null, string? reason = null) =>
         new(id, "a1", repo, "session " + id, "brief", null, exited, landed, reason, 1, T.AddMinutes(id == "s1" ? 9 : 5), T);
 
     [Fact]
     public void A_said_row_counts_its_ended_sessions_and_stands_waiting_with_none_working_with_one_open_and_done_with_all_ended_and_a_session_says_where_and_how_it_stands()
     {
-        Row Of(params SessionState[] sessions) => WorkRows.AskRows([Said], sessions).Single();
+        Row Of(params LedgerState[] sessions) => WorkRows.AskRows([Said], sessions).Single();
         Assert.Equal((RowState.Idle, T), (Of().State, Of().Since));   // no session was opened for it: nothing waits
         var mixed = Of(Session("s1", "api", true, "main@abcdef0123"), Session("s2", "docs"));
         Assert.Equal((RowState.Working, 1L, 2L, "line/s1,line/s2", T.AddMinutes(9)), (mixed.State, mixed.Figures!["done"], mixed.Figures["total"], string.Join(",", mixed.Children), mixed.Evidence.AsOf));   // its sessions by the row each runs as; known as of its newest session, never the moment it was read

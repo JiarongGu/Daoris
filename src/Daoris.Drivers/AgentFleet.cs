@@ -53,7 +53,7 @@ public sealed class AgentFleet(Accounts accounts, HeldProcesses held, TimeProvid
     public void Dispose() => life.Cancel();
 
     /// <summary>The scheduler's ticket for a session (the machine's room only: an account's limit is its caller's, a session's placement or a reader's refusal), never awaited here. What the
-    /// start will be refused for is refused first, a start with no account named or owed and none of its agent open among it, as it would be at the start. The place is held until the
+    /// start will be refused for is refused first, a start with no account named or owed and none of its agent open among it, as it would be at the start. The lease is held until the
     /// process ends; the start given it gives it back where it fails.</summary>
     public Ticket Admit(StartRequest request, Seating seat)
     {

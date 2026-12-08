@@ -328,11 +328,11 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
         }
     }
 
-    // The gate's own judge, by the name of the act, as for ACP; the verdict is the decision the method takes.
+    // The gate's own judge, by the name of the act, as for ACP; the reply is the decision the method takes.
     async Task Answer(JsonNode id, string method, JsonObject p)
     {
-        var verdict = await Ask(p, CodexShapes.Ask(method, p, conversation));
-        try { Send(new JsonObject { ["id"] = id, ["result"] = CodexShapes.Decision(method, verdict, p) }); }
+        var reply = await Ask(p, CodexShapes.Ask(method, p, conversation));
+        try { Send(new JsonObject { ["id"] = id, ["result"] = CodexShapes.Decision(method, reply, p) }); }
         catch (IOException) { }
     }
 

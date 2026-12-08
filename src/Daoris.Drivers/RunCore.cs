@@ -4,9 +4,9 @@ using Daoris.Kernel;
 
 namespace Daoris.Drivers;
 
-/// <summary>What a run's door reports into. Facts are handed on in the order they happen, those that change the account after they are recorded into it; once the
+/// <summary>What a run's transport reports into. Facts are handed on in the order they happen, those that change the account after they are recorded into it; once the
 /// run is closing or ended nothing more is taken, and Ended is the last. It also holds whether a turn runs, so a say, a finish and a
-/// door agree on it.</summary>
+/// transport agree on it.</summary>
 internal sealed class RunCore(Accounts accounts, AccountId account, TimeProvider clock, Func<CancellationToken, Task<Used?>> readUsageAfterTurn, AdmissionLease? lease = null)
 {
     readonly Channel<RunFact> channel = Channel.CreateUnbounded<RunFact>(new UnboundedChannelOptions { SingleReader = true });
