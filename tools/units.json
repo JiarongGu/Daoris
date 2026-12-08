@@ -44,7 +44,7 @@
         "tests/Daoris.Hal.Tests/"
       ],
       "ceiling": {
-        "production": 675,
+        "production": 676,
         "tests": 430,
         "ratio": 0.64
       }
