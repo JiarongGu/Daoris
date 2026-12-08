@@ -16,7 +16,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 |`Shape.Line`|`Shape.Inline`|inline element|one row in a flow, not a block
 |`LinePeer`|`JsonLinesPeer`|pipe reader|a peer speaking one JSON object per text line, over any duplex pipe
 |the kernel's platform code (`Child`, `JobObject`, `HeldProcesses`, `ProgramResolution`, `WindowsMachine`)|`Daoris.Hal` (D413)|HAL, the system layer|it abstracts the platform's processes, jobs and machine readings, not hardware; only the Host references it
-|`HeldProcesses` as the callers held it, `HeldProcess`|`IProcesses`, `IProcess` (the process port); `HeldProcesses` is Hal's real side|process creation, a process handle|its streams are pipes (`IDuplexPipe`); a test gives its own side
+|`HeldProcesses` as the callers held it, `HeldProcess`|`IProcesses`, `IProcess` (the process port); `HeldProcesses` is Hal's real side|process creation, a process handle|its input is a `PipeWriter` and each output stream one `LineReader` for its life; a test gives its own side
 |`LineSource`|`LineReader`|line discipline|reads any `PipeReader`, not a process's stream
 |scheduler `Place`, `Ask`, private `Verdict`|`AdmissionLease`, `AdmissionRequest`, `AdmissionDecision`|scheduler admission|an exclusive key (a landing's) waits for its holder whatever the headroom; the rest is admitted on measured headroom, not a fixed quota
 |`AcpDoor`, `CodexDoor`, `ProcessDoor`, `IDoor`, `DoorStart`|`AcpTransport`, `CodexTransport`, `ProcessTransport`, `ITransport`, `TransportStart`|device transport|the connection a driver speaks over
@@ -43,7 +43,8 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
   `Called.Verdict` keeps its name but holds who a permission ask was put to (`root` or `role:<r>`); its answer is the
   call's `Outcome`.
 - **act**: the operation one actor asks, as data (D412, `docs/rebuild/34-acts.md`): the kernel's immutable `Act` (its OS twin is a system call's arguments as the kernel reads them; Cedar's request); `Rule.Act` names the kind a rule is for, the kernel's static `Acts` holds the held act names, and Map's `CorrectionAct` is an edge's correction (stored as `Correction.Act`).
-- **machine**: the kernel's `IMachine` (to move to the system layer), the "machine" place, `WorkOptions.Machine`.
+- **machine**: the kernel's `IMachine` port (its Windows reading is the system layer's `WindowsMachine`, D413), the
+  "machine" place, `WorkOptions.Machine`.
 - **usage**: `AccountUsage` is a provider's limits and spend; `Tokens`, `Spent` and the fact `Used` are clear.
 - **press**: the row's press, a button's act, and the kernel row `Press`.
 - Actor, role, rule, gate, copy, bus, request, fact log, row, driver, account (a provider credential, never an OS user),

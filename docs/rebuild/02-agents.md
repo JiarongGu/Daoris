@@ -33,7 +33,7 @@ public sealed class FileStore            // one JSON document per file, written 
 public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments, string WorkingDirectory,
     IReadOnlyDictionary<string, string?> Environment, bool ClearInherited, string? Stdin)
 {
-    public int MaxLine { get; init; } = int.MaxValue;   // the bounded run's line bound on both streams
+    public int MaxLine { get; init; } = int.MaxValue;   // a longer line ends that stream's read with an InvalidDataException
 }
 
 // The process port (D413, docs/rebuild/35-core-and-hal.md); the Host composes Hal's HeldProcesses, which records pid, start time and
@@ -45,13 +45,14 @@ public interface IProcesses
 }
 public interface IProcess : IAsyncDisposable
 {
-    IDuplexPipe Pipe { get; }                              // Input: its stdout; Output: its stdin (PipeText.WriteLine: UTF-8, no BOM)
-    PipeReader Error { get; }
+    PipeWriter Input { get; }                              // its stdin (PipeText.WriteLineAsync: UTF-8, no BOM, awaited without a thread)
+    LineReader Lines { get; }                              // stdout as lines, one reader for its life, each line at most the spec's MaxLine
+    LineReader ErrorLines { get; }
     Task<int> Exited { get; }
     ProcessUsage? Usage { get; }
     Task EndTreeAsync();                                   // the whole tree (a Windows job object), then the record goes
 }
-// ProcessRuns: Lines and ErrorLines (LineReader over the pipes) and RunAsync, the one bounded run.
+// ProcessRuns.RunAsync: the one bounded run, over the port.
 ```
 
 Facts from the harvest it must hold: no console window; streams UTF-8 explicitly; an npm-installed program starts as
