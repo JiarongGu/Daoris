@@ -1,21 +1,21 @@
 {
-  "testStub": "Daoris.Drivers.Stub",
+  "testStub": "Daoris.Testing",
   "onChange": [
     "copies",
     "delivery",
     "map",
     "plugins",
-    "host",
-    "sessions"
+    "host"
   ],
-  "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route); Host and Sessions are whole-stack suites until the route's slices 3 and 4 rewrite them. The whole set runs with --all at the route's phase ends.",
+  "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route); Host is a whole-stack suite until the route's slice 3 rewrites it; Sessions left the list in 1b, its tests on folder copies and the in-memory process, a core suite of seconds. The whole set runs with --all at the route's phase ends.",
   "system": "hal",
   "core": [
     "kernel",
     "access",
-    "work"
+    "work",
+    "sessions"
   ],
-  "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census). Sessions is core by design 52's route and joins once its tests start no real process: until then they start the stub agent through the real process host (docs/rebuild/35-core-and-hal.md).",
+  "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census). Sessions joined in 1b, once its tests ran the stub agent in memory (docs/rebuild/35-core-and-hal.md).",
   "units": [
     {
       "id": "kernel",
@@ -59,7 +59,7 @@
       ],
       "tests": [
         "tests/Daoris.Drivers.Tests/",
-        "tests/Daoris.Drivers.Stub/"
+        "tests/Daoris.Testing/"
       ],
       "ceiling": {
         "production": 5414,

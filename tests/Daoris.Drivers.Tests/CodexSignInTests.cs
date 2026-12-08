@@ -93,7 +93,7 @@ public class CodexSignInTests : IDisposable
     {
         var id = h.Accounts.Add(new AgentId(kind), h.Home("a"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => h.Fleet.SignInAsync(id, CancellationToken.None, p => throw new InvalidOperationException("the card broke")));
-        Assert.Empty(new HeldProcesses(h.Dir.Sub("records")).LivePrograms());
+        Assert.Empty(h.Processes.LivePrograms());
     }
 
     [Fact]
@@ -155,16 +155,6 @@ public class CodexSignInTests : IDisposable
 
         var home = h.Home("a");
         Assert.Equal("login-browser", File.ReadAllText(Path.Combine(home, "login-cancelled")));
-        Assert.True(Ended(int.Parse(File.ReadAllText(Path.Combine(home, "login-pid")))));
-    }
-
-    static bool Ended(int pid)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(pid);
-            return process.HasExited;
-        }
-        catch (ArgumentException) { return true; }   // no process has the id now
+        Assert.True(((MemoryProcesses)h.Processes).ExitOf(int.Parse(File.ReadAllText(Path.Combine(home, "login-pid")))).IsCompleted);   // the server ended
     }
 }

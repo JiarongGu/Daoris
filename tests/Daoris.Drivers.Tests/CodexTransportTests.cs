@@ -291,8 +291,13 @@ public class CodexTransportTests : IDisposable
     public async Task A_say_to_a_run_whose_server_exited_between_turns_ends_the_run_as_the_ACP_door_does()
     {
         var (run, facts) = await Play([.. Opening, Completed, In("""{"exit":true}""")]);
-        await facts.ThroughTurn();
-        await run.SayAsync("are you there", CancellationToken.None);
-        Assert.IsType<Ended>((await facts.ThroughEnd()).Last());
+        var read = await facts.ThroughTurn();
+        if (read.Last() is not Daoris.Drivers.Ended)   // the run may see the server end before anyone speaks: then there is nothing to say to
+        {
+            try { await run.SayAsync("are you there", CancellationToken.None); }
+            catch (InvalidOperationException) { }   // it saw the end meanwhile: a say to an ended run is refused as such
+            read = await facts.ThroughEnd();
+        }
+        Assert.IsType<Daoris.Drivers.Ended>(read.Last());
     }
 }

@@ -1,16 +1,16 @@
 using Daoris.Kernel;
 using Xunit;
 
-namespace Daoris.Hal.Tests;
+namespace Daoris.Testing;
 
 /// <summary>The process port's contract (design 52, `docs/rebuild/35-core-and-hal.md`): what every side of <see cref="IProcesses"/> does, written once over the
-/// port. A side gives its host and the programs the cases start, each named by what it does (the real side, <see cref="HeldProcessesTests"/>, as `node -e`
-/// one-liners). A case asserts what the port promises, never how a side keeps it; what only the real side has (a job's usage, a shim's resolution, a record's
+/// port. A side gives its host and the programs the cases start, each named by what it does (the real side, HeldProcessesTests in Hal's tests, as `node -e`
+/// one-liners; the fake side, MemoryProcessesTests in the kernel's tests, as in-memory programs). A case asserts what the port promises, never how a side keeps it; what only the real side has (a job's usage, a shim's resolution, a record's
 /// failure) is the real side's own.</summary>
 public abstract class ProcessContract : IDisposable
 {
     protected static readonly TimeSpan Guard = TimeSpan.FromSeconds(30);
-    private protected readonly Scratch Dir = new();
+    protected readonly Scratch Dir = new();
     readonly List<IProcess> started = [];
 
     protected abstract IProcesses Processes { get; }

@@ -35,7 +35,7 @@ sealed record Ran(int Exit, string Out, string Error);
 sealed class Home : IDisposable
 {
     public static readonly string Exe = System.IO.Path.Combine(AppContext.BaseDirectory, "daoris-host" + (OperatingSystem.IsWindows() ? ".exe" : ""));
-    public static readonly string StubExe = System.IO.Path.Combine(AppContext.BaseDirectory, "Daoris.Drivers.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+    public static readonly string StubExe = Daoris.Testing.StubAgent.Executable;
 
     readonly Scratch scratch = new();
     readonly List<Process> started = [];

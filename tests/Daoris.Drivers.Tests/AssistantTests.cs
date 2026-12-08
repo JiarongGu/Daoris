@@ -164,7 +164,7 @@ public sealed class AssistantTests : IDisposable
 
         machine = new(["orchard"], ["orchard"], ["orchard"], false);
         assistant.Refresh();
-        var setUp = await Seen(r => r.Id == "start/3");
+        var setUp = await Seen(r => r.Id == "start/3" && r.State != RowState.Todo);   // the step as this machine stands, not one the sign-in's refresh sent before it
         Assert.Equal((RowState.NeedsYou, "repository/orchard"), (setUp.State, setUp.Opens));
 
         machine = new(["orchard"], [], [], false);

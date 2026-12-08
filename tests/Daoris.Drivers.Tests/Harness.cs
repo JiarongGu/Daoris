@@ -13,7 +13,8 @@ sealed class RealFactAttribute : FactAttribute
     }
 }
 
-/// <summary>A fleet over the stub agent, with accounts in a scratch folder.</summary>
+/// <summary>A fleet over the stub agent, with accounts in a scratch folder. The stub runs in memory (design 52's testing project); `real` starts it as the
+/// process it is, through the system layer, for what only a real process shows.</summary>
 sealed class Harness : IDisposable
 {
     public static readonly TimeSpan Guard = Patience.Span;
@@ -24,17 +25,19 @@ sealed class Harness : IDisposable
     public readonly AgentFleet Fleet;
     /// <summary>The scheduler over the machine a test gave; an unloaded machine where none was given.</summary>
     public readonly Scheduler Scheduler;
+    /// <summary>The processes the fleet starts: the stub in memory, or for real.</summary>
+    public readonly IProcesses Processes;
     readonly List<Run> runs = [];
 
-    public static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Drivers.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
+    public static string Stub => StubAgent.Executable;
 
     /// <summary>The fleet's deadlines are its own, on <see cref="Clock"/>: one ends only where a test moves the clock past it.</summary>
-    public Harness(Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null, Func<string, IReadOnlyList<AgentAdapter>>? adapters = null)
+    public Harness(Func<AgentFleetOptions, AgentFleetOptions>? with = null, TestMachine? machine = null, Func<string, IReadOnlyList<AgentAdapter>>? adapters = null, bool real = false)
     {
         Accounts = new Accounts(new FileStore(Dir.Sub("store")), Clock, adapters?.Invoke(Dir.Path) ?? TestAgents.All, TestAgents.Protection);
         Scheduler = new Scheduler(machine ?? new TestMachine(), Clock, new FileStore(Dir.Sub("costs")));
-        var held = new HeldProcesses(Dir.Sub("records"));
-        Fleet = new AgentFleet(Accounts, held, Clock, (with ?? (o => o))(new AgentFleetOptions
+        Processes = real ? new HeldProcesses(Dir.Sub("records")) : StubAgent.InMemory();
+        Fleet = new AgentFleet(Accounts, Processes, Clock, (with ?? (o => o))(new AgentFleetOptions
         {
             Toolchain = TestAgents.Pointing(Dir.Sub("toolchain-home"), Stub, "stub", "stub-second", "stub-replay", "stub-codex", AgentId.CodexAcp.Value, "gemini-cli"),
             Scratch = Dir.Sub("launch"),

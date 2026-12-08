@@ -10,21 +10,6 @@ using WorkUnit = Daoris.Work.Work;
 
 namespace Daoris.Sessions.Tests;
 
-/// <summary>A folder of a test's own under the test output's `scratch`, removed with it as far as it will go.</summary>
-sealed class Scratch : IDisposable
-{
-    public string Path { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "scratch", Guid.NewGuid().ToString("N"));
-
-    public Scratch() => Directory.CreateDirectory(Path);
-
-    public string Sub(string name) => System.IO.Path.Combine(Path, name);
-
-    public void Dispose()
-    {
-        try { Directory.Delete(Path, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
-}
-
 /// <summary>The fleet over the stub, noting each start so a test can see what a part was given.</summary>
 sealed class SpyAgents(IAgents inner) : IAgents
 {
@@ -230,6 +215,8 @@ sealed class World : IDisposable
     public readonly List<string> Logged = [];
     public readonly SemaphoreSlim LoggedSignal = new(0);
     public readonly FakeClock Clock = new();
+    /// <summary>The processes of the host now: the stub agent in memory, ended where it stands at a restart.</summary>
+    public MemoryProcesses Processes = null!;
     /// <summary>The folder role holders run in, where a repository's checkout would be.</summary>
     public string Place => Directory.CreateDirectory(Scratch.Sub("place")).FullName;
     /// <summary>Whether the supervisor role is seated for the sessions (nobody holds it in Work, so what a session asks it stands vacant: root answers).</summary>
@@ -307,10 +294,10 @@ sealed class World : IDisposable
     {
         Scheduler = new Scheduler(Machine, Clock);
         Copies.Hold = HeldTakes?.Task;
-        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Drivers.Stub" + (OperatingSystem.IsWindows() ? ".exe" : ""));
-        Fleet = new AgentFleet(Accounts, new HeldProcesses(Scratch.Sub("held")), Clock, new AgentFleetOptions
+        Processes = StubAgent.InMemory();   // the stub agent runs in this process: a part starts no process
+        Fleet = new AgentFleet(Accounts, Processes, Clock, new AgentFleetOptions
         {
-            Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), stub, "stub", "stub-second"),
+            Toolchain = TestAgents.Pointing(Scratch.Sub("toolchain-home"), StubAgent.Executable, "stub", "stub-second"),
             Zone = TimeZoneInfo.Utc,
             OpenTimeout = Timeout.InfiniteTimeSpan, ReadTimeout = Timeout.InfiniteTimeSpan,   // the fleet's deadlines are on the clock the tests move for the sessions' own timers: none ends an agent's open or read
             Scheduler = Scheduler,
@@ -341,11 +328,7 @@ sealed class World : IDisposable
     {
         SessionManager.Life.Cancel();
         holders.Cancel();
-        foreach (var record in Directory.GetFiles(Scratch.Sub("held")))
-        {
-            try { System.Diagnostics.Process.GetProcessById(int.Parse(Path.GetFileNameWithoutExtension(record))).Kill(true); }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or FormatException) { }
-        }
+        Processes.Crash();
         // The fleet that outlives the kill notes each death against its account, as a dead host would not: those strikes are not the crash's.
         // The restarted host reads a copy of the accounts as the kill left them, cleared of strikes; a strike the old fleet notes later, however
         // long a loaded machine takes to note it, lands in the folder nobody reads.

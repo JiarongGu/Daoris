@@ -15,7 +15,7 @@ authorises.
   (tests' `Support` today, the Host next) wires Work's implementations into Delivery and Sessions.
 - A project reference census: `tools/rebuild-checks.ts` gains a step that reads each new project's references and fails
   on any not in this table (the table lives in `tools/units.json`: each judged unit's `references`, and the top-level
-  `testStub` naming the stub agent; a unit that composes the others says `"any"`, and a unit without `references` fails, so a
+  `testStub` naming the testing project, `Daoris.Testing`, which holds the stub agent and the ports' fakes (D413); a unit that composes the others says `"any"`, and a unit without `references` fails, so a
   field left out never skips a unit and a rename carries its own table):
   Kernel → nothing; Drivers → Kernel; Copies → Kernel; Access → Kernel; Work → Kernel, Access; Delivery → Kernel, Drivers,
   Copies; Sessions → Kernel, Drivers, Copies, Delivery, Work, Access; Map → Kernel, Copies; Plugins, Views → Kernel; Hal → Kernel

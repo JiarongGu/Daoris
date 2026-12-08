@@ -155,7 +155,9 @@ public class PatternsTests
             links.Add(at);
             if (!OperatingSystem.IsWindows()) { Directory.CreateSymbolicLink(at, target); return; }
             var junction = new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "mklink", "/J", at, target }, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+#pragma warning disable RS0030   // the one process these tests start: .NET has no call that makes a junction, and cmd's mklink makes one with no elevation
             using var make = Process.Start(junction)!;
+#pragma warning restore RS0030
             Assert.True(make.WaitForExit(30_000) && make.ExitCode == 0, "the junction could not be made");
         }
         try

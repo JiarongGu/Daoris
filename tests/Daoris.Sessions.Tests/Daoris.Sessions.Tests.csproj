@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\..\src\Rebuild.props" />
+  <Import Project="..\..\src\Banned.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
     <VSTestBlameHangTimeout>5min</VSTestBlameHangTimeout>
@@ -19,8 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Sessions\Daoris.Sessions.csproj" />
-    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
-    <Using Include="Daoris.Hal" />
-    <ProjectReference Include="..\Daoris.Drivers.Stub\Daoris.Drivers.Stub.csproj" />
+    <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
+    <Using Include="Daoris.Testing" />
   </ItemGroup>
 </Project>

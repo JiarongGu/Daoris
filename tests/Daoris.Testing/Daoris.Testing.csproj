@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\src\Rebuild.props" />
+  <!-- The one testing project (design 52, D413): the fake side of the kernel's process port (MemoryProcesses), the port's contract that both sides run, the
+       scratch folder, and the stub agent: its logic (StubAgent), which an in-memory process runs, and as this project's executable, which the real side starts. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.extensibility.core" Version="2.9.2" />
+    <PackageReference Include="xunit.assert" Version="2.9.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Daoris.Kernel\Daoris.Kernel.csproj" />
+  </ItemGroup>
+</Project>

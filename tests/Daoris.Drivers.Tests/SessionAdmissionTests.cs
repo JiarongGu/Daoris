@@ -34,7 +34,7 @@ public class SessionAdmissionTests
     public async Task A_session_teaches_its_memory_at_a_cancel_or_a_finish_and_a_failed_run_teaches_nothing()
     {
         if (!OperatingSystem.IsWindows()) return;   // what a process took is read from its job object
-        using var h = new Harness(machine: new TestMachine());
+        using var h = new Harness(machine: new TestMachine(), real: true);   // the real side: an in-memory process measures nothing
         await h.SignedIn(TestAgents.Stub, "a");
         Dictionary<string, List<Cost>>? Learned() => new FileStore(h.Dir.Sub("costs")).Read<Dictionary<string, List<Cost>>>("costs");
 

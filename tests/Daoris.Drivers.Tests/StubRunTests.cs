@@ -90,9 +90,13 @@ public class StubRunTests : IDisposable
         Assert.Equal("Bash", Assert.Single(heard).Tool);
     }
 
-    [Fact]
-    public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // the real side: the stub as the process it is, through its own console, held by its job
+    public async Task A_start_says_names_its_tier_ends_its_turn_then_hands_on_the_usage_it_read_and_finishes_done(bool real)
     {
+        using var own = real ? new Harness(real: true) : null;
+        var h = own ?? this.h;
         var account = await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await h.Start(h.Request("hello", model: "stub-large"));
         Assert.Equal(account, run.Account);
@@ -111,7 +115,7 @@ public class StubRunTests : IDisposable
 
         await run.FinishAsync();
         Assert.Equal(EndKind.Done, Assert.IsType<Ended>(Assert.Single(await facts.ThroughEnd())).Kind);
-        Assert.Equal(AccountState.Ready, StateOf(account));
+        Assert.Equal(AccountState.Ready, h.Accounts.List().Single(a => a.Id == account).State);
     }
 
     // An agent that stopped reading mid-turn while its answers piled up past what its input holds: the stop's interrupt waits behind them no longer than its grace
@@ -134,7 +138,7 @@ public class StubRunTests : IDisposable
         Assert.False(stopping.IsCompleted);   // the interrupt waits behind the answers the agent reads none of
         h.Clock.Now = due;
         await stopping.WaitAsync(Harness.Guard);
-        Assert.Empty(new HeldProcesses(h.Dir.Sub("records")).LivePrograms());
+        Assert.Empty(h.Processes.LivePrograms());
     }
 
     [Fact]
@@ -209,9 +213,13 @@ public class StubRunTests : IDisposable
         Assert.Contains("https://***@host.example", raw);
     }
 
-    [Fact]
-    public async Task A_cancel_reaps_the_agent_and_what_it_started_and_ends_cancelled()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // the real side: the stub as the process it is, through its own console, held by its job
+    public async Task A_cancel_reaps_the_agent_and_what_it_started_and_ends_cancelled(bool real)
     {
+        using var own = real ? new Harness(real: true) : null;
+        var h = own ?? this.h;
         await h.SignedIn(TestAgents.Stub, "a");
         var (run, facts) = await h.Start(h.Request("stub:spawn"));
         var held = One<Said>(await facts.Until(f => f is Said)).Text["child holds ".Length..];

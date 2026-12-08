@@ -11,8 +11,9 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 
 - `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock (the processes' real side
   is in `src/Daoris.Hal/` since D413).
-- `src/Daoris.Drivers/` and `tests/Daoris.Drivers.Tests/`; `tests/Daoris.Drivers.Stub/`, a small console agent speaking ACP
-  that the tests (and later M1) drive; it counts as Agents test lines.
+- `src/Daoris.Drivers/` and `tests/Daoris.Drivers.Tests/`; the stub agent, a small agent speaking ACP that the tests drive, is
+  `StubAgent` in `tests/Daoris.Testing/` (D413, 1b): one logic that project's executable runs as a process and an in-memory process
+  runs in the test's own; it counts as Agents test lines.
 - `Daoris.Rebuild.slnx` at the root holds them. `net10.0`, nullable on, warnings as errors, no package beyond the SDK
   and the test framework the old tests use (xunit).
 - A unit's public types are its contract; everything else is `internal`. Drivers references Kernel only.
@@ -404,7 +405,7 @@ public sealed class Accounts                              // over FileStore, the
    file-level, no agent process.
 2. The transports, the stub, runs, usage reads, resume; the real smoke.
 
-Slice 2 as built (`AgentFleet : IAgents`, `AcpTransport`, `Daoris.Drivers.Stub`; the served tools are `ServedTools`, which every transport uses and none duplicates):
+Slice 2 as built (`AgentFleet : IAgents`, `AcpTransport`, the stub agent, now `StubAgent` in `Daoris.Testing`; the served tools are `ServedTools`, which every transport uses and none duplicates):
 
 - A run ends when its agent fails (the failure's facts, then `Ended`), when the caller cancels (`Cancelled`) or finishes
   (`FinishAsync`, `Done`); a clean turn is `TurnEnded` and the run waits for `SayAsync`. `TurnEnded` is emitted first;

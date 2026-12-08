@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Daoris.Kernel/Daoris.Kernel.csproj" />
     <Project Path="tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj" />
+    <Project Path="tests/Daoris.Testing/Daoris.Testing.csproj" />
     <Project Path="src/Daoris.Hal/Daoris.Hal.csproj" />
     <Project Path="tests/Daoris.Hal.Tests/Daoris.Hal.Tests.csproj" />
     <Project Path="src/Daoris.Access/Daoris.Access.csproj" />
@@ -9,7 +10,6 @@
     <Project Path="src/Daoris.Copies/Daoris.Copies.csproj" />
     <Project Path="tests/Daoris.Copies.Tests/Daoris.Copies.Tests.csproj" />
     <Project Path="src/Daoris.Drivers/Daoris.Drivers.csproj" />
-    <Project Path="tests/Daoris.Drivers.Stub/Daoris.Drivers.Stub.csproj" />
     <Project Path="tests/Daoris.Drivers.Tests/Daoris.Drivers.Tests.csproj" />
     <Project Path="src/Daoris.Delivery/Daoris.Delivery.csproj" />
     <Project Path="tests/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
