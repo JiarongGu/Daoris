@@ -40,7 +40,7 @@ Builders read this note and `05-lines-harvest.md`.
 // A line is named by its session's id (`SessionId`, Kernel, minted `s-<8 hex>` by Work): its log is `sessions/<id>.jsonl`, its branch and its copy's holder are the id.
 public enum Level { Ordinary, Now }
 
-public sealed class Lines : IDisposable   // the unit itself: there is no interface over it, its one consumer is the host
+public sealed class SessionManager : IDisposable   // the unit itself: there is no interface over it, its one consumer is the host
 {
     Task<SessionId> StartAsync(SessionId session, RepoId repo, CancellationToken ct);   // takes the session and its own copy, opens the builder
     Task SayAsync(SessionId line, string words, Level level, string by, CancellationToken ct);

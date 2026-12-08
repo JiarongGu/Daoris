@@ -33,8 +33,8 @@ sheet, never back here as a row.
   navigation itself (`MainForm.Pin`), and Shenora gets a navigation policy and a source check in its own repository.
 - **RUNJOIN1** (views, lines): a line's panel finds its delivery run by the run's title being the line's quest; the line row names
   its run instead, so the join is a link and not a convention.
-- **TASKGROUP1** (kernel): no background task is started and forgotten (`_ = Task.Run`, in the ACP door, the Host's pipes, the
-  holder runner, a line's pump): a kernel task group gives each one an owner, a cancel, a deadline and a logged fault, and a
+- **TASKGROUP1** (kernel): no background task is started and forgotten (`_ = Task.Run`, in the ACP transport, the Host's pipes, the
+  holder runner, a session's pump): a kernel task group gives each one an owner, a cancel, a deadline and a logged fault, and a
   census of the forgotten ones only falls. In passing, where a slice touches that code.
 - **JOBOBJECT1** (kernel): the agents' processes sit in a job object of the Host, so a Host that dies takes their trees
   with it instead of leaving them running on an account. In passing.

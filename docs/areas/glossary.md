@@ -12,15 +12,15 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 |Was|Now|OS twin|Where it differs
 |---|---|---|---|
 |`Line` (a session)|`Session`, `StandingSession`, `SessionKind`, `SessionFact`, `SessionState`, `SessionRows`, `SessionDelivery`, `ISessionDeeds`, `SessionManager`|session, task|a session lasts across restarts and holds parts (conversations); it is not a login
-|`Rows.Act` (a row's button)|`RowAction`|menu action|it carries a verb and arguments to the host
+|`Rows.Act` (a row's button)|`RowAction`|menu action|it carries no arguments: a verb, its label, and what it opens or asks
 |`Shape.Line`|`Shape.Inline`|inline element|one row in a flow, not a block
 |`LinePeer`|`JsonLinesPeer`|pipe reader|a peer speaking one JSON object per text line
-|scheduler `Place`, `Ask`, private `Verdict`|`AdmissionLease`, `AdmissionRequest`, `AdmissionDecision`|scheduler admission|admission is by measured headroom, not a fixed quota
+|scheduler `Place`, `Ask`, private `Verdict`|`AdmissionLease`, `AdmissionRequest`, `AdmissionDecision`|scheduler admission|an exclusive key (a landing's) waits for its holder whatever the headroom; the rest is admitted on measured headroom, not a fixed quota
 |`AcpDoor`, `CodexDoor`, `ProcessDoor`, `IDoor`, `DoorStart`|`AcpTransport`, `CodexTransport`, `ProcessTransport`, `ITransport`, `TransportStart`|device transport|the connection a driver speaks over
 |Access `Verdict`|`Decided`|access decision|the stored property `PolicyFact.Verdict` keeps its key
 |`PermissionVerdict`, `VerdictKind`|`PermissionReply`, `ReplyKind`|reply|the answer to an agent's permission request
 |`SignInVerdict`|`SignInResult`|login result|a provider account's sign-in, never an OS user
-|`Views.Seat`, `HostRuntime.Seat`|`OwnerSurface`|shell|window or pipe; not `Console`, which shadows `System.Console`
+|`Views.Seat`, `HostRuntime.Seat`|`OwnerSurface`|shell|the window's: its views and root's actor. The headless host's console (`--seat console`, its standard input) has a seat of its own that presses as that root; the command line's pipe is anonymous and holds none. Not `Console`, which shadows `System.Console`
 |Get Started's `Machine`|`SetupStatus`|setup|what Get Started shows about this machine's setup
 |the pipe's `Press(Verb, Args)`|`PipeCommand`|command line|not `Command`: the process `Command` and `Shape.Command` exist
 |the kernel's `Usage`|`ProcessUsage`|rusage|CPU and memory of a held process
@@ -33,11 +33,12 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
   Notes written before R3 (`docs/rebuild/`) say *line* for a session.
 - **part**: one conversation of a session. `PartAsk` and the act `ask.part` stay: the act is in the owner's rules and
   `ask_part` in stored facts.
-- **seat**: the casting of a role (Kernel `Seat`), a window word.
+- **seat**: the casting of a role (Kernel `Seat`), a window word, and the headless host's console seat (`--seat console`).
 - **place**: the policy's scope (machine, group, repository) and the window's places; the scheduler's slot is a lease.
 - **door**: an entrance into Daoris (the pipe, the window, a served tool), and Get Started's row class `door`.
-- **verdict**: a check's or a reviewer's judged answer (Doctrine `Verdict`, the reviewer patterns, the stored
-  `Called.Verdict`).
+- **verdict**: a check's or a reviewer's judged answer (Doctrine `Verdict`, the reviewer patterns). The stored
+  `Called.Verdict` keeps its name but holds who a permission ask was put to (`root` or `role:<r>`); its answer is the
+  call's `Outcome`.
 - **act**: the operation named in a rule (`Call.Act`, `Rule.Act`) and Map's stored `Act`.
 - **machine**: the kernel's `IMachine` (to move to the system layer), the "machine" place, `WorkOptions.Machine`.
 - **usage**: `AccountUsage` is a provider's limits and spend; `Tokens`, `Spent` and the fact `Used` are clear.
@@ -53,5 +54,8 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - The row-kind constant `"line"` is `SessionRows.SessionRowKind`; the value stays for the window.
 - A scheduler's `Standing.Position` is a place in a queue; `AdmissionLease` is what a granted request holds.
 - Where a session meets Work's session of the same id, Work's is the *ledger session* (a test holding both names it
-  `ledger`). A held `SessionManager` is `manager`; the row a session is drawn as is its row (Views' `SessionOf`, a
-  test's `SessionRow`).
+  `ledger`). A held `SessionManager` is `manager`; the row a session is drawn as is its row (a test's `SessionRow`);
+  `SessionOf` (Views', Sessions') answers the session id a row is about, not the row.
+- Work's fold of the ledger is `LedgerState` (it folds the ledger session), so `SessionState` is Sessions' alone.
+- `Decided` is the gate's record of a decision; the methods `Gate.Decided(Rule?)` and `AuditRows.Decided` keep their
+  names: a method beside a type, not a second meaning of the word.

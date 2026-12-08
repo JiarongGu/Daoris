@@ -84,7 +84,7 @@ Four, not three. Each lands on its own.
 files); `Delivery.StartAsync(session, repo)` names its log by the id, with no hash; the copy's holder and branch are the
 id; the actor change of section 1. Folders become `sessions/` and `landings/`. **Deletes:** `QuestId`, `RunId`,
 `LineId`, `Actor.Line`, `inheritSession`, `MakersOfRun` and its late wiring, three `Started` fields. Not here: the names
-of the unit and its classes (`SessionManager`, `Line`). That is a rename-only landing after (c), so this diff shows the id alone.
+of the unit and its classes (`Lines`, `Line`). That is a rename-only landing after (c), so this diff shows the id alone.
 
 **(b) The ledger** (Work, Lines, Host, Views, Page). One log of `said`, `opened`, `exited`. `ExitAsync` is today's
 close: the same landed reference never exits two sessions (`Ledger.cs:117`), the same exit twice is one, a different one

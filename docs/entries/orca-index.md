@@ -21,17 +21,17 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Claude over stream-json.** `src/main/claude/claude-stream-json-connection.ts`,
   `src/main/claude/child-process/claude-agent-sdk-process-spawn.ts`, `src/main/claude/structured/journal/claude-usage-limits.ts`.
   The Agent SDK spawns the `claude` CLI; identity, usage, limits as data (`rate_limit_event`), permission asks
-  (`can_use_tool`) and served tools (`mcp_message`) ride its stdio. Daoris: to take (the Claude door over
-  stream-json, after the Codex door; then the Claude sign-in and install).
+  (`can_use_tool`) and served tools (`mcp_message`) ride its stdio. Daoris: to take (the Claude transport over
+  stream-json, after the Codex transport; then the Claude sign-in and install).
 - **Codex over `codex app-server`.** `src/main/codex/app-server/codex-app-server-handshake.ts`,
   `src/main/codex/app-server/codex-app-server-notification-schema.ts`, `src/main/codex/structured/prompts/codex-server-request-disposition.ts`,
   `src/main/codex/structured/catalog/codex-usage-limits.ts`. JSON-RPC over stdio; typed limits (`codexErrorInfo`),
-  approval requests, thread status. Daoris: taken (`CodexDoor` in Agents, D406); `account/read` already reads
+  approval requests, thread status. Daoris: taken (`CodexTransport` in Drivers, D406); `account/read` already reads
   the account (`Adapters.cs`, `UsageReads.cs`).
 - **Every other agent through one ACP client, a dialect each.** `src/main/acp/acp-dialects/acp-dialect.ts`,
   `src/main/acp/acp-dialects/devin-rate-limit.ts`, `src/main/acp/registry/`. A small dialect per agent for models,
   efforts, subagents and quota words; the provider list from the official ACP Registry (hourly, last known on failure,
-  host build picked, hash checked). Daoris: taken in part (`AcpDoor` in Agents stays for the long tail); the registry
+  host build picked, hash checked). Daoris: taken in part (`AcpTransport` in Drivers stays for the long tail); the registry
   and dialect rows are to take when a third agent ships.
 - **Install, and whose CLI wins.** `src/main/managed-agent-cli/managed-agent-cli-registry.ts`,
   `src/main/claude/managed-runtime/claude-managed-runtime.ts`, `src/main/codex/managed-runtime/codex-managed-runtime.ts`,

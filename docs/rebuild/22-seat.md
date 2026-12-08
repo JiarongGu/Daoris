@@ -37,4 +37,4 @@ The change is net negative in production lines. Ceilings go to the measured size
 
 ## Found on the way
 
-`Daoris.Views` had a `Seat` (the window's pair of the view service and its root); it is now `OwnerSurface` (D411), so `Seat` means the casting alone.
+`Daoris.Views` had a `Seat` (the window's pair of the view service and its root); it is now `OwnerSurface` (D411). A seat is the casting seat (Kernel `Seat`) and the headless host's console seat (`--seat console`); the window's is `OwnerSurface`.
