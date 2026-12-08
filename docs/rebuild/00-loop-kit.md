@@ -60,11 +60,14 @@ minutes (`steps` in the file is the list; a step whose input does not exist is s
 2. `test`: `dotnet test --no-build` when the solution holds a test project, writing a trx file a project to the run's
    own folder under `_fixtures/test-timing/` (earlier runs' folders removed first, as far as they will go, and never
    read). It runs every project but the test projects of a unit `onChange` in `tools/units.json` names (the frozen
-   programs and the whole-stack suites, owner 12-08: the slow suites off the land) where the branch changed no file under
-   the unit's paths or tests since its merge base with main (uncommitted and untracked files counted): the selection is
-   one solution filter over `Daoris.Rebuild.slnx`, written in the run's folder, so the projects still run side by side;
-   with nothing to skip it is the solution itself. A change elsewhere runs no on-change suite; `--all`, or no merge
-   base with main, runs every project. After it, green or red, the time account, a signal and never a limit: the step's
+   programs and the whole-stack suites, owner 12-08: the slow suites off the land) where the branch changed nothing the
+   project builds from since its merge base with main (uncommitted and untracked files counted): its own folder, its
+   unit's paths and tests, and what its `.csproj` takes, each file it links and the folder of each project it references
+   (the stub agent among them; a referenced project's own references are not followed). The selection is one solution
+   filter over `Daoris.Rebuild.slnx`, written in the run's folder, so the projects still run side by side; with nothing
+   to skip it is the solution itself. A change elsewhere runs no on-change suite; a shared build input (a props or
+   targets file, `src/BannedSymbols.txt`, the solution, `global.json`, `tools/units.json`), `--all`, or no merge base
+   with main runs every project. After it, green or red, the time account, a signal and never a limit: the step's
    wall time against the five-minute target, each project's run, slowest first (a project whose test host ended before
    any result is named with no results), the ten slowest tests, and each test project skipped with its unit and why;
 3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;

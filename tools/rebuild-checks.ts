@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { spawnTimed } from "./timed.mjs";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import { acquireLock, checksVersion, isClean, treeOf, writeReceipt } from "./receipt.ts";
 import { loadConfig, under, type Config, type Unit } from "./size-census.ts";
 
@@ -24,12 +24,32 @@ const trxIn = (folder: string) => (existsSync(folder) ? readdirSync(folder).filt
 
 type Skipped = { project: string; unit: string };
 
+// The build inputs every project shares: a change to one runs every test project.
+const shared = [/(^|\/)Directory\.(Build|Packages)\.(props|targets)$/, /^src\/[^/]+\.(props|targets)$/, /^src\/BannedSymbols\.txt$/, /^src\/xunit\.runner\.json$/,
+  /\.slnx?$/, /(^|\/)global\.json$/, /^tools\/units\.json$/];
+
+/** What a test project builds from beyond its own folder, read from its .csproj: each file it links (`Compile Include`) and the folder of each project it
+ *  references (the stub agent it starts among them), as repository paths. A referenced project's own references are not followed, so a kernel change runs
+ *  no on-change suite. */
+export const projectInputs = (root: string) => (project: string): string[] =>
+  [...readFileSync(join(root, project), "utf8").matchAll(/<(Compile|ProjectReference)\s+Include="([^"]+)"/g)].map(([, kind, path]) => {
+    const target = posix.normalize(posix.join(posix.dirname(project), path.replaceAll("\\", "/")));
+    return kind === "ProjectReference" ? posix.dirname(target) + "/" : target;
+  });
+
 /** The projects the test step runs (owner 12-08: the slow suites off the land): every project of the solution but the test projects of a unit `onChange` in
- *  tools/units.json names, where the branch changed nothing under that unit's paths or tests. With no list of changes (`--all`, or no merge base with main)
- *  every project runs. A change elsewhere (the kernel, say) runs no on-change suite: the whole set runs at the route's phase ends. */
-export function selection(config: Pick<Config, "onChange"> & { units: Pick<Unit, "id" | "paths" | "tests">[] }, projects: string[], changed: string[] | null): { run: string[]; skipped: Skipped[] } {
-  const idle = changed === null ? [] : config.units.filter((u) => config.onChange?.includes(u.id) && !changed.some((f) => [...u.paths, ...u.tests].some((d) => under(f, d))));
-  const skipped = projects.flatMap((project) => idle.filter((u) => u.tests.some((d) => under(project, d))).map((u) => ({ project, unit: u.id })));
+ *  tools/units.json names, where the branch changed nothing that project builds from: its own folder, its unit's paths and tests, and the files and projects
+ *  its .csproj takes (<paramref name="inputsOf"/>). A shared build input, or no list of changes (`--all`, or no merge base with main), runs every project. A
+ *  change elsewhere (the kernel, say) runs no on-change suite: the whole set runs at the route's phase ends. */
+export function selection(config: Pick<Config, "onChange"> & { units: Pick<Unit, "id" | "paths" | "tests">[] }, projects: string[], changed: string[] | null,
+  inputsOf: (project: string) => string[]): { run: string[]; skipped: Skipped[] } {
+  if (changed === null || changed.some((f) => shared.some((input) => input.test(f)))) return { run: projects, skipped: [] };
+  const skipped = projects.flatMap((project) => {
+    const unit = config.units.find((u) => config.onChange?.includes(u.id) && u.tests.some((d) => under(project, d)));
+    if (!unit) return [];
+    const inputs = [posix.dirname(project) + "/", ...unit.paths, ...unit.tests, ...inputsOf(project)];
+    return changed.some((f) => inputs.some((input) => under(f, input))) ? [] : [{ project, unit: unit.id }];
+  });
   return { run: projects.filter((p) => !skipped.some((s) => s.project === p)), skipped };
 }
 
@@ -42,11 +62,11 @@ const projectsOf = (dir: string) => [...readFileSync(join(dir, slnx), "utf8").ma
 /** The files the branch changed since its merge base with main, uncommitted and untracked ones included, a rename as both its names; null where
  *  there is no merge base or git could not say. */
 function changedFiles(dir: string): string[] | null {
-  const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8", timeout: 60_000 });
+  const git = (...args: string[]) => spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: dir, encoding: "utf8", timeout: 60_000 });
   const base = git("merge-base", "main", "HEAD");
   if (base.status !== 0) return null;
-  const said = [git("diff", "--name-only", "--no-renames", base.stdout.trim()), git("ls-files", "--others", "--exclude-standard")];
-  return said.every((r) => r.status === 0) ? said.flatMap((r) => r.stdout.split(/\r?\n/).filter(Boolean)) : null;
+  const said = [git("diff", "--name-only", "-z", "--no-renames", base.stdout.trim()), git("ls-files", "-z", "--others", "--exclude-standard")];
+  return said.every((r) => r.status === 0) ? said.flatMap((r) => r.stdout.split("\0").filter(Boolean)) : null;
 }
 
 export function steps(dir: string, all = false): Step[] {
@@ -54,7 +74,7 @@ export function steps(dir: string, all = false): Step[] {
   const page = existsSync(join(dir, "src", "Daoris.Page", "tsconfig.json"));
   const results = join(timing(dir), String(Date.now()));
   // The selection goes to the test step as one solution filter over the solution, so its projects still run side by side.
-  const picked = sln ? selection(loadConfig(dir), projectsOf(dir), all ? null : changedFiles(dir)) : { run: [], skipped: [] };
+  const picked = sln ? selection(loadConfig(dir), projectsOf(dir), all ? null : changedFiles(dir), projectInputs(dir)) : { run: [], skipped: [] };
   const filter = join(results, "selected.slnf");
   const target = picked.skipped.length > 0 ? filter : slnx;
   const writeFilter = () => {
