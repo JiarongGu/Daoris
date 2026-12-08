@@ -44,14 +44,14 @@ sealed class JobObject : IDisposable
     }
 
     /// <summary>What the job's processes have used so far: the job's peak memory and the processor time of every process it held; null once the job is closed.</summary>
-    public Usage? Read()
+    public ProcessUsage? Read()
     {
         lock (handle)
         {
             if (handle.IsClosed) return null;
             var peak = Query<ExtendedLimits>(ExtendedLimitInformation);
             var time = Query<BasicAccounting>(AccountingInformation);
-            return peak is { } p && time is { } t ? new Usage((long)(ulong)p.PeakJobMemoryUsed, TimeSpan.FromTicks(t.TotalUserTime + t.TotalKernelTime)) : null;
+            return peak is { } p && time is { } t ? new ProcessUsage((long)(ulong)p.PeakJobMemoryUsed, TimeSpan.FromTicks(t.TotalUserTime + t.TotalKernelTime)) : null;
         }
     }
 

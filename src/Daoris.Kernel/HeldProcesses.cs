@@ -147,7 +147,7 @@ public sealed class HeldProcess : IAsyncDisposable
     readonly Child child;
     readonly JobObject? job;
     readonly LineSource output, error;
-    volatile Usage? used;   // kept when the job closes, for the cost of what ran
+    volatile ProcessUsage? used;   // kept when the job closes, for the cost of what ran
 
     internal HeldProcess(Child child, JobObject? job, Action dropRecord, int maxLine)
     {
@@ -172,7 +172,7 @@ public sealed class HeldProcess : IAsyncDisposable
     public Task<int> Exited { get; }
 
     /// <summary>What the process and everything it started have used: the peak memory and the processor time, read from its job while it runs and kept after; null where no job is (not Windows).</summary>
-    public Usage? Usage => used ?? job?.Read();
+    public ProcessUsage? Usage => used ?? job?.Read();
 
     public async Task EndTreeAsync()
     {

@@ -8,7 +8,7 @@ namespace Daoris.Kernel;
 public sealed record Reading(long? MemoryFree, double? ProcessorsIdle, int Processors, DateTimeOffset? At = null);
 
 /// <summary>What a process and everything it started have used: the job's peak memory in bytes and the processor time of all of it.</summary>
-public sealed record Usage(long PeakMemory, TimeSpan Cpu);
+public sealed record ProcessUsage(long PeakMemory, TimeSpan Cpu);
 
 /// <summary>The measure behind the scheduler: one reading of the machine and the free bytes of the drive a path is on. A test gives its own.</summary>
 public interface IMachine
