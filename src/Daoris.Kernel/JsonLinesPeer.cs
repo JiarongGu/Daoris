@@ -18,14 +18,14 @@ public sealed class PeerError(string words, bool fromExit = false, long? code = 
 /// the reading loop, so a handler that takes time runs its work on its own. A message that cannot be acted on (a handler that throws among them) is
 /// logged and passed over, and the loop reads on. Every reply still owed when the loop ends (the process's exit, or output it could not read) fails.
 /// The ACP door speaks it to an agent, and the plugins unit to a plugin (`deliver` to it, `answer` and `emit` from it).</summary>
-public sealed class LinePeer
+public sealed class JsonLinesPeer
 {
     readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> pending = new();
     readonly object write = new();
     readonly HeldProcess process;
     long next;
 
-    public LinePeer(HeldProcess process, Action<string, JsonObject> incoming, Action<string>? log = null)
+    public JsonLinesPeer(HeldProcess process, Action<string, JsonObject> incoming, Action<string>? log = null)
     {
         this.process = process;
         log ??= words => Trace.TraceError(words);

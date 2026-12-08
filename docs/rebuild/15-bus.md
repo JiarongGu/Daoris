@@ -54,7 +54,7 @@ names the surface's digest.
   `plugin accept <id> <digest>` installs (refused where the source changed since). A plugin runs only while the surface installed is
   the one granted. `plugins/<id>/data` is its own and survives every update. A plugin is a row of kind `plugin`, in Settings, Plugins'
   Plugins section.
-- **The process and the wire.** A plugin that speaks runs beside the Host on the Kernel's one line peer (`LinePeer`: JSON-RPC lines
+- **The process and the wire.** A plugin that speaks runs beside the Host on the Kernel's one line peer (`JsonLinesPeer`: JSON-RPC lines
   over stdio, moved out of the ACP door, which speaks it too), wire 1: `deliver` to it (a request with its id, the key it
   performs under (a route's), its kind and body, and the actor that asked; or a fact it subscribes to, as its journal pointer: ids and codes only),
   `answer { request, outcome, words }` (and `rows` where it answers `rows.read@1`) and `emit { kind, subject }` from it. Each start mints a `Plugin` actor of a session of its own (scope

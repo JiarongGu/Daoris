@@ -28,7 +28,7 @@ internal abstract class ProcessTransport : ITransport
     protected HeldProcess? process;
     /// <summary>What the process was started as: its program, arguments and environment.</summary>
     protected ProcessSpec? spec;
-    protected LinePeer? peer;
+    protected JsonLinesPeer? peer;
     protected Stderr? stderr;
     /// <summary>The run is reaped: a tool call still waiting ends with the run it came over.</summary>
     protected readonly ServedTools served;
@@ -45,7 +45,7 @@ internal abstract class ProcessTransport : ITransport
         try { process = Start.Held.Start(spec = Start.Spec(), Start.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process, Start.Core.Seal.Another());
-        peer = new LinePeer(process, incoming);
+        peer = new JsonLinesPeer(process, incoming);
         Start.Core.Watch(process);
         return null;
     }

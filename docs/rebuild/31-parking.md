@@ -188,7 +188,7 @@ None. At once against a grace is decided by the standing rules (no fixed numbers
   - *A word marked `Sending` runs nothing until its part opens*: a kill between leaves a parked line idle, not running.
   - *Accepted:* an idle part whose settle faulted is no longer watched for an exit; the fault's timer bounds it (1, 4, 16 minutes).
 - **The wait on an asked part** comes from `Line.AskedOf` (Work's parts the line asked and has not heard), passed to the row as the reader of a limit is; `AtLimit` reads a `Parked` last part as it reads a `Limit` one. A word taken back while its wake waits leaves the line parked with nothing to tell (the walk returns, and the fold clears its wait for a place).
-- **The exit watch is gone** after tracing it: a say to a run whose agent exited fails its request with the exit (`LinePeer.RequestAsync`), `AcpTransport.Turn` reads it and ends the run, so nothing was lost; the Agents test now says that.
+- **The exit watch is gone** after tracing it: a say to a run whose agent exited fails its request with the exit (`JsonLinesPeer.RequestAsync`), `AcpTransport.Turn` reads it and ends the run, so nothing was lost; the Agents test now says that.
 - **Flip 6 is not measured here** (steward's decision: it spends the owner's model usage). It is measured at the owner's next real run, before this ships to an install; if resumes miss the cache, a grace before parking is added.
 - **Size.** Lines production +42 (3,061), tests +308 (3,500: the seven-behaviour file, the review's eight, and the existing tests that now see a part per wake); Agents production
   -7 (3,300: `Run.Ended` and `TurnEnded.Quiet` came back after the review), tests +1; Kernel production -3 (2,514, the exemption gone).

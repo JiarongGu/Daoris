@@ -40,7 +40,7 @@ public sealed partial class Plugins
         public readonly HashSet<string> Open = [];
         /// <summary>The messages its writer sends, in order: what is delivered to it, and the replies to its requests.</summary>
         public readonly Channel<JsonObject> Outbox = Channel.CreateBounded<JsonObject>(new BoundedChannelOptions(queue) { SingleReader = true });
-        public LinePeer? Peer;
+        public JsonLinesPeer? Peer;
         /// <summary>Its end, once what it had open has ended.</summary>
         public Task Done = Task.CompletedTask;
         public CancellationTokenSource Rest = new();
@@ -188,7 +188,7 @@ public sealed partial class Plugins
             throw;
         }
         var r = new Running(id, actor, process, options.Queue, options.Clock.GetUtcNow());
-        r.Peer = new LinePeer(process, (method, message) => Heard(r, method, message), options.Log);
+        r.Peer = new JsonLinesPeer(process, (method, message) => Heard(r, method, message), options.Log);
         r.Done = r.Peer.Ended.ContinueWith(read => EndedAsync(r, read), TaskScheduler.Default).Unwrap();
         _ = Task.Run(() => WriteAsync(r));
         _ = Task.Run(async () =>
@@ -237,7 +237,7 @@ public sealed partial class Plugins
     {
         lock (gate) if (r.Why is not null) return;
         var p = message["params"] as JsonObject;
-        var (request, kind, subject) = (LinePeer.Text(p?["request"]), LinePeer.Text(p?["kind"]), LinePeer.Text(p?["subject"]));
+        var (request, kind, subject) = (JsonLinesPeer.Text(p?["request"]), JsonLinesPeer.Text(p?["kind"]), JsonLinesPeer.Text(p?["subject"]));
         if (method == "answer" && request is not null)
         {
             bool open;
@@ -250,8 +250,8 @@ public sealed partial class Plugins
             // The rows it answered with stand before its request ends, so whoever waits on the request reads them; an answer the bounds refuse changes nothing.
             if (open && asked is { Id: { } plugin, Entry: { } entry } && plugin == r.Id && p?["rows"] is JsonArray given && served.Take(plugin, entry, given, r.Actor, options.Bus.Request(request)?.Opened ?? options.Clock.GetUtcNow()) is { } refused)
                 options.Log($"plugin {r.Id}: refused its rows for {entry}: {refused}");
-            var outcome = Enum.TryParse<Outcome>(LinePeer.Text(p?["outcome"]), out var o) && Enum.IsDefined(o) ? o : Outcome.Broken;
-            if (open) options.Bus.End(request, outcome, LinePeer.Text(p?["words"]) ?? "", r.Actor);
+            var outcome = Enum.TryParse<Outcome>(JsonLinesPeer.Text(p?["outcome"]), out var o) && Enum.IsDefined(o) ? o : Outcome.Broken;
+            if (open) options.Bus.End(request, outcome, JsonLinesPeer.Text(p?["words"]) ?? "", r.Actor);
             else options.Log($"plugin {r.Id}: refused its answer to {request}, which is not open to it");
             Rest(r);
         }
