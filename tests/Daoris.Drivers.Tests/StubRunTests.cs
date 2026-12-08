@@ -352,21 +352,6 @@ public class StubRunTests : IDisposable
         Assert.Equal(["Said", "TierRan", "TurnEnded", "Used", "Said", "TierRan", "TurnEnded", "Said", "TierRan", "TurnEnded", "Used"], Names(read));
     }
 
-    [Fact]
-    public async Task A_build_cue_writes_the_named_file_and_commits_it_on_the_current_branch_then_ends_its_turn()
-    {
-        await h.SignedIn(TestAgents.Stub, "a");
-        var copy = Directory.CreateDirectory(h.Dir.Sub("copy")).FullName;   // a folder of its own: the scratch root holds the harness's store and records, written all the while, and `git add -A` there reads them
-        foreach (var args in new string[][] { ["init", "-q", "-b", "work"], ["config", "user.name", "t"], ["config", "user.email", "t@example.invalid"] })
-            Git(copy, args);
-        var (_, facts) = await h.Start(h.Request("make it\nstub:build out.txt hello there\nthanks") with { WorkingDirectory = copy });
-        var turn = await facts.ThroughTurn();
-
-        Assert.IsType<TurnEnded>(turn[^1]);
-        Assert.Equal("hello there", Git(copy, "show", "HEAD:out.txt").Trim());
-        Assert.Equal("work 1", Git(copy, "rev-parse", "--abbrev-ref", "HEAD").Trim() + " " + Git(copy, "rev-list", "--count", "HEAD").Trim());
-    }
-
     // A sign-in never installs: the adapter is installed first (Settings, Accounts), and a kind whose adapter is not here or whose program does not start is said so.
     [Fact]
     public async Task A_sign_in_of_a_kind_with_no_installed_adapter_installs_nothing_and_says_so_and_one_whose_program_does_not_start_says_that()
@@ -380,16 +365,5 @@ public class StubRunTests : IDisposable
         var d = h.Accounts.Add(TestAgents.StubNoModes, h.Home("d"));   // its program is on no path
         Assert.Equal(UnstartedKind.NotStarted, (await Assert.ThrowsAsync<AgentUnstarted>(() => h.Fleet.SignInAsync(d, CancellationToken.None))).Kind);
         Assert.Equal((null, AccountState.SignedOut), (await h.Fleet.ReadUsageAsync(d, CancellationToken.None), StateOf(d)));   // the account as it was
-    }
-
-    static string Git(string folder, params string[] args)
-    {
-        var info = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var a in args) info.ArgumentList.Add(a);
-        using var process = System.Diagnostics.Process.Start(info)!;
-        var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
-        if (!process.WaitForExit(30_000)) { process.Kill(true); throw new TimeoutException($"git {string.Join(' ', args)}"); }
-        return process.ExitCode == 0 ? output : throw new InvalidOperationException($"git {string.Join(' ', args)}: {error.Result}");
     }
 }

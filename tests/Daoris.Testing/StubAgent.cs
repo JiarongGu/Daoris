@@ -13,8 +13,7 @@ namespace Daoris.Testing;
 // makes it offer session/load instead of session/resume, `reject-model` makes it refuse a model, `initialize.json` is what the
 // client sent to initialize, and a call opened by `stub:calling` stays open until `release` exists. Each open reports the mode it runs in, as Claude does (`auto`
 // until one is set), and `stub:mode <id>` on a line of a prompt reports another first (it asks as before). A prompt holding `stub:<cue>`
-// makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line (`stub:echo` says the whole prompt), build (`stub:build <file> <text>`
-// on a line: writes the file in its working directory and commits it on the current branch), start a
+// makes it limit, sign out, answer as overloaded (`overloaded`), refuse, crash, ask permission (`allowkeys`, or `stub:ask <tool> <raw input>` on each line), say the words after `stub:say ` to the end of their line (`stub:echo` says the whole prompt), start a
 // child (which holds a file open until it dies), go silent after speaking, hold a call open, answer only once `release` exists (`hold`), wait for a cancel, or end its turn and exit once it has answered (`gone`). Named as
 // Claude's program it answers Claude's usage read with `claude-usage.json`.
 // A crash says what it was on one line, so a run that ended Fatal names its cause where a test reads it.

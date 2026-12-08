@@ -159,10 +159,10 @@ sealed class MemoryProcess : IProcess
         try { input.Reader.CancelPendingRead(); } catch (InvalidOperationException) { }   // its program's read lets go, unless the program is done reading
         outputEnd.Shut();
         errorEnd.Shut();
-        exited.TrySetResult(code);
         List<MemoryProcess> started;
         lock (children) started = [.. children];
         foreach (var child in started) child.End(1);
+        exited.TrySetResult(code);   // last, as the real side's end is known once its job is closed: what it started has ended by then
     }
 
     public Task EndTreeAsync()

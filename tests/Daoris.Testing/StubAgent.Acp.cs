@@ -224,19 +224,6 @@ public static partial class StubAgent
                 Update("agent_message_chunk", both[^1]);
                 return Stop("end_turn");
             }
-            if (text.Contains("stub:build "))
-            {
-                // `stub:build <file> <text>` on a line of its own: writes the file in the working directory and commits it on the current branch.
-                var cue = text[(text.IndexOf("stub:build ", StringComparison.Ordinal) + "stub:build ".Length)..].Split('\n')[0].TrimEnd('\r');
-                var cut = cue.IndexOf(' ');
-                var name = cut < 0 ? cue : cue[..cut];
-                Shared.Write(Path.GetFullPath(name, io.Folder), cut < 0 ? "" : cue[(cut + 1)..]);
-                Git("add", "-A");
-                Git("-c", "user.name=stub", "-c", "user.email=stub@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "stub builds " + name);
-                Update("agent_message_chunk", "built ");   // one message in two chunks, as an agent streams it
-                Update("agent_message_chunk", name);
-                return Stop("end_turn");
-            }
             if (text.Contains("stub:tool "))
             {
                 // `stub:tool <name> <json arguments>` on a line, one call a line in order: the way a real adapter serves its model an `acp` server's tool (recorded in 11-actors.md):
@@ -301,18 +288,6 @@ public static partial class StubAgent
             return Stop("end_turn");
         }
 
-        void Git(params string[] arguments)
-        {
-            var info = new ProcessStartInfo("git") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = io.Folder };
-            info.Environment.Clear();   // the agent's own environment, the one it was started with
-            foreach (var (name, value) in io.Environment) info.Environment[name] = value;
-            foreach (var a in arguments) info.ArgumentList.Add(a);
-            using var process = Process.Start(info)!;
-            var error = process.StandardError.ReadToEndAsync();
-            process.StandardOutput.ReadToEnd();
-            if (!process.WaitForExit(30_000)) { process.Kill(true); throw new Refusal(-32000, "git timed out"); }
-            if (process.ExitCode != 0) throw new Refusal(-32000, $"git {arguments[^1]} failed: {error.Result}");
-        }
 
         JsonNode WaitForCancel()
         {
