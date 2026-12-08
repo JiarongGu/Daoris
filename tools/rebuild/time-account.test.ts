@@ -39,3 +39,12 @@ test("the account gives the step's time against the target, each project's run s
   assert.deepEqual(at, [...at].sort((a, b) => a - b), "slowest first");
   assert.ok(!account.includes("ProveTests.Waits") && !account.includes("BusTests.Ends"), "past the tenth, none");
 });
+
+test("a project whose test host ended before any result is named, with no results, from the assembly xunit said it started", () => {
+  // As VSTest writes it when the host crashes: the run's times and its output, no result and no test definition.
+  const aborted = `<TestRun><Times creation="c" queuing="q" start="2026-12-08T09:00:00.0000000+00:00" finish="2026-12-08T09:00:04.0000000+00:00" />
+  <ResultSummary outcome="Failed"><Output><StdOut>[xUnit.net 00:00:00.65]   Starting:    Daoris.Host.Tests&#xD;
+Process terminated.</StdOut></Output><RunInfos><RunInfo outcome="Error"><Text>The active test run was aborted.</Text></RunInfo></RunInfos></ResultSummary></TestRun>`;
+
+  assert.match(timeAccount([aborted], 4_000), /4\.0s\s+Daoris\.Host\.Tests \(no results\)/);
+});
