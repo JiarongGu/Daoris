@@ -43,3 +43,11 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - **press**: the row's press, a button's act, and the kernel row `Press`.
 - Actor, role, rule, gate, copy, bus, request, fact log, row, driver, account (a provider credential, never an OS user),
   delivery, land and question keep their meaning.
+
+## Names taken where the first choice was used
+
+- `SessionManager` is the unit's manager (not `Sessions`, which is the namespace). Its words and options are
+  `SessionManagerWords` and `SessionManagerOptions`: `SessionWords` is Work's.
+- The session's own id is `Session.Key`: `Id` is already the string form.
+- The row-kind constant `"line"` is `SessionRows.SessionRowKind`; the value stays for the window.
+- A scheduler's `Standing.Position` is a place in a queue; `AdmissionLease` is what a granted request holds.
