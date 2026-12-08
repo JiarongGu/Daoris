@@ -48,7 +48,7 @@ account design does in about 1,400 lines what 21,000 do today.
 | 2 | Drivers | Run another maker's agent as a process under one of the owner's accounts and say which tier ran: `Start(request)`, a run's facts (said, used, limited, ended). | Driver Agents; the account parts of Settings | ~50k | 7k / 5k |
 | 3 | Copies | Bounded working copies under one keeper and every git act: `Take`, `Return`, `IsOn(candidate, line)`; the only caller of git. | Driver Workplace (less landing); GitDoor | ~80k | 9k / 7k |
 | 4 | Delivery | One piece of work from taken to on the line: Build, Prove, Land, Return; a fact log per run, one pure judge, requirement rows, checks, the second reading, the one landing engine. | Driver Workflows, Review, Departments; Workplace's landing; the merge tool | ~108k | 12k / 9k |
-| 5 | Sessions | A line of work across parts: start, go on, move, hand over, what a new part is told; the one look and the course. | Driver Loop, Course, Participants, Context | ~64k | 10k / 8k |
+| 5 | Sessions | A session of work across parts: start, go on, move, hand over, what a new part is told; the one look and the course. | Driver Loop, Course, Participants, Context | ~64k | 10k / 8k |
 | 6 | Work and authority | Asks, quests, channels, helpers and opinions as one ask with five outcomes; roles and the risk policy; the shared host that exchanges permitted records. | Driver WorkOrders, Roles, Service; Service.Core and Http | ~87k | 12k / 9k |
 | 7 | Knowledge | No code of its own (D385): the repository's documents in git, found by the agents' own search through the brief and area documents, kept true by the same-commit rule and the review; `daoris check` and the decisions index hold the mechanical part. | Driver Knowledge, Help; Service's knowledge and help; Service.Mcp; Assistant | ~38k | 0 |
 | 8 | Shell and install | The process, windows, the browser, home, publish and swap, one settings store, the plugin manifest and one door. | Desktop.App, Launcher, the small exes; Modules Browser, Update, Windows; Driver Install, Setup, Settings, Plugins | ~54k | 8k / 5k |
@@ -120,7 +120,7 @@ than an agent's own harness. Its pieces, after the waves above, in this order:
 - **The assistant**: an owner-like actor with its own permissions, configured by the owner; among its jobs, tidying the
   rules the answers grow.
 - **Tight mode, opt-in per role**: the agent runs in a container (Docker): a small image holding only the agent; the
-  line's copy (a Copies slot) and Linux toolchain and cache volumes mounted; Daoris's windows reached over one socket;
+  session's copy (a Copies slot) and Linux toolchain and cache volumes mounted; Daoris's windows reached over one socket;
   no network unless the owner opens it; a launch that cannot start its container is refused, never run loose. The ruler
   still holds inside it: neither layer excuses the other.
 

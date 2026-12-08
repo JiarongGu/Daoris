@@ -30,6 +30,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - **line**: the configured integration branch (`daoris.json` `delivery.line`, `Land.Line`, `Started.Line`, the route's
   `RouteCall.Line`), and a line of text (a log line, a map's text line). Also the row kind value `"line"` and ids
   `line/<id>` that the window compares, and the stored `Said.By = "lines"`.
+  Notes written before R3 (`docs/rebuild/`) say *line* for a session.
 - **part**: one conversation of a session. `PartAsk` and the act `ask.part` stay: the act is in the owner's rules and
   `ask_part` in stored facts.
 - **seat**: the casting of a role (Kernel `Seat`), a window word.
@@ -51,3 +52,6 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - The session's own id is `Session.Key`: `Id` is already the string form.
 - The row-kind constant `"line"` is `SessionRows.SessionRowKind`; the value stays for the window.
 - A scheduler's `Standing.Position` is a place in a queue; `AdmissionLease` is what a granted request holds.
+- Where a session meets Work's session of the same id, Work's is the *ledger session* (a test holding both names it
+  `ledger`). A held `SessionManager` is `manager`; the row a session is drawn as is its row (Views' `SessionOf`, a
+  test's `SessionRow`).
