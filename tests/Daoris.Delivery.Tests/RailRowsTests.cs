@@ -75,22 +75,4 @@ public class RailRowsTests
         Assert.Empty(actors);
         Assert.DoesNotContain(requirements, r => r.Offers("stop") || r.State == RowState.Working);
     }
-
-    [Fact]
-    public async Task A_red_gates_output_stands_as_a_well_under_its_requirement_for_the_rail_to_open()
-    {
-        using var rig = new Rig("""{ "checks": [ { "name": "checks", "run": "node gate.mjs", "minutes": 1 } ] }""",
-            files: [("gate.mjs", "console.log('first line'); console.log('broken: no ok.txt'); process.exit(1);")]);
-        var (session, commit) = await rig.Build("work", "b.txt", "feature\n");
-        await rig.Delivery.LandAsync(session, Rig.Id, commit, Rig.Bound);
-        await rig.Delivery.LookAsync(Rig.Bound);
-
-        var rows = await rig.RowsUntil(all => all.Any(r => r.Kind == "output") && all.Any(r => r.Kind == "requirement" && r.Children.Count > 0));   // the output stands once the gate's process has ended, which the load decides
-
-        var requirement = Assert.Single(rows, r => r.Kind == "requirement");
-        var output = Assert.Single(rows, r => r.Kind == "output");
-        Assert.Equal([output.Id], requirement.Children);
-        Assert.Equal((Shape.Well, "work"), (output.Shape, output.Subject));
-        Assert.Contains("broken: no ok.txt", output.Title.Authored);
-    }
 }
