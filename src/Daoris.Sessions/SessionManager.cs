@@ -299,6 +299,6 @@ public sealed class SessionManager : IDisposable
 
     Session Find(SessionId session)
     {
-        lock (sync) return sessions.TryGetValue(session.Value, out var found) ? found : throw new ArgumentException($"no line {session.Value}", nameof(session));
+        lock (sync) return sessions.TryGetValue(session.Value, out var found) ? found : throw new ArgumentException($"no line {session.Value}", "line");   // the refusal reads as it did: its words change with the window's
     }
 }
