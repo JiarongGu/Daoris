@@ -4,8 +4,8 @@ using System.Text.Json;
 
 namespace Daoris.Host;
 
-/// <summary>One press as the seat or the pipe carries it: one JSON line. Who pressed is the channel it came through, never what it says.</summary>
-sealed record Press(string Verb, string[] Args);
+/// <summary>One command as the owner's surface or the pipe carries it: one JSON line. Who pressed is the channel it came through, never what it says.</summary>
+sealed record PipeCommand(string Verb, string[] Args);
 
 /// <summary>The answer: one JSON line.</summary>
 sealed record WireReply(bool Ok, string Text);
@@ -17,7 +17,7 @@ static class Wire
     /// <summary>The press, sent to the host serving this home; its answer.</summary>
     public static async Task<WireReply> SendAsync(Home home, string verb, string[] args, CancellationToken ct)
     {
-        var press = new Press(verb, args);
+        var press = new PipeCommand(verb, args);
         await using var client = new NamedPipeClientStream(".", home.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
         using var connect = CancellationTokenSource.CreateLinkedTokenSource(ct);
         connect.CancelAfter(TimeSpan.FromSeconds(10));

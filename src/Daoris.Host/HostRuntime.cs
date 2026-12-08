@@ -120,7 +120,7 @@ public sealed class HostRuntime : IAsyncDisposable
             using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
             read.CancelAfter(TimeSpan.FromSeconds(10));
             var line = await new StreamReader(pipe, Encoding.UTF8, false, 4096, true).ReadLineAsync(read.Token);
-            var press = line is null ? null : JsonSerializer.Deserialize<Press>(line, Wire.Json);
+            var press = line is null ? null : JsonSerializer.Deserialize<PipeCommand>(line, Wire.Json);
             if (press is null || press.Args is null || press.Verb is null) reply = new(false, "refused: not a press");
             else reply = new(true, await verbs.RunAsync(press.Verb, press.Args, Actor.Anonymous, ct));
         }
