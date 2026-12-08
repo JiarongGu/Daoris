@@ -58,8 +58,10 @@ minutes (`steps` in the file is the list; a step whose input does not exist is s
 
 1. `build`: `dotnet build Daoris.Rebuild.slnx -warnaserror`;
 2. `test`: `dotnet test Daoris.Rebuild.slnx --no-build` when it holds a test project, writing a trx file a project to
-   `_fixtures/test-timing/` (emptied first); after it, green or red, the time account, a signal and never a limit: the
-   step's wall time against the five-minute target, each project's run, slowest first, and the ten slowest tests;
+   the run's own folder under `_fixtures/test-timing/` (earlier runs' folders removed first, as far as they will go, and
+   never read); after it, green or red, the time account, a signal and never a limit: the step's wall time against the
+   five-minute target, each project's run, slowest first (a project whose test host ended before any result is named
+   with no results), and the ten slowest tests;
 3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;
 4. the censuses: `census` (size), `references`, `sleeps` and `duplicates`;
 5. `decisions`: `tools/decision-status.ts --check`;
