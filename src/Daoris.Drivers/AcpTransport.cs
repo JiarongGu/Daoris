@@ -291,8 +291,6 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
         }
     }
 
-    void Send(JsonObject message) => peer!.Send(message);
-
     void Incoming(string method, JsonObject message)
     {
         var p = message["params"] as JsonObject;
@@ -308,7 +306,7 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
                 _ = Task.Run(() => Serve(call.DeepClone(), p));
                 break;
             default:
-                if (message["id"] is { } id) Send(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "not supported" } });
+                if (message["id"] is { } id) _ = SendQuietly(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "not supported" } });
                 break;
         }
     }
@@ -317,8 +315,7 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
     async Task Serve(JsonNode id, JsonObject? p)
     {
         var outcome = Str(p?["serverId"]) == ServedTools.Name ? await served.HandleAsync(Str(p?["method"]), p?["params"]) : new JsonObject { ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "method not found" } };
-        try { Send(new JsonObject { ["id"] = id, ["result"] = outcome }); }
-        catch (IOException) { }
+        await SendQuietly(new JsonObject { ["id"] = id, ["result"] = outcome });
     }
 
     void Update(JsonObject update)
@@ -373,18 +370,18 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
         var options = (p?["options"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
         if (Dialect.Lowered(call, s.Mode) is { } lowered)   // an agent that names no tool: its ask lowered by its driver, and answered by the run's mode where the mode decides it
         {
-            Choose(id, options, await Ask(p, lowered.Ask, lowered.Answer));
+            await Choose(id, options, await Ask(p, lowered.Ask, lowered.Answer));
             return;
         }
         var tool = Str(call?["_meta"]?["claudeCode"]?["toolName"]) ?? Str(call?["name"]) ?? "";   // a call with no name is judged as one: its title is a label anyone may write
         // A call of a tool this run serves is Daoris's own, governed by its handler: the transport allows it, and the judge never hears it, unless the run is in the ask mode, where
         // the agent asks about it as about any tool (Claude's does, recorded 2026-12-02) and the ask is the judge's (Codex's names none; see `ServedTools.Judged`).
         var (named, isServed) = served.Judged(tool, AcpShapes.Served(call, ServedTools.Name));
-        Choose(id, options, await Ask(p, new PermissionAsk(named, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)),
+        await Choose(id, options, await Ask(p, new PermissionAsk(named, call?["rawInput"]?.ToJsonString() ?? "", Str(call?["title"]) ?? "", AcpShapes.Opener(call)),
             isServed && Mode?.Asking != Asking.Asks ? PermissionReply.AllowOnce : null));
     }
 
-    void Choose(JsonNode id, List<JsonObject> options, PermissionReply reply)
+    Task Choose(JsonNode id, List<JsonObject> options, PermissionReply reply)
     {
         // An allow-once never chooses an `allow_always` option (it would outlive the ask): where the agent offers only that, the ask is rejected.
         var wanted = reply.Kind switch
@@ -395,17 +392,12 @@ internal sealed partial class AcpTransport(TransportStart start) : ProcessTransp
         var option = wanted.Select(kind => options.FirstOrDefault(o => Str(o["kind"]) == kind)).FirstOrDefault(o => o is not null);
         var outcome = option is null ? new JsonObject { ["outcome"] = "cancelled" }
             : new JsonObject { ["outcome"] = "selected", ["optionId"] = Str(option["optionId"]) };
-        try { Send(new JsonObject { ["id"] = id, ["result"] = new JsonObject { ["outcome"] = outcome } }); }
-        catch (IOException) { }
+        return SendQuietly(new JsonObject { ["id"] = id, ["result"] = new JsonObject { ["outcome"] = outcome } });
     }
 
-    public override Task InterruptAsync()
-    {
-        if (process is null) return Task.CompletedTask;   // an agent that never started has nothing to cancel
-        try { Send(new JsonObject { ["method"] = "session/cancel", ["params"] = new JsonObject { ["sessionId"] = conversation } }); }
-        catch (IOException) { }
-        return Task.CompletedTask;
-    }
+    public override Task InterruptAsync() =>
+        process is null ? Task.CompletedTask   // an agent that never started has nothing to cancel
+            : SendQuietly(new JsonObject { ["method"] = "session/cancel", ["params"] = new JsonObject { ["sessionId"] = conversation } });
 
     /// <summary>The protocol's own code for a session refused until the owner signs in.</summary>
     const long AuthRequired = -32000;

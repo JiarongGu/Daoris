@@ -356,7 +356,7 @@ public sealed class AgentFleet(Accounts accounts, IProcesses held, TimeProvider 
         await using var process = held.Start(LaunchEnvironment.Prepare(adapter, Input(adapter, fact, fact.Folder), probe.Command),
             Owner(adapter, new AccountId(fact.Id)));
         var stderr = new Stderr(process, new Seal(() => accounts.Secrets.Values()));
-        foreach (var line in probe.Input) process.Pipe.Output.WriteLine(line);
+        foreach (var line in probe.Input) await process.Input.WriteLineAsync(line, ct);
         // Both answers are waited for in either order. Usage alone stands if the bound ends first.
         Used? used = null;
         Told? who = null;

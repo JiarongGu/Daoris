@@ -178,7 +178,7 @@ public sealed partial class Plugins
             ["TEMP"] = temp, ["TMP"] = temp, ["DAORIS_PLUGIN_ID"] = id, ["DAORIS_PLUGIN_DATA"] = data, ["DAORIS_PLUGIN_WIRE"] = $"{Manifest.SpokenWire}",
         };
         foreach (var name in manifest.Of("cli").Count > 0 ? [.. Kept, .. Profile] : Kept) if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] = value;
-        var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null);
+        var spec = new ProcessSpec(manifest.Program(app), [.. manifest.Command.Skip(1).Select(Fill)], data, environment, true, null) { MaxLine = MaxLine };
         var actor = options.Actors.Mint(ActorKind.Plugin, self, new ActorScope(Answerer + id));
         IProcess process;
         try { process = Held.Start(spec, Answerer + id); }
@@ -188,14 +188,14 @@ public sealed partial class Plugins
             throw;
         }
         var r = new Running(id, actor, process, options.Queue, options.Clock.GetUtcNow());
-        r.Peer = new JsonLinesPeer(process.Pipe, process.Exited, (method, message) => Heard(r, method, message), options.Log, MaxLine);
+        r.Peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, (method, message) => Heard(r, method, message), options.Log);
         r.Done = r.Peer.Ended.ContinueWith(read => EndedAsync(r, read), TaskScheduler.Default).Unwrap();
         _ = Task.Run(() => WriteAsync(r));
         _ = Task.Run(async () =>
         {
             try
             {
-                await foreach (var line in new LineReader(process.Error, MaxLine).Lines())
+                await foreach (var line in process.ErrorLines)
                 {
                     if (!Within(ref r.Said)) { Break(r, $"it wrote more than {options.Rate} lines to its error stream in a second"); return; }
                     options.Log($"plugin {id}: {line}");
@@ -211,7 +211,7 @@ public sealed partial class Plugins
     {
         await foreach (var frame in r.Outbox.Reader.ReadAllAsync())
         {
-            var write = Task.Run(() => r.Peer!.Send(frame));
+            var write = r.Peer!.SendAsync(frame, CancellationToken.None);
             using var bound = new CancellationTokenSource();
             var finished = await Task.WhenAny(write, options.Clock.UntilAsync(options.Clock.GetUtcNow() + options.WriteBound, bound.Token));
             bound.Cancel();

@@ -14,42 +14,49 @@ public sealed class PeerError(string words, bool fromExit = false, long? code = 
     public long? Code { get; set; } = code;
 }
 
-/// <summary>The one line peer (D387): JSON-RPC 2.0, one message per line, over a duplex pipe (a process's output and input, or an in-memory pair). Requests it sends are matched to
-/// their replies by id; a message the other side sends with a method (a request or a notification) is told to <c>incoming</c> in the order read, on
-/// the reading loop, so a handler that takes time runs its work on its own. A message that cannot be acted on (a handler that throws among them) is
-/// logged and passed over, and the loop reads on. Every reply still owed when the loop ends (the end of the output, or output it could not read) fails. The peer knows
-/// no process: it is given the pipe, the end it waits for once the output ended (a process's exit code), and the longest line it reads.
-/// The ACP transport speaks it to an agent, and the plugins unit to a plugin (`deliver` to it, `answer` and `emit` from it).</summary>
+/// <summary>The one line peer (D387): JSON-RPC 2.0, one message per line, over the lines the other side writes and a pipe it reads (a process's output reader
+/// and input, or an in-memory pair). Requests it sends are matched to their replies by id; a message the other side sends with a method (a request or a
+/// notification) is told to <c>incoming</c> in the order read, on the reading loop, so a handler that takes time runs its work on its own. A message that
+/// cannot be acted on (a handler that throws among them) is logged and passed over, and the loop reads on. Every reply still owed when the loop ends (the end of
+/// the output, though the program runs on, or output it could not read) fails then, and so does every request after. Writes wait without holding a thread. The
+/// peer knows no process: it is given the lines, the pipe and the end it waits for once the output ended (a process's exit code). The ACP transport speaks it
+/// to an agent, and the plugins unit to a plugin (`deliver` to it, `answer` and `emit` from it).</summary>
 public sealed class JsonLinesPeer
 {
     readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> pending = new();
-    readonly object write = new();
+    readonly SemaphoreSlim writing = new(1, 1);
     readonly PipeWriter output;
+    volatile string? closed;   // why no reply can come any more, once the output ended or could not be read
     long next;
 
-    public JsonLinesPeer(IDuplexPipe pipe, Task<int> end, Action<string, JsonObject> incoming, Action<string>? log = null, int maxLine = int.MaxValue)
+    public JsonLinesPeer(IAsyncEnumerable<string> lines, PipeWriter output, Task<int> end, Action<string, JsonObject> incoming, Action<string>? log = null)
     {
-        output = pipe.Output;
+        this.output = output;
         log ??= words => Trace.TraceError(words);
         Ended = Task.Run(async () =>
         {
-            var why = "the process's output could not be read";
             try
             {
-                await foreach (var line in new LineReader(pipe.Input, maxLine).Lines())
+                await foreach (var line in lines)
                 {
                     try { Take(line, incoming); }
                     catch (Exception e) { log($"line peer: a message it could not act on was passed over ({e.GetType().Name}: {e.Message})"); }
                 }
-                var code = await end;
-                why = $"the process exited with code {code}";
-                return code;
             }
-            finally
+            catch
             {
-                foreach (var reply in pending.Values) reply.TrySetException(new PeerError(why, fromExit: true));
+                Close("the process's output could not be read");
+                throw;
             }
+            Close(end.IsCompletedSuccessfully ? $"the process exited with code {end.Result}" : "the process ended its output");
+            return await end;
         });
+    }
+
+    void Close(string why)
+    {
+        closed = why;
+        foreach (var reply in pending.Values) reply.TrySetException(new PeerError(why, fromExit: true));
     }
 
     void Take(string line, Action<string, JsonObject> incoming)
@@ -64,10 +71,10 @@ public sealed class JsonLinesPeer
         }
     }
 
-    /// <summary>The process's exit code, once every line it wrote has been read; faulted where its output could not be read (a line past its bound).</summary>
+    /// <summary>The process's exit code, once every line it wrote has been read and it exited; faulted where its output could not be read (a line past its bound).</summary>
     public Task<int> Ended { get; }
 
-    /// <summary>The reply's result; a reply with an error, or the end of the process or of its output, throws <see cref="PeerError"/>.</summary>
+    /// <summary>The reply's result; a reply with an error, or the end of the output, throws <see cref="PeerError"/>; the caller's cancellation ends the wait.</summary>
     public async Task<JsonNode?> RequestAsync(string method, JsonObject parameters, CancellationToken ct)
     {
         var id = Interlocked.Increment(ref next);
@@ -75,19 +82,29 @@ public sealed class JsonLinesPeer
         pending[id] = reply;
         try
         {
-            Send(new JsonObject { ["id"] = id, ["method"] = method, ["params"] = parameters });
-            if (Ended.IsCompleted)
-                reply.TrySetException(new PeerError(Ended.IsCompletedSuccessfully ? $"the process exited with code {Ended.Result}" : "the process's output could not be read", fromExit: true));
+            await SendAsync(new JsonObject { ["id"] = id, ["method"] = method, ["params"] = parameters }, ct);
+            if (closed is { } why) reply.TrySetException(new PeerError(why, fromExit: true));
             return await reply.Task.WaitAsync(ct);
         }
         finally { pending.TryRemove(id, out _); }
     }
 
-    /// <summary>One line; an IOException where the process no longer reads.</summary>
-    public void Send(JsonObject message)
+    /// <summary>One message as one line; an IOException where the other side no longer reads. The writes go out one at a time in the order asked, each awaited
+    /// without a thread; the caller's cancellation ends its wait, never a write begun, which the next write waits for.</summary>
+    public async Task SendAsync(JsonObject message, CancellationToken ct)
     {
         message["jsonrpc"] = "2.0";
-        lock (write) output.WriteLine(message.ToJsonString());
+        var line = message.ToJsonString();
+        await writing.WaitAsync(ct);
+        var write = Write(line);
+        _ = write.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);   // a write its caller stopped waiting for is still observed
+        await write.WaitAsync(ct);
+    }
+
+    async Task Write(string line)
+    {
+        try { await output.WriteLineAsync(line); }
+        finally { writing.Release(); }
     }
 
     public static JsonObject? Parse(string line)

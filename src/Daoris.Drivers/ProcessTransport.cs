@@ -45,7 +45,7 @@ internal abstract class ProcessTransport : ITransport
         try { process = Start.Held.Start(spec = Start.Spec(), Start.Owner); }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return e; }
         stderr = new Stderr(process, Start.Core.Seal.Another());
-        peer = new JsonLinesPeer(process.Pipe, process.Exited, incoming);
+        peer = new JsonLinesPeer(process.Lines, process.Input, process.Exited, incoming);
         Start.Core.Watch(process);
         return null;
     }
@@ -69,6 +69,13 @@ internal abstract class ProcessTransport : ITransport
             reset();
         }
         _ = Task.Run(() => request(id));
+    }
+
+    /// <summary>One message to the agent, awaited; an agent that no longer reads changes nothing an answer to it could (its end is read from its exit).</summary>
+    protected async Task SendQuietly(JsonObject message)
+    {
+        try { await peer!.SendAsync(message, CancellationToken.None); }
+        catch (IOException) { }
     }
 
     public async Task ReapAsync()

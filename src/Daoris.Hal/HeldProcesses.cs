@@ -52,7 +52,7 @@ public sealed class HeldProcesses : IProcesses
             job?.Dispose();
             throw;
         }
-        var input = child.Input.BaseStream;   // the pipe's writer: a spec's stdin closes it first
+        var stdin = child.Input.BaseStream;   // the pump's, unless the spec's text is written and the input closed here
         try
         {
             Record(child, spec, owner);
@@ -72,7 +72,7 @@ public sealed class HeldProcesses : IProcesses
             child.Dispose();
             throw;
         }
-        return new HeldProcess(child, job, input, () => records.Delete(child.Id.ToString()));
+        return new HeldProcess(child, job, spec.Stdin is null ? stdin : null, spec.MaxLine, () => records.Delete(child.Id.ToString()));
     }
 
     /// <summary>The program each recorded process was started with, for the processes that still run (a record whose pid is another process, or
@@ -84,31 +84,51 @@ public sealed class HeldProcesses : IProcesses
         records.Write(child.Id.ToString(), new ProcessRecord(child.Id, child.Started, owner, spec.Program));
 }
 
-/// <summary>A started child: its streams as pipes, its exit, and its job, which ends the tree and says what it used.</summary>
+/// <summary>A started child: its input written through an in-memory pipe that a pump copies to the child's own (an anonymous pipe has no asynchronous write, so
+/// only the pump waits on a child that does not read, never a writer's thread), each output stream read by one line reader for its life, its exit, and its
+/// job, which ends the tree and says what it used.</summary>
 sealed class HeldProcess : IProcess
 {
     readonly Child child;
     readonly JobObject? job;
+    readonly Pipe input = new();
     volatile ProcessUsage? used;   // kept when the job closes, for the cost of what ran
 
-    internal HeldProcess(Child child, JobObject? job, Stream input, Action dropRecord)
+    /// <param name="stdin">The child's input; none where the spec's text was written and the input closed at the start.</param>
+    internal HeldProcess(Child child, JobObject? job, Stream? stdin, int maxLine, Action dropRecord)
     {
         this.child = child;
         this.job = job;
-        Pipe = new DuplexPipe(PipeReader.Create(child.Output.BaseStream), PipeWriter.Create(input));
-        Error = PipeReader.Create(child.Error.BaseStream);
+        if (stdin is null) input.Writer.Complete();
+        else _ = Pump(input.Reader, stdin);
+        Lines = new LineReader(PipeReader.Create(child.Output.BaseStream), maxLine);
+        ErrorLines = new LineReader(PipeReader.Create(child.Error.BaseStream), maxLine);
         Exited = Task.Run(async () =>
         {
             var code = await child.Exited;
             used = job?.Read();
             job?.Dispose();
             dropRecord();
+            input.Reader.CancelPendingRead();   // the pump stops, and a write after the exit is told the input no longer reads
             return code;
         });
     }
 
-    public IDuplexPipe Pipe { get; }
-    public PipeReader Error { get; }
+    // What is written, copied to the child's input until the child no longer reads or has ended; then the input closes and the pipe tells its writer so.
+    static async Task Pump(PipeReader from, Stream to)
+    {
+        try { await from.CopyToAsync(to); }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
+        finally
+        {
+            await from.CompleteAsync();
+            await to.DisposeAsync();
+        }
+    }
+
+    public PipeWriter Input => input.Writer;
+    public LineReader Lines { get; }
+    public LineReader ErrorLines { get; }
     public Task<int> Exited { get; }
 
     /// <summary>What the process and everything it started have used: the peak memory and the processor time, read from its job while it runs and kept after; null where no job is (not Windows).</summary>

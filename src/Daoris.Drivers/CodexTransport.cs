@@ -85,7 +85,7 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
             ["clientInfo"] = new JsonObject { ["name"] = "daoris", ["title"] = "Daoris", ["version"] = "0" },
             ["capabilities"] = new JsonObject { ["experimentalApi"] = true },
         }, ct);
-        Send(new JsonObject { ["method"] = "initialized" });
+        await peer!.SendAsync(new JsonObject { ["method"] = "initialized" }, ct);
     }
 
     // Each `account/login/completed` the server says, in order; complete once the server has ended.
@@ -217,7 +217,6 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
 
     Task<JsonNode?> Request(string method, JsonObject parameters, CancellationToken ct) => peer!.RequestAsync(method, parameters, ct);
 
-    void Send(JsonObject message) => peer!.Send(message);
 
     void Incoming(string method, JsonObject message)
     {
@@ -226,7 +225,7 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
         {
             if (CodexShapes.IsApproval(method)) _ = Task.Run(() => Answer(id.DeepClone(), method, p ?? []));
             else if (method == "item/tool/call") _ = Task.Run(() => Serve(id.DeepClone(), p));
-            else Send(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "not supported" } });
+            else _ = SendQuietly(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "not supported" } });
             return;
         }
         if (method == "account/rateLimits/updated") { Limits(p?["rateLimits"]); return; }
@@ -332,8 +331,7 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
     async Task Answer(JsonNode id, string method, JsonObject p)
     {
         var reply = await Ask(p, CodexShapes.Ask(method, p, conversation));
-        try { Send(new JsonObject { ["id"] = id, ["result"] = CodexShapes.Decision(method, reply, p) }); }
-        catch (IOException) { }
+        await SendQuietly(new JsonObject { ["id"] = id, ["result"] = CodexShapes.Decision(method, reply, p) });
     }
 
     /// <summary>One call of a tool the run serves (`item/tool/call`): `ServedTools` answers it, and its text and success ride the content items the server takes.</summary>
@@ -341,7 +339,6 @@ internal sealed class CodexTransport(TransportStart start) : ProcessTransport(st
     {
         var (text, ok) = await served.CallAsync(Str(p?["tool"]), p?["arguments"]);
         var answer = new JsonObject { ["contentItems"] = new JsonArray(new JsonObject { ["type"] = "inputText", ["text"] = text }), ["success"] = ok };
-        try { Send(new JsonObject { ["id"] = id, ["result"] = answer }); }
-        catch (IOException) { }
+        await SendQuietly(new JsonObject { ["id"] = id, ["result"] = answer });
     }
 }

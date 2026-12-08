@@ -1,94 +1,83 @@
-using System.Buffers;
 using System.IO.Pipelines;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Daoris.Kernel;
 
-/// <summary>A pipe read as text lines, each ended as a reader's line is (`\n`, `\r` or `\r\n`), decoded from UTF-8 whole and handed over the moment its end
-/// comes. A line past the bound ends the read with an InvalidDataException as soon as it is past it, its end come or not, so a writer that never ends its line
-/// cannot fill the reader's memory; a later read of the same reader goes on after that line's next newline, the rest of it dropped (the pipe's own reader holds
-/// no line: its bytes wait in the pipe until their end comes). A byte-order mark first in the pipe is skipped; a sequence the pipe ends in the middle of is read
-/// as the replacement character. One reader a pipe: it keeps where a cut line or a `\r` left off.</summary>
-public sealed class LineReader(PipeReader reader, int max = int.MaxValue)
+/// <summary>A pipe read as text lines, each ended as a reader's line is (`\n`, `\r` or `\r\n`) and handed over the moment its end comes. What the pipe holds is
+/// taken whole at each read and decoded by one UTF-8 decoder for the pipe's life, so a character is one character however its bytes were split, and a
+/// sequence the pipe ends in the middle of is read as the replacement character. A line past the bound ends the read with an InvalidDataException as soon as
+/// it is past it, its end come or not (so a writer that never ends its line cannot fill the reader's memory); the rest of it, up to its newline, is dropped. A
+/// byte-order mark first in the pipe is skipped. One reader a pipe, and one enumeration at a time: the reader keeps what it read and has not handed out, a cut
+/// line and a `\r`, so a later enumeration goes on where the last stopped.</summary>
+public sealed class LineReader(PipeReader reader, int max = int.MaxValue) : IAsyncEnumerable<string>
 {
-    static readonly byte[] Mark = [0xEF, 0xBB, 0xBF];
+    readonly Decoder decoder = new UTF8Encoding(false).GetDecoder();
+    readonly StringBuilder line = new();
+    char[] chars = [];
+    int at, length;
+    bool first = true, afterReturn, skipping, ended;
 
-    bool first = true, afterReturn, skipping;
-
-    public async IAsyncEnumerable<string> Lines([EnumeratorCancellation] CancellationToken ct = default)
+    public async IAsyncEnumerator<string> GetAsyncEnumerator(CancellationToken ct = default)
     {
         while (true)
         {
+            while (at < length)
+            {
+                var c = chars[at++];
+                if (afterReturn && c == '\n') { afterReturn = false; continue; }
+                afterReturn = c == '\r';
+                if (c is '\r' or '\n')
+                {
+                    var done = skipping ? null : line.ToString();
+                    (skipping, line.Length) = (false, 0);
+                    if (done is not null) yield return done;
+                }
+                else if (skipping) continue;
+                else if (line.Length == max)
+                {
+                    (skipping, line.Length) = (true, 0);
+                    throw new InvalidDataException($"a line ran past {max} characters");
+                }
+                else line.Append(c);
+            }
+            if (ended) break;
             var read = await reader.ReadAsync(ct);
-            var (lines, consumed, examined, cut, done) = Take(read.Buffer, read.IsCompleted);
-            reader.AdvanceTo(consumed, examined);
-            foreach (var line in lines) yield return line;
-            if (cut) throw new InvalidDataException($"a line ran past {max} characters");
-            if (done) yield break;
+            ended = read.IsCompleted;
+            Decode(read.Buffer);
+            reader.AdvanceTo(read.Buffer.End);
+            if (first && length > 0)
+            {
+                first = false;
+                if (chars[0] == '﻿') at = 1;   // the mark some programs write first, as a StreamReader skips it
+            }
+        }
+        if (line.Length > 0 && !skipping)
+        {
+            var rest = line.ToString();
+            line.Clear();
+            yield return rest;
         }
     }
 
-    // The lines whole in what the pipe holds, and how far it is taken: to a cut line's end (its rest read again at once), else to the last line's end, all of it
-    // looked at. Done once the pipe has ended and nothing is left.
-    (List<string> Lines, SequencePosition Consumed, SequencePosition Examined, bool Cut, bool Done) Take(ReadOnlySequence<byte> buffer, bool completed)
+    // What was read, decoded after what the decoder held back from the read before; flushed once the pipe has ended.
+    void Decode(System.Buffers.ReadOnlySequence<byte> bytes)
     {
-        var lines = new List<string>();
-        var at = new SequenceReader<byte>(buffer);
-        if (first)
-        {
-            if (buffer.Length < Mark.Length && !completed && Mark.AsSpan(0, (int)buffer.Length).SequenceEqual(buffer.ToArray())) return (lines, buffer.Start, buffer.End, false, false);   // a mark not yet whole
-            first = false;
-            at.IsNext(Mark, advancePast: true);
-        }
-        while (true)
-        {
-            if (afterReturn && at.Remaining > 0)
-            {
-                afterReturn = false;
-                at.IsNext((byte)'\n', advancePast: true);
-            }
-            if (at.TryReadToAny(out ReadOnlySequence<byte> line, "\r\n"u8, advancePastDelimiter: false))
-            {
-                at.TryRead(out var end);
-                afterReturn = end == (byte)'\r';
-                if (skipping) { skipping = false; continue; }
-                var text = Encoding.UTF8.GetString(line);
-                if (text.Length > max) return (lines, at.Position, at.Position, true, false);
-                lines.Add(text);
-                continue;
-            }
-            var rest = at.UnreadSequence;
-            if (skipping) return (lines, buffer.End, buffer.End, false, completed);   // the rest of a cut line, dropped as it comes
-            if (rest.Length > max && Chars(rest) > max)
-            {
-                skipping = true;
-                return (lines, buffer.End, buffer.End, true, false);
-            }
-            if (!completed) return (lines, at.Position, buffer.End, false, false);
-            if (rest.Length > 0) lines.Add(Encoding.UTF8.GetString(rest));
-            return (lines, buffer.End, buffer.End, false, true);
-        }
-    }
-
-    // The characters the bytes decode to so far: a sequence not yet whole is not one yet.
-    static long Chars(ReadOnlySequence<byte> bytes)
-    {
-        var decoder = Encoding.UTF8.GetDecoder();
-        long count = 0;
-        foreach (var piece in bytes) count += decoder.GetCharCount(piece.Span, flush: false);
-        return count;
+        var most = (int)bytes.Length + 4;   // a byte decodes to at most one character, and the bytes held back to one more
+        if (chars.Length < most) chars = new char[most];
+        (at, length) = (0, 0);
+        foreach (var piece in bytes) length += decoder.GetChars(piece.Span, chars.AsSpan(length), flush: false);
+        if (ended) length += decoder.GetChars([], chars.AsSpan(length), flush: true);
     }
 }
 
 /// <summary>Text lines written to a pipe.</summary>
 public static class PipeText
 {
-    /// <summary>One line: UTF-8 with no byte-order mark and the platform's newline, flushed before this returns; an IOException where the other side no longer
-    /// reads.</summary>
-    public static void WriteLine(this PipeWriter writer, string line)
+    /// <summary>One line: UTF-8 with no byte-order mark and the platform's newline, awaited until the pipe takes it (never a thread held while it waits); an
+    /// IOException where the other side no longer reads.</summary>
+    public static async Task WriteLineAsync(this PipeWriter writer, string line, CancellationToken ct = default)
     {
-        writer.Write(Encoding.UTF8.GetBytes(line + Environment.NewLine));
-        if (writer.FlushAsync().AsTask().GetAwaiter().GetResult().IsCompleted) throw new IOException("the other side of the pipe no longer reads");
+        if ((await writer.WriteAsync(Encoding.UTF8.GetBytes(line + Environment.NewLine), ct)).IsCompleted)
+            throw new IOException("the other side of the pipe no longer reads");
     }
 }
