@@ -55,7 +55,7 @@ unless nothing is held.
 
 **A work's cost** is `Cost(Memory, Processors)` under the key `repository|kind|name` (a check's name, a session's
 role), kept in one small file in the home. Learned at each end from the job object the process already runs in
-(`HeldProcesses.cs:74`): its peak memory, and its processor seconds over its wall seconds. The cost is the largest of
+(Hal's `HeldProcess.Usage`, D413): its peak memory, and its processor seconds over its wall seconds. The cost is the largest of
 the last three, a tenth over (the old rule, reference `Review/Heavy/CheckAdmission.cs`, which needed two runs; one is
 enough here). Never run: the largest learned of its kind in the home; none: two priors in code, one session and one
 check, which the builder measures on this repository and which are read only until a key has run once. A copy's cost is
@@ -82,7 +82,7 @@ Daoris's own work is squeezed in rather than starved. Other homes and other prog
 
 One `Scheduler` in Kernel, in memory, made once by the host and handed to Copies, Delivery and Agents:
 `TakeAsync(AdmissionRequest(Kind, Holder, Repo, Name, Patience, Key?, Since?), ct)` returns an `AdmissionLease` that is disposed. Nothing is
-stored but the costs: a host that ends takes its processes with it (`JobObject.cs:8`), and each owner asks again at its
+stored but the costs: a host that ends takes its processes with it (Hal's `JobObject`), and each owner asks again at its
 restart, passing the `Since` it recorded so a landing keeps its place. A line's session ask records none: after a restart its patience starts afresh, the squeeze
 bounding the wait.
 

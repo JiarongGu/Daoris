@@ -1,6 +1,7 @@
 <Project>
   <!-- Settings of the rebuilt units (Daoris.Rebuild.slnx). The root build props stay in force; this holds what the new projects
-       share so each project file names only its references. No analyzer of the old layers is imported. -->
+       share so each project file names only its references. No analyzer of the old layers is imported; the banned-API analyzer
+       is `Banned.props`', imported by the projects it bans (D413). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>

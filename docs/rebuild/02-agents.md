@@ -9,7 +9,8 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 
 ## Projects
 
-- `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock.
+- `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock (the processes' real side
+  is in `src/Daoris.Hal/` since D413).
 - `src/Daoris.Drivers/` and `tests/Daoris.Drivers.Tests/`; `tests/Daoris.Drivers.Stub/`, a small console agent speaking ACP
   that the tests (and later M1) drive; it counts as Agents test lines.
 - `Daoris.Rebuild.slnx` at the root holds them. `net10.0`, nullable on, warnings as errors, no package beyond the SDK
@@ -32,23 +33,25 @@ public sealed class FileStore            // one JSON document per file, written 
 public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments, string WorkingDirectory,
     IReadOnlyDictionary<string, string?> Environment, bool ClearInherited, string? Stdin)
 {
-    public int MaxLine { get; init; } = int.MaxValue;   // a longer line ends that stream's read with an InvalidDataException
+    public int MaxLine { get; init; } = int.MaxValue;   // the bounded run's line bound on both streams
 }
 
-public sealed class HeldProcesses
+// The process port (D413, docs/rebuild/35-core-and-hal.md); the Host composes Hal's HeldProcesses, which records pid, start time and
+// owner beside each process for the toolchain's live programs.
+public interface IProcesses
 {
-    public HeldProcesses(string recordsFolder);
-    public HeldProcess Start(ProcessSpec spec, string root);   // records pid, start time and root beside it, for the toolchain's live programs
+    IProcess Start(ProcessSpec spec, string owner);
+    IReadOnlyList<string> LivePrograms();
 }
-public sealed class HeldProcess : IAsyncDisposable
+public interface IProcess : IAsyncDisposable
 {
-    public int Id { get; }
-    public StreamWriter Input { get; }                     // UTF-8, no BOM
-    public IAsyncEnumerable<string> Lines { get; }         // stdout lines, UTF-8, each at most the spec's MaxLine
-    public IAsyncEnumerable<string> ErrorLines { get; }
-    public Task<int> Exited { get; }
-    public Task EndTreeAsync();                            // the whole tree (a Windows job object), then the record goes
+    IDuplexPipe Pipe { get; }                              // Input: its stdout; Output: its stdin (PipeText.WriteLine: UTF-8, no BOM)
+    PipeReader Error { get; }
+    Task<int> Exited { get; }
+    ProcessUsage? Usage { get; }
+    Task EndTreeAsync();                                   // the whole tree (a Windows job object), then the record goes
 }
+// ProcessRuns: Lines and ErrorLines (LineReader over the pipes) and RunAsync, the one bounded run.
 ```
 
 Facts from the harvest it must hold: no console window; streams UTF-8 explicitly; an npm-installed program starts as

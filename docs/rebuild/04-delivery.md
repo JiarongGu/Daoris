@@ -47,7 +47,7 @@ public interface IDelivery
 main checkout's committed head (as a landing runs it, never the copy's own `daoris.json`), run by the one check runner in the path the session passes (its copy) with its declared
 command, once the scheduler admits it (`30-scheduler.md`), ended at the caller's timeout, which covers the run alone (its wait has the check's own bound and the answer says how long it waited); it writes no fact, keeps no
 log (a run's row shows a check's newest log as its output) and decides nothing about the run. A check runs through the kernel's one bounded run
-(`HeldProcesses.RunAsync`), as a builder's script does. An undeclared name is
+(`RunAsync` over the process port, D413), as a builder's script does. An undeclared name is
 refused naming the declared ones.
 
 A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a review's end (the request Work opened for its

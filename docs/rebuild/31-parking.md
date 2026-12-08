@@ -23,7 +23,7 @@ next word resumes the same conversation on the same account.
 - **`Park` is taken**: `Decision.Park(Until)` means "no account is ready" (`Decision.cs:38`, `:105`, `Line.cs:599`). It is
   renamed `Decision.Later`, so the word has one meaning.
 - **The finish is not a close.** `Run.FinishAsync` waits for the turn to settle, then ends the process tree
-  (`AgentFleet.cs:139-145`, `HeldProcesses.cs:172-180`); the transport has no close to send. It is the end a hand-over uses today.
+  (`AgentFleet.cs:139-145`, Hal's `HeldProcess.EndTreeAsync`); the transport has no close to send. It is the end a hand-over uses today.
 - **The prompt cache's time to live bounds nothing here.** The cache is the maker's, keyed by the request's prefix; a
   live process does not keep it warm. What an idle process buys is the seconds of a resume and the risk of a refused one.
 - **The restart turn** (`Line.cs:794-800`, then `:710`, `RestartWords` `:37`) spends tokens on every idle session at

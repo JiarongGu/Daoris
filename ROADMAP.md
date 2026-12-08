@@ -44,7 +44,7 @@ account design does in about 1,400 lines what 21,000 do today.
 
 | # | Unit | Purpose and contract | Replaces | Today | Ceiling |
 |---|---|---|---|---|---|
-| 1 | Kernel | The store (atomic files, record locks), the append-only fact log and its folds, held processes, the machine's scheduler (D403), the local pipe, the clock. No domain words. | Driver Store, Bus, Events, Platform, Instance; Modules Platform; Contracts, Ports, Adapters; Driver.Host | ~61k | 8k / 6k |
+| 1 | Kernel | The store (atomic files, record locks), the append-only fact log and its folds, the process port (its real side is Hal's, D413), the machine's scheduler (D403), the local pipe, the clock. No domain words. | Driver Store, Bus, Events, Platform, Instance; Modules Platform; Contracts, Ports, Adapters; Driver.Host | ~61k | 8k / 6k |
 | 2 | Drivers | Run another maker's agent as a process under one of the owner's accounts and say which tier ran: `Start(request)`, a run's facts (said, used, limited, ended). | Driver Agents; the account parts of Settings | ~50k | 7k / 5k |
 | 3 | Copies | Bounded working copies under one keeper and every git act: `Take`, `Return`, `IsOn(candidate, line)`; the only caller of git. | Driver Workplace (less landing); GitDoor | ~80k | 9k / 7k |
 | 4 | Delivery | One piece of work from taken to on the line: Build, Prove, Land, Return; a fact log per run, one pure judge, requirement rows, checks, the second reading, the one landing engine. | Driver Workflows, Review, Departments; Workplace's landing; the merge tool | ~108k | 12k / 9k |
@@ -57,6 +57,7 @@ account design does in about 1,400 lines what 21,000 do today.
 | 11 | Tools | Worktree set-up, land, the check runner, the censuses, publish, the window driver; no product rule. | tools, less the merge tool | ~47k | 4k / 2k |
 | 12 | Access | The one policy (D394): rules of a role, an act, a place, paths and an effect (allow, ask a resolver, deny; D396); one strictest-wins evaluation; root's direct writes; `policy.json` and its ledger. The decision point the other units ask; it knows no question, row or words. | Work's risk record and ask rules | 298 | 298 / 252 |
 | 13 | Map (D407) | Repository dependencies from the main line's manifests, declarations, projects, compose files and API specs. The Map matches surfaces, tracks evidence and coverage, and records the corrections of whoever holds `configure`, each with its actor. Its queries serve the repository page and `read_dependencies` (design 40, `docs/rebuild/33-map.md`). | none (new) | slice 1b | `tools/units.json` |
+| 14 | Hal (D413) | The system layer behind the kernel's ports: processes and their job objects, program resolution, the machine's reading (then the files of the record, the pipe and DPAPI). Only the Host references it (`docs/rebuild/35-core-and-hal.md`). | the kernel's platform code | slice 1a | `tools/units.json` |
 
 **Recomputed at M1.** The first ceilings were drawn from old sizes at about one line for seven; the units came out at one
 for thirty to one for a hundred, so a ceiling eight times the measure could never trip the stop rule. A finished unit now
