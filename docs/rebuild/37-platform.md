@@ -17,8 +17,13 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 - **Files** (`IFiles`, `FilePath`, `Entry`). A path is one spelling on every system (`/` between names, a root of
   `C:/`, `//server/share/` or `/`), compared ordinally; the files' true name says whether two spellings are one file.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
-  or the new; the next whole write of a file removes what a dead writer left of it. A reader never blocks it: on Windows
-  the rename has POSIX semantics, so a reader holding the old file keeps it (a plain replace is refused there).
+  or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
+  file's and 32 hex digits). A reader never blocks a write or a move: on Windows the rename is by handle with POSIX
+  semantics, so a reader holding the old file keeps it (a plain replace is refused there), and every handle shares
+  reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
+  deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
+  or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused. A tree delete
+  takes read-only entries too (git keeps its objects so); a single read-only file is refused.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
 - **Processes** (to come): a program and all it starts is a tree in a kill-on-close job named at its creation, nested
@@ -44,3 +49,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
+
+Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
+- A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) makes a whole
+  write over it fail at once; a short bounded retry is added the day one is seen.
+- A file name of more than about 217 characters cannot be written whole (its temp's name would pass 255).
+- A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
+- The plain replace that a volume without POSIX renames gets, and the refusal of a folder Daoris may not read, have no
+  test here: neither can be made on this machine's volumes.
+- On Linux and macOS a name may hold `\`; their implementation brings its own parsing when it comes.

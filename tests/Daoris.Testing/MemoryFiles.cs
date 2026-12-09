@@ -17,19 +17,26 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         lock (gate)
         {
-            if (!nodes.TryGetValue(path, out var node)) return ValueTask.FromResult<byte[]?>(null);
-            if (node.IsFolder) throw new IOException($"'{path}' is a folder");
-            return ValueTask.FromResult<byte[]?>([.. node.Content!]);
+            if (IsFolder(path)) throw new IOException($"'{path}' is a folder");
+            return ValueTask.FromResult<byte[]?>(nodes.TryGetValue(path, out var node) ? [.. node.Content!] : null);
         }
     }
 
-    public Stream OpenRead(FilePath path) =>
-        new MemoryStream(ReadAsync(path).Result ?? throw new FileNotFoundException($"'{path}' is not there", path.Text), writable: false);
+    public Stream OpenRead(FilePath path)
+    {
+        lock (gate)
+        {
+            if (path.Parent is { } folder && !IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+            return new MemoryStream(ReadAsync(path).Result ?? throw new FileNotFoundException($"'{path}' is not there", path.Text), writable: false);
+        }
+    }
 
     public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         lock (gate)
         {
             var folder = path.Parent ?? throw new IOException($"'{path}' is a root");
@@ -51,13 +58,18 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         }
     }
 
-    public IAsyncEnumerable<Entry> ListAsync(FilePath folder)
+    public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => List(folder).ToAsyncEnumerable();
+
+    // An iterator, so a missing folder is refused when the listing is read, as the system's is.
+    IEnumerable<Entry> List(FilePath folder)
     {
+        List<Entry> entries;
         lock (gate)
         {
             if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-            return Children(folder).Select(c => Of(c, nodes[c])).ToList().ToAsyncEnumerable();
+            entries = [.. Children(folder).Select(c => Of(c, nodes[c]))];
         }
+        foreach (var entry in entries) yield return entry;
     }
 
     public ValueTask CreateFolderAsync(FilePath folder)
@@ -80,6 +92,8 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (!nodes.TryGetValue(from, out var node)) throw new FileNotFoundException($"'{from}' is not there", from.Text);
             if (!IsFolder(to.Parent ?? throw new IOException($"'{to}' is a root"))) throw new DirectoryNotFoundException($"'{to.Parent}' is not a folder");
             if (nodes.TryGetValue(to, out var there) && (node.IsFolder || there.IsFolder)) throw new IOException($"'{to}' is taken");
+            if (node.IsFolder && to.IsUnder(from)) throw new IOException($"'{from}' cannot move into itself");
+            if (node.IsFolder && !to.IsUnder(RootOf(from))) throw new IOException($"'{from}' moves within its root only");
             foreach (var place in nodes.Keys.Where(k => k.IsUnder(from)).ToList())
             {
                 var moved = nodes[place];
@@ -110,6 +124,12 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (!path.IsRoot && !nodes.ContainsKey(path)) throw new FileNotFoundException($"'{path}' is not there", path.Text);
             return ValueTask.FromResult(path);
         }
+    }
+
+    static FilePath RootOf(FilePath path)
+    {
+        while (path.Parent is { } up) path = up;
+        return path;
     }
 
     bool IsFolder(FilePath path) => path.IsRoot || nodes.TryGetValue(path, out var node) && node.IsFolder;

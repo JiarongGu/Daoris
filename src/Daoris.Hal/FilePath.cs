@@ -76,9 +76,10 @@ public readonly record struct FilePath
         return new FilePath(folder.IsRoot ? folder.Text + joined : folder.Text + "/" + joined, folder.rootLength);
     }
 
-    /// <summary>Whether this is the folder itself or inside it.</summary>
+    /// <summary>Whether this is the folder itself or inside it; never across roots (the root `/` holds no share).</summary>
     public bool IsUnder(FilePath folder) =>
-        Text == folder.Text || Text.StartsWith(folder.Text, StringComparison.Ordinal) && (folder.IsRoot || Text[folder.Text.Length] == '/');
+        rootLength == folder.rootLength
+        && (Text == folder.Text || Text.StartsWith(folder.Text, StringComparison.Ordinal) && (folder.IsRoot || Text[folder.Text.Length] == '/'));
 
     /// <summary>This place's names below the folder, '/' between them; empty for the folder itself.</summary>
     public string RelativeTo(FilePath folder)

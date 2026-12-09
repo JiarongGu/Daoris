@@ -65,6 +65,20 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
+    public async Task Two_writers_of_one_file_land_every_write_and_leave_no_temp()
+    {
+        var (files, root) = Open();
+        async Task Write(byte mark)
+        {
+            for (var i = 0; i < 150; i++) await files.WriteWholeAsync(root / "a.bin", new byte[] { mark });
+        }
+        await Task.WhenAll(Task.Run(() => Write(1)), Task.Run(() => Write(2)));
+        var names = new List<string>();
+        await foreach (var entry in files.ListAsync(root)) names.Add(entry.Path.Name);
+        Assert.Equal(["a.bin"], names);
+    }
+
+    [Fact]
     public async Task A_tree_holding_a_read_only_file_is_deleted_whole()
     {
         var (files, root) = Open();

@@ -5,18 +5,22 @@ public enum EntryKind { File, Folder }
 /// <summary>What is at a place: a file with its length, or a folder (length 0), and when it last changed.</summary>
 public readonly record struct Entry(FilePath Path, EntryKind Kind, long Length, DateTimeOffset Modified);
 
-/// <summary>The machine's files, for the layers above. A read never blocks a write: a reader keeps what it opened, and a
-/// whole write lands as one step, so the file is the old content or the new one, never a mixture, even across a crash.</summary>
+/// <summary>The machine's files, for the layers above. A read never blocks a write or a move: a reader keeps what it opened,
+/// and a whole write lands as one step, so the file is the old content or the new one, never a mixture, even across a
+/// crash. Refusals: an absent file is a <see cref="FileNotFoundException"/>, an absent folder on the way a
+/// <see cref="DirectoryNotFoundException"/>, a place of the wrong kind an <see cref="IOException"/>, and what the system
+/// will not open to Daoris (a read-only file to write, a folder it may not read) an <see cref="UnauthorizedAccessException"/>.</summary>
 public interface IFiles
 {
     /// <summary>The whole content; none where nothing is. A folder is refused.</summary>
     ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default);
 
-    /// <summary>The content as a stream, for a large file; one that is absent is refused.</summary>
+    /// <summary>The content as a stream, for a large file.</summary>
     Stream OpenRead(FilePath path);
 
     /// <summary>Writes the file whole beside it (<see cref="TempNames"/>), then puts it in place in one step. Its folder must
-    /// exist. A temp of this file a dead writer left is removed first; one a live writer holds stays.</summary>
+    /// exist, and a folder at the place is refused. A temp of this file a dead writer left is removed first; one a live
+    /// writer holds stays. A cancel before the content is in place changes nothing; once it is, the write is done.</summary>
     ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default);
 
     /// <summary>What is at the place; none where nothing is.</summary>
@@ -28,22 +32,33 @@ public interface IFiles
     /// <summary>Makes the folder and any parent it lacks; one already there is left as it is.</summary>
     ValueTask CreateFolderAsync(FilePath folder);
 
-    /// <summary>Moves a file over whatever file is at the target, or a folder with all it holds to a free target.</summary>
+    /// <summary>Moves a file over whatever file is at the target, in one step, or a folder with all it holds to a free target
+    /// on the same root. A folder at a file's target, or a folder moved into itself, is refused.</summary>
     ValueTask MoveAsync(FilePath from, FilePath to);
 
-    /// <summary>Removes a file, or a folder: one that holds anything only as a <paramref name="tree"/>. Nothing there is nothing to do.</summary>
+    /// <summary>Removes a file, or a folder: one that holds anything only as a <paramref name="tree"/>, which takes all of it,
+    /// read-only entries too. Nothing there is nothing to do.</summary>
     ValueTask DeleteAsync(FilePath path, bool tree = false);
 
-    /// <summary>The place as the file system spells it: its case, its long names, its links followed. One that is absent is refused.</summary>
+    /// <summary>The place as the file system resolves it: its case, its long names, its links followed. Two hard links to one
+    /// file keep two names. One that is absent is refused.</summary>
     ValueTask<FilePath> TrueNameAsync(FilePath path);
 }
 
-/// <summary>The names whole writes give their temps, one rule for every implementation: `.{file}.{random}.tmp` beside the
-/// file, so the next whole write of that file knows what a dead writer left of it.</summary>
+/// <summary>The names whole writes give their temps, one rule for every implementation: `.{file}.{32 hex digits}.tmp` beside
+/// the file, so the next whole write of that file knows what a dead writer left of it, and nothing else matches: not a
+/// file of someone's own (`.a.txt.old.tmp`), nor the temp of another file (`a.txt.backup`'s).</summary>
 public static class TempNames
 {
+    const int Random = 32;
+
     public static string For(string fileName) => $".{fileName}.{Guid.NewGuid():N}.tmp";
 
-    public static bool IsTempOf(string name, string fileName) =>
-        name.Length > fileName.Length + 6 && name.StartsWith("." + fileName + ".", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal);
+    public static bool IsTempOf(string name, string fileName)
+    {
+        var prefix = "." + fileName + ".";
+        if (name.Length != prefix.Length + Random + ".tmp".Length || !name.StartsWith(prefix, StringComparison.Ordinal) || !name.EndsWith(".tmp", StringComparison.Ordinal)) return false;
+        foreach (var c in name.AsSpan(prefix.Length, Random)) if (!char.IsAsciiHexDigitLower(c)) return false;
+        return true;
+    }
 }
