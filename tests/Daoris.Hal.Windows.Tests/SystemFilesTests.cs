@@ -16,6 +16,25 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     /// <summary>Another program holding the file as a scanner or an indexer does: reading, not sharing its deletion.</summary>
     FileStream Held(string name) => new(Path.Combine(scratch.Path, name), FileMode.Open, FileAccess.Read, FileShare.Read);
 
+    /// <summary>A program image mapped from the file, as a loader or a scanner maps it.</summary>
+    sealed class Image : IDisposable
+    {
+        IntPtr module;
+
+        public Image(string path) => Assert.NotEqual(IntPtr.Zero, module = LoadLibraryExW(path, IntPtr.Zero, 0x20 | 0x2));
+
+        public void Dispose()
+        {
+            if (module != IntPtr.Zero && FreeLibrary(module)) module = IntPtr.Zero;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
+
+        [DllImport("kernel32.dll")]
+        static extern bool FreeLibrary(IntPtr module);
+    }
+
     /// <summary>A clock whose waits end at once, each told first to the test, which may let go of a hold or cancel then.</summary>
     sealed class AtOnce(Action<TimeSpan> waiting) : TimeProvider
     {
@@ -34,19 +53,21 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         }
     }
 
-    [Fact]
-    public async Task A_whole_write_waits_out_another_program_holding_the_file_and_lands()
+    [Theory]
+    [InlineData("reading")]   // refused meanwhile as a sharing violation
+    [InlineData("image")]     // refused meanwhile as access denied, what the flake showed
+    public async Task A_whole_write_waits_out_another_program_holding_the_file_and_lands(string how)
     {
         var root = FilePath.Parse(scratch.Path);
-        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
-        using var holder = Held("a.bin");
+        await new SystemFiles().WriteWholeAsync(root / "a.dll", await File.ReadAllBytesAsync(typeof(SystemFiles).Assembly.Location));
+        using IDisposable hold = how == "image" ? new Image(Path.Combine(scratch.Path, "a.dll")) : Held("a.dll");
         var waits = 0;
         var files = new SystemFiles(new AtOnce(_ =>
         {
-            if (++waits == 2) holder.Dispose();   // let go while the writer waits
+            if (++waits == 2) hold.Dispose();   // let go while the writer waits
         }));
-        await files.WriteWholeAsync(root / "a.bin", new byte[] { 2 });
-        Assert.Equal(new byte[] { 2 }, await files.ReadAsync(root / "a.bin"));
+        await files.WriteWholeAsync(root / "a.dll", new byte[] { 2 });
+        Assert.Equal(new byte[] { 2 }, await files.ReadAsync(root / "a.dll"));
         Assert.True(waits >= 2);   // a scanner of this machine may hold it a moment longer
     }
 
@@ -68,35 +89,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         holder.Dispose();
         Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
         Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
-
-    [DllImport("kernel32.dll")]
-    static extern bool FreeLibrary(IntPtr module);
-
-    [Fact]
-    public async Task A_whole_write_waits_out_a_program_image_mapped_from_the_file_and_lands()
-    {
-        var root = FilePath.Parse(scratch.Path);
-        await new SystemFiles().WriteWholeAsync(root / "a.dll", await File.ReadAllBytesAsync(typeof(SystemFiles).Assembly.Location));
-        var image = LoadLibraryExW(Path.Combine(scratch.Path, "a.dll"), IntPtr.Zero, 0x20 | 0x2);   // as an image, as a loader or a scanner maps it
-        Assert.NotEqual(IntPtr.Zero, image);
-        var waits = 0;
-        try
-        {
-            var files = new SystemFiles(new AtOnce(_ =>
-            {
-                if (++waits == 2 && FreeLibrary(image)) image = IntPtr.Zero;   // refused meanwhile as access denied, not shared
-            }));
-            await files.WriteWholeAsync(root / "a.dll", new byte[] { 2 });
-            Assert.Equal(new byte[] { 2 }, await files.ReadAsync(root / "a.dll"));
-        }
-        finally
-        {
-            if (image != IntPtr.Zero) FreeLibrary(image);
-        }
     }
 
     [Fact]
