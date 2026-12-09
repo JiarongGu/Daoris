@@ -7,6 +7,7 @@ namespace Daoris.Hal.Windows.Tests;
 /// <summary>The system's files, held to the files contract on a scratch folder of each test's own.</summary>
 public sealed class SystemFilesTests : FilesChecks, IDisposable
 {
+    static readonly TimeSpan Bound = TimeSpan.FromSeconds(30);   // a hang fails here rather than holding the run
     readonly Scratch scratch = new();
 
     protected override (IFiles Files, FilePath Root) Open() => (new SystemFiles(), FilePath.Parse(scratch.Path));
@@ -296,6 +297,42 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         }));
         await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "a.bin").AsTask());
         Assert.True(Directory.Exists(scratch.Sub("a.bin")));   // the folder is not the file it was asked to delete
+    }
+
+    [Fact]
+    public async Task A_folder_swapped_for_a_link_while_its_tree_is_deleted_leads_the_delete_nowhere_outside()
+    {
+        const int many = 3000;
+        var outside = scratch.Sub("outside");   // what a program in the tree would have Daoris delete for it
+        Directory.CreateDirectory(outside);
+        var inside = Path.Combine(scratch.Sub("tree"), "a");
+        Directory.CreateDirectory(inside);
+        for (var i = 0; i < many; i++)
+        {
+            File.WriteAllText(Path.Combine(outside, $"f{i}"), "not the tree's");
+            File.WriteAllText(Path.Combine(inside, $"f{i}"), "the tree's");   // the same names
+        }
+        var swapped = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var swapper = new Thread(() =>   // a thread of its own, so the swap comes the moment the walk is inside `a`
+        {
+            var first = Path.Combine(inside, "f0");
+            while (File.Exists(first)) { }
+            for (var tries = 0; tries < 100_000; tries++)
+                try
+                {
+                    Directory.Move(inside, inside + "-moved");
+                    Directory.CreateSymbolicLink(inside, outside);   // where the walk saw a folder, a link now (needs developer mode)
+                    swapped.SetResult(Directory.EnumerateFiles(inside + "-moved").Count());
+                    return;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            swapped.SetResult(-1);
+        }) { IsBackground = true };
+        swapper.Start();
+        await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask().WaitAsync(Bound);
+        Assert.True(await swapped.Task.WaitAsync(Bound) > 0, "the swap came while the walk still had files of `a` to take");
+        Assert.Equal(many, Directory.EnumerateFiles(outside).Count());   // CVE-2022-21658's race: nothing outside is reached
+        Assert.False(Directory.Exists(scratch.Sub("tree")));
     }
 
     [Fact]
