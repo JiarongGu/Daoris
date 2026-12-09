@@ -11,6 +11,11 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   project beside it and change nothing above. Only the surface composes an implementation (the census's `system`).
 - `Daoris.Testing` holds the stand-ins the layers above test on, and each contract's checks, written once: the
   stand-in's tests and each system's tests derive the same checks, so a stand-in cannot drift from the real thing.
+- The logic is apart from the dependency: an implementation's rules (quoting, the environment block, finding a
+  program, choosing a runner) are pure and tested by tables; the system calls around them are thin. Tests split the
+  same way: `Daoris.Hal.Tests` (the path value, the folders, the stand-ins held to each contract) runs on every landing
+  in under a second; `Daoris.Hal.Windows.Tests` (the rules' tables and the contract's checks on the real system) runs
+  when the branch changes what it builds from (`onChange`), and goes as deep as it needs.
 - .NET's own libraries first; a system call only where they lack one, and the reason beside it.
 
 ## The parts
@@ -50,7 +55,10 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 ## Slices
 1. The contract's projects, files and folders, the files stand-in and checks (built).
 2. Start and end of an executable: finding it, the exact environment, byte streams, how it ended, a kill (built).
-   2b. The script runners: a batch file through `cmd.exe` with its own quoting.
+   2b. The script runners (built): one runner a kind, as pure rules (`CommandLines`, `ProgramSearch`) tested by tables
+   with no process; an executable runs itself, a batch file runs through `cmd.exe` from the system folder with `cmd`'s
+   own quoting (Rust's since CVE-2024-24576: `%` kept from expansion, quotes doubled, a line break refused), proved by
+   one real round trip through a batch file. A PowerShell script is a row added the day a program needs one.
 3. Trees and groups, with the test that kills a host and finds nothing left.
 4. Stopping: the Ctrl+Break helper (proved possible from a windowless desktop by design 56's spike), the grace, the kill.
 5. Load and caps. 6. Watching. 7. Sealing.

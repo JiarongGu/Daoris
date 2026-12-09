@@ -17,8 +17,6 @@ namespace Daoris.Hal.Windows;
 /// a pipe end: Daoris starts its programs here only.</summary>
 public sealed class SystemProcesses : IProcesses
 {
-    const int CommandLineLimit = 32767;
-
     public StartResult Start(StartSpec spec)
     {
         string folder;
@@ -28,14 +26,14 @@ public sealed class SystemProcesses : IProcesses
         if (spec.Unrepresentable() is { } why) return new StartResult.NotStarted(StartFailure.Unrepresentable, why);
         if (spec.Environment.Keys.GroupBy(k => k, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
             return new StartResult.NotStarted(StartFailure.Unrepresentable, $"the variable {twice.Key} is given twice, differing only in case, which Windows holds as one");
-        if (Find(spec.Program, spec.Environment, folder) is not { } file)
+        if (ProgramSearch.Find(spec.Program, spec.Environment, folder, File.Exists) is not { } file)
             return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is not on the path given, nor a file");
-        if (Path.GetExtension(file).ToLowerInvariant() is not (".exe" or ".com"))
-            return new StartResult.NotStarted(StartFailure.NotRunnable, $"'{file}' is not an executable, and no runner for its kind is written");
-        var commandLine = CommandLine(file, spec.Arguments);
-        if (commandLine.Length >= CommandLineLimit)
-            return new StartResult.NotStarted(StartFailure.Unrepresentable, $"the command line is {commandLine.Length} characters, past Windows' {CommandLineLimit - 1}: give a long input through the program's input");
-        return Launch(file, commandLine, spec.Environment, folder);
+        return CommandLines.For(file, spec.Arguments, Environment.SystemDirectory) switch
+        {
+            CommandLines.Plan.Run run => Launch(file, run, spec.Environment, folder),
+            CommandLines.Plan.Refused refused => new StartResult.NotStarted(refused.Why, refused.Detail),
+            _ => throw new InvalidOperationException("a plan is a run or a refusal"),
+        };
     }
 
     static StartResult.NotStarted? FolderProblem(string folder, FilePath given)
@@ -45,31 +43,7 @@ public sealed class SystemProcesses : IProcesses
         catch (UnauthorizedAccessException) { return new(StartFailure.Denied, $"'{given}' is not open to Daoris"); }
     }
 
-    /// <summary>A name with a folder in it is a path (from the working folder); a bare name is looked for in each fully
-    /// qualified folder of the environment's PATH, never the working folder. In each place the name is taken as written; a
-    /// name whose extension is not one of PATHEXT is also tried with each of PATHEXT.</summary>
-    static string? Find(string program, IReadOnlyDictionary<string, string> environment, string folder)
-    {
-        var extensions = (Variable(environment, "PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var exact = extensions.Contains(Path.GetExtension(program), StringComparer.OrdinalIgnoreCase);
-        IEnumerable<string> places = program.IndexOfAny(['\\', '/']) >= 0 || Path.IsPathRooted(program)
-            ? [Path.GetFullPath(program, folder)]
-            : (Variable(environment, "PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(p => p.Trim('"')).Where(Path.IsPathFullyQualified).Select(p => Path.Combine(p, program));
-        foreach (var place in places)
-        {
-            if (File.Exists(place)) return place;
-            if (!exact)
-                foreach (var extension in extensions)
-                    if (File.Exists(place + extension)) return place + extension;
-        }
-        return null;
-    }
-
-    static string? Variable(IReadOnlyDictionary<string, string> environment, string name) =>
-        environment.FirstOrDefault(e => string.Equals(e.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
-
-    static StartResult Launch(string file, string commandLine, IReadOnlyDictionary<string, string> variables, string folder)
+    static StartResult Launch(string file, CommandLines.Plan.Run run, IReadOnlyDictionary<string, string> variables, string folder)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
@@ -107,9 +81,9 @@ public sealed class SystemProcesses : IProcesses
             startup.StartupInfo.Size = Marshal.SizeOf<StartupInfoEx>();
             startup.StartupInfo.Flags = UseStdHandles;
             (startup.StartupInfo.StdInput, startup.StartupInfo.StdOutput, startup.StartupInfo.StdError) = (inherited[0], inherited[1], inherited[2]);
-            environment = Marshal.StringToHGlobalUni(Block(variables));
+            environment = Marshal.StringToHGlobalUni(CommandLines.Block(variables));
 
-            if (!CreateProcessW(file, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, true,
+            if (!CreateProcessW(run.Application, new StringBuilder(run.CommandLine), IntPtr.Zero, IntPtr.Zero, true,
                     UnicodeEnvironment | NoWindow | ExtendedStartupInfoPresent, environment, folder, ref startup, out var made))
             {
                 var failure = Marshal.GetLastPInvokeError();
@@ -175,39 +149,6 @@ public sealed class SystemProcesses : IProcesses
             return SetInformationJobObject(job, ExtendedLimitInformation, buffer, (uint)size);
         }
         finally { Marshal.FreeHGlobal(buffer); }
-    }
-
-    // The program and its arguments as one command line, each quoted as the C runtime reads it back (CommandLineToArgvW).
-    static string CommandLine(string file, IReadOnlyList<string> arguments)
-    {
-        var line = new StringBuilder(Quote(file));
-        foreach (var argument in arguments) line.Append(' ').Append(Quote(argument));
-        return line.ToString();
-    }
-
-    // Backslashes doubled before a quote and at the end, quotes escaped; an empty argument is a pair of quotes.
-    static string Quote(string argument)
-    {
-        if (argument.Length > 0 && argument.IndexOfAny([' ', '\t', '\n', '\v', '"']) < 0) return argument;
-        var quoted = new StringBuilder("\"");
-        for (var at = 0; at < argument.Length; at++)
-        {
-            var slashes = 0;
-            while (at < argument.Length && argument[at] == '\\') { slashes++; at++; }
-            if (at == argument.Length) { quoted.Append('\\', slashes * 2); break; }
-            if (argument[at] == '"') quoted.Append('\\', slashes * 2 + 1).Append('"');
-            else quoted.Append('\\', slashes).Append(argument[at]);
-        }
-        return quoted.Append('"').ToString();
-    }
-
-    // The environment as the block CreateProcessW reads, sorted as the system keeps its own.
-    static string Block(IReadOnlyDictionary<string, string> environment)
-    {
-        var block = new StringBuilder();
-        foreach (var (name, value) in environment.OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase))
-            block.Append(name).Append('=').Append(value).Append('\0');
-        return block.Append('\0').ToString();
     }
 
     /// <summary>A started program and its job. When the program ends, its job is ended with whatever it left running; its end

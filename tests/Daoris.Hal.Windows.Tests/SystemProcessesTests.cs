@@ -33,8 +33,9 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         var batch = scratch.Sub("hand-on.cmd");
         File.WriteAllText(batch, $"@\"{Stub}\" args %*\r\n");
-        string[] awkward = ["plain", "with space", "%PATH%", "a&b|c<d>e^f", @"trail\", "", "with \"quotes\"", "ünïcødé 漢字"];
-        var started = new SystemProcesses().Start(new StartSpec(batch, awkward, Least, FilePath.Parse(scratch.Path)));
+        string[] awkward = ["plain", "with space", "%DAORIS_PROBE%", "a&b|c<d>e^f", @"trail\", "", "with \"quotes\"", "ünïcødé 漢字"];
+        var defined = new Dictionary<string, string>(Least) { ["DAORIS_PROBE"] = "expanded" };   // cmd would expand a defined variable
+        var started = new SystemProcesses().Start(new StartSpec(batch, awkward, defined, FilePath.Parse(scratch.Path)));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         var output = new StreamReader(tree.Output);
         var heard = new List<string>();

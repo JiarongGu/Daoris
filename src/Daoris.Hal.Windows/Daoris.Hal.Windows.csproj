@@ -4,5 +4,6 @@
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
+    <InternalsVisibleTo Include="Daoris.Hal.Windows.Tests" />
   </ItemGroup>
 </Project>
