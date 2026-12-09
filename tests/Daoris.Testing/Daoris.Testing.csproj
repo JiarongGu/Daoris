@@ -1,7 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\..\src\Rebuild.props" />
   <!-- The one testing project: the platform layer's stand-ins (design 56), which the layers above test on, and the checks of
-       each platform contract, which every implementation runs (the stand-in in its tests, each system's in its own). -->
+       each platform contract, which every implementation runs (the stand-in in its tests, each system's in its own). Its
+       executable is the behaviour stub, the program the processes checks start for real. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.extensibility.core" Version="2.9.2" />
     <PackageReference Include="xunit.assert" Version="2.9.2" />

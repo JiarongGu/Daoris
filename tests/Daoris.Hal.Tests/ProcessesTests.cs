@@ -63,8 +63,8 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
             var trees = (await Task.WhenAll(starts)).Select(s => Assert.IsType<StartResult.Started>(s).Tree).ToList();
             hanging.AddRange(trees.Skip(1));
             var output = new StreamReader(trees[0].Output);
-            Assert.Equal("done", await output.ReadLineAsync().AsTask().WaitAsync(Bound));
-            Assert.Null(await output.ReadLineAsync().AsTask().WaitAsync(Bound));   // its end comes while the others still run
+            Assert.Equal("done", await output.ReadLineAsync().WaitAsync(Bound));
+            Assert.Null(await output.ReadLineAsync().WaitAsync(Bound));   // its end comes while the others still run
             await trees[0].DisposeAsync();
         }
         finally

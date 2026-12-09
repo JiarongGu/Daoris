@@ -63,7 +63,7 @@ public abstract class ProcessesChecks
         await using var tree = Start("echo; exit 3");
         await Send(tree.Input, "a\nb\n");
         tree.Input.Close();
-        Assert.Equal(["a", "b"], new[] { await Line(tree.Output), await Line(tree.Output) });
+        Assert.Equal(new string?[] { "a", "b" }, new[] { await Line(tree.Output), await Line(tree.Output) });
         Assert.Null(await Line(tree.Output));
         Assert.Equal(new Exit(ExitKind.Finished, 3), await tree.Exited.WaitAsync(Bound));
     }
@@ -84,7 +84,7 @@ public abstract class ProcessesChecks
         var given = new Dictionary<string, string>(environment) { ["DAORIS_PROBE"] = "yes" };
         var started = processes.Start(new StartSpec(stub, ["env DAORIS_PROBE; env DAORIS_NEVER_GIVEN; exit 0"], given, folder));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
-        Assert.Equal(["yes", "<absent>"], new[] { await Line(tree.Output), await Line(tree.Output) });
+        Assert.Equal(new string?[] { "yes", "<absent>" }, new[] { await Line(tree.Output), await Line(tree.Output) });
         await tree.Exited.WaitAsync(Bound);
     }
 

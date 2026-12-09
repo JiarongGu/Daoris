@@ -26,9 +26,13 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   takes read-only entries too (git keeps its objects so); a single read-only file is refused.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
-- **Processes** (to come): a program and all it starts is a tree in a kill-on-close job named at its creation, nested
-  under a group's (a session's) or the root's, and dies with its root. The program is found on the given PATH, never
-  the current folder; the environment is exactly the one given. A start that fails returns why. Stopping closes the
+- **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
+  kill-on-close job named at its creation (nested under a group's or the root's from slice 3), and dies with its root.
+  The program is found on the given PATH with its PATHEXT, never in the working folder; the environment is exactly the
+  one given; it inherits exactly its three pipe ends. Its streams are bytes on asynchronous named pipes open to this
+  user only, each holding 64 KiB (with none, a program writing one stream while Daoris reads the other waits for
+  ever). A start that fails returns why. The behaviour stub, one small script language that the stand-in runs in
+  memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping closes the
   input, sends Ctrl+Break to the tree's group from a small helper process, waits a grace on the clock, then ends the
   job. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A cap on a group's memory ends its tree with that cause.
@@ -42,7 +46,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 
 ## Slices
 1. The contract's projects, files and folders, the files stand-in and checks (built).
-2. Start and end: finding a program, the exact environment, byte streams on overlapped pipes, how it ended.
+2. Start and end of an executable: finding it, the exact environment, byte streams, how it ended, a kill (built).
+   2b. The script runners: a batch file through `cmd.exe` with its own quoting.
 3. Trees and groups, with the test that kills a host and finds nothing left.
 4. Stopping: the Ctrl+Break helper (proved possible from a windowless desktop by design 56's spike), the grace, the kill.
 5. Load and caps. 6. Watching. 7. Sealing.

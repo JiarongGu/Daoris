@@ -13,15 +13,7 @@ public sealed class SystemFiles : IFiles
 {
     const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
-    /// <summary>The verbatim spelling. A path under the root `/` names no place on Windows: the system would read it on
-    /// whatever drive is current.</summary>
-    static string Native(FilePath path)
-    {
-        var text = path.Text.Replace('/', '\\');
-        if (text.StartsWith(@"\\", StringComparison.Ordinal)) return @"\\?\UNC\" + text[2..];
-        if (text.StartsWith('\\')) throw new ArgumentException($"'{path}' is under the root '/', which is no place on Windows", nameof(path));
-        return @"\\?\" + text;
-    }
+    static string Native(FilePath path) => WindowsPaths.Verbatim(path);
 
     public async ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
     {
