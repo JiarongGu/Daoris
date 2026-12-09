@@ -315,17 +315,17 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var swapped = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var swapper = new Thread(() =>   // a thread of its own, so the swap comes the moment the walk is inside `a`
         {
-            var first = Path.Combine(inside, "f0");
-            while (File.Exists(first)) { }
-            for (var tries = 0; tries < 100_000; tries++)
-                try
-                {
-                    Directory.Move(inside, inside + "-moved");
-                    Directory.CreateSymbolicLink(inside, outside);   // where the walk saw a folder, a link now (needs developer mode)
-                    swapped.SetResult(Directory.EnumerateFiles(inside + "-moved").Count());
-                    return;
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            var (first, until) = (Path.Combine(inside, "f0"), DateTime.UtcNow + Bound);
+            while (File.Exists(first) && DateTime.UtcNow < until) { }
+            while (DateTime.UtcNow < until)
+            {
+                try { Directory.Move(inside, inside + "-moved"); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+                var left = Directory.EnumerateFiles(inside + "-moved").Count();   // what the walk still had to take
+                Directory.CreateSymbolicLink(inside, outside);   // where the walk saw a folder, a link now (needs developer mode)
+                swapped.SetResult(left);
+                return;
+            }
             swapped.SetResult(-1);
         }) { IsBackground = true };
         swapper.Start();
@@ -333,6 +333,33 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         Assert.True(await swapped.Task.WaitAsync(Bound) > 0, "the swap came while the walk still had files of `a` to take");
         Assert.Equal(many, Directory.EnumerateFiles(outside).Count());   // CVE-2022-21658's race: nothing outside is reached
         Assert.False(Directory.Exists(scratch.Sub("tree")));
+    }
+
+    [Fact]
+    public async Task A_tree_thousands_of_folders_deep_is_deleted_without_exhausting_the_host()
+    {
+        var deep = @"\\?\" + Path.Combine([scratch.Sub("tree"), .. Enumerable.Repeat("a", 5000)]);   // a program in a tree may make one
+        Directory.CreateDirectory(deep);
+        await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask().WaitAsync(Bound);
+        Assert.False(Directory.Exists(scratch.Sub("tree")));
+    }
+
+    [Fact]
+    public async Task A_tree_delete_empties_a_folder_another_program_works_in_and_tells_the_hold()
+    {
+        var held = Path.Combine(scratch.Sub("tree"), "worked-in");
+        Directory.CreateDirectory(held);
+        for (var i = 0; i < 5; i++) File.WriteAllText(Path.Combine(held, $"f{i}"), "the tree's");
+        var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Testing.exe");
+        var started = new SystemProcesses().Start(new StartSpec(stub, ["hang"], new Dictionary<string, string> { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! }, FilePath.Parse(held)));
+        await using var worker = Assert.IsType<StartResult.Started>(started).Tree;   // its working folder is held so, as any program's is
+        var waits = 0;
+        var files = new SystemFiles(new AtOnce(_ =>
+        {
+            if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
+        }));
+        await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask());
+        Assert.Empty(Directory.EnumerateFileSystemEntries(held));   // all it could take went; the folder waits for the program
     }
 
     [Fact]
