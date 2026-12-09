@@ -5,7 +5,8 @@ repository it serves: who decides what, where things are, how work lands, in the
 
 > 道衍 (dàoyǎn), *propagation and unfolding*: doctrine flows into repositories, and their refinements evolve the canon.
 
-The product is being rebuilt unit by unit (`ROADMAP.md`, one design note per slice in `docs/rebuild/`).
+The product is being rebuilt as an Agent OS, layer by layer from the microkernel out (`ROADMAP.md`, one design note per
+slice in `docs/rebuild/`).
 
 ## The doctrine command
 

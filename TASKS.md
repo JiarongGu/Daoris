@@ -1,29 +1,35 @@
 # Daoris (道衍) — open work
 
-The product is being rebuilt unit by unit (D379). `ROADMAP.md` gives the units, their ceilings, the order and the stop
-rules; `docs/rebuild/` holds one design note per slice. This board holds each unit's state; a slice that lands closes with a
-line in `docs/task-archive.md`.
+The product is being rebuilt layer by layer from the microkernel out (D379, D414, D415). `ROADMAP.md` gives the one order
+of the work and how a layer is built; `docs/rebuild/` holds one design note per slice. This board holds each unit's state;
+a slice that lands closes with a line in `docs/task-archive.md`.
 
 The 318 rows open before the rebuild, and the rows parked in `docs/backlog-parked.md`, were retired together at
 `f9ceb68f54:TASKS.md` (in the pre-rebuild archive bundle; the history now starts after it): each repaired a module a unit replaces. A fact one of them still holds goes into that unit's harvest
 sheet, never back here as a row.
 
-## The units
+## The units, by the layer they go into
 
-| # | Unit | Wave | State | Note |
-|---|---|---|---|---|
-| 11 | Tools | 0 | The kit landed (land, the check set, the census); the old tools, gates and CI are deleted | `00-loop-kit.md` |
-| 2 | Drivers (was Agents) | 1, the pilot | Cut over 2026-12-01: contract, tables, accounts, the ACP door, the stub, runs, usage, resume and the account rows landed (1,550 production / 1,618 test lines against 7,000 / 5,000); the old Agents tree and its tests are deleted | `02-agents.md` |
-| 1 | Kernel | 1 and 2 | The microkernel landed (D414, `docs/rebuild/36-microkernel.md`); each other unit moves onto it in its turn | `02-agents.md`, `09-rows.md`, `03-copies.md` |
-| 9 | Window | 4b | Slice 1 landed 2026-12-01 on Shenora (D383, D384): the desktop app runs the Host's units in process, Views is its IPC module and the owner's seat, Home draws the waiting, moving and finished rows with the decision card in React atomic layers; a real press in the window answered a question as the owner. Slice 2 landed the same day: Sessions (a line's panel with its run, the checks and the reader), Asks (the composer) and the Studio (accounts with the machine's sign-in, repositories by the folder dialog). Next: Settings, the narrow layout, then M2 with the owner | `13-window.md` |
-| 3 | Copies | 2 | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521); Delivery's land acts come in wave 3 | `03-copies.md` |
-| 10 | Doctrine | 2, rebuilt in 4b | Rebuilt 2026-12-01 in C# (D381): `daoris apply` and `daoris check`, a canon of ten rules and eight entries, one declaration `daoris.json` (501 / 281, from 5,930 / 2,889); the TypeScript CLI, the devkit, the packs and every copied entry left for the reference area | `12-doctrine.md` |
-| 4 | Delivery | 3 | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
-| 5 | Sessions (was Lines) | 3 | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief (1,228 / 916). Open: carrying a conversation file across accounts, parking an idle line | `05-lines.md` |
-| 6 | Work and authority | 3 | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them (877 / 632). Open: a runner that starts a role's holder; the shared host (wave 5) | `06-work.md` |
-| 8a | Host | 4a | M1.5 reached 2026-12-01: one process over a home (looks, recovery, a lock), the owner's seat and an anonymous pipe, actors minted by the core (D380), the agents' toolchain verbs, machine accounts; a real ask on this repository landed through it | `08-host.md`, `11-actors.md`, `10-real.md` |
-| 8 | Shell and install | 4 | Not started | |
-| 7 | Knowledge | — | Decided 2026-12-01 to need no code (D385): documents in git, the agents' own search, checks already in `daoris check` | |
+Every unit but the kernel and the doctrine left the solution's build at D414; its state below is where it stood then, and
+it is rewritten into its layer when that layer is built (`ROADMAP.md`).
+
+| Layer | Unit | State | Note |
+|---|---|---|---|
+| 0 | Kernel | The microkernel landed (D414) | `36-microkernel.md` |
+| 1 | Hal | Next (D415): designed from a purpose brief, then rewritten in place. Today Windows only, with no split between what it offers and its implementation | `35-core-and-hal.md` |
+| 2 | Access | Its gate became the kernel's (D414); its policy goes to configuration and outside rules | |
+| 3 | Sessions (was Lines) | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief (1,228 / 916). Open: carrying a conversation file across accounts, parking an idle line | `05-lines.md` |
+| 3, 5 | Work and authority | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them (877 / 632). Open: a runner that starts a role's holder; the shared host (Exchange, later) | `06-work.md` |
+| 4 | Drivers (was Agents) | Cut over 2026-12-01: contract, tables, accounts, the ACP door, the stub, runs, usage, resume and the account rows landed (1,550 production / 1,618 test lines against 7,000 / 5,000); the old Agents tree and its tests are deleted | `02-agents.md` |
+| 5 | Copies | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521) | `03-copies.md` |
+| 5 | Delivery | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
+| 5 | Map, Plugins | In the tree (D407, D387) | `33-map.md` |
+| 6 | Host | M1.5 reached 2026-12-01: one process over a home (looks, recovery, a lock), the owner's seat and an anonymous pipe, actors minted by the core (D380), the agents' toolchain verbs, machine accounts; a real ask on this repository landed through it | `08-host.md`, `11-actors.md`, `10-real.md` |
+| 6 | Window | Slice 1 landed 2026-12-01 on Shenora (D383, D384): the desktop app runs the Host's units in process, Views is its IPC module and the owner's seat, Home draws the waiting, moving and finished rows with the decision card in React atomic layers; a real press in the window answered a question as the owner. Slice 2 landed the same day: Sessions (a line's panel with its run, the checks and the reader), Asks (the composer) and the Studio (accounts with the machine's sign-in, repositories by the folder dialog) | `13-window.md` |
+| 6 | Shell and install | Not started | |
+| beside | Doctrine | Rebuilt 2026-12-01 in C# (D381): `daoris apply` and `daoris check`, a canon of ten rules and eight entries, one declaration `daoris.json` (501 / 281, from 5,930 / 2,889); the TypeScript CLI, the devkit, the packs and every copied entry left for the reference area | `12-doctrine.md` |
+| beside | Tools | The kit landed (land, the check set, the census); the old tools, gates and CI are deleted | `00-loop-kit.md` |
+| — | Knowledge | Decided 2026-12-01 to need no code (D385): documents in git, the agents' own search, checks already in `daoris check` | |
 
 ## Open beside the units
 

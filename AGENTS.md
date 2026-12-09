@@ -2,7 +2,7 @@
 
 Daoris is a desktop application that runs a software company of AI coding agents for one owner. This repository is the
 product, developed by agents, the product's own sessions among them. It is being rebuilt as an Agent OS from the core
-out (D379, D414, `ROADMAP.md`): the units standing on the microkernel are the projects of `Daoris.Rebuild.slnx`.
+out, layer by layer (D379, D414, D415, `ROADMAP.md`): the layers built so far are the projects of `Daoris.Rebuild.slnx`.
 `src/Daoris.Doctrine/` is the doctrine command and holds the
 checks; `canon/` is the doctrine it distributes.
 
@@ -79,8 +79,8 @@ Declared in `daoris.json`; look here before searching.
 
 ## This repository
 
-- The product is being rebuilt from the core out: the microkernel first (D414), then each unit moved onto it (`ROADMAP.md`;
-  one design note per slice in `docs/rebuild/`). A unit not yet moved stays in the tree outside the solution. New code
+- The product is rebuilt from the core out, one layer at a time, in `ROADMAP.md`'s order (D414, D415; one design note
+  per slice in `docs/rebuild/`). A unit whose layer is not built yet stays in the tree outside the solution. New code
   lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D410). The old
   product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
 - Node 26 and the .NET 10 SDK. A worktree starts with `node tools/worktree-setup.mjs`. A checkout builds the desktop only after `npm ci` in

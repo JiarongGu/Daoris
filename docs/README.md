@@ -1,6 +1,6 @@
 # Documentation router
 
-Find a document here. The product is being rebuilt unit by unit (D379): the current truth is the rebuild's plan and its
+Find a document here. The product is being rebuilt layer by layer (D379, D415): the current truth is the rebuild's plan and its
 design notes; everything written for the product before the rebuild is history, kept for the reasons it records. Paths are
 relative to this file.
 
@@ -9,7 +9,7 @@ relative to this file.
 | Document | Purpose
 |---|---|
 |`../AGENTS.md`|The brief every session reads: the doctrine and this repository's rules
-|`../ROADMAP.md`|The rebuild: units, ceilings, order, milestones, risks
+|`../ROADMAP.md`|The rebuild: the one order of the work (the layers), how a layer is built, risks
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
 |`areas/doctrine.md`|The doctrine command: `daoris apply` and `daoris check`
