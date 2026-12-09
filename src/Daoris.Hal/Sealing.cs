@@ -24,13 +24,18 @@ public abstract record Kept
 {
     Kept() { }
 
-    /// <summary>The key, and where each key the owner replaced was set aside, for the owner to restore (on Windows, once the
-    /// old password is back or the domain in reach) or remove: named on every answer until it is removed.</summary>
-    public sealed record Key(SealKey Value, IReadOnlyList<string> SetAside) : Kept;
+    /// <summary>The key, and where each keyring the owner replaced was set aside, for the owner to restore (on Windows, once
+    /// the old password is back or the domain in reach) or remove: named on every answer until it is removed.
+    /// <see cref="NewRecoveryCode"/> is the recovery code made with this answer (the keyring's first, or one in the old
+    /// one's place), given this once: the layer above shows it to the owner and has it confirmed.</summary>
+    public sealed record Key(SealKey Value, IReadOnlyList<string> SetAside) : Kept
+    {
+        public string? NewRecoveryCode { get; init; }
+    }
 
-    /// <summary>The system holds a key it will not open now, or one damaged: nothing moves and nothing is made, so it may open
-    /// again (a domain back in reach, the old password restored) until the owner chooses to replace it
-    /// (<see cref="IKeeper.ReplaceAsync"/>). <paramref name="Damaged"/>: waiting will not help. <paramref name="Found"/>
+    /// <summary>The system holds a key it will not open now, or one damaged: nothing moves and nothing is made. The owner's
+    /// recovery code opens it (<see cref="IKeeper.RecoverAsync"/>); it may open again by itself (a domain back in reach, the
+    /// old password restored); or, every way lost, the owner starts over (<see cref="IKeeper.ReplaceAsync"/>). <paramref name="Damaged"/>: waiting will not help. <paramref name="Found"/>
     /// is the keeper's name for exactly the bytes refused (on Windows the first 16 bytes of their SHA-256, as lowercase
     /// hex), so a replace takes those and no other; the layer above shows it, records the owner's consent with it, and
     /// tells a fault once for it.</summary>
@@ -44,17 +49,28 @@ public abstract record Kept
     public sealed record NotProtected(string Why) : Kept;
 }
 
-/// <summary>The system's keeper of the sealing key: DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux.
-/// It holds the key for this user on this machine, as each system holds a secret of its user's; any program of the user
-/// may open it, and with it every value, which is the boundary every keeper of these has.</summary>
+/// <summary>The keeper of the sealing key, two ways at once in one keyring (<see cref="Keyring"/>), either of which opens
+/// it: the system's protection for this user (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), which
+/// opens it unattended, and a recovery code the owner keeps on paper (<see cref="RecoveryCode"/>), so the system's
+/// protection is never the only way. Any program of the user may ask the system for the key, and with it every value:
+/// the boundary every system's protection has.</summary>
 public interface IKeeper
 {
-    /// <summary>The key, made the first time it is asked for: two asking at once, in one process or in two, get the same one,
-    /// and no key is given before it is kept. Asking never changes a key that is there: one the system will not open is
-    /// refused and left as it is.</summary>
+    /// <summary>The key, its keyring made the first time it is asked for with both ways and its recovery code given once:
+    /// two asking at once, in one process or in two, get the same one, and no key is given before it is kept. Asking never
+    /// changes a keyring that is there: one the system will not open is refused and left as it is.</summary>
     ValueTask<Kept> KeyAsync(CancellationToken ct = default);
 
-    /// <summary>The owner's act: the key refused as <paramref name="found"/> is set aside whole and a new one made. Only those
+    /// <summary>The owner's recovery code opens the key the system refuses, and the system's way is made again, so the system
+    /// opens it by itself from then on; no value is sealed again. A code that opens nothing changes nothing.</summary>
+    ValueTask<Kept> RecoverAsync(string code, CancellationToken ct = default);
+
+    /// <summary>A new recovery code in the old one's place, given once (the paper lost, or the code out of the drawer after a
+    /// recovery); the old one opens nothing from then on. Only while the key opens.</summary>
+    ValueTask<Kept> NewRecoveryCodeAsync(CancellationToken ct = default);
+
+    /// <summary>The owner's act of starting over, every way lost: the keyring refused as <paramref name="found"/> is set
+    /// aside whole and a new one made, with a new recovery code. Only those
     /// bytes move, and only while the keeper's last look still finds them refused (that look is the decision: a key that
     /// opens again an instant after goes aside as the owner chose, whole); nothing is overwritten or deleted; keepers
     /// replacing at once make one new key. Where the key is no longer the one found (another replaced it, it opens again,
@@ -146,6 +162,12 @@ public sealed class Sealing(IKeeper keeper)
     /// <summary>The owner's act of starting over with a new key, the one refused as <paramref name="found"/> set aside
     /// (<see cref="IKeeper.ReplaceAsync"/>): the values sealed with it read as not ours from then on.</summary>
     public ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default) => keeper.ReplaceAsync(found, ct);
+
+    /// <summary>The owner's recovery code, given to the keeper (<see cref="IKeeper.RecoverAsync"/>).</summary>
+    public ValueTask<Kept> RecoverAsync(string code, CancellationToken ct = default) => keeper.RecoverAsync(code, ct);
+
+    /// <summary>A new recovery code from the keeper (<see cref="IKeeper.NewRecoveryCodeAsync"/>).</summary>
+    public ValueTask<Kept> NewRecoveryCodeAsync(CancellationToken ct = default) => keeper.NewRecoveryCodeAsync(ct);
 
     static byte[] Seal(SealKey key, ReadOnlySpan<byte> plain, byte[] purpose)
     {

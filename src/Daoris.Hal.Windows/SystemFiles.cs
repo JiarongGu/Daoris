@@ -137,6 +137,21 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>A turn at the place: a file opened sharing nothing, gone when the turn is let go or its process ends, so no
+    /// turn outlives its holder. Another's turn is waited out as a whole write waits out a hold, then refused. The sealing
+    /// keyring's changes take turns so.</summary>
+    internal async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct)
+    {
+        var native = Native(path);
+        SafeFileHandle? handle = null;
+        var refused = await Patiently(() =>
+        {
+            handle = CreateFileW(native, GenericRead | DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.OpenOrCreate, DeleteOnClose, IntPtr.Zero);
+            return handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
+        }, error => Passing(error, native), ct);
+        return refused == 0 ? handle! : throw Failure(path, refused);
+    }
+
     /// <summary>Moves a file to the first of <paramref name="names"/> that is free, only while it holds
     /// <paramref name="content"/>, read and renamed by one handle that lets no writer in; nothing is replaced. Another
     /// program's passing hold is waited out as a whole write waits it out, then refused. The name it is at (a file moved to
@@ -415,6 +430,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, DispositionDelete = 0x1;
     const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     const uint OpenReparsePoint = 0x00200000;   // opens a link itself, not what it points to
+    const uint DeleteOnClose = 0x04000000;   // the file goes when its last handle closes
     const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
