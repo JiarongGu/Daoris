@@ -7,7 +7,11 @@ namespace Daoris.Hal.Windows.Tests;
 /// environment block, and what cannot be carried.</summary>
 public sealed class CommandLinesTests
 {
-    const string System32 = @"C:\Windows\System32";
+    const string System32 = @"C:\Windows\System32", Work = @"C:\work";
+    static readonly Dictionary<string, string> None = [];
+
+    static CommandLines.Plan For(string file, IReadOnlyList<string> arguments, string folder = Work, IReadOnlyDictionary<string, string>? environment = null) =>
+        CommandLines.For(file, arguments, environment ?? None, folder, System32);
 
     [Theory]
     [InlineData("plain")]
@@ -20,7 +24,7 @@ public sealed class CommandLinesTests
     [InlineData("tab\there")]
     public void Each_argument_of_an_executable_reads_back_unchanged_by_the_systems_own_parser(string argument)
     {
-        var plan = Assert.IsType<CommandLines.Plan.Run>(CommandLines.For(@"C:\tools\a b\tool.exe", ["first", argument, "last"], System32));
+        var plan = Assert.IsType<CommandLines.Plan.Run>(For(@"C:\tools\a b\tool.exe", ["first", argument, "last"]));
         Assert.Equal(@"C:\tools\a b\tool.exe", plan.Application);
         Assert.Equal([@"C:\tools\a b\tool.exe", "first", argument, "last"], Parsed(plan.CommandLine));
     }
@@ -29,14 +33,18 @@ public sealed class CommandLinesTests
     [InlineData("plain", "plain")]
     [InlineData("with space", "\"with space\"")]
     [InlineData("a\"b", "\"a\"\"b\"")]
+    [InlineData("a\\\"b", "\"a\\\\\"\"b\"")]
     [InlineData("%PATH%", "\"%%cd:~,%PATH%%cd:~,%\"")]
     [InlineData("", "\"\"")]
     [InlineData(@"trail\", "\"trail\\\\\"")]
     [InlineData("a&b|c<d>e^f", "\"a&b|c<d>e^f\"")]
+    [InlineData("tab\there", "\"tab\there\"")]
+    [InlineData("ideographic\u3000space", "\"ideographic\u3000space\"")]
+    [InlineData("no\u00A0break", "\"no\u00A0break\"")]
     [InlineData(@"C:\dir\file.txt", @"C:\dir\file.txt")]
-    public void A_batch_files_argument_is_quoted_as_cmd_reads_it(string argument, string written)
+    public void A_batch_files_argument_is_written_for_cmd_so_it_stays_one_argument(string argument, string written)
     {
-        var plan = Assert.IsType<CommandLines.Plan.Run>(CommandLines.For(@"C:\tools\run.cmd", [argument], System32));
+        var plan = Assert.IsType<CommandLines.Plan.Run>(For(@"C:\tools\run.cmd", [argument]));
         Assert.Equal(Path.Combine(System32, "cmd.exe"), plan.Application);
         Assert.Equal($"cmd.exe /e:ON /v:OFF /d /c \"\"C:\\tools\\run.cmd\" {written}\"", plan.CommandLine);
     }
@@ -44,18 +52,38 @@ public sealed class CommandLinesTests
     [Fact]
     public void What_cmd_cannot_carry_is_refused_and_a_kind_with_no_runner_is_not_runnable()
     {
-        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<CommandLines.Plan.Refused>(CommandLines.For(@"C:\a.cmd", ["line\nbreak"], System32)).Why);
-        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<CommandLines.Plan.Refused>(CommandLines.For(@"C:\a.bat", ["carriage\rreturn"], System32)).Why);
-        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<CommandLines.Plan.Refused>(CommandLines.For(@"C:\tool.exe", [new string('x', 40000)], System32)).Why);
-        Assert.Equal(StartFailure.NotRunnable, Assert.IsType<CommandLines.Plan.Refused>(CommandLines.For(@"C:\notes.txt", [], System32)).Why);
-        Assert.Equal(StartFailure.NotRunnable, Assert.IsType<CommandLines.Plan.Refused>(CommandLines.For(@"C:\script.ps1", [], System32)).Why);
+        StartFailure Why(CommandLines.Plan plan) => Assert.IsType<CommandLines.Plan.Refused>(plan).Why;
+        Assert.Equal(StartFailure.Unrepresentable, Why(For(@"C:\a.cmd", ["line\nbreak"])));
+        Assert.Equal(StartFailure.Unrepresentable, Why(For(@"C:\a.bat", ["carriage\rreturn"])));
+        Assert.Equal(StartFailure.Unrepresentable, Why(For(@"C:\pct%DAORIS_PROBE%x\run.cmd", [])));   // cmd would expand the name and run another file
+        Assert.Equal(StartFailure.Unrepresentable, Why(For(@"C:\tool.exe", [new string('x', 40000)])));
+        Assert.Equal(StartFailure.NotRunnable, Why(For(@"C:\notes.txt", [])));
+        Assert.Equal(StartFailure.NotRunnable, Why(For(@"C:\script.ps1", [])));
     }
 
     [Fact]
-    public void The_environment_block_is_sorted_as_windows_keeps_its_own_and_ends_twice()
+    public void A_batch_line_is_held_to_cmds_own_limit_and_an_executables_to_windows()
     {
-        var block = CommandLines.Block(new Dictionary<string, string> { ["b"] = "2", ["A"] = "1", ["c"] = "" });
-        Assert.Equal("A=1\0b=2\0c=\0\0", block);
+        Assert.IsType<CommandLines.Plan.Run>(For(@"C:\a.cmd", [new string('x', 8000)]));
+        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<CommandLines.Plan.Refused>(For(@"C:\a.cmd", [new string('x', 8200)])).Why);
+        Assert.IsType<CommandLines.Plan.Run>(For(@"C:\a.exe", [new string('x', 8200)]));
+    }
+
+    [Fact]
+    public void A_batch_file_never_starts_in_a_shared_folder_that_cmd_would_trade_for_the_windows_folder()
+    {
+        Assert.Equal(StartFailure.NoWorkingFolder, Assert.IsType<CommandLines.Plan.Refused>(For(@"C:\a.cmd", [], folder: @"\\server\share\work")).Why);
+        Assert.IsType<CommandLines.Plan.Run>(For(@"C:\a.exe", [], folder: @"\\server\share\work"));
+    }
+
+    [Fact]
+    public void The_environment_block_is_sorted_as_windows_keeps_its_own_and_names_differing_only_in_case_are_refused()
+    {
+        var plan = Assert.IsType<CommandLines.Plan.Run>(For(@"C:\a.exe", [], environment: new Dictionary<string, string> { ["b"] = "2", ["A"] = "1", ["c"] = "" }));
+        Assert.Equal("A=1\0b=2\0c=\0\0", plan.Environment);
+        Assert.Equal("\0\0", Assert.IsType<CommandLines.Plan.Run>(For(@"C:\a.exe", [])).Environment);
+        var twice = For(@"C:\a.exe", [], environment: new Dictionary<string, string> { ["Path"] = "a", ["PATH"] = "b" });
+        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<CommandLines.Plan.Refused>(twice).Why);
     }
 
     static string[] Parsed(string commandLine)
@@ -89,6 +117,15 @@ public sealed class ProgramSearchTests
         Assert.Equal(@"C:\b\tool.CMD", Find("tool", @"C:\a;C:\b", files: [@"C:\b\tool.CMD", @"C:\c\tool.exe"]));
         Assert.Equal(@"C:\a\tool.EXE", Find("tool", @"C:\a;C:\b", files: [@"C:\a\tool.EXE", @"C:\b\tool.CMD"]));
         Assert.Equal(@"C:\a\tool.BAT", Find("tool", @"C:\a", pathext: ".BAT;.EXE", files: [@"C:\a\tool.EXE", @"C:\a\tool.BAT"]));
+        Assert.Equal(@"C:\a\tool.EXE", Find("tool", @"C:\a", pathext: "", files: [@"C:\a\tool.EXE"]));   // an empty PATHEXT is the default's
+    }
+
+    [Fact]
+    public void A_launcher_beside_a_file_of_the_same_name_with_no_extension_is_what_runs()
+    {
+        Assert.Equal(@"C:\npm\tool.CMD", Find("tool", @"C:\npm", files: [@"C:\npm\tool", @"C:\npm\tool.CMD"]));
+        Assert.Equal(@"C:\npm\tool.CMD", Find(@"C:\npm\tool", "", files: [@"C:\npm\tool", @"C:\npm\tool.CMD"]));
+        Assert.Equal(@"C:\npm\tool", Find(@"C:\npm\tool", "", files: [@"C:\npm\tool"]));   // alone, it is the file named: not runnable, not missing
     }
 
     [Fact]
@@ -104,6 +141,8 @@ public sealed class ProgramSearchTests
         Assert.Null(Find("tool", "", files: [@"C:\work\tool.exe"]));                     // never the working folder
         Assert.Null(Find("tool", @"relative;.\here", files: [@"C:\work\relative\tool.exe"])); // only fully qualified folders
         Assert.Equal(@"C:\with space\tool.EXE", Find("tool", "\"C:\\with space\"", files: [@"C:\with space\tool.EXE"]));
+        Assert.Equal(@"C:\SDK;Tools\tool.EXE", Find("tool", "\"C:\\SDK;Tools\";C:\\SDK", files: [@"C:\SDK;Tools\tool.EXE", @"C:\SDK\tool.EXE"]));
         Assert.Equal(@"C:\work\bin\tool.exe", Find(@"bin\tool.exe", "", files: [@"C:\work\bin\tool.exe"]));   // a path, from the working folder
+        Assert.Null(Find(@"C:\" + new string('d', 40000) + @"\tool.exe", ""));             // a path no system takes is nowhere
     }
 }

@@ -32,9 +32,10 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public async Task A_batch_file_runs_through_cmd_and_hands_on_each_argument_unchanged()
     {
         var batch = scratch.Sub("hand-on.cmd");
-        File.WriteAllText(batch, $"@\"{Stub}\" args %*\r\n");
-        string[] awkward = ["plain", "with space", "%DAORIS_PROBE%", "a&b|c<d>e^f", @"trail\", "", "with \"quotes\"", "ünïcødé 漢字"];
-        var defined = new Dictionary<string, string>(Least) { ["DAORIS_PROBE"] = "expanded" };   // cmd would expand a defined variable
+        File.WriteAllText(batch, "@\"%DAORIS_STUB%\" args %*\r\n");   // ASCII: the stub's path comes from the environment
+        string[] awkward = ["plain", "with space", "%DAORIS_PROBE%", "a&b|c<d>e^f", @"trail\", "", "with \"quotes\"", "a\\\"b", "!DAORIS_PROBE!", "(paren)",
+            "tab\there", "ideographic　space", "ünïcødé 漢字"];
+        var defined = new Dictionary<string, string>(Least) { ["DAORIS_PROBE"] = "expanded", ["DAORIS_STUB"] = Stub };   // cmd would expand a defined variable
         var started = new SystemProcesses().Start(new StartSpec(batch, awkward, defined, FilePath.Parse(scratch.Path)));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         var output = new StreamReader(tree.Output);
