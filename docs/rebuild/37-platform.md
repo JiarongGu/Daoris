@@ -34,8 +34,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing it, so no file's
   attributes change, not even one hard-linked from outside; a link (a junction, a symbolic link: a name surrogate) goes
   alone, judged on its handle, while a reparse folder of another kind (a cloud placeholder) is walked. The walk keeps
-  its own stack, so no depth exhausts the host's; it opens each entry with no more rights than it needs, so a folder a
-  program works in is emptied and waits for it. It runs in whole passes while any of the tree remains, as Orca's does;
+  its own stack, so no depth exhausts the host's, and opens a folder only to list it, deleting it at the end by its
+  own handle opened again, as Rust's does: a folder a program works in is emptied and waits for it, and one whose access
+  list refuses its delete is emptied too. It runs in whole passes while any of the tree remains, as Orca's does;
   a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all

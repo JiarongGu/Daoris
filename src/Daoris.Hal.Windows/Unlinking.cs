@@ -12,39 +12,37 @@ namespace Daoris.Hal.Windows;
 /// clearing it, so no file's attributes change, not even one hard-linked from outside.</summary>
 static class Unlinking
 {
-    /// <summary>One pass over a tree, what a folder holds before the folder, walked with a stack of its own (each folder
-    /// open with the names still to take, as Rust's remove_dir_all_iterative), so a tree of any depth costs no frame a
-    /// level. A folder is opened to list it and delete it at once; one a program works in shares no delete, so it is opened
-    /// to list alone, emptied, and opened again by its name in its own folder's handle to be deleted at the end. Zero once
-    /// the tree is gone, else the first refusal that tells why (a hold, a denial), before the folders it left not empty; an
-    /// entry gone meanwhile is gone.</summary>
+    /// <summary>One pass over a tree, what a folder holds before the folder, as Rust's remove_dir_all_iterative: walked with
+    /// a stack of its own (each folder open with the names still to take), so a tree of any depth costs no frame a level; a
+    /// folder opened only to list it, which a program working in it shares, and deleted at the end by its own handle opened
+    /// again with the delete right, so one held so is emptied and tells the hold, and one whose access list refuses its
+    /// delete is emptied too. Zero once the tree is gone, else the first refusal that tells why (a hold, a denial), before
+    /// the folders it left not empty; an entry gone meanwhile is gone.</summary>
     public static int Pass(string tree)
     {
         var cause = 0;
-        var walking = new Stack<Level>();
-        var root = Open(() => ByPath(tree, Listing | Delete), () => ByPath(tree, Listing), out var rootDeletes, out var rootError);
+        var walking = new Stack<(SafeFileHandle Folder, Queue<(string Name, FileAttributes Attributes)> Left)>();
+        var root = CreateFileW(tree, Listing, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
         using (root)
         {
-            if (rootError != 0) Note(rootError);
-            else Visit(new Level(root, rootDeletes, null, tree, []));
+            if (root.IsInvalid) Note(Marshal.GetLastPInvokeError());
+            else Visit(root);
             while (walking.TryPeek(out var level))
             {
                 if (!level.Left.TryDequeue(out var next))
                 {
                     walking.Pop();
-                    Finish(level);
+                    Finish(level.Folder);
                     continue;
                 }
                 var listed = next.Attributes.HasFlag(FileAttributes.Directory);
-                var entry = listed
-                    ? Open(() => Within(level.Folder, next.Name, Listing | Delete), () => Within(level.Folder, next.Name, Listing), out var deletes, out var error)
-                    : Open(() => Within(level.Folder, next.Name, Leaf), null, out deletes, out error);
+                var entry = Relative(level.Folder, next.Name, listed ? Listing : Leaf, out var error);
                 if (error != 0)
                 {
                     entry.Dispose();
                     Note(error);
                 }
-                else if (listed) Visit(new Level(entry, deletes, level.Folder, next.Name, []));
+                else if (listed) Visit(entry);
                 else   // one listed as a file is never walked, whatever it has become
                     using (entry) Note(Unlink(entry, ignoreReadOnly: true));
             }
@@ -56,52 +54,21 @@ static class Unlinking
             if (cause == 0 && error is not (0 or NotFound or PathNotFound or DirNotEmpty)) cause = error;
         }
 
-        // A folder to walk goes on the stack with its names; anything else (a link) is unlinked as itself at once.
-        void Visit(Level level)
+        // A folder to walk goes on the stack with its names; anything else (a link) goes as itself at once.
+        void Visit(SafeFileHandle folder)
         {
-            if (Walkable(level.Folder, Note)) walking.Push(level with { Left = new Queue<(string, FileAttributes)>(Names(level.Folder, Note)) });
-            else Finish(level);
+            if (Walkable(folder, Note)) walking.Push((folder, new Queue<(string, FileAttributes)>(Names(folder, Note))));
+            else Finish(folder);
         }
 
-        // The folder, emptied or a link, unlinked: by its own handle, or opened again by its name to take the delete right
-        // a program working in it held back (by path for the tree's own folder, which the caller named).
-        void Finish(Level level)
+        // The folder, emptied, or a link, unlinked by its own handle opened again with the delete right; then closed, but
+        // for the tree's own, which the pass closes.
+        void Finish(SafeFileHandle folder)
         {
-            if (level.Deletes) Note(Unlink(level.Folder, ignoreReadOnly: true));
-            else
-            {
-                var (deleting, error) = level.Parent is { } parent ? Within(parent, level.Name, Leaf) : ByPath(level.Name, Leaf);
-                using (deleting) Note(error != 0 ? error : Unlink(deleting, ignoreReadOnly: true));
-            }
-            if (level.Parent is not null) level.Folder.Dispose();   // the tree's own folder is the pass's to close
+            using (var deleting = Again(folder, Leaf, out var error)) Note(error != 0 ? error : Unlink(deleting, ignoreReadOnly: true));
+            if (folder != root) folder.Dispose();
         }
     }
-
-    /// <summary>A folder being emptied: its handle, whether it took the delete right, the folder holding it (none for the
-    /// tree's own) and its name there, and the names still to take.</summary>
-    sealed record Level(SafeFileHandle Folder, bool Deletes, SafeFileHandle? Parent, string Name, Queue<(string Name, FileAttributes Attributes)> Left);
-
-    /// <summary>An entry opened with the delete right, or, when a holder shares none (a program working in a folder), without
-    /// it as the fallback asks; whether it took the right, and the system's error.</summary>
-    static SafeFileHandle Open(Func<(SafeFileHandle, int)> withDelete, Func<(SafeFileHandle, int)>? without, out bool deletes, out int error)
-    {
-        var (handle, refused) = withDelete();
-        (deletes, error) = (true, refused);
-        if (error is not (SharingViolation or AccessDenied) || without is null) return handle;
-        handle.Dispose();
-        (handle, error) = without();
-        deletes = false;
-        return handle;
-    }
-
-    /// <summary>The tree's own folder, by the path the caller named, as itself.</summary>
-    static (SafeFileHandle, int) ByPath(string path, uint access)
-    {
-        var handle = CreateFileW(path, access, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
-        return (handle, handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0);
-    }
-
-    static (SafeFileHandle, int) Within(SafeFileHandle folder, string name, uint access) => (Relative(folder, name, access, out var error), error);
 
     /// <summary>Whether anything is at the path, a link that points nowhere included.</summary>
     static bool Remains(string path)
@@ -145,8 +112,9 @@ static class Unlinking
         return Disposition(handle, FileDispositionInfo, DispositionDelete);
     }
 
-    /// <summary>The same file opened again with other rights, as itself: no path is looked up (a folder cannot be).</summary>
-    static SafeFileHandle Again(SafeFileHandle handle, uint access) => ReOpenFile(handle, access, Everything, OpenReparsePoint | BackupSemantics);
+    /// <summary>The handle's own entry opened again with other rights, as itself: an empty name relative to the handle, as
+    /// Rust's delete of a folder it listed (ReOpenFile cannot reopen a folder); no path is looked up.</summary>
+    static SafeFileHandle Again(SafeFileHandle handle, uint access, out int error) => Relative(handle, "", access, out error);
 
     /// <summary>Whether what the handle opened is a folder to walk: a folder, unless it is a link (a name surrogate). A
     /// handle the system will not tell about is left unwalked, its refusal noted.</summary>
@@ -245,8 +213,8 @@ static class Unlinking
             if (!attributes.HasFlag(FileAttributes.ReadOnly)) return 0;
             if (!GetFileInformationByHandleEx(handle, FileStandardInfo, info, 24)) return Marshal.GetLastPInvokeError();
             if (Marshal.ReadInt32(info, 16) > 1) return AccessDenied;   // FILE_STANDARD_INFO's NumberOfLinks
-            using var writing = Again(handle, WriteAttributes);
-            if (writing.IsInvalid) return Marshal.GetLastPInvokeError();
+            using var writing = Again(handle, WriteAttributes, out var refused);
+            if (refused != 0) return refused;
             if (!GetFileInformationByHandleEx(writing, FileBasicInfo, info, size)) return Marshal.GetLastPInvokeError();
             for (var time = 0; time < 32; time += sizeof(long)) Marshal.WriteInt64(info, time, 0);
             var writable = attributes & ~FileAttributes.ReadOnly;
@@ -257,8 +225,7 @@ static class Unlinking
     }
 
     const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
-    const uint Delete = 0x00010000;
-    const uint Leaf = Delete | 0x00100000 | 0x80;   // DELETE, SYNCHRONIZE, FILE_READ_ATTRIBUTES: what a delete needs
+    const uint Leaf = 0x00010000 | 0x00100000 | 0x80;   // DELETE, SYNCHRONIZE, FILE_READ_ATTRIBUTES: what a delete needs
     const uint Listing = 0x00100000 | 0x80 | 0x1;   // SYNCHRONIZE, FILE_READ_ATTRIBUTES, FILE_LIST_DIRECTORY: shared by a program working in it
     const uint WriteAttributes = 0x00100000 | 0x80 | 0x100;   // and FILE_WRITE_ATTRIBUTES, for the fallback alone
     const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
@@ -296,9 +263,6 @@ static class Unlinking
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool SetFileInformationByHandle(SafeFileHandle handle, int infoClass, IntPtr info, uint size);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern SafeFileHandle ReOpenFile(SafeFileHandle original, uint access, FileShare share, uint flags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, IntPtr info, uint size);
