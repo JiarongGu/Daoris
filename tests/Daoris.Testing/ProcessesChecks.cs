@@ -117,7 +117,8 @@ public abstract class ProcessesChecks
     {
         await using var tree = Start("readline; exit 0");
         await tree.Input.WriteAsync("x\n"u8.ToArray()).AsTask().WaitAsync(Bound);
-        await tree.Exited.WaitAsync(Bound);
+        Assert.Equal("x", await Line(tree.Output));   // it read the line
+        Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
         await tree.Input.FlushAsync().WaitAsync(Bound);   // what was written was delivered: nothing is left to refuse
     }
 

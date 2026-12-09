@@ -9,16 +9,16 @@ namespace Daoris.Hal.Windows;
 /// (`GetFinalPathNameByHandleW`). Every path goes to the system in its verbatim form (`\\?\`), so what the path value says
 /// is what the system reads: no trailing dot or space trimmed, no length limit. Every open shares reading, writing and
 /// deleting, so no reader or writer of Daoris's blocks another.</summary>
-public sealed class SystemFiles(Func<TimeSpan, CancellationToken, Task> pause) : IFiles
+public sealed class SystemFiles(TimeProvider time) : IFiles
 {
     const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
-    /// <summary>How long a whole write waits out another program that holds its file without sharing its deletion (a
-    /// scanner or an indexer looking at what was just written): doubling waits, about a second in all, as Git for Windows
-    /// waits on a rename, then the refusal is told.</summary>
-    static readonly TimeSpan[] Patience = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
+    /// <summary>The waits of a whole write whose file another program holds without sharing its deletion (a scanner or an
+    /// indexer looking at what was just written): ten, doubling from 1 ms to 512 ms, about a second in all, then the
+    /// refusal is told.</summary>
+    static readonly TimeSpan[] RenameWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
 
-    public SystemFiles() : this(Task.Delay) { }
+    public SystemFiles() : this(TimeProvider.System) { }
 
     static string Native(FilePath path) => WindowsPaths.Verbatim(path);
 
@@ -69,10 +69,10 @@ public sealed class SystemFiles(Func<TimeSpan, CancellationToken, Task> pause) :
                 if (!FlushFileBuffers(handle)) throw Failure(path, Marshal.GetLastPInvokeError());
                 ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the rename publishes
                 var error = Rename(handle, target);
-                foreach (var wait in Patience)
+                foreach (var wait in RenameWaits)
                 {
                     if (error is not (AccessDenied or SharingViolation)) break;
-                    await pause(wait, ct);   // a cancel here still changes nothing
+                    await Task.Delay(wait, time, ct);   // a cancel here still changes nothing
                     error = Rename(handle, target);
                 }
                 if (error != 0) throw Failure(path, error);

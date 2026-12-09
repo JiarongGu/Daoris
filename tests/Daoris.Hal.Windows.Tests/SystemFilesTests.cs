@@ -15,21 +15,38 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     /// <summary>Another program holding the file as a scanner or an indexer does: reading, not sharing its deletion.</summary>
     FileStream Held(string name) => new(Path.Combine(scratch.Path, name), FileMode.Open, FileAccess.Read, FileShare.Read);
 
+    /// <summary>A clock whose waits end at once, each told first to the test, which may let go of a hold or cancel then.</summary>
+    sealed class AtOnce(Action<TimeSpan> waiting) : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            waiting(dueTime);
+            callback(state);
+            return new Spent();
+        }
+
+        sealed class Spent : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => default;
+        }
+    }
+
     [Fact]
     public async Task A_whole_write_waits_out_another_program_holding_the_file_and_lands()
     {
         var root = FilePath.Parse(scratch.Path);
         await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
-        var holder = Held("a.bin");
-        var pauses = 0;
-        var files = new SystemFiles((_, _) =>
+        using var holder = Held("a.bin");
+        var waits = 0;
+        var files = new SystemFiles(new AtOnce(_ =>
         {
-            if (++pauses == 2) holder.Dispose();   // let go while the writer waits
-            return Task.CompletedTask;
-        });
+            if (++waits == 2) holder.Dispose();   // let go while the writer waits
+        }));
         await files.WriteWholeAsync(root / "a.bin", new byte[] { 2 });
         Assert.Equal(new byte[] { 2 }, await files.ReadAsync(root / "a.bin"));
-        Assert.Equal(2, pauses);
+        Assert.True(waits >= 2);   // a scanner of this machine may hold it a moment longer
     }
 
     [Fact]
@@ -38,13 +55,14 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var root = FilePath.Parse(scratch.Path);
         await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
         using var holder = Held("a.bin");
-        var waited = TimeSpan.Zero;
-        var files = new SystemFiles((wait, _) =>
+        var (waited, waits) = (TimeSpan.Zero, 0);
+        var files = new SystemFiles(new AtOnce(wait =>
         {
+            if (++waits > 20) throw new InvalidOperationException("the write waits without end");
             waited += wait;
-            return Task.CompletedTask;
-        });
-        await Assert.ThrowsAsync<IOException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());   // held so, the system tells a sharing violation
+        }));
+        var refused = await Assert.ThrowsAsync<IOException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());
+        Assert.Equal(32, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // held so: a sharing violation
         Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
         holder.Dispose();
         Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
