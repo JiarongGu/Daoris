@@ -143,6 +143,19 @@ public sealed class SealingTests
     }
 
     [Fact]
+    public async Task A_key_refused_opens_again_by_its_recovery_code_and_every_value_sealed_before_with_it()
+    {
+        var keeper = new MemoryKeeper();
+        var sealing = new Sealing(keeper);
+        var value = await Sealed(sealing, Token);
+        var code = Assert.IsType<Kept.Key>(await sealing.NewRecoveryCodeAsync()).NewRecoveryCode!;
+        keeper.Answer = new Kept.Refused(false, "f00d", "will not open", []);
+        Assert.IsType<Kept.Refused>(await sealing.RecoverAsync(RecoveryCode.New(out _)));   // another code opens nothing
+        Assert.IsType<Kept.Key>(await sealing.RecoverAsync(code));
+        Assert.Equal(Token, Assert.IsType<OpenResult.Opened>(await sealing.OpenAsync(value, Purpose)).Value);
+    }
+
+    [Fact]
     public async Task Where_no_key_is_kept_nothing_is_sealed_and_nothing_is_ours()
     {
         var keeper = new MemoryKeeper();
