@@ -49,8 +49,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   the agent tools end cleanly there and a signal with it would cut them short; a quarter of the grace later, at most a
   second, the polite signal; at the grace, the kill. Each step is taken once, a second stop joins the first, and once
   the input ends a write to it is refused. On Windows the signal is Ctrl+Break to every process on the tree's own
-  hidden console (group 0, no process group of its own, which would turn Ctrl+C off for the tree), sent only when every
-  process on that console is the tree's: Daoris signals nothing it did not start. Attaching to a console is
+  hidden console (group 0, no process group of its own, which would turn Ctrl+C off for the tree), sent once and only
+  when the system says every process on that console is in the tree's job, the helper being lent a handle that can only
+  ask: Daoris signals nothing it did not start, and a child started meanwhile is still the tree's. Attaching to a console is
   process-wide, so a helper sends it: the composing host started again with the helper's verb (as Chromium starts its
   helpers), one at a time, a courtesy that never delays the kill. A group's stop asks all its trees together under one
   grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
@@ -101,7 +102,7 @@ Known limits of the processes, from slice 2's reviews:
 - The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
   cannot reach the network; the layer that builds an environment gives it.
 - The stop's signal reaches the programs on a console only the tree shares: one detached, or on a console of its own
-  or another's, gets only the kill at the grace, as does a tree of more than 1,024 processes.
+  or another's, gets only the kill at the grace, as does a tree with more than 1,024 processes on its console.
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
 - A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.

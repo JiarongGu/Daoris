@@ -30,7 +30,11 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     /// (a job ending, or one above it, takes no new process until it has ended).</summary>
     public IGroup OpenGroup() => new Group(this);
 
-    public StartResult Start(StartSpec spec)
+    public StartResult Start(StartSpec spec) => Start(spec, lent: null);
+
+    /// <summary>A start that also lends the program one handle of Daoris's, inherited beside its three pipe ends: the stop
+    /// signal's helper is lent the tree's job, to ask of each process it finds whether it is the tree's.</summary>
+    StartResult Start(StartSpec spec, SafeHandle? lent)
     {
         string folder;
         try { folder = WindowsPaths.Plain(spec.WorkingFolder); }
@@ -41,7 +45,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is not on the path given, nor a file");
         return CommandLines.For(file, spec.Arguments, spec.Environment, folder, Environment.SystemDirectory) switch
         {
-            CommandLines.Plan.Run run => Launch(file, run, folder, this),
+            CommandLines.Plan.Run run => Launch(file, run, folder, this, lent),
             CommandLines.Plan.Refused refused => new StartResult.NotStarted(refused.Why, refused.Detail),
             _ => throw new InvalidOperationException("a plan is a run or a refusal"),
         };
@@ -54,7 +58,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         catch (UnauthorizedAccessException) { return new(StartFailure.Denied, $"'{given}' is not open to Daoris"); }
     }
 
-    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner)
+    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, SafeHandle? lent)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
@@ -72,7 +76,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             var (output, childOutput) = Pair(PipeDirection.In, owned);
             var (error, childError) = Pair(PipeDirection.In, owned);
 
-            IntPtr[] inherited = [childInput.DangerousGetHandle(), childOutput.DangerousGetHandle(), childError.DangerousGetHandle()];
+            IntPtr[] inherited = [childInput.DangerousGetHandle(), childOutput.DangerousGetHandle(), childError.DangerousGetHandle(), .. lent is null ? [] : new[] { lent.DangerousGetHandle() }];
             foreach (var end in inherited)
                 if (!SetHandleInformation(end, InheritFlag, InheritFlag)) throw new Win32Exception();
             handles = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
@@ -177,7 +181,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         readonly RegisteredWaitHandle wait;
         readonly SystemProcesses owner;
         readonly PipeInput input;
-        bool disposed, killed, asked, inputEnded;   // killed: by Daoris, not the tree's end with its root
+        bool disposed, killed, asked, inputEnded, signalled;   // killed: by Daoris, not the tree's end with its root
         Task signalling = Task.CompletedTask;
         Task<Exit>? stopping;
 
@@ -248,13 +252,13 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             input.End();
         }
 
-        /// <summary>Ctrl+Break by the helper, one at a time, under a deadline counted from the ask.</summary>
+        /// <summary>Ctrl+Break by the helper, once, under a deadline counted from the ask.</summary>
         void Signal()
         {
             lock (gate)
             {
-                if (disposed || Exited.IsCompleted || !signalling.IsCompleted) return;
-                asked = true;
+                if (disposed || signalled || Exited.IsCompleted) return;
+                (signalled, asked) = (true, true);
                 var at = owner.time.GetTimestamp();
                 signalling = Task.Run(() => Send(at));
             }
@@ -265,6 +269,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         async Task Send(long asked)
         {
             ITree? sender = null;
+            SafeFileHandle? lent = null;
             try
             {
                 uint[] members;
@@ -272,9 +277,14 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 {
                     if (disposed || Exited.IsCompleted || owner.helper is not { } helper) return;
                     members = Members();
+                    lent = Lend();
                 }
-                var spec = owner.helper with { Arguments = [.. owner.helper.Arguments, Breaker.Verb, .. members.Select(pid => pid.ToString(System.Globalization.CultureInfo.InvariantCulture))] };
-                if (owner.Start(spec) is not StartResult.Started { Tree: var started }) return;
+                var given = (long)lent.DangerousGetHandle();
+                var spec = owner.helper with { Arguments = [.. owner.helper.Arguments, Breaker.Verb, given.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    .. members.Select(pid => pid.ToString(System.Globalization.CultureInfo.InvariantCulture))] };
+                var start = owner.Start(spec, lent);
+                lent.Dispose();   // the helper holds its own now
+                if (start is not StartResult.Started { Tree: var started }) return;
                 sender = started;
                 var left = HelperBound - owner.time.GetElapsedTime(asked);
                 if (left > TimeSpan.Zero) await sender.Exited.WaitAsync(left, owner.time);
@@ -282,12 +292,19 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             catch (Exception) { }
             finally
             {
+                lent?.Dispose();
                 if (sender is not null) await sender.DisposeAsync();   // one overrunning ends here
             }
         }
 
-        /// <summary>The tree's process ids, the root first, as the job holds them now: the helper signals only a console
-        /// they alone share.</summary>
+        /// <summary>The tree's job, for the helper to ask of a process: a handle that can only query it, made to be inherited.</summary>
+        SafeFileHandle Lend()
+        {
+            var self = GetCurrentProcess();
+            return DuplicateHandle(self, job, self, out var lent, JobQuery, inherit: true, 0) ? lent : throw new Win32Exception();
+        }
+
+        /// <summary>The tree's process ids, the root first, as the job holds them now: the consoles the helper tries.</summary>
         uint[] Members()
         {
             const int most = 1024;
@@ -443,7 +460,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     const uint ExtendedStartupInfoPresent = 0x00080000, UnicodeEnvironment = 0x00000400, NoWindow = 0x08000000, InheritFlag = 1;
     const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, FileReadAttributes = 0x0080, FileWriteAttributes = 0x0100;
     const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
-    const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcessZero = 4;
+    const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcessZero = 4, JobQuery = 0x0004;
     const uint KillCode = 0xDA0510FF;   // the code a kill gives: no program's own
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -532,6 +549,12 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool DuplicateHandle(IntPtr sourceProcess, SafeFileHandle source, IntPtr targetProcess, out SafeFileHandle target, uint access, bool inherit, uint options);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern SafeFileHandle CreateJobObjectW(IntPtr attributes, string? name);
