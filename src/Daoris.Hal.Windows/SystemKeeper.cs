@@ -36,14 +36,14 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
                     if (Crypt(key, protect: true, out var refused) is not { } blob) return Unavailable("would not seal a key", refused);
                     byte[] record = [.. Marked, Version, .. id.ToByteArray(), .. blob];
                     await files.CreateFolderAsync(folder);
-                    if (await files.CreateWholeAsync(File, record, ct)) return new Kept.Key(new SealKey(id, key), setAside);
+                    if (await files.CreateWholeAsync(File, record, ct)) return new Kept.Key(new SealKey(key), setAside is null ? [] : [setAside]);
                     continue;   // another keeper made it first: its key is read
                 }
                 if (held.Length <= BlobAt || !held.AsSpan(0, Mark).SequenceEqual(Marked) || held[Mark] != Version)
                     return new Kept.Unavailable($"'{File}' is not a key this build reads, and is left as it is");
                 var heldId = new Guid(held.AsSpan(IdAt, 16));
                 if (Crypt(held[BlobAt..], protect: false, out var error) is { } opened)
-                    return opened.Length == Sealing.KeySize ? new Kept.Key(new SealKey(heldId, opened), setAside) : new Kept.Unavailable($"'{File}' holds a key of {opened.Length} bytes");
+                    return opened.Length == Sealing.KeySize ? new Kept.Key(new SealKey(opened), setAside is null ? [] : [setAside]) : new Kept.Unavailable($"'{File}' holds a key of {opened.Length} bytes");
                 if (error is not (BadKeyState or InvalidData or InvalidParameter)) return Unavailable("would not open the key", error);
                 var aside = folder / $"key.{heldId:N}.lost";
                 files.MoveFree(File, aside);

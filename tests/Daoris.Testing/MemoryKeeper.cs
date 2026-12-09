@@ -7,7 +7,7 @@ namespace Daoris.Testing;
 /// protected, or another key, as one made after a loss).</summary>
 public sealed class MemoryKeeper : IKeeper
 {
-    readonly Kept own = new Kept.Key(new SealKey(Guid.NewGuid(), RandomNumberGenerator.GetBytes(Sealing.KeySize)), null);
+    readonly Kept own = new Kept.Key(new SealKey(RandomNumberGenerator.GetBytes(Sealing.KeySize)), []);
 
     /// <summary>What it answers from now on; none for its own key.</summary>
     public Kept? Answer { get; set; }

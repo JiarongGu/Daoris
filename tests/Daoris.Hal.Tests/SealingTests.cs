@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Daoris.Testing;
 using Xunit;
@@ -23,6 +24,23 @@ public sealed class SealingTests
         Assert.Equal(plain, Encoding.UTF8.GetString(Assert.IsType<OpenResult.Opened>(await sealing.OpenAsync(value, Purpose)).Value));
     }
 
+    /// <summary>The format is permanent, so it is read here as written down, apart from the code that writes it: the key's id
+    /// is the first 16 bytes of the key's SHA-256, and the version, the id and the purpose are bound in.</summary>
+    [Fact]
+    public async Task The_envelope_is_the_mark_the_version_the_key_s_id_the_nonce_and_the_value_with_its_tag()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(Sealing.KeySize);
+        var sealing = new Sealing(new MemoryKeeper { Answer = new Kept.Key(new SealKey(bytes), []) });
+        var value = await Sealed(sealing, Token);
+        Assert.Equal([0xDA, 0x05, 0x5E, 0xA1, 1], value[..5]);
+        Assert.Equal(SHA256.HashData(bytes)[..16], value[5..21]);
+        var plain = new byte[value.Length - 49];
+        using var aes = new AesGcm(bytes, 16);
+        byte[] bound = [.. value[4..21], .. Encoding.UTF8.GetBytes(Purpose)];
+        aes.Decrypt(value[21..33], value[33..^16], value[^16..], plain, bound);
+        Assert.Equal(Token, plain);
+    }
+
     [Fact]
     public async Task A_value_sealed_twice_is_two_values_each_its_own_nonce()
     {
@@ -40,13 +58,24 @@ public sealed class SealingTests
         Assert.IsType<OpenResult.Damaged>(await sealing.OpenAsync(await Sealed(sealing, Token), "accounts/two/token"));
     }
 
+    /// <summary>A purpose is bound in as UTF-8, which has no form for half a surrogate pair: such a purpose would be bound in
+    /// as the replacement character's bytes, the same as another purpose's.</summary>
+    [Fact]
+    public async Task A_purpose_that_is_not_whole_text_is_refused()
+    {
+        var sealing = new Sealing(new MemoryKeeper());
+        await Assert.ThrowsAsync<ArgumentException>(() => sealing.SealAsync(Token, "\uD800").AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(async () => await sealing.OpenAsync(await Sealed(sealing, Token), "\uD800"));
+    }
+
     [Theory]
     [InlineData(0, typeof(OpenResult.NotOurs))]    // the mark: not Daoris's envelope
     [InlineData(4, typeof(OpenResult.NotOurs))]    // the version: one this build does not read
+    [InlineData(5, typeof(OpenResult.NotOurs))]    // the key's id: a key this machine does not hold
     [InlineData(21, typeof(OpenResult.Damaged))]   // the nonce
     [InlineData(33, typeof(OpenResult.Damaged))]   // the value
     [InlineData(-1, typeof(OpenResult.Damaged))]   // the tag
-    public async Task A_value_altered_is_damaged_unless_its_mark_or_version_says_it_is_not_ours(int at, Type expected)
+    public async Task A_value_altered_is_damaged_unless_its_mark_version_or_key_id_says_it_is_not_ours(int at, Type expected)
     {
         var sealing = new Sealing(new MemoryKeeper());
         var value = await Sealed(sealing, Token);
@@ -76,7 +105,7 @@ public sealed class SealingTests
     {
         var keeper = new MemoryKeeper();
         var old = await Sealed(new Sealing(keeper), Token);
-        var made = new Kept.Key(new SealKey(Guid.NewGuid(), new byte[Sealing.KeySize]), "keys/key.lost");
+        var made = new Kept.Key(new SealKey(new byte[Sealing.KeySize]), ["keys/key.lost"]);
         keeper.Answer = made;
         var sealing = new Sealing(keeper);
         Assert.Equal(made, await sealing.StateAsync());
@@ -92,11 +121,13 @@ public sealed class SealingTests
         keeper.Answer = new Kept.Unavailable("locked");
         Assert.Equal("locked", Assert.IsType<SealResult.Unavailable>(await sealing.SealAsync(Token, Purpose)).Why);
         Assert.IsType<OpenResult.Unavailable>(await sealing.OpenAsync(value, Purpose));
+        Assert.IsType<OpenResult.NotOurs>(await sealing.OpenAsync(Token, Purpose));   // what is not Daoris's needs no key to say so
         Assert.Equal(keeper.Answer, await sealing.StateAsync());
         keeper.Answer = null;
         Assert.IsType<OpenResult.Opened>(await sealing.OpenAsync(value, Purpose));
         keeper.Answer = new Kept.Unavailable("locked again");
         Assert.IsType<SealResult.Sealed>(await sealing.SealAsync(Token, Purpose));
+        Assert.Equal(keeper.Answer, await sealing.StateAsync());   // the state is the keeper's now, the key held all the same
     }
 
     [Fact]
@@ -113,5 +144,5 @@ public sealed class SealingTests
     [Theory]
     [InlineData(0)]
     [InlineData(16)]
-    public void A_key_is_32_bytes(int length) => Assert.Throws<ArgumentException>(() => new SealKey(Guid.NewGuid(), new byte[length]));
+    public void A_key_is_32_bytes(int length) => Assert.Throws<ArgumentException>(() => new SealKey(new byte[length]));
 }

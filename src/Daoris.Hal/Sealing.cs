@@ -3,14 +3,14 @@ using System.Text;
 
 namespace Daoris.Hal;
 
-/// <summary>A key the system keeps for Daoris: its id, written in every value sealed with it, and its 32 bytes, which no
-/// layer above reads.</summary>
+/// <summary>A key the system keeps for Daoris: its 32 bytes, which no layer above reads, and its id, written in every value
+/// sealed with it: the first 16 bytes of the key's SHA-256, so a key and its id cannot part.</summary>
 public sealed class SealKey
 {
-    public SealKey(Guid id, byte[] bytes)
+    public SealKey(byte[] bytes)
     {
         if (bytes.Length != Sealing.KeySize) throw new ArgumentException($"a key is {Sealing.KeySize} bytes, not {bytes.Length}", nameof(bytes));
-        (Id, Bytes) = (id, bytes);
+        (Id, Bytes) = (new Guid(SHA256.HashData(bytes).AsSpan(0, 16)), bytes);
     }
 
     public Guid Id { get; }
@@ -23,9 +23,9 @@ public abstract record Kept
 {
     Kept() { }
 
-    /// <summary>The key. <paramref name="SetAside"/> names where a key the system could no longer open was set aside as
-    /// this one was made, for the owner to restore it (on Windows, once the old password is back); none otherwise.</summary>
-    public sealed record Key(SealKey Value, string? SetAside) : Kept;
+    /// <summary>The key, and where each key the system could no longer open was set aside, for the owner to restore (on
+    /// Windows, once the old password is back) or remove: named on every answer until it is removed.</summary>
+    public sealed record Key(SealKey Value, IReadOnlyList<string> SetAside) : Kept;
 
     /// <summary>The system cannot give the key now (locked, its service out of reach, or in doubt): nothing was made, nothing
     /// overwritten, and it is asked again next time.</summary>
