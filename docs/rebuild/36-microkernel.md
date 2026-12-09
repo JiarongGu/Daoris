@@ -1,0 +1,58 @@
+# 36: the microkernel (D414)
+
+Daoris is an operating system for coding agents, built from the inside out. This note covers its centre,
+`src/Daoris.Kernel`, which is mechanism only, and the layers around it that supply the policy.
+
+## The layers, and what each does
+- **0, the kernel:** principals, messages, addresses, the gate, requests and timers, delivery, an act's start and its
+  interruption, and its own record.
+- **1, the platform (Hal, an abstraction and one implementation per system):** processes, files, the machine's load,
+  sealing values, and the wall clock.
+- **2, system services:**
+  - configuration: who each principal is, and the charter the surface opens the kernel with;
+  - outside rules: a repository's or a plugin's, within their scope;
+  - guards: catch an agent's own slip;
+  - the vault: confidential values, outside the record;
+  - record readers: search, history, resume, retention;
+  - admission: how many sessions run, from measured load.
+- **3, the agent runtime:** one model of how an agent runs, and the driver interface.
+- **4, drivers:** one per provider. A driver catches each act and carries it through the kernel.
+- **5, programs and plugins:** version control, workspaces, delivery and the map; the work flow; plugins.
+- **6, the surface:** the host, the window and the console.
+
+References point inward only. Every act crosses the kernel's gate. Policy lives in the layer that owns it.
+
+## The kernel
+- **Principals** (`Identity.cs`) have an id, a name, a parent and attributes. A new principal is its starter's child,
+  at most 32 levels deep. A named one lasts across runs; an unnamed one lives one run. A name is brought back only by
+  whoever made it.
+- **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped
+  from the seat. A message is confidential when its access lists its readers, and then it carries no text. A note to
+  `record` reports what already happened and is decided by no rule. The kernel's own kinds start with `kernel.`.
+- **The gate** (`Gate.cs`) judges each level of the chain by its rules:
+  - a deny anywhere wins;
+  - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
+  - asks go to their holders (an answer discharges an ask at the level it was given for);
+  - a level nothing allows asks the charter's fallback.
+  A missing attribute matches nothing, and a test that cannot be evaluated never allows.
+- **Verbs** (`Verbs.cs`) are messages to `kernel`, judged like any other:
+  - create, end, and set a principal's attributes;
+  - register and retire rules (a set belongs to its setter);
+  - bind an address;
+  - cancel.
+- **Waiting** (`Core.cs`): a request ends once, by its reply, at its deadline, or when its holder ends. A held message
+  remembers what its holders approved and is asked only what is new. A timer is judged again when it fires.
+- **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
+  reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Begin`) before acting on
+  it, and a restart interrupts a taken act instead of running it again.
+- **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
+  append-only, and the kernel's state sits beside them.
+
+## Tests
+All of them run in memory with a fake clock, except two cases on a file, for durability. The core is tested on a table
+(`Bench`) and the loop through seats. `HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test
+failed before its fix.
+
+## Moved out (kept in the reference area for the services that will need them)
+Search and queries over the record, the command pattern grammar (`Argv`), path globs, the wait helper, roles and casts,
+and fixed retry times.

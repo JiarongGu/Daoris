@@ -1,0 +1,600 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Daoris.Kernel;
+
+/// <summary>What the loop hands the core: a send through a seat, a reader done with a message or giving it back, and time passing.</summary>
+public abstract record Command
+{
+    public sealed record Send(long From, Message Message) : Command;
+    public sealed record Ack(long Principal, string Reader, long Seq) : Command;
+    public sealed record Nack(long Principal, string Reader, long Seq, DateTimeOffset? At = null) : Command;
+    public sealed record Begin(long Principal, string Reader, long Seq) : Command;
+    public sealed record Tick : Command;
+}
+
+/// <summary>What one command came to: what the batch writes, and the send's answer where it was a send.</summary>
+public sealed record Outcome(Changes Changes, Sent? Sent);
+
+/// <summary>Everything the kernel holds in memory: the principals, rules and addresses, the open requests, what is owed to each reader, what waits (a message
+/// held by asks, a timer not yet due), the keys of sends, the last ids handed out, and what the charter gave (its firm rules, its fallback, its members). Read
+/// from the record at the open; changed only by <see cref="Core.Step"/>, whose changes the loop writes in the same batch.</summary>
+public sealed class State
+{
+    public long LastSeq { get; set; }
+    public long LastPrincipal { get; set; }
+    public long LastCondition { get; set; }
+    public Dictionary<long, Principal> Principals { get; } = [];
+    public Conditions Conditions { get; set; } = Conditions.None;
+    public Conditions Firm { get; set; } = Conditions.None;
+    public string? Fallback { get; set; }
+    public HashSet<long> Chartered { get; } = [];
+    public Dictionary<string, Address> Addresses { get; } = new(StringComparer.Ordinal);
+    public Dictionary<long, OpenRequest> Requests { get; } = [];
+    public Dictionary<string, SortedDictionary<long, PendingRow>> Pending { get; } = new(StringComparer.Ordinal);
+    public Dictionary<long, Stored> Held { get; } = [];
+    public Dictionary<long, Stored> Timers { get; } = [];
+    /// <summary>What each waiting message's holders already approved (`rule:&lt;id&gt;`, `level:&lt;principal&gt;`): judged again, it is asked only what is new.</summary>
+    public Dictionary<long, HashSet<string>> Approved { get; } = [];
+    public Dictionary<(long From, string Key), Sent> Keys { get; } = [];
+
+    public static State From(Loaded l)
+    {
+        var s = new State { LastSeq = l.LastSeq, LastPrincipal = l.LastPrincipal, LastCondition = l.LastCondition, Conditions = new(l.Conditions) };
+        foreach (var a in l.Principals) s.Principals[a.Id] = a;
+        foreach (var a in l.Addresses) s.Addresses[a.Name] = a;
+        foreach (var r in l.Requests) s.Requests[r.Seq] = r;
+        foreach (var p in l.Pending) s.Lane(p.Reader)[p.Seq] = p;
+        var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
+        foreach (var w in l.Waiting) (held.Contains(w.Seq) ? s.Held : s.Timers)[w.Seq] = w;
+        foreach (var (k, v) in l.Keys) s.Keys[k] = v;
+        foreach (var (seq, keys) in l.Approved) if (s.Timers.ContainsKey(seq)) s.Approved[seq] = [.. keys];
+        return s;
+    }
+
+    internal SortedDictionary<long, PendingRow> Lane(string reader) =>
+        Pending.TryGetValue(reader, out var lane) ? lane : Pending[reader] = [];
+
+    internal bool Live(long id) => Principals.TryGetValue(id, out var a) && a.Ended is null;
+
+    /// <summary>Whether the principal reads the box: its own, or an address bound to it.</summary>
+    internal bool Reads(long principal, string box) =>
+        box == Boxes.Of(principal) || Addresses.TryGetValue(box, out var a) && a.Holder == Boxes.Of(principal);
+
+    /// <summary>The boxes the principal reads: its own, and the addresses bound to it.</summary>
+    internal IEnumerable<string> Readers(long principal)
+    {
+        var own = Boxes.Of(principal);
+        return [own, .. Addresses.Values.Where(a => a.Holder == own).Select(a => a.Name)];
+    }
+
+    /// <summary>Whether a principal is the given one or one of its ancestors.</summary>
+    internal bool AtOrAbove(long principal, long of)
+    {
+        var seen = new HashSet<long>();
+        var id = (long?)of;
+        while (id is { } i && seen.Add(i))
+        {
+            if (i == principal) return true;
+            id = Principals.TryGetValue(i, out var a) ? a.Parent : null;
+        }
+        return false;
+    }
+
+    /// <summary>When something next falls due: a timer, a request's deadline, a rule's end (a tick settles each of these, so one past is due at
+    /// once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
+    public DateTimeOffset? NextDue(DateTimeOffset now) => Timers.Values.Select(t => t.Message.NotBefore)
+        .Concat(Requests.Values.Select(r => (DateTimeOffset?)r.Deadline))
+        .Concat(Conditions.All.Select(c => c.Expires))
+        .Concat(Pending.Values.SelectMany(l => l.Values).Select(p => p.NextAt).Where(t => t > now))
+        .Where(t => t is not null).Min();
+}
+
+/// <summary>The kernel's logic, all of it in one pure function (design 52): <see cref="Step"/> reads and changes only the state it is given and returns what the
+/// batch must write; it does no input or output, reads no clock and never throws for anything a sender wrote. The loop around it is thin.</summary>
+public static partial class Core
+{
+    /// <summary>How long an ask waits where its rules say nothing.</summary>
+    public static readonly TimeSpan AskWait = TimeSpan.FromDays(1);
+
+    /// <summary>How deep a chain of principals goes: the gate judges every level, so the chain is bounded where principals are made.</summary>
+    public const int Deepest = 32;
+
+    public static Outcome Step(State s, Command c, DateTimeOffset now)
+    {
+        var x = new Changes();
+        var sent = c switch
+        {
+            Command.Send send => Send(s, x, send.From, send.Message, now),
+            Command.Ack ack => Settle(s, x, ack.Principal, ack.Reader, ack.Seq, now, done: true),
+            Command.Nack nack => Settle(s, x, nack.Principal, nack.Reader, nack.Seq, now, done: false, nack.At),
+            Command.Begin take => Begin(s, x, take.Principal, take.Reader, take.Seq, now),
+            _ => Tick(s, x, now),
+        };
+        return new(x, sent);
+    }
+
+    /// <summary>The changes a run starts with: the charter's members made or revived; every act that was being carried out when the kernel stopped interrupted
+    /// (never run again: whoever carried it out reconciles); then every unnamed principal of the last run ended (it lived one run).</summary>
+    public static Changes Open(State s, Charter charter, DateTimeOffset now)
+    {
+        var x = new Changes();
+        foreach (var m in charter.Members)
+        {
+            var attrs = m.Attrs ?? Attrs.None;
+            if (s.Principals.Values.FirstOrDefault(a => a.Name == m.Name) is not { } a)
+                Put(s, x, new Principal(++s.LastPrincipal, null, null, m.Name, attrs, now));
+            else if (a.Ended is not null || a.Parent is not null || !a.Attrs.Equals(attrs))
+                Put(s, x, a with { Parent = null, StartedBy = null, Attrs = attrs, Started = a.Ended is null ? a.Started : now, Ended = null });
+        }
+        Apply(s, charter);
+        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now);
+        foreach (var a in s.Principals.Values.Where(a => a.Ended is null && a.Name is null).OrderBy(a => a.Id).ToList())
+            if (s.Live(a.Id)) End(s, x, a.Id, "interrupted", now);
+        return x;
+    }
+
+    /// <summary>Puts the charter in force over a state whose members exist: its rules (ids below zero, no setter), its fallback and its members.</summary>
+    public static void Apply(State s, Charter charter)
+    {
+        var rules = charter.Rules.Select(c => c with { Id = Identity(c), SetBy = null, Origin = "charter" }).DistinctBy(c => c.Id).ToList();
+        if (rules.SelectMany(c => Gate.Validate(c)).ToList() is { Count: > 0 } wrong) throw new ArgumentException($"the charter's rules: {string.Join("; ", wrong)}");
+        s.Firm = new Conditions(rules);
+        s.Chartered.Clear();
+        foreach (var m in charter.Members) s.Chartered.Add(s.Principals.Values.Single(a => a.Name == m.Name).Id);
+        s.Fallback = charter.Fallback is not { } f ? null
+            : s.Principals.Values.FirstOrDefault(a => a.Name == f && s.Chartered.Contains(a.Id)) is { } member ? Boxes.Of(member.Id) : f;
+    }
+
+    /// <summary>A charter rule's id, below zero, from what it says: the same rule keeps its id across opens, and a changed rule is a new one (an old answer
+    /// never answers it).</summary>
+    static long Identity(Condition c)
+    {
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Rules.ToJson(c with { Id = 0, Origin = null, SetBy = null })));
+        return -1 - (long)(BitConverter.ToUInt64(hash, 0) >> 2);
+    }
+
+    // ---- a send ----
+
+    static Sent Send(State s, Changes x, long from, Message m, DateTimeOffset now)
+    {
+        if (m.Key is { } key && s.Keys.TryGetValue((from, key), out var earlier)) return earlier;
+        if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live principal");
+        var wrong = Shape(m, now);
+        // what cannot be sent is written as its bare envelope only: nothing malformed or confidential reaches the record
+        var st = Record(s, x, from, wrong is null ? m : new Message(m.Kind ?? "", m.To ?? "", m.Subject ?? "") { Key = m.Key }, now);
+        var sent = wrong is null ? Admit(s, x, st, now) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
+        if (m.Key is { } k) s.Keys[(from, k)] = sent;
+        return sent;
+    }
+
+    static Stored Record(State s, Changes x, long? from, Message m, DateTimeOffset now)
+    {
+        var st = new Stored(++s.LastSeq, from, now, m);
+        x.Messages.Add(st);
+        return st;
+    }
+
+    static Sent Admit(State s, Changes x, Stored st, DateTimeOffset now)
+    {
+        if (st.Message.ReplyTo is { } to) return Reply(s, x, st, to, now);
+        if (st.Message.To == Kinds.Record)
+        {
+            // a note reports what already happened: written, read by observers, decided by no rule
+            Observe(s, x, st, null);
+            return Fact(x, st.Seq, now, "noted", Verdict.Delivered);
+        }
+        var d = Judge(s, st, now);
+        return d.Judged switch
+        {
+            Judged.Denied => Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d)),
+            Judged.Asked => Hold(s, x, st, d, now),
+            _ => Pass(s, x, st, d.By, now, "allowed"),
+        };
+    }
+
+    /// <summary>What makes a sent message unsendable whatever the rules say.</summary>
+    static string? Shape(Message m, DateTimeOffset now)
+    {
+        if (m.Kind is null || m.To is null || m.Subject is null || m.Body is null || m.Attrs is null)
+            return "a message has a kind, an address, a subject, a body and attributes";
+        if (m.Kind.Length == 0 || m.To.Length == 0 || m.Subject.Length == 0) return "a message has a kind, an address and a subject";
+        if (m.Attrs.All.Any(a => !Readable(a.Value))) return "an attribute is a text, a finite number or a list of texts";
+        if (Glob.Wild(m.Kind) || Glob.Wild(m.To)) return "a kind or an address is a name, never a glob";
+        if (m.Request && (m.Deadline is not { } d || d <= now)) return "a request carries a deadline still to come";
+        if (m.Request && m.NotBefore >= m.Deadline) return "a request comes due before its deadline";
+        if (m.ReplyTo is not null && (m.Request || m.NotBefore is not null)) return "a reply ends its request and opens none";
+        if (m.To == Kinds.Kernel && m.Access is not null) return "a kernel verb is never confidential";
+        if (m.Access is { } a && (a.IsDefault || a.Length == 0 || a.Any(string.IsNullOrEmpty))) return "a confidential message names who may read it";
+        if (m.Access is not null && m.Text is not null) return "a confidential message offers no text: what it says reaches only its readers";
+        if (m.To == Kinds.Record && (m.Request || m.ReplyTo is not null)) return "a note to the record asks nothing and answers nothing";
+        if (m.Kind.StartsWith("kernel.", StringComparison.Ordinal)
+            && !(m.To == Kinds.Kernel && (Kinds.Verbs.Contains(m.Kind) || m.Kind == Kinds.Answer && m.ReplyTo is not null)))
+            return "the kernel's kinds are the kernel's: a verb or an answer goes to kernel";
+        if (m.To == Kinds.Kernel && m.ReplyTo is null && !Kinds.Verbs.Contains(m.Kind)) return "the kernel has no such verb";
+        return null;
+    }
+
+    static bool Readable(Value? v) => v switch
+    {
+        Value.Text t => t.V is not null,
+        Value.Number n => double.IsFinite(n.V),
+        Value.Texts l => !l.V.IsDefault && l.V.All(e => e is not null),
+        _ => false,
+    };
+
+    /// <summary>The gate's decision on a sent message (a send always has its sender).</summary>
+    static Decision Judge(State s, Stored st, DateTimeOffset now)
+    {
+        var m = st.Message;
+        return Gate.Decide(new Request(Chain(s, st.From!.Value, now), m.Kind, m.To, m.Subject, Facts(m), now),
+            new Authority(s.Firm, s.Conditions, s.Fallback, id => s.Live(id) ? Chain(s, id, now) : []));
+    }
+
+    /// <summary>The principal and then its parents, eldest last, every level of it (made no deeper than <see cref="Deepest"/>; a missing parent ends it, and a
+    /// cycle, which no verb makes, is cut).</summary>
+    static ImmutableArray<Principal> Chain(State s, long from, DateTimeOffset now)
+    {
+        var chain = ImmutableArray.CreateBuilder<Principal>();
+        var id = (long?)from;
+        while (id is { } i && s.Principals.TryGetValue(i, out var a) && chain.All(p => p.Id != i))
+        {
+            chain.Add(a);
+            id = a.Parent;
+        }
+        return chain.ToImmutable();
+    }
+
+    /// <summary>The attributes the gate reads: the sender's, and for a kernel verb the fields of its body over them, so the gate judges what the kernel will do.</summary>
+    static Attrs Facts(Message m)
+    {
+        if (m.To != Kinds.Kernel || Body(m) is not { } body) return m.Attrs;
+        var attrs = m.Attrs;
+        foreach (var (name, node) in body)
+            if (node is JsonValue v)
+                attrs = v.GetValueKind() switch
+                {
+                    JsonValueKind.String => attrs.With(name, v.GetValue<string>()),
+                    JsonValueKind.Number => v.TryGetValue<double>(out var n) && double.IsFinite(n) ? attrs.With(name, n) : attrs,
+                    JsonValueKind.True or JsonValueKind.False => attrs.With(name, v.GetValue<bool>() ? "true" : "false"),
+                    _ => attrs,
+                };
+        if (m.Kind == Kinds.ConditionRegister && body["conditions"] is JsonArray set)
+            attrs = attrs.With("effects", Value.List(set.Select(c => c is JsonObject o ? o["effect"]?.ToString() ?? "" : "").Distinct()));
+        return attrs;
+    }
+
+    static JsonObject? Body(Message m)
+    {
+        try { return JsonNode.Parse(m.Body) as JsonObject; }
+        catch (JsonException) { return null; }
+    }
+
+    static string Why(Decision d) => d.Errors.Length > 0 ? string.Join("; ", d.Errors) : $"denied by rule {string.Join(", ", d.By)}";
+
+    // ---- the way through: a timer waits, a verb is carried out, anything else is owed to its readers ----
+
+    static Sent Pass(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome)
+    {
+        if (st.Message.NotBefore is { } at && at > now)
+        {
+            s.Timers[st.Seq] = st;
+            return Fact(x, st.Seq, now, "scheduled", Verdict.Scheduled, by,
+                holders: s.Approved.TryGetValue(st.Seq, out var approved) ? string.Join(",", approved.Order(StringComparer.Ordinal)) : null);
+        }
+        return Route(s, x, st, by, now, outcome);
+    }
+
+    static Sent Route(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome, Asked? ask = null)
+    {
+        var m = st.Message;
+        if (m.To == Kinds.Kernel) return Verb(s, x, st, by, now, outcome);
+        if (Resolve(s, m.To) is not { } found) return Fact(x, st.Seq, now, "no_address", Verdict.NoAddress, by, reason: $"no principal or address {m.To}");
+        var (reader, _, sink) = found;
+        if (!sink) Owe(s, x, reader, st);
+        if (m.Request)
+        {
+            // its holder is the reader it waits with: an address's present binding answers it
+            var open = new OpenRequest(st.Seq, st.From, reader, m.Subject, m.Deadline!.Value, ask is null ? null : m.Cause, ask?.Rules ?? [], ask?.Lacking ?? [],
+                AskedAt: ask is { At.IsDefault: false } ? ask.At : []);
+            s.Requests[st.Seq] = open;
+            x.Opened.Add(open);
+        }
+        Observe(s, x, st, reader);
+        var sent = Fact(x, st.Seq, now, outcome, Verdict.Delivered, by);
+        if (sink && m.Request) Take(s, x, s.Requests[st.Seq], now);   // performed where it was caught: the verdict is the permit, the caller's reply the outcome
+        return sent;
+    }
+
+    /// <summary>The reader of an address, whose it is to answer a request there, and whether it is a sink. What waits at a bound address is read by whoever it
+    /// is bound to, now or after it is bound again.</summary>
+    static (string Reader, string Holder, bool Sink)? Resolve(State s, string to)
+    {
+        if (Boxes.IdOf(to) is { } id) return s.Live(id) ? (to, to, false) : null;
+        return s.Addresses.TryGetValue(to, out var a) ? (a.Name, a.Holder, a.Sink) : null;
+    }
+
+    static void Owe(State s, Changes x, string reader, Stored st)
+    {
+        var row = new PendingRow(reader, st.Seq);
+        s.Lane(reader)[st.Seq] = row;
+        x.Pending.Add(row);
+    }
+
+    /// <summary>Every observer whose watch the message matches reads it too (the reader it went to reads it once).</summary>
+    static void Observe(State s, Changes x, Stored st, string? reader)
+    {
+        var m = st.Message;
+        foreach (var a in s.Addresses.Values)
+            if (a.Observes is { } w && a.Name != reader && Glob.Word(w.Kind, m.Kind) && Glob.Word(w.To, m.To) && Glob.Word(w.Subject, m.Subject))
+                Owe(s, x, a.Name, st);
+    }
+
+    /// <summary>A message the kernel writes itself: it has no sender, is never judged, and is recorded and routed as any other. An ask holds the message its
+    /// Cause names.</summary>
+    static Sent Emit(State s, Changes x, Message m, DateTimeOffset now, Asked? ask = null) =>
+        Route(s, x, Record(s, x, null, m, now), [], now, "allowed", ask);
+
+    static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, Attrs? attrs = null)
+    {
+        if (about.From is { } from) Emit(s, x, new Message(kind, Boxes.Of(from), about.Message.Subject) { Cause = about.Seq, Attrs = attrs ?? Attrs.None }, now);
+    }
+
+    static Sent Fact(Changes x, long seq, DateTimeOffset now, string outcome, Verdict verdict, ImmutableArray<long> by = default, string? reason = null,
+        string? holders = null, long? made = null)
+    {
+        x.Decisions.Add(new DecisionRow(seq, now, outcome, by.IsDefault ? [] : by, holders, reason, made));
+        return new Sent(seq, verdict, reason, made);
+    }
+
+    // ---- asks: a held message, put to each holder; released when all allow, refused by any ----
+
+    static Sent Hold(State s, Changes x, Stored st, Decision d, DateTimeOffset now)
+    {
+        if (d.Asks.FirstOrDefault(h => !Readable(s, h.Holder)) is { } gone)
+            return Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: $"{gone.Holder} is asked and no one reads it");
+        s.Held[st.Seq] = st;
+        var sent = Fact(x, st.Seq, now, "held", Verdict.Held, d.By, holders: string.Join(",", d.Asks.Select(h => h.Holder)));
+        var m = st.Message;
+        var shown = new JsonObject
+        {
+            ["kind"] = m.Kind, ["to"] = m.To, ["subject"] = m.Subject, ["from"] = st.From, ["attrs"] = JsonNode.Parse(Facts(m).ToJson()),
+            ["body"] = m.Access is null ? m.Body : null,
+        }.ToJsonString();
+        foreach (var ask in d.Asks)
+            Emit(s, x, new Message(Kinds.Ask, ask.Holder, m.Subject)
+            {
+                Request = true, Deadline = now + (d.AskFor ?? AskWait), Cause = st.Seq, Body = shown, Text = m.Text,
+                Attrs = Attrs.None.With("held.kind", m.Kind).With("held.to", m.To).With("held.from", st.From!.Value),
+            }, now, ask);
+        return sent;
+    }
+
+    /// <summary>Whether a box has a live principal reading it: its own box, or an address (not a sink) bound to one.</summary>
+    static bool Readable(State s, string box) => Resolve(s, box) is { Sink: false } r && Boxes.IdOf(r.Holder) is { } id && s.Live(id);
+
+    static Sent Reply(State s, Changes x, Stored st, long to, DateTimeOffset now)
+    {
+        if (!s.Requests.TryGetValue(to, out var open) || open.Deadline <= now) return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
+        // the holder answers by holding the request (a reply capability, as seL4's): whoever holds its box, the same for every principal
+        if (!s.Reads(st.From!.Value, open.Holder)) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: $"only {open.Holder} answers it");
+        if (open.Holds is { } held) return Answer(s, x, st, open, held, now);
+        if (open.Asker is not { } asker || st.Message.To != Boxes.Of(asker)) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: "a reply goes to its asker");
+        Close(s, x, to);
+        Fact(x, to, now, "finished", Verdict.Delivered);
+        return Route(s, x, st, [], now, "allowed");
+    }
+
+    static Sent Answer(State s, Changes x, Stored st, OpenRequest open, long held, DateTimeOffset now)
+    {
+        var answer = (st.Message.Attrs["answer"] as Value.Text)?.V;
+        if (st.Message.Kind != Kinds.Answer || answer is not ("refuse" or "once" or "always"))
+            return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: "an ask is answered by kernel.answer, answer refuse, once or always");
+        if (!s.Held.TryGetValue(held, out var waiting)) return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "nothing waits on this ask");
+        var (carried, wrong) = Carried(st, open);
+        if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
+        Close(s, x, open.Seq);
+        Observe(s, x, st, null);
+        var sent = Fact(x, st.Seq, now, "allowed", Verdict.Delivered);
+        if (answer != "refuse")
+        {
+            if (!s.Approved.TryGetValue(held, out var approved)) s.Approved[held] = approved = [];
+            approved.UnionWith(open.Asking.Select(r => $"rule:{r}").Concat(open.Lacking.Select(l => $"level:{l}")));
+        }
+        if (answer == "refuse")
+        {
+            Drop(s, x, waiting, "refused", now, $"refused by {open.Holder}");
+            Notify(s, x, Kinds.Refused, waiting, now);
+            return sent;
+        }
+        if (answer == "always") Always(s, x, st, open, waiting, carried);
+        if (!s.Requests.Values.Any(r => r.Holds == held)) Release(s, x, waiting, now);
+        return sent;
+    }
+
+    /// <summary>The rule an "always" carries in its body (`rule`), if any: it may answer only a rule its holder was asked for.</summary>
+    static (Condition? Rule, string? Wrong) Carried(Stored st, OpenRequest open)
+    {
+        if (Body(st.Message)?["rule"] is not JsonObject node) return (null, null);
+        Condition rule;
+        try { rule = Rules.FromJson(node.ToJsonString(), 0); }
+        catch (FormatException e) { return (null, $"the rule does not read: {e.Message}"); }
+        if (Gate.Validate(rule) is { Length: > 0 } errors) return (null, string.Join("; ", errors));
+        if (rule.Effect != Effect.Allow) return (null, "an answer adds an allow, never a deny or an ask");
+        if (rule.Answers is { } a && !open.Asking.Contains(a)) return (null, "an answer's rule answers only a rule its holder was asked for");
+        return (rule, null);
+    }
+
+    /// <summary>"Always": the rule the answer carries, or else a grant discharging each rule its holder was asked for at each level it stood at, and the exact
+    /// act for each level no rule allowed, all for the same sender. Each is set by the answerer, so an allow among them counts as far as the answerer holds
+    /// the act.</summary>
+    static void Always(State s, Changes x, Stored answer, OpenRequest open, Stored waiting, Condition? carried)
+    {
+        var by = answer.From!.Value;
+        var origin = $"answer/{answer.Seq}";
+        if (carried is not null)
+        {
+            Add(s, x, carried with { Id = ++s.LastCondition, SetBy = by, Origin = origin });
+            return;
+        }
+        var sender = waiting.From!.Value;
+        foreach (var asked in open.Asking)
+            foreach (var level in open.AskedAt)
+                Add(s, x, new Condition(++s.LastCondition, Effect.Allow, Exactly(waiting.Message, level, sender)) { Answers = asked, SetBy = by, Origin = origin });
+        foreach (var level in open.Lacking)
+            Add(s, x, new Condition(++s.LastCondition, Effect.Allow, Exactly(waiting.Message, level, sender)) { SetBy = by, Origin = origin });
+    }
+
+    /// <summary>A rule for exactly the act the holder was shown: its kind, address, subject and every attribute, at one level, sent by one principal.</summary>
+    static Match Exactly(Message m, long level, long sender) => new(m.Kind, m.To, [
+        new Test("principal.id", Op.Eq, Value.Of(level)), new Test("msg.sender", Op.Eq, Value.Of(sender)), new Test("msg.subject", Op.Eq, Value.Of(m.Subject)),
+        .. Facts(m).All.Select(a => new Test("msg." + a.Key, Op.Eq, a.Value)),
+    ]);
+
+    /// <summary>A held message every holder allowed: judged again under the rules now (Sol's re-check). A deny stops it; what its holders already approved is
+    /// not asked again, and anything new (a rule or a level added while it waited) is asked; a request past its deadline times out.</summary>
+    static void Release(State s, Changes x, Stored st, DateTimeOffset now)
+    {
+        s.Held.Remove(st.Seq);
+        if (st.Message.Request && st.Message.Deadline <= now)
+        {
+            s.Approved.Remove(st.Seq);
+            Fact(x, st.Seq, now, "timed_out", Verdict.Denied, reason: "its deadline passed while it was held");
+            Notify(s, x, Kinds.TimedOut, st, now);
+            return;
+        }
+        var d = Judge(s, st, now);
+        if (d.Judged == Judged.Denied)
+        {
+            s.Approved.Remove(st.Seq);
+            Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d));
+            Notify(s, x, Kinds.Refused, st, now);
+            return;
+        }
+        if (Unapproved(s, st.Seq, d) is { Asks.Length: > 0 } fresh)
+        {
+            Hold(s, x, st, fresh, now);
+            return;
+        }
+        var sent = Pass(s, x, st, d.By, now, "released");
+        if (sent.Verdict != Verdict.Scheduled) s.Approved.Remove(st.Seq);
+        Notify(s, x, Kinds.Released, st, now, sent.Made is { } made ? Attrs.None.With("made", made) : null);
+    }
+
+    /// <summary>The part of an ask a waiting message's holders have not approved yet.</summary>
+    static Decision Unapproved(State s, long seq, Decision d)
+    {
+        var approved = s.Approved.GetValueOrDefault(seq) ?? [];
+        return d with
+        {
+            Asks = [.. d.Asks.Select(a => a with { Rules = [.. a.Rules.Where(r => !approved.Contains($"rule:{r}"))],
+                Lacking = [.. a.Lacking.Where(l => !approved.Contains($"level:{l}"))] }).Where(a => a.Rules.Length + a.Lacking.Length > 0)],
+        };
+    }
+
+    /// <summary>A held message ended without release: every ask holding it closed, and the decision recorded.</summary>
+    static void Drop(State s, Changes x, Stored held, string outcome, DateTimeOffset now, string reason)
+    {
+        foreach (var r in s.Requests.Values.Where(r => r.Holds == held.Seq).ToList()) Close(s, x, r.Seq);
+        s.Held.Remove(held.Seq);
+        s.Approved.Remove(held.Seq);
+        Fact(x, held.Seq, now, outcome, Verdict.Denied, reason: reason);
+    }
+
+    /// <summary>A request ends. One that was taken is owed to its reader no more: it was carried out, or it never will be.</summary>
+    static void Close(State s, Changes x, long seq)
+    {
+        if (!s.Requests.Remove(seq, out var r)) return;
+        x.Closed.Add(seq);
+        if (r.Taken && s.Pending.TryGetValue(r.Holder, out var lane) && lane.Remove(seq))
+        {
+            x.Done.Add((r.Holder, seq));
+            if (lane.Count == 0) s.Pending.Remove(r.Holder);
+        }
+    }
+
+    // ---- time ----
+
+    static Sent? Tick(State s, Changes x, DateTimeOffset now)
+    {
+        foreach (var t in s.Timers.Values.Where(t => t.Message.NotBefore <= now).OrderBy(t => t.Seq).ToList())
+        {
+            s.Timers.Remove(t.Seq);
+            var d = Judge(s, t, now);
+            var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
+            if (d.Judged != Judged.Asked || fresh.Asks.Length == 0) s.Approved.Remove(t.Seq);
+            _ = d.Judged switch
+            {
+                Judged.Denied => Fact(x, t.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d)),
+                Judged.Asked when fresh.Asks.Length > 0 => Hold(s, x, t, fresh, now),   // only what was not approved before
+                _ => Route(s, x, t, d.By, now, "fired"),
+            };
+        }
+        foreach (var r in s.Requests.Values.Where(r => r.Deadline <= now).OrderBy(r => r.Seq).ToList())
+        {
+            if (!s.Requests.ContainsKey(r.Seq)) continue;
+            if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
+            {
+                Drop(s, x, waiting, "timed_out", now, "no answer by the deadline");
+                Notify(s, x, Kinds.TimedOut, waiting, now);
+            }
+            else
+            {
+                Close(s, x, r.Seq);
+                if (r.Asker is { } asker) Emit(s, x, new Message(Kinds.TimedOut, Boxes.Of(asker), r.Subject) { Cause = r.Seq }, now);
+            }
+        }
+        foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Withdraw(s, x, c.Id, now);
+        return null;
+    }
+
+    // ---- readers ----
+
+    static Sent? Settle(State s, Changes x, long principal, string reader, long seq, DateTimeOffset now, bool done, DateTimeOffset? at = null)
+    {
+        if (!s.Reads(principal, reader) || !s.Pending.TryGetValue(reader, out var lane) || !lane.TryGetValue(seq, out var row)) return null;
+        if (done)
+        {
+            lane.Remove(seq);
+            if (lane.Count == 0) s.Pending.Remove(reader);
+            x.Done.Add((reader, seq));
+        }
+        else
+        {
+            var back = row with { Attempts = row.Attempts + 1, NextAt = at };   // when to hand it over again is the reader's to say
+            lane[seq] = back;
+            x.Pending.Add(back);
+        }
+        return null;
+    }
+
+    /// <summary>A reader takes a request it was handed: the act's start is recorded before the reader acts (the seat waits for that commit), and a taken act is
+    /// never handed out again.</summary>
+    static Sent Begin(State s, Changes x, long principal, string reader, long seq, DateTimeOffset now)
+    {
+        if (!s.Requests.TryGetValue(seq, out var open) || open.Deadline <= now) return new Sent(seq, Verdict.Denied, "only an open request is taken");
+        if (open.Holds is not null) return new Sent(seq, Verdict.Denied, "an ask is answered, never taken");
+        if (reader != open.Holder || !s.Reads(principal, reader) || !s.Pending.TryGetValue(reader, out var lane) || !lane.ContainsKey(seq))
+            return new Sent(seq, Verdict.Denied, "only the reader it waits with takes it (an observer's copy is not the act)");
+        if (open.Taken) return new Sent(seq, Verdict.Denied, "it is taken already");
+        Take(s, x, open, now);
+        return new Sent(seq, Verdict.Delivered);
+    }
+
+    static void Take(State s, Changes x, OpenRequest open, DateTimeOffset now)
+    {
+        var taken = open with { Taken = true };
+        s.Requests[open.Seq] = taken;
+        x.Opened.Add(taken);
+        Fact(x, open.Seq, now, "started", Verdict.Delivered);
+    }
+
+    /// <summary>An act the kernel stopped under: closed, owed to its reader no more, recorded as interrupted, its asker told.</summary>
+    static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now)
+    {
+        Close(s, x, r.Seq);
+        Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: "the kernel stopped while it was being carried out");
+        if (r.Asker is { } asker && s.Live(asker)) Emit(s, x, new Message(Kinds.Interrupted, Boxes.Of(asker), r.Subject) { Cause = r.Seq }, now);
+    }
+}

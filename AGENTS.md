@@ -1,8 +1,9 @@
 # Daoris (道衍): the brief
 
 Daoris is a desktop application that runs a software company of AI coding agents for one owner. This repository is the
-product, developed by agents, the product's own sessions among them. It is being rebuilt unit by unit (D379, `ROADMAP.md`):
-the rebuilt units are the projects of `Daoris.Rebuild.slnx`. `src/Daoris.Doctrine/` is the doctrine command and holds the
+product, developed by agents, the product's own sessions among them. It is being rebuilt as an Agent OS from the core
+out (D379, D414, `ROADMAP.md`): the units standing on the microkernel are the projects of `Daoris.Rebuild.slnx`.
+`src/Daoris.Doctrine/` is the doctrine command and holds the
 checks; `canon/` is the doctrine it distributes.
 
 Every change keeps these:
@@ -78,12 +79,13 @@ Declared in `daoris.json`; look here before searching.
 
 ## This repository
 
-- The product is being rebuilt unit by unit (D379, `ROADMAP.md`; one design note per slice in `docs/rebuild/`). New code
+- The product is being rebuilt from the core out: the microkernel first (D414), then each unit moved onto it (`ROADMAP.md`;
+  one design note per slice in `docs/rebuild/`). A unit not yet moved stays in the tree outside the solution. New code
   lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D410). The old
   product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
 - Node 26 and the .NET 10 SDK. A worktree starts with `node tools/worktree-setup.mjs`. A checkout builds the desktop only after `npm ci` in
   `src/Daoris.Page` (the setup tool does it in a worktree): the build runs the page's compiler.
-- While working: `dotnet build Daoris.Rebuild.slnx` and your unit's tests. Before done: `node tools/rebuild-checks.ts`,
+- While working: build and test the project you change (`dotnet build <its project>`, `dotnet test <its tests>`). Before done: `node tools/rebuild-checks.ts`,
   which runs `daoris check` from the solution's build, once at a time on the machine, and leaves a green receipt for the tree
   that the land reuses when the branch is a fast-forward of main (`--recheck` runs the checks again).
 - The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D381). After a change to `canon/` or `daoris.json`, build,

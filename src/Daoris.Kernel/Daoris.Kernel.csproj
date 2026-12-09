@@ -3,6 +3,9 @@
   <Import Project="..\Banned.props" />
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Kernel.Tests" />
-    <EmbeddedResource Include="Words.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The record (D414): the platform's SQLite. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
   </ItemGroup>
 </Project>
