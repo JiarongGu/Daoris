@@ -6,8 +6,9 @@ namespace Daoris.Hal;
 
 /// <summary>The recovery code the owner keeps on paper: 20 random bytes written as eight groups of four Crockford base32
 /// characters and a ninth that checks them, as BitLocker's recovery password and 1Password's Emergency Kit are kept. It
-/// reads as the owner may type it: any case, spaces for hyphens, I and L for 1, O for 0; one character mistyped is caught
-/// by the check before any key is tried.</summary>
+/// reads as the owner may type or paste it: any case, any spaces, line breaks or dashes between, I and L for 1, O for 0;
+/// one character mistyped is caught by the check before any key is tried, but for about one in a million, which the key's
+/// own tag then refuses.</summary>
 public static class RecoveryCode
 {
     public const int Size = 20;
@@ -21,7 +22,7 @@ public static class RecoveryCode
     public static string Text(ReadOnlySpan<byte> secret)
     {
         if (secret.Length != Size) throw new ArgumentException($"a recovery secret is {Size} bytes", nameof(secret));
-        var all = Base32(secret) + Base32(SHA256.HashData(secret.ToArray()).AsSpan(0, 5))[..Check];
+        var all = Base32(secret) + Base32(SHA256.HashData(secret).AsSpan(0, 5))[..Check];
         return string.Join('-', Enumerable.Range(0, all.Length / Group).Select(g => all.Substring(g * Group, Group)));
     }
 
@@ -32,7 +33,7 @@ public static class RecoveryCode
         foreach (var c in text.ToUpperInvariant())
             switch (c)
             {
-                case '-' or ' ': continue;
+                case var between when char.IsWhiteSpace(between) || char.GetUnicodeCategory(between) == System.Globalization.UnicodeCategory.DashPunctuation: continue;
                 case 'I' or 'L': all.Append('1'); break;
                 case 'O': all.Append('0'); break;
                 default:
@@ -79,7 +80,9 @@ public sealed record KeySlot(SlotKind Kind, byte[] Data)
     {
         var data = new byte[Salt + Nonce + key.Length + Tag];
         RandomNumberGenerator.Fill(data.AsSpan(0, Salt + Nonce));
-        using var aes = new AesGcm(Wrapping(secret, data.AsSpan(0, Salt)), Tag);
+        var wrapping = Wrapping(secret, data.AsSpan(0, Salt));
+        using var aes = new AesGcm(wrapping, Tag);
+        CryptographicOperations.ZeroMemory(wrapping);
         aes.Encrypt(data.AsSpan(Salt, Nonce), key, data.AsSpan(Salt + Nonce, key.Length), data.AsSpan(^Tag), Bound(new SealKey(key).Id));
         return new(SlotKind.Recovery, data);
     }
@@ -90,7 +93,9 @@ public sealed record KeySlot(SlotKind Kind, byte[] Data)
     {
         if (Kind != SlotKind.Recovery || Data.Length != Salt + Nonce + Sealing.KeySize + Tag) return null;
         var key = new byte[Sealing.KeySize];
-        using var aes = new AesGcm(Wrapping(secret, Data.AsSpan(0, Salt)), Tag);
+        var wrapping = Wrapping(secret, Data.AsSpan(0, Salt));
+        using var aes = new AesGcm(wrapping, Tag);
+        CryptographicOperations.ZeroMemory(wrapping);
         try { aes.Decrypt(Data.AsSpan(Salt, Nonce), Data.AsSpan(Salt + Nonce, key.Length), Data.AsSpan(^Tag), key, Bound(keyId)); }
         catch (AuthenticationTagMismatchException) { return null; }
         if (new SealKey(key).Id == keyId) return key;
@@ -111,8 +116,9 @@ public sealed record KeySlot(SlotKind Kind, byte[] Data)
 public enum KeyringShape { Whole, NotWhole, Later }
 
 /// <summary>The keyring file a keeper writes: a mark, a version, the key's id, then each slot as its kind, its length and its
-/// bytes. Any one slot opens the key; a slot made again takes its kind's place, so the key never changes and no value is
-/// sealed again. A kind this build does not know, or a later version, is a later build's keyring.</summary>
+/// bytes, each kind once. Any one slot opens the key; a slot made again takes its kind's place, so the key never changes
+/// and no value is sealed again. A later version is a later build's keyring (a build that adds a kind of slot says so by
+/// its version); a kind this version does not know is damage.</summary>
 public sealed record Keyring(Guid KeyId, IReadOnlyList<KeySlot> Slots)
 {
     const byte Version = 1;
@@ -132,6 +138,7 @@ public sealed record Keyring(Guid KeyId, IReadOnlyList<KeySlot> Slots)
         bytes.AddRange(KeyId.ToByteArray());
         foreach (var slot in Slots)
         {
+            if (slot.Data.Length > ushort.MaxValue) throw new ArgumentException($"a slot holds at most {ushort.MaxValue} bytes, not {slot.Data.Length}");
             bytes.Add((byte)slot.Kind);
             bytes.Add((byte)(slot.Data.Length >> 8));
             bytes.Add((byte)slot.Data.Length);
@@ -152,8 +159,9 @@ public sealed record Keyring(Guid KeyId, IReadOnlyList<KeySlot> Slots)
             if (bytes.Length - at < 3) return KeyringShape.NotWhole;
             var length = BinaryPrimitives.ReadUInt16BigEndian(bytes[(at + 1)..]);
             if (bytes.Length - at - 3 < length) return KeyringShape.NotWhole;
-            if (!Enum.IsDefined((SlotKind)bytes[at])) return KeyringShape.Later;
-            slots.Add(new((SlotKind)bytes[at], bytes.Slice(at + 3, length).ToArray()));
+            var kind = (SlotKind)bytes[at];
+            if (!Enum.IsDefined(kind) || slots.Any(s => s.Kind == kind)) return KeyringShape.NotWhole;
+            slots.Add(new(kind, bytes.Slice(at + 3, length).ToArray()));
             at += 3 + length;
         }
         keyring = new(new Guid(bytes[(Mark + 1)..Head]), slots);

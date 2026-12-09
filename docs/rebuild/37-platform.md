@@ -109,14 +109,17 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   Linux), which opens it unattended, and a recovery code the owner keeps on paper (eight groups of four characters and a
   check group, a typo caught before any key is tried; HKDF-SHA256 with a salt, the key in AES-256-GCM, the key id and the
   slot's kind bound in). The keyring is made the first time the key is asked for, with both ways, its code given once for
-  the layer above to show and have confirmed; keepers asking at once get one keyring. Asking never changes a keyring
+  the layer above to show and have confirmed; keepers asking at once get one keyring. Each answer names the code the
+  keyring holds by its id, so the layer above, keeping which id the owner confirmed, asks for a new code wherever the one
+  held never reached the owner (the keyring made by a seal or by another process, a crash, two new codes at once). Asking never changes a keyring
   that is there: one the system will not open, or one not whole, is refused (`Kept.Refused`, with the hash of its bytes
   and whether waiting can help), since a refusal is no proof of loss (a domain user off the network opens it again once
   the domain is in reach). The owner's code opens it (`RecoverAsync`), and the system's way is made again, so no value
-  is sealed again; a new code takes the old one's place (`NewRecoveryCodeAsync`); and, every way lost, starting over is
+  is sealed again (where the system cannot make it again in this logon, the key opens for that keeper's life); a new code takes the old one's place (`NewRecoveryCodeAsync`); and, every way lost, starting over is
   the owner's act (`ReplaceAsync`, given the hash the owner was shown): only those bytes are set aside, never a keyring
   that opened at its last look, nothing is overwritten or deleted, and each answer names what was set aside until the
-  owner removes it. A keyring's changes take turns; reading takes none. A sealing holds no key and asks on each act, so a
+  owner removes it. A keyring's making and changes take turns, on a lock file that goes with its holder; reading takes
+  none. A sealing holds no key and asks on each act, so a
   key recovered or replaced in another run is followed at once. Above the platform: what the owner is shown and when it
   is asked again (the platform has no timer), whether a secret may be sealed before the code is confirmed, the record of
   the owner's consent, a fault told once a hash. The way of keeping, the recovery code and its wrap are no system's and
@@ -250,7 +253,10 @@ Known limits of sealing:
 - A new keyring's file is flushed before its rename, the rename itself is not: a power loss in that moment can leave only
   its temp, which the next whole write of the keyring removes, and a value sealed with it in that moment reads as not ours.
 - The recovery code opens the key wherever the keyring goes: whoever finds the paper and the file together has every
-  value, as with every recovery code kept on paper.
+  value, as with every recovery code kept on paper. A new code makes the old one open this keyring no more, but a copy
+  of the keyring made before (a backup) still opens with the old code, since the key never changes.
+- A keyring put in place by hand while Daoris changes it may be written over: the owner changes the folder by hand with
+  Daoris stopped. A file at the keyring's place is read whole, however large.
 - A keyring set aside is restored by the owner (the file renamed to `keyring`). A value sealed with its key reads as not
   ours meanwhile; nothing tries the keyrings set aside or re-seals it.
 - While the system refuses the key and the code is not given, nothing new can be sealed: the owner gives the code, waits,

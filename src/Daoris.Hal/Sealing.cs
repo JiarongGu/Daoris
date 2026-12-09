@@ -26,11 +26,22 @@ public abstract record Kept
 
     /// <summary>The key, and where each keyring the owner replaced was set aside, for the owner to restore (on Windows, once
     /// the old password is back or the domain in reach) or remove: named on every answer until it is removed.
-    /// <see cref="NewRecoveryCode"/> is the recovery code made with this answer (the keyring's first, or one in the old
-    /// one's place), given this once: the layer above shows it to the owner and has it confirmed.</summary>
+    /// <see cref="RecoveryCodeId"/> names the recovery code the keyring holds now (none where it holds none): the layer
+    /// above keeps which id the owner confirmed, and where the id is another, or none, asks for a new code, so a code that
+    /// never reached the owner (made by a seal, by another process, before a crash) is met. <see cref="NewRecoveryCode"/>
+    /// is the code made with this answer, given this once, and never printed.</summary>
     public sealed record Key(SealKey Value, IReadOnlyList<string> SetAside) : Kept
     {
+        public string? RecoveryCodeId { get; init; }
+
         public string? NewRecoveryCode { get; init; }
+
+        protected override bool PrintMembers(StringBuilder builder)
+        {
+            builder.Append($"Value = {Value.Id}, SetAside = [{string.Join(", ", SetAside)}], RecoveryCodeId = {RecoveryCodeId}");
+            if (NewRecoveryCode is not null) builder.Append(", NewRecoveryCode = (given)");
+            return true;
+        }
     }
 
     /// <summary>The system holds a key it will not open now, or one damaged: nothing moves and nothing is made. The owner's
@@ -62,11 +73,14 @@ public interface IKeeper
     ValueTask<Kept> KeyAsync(CancellationToken ct = default);
 
     /// <summary>The owner's recovery code opens the key the system refuses, and the system's way is made again, so the system
-    /// opens it by itself from then on; no value is sealed again. A code that opens nothing changes nothing.</summary>
+    /// opens it by itself from then on; no value is sealed again. Where the system cannot make its way again in this logon,
+    /// the key opens for this keeper's life all the same. A code that opens nothing changes nothing and is never told back;
+    /// where no keyring is, none is made; where the key opens already, it is given, the code untried.</summary>
     ValueTask<Kept> RecoverAsync(string code, CancellationToken ct = default);
 
-    /// <summary>A new recovery code in the old one's place, given once (the paper lost, or the code out of the drawer after a
-    /// recovery); the old one opens nothing from then on. Only while the key opens.</summary>
+    /// <summary>A new recovery code in the old one's place, given once (the paper lost, a code that never reached the owner,
+    /// or the code out of the drawer after a recovery); the old one opens this keyring no more, though a copy of the keyring
+    /// made before still opens with it. Only while the key opens.</summary>
     ValueTask<Kept> NewRecoveryCodeAsync(CancellationToken ct = default);
 
     /// <summary>The owner's act of starting over, every way lost: the keyring refused as <paramref name="found"/> is set

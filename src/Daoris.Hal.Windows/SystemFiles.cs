@@ -146,7 +146,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         SafeFileHandle? handle = null;
         var refused = await Patiently(() =>
         {
-            handle = CreateFileW(native, GenericRead | DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.OpenOrCreate, DeleteOnClose, IntPtr.Zero);
+            handle = CreateFileW(native, GenericRead | DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.OpenOrCreate, DeleteOnClose | OpenReparsePoint, IntPtr.Zero);   // a link there goes, never what it points to
             return handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
         }, error => Passing(error, native), ct);
         return refused == 0 ? handle! : throw Failure(path, refused);

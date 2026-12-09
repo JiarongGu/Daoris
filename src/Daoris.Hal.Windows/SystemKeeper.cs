@@ -44,42 +44,41 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
     {
         try
         {
-            for (var tries = 0; ; tries++)
-            {
-                if (await files.ReadAsync(Ring, ct) is { } held) return (await Open(held)).Answer;
-                if (tries == 2) return new Kept.Unavailable($"'{Ring}' changed under each of three asks");
-                if (Make(out var why) is not { } made) return why!;
-                try
-                {
-                    if (await Land(made, ct) is { } kept) return kept;   // else another keeper's landed first: it is read
-                }
-                finally { CryptographicOperations.ZeroMemory(made.Key); }
-            }
+            if (await files.ReadAsync(Ring, ct) is { } held) return (await Open(held)).Answer;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Kept.Unavailable($"'{Ring}': {e.Message}"); }
+        return await Changing(() => Current(ct), ct);   // none yet: it is made in its turn, so no change finds it half made
     }
 
-    public async ValueTask<Kept> RecoverAsync(string code, CancellationToken ct = default) => await Changing(async () =>
+    public async ValueTask<Kept> RecoverAsync(string code, CancellationToken ct = default)
     {
-        if (await files.ReadAsync(Ring, ct) is not { } held) return await KeyAsync(ct);
-        var now = await Open(held);
-        if (now.Answer is not Kept.Refused refused) return now.Answer;   // it opens, or is a later build's: nothing to recover
-        if (RecoveryCode.Read(code) is not { } secret) return refused with { Why = $"'{code}' is no recovery code: a character is mistyped or left out" };
-        Keyring.Read(held, out var ring);
-        var key = ring?.Find(SlotKind.Recovery)?.OpenRecovery(ring.KeyId, secret);
-        CryptographicOperations.ZeroMemory(secret);
-        if (key is null) return refused with { Why = $"'{Ring}': the recovery code given does not open it" };
-        try
+        ArgumentNullException.ThrowIfNull(code);
+        return await Changing(async () =>
         {
-            if (Protected(key, out var why) is not { } blob) return why!;
-            return await Write(ring!.With(new KeySlot(SlotKind.System, blob)), key, null, ct);
-        }
-        finally { CryptographicOperations.ZeroMemory(key); }
-    }, ct);
+            if (await files.ReadAsync(Ring, ct) is not { } held) return new Kept.Unavailable($"'{Ring}' is not there: there is no key to recover");
+            var now = await Open(held);
+            if (now.Answer is not Kept.Refused refused) return now.Answer;   // it opens, or is a later build's: nothing to recover
+            if (now.Ring is not { } ring) return refused with { Why = $"'{Ring}' is not a whole keyring: no code opens it" };
+            if (RecoveryCode.Read(code) is not { } secret) return refused with { Why = "the code given is no recovery code: a character is mistyped or left out" };
+            var key = ring.Find(SlotKind.Recovery)?.OpenRecovery(ring.KeyId, secret);
+            CryptographicOperations.ZeroMemory(secret);
+            if (key is null) return refused with { Why = $"'{Ring}': the recovery code given does not open it" };
+            try
+            {
+                if (Protected(key, out _) is not { } blob)
+                {
+                    known = new(held, [.. key], new SealKey(key));   // the system cannot make its way again now: the key opens for this keeper's life
+                    return new Kept.Key(known.Key, await SetAside()) { RecoveryCodeId = CodeId(ring) };
+                }
+                return await Write(ring.With(new KeySlot(SlotKind.System, blob)), key, null, ct);
+            }
+            finally { CryptographicOperations.ZeroMemory(key); }
+        }, ct);
+    }
 
     public async ValueTask<Kept> NewRecoveryCodeAsync(CancellationToken ct = default) => await Changing(async () =>
     {
-        if (await files.ReadAsync(Ring, ct) is not { } held) return await KeyAsync(ct);
+        if (await files.ReadAsync(Ring, ct) is not { } held) return await Current(ct);   // made now, with its code
         var now = await Open(held);
         if (now.Raw is not { } raw) return now.Answer;
         var code = RecoveryCode.New(out var secret);
@@ -90,7 +89,7 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
 
     public async ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default) => await Changing(async () =>
     {
-        if (await files.ReadAsync(Ring, ct) is not { } held || Hash(held) != found) return await KeyAsync(ct);   // not the one shown
+        if (await files.ReadAsync(Ring, ct) is not { } held || Hash(held) != found) return await Current(ct);   // not the one shown
         var now = await Open(held);
         if (now.Answer is not Kept.Refused) return now.Answer;   // it opens again, or is a later build's: nothing moves
         if (Make(out var why) is not { } made) return why!;   // a new key that opens in this logon, before anything moves
@@ -98,14 +97,14 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
         {
             var names = Enumerable.Range(0, int.MaxValue).Select(n => folder / (n == 0 ? $"keyring.{found}.aside" : $"keyring.{found}.{n}.aside"));
             ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the move decides
-            if (await files.MoveIfHoldingAsync(Ring, names, held, ct) is null) return await KeyAsync(ct);   // it changed meanwhile
+            if (await files.MoveIfHoldingAsync(Ring, names, held, ct) is null) return await Current(ct);   // it changed meanwhile
             // The refused keyring is aside: starting over is done, and its new keyring is put in place whatever the caller does now.
-            return await Land(made, CancellationToken.None) ?? await KeyAsync(CancellationToken.None);
+            return await Land(made, CancellationToken.None) ?? await Current(CancellationToken.None);
         }
         finally { CryptographicOperations.ZeroMemory(made.Key); }
     }, ct);
 
-    /// <summary>A change of the keyring, holding its lock for the change's length.</summary>
+    /// <summary>A change of the keyring, holding its turn for the change's length.</summary>
     async ValueTask<Kept> Changing(Func<Task<Kept>> change, CancellationToken ct)
     {
         try
@@ -116,13 +115,26 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Kept.Unavailable($"'{Ring}': {e.Message}"); }
     }
 
+    /// <summary>The keyring now, in a turn already held: what it answers, or, where none is, a new one with its code.</summary>
+    async Task<Kept> Current(CancellationToken ct)
+    {
+        if (await files.ReadAsync(Ring, ct) is { } held) return (await Open(held)).Answer;
+        if (Make(out var why) is not { } made) return why!;
+        try
+        {
+            return await Land(made, ct) ?? (await files.ReadAsync(Ring, ct) is { } landed ? (await Open(landed)).Answer
+                : new Kept.Unavailable($"'{Ring}' came and went as it was made"));   // made by a build that takes no turn
+        }
+        finally { CryptographicOperations.ZeroMemory(made.Key); }
+    }
+
     /// <summary>What a keyring file answers: the key, by its system slot; a later build's keyring, unavailable; or refused,
     /// damaged where waiting will not help.</summary>
     async ValueTask<Opened> Open(byte[] held)
     {
-        if (known is { } k && k.Held.AsSpan().SequenceEqual(held)) return new(new Kept.Key(k.Key, await SetAside()), Read(held), k.Raw);
-        var shape = Keyring.Read(held, out var ring);
-        if (shape == KeyringShape.Later) return new(new Kept.Unavailable($"'{Ring}' is a keyring of a later build, and is left as it is"), null, null);
+        var ring = Read(held);
+        if (known is { } k && k.Held.AsSpan().SequenceEqual(held)) return new(new Kept.Key(k.Key, await SetAside()) { RecoveryCodeId = CodeId(ring) }, ring, k.Raw);
+        if (Keyring.Read(held, out _) == KeyringShape.Later) return new(new Kept.Unavailable($"'{Ring}' is a keyring of a later build, and is left as it is"), null, null);
         var (damaged, why) = (true, "it is not a whole keyring");
         if (ring?.Find(SlotKind.System) is { } system)
         {
@@ -130,8 +142,9 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
             {
                 if (opened.Length == Sealing.KeySize && new SealKey(opened).Id == ring.KeyId)
                 {
-                    known = new(held, opened, new SealKey(opened));
-                    return new(new Kept.Key(known.Key, await SetAside()), ring, opened);
+                    var key = new SealKey(opened);
+                    known = new(held, opened, key);
+                    return new(new Kept.Key(key, await SetAside()) { RecoveryCodeId = CodeId(ring) }, ring, opened);
                 }
                 CryptographicOperations.ZeroMemory(opened);
                 why = "its system slot opens to another key";
@@ -144,6 +157,9 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
 
     static Keyring? Read(byte[] held) => Keyring.Read(held, out var ring) == KeyringShape.Whole ? ring : null;
 
+    /// <summary>The id of the recovery code a keyring holds: the first 16 bytes of its slot's SHA-256; none without one.</summary>
+    static string? CodeId(Keyring? ring) => ring?.Find(SlotKind.Recovery) is { } slot ? Convert.ToHexStringLower(SHA256.HashData(slot.Data), 0, Hashed) : null;
+
     /// <summary>The keyring changed, written whole in the old one's place, its key known from then on.</summary>
     async Task<Kept> Write(Keyring ring, byte[] raw, string? code, CancellationToken ct)
     {
@@ -151,7 +167,7 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
         await files.WriteWholeAsync(Ring, bytes, ct);
         var key = new SealKey(raw);
         known = new(bytes, [.. raw], key);
-        return new Kept.Key(key, await SetAside()) { NewRecoveryCode = code };
+        return new Kept.Key(key, await SetAside()) { RecoveryCodeId = CodeId(ring), NewRecoveryCode = code };
     }
 
     /// <summary>The new keyring put in place where none is; none where another keeper's landed first.</summary>
@@ -162,7 +178,7 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
         if (!await files.CreateWholeAsync(Ring, bytes, ct)) return null;
         var key = new SealKey(made.Key);
         known = new(bytes, [.. made.Key], key);
-        return new Kept.Key(key, await SetAside()) { NewRecoveryCode = made.Code };
+        return new Kept.Key(key, await SetAside()) { RecoveryCodeId = CodeId(made.Ring), NewRecoveryCode = made.Code };
     }
 
     /// <summary>A new key, its keyring of a system slot (its blob opened again to the same key) and a recovery slot, and the
