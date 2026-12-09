@@ -143,4 +143,32 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
             foreach (var tree in trees) await tree.DisposeAsync().AsTask().WaitAsync(Bound);
         }
     }
+
+    [Fact]
+    public async Task The_polite_signal_reaches_a_program_and_its_child_on_the_trees_own_console_with_no_group_of_its_own()
+    {
+        await using var tree = Start("onbreak ignore; spawn onbreak ignore|print child ready|hang; hang");
+        Assert.Equal("child ready", await Line(tree.Output));
+        tree.RequestStop();   // the input ends
+        tree.RequestStop();   // the signal, to every process on the tree's console
+        Assert.Equal(["break", "break"], new[] { await Line(tree.Output), await Line(tree.Output) });
+        tree.Kill();
+        Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Bound)).Kind);
+    }
+
+    [Fact]
+    public async Task A_program_that_ends_by_itself_with_the_kill_code_is_told_finished()
+    {
+        await using var tree = Start($"exit {unchecked((int)0xDA0510FF)}");
+        Assert.Equal(new Exit(ExitKind.Finished, unchecked((int)0xDA0510FF)), await tree.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task A_program_that_crashes_ends_and_its_end_is_told()
+    {
+        await using var tree = Start("crash");   // no error dialog may hold it
+        var exit = await tree.Exited.WaitAsync(Bound);
+        Assert.Equal(ExitKind.Finished, exit.Kind);
+        Assert.NotEqual(0, exit.Code);
+    }
 }

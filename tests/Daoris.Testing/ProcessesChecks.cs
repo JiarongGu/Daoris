@@ -22,7 +22,7 @@ public abstract class ProcessesChecks
         return Assert.IsType<StartResult.Started>(started).Tree;
     }
 
-    static async Task<string?> Line(Stream stream)
+    protected static async Task<string?> Line(Stream stream)
     {
         var bytes = new List<byte>();
         var one = new byte[1];
@@ -110,6 +110,78 @@ public abstract class ProcessesChecks
         Refused(group.OpenGroup().Start(Spec("exit 0")));   // a group opened in it after
         await group.DisposeAsync();   // again: nothing more
         await running.DisposeAsync();
+    }
+
+    /// <summary>The grace the stop cases give: long enough for the system's polite signal to reach a program and be taken.</summary>
+    protected virtual TimeSpan Grace => TimeSpan.FromSeconds(2);
+
+    [Fact]
+    public async Task A_stop_ends_the_input_first_and_a_program_that_ends_there_is_stopped_with_its_own_code()
+    {
+        await using var tree = Start("echo; exit 3");   // it takes no signal: one sent with the input's end would end it otherwise
+        Assert.Equal(new Exit(ExitKind.Stopped, 3), await tree.StopAsync(Grace).WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task A_program_that_reads_no_input_is_sent_the_polite_signal_and_ends_as_it_takes_it()
+    {
+        await using var tree = Start("onbreak 42; hang");
+        Assert.Equal(new Exit(ExitKind.Stopped, 42), await tree.StopAsync(Grace).WaitAsync(Bound));
+        Assert.Equal("break", await Line(tree.Output));
+    }
+
+    [Fact]
+    public async Task A_program_that_takes_no_signal_is_ended_by_it_and_told_stopped()
+    {
+        await using var tree = Start("hang");
+        Assert.Equal(ExitKind.Stopped, (await tree.StopAsync(Grace).WaitAsync(Bound)).Kind);
+    }
+
+    [Fact]
+    public async Task A_program_that_ignores_the_signal_is_killed_at_the_grace_and_no_grace_kills_at_once()
+    {
+        await using var stubborn = Start("onbreak ignore; hang");
+        Assert.Equal(ExitKind.Killed, (await stubborn.StopAsync(Grace).WaitAsync(Bound)).Kind);
+        Assert.Equal("break", await Line(stubborn.Output));   // it was asked, and said so
+        await using var hurried = Start("onbreak 5; hang");
+        Assert.Equal(ExitKind.Killed, (await hurried.StopAsync(TimeSpan.Zero).WaitAsync(Bound)).Kind);
+    }
+
+    [Fact]
+    public async Task Asking_to_stop_ends_the_input_and_asking_again_sends_the_signal()
+    {
+        await using var tree = Start("onbreak 5; echo; print input ended; hang");
+        tree.RequestStop();
+        Assert.Equal("input ended", await Line(tree.Output));
+        Assert.False(tree.Exited.IsCompleted);   // the first ask sends no signal
+        tree.RequestStop();
+        Assert.Equal("break", await Line(tree.Output));
+        Assert.Equal(new Exit(ExitKind.Stopped, 5), await tree.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task A_stop_after_the_program_ended_by_itself_changes_nothing()
+    {
+        await using var tree = Start("exit 7");
+        Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
+        tree.RequestStop();
+        Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.StopAsync(Grace).WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task Stopping_a_group_stops_every_program_in_it_and_in_its_groups_together_and_it_starts_on()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        await using var group = processes.OpenGroup();
+        await using var inner = group.OpenGroup();
+        await using var reader = Started(group.Start(Spec("echo; exit 1")));
+        await using var sleeper = Started(inner.Start(Spec("onbreak 2; hang")));
+        await group.StopAsync(Grace).WaitAsync(Bound);
+        Assert.Equal(new Exit(ExitKind.Stopped, 1), await reader.Exited);
+        Assert.Equal(new Exit(ExitKind.Stopped, 2), await sleeper.Exited);
+        await using var next = Started(group.Start(Spec("exit 3")));
+        Assert.Equal(new Exit(ExitKind.Finished, 3), await next.Exited.WaitAsync(Bound));
     }
 
     [Fact]

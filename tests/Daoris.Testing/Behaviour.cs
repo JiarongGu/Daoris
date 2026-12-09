@@ -4,17 +4,21 @@ using Daoris.Hal;
 
 namespace Daoris.Testing;
 
-/// <summary>What a program is handed: its arguments, environment, folder and three byte streams; as a real program, also a
-/// way to start a child of its own, which inherits its streams.</summary>
+/// <summary>What a program is handed: its arguments, environment, folder and three byte streams; a way to take the system's
+/// polite stop signal itself (the token fires when it comes; a program that never takes it is ended by the signal, as the
+/// system's default handler ends one); as a real program, also a way to start a child of its own, which inherits its
+/// streams.</summary>
 public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder,
-    Stream Input, Stream Output, Stream Error, Action<string>? Spawn = null);
+    Stream Input, Stream Output, Stream Error, Func<CancellationToken> TakeStopSignal, Action<string>? Spawn = null);
 
 /// <summary>The behaviour stub: one small script language, run in memory by the stand-in (<see cref="FakeProcesses"/>) and as
 /// a real program by this project's executable, so one check reads the same against both. The script is the first
 /// argument, steps parted by `;`: `print x`, `eprint x` (to the error stream), `readline` (one line of input, printed
 /// back), `echo` (every line of input until it ends), `env NAME` (its value, or `&lt;absent&gt;`), `cwd`, `args` (each further
-/// argument as a JSON string), `bulk n` (n bytes and a newline), `exit n`, `hang` (until killed). As a real program only:
-/// `spawn script` (a child running the script, sharing this program's streams), `hold path` (the file held open, unshared,
+/// argument as a JSON string), `bulk n` (n bytes and a newline), `exit n`, `hang` (until killed), `onbreak n` (the stop
+/// signal taken: when it comes, `break` printed and the program ended with n), `onbreak ignore` (`break` printed, and on),
+/// `crash` (an exception nothing catches). As a real program only:
+/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path` (the file held open, unshared,
 /// then `holding` and the process id printed, and a hang), `nowait` (its input pipe set to no-wait and back, as some runtimes do: `ok` or the
 /// system's error).</summary>
 public static class Behaviour
@@ -24,6 +28,17 @@ public static class Behaviour
     public static async Task<int> Run(ProgramIo io, CancellationToken killed)
     {
         await using var output = new StreamWriter(io.Output, Utf8) { AutoFlush = true, NewLine = "\n" };
+        using var steps = CancellationTokenSource.CreateLinkedTokenSource(killed);
+        var broken = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var script = Steps(io, output, steps.Token, broken);
+        if (await Task.WhenAny(script, broken.Task) == script) return await script;
+        steps.Cancel();   // the signal ended it: what the script waited on goes
+        try { await script; } catch (OperationCanceledException) { }
+        return await broken.Task;
+    }
+
+    static async Task<int> Steps(ProgramIo io, StreamWriter output, CancellationToken killed, TaskCompletionSource<int> broken)
+    {
         await using var error = new StreamWriter(io.Error, Utf8) { AutoFlush = true, NewLine = "\n" };
         using var input = new StreamReader(io.Input, Utf8);
         foreach (var step in io.Arguments[0].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -41,7 +56,16 @@ public static class Behaviour
                 case "bulk": await output.WriteLineAsync(new string('x', int.Parse(rest))); break;
                 case "exit": return int.Parse(rest);
                 case "hang": await Task.Delay(Timeout.Infinite, killed); break;
-                case "spawn": (io.Spawn ?? throw new NotSupportedException("only a real program spawns"))(rest); break;
+                case "spawn": (io.Spawn ?? throw new NotSupportedException("only a real program spawns"))(rest.Replace('|', ';')); break;
+                case "onbreak":
+                    int? code = rest == "ignore" ? null : int.Parse(rest);
+                    io.TakeStopSignal().Register(() =>
+                    {
+                        lock (output) output.WriteLine("break");
+                        if (code is { } ending) broken.TrySetResult(ending);
+                    });
+                    break;
+                case "crash": throw new InvalidOperationException("the stub crashes, as asked");
                 case "hold":
                     var held = new FileStream(rest, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
                     await output.WriteLineAsync($"holding {Environment.ProcessId}");

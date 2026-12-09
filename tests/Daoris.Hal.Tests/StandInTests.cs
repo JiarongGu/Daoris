@@ -18,6 +18,9 @@ public sealed class MemoryFilesTests : FilesChecks
 /// <summary>The processes stand-in the layers above test on, held to the processes contract.</summary>
 public sealed class FakeProcessesTests : ProcessesChecks
 {
+    protected override TimeSpan Grace => TimeSpan.FromSeconds(0.4);   // in memory the signal is taken at once
+
+
     protected override (IProcesses Processes, string Stub, FilePath Folder, IReadOnlyDictionary<string, string> Environment) Open()
     {
         var files = new MemoryFiles();
