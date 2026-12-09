@@ -138,6 +138,23 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
+    public async Task A_tree_delete_held_off_past_its_patience_tells_the_hold_not_the_folder_left()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().CreateFolderAsync(root / "tree");
+        await new SystemFiles().CreateFolderAsync(root / "tree" / "deep");
+        await new SystemFiles().WriteWholeAsync(root / "tree" / "deep" / "a.bin", new byte[] { 1 });
+        using var holder = Held(Path.Combine("tree", "deep", "a.bin"));
+        var waits = 0;
+        var files = new SystemFiles(new AtOnce(_ =>
+        {
+            if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
+        }));
+        var refused = await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "tree", tree: true).AsTask());
+        Assert.Equal(32, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // the hold, not "not empty"
+    }
+
+    [Fact]
     public async Task A_read_only_file_is_refused_a_delete_at_once_though_another_program_holds_it()
     {
         var root = FilePath.Parse(scratch.Path);
