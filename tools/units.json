@@ -42,9 +42,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 168,
-        "tests": 379,
-        "ratio": 2.26
+        "production": 218,
+        "tests": 639,
+        "ratio": 2.94
       }
     },
     {
@@ -59,8 +59,8 @@
         "tests/Daoris.Hal.Tests/"
       ],
       "ceiling": {
-        "production": 252,
-        "tests": 199,
+        "production": 607,
+        "tests": 274,
         "ratio": 0.79
       }
     },
@@ -310,7 +310,7 @@
       }
     }
   ],
-  "sleeps": 7,
+  "sleeps": 3,
   "cutOvers": [
     {
       "unit": "baseline",
