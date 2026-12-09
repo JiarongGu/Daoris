@@ -45,12 +45,25 @@ public sealed class FakeProcessesTests : ProcessesChecks
 /// <summary>The load stand-in the layers above test on, held to the load contract.</summary>
 public sealed class FakeLoadTests : LoadChecks
 {
-    protected override (ILoad Load, FilePath Folder) Open()
+    protected override (ILoad Load, FilePath Folder, ManualClock Clock) Open()
     {
         var files = new MemoryFiles();
         var folder = FilePath.Parse("C:/memory/work");
         files.CreateFolderAsync(folder).AsTask().GetAwaiter().GetResult();
-        return (new FakeLoad(files, new ManualClock()), folder);
+        var clock = new ManualClock();
+        return (new FakeLoad(files, clock), folder, clock);
+    }
+
+    [Fact]
+    public void The_stand_in_counts_each_stretch_of_time_at_the_share_set_for_it()
+    {
+        var clock = new ManualClock();
+        var load = new FakeLoad(new MemoryFiles(), clock) { Busy = 0 };
+        var first = load.Machine();
+        clock.Advance(TimeSpan.FromSeconds(5));
+        load.Busy = 1;
+        clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(0.5, MachineLoad.Busy(first, load.Machine()));
     }
 
     [Fact]

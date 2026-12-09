@@ -1,0 +1,27 @@
+using Xunit;
+
+namespace Daoris.Hal.Tests;
+
+/// <summary>The group every implementation shares, on a place of the test's own.</summary>
+public sealed class GroupTests
+{
+    sealed class RefusingPlace : IGroupPlace
+    {
+        public bool Released { get; private set; }
+
+        public StartResult Start(StartSpec spec) => throw new NotSupportedException();
+        public IGroupPlace Open() => new RefusingPlace();
+        public Usage Measure() => Released ? throw new ObjectDisposedException("place") : throw new IOException("the system refused the reading");
+        public void Dispose() => Released = true;
+    }
+
+    [Fact]
+    public async Task A_group_whose_last_reading_fails_is_still_released_and_tells_the_failure()
+    {
+        var place = new RefusingPlace();
+        var group = new Group(place);
+        await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask());
+        Assert.True(place.Released);
+        Assert.ThrowsAny<Exception>(() => group.Measure());   // it has no reading to give
+    }
+}

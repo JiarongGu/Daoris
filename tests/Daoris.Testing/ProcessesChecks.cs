@@ -137,7 +137,7 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task A_group_counts_what_its_ended_programs_used_and_what_its_groups_used()
+    public async Task A_group_counts_what_runs_and_what_ended_in_it_and_in_its_groups()
     {
         var (processes, stub, folder, environment) = Open();
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
@@ -146,16 +146,22 @@ public abstract class ProcessesChecks
         Assert.Equal((0L, 0L, TimeSpan.Zero, 0), Used(outer.Measure()));   // nothing started yet
         await using (var done = Started(inner.Start(Spec("alloc 32; busy 200; exit 0"))))
             await done.Exited.WaitAsync(Bound);
-        await using var running = Started(outer.Start(Spec("print ready; hang")));
-        Assert.Equal("ready", await Line(running.Output));
+        await using var live = Started(inner.Start(Spec("alloc 24; print ready; hang")));
+        await using var mine = Started(outer.Start(Spec("alloc 16; print ready; hang")));
+        Assert.Equal("ready", await Line(live.Output));
+        Assert.Equal("ready", await Line(mine.Output));
         var (innerUse, outerUse) = (inner.Measure(), outer.Measure());
-        Assert.Equal((0L, 0), (innerUse.Memory, innerUse.Processes));   // its program ended
-        Assert.InRange(innerUse.MemoryPeak, 32 * Megabyte, long.MaxValue);
+        Assert.InRange(innerUse.Memory, 24 * Megabyte, long.MaxValue);
+        Assert.InRange(innerUse.Processes, 1, int.MaxValue);
+        Assert.InRange(innerUse.MemoryPeak, 32 * Megabyte, long.MaxValue);   // its ended program's
         Assert.InRange(innerUse.Processor, TimeSpan.FromMilliseconds(200), TimeSpan.MaxValue);
-        Assert.InRange(outerUse.Processes, 1, int.MaxValue);   // the one that runs in it
-        Assert.InRange(outerUse.MemoryPeak, 32 * Megabyte, long.MaxValue);
+        Assert.InRange(outerUse.Memory, innerUse.Memory + 16 * Megabyte - Megabyte, long.MaxValue);   // its own and its group's, live (less a remainder let go between)
+        Assert.InRange(outerUse.Processes, innerUse.Processes + 1, int.MaxValue);
         Assert.InRange(outerUse.Processor, innerUse.Processor, TimeSpan.MaxValue);
     }
+
+    /// <summary>Now on the system's clock, which both implementations read here.</summary>
+    static TimeSpan Now() => TimeProvider.System.GetElapsedTime(0, TimeProvider.System.GetTimestamp());
 
     [Fact]
     public async Task A_group_and_a_tree_that_ended_keep_what_they_used_at_their_end()
@@ -165,18 +171,38 @@ public abstract class ProcessesChecks
         var running = Started(group.Start(new StartSpec(stub, ["alloc 16; busy 100; print ready; hang"], environment, folder)));
         Assert.Equal("ready", await Line(running.Output));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        var ended = Now();
+        await Task.Delay(50);
         var last = group.Measure();
+        Assert.InRange(last.At, TimeSpan.Zero, ended);   // read at its end, not when asked
         Assert.Equal(0, last.Processes);
         Assert.InRange(last.Memory, 0, Megabyte);   // its program's remainder, its tree not yet disposed
         Assert.InRange(last.MemoryPeak, 16 * Megabyte, long.MaxValue);
         Assert.InRange(last.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
-        Assert.Equal(last, group.Measure());   // read once, at its end
+        Assert.Equal(last, group.Measure());
         await running.DisposeAsync();
+        var disposed = Now();
+        await Task.Delay(50);
         var tree = running.Measure();
+        Assert.InRange(tree.At, TimeSpan.Zero, disposed);
         Assert.Equal(0, tree.Processes);
         Assert.InRange(tree.Memory, 0, Megabyte);
         Assert.InRange(tree.MemoryPeak, 16 * Megabyte, long.MaxValue);
+        Assert.InRange(tree.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
         Assert.Equal(tree, running.Measure());
+    }
+
+    [Fact]
+    public async Task A_second_disposal_of_a_tree_ends_with_the_first()
+    {
+        var tree = Start("onbreak ignore; print ready; hang");
+        Assert.Equal("ready", await Line(tree.Output));
+        tree.RequestStop();
+        tree.RequestStop();   // the signal: on a system, a helper on its way, which a disposal waits for
+        var first = tree.DisposeAsync().AsTask();
+        await tree.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(first.IsCompleted);   // the second returned once the tree was disposed, its last reading kept
+        await first;
     }
 
     /// <summary>The grace the stop cases give: long enough for the system's polite signal to reach a program and be taken.</summary>
