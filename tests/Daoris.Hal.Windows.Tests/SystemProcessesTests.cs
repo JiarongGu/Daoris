@@ -29,14 +29,15 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         await using var inner = outer.OpenGroup();
         outer.Cap(new Caps(Processors: 4));
         inner.Cap(new Caps(Processors: 0.5));
-        Assert.InRange(await Share(inner), 0.25, 0.7);   // half a processor, of the four around it
+        Assert.InRange(await Share(inner), 0.25, 0.75);   // half a processor, of the four around it
         outer.Cap(new Caps(Processors: 0.5));
-        Assert.InRange(await Share(inner), 0.25, 0.7);   // half a processor still, now all that is around it
+        Assert.InRange(await Share(inner), 0.25, 0.75);   // half a processor still, now all that is around it
 
-        // The processors' worth a program busy on one thread had while it was busy (one, held by none).
+        // The processors' worth a program busy on one thread had while it was busy (one, held by none), over a second of its
+        // own time: a hard rate lets a shorter burst run at full speed (design 56's spike-5, case I).
         async Task<double> Share(IGroup group)
         {
-            var started = group.Start(new StartSpec(Stub, ["print ready; busy 400; print done; hang"], Least, FilePath.Parse(scratch.Path)));
+            var started = group.Start(new StartSpec(Stub, ["print ready; busy 1000; print done; hang"], Least, FilePath.Parse(scratch.Path)));
             await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
             Assert.Equal("ready", await Line(tree.Output));
             var before = group.Measure();

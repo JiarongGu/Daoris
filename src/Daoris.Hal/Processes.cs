@@ -21,8 +21,10 @@ public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, 
 }
 
 /// <summary>Why a program never started. Unrepresentable: an argument or variable the system cannot carry as given (a NUL,
-/// a name that is empty or holds `=`; on a system, what else it cannot hold, such as a command line past its limit).</summary>
-public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, GroupEnded, System }
+/// a name that is empty or holds `=`; on a system, what else it cannot hold, such as a command line past its limit).
+/// AtCap: its group, or one around it, holds as many processes as its cap allows (on Windows, or another of the system's
+/// quotas is spent).</summary>
+public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System }
 
 /// <summary>A start: the program running as a tree, or why it never started (a value, with nothing left behind).</summary>
 public abstract record StartResult
@@ -50,6 +52,11 @@ public interface IGroupPlace : IDisposable
     IGroupPlace Open();
 
     Usage Measure();
+
+    /// <summary>As <see cref="IGroup.Cap"/>, the caps already found valid.</summary>
+    Caps Cap(Caps caps);
+
+    event Action<CapReached>? Reached;
 }
 
 /// <summary>Where programs start: the machine's own place, or a group.</summary>
@@ -74,6 +81,17 @@ public interface IGroup : IProcesses, IAsyncDisposable
     /// <summary>What every program in it and in its groups has used, read now, those that ended included; once it has ended,
     /// what they had used at its end.</summary>
     Usage Measure();
+
+    /// <summary>Holds every program in it and in its groups to these caps from now on, in place of those before, and arms
+    /// each cap's telling again; returns them as this system holds them (a processor share to the system's grain below, and
+    /// no more than the groups around it give). A cap at or below zero is refused (<see cref="ArgumentOutOfRangeException"/>),
+    /// as are caps on a group that ended (<see cref="ObjectDisposedException"/>).</summary>
+    Caps Cap(Caps caps);
+
+    /// <summary>Told when a cap is reached, each kind once until the caps are set again: its memory past the notice, an
+    /// allocation refused at the ceiling (Windows does not promise to say so), a process refused at the process cap. Told
+    /// apart from the steps of the program that reached it.</summary>
+    event Action<CapReached>? Reached;
 
     /// <summary>Stops every program in it and in its groups together, each as <see cref="ITree.StopAsync"/> does, under one
     /// grace; the group starts on at once.</summary>

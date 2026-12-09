@@ -19,7 +19,9 @@ namespace Daoris.Hal.Windows;
 /// (as Chromium starts its helpers), the tree's ids appended to the helper's arguments. With no helper the signal is
 /// skipped, and a stop's kill comes at its grace. A group's place is a job of its own, nested in its outer group's and
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
-/// own accounting, which keeps what its ended processes used.</summary>
+/// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
+/// notification limit (the one the system promises to tell), a ceiling and a process cap its hard limits, a processor
+/// share its hard rate (<see cref="JobRates"/>); every job's notices come to one completion port, read by one thread.</summary>
 public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null) : IProcesses
 {
     static readonly TimeSpan HelperBound = TimeSpan.FromSeconds(5);
@@ -74,7 +76,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             owned.Add(job);
             if (job.IsInvalid || !KillOnClose(job)) throw new Win32Exception();
             var emptied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var watch = JobEvents.Watch(job, emptied);   // before any process is in it, so no notice is missed
+            var watch = JobEvents.Watch(job, message => { if (message == ActiveProcessZero) emptied.TrySetResult(); });   // before any process is in it, so no notice is missed
             owned.Add(watch);
             var (input, childInput) = Pair(PipeDirection.Out, owned);
             var (output, childOutput) = Pair(PipeDirection.In, owned);
@@ -137,6 +139,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
     static StartFailure Why(int error) => error switch
     {
+        1816 => StartFailure.AtCap,   // a job's process limit, or another of the system's quotas
         2 or 3 => StartFailure.NotFound,
         5 => StartFailure.Denied,
         129 or 193 or 216 => StartFailure.NotRunnable,   // a file the system cannot run as a program
@@ -163,16 +166,18 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         return (server, client);
     }
 
-    static bool KillOnClose(SafeFileHandle job)
+    // A program that crashes ends at once rather than waiting on an error dialog nobody sees (libuv sets it too).
+    static bool KillOnClose(SafeFileHandle job) =>
+        Set(job, ExtendedLimitInformation, new ExtendedLimits { Basic = new BasicLimits { LimitFlags = KillOnJobClose | DieOnUnhandledException } });
+
+    static bool Set<T>(SafeFileHandle job, int infoClass, T value) where T : struct
     {
-        // A program that crashes ends at once rather than waiting on an error dialog nobody sees (libuv sets it too).
-        var limits = new ExtendedLimits { Basic = new BasicLimits { LimitFlags = KillOnJobClose | DieOnUnhandledException } };
-        var size = Marshal.SizeOf<ExtendedLimits>();
+        var size = Marshal.SizeOf<T>();
         var buffer = Marshal.AllocHGlobal(size);
         try
         {
-            Marshal.StructureToPtr(limits, buffer, false);
-            return SetInformationJobObject(job, ExtendedLimitInformation, buffer, (uint)size);
+            Marshal.StructureToPtr(value, buffer, false);
+            return SetInformationJobObject(job, infoClass, buffer, (uint)size);
         }
         finally { Marshal.FreeHGlobal(buffer); }
     }
@@ -182,16 +187,26 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     /// counted). Released once its group has ended, what runs in it having ended first.</summary>
     sealed class JobPlace : IGroupPlace
     {
+        static readonly object Shares = new();   // every job's processor share, which a share around it changes
         readonly SystemProcesses owner;
         readonly JobPlace? around;
         readonly SafeFileHandle job;
+        readonly IDisposable watch;
+        readonly List<JobPlace> inside = [];
+        readonly HashSet<CapKind> armed = [];
+        double? processors;   // its own share, as given
+        bool rated;
 
         public JobPlace(SystemProcesses owner, JobPlace? around)
         {
             (this.owner, this.around) = (owner, around);
             job = CreateJobObjectW(IntPtr.Zero, null);
             if (job.IsInvalid) throw new Win32Exception();
+            watch = JobEvents.Watch(job, Notice);
+            if (around is not null) lock (Shares) around.inside.Add(this);
         }
+
+        public event Action<CapReached>? Reached;
 
         IReadOnlyList<SafeFileHandle> Chain() => around is null ? [job] : [.. around.Chain(), job];
 
@@ -201,7 +216,92 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
         public Usage Measure() => Measuring(job, owner.time);
 
-        public void Dispose() => job.Dispose();
+        /// <summary>The job's limits in place of those before, each told once until set again: the telling is armed before the
+        /// limits are set, and reading the violation arms the system's notice again (it tells once, and then only after a read).</summary>
+        public Caps Cap(Caps caps)
+        {
+            lock (Shares)
+            {
+                lock (armed)
+                {
+                    armed.Clear();
+                    if (caps.MemoryNotice is not null) armed.Add(CapKind.MemoryNotice);
+                    if (caps.MemoryCeiling is not null) armed.Add(CapKind.MemoryCeiling);
+                    if (caps.Processes is not null) armed.Add(CapKind.Processes);
+                }
+                var limits = new ExtendedLimits
+                {
+                    Basic = new BasicLimits { LimitFlags = (caps.MemoryCeiling is null ? 0 : JobMemory) | (caps.Processes is null ? 0 : ActiveProcess), ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
+                    JobMemoryLimit = (UIntPtr)(ulong)(caps.MemoryCeiling ?? 0),
+                };
+                var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
+                if (!Set(job, ExtendedLimitInformation, limits) || !Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
+                ReadViolation();
+                processors = caps.Processors;
+                Share();
+                return caps with { Processors = Held() };
+            }
+        }
+
+        /// <summary>Its own rate, or none, then each job's inside it, whose share is of this one.</summary>
+        void Share()
+        {
+            if (processors is { } own)
+            {
+                if (!Set(job, CpuRateControlInformation, new CpuRate { Flags = RateEnable | RateHardCap, Rate = JobRates.Rate(own, around?.Effective(), SystemLoad.Processors()) })) throw new Win32Exception();
+                rated = true;
+            }
+            else if (rated)
+            {
+                if (!Set(job, CpuRateControlInformation, new CpuRate())) throw new Win32Exception();
+                rated = false;
+            }
+            foreach (var place in inside) place.Share();
+        }
+
+        double? Held()
+        {
+            if (processors is not { } own) return null;
+            var machine = SystemLoad.Processors();
+            return JobRates.Held(JobRates.Rate(own, around?.Effective(), machine), around?.Effective(), machine);
+        }
+
+        double? Effective() => Held() ?? around?.Effective();
+
+        void ReadViolation()
+        {
+            var size = Marshal.SizeOf<LimitViolation>();   // the system takes this class at its own size only
+            var buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (!QueryInformationJobObject(job, LimitViolationInformation, buffer, (uint)size, out _)) throw new Win32Exception();
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+
+        /// <summary>A notice of the job's, on the port's thread: a cap told once, apart from it.</summary>
+        void Notice(uint message)
+        {
+            CapKind kind;
+            switch (message)
+            {
+                case NotificationLimitReached: kind = CapKind.MemoryNotice; break;
+                case JobMemoryLimitReached: kind = CapKind.MemoryCeiling; break;
+                case ActiveProcessLimitReached: kind = CapKind.Processes; break;
+                default: return;
+            }
+            lock (armed) if (!armed.Remove(kind)) return;
+            if (Reached is not { } told) return;
+            var reached = new CapReached(kind, owner.time.GetElapsedTime(0, owner.time.GetTimestamp()));
+            ThreadPool.QueueUserWorkItem(_ => told(reached));
+        }
+
+        public void Dispose()
+        {
+            watch.Dispose();
+            job.Dispose();
+            if (around is not null) lock (Shares) around.inside.Remove(this);
+        }
     }
 
     /// <summary>What a job's processes have used, its ended ones and its nested jobs' included: memory now and at peak as the
@@ -486,37 +586,29 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     static class JobEvents
     {
         static readonly IntPtr Port = CreateIoCompletionPort(new IntPtr(-1), IntPtr.Zero, UIntPtr.Zero, 1);
-        static readonly ConcurrentDictionary<nuint, TaskCompletionSource> Watched = new();
+        static readonly ConcurrentDictionary<nuint, Action<uint>> Watched = new();
         static long lastKey;
 
         static JobEvents() => new Thread(Pump) { IsBackground = true, Name = "daoris-job-notices" }.Start();
 
-        public static IDisposable Watch(SafeFileHandle job, TaskCompletionSource emptied)
+        /// <summary>Each notice of the job's handed to <paramref name="notice"/> on the port's thread, which it must not hold up.</summary>
+        public static IDisposable Watch(SafeFileHandle job, Action<uint> notice)
         {
             var key = (nuint)Interlocked.Increment(ref lastKey);
-            Watched[key] = emptied;
-            var association = new AssociatePort { CompletionKey = (IntPtr)key, CompletionPort = Port };
-            var size = Marshal.SizeOf<AssociatePort>();
-            var buffer = Marshal.AllocHGlobal(size);
-            try
+            Watched[key] = notice;
+            if (!Set(job, AssociateCompletionPortInformation, new AssociatePort { CompletionKey = (IntPtr)key, CompletionPort = Port }))
             {
-                Marshal.StructureToPtr(association, buffer, false);
-                if (!SetInformationJobObject(job, AssociateCompletionPortInformation, buffer, (uint)size))
-                {
-                    Watched.TryRemove(key, out _);
-                    throw new Win32Exception();
-                }
+                Watched.TryRemove(key, out _);
+                throw new Win32Exception();
             }
-            finally { Marshal.FreeHGlobal(buffer); }
             return new Forget(key);
         }
 
         static void Pump()
         {
             while (true)
-                if (GetQueuedCompletionStatus(Port, out var message, out var key, out _, uint.MaxValue)
-                    && message == ActiveProcessZero && Watched.TryRemove(key, out var emptied))
-                    emptied.TrySetResult();
+                if (GetQueuedCompletionStatus(Port, out var message, out var key, out _, uint.MaxValue) && Watched.TryGetValue(key, out var notice))
+                    notice(message);
         }
 
         sealed class Forget(nuint key) : IDisposable
@@ -528,8 +620,11 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     const int HandleListAttribute = 0x00020002, JobListAttribute = 0x0002000D, UseStdHandles = 0x00000100;
     const uint ExtendedStartupInfoPresent = 0x00080000, UnicodeEnvironment = 0x00000400, NoWindow = 0x08000000, InheritFlag = 1;
     const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, FileReadAttributes = 0x0080, FileWriteAttributes = 0x0100;
-    const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, MemoryUsageInformation = 28, Buffer = 1 << 16;
-    const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcessZero = 4, JobQuery = 0x0004;
+    const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
+    const int NotificationLimitInformation = 12, LimitViolationInformation = 13, CpuRateControlInformation = 15, MemoryUsageInformation = 28;
+    const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcess = 0x8, JobMemory = 0x200, JobQuery = 0x0004;
+    const uint ActiveProcessLimitReached = 3, ActiveProcessZero = 4, JobMemoryLimitReached = 10, NotificationLimitReached = 11;   // a job's notices
+    const uint RateEnable = 0x1, RateHardCap = 0x4;
     const uint KillCode = 0xDA0510FF;   // the code a kill gives: no program's own
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -580,6 +675,32 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     {
         public long TotalUserTime, TotalKernelTime, ThisPeriodTotalUserTime, ThisPeriodTotalKernelTime;
         public uint TotalPageFaultCount, TotalProcesses, ActiveProcesses, TotalTerminatedProcesses;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct NotificationLimits
+    {
+        public ulong IoReadBytesLimit, IoWriteBytesLimit;
+        public long PerJobUserTimeLimit;
+        public ulong JobMemoryLimit;
+        public int RateControlTolerance, RateControlToleranceInterval;
+        public uint LimitFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct LimitViolation
+    {
+        public uint LimitFlags, ViolationLimitFlags;
+        public ulong IoReadBytes, IoReadBytesLimit, IoWriteBytes, IoWriteBytesLimit;
+        public long PerJobUserTime, PerJobUserTimeLimit;
+        public ulong JobMemory, JobMemoryLimit;
+        public int RateControlTolerance, RateControlToleranceLimit;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct CpuRate
+    {
+        public uint Flags, Rate;
     }
 
     [StructLayout(LayoutKind.Sequential)]

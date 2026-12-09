@@ -43,6 +43,22 @@ public sealed class Group : IGroup
         lock (gate) return last ?? place.Measure();
     }
 
+    public Caps Cap(Caps caps)
+    {
+        if (caps.Invalid() is { } why) throw new ArgumentOutOfRangeException(nameof(caps), why);
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(ending is not null, this);
+            return place.Cap(caps);
+        }
+    }
+
+    public event Action<CapReached>? Reached
+    {
+        add => place.Reached += value;
+        remove => place.Reached -= value;
+    }
+
     public void Kill()
     {
         foreach (var tree in Running()) tree.Kill();

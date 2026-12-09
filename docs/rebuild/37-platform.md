@@ -66,7 +66,15 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   process-wide, so a helper sends it: the composing host started again with the helper's verb (as Chromium starts its
   helpers), one at a time, a courtesy that never delays the kill. A group's stop asks all its trees together under one
   grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
-  own quoting, refusing an argument it cannot carry). A cap on a group's memory ends its tree with that cause.
+  own quoting, refusing an argument it cannot carry). A group holds its programs to the caps a layer above gives it
+  (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until they are set again (`Reached`), and
+  none ends anything (owner 12-09: a memory cap tells and slows, "其实直接杀死显得不合理"): a memory notice tells and
+  holds nothing back; a memory ceiling refuses an allocation past it, given only where asked for; a processor share holds
+  its programs to so many processors' worth; a process cap refuses a start past it (`StartFailure.AtCap`). Slowing a group
+  that passed its notice is the layer above's act, through its share. A group inside another is held to the tighter of
+  its own and each around it. On Windows they are the group's job's limits: the notice its notification limit (the one
+  the system promises to tell, armed again by reading the violation), the ceiling and the process cap its hard limits,
+  the share its hard rate, of the machine or of the rate around it.
 - **Load** (`ILoad`, `MachineLoad`, `DiskSpace`, `Usage`): a fresh reading per call, so nothing samples in the
   background and the asker derives a rate from two readings (`Usage.Processors`, `MachineLoad.Busy`): the machine's
   memory, its processor time and the busy part of it, and its processors; a folder's volume, all of it and what Daoris
@@ -93,7 +101,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 4. Stopping (built): staged as above, after a reading of how mature systems stop (design 56's `references.md`) and
    Fable's answer on it; a crashing program ends at once rather than waiting on an error dialog.
 5. Load (built): the machine's, a volume's, a tree's and a group's readings, each group a job of its own (design 56's
-   `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps. 6. Watching. 7. Sealing.
+   `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps (built): as above, after
+   Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
+   nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching. 7. Sealing.
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
@@ -143,6 +153,12 @@ Known limits of the processes, from slice 2's reviews:
   console host counts among a tree's processes.
 - On a machine with more than 64 logical processors, the machine's processor time and its busy share are those of the
   reading thread's primary processor group (`GetSystemTimes`); its processor count is every group's.
+- A processor share is the system's hard rate, which lets a burst shorter than about a second run at full speed and
+  holds what runs longer (half a processor held a busy thread to 0.53 of one over a second, let it 0.93 over 0.4 s).
+- A memory ceiling's own notice is the system's, which Windows does not promise to deliver; a notice at the ceiling's
+  value never fires, since the ceiling stops the memory first: a caller that must know sets a notice below it.
+- A process cap counts a program's console host once it is made, though the system makes the host past the cap: a cap of
+  one takes one program. A start refused for a quota the system spent elsewhere is told as at a cap too.
 - A job's memory now and at peak is read with `JobObjectMemoryUsageInformation`, a class the system answers and the SDK
   lists only as reserved; were a later Windows to refuse it, a reading would fail rather than guess.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's

@@ -12,6 +12,8 @@ public sealed class GroupTests
         public StartResult Start(StartSpec spec) => throw new NotSupportedException();
         public IGroupPlace Open() => new RefusingPlace();
         public Usage Measure() => Released ? throw new ObjectDisposedException("place") : throw new IOException("the system refused the reading");
+        public Caps Cap(Caps caps) => throw new NotSupportedException();
+        public event Action<CapReached>? Reached { add { } remove { } }
         public void Dispose() => Released = true;
     }
 

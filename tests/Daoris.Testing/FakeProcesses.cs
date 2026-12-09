@@ -8,13 +8,15 @@ public delegate Task<int> FakeProgram(ProgramIo io, CancellationToken killed);
 
 /// <summary>The processes contract in memory, for the layers above to test on with no real process: a program is a name
 /// registered with its logic, run on the pool over in-memory pipes; a working folder must be a folder of the files given.
-/// What a program commits and the processor time it says it used are counted, by its tree and by each group around it.
+/// What a program commits and the processor time it says it used are counted, by its tree and by each group around it;
+/// a group's caps hold as a system's do, but for a processor share, which is kept and given back and holds nothing back.
 /// Its stop waits on the clock given, and its readings are taken on it. Held to the system's rules by
 /// <see cref="ProcessesChecks"/>.</summary>
 public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IProcesses
 {
     readonly Dictionary<string, FakeProgram> programs = [];
     readonly TimeProvider clock = time ?? TimeProvider.System;
+    readonly object accounting = new();   // every meter's counts and caps, changed one step at a time
     int lastId = 1000;
 
     public void Register(string name, FakeProgram program)
@@ -33,15 +35,22 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         lock (programs) programs.TryGetValue(spec.Program, out program);
         if (program is null) return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is no program here");
         var taken = spec with { Arguments = [.. spec.Arguments], Environment = new Dictionary<string, string>(spec.Environment) };   // as a system copies them
-        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, clock, around));
+        lock (accounting)
+            if (around.FirstOrDefault(meter => meter.Full) is { } full)
+            {
+                full.Tell(CapKind.Processes, clock);
+                return new StartResult.NotStarted(StartFailure.AtCap, "the group holds as many programs as its cap allows");
+            }
+        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, clock, around, accounting));
     }
 
     public IGroup OpenGroup() => new Group(new FakePlace(this, null));
 
-    /// <summary>A group's place in memory: it counts what its programs and its places' programs use.</summary>
+    /// <summary>A group's place in memory: it counts what its programs and its places' programs use, and holds them to its caps.</summary>
     sealed class FakePlace(FakeProcesses owner, FakePlace? around) : IGroupPlace
     {
         readonly Meter meter = new();
+        double? processors;   // its own share, as given
 
         IReadOnlyList<Meter> Chain() => around is null ? [meter] : [.. around.Chain(), meter];
 
@@ -49,31 +58,76 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         public IGroupPlace Open() => new FakePlace(owner, this);
 
-        public Usage Measure() => meter.Reading(owner.clock);
+        public Usage Measure()
+        {
+            lock (owner.accounting) return meter.Reading(owner.clock);
+        }
+
+        public Caps Cap(Caps caps)
+        {
+            lock (owner.accounting)
+            {
+                (meter.Caps, processors) = (caps, caps.Processors);
+                return caps with { Processors = Held() };
+            }
+        }
+
+        double? Held() => processors is { } own ? Math.Min(own, around?.Effective() ?? own) : null;
+
+        double? Effective() => Held() ?? around?.Effective();
+
+        public event Action<CapReached>? Reached
+        {
+            add => meter.Reached += value;
+            remove => meter.Reached -= value;
+        }
 
         public void Dispose() { }
     }
 
-    /// <summary>What a tree or a group has used: memory now and at peak, processor time, processes alive.</summary>
+    /// <summary>What a tree or a group has used (memory now and at peak, processor time, processes alive), and the caps it
+    /// holds them to, each told once until set again. Changed under the processes' one accounting lock.</summary>
     sealed class Meter
     {
+        readonly HashSet<CapKind> armed = [];
         long memory, peak;
         TimeSpan processor;
         int processes;
+        Caps caps = new();
 
-        public void Add(long bytes, TimeSpan time, int alive)
+        public event Action<CapReached>? Reached;
+
+        public Caps Caps
         {
-            lock (this)
+            set
             {
-                (memory, processor, processes) = (memory + bytes, processor + time, processes + alive);
-                peak = Math.Max(peak, memory);
+                caps = value;
+                armed.Clear();
+                if (value.MemoryNotice is not null) armed.Add(CapKind.MemoryNotice);
+                if (value.MemoryCeiling is not null) armed.Add(CapKind.MemoryCeiling);
+                if (value.Processes is not null) armed.Add(CapKind.Processes);
             }
         }
 
-        public Usage Reading(TimeProvider clock)
+        public bool Full => caps.Processes is { } most && processes >= most;
+
+        public bool Refuses(long bytes) => caps.MemoryCeiling is { } most && memory + bytes > most;
+
+        public void Add(long bytes, TimeSpan time, int alive, TimeProvider clock)
         {
-            lock (this) return new(clock.GetElapsedTime(0, clock.GetTimestamp()), memory, peak, processor, processes);
+            (memory, processor, processes) = (memory + bytes, processor + time, processes + alive);
+            peak = Math.Max(peak, memory);
+            if (bytes > 0 && caps.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice, clock);
         }
+
+        public void Tell(CapKind kind, TimeProvider clock)
+        {
+            if (!armed.Remove(kind) || Reached is not { } told) return;
+            var reached = new CapReached(kind, clock.GetElapsedTime(0, clock.GetTimestamp()));
+            _ = Task.Run(() => told(reached));   // apart from the program's steps
+        }
+
+        public Usage Reading(TimeProvider clock) => new(clock.GetElapsedTime(0, clock.GetTimestamp()), memory, peak, processor, processes);
     }
 
     sealed class FakeTree : ITree
@@ -86,6 +140,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         readonly InputStream inputStream;
         readonly TimeProvider time;
         readonly Meter[] meters;   // its own, then each group's around it
+        readonly object accounting;
         readonly object gate = new();   // every step of a stop or a kill, and the end, one at a time
         enum End { None, Killed, Itself, BySignal }
         End end;   // what ended it first, decided once: as the system keeps a code set first
@@ -95,9 +150,9 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         long committed;
         Usage? last;
 
-        public FakeTree(int id, FakeProgram program, StartSpec spec, TimeProvider time, IReadOnlyList<Meter> around)
+        public FakeTree(int id, FakeProgram program, StartSpec spec, TimeProvider time, IReadOnlyList<Meter> around, object accounting)
         {
-            (Id, this.time) = (id, time);
+            (Id, this.time, this.accounting) = (id, time, accounting);
             meters = [new Meter(), .. around];
             Use(0, TimeSpan.Zero, 1);
             Input = inputStream = new InputStream(input.Writer, exited.Task);
@@ -114,8 +169,9 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
                 },
                 Commit: bytes =>
                 {
+                    if (!Use(bytes, TimeSpan.Zero, 0)) return false;
                     Interlocked.Add(ref committed, bytes);
-                    Use(bytes, TimeSpan.Zero, 0);
+                    return true;
                 },
                 Busy: span => Use(0, span, 0));
             _ = Task.Run(async () =>
@@ -149,14 +205,29 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         public Stream Error { get; }
         public Task<Exit> Exited => exited.Task;
 
-        void Use(long bytes, TimeSpan processor, int alive)
+        /// <summary>Counted by its meter and each group's, unless a group's ceiling refuses the memory.</summary>
+        bool Use(long bytes, TimeSpan processor, int alive)
         {
-            foreach (var meter in meters) meter.Add(bytes, processor, alive);
+            lock (accounting)
+            {
+                if (bytes > 0 && meters.FirstOrDefault(meter => meter.Refuses(bytes)) is { } refusing)
+                {
+                    refusing.Tell(CapKind.MemoryCeiling, time);
+                    return false;
+                }
+                foreach (var meter in meters) meter.Add(bytes, processor, alive, time);
+                return true;
+            }
         }
 
         public Usage Measure()
         {
-            lock (gate) return last ?? meters[0].Reading(time);
+            lock (gate) return last ?? Reading();
+        }
+
+        Usage Reading()
+        {
+            lock (accounting) return meters[0].Reading(time);
         }
 
         public void Kill()
@@ -227,7 +298,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         {
             Kill();
             await Exited;
-            lock (gate) last = meters[0].Reading(time);
+            lock (gate) last = Reading();
             await Input.DisposeAsync();
             await Output.DisposeAsync();
             await Error.DisposeAsync();   // the kill's source holds nothing to release, and a group's kill may still reach it

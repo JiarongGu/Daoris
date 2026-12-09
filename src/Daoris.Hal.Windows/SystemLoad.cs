@@ -18,8 +18,11 @@ public sealed class SystemLoad(TimeProvider time) : ILoad
         var memory = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
         if (!GlobalMemoryStatusEx(ref memory) || !GetSystemTimes(out var idle, out var kernel, out var user)) throw new Win32Exception();
         var (busy, all) = Times(idle, kernel, user);
-        return new(at, (long)memory.TotalPhysical, (long)memory.AvailablePhysical, busy, all, (int)GetActiveProcessorCount(AllProcessorGroups));
+        return new(at, (long)memory.TotalPhysical, (long)memory.AvailablePhysical, busy, all, Processors());
     }
+
+    /// <summary>The machine's processors in every group, whatever limits this process has.</summary>
+    internal static int Processors() => (int)GetActiveProcessorCount(AllProcessorGroups);
 
     /// <summary>The busy and the whole processor time from the system's times, in 100 ns ticks: its kernel time holds its idle time.</summary>
     internal static (TimeSpan Busy, TimeSpan All) Times(long idle, long kernel, long user) => (TimeSpan.FromTicks(kernel - idle + user), TimeSpan.FromTicks(kernel + user));
