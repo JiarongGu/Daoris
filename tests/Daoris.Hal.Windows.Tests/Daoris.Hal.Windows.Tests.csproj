@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The platform's Windows implementation, against the real system: the contract's checks with real files and processes,
+       and the tables of its own rules. Apart from the contract's fast tests, so a full run skips it unless the branch
+       changes what it builds from (`onChange` in tools/units.json), and so it can go deep on its own. -->
+  <Import Project="..\..\src\Rebuild.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
+    <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
+  </ItemGroup>
+</Project>

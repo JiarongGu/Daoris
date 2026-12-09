@@ -1,22 +1,9 @@
-using Daoris.Hal.Windows;
 using Daoris.Testing;
 using Xunit;
 
-namespace Daoris.Hal.Tests;
+namespace Daoris.Hal.Windows.Tests;
 
-/// <summary>The stand-in the layers above test on, held to the files contract.</summary>
-public sealed class MemoryFilesTests : FilesChecks
-{
-    protected override (IFiles Files, FilePath Root) Open()
-    {
-        var root = FilePath.Parse("C:/memory/root");
-        var files = new MemoryFiles();
-        files.CreateFolderAsync(root).AsTask().GetAwaiter().GetResult();
-        return (files, root);
-    }
-}
-
-/// <summary>The system's files, held to the same contract on a scratch folder of each test's own.</summary>
+/// <summary>The system's files, held to the files contract on a scratch folder of each test's own.</summary>
 public sealed class SystemFilesTests : FilesChecks, IDisposable
 {
     readonly Scratch scratch = new();

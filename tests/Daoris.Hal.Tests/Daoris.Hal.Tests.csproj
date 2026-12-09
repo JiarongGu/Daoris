@@ -8,9 +8,10 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
+  <!-- The contract's fast tests: the path value, the folders, and the stand-ins held to each contract. No system's code and
+       no real process: they run on every landing. The Windows implementation's are Daoris.Hal.Windows.Tests. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
-    <ProjectReference Include="..\..\src\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
   </ItemGroup>
 </Project>

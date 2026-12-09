@@ -1,24 +1,9 @@
-using Daoris.Hal.Windows;
 using Daoris.Testing;
 using Xunit;
 
-namespace Daoris.Hal.Tests;
+namespace Daoris.Hal.Windows.Tests;
 
-/// <summary>The stand-in the layers above test on, held to the processes contract.</summary>
-public sealed class FakeProcessesTests : ProcessesChecks
-{
-    protected override (IProcesses Processes, string Stub, FilePath Folder, IReadOnlyDictionary<string, string> Environment) Open()
-    {
-        var files = new MemoryFiles();
-        var folder = FilePath.Parse("C:/memory/work");
-        files.CreateFolderAsync(folder).AsTask().GetAwaiter().GetResult();
-        var processes = new FakeProcesses(files);
-        processes.Register("stub", Behaviour.Run);
-        return (processes, "stub", folder, new Dictionary<string, string>());
-    }
-}
-
-/// <summary>The system's processes, held to the same contract with the stub as a real program.</summary>
+/// <summary>The system's processes, held to the processes contract with the stub as a real program.</summary>
 public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
 {
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);

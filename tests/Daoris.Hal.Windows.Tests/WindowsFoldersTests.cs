@@ -1,21 +1,11 @@
-using Daoris.Hal.Windows;
 using Xunit;
 
-namespace Daoris.Hal.Tests;
+namespace Daoris.Hal.Windows.Tests;
 
-/// <summary>Daoris's own folders: where each system expects them, or all under one home when one is set.</summary>
-public sealed class FoldersTests
+/// <summary>Daoris's own folders on Windows: where it keeps an application's files, or all under one home when one is set.</summary>
+public sealed class WindowsFoldersTests
 {
     static FilePath[] All(Folders f) => [f.Config, f.State, f.Cache, f.Logs, f.Run];
-
-    [Fact]
-    public void Under_a_home_each_folder_is_its_own_place_inside_it()
-    {
-        var home = FilePath.Parse(@"D:\daoris-home");
-        var folders = Folders.Under(home);
-        Assert.All(All(folders), f => Assert.True(f.IsUnder(home) && f != home));
-        Assert.Equal(5, All(folders).Distinct().Count());
-    }
 
     [Fact]
     public void A_set_home_holds_them_all_and_none_set_puts_them_where_windows_keeps_an_applications_files()
