@@ -95,7 +95,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [InlineData("reading", false)]
     [InlineData("reading", true)]
     [InlineData("image", false)]   // refused meanwhile as access denied
-    [InlineData("sharing", true)]   // one of Daoris's own readers: the file goes, its folder waits for it
+    [InlineData("sharing", true)]   // one of Daoris's own readers: it never holds the tree back
     public async Task A_delete_waits_out_another_program_holding_a_file_and_goes(string how, bool tree)
     {
         var root = FilePath.Parse(scratch.Path);
@@ -116,7 +116,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         await files.DeleteAsync(tree ? root / "tree" : root / "tree" / "a.bin", tree);
         Assert.False(File.Exists(Path.Combine(scratch.Path, "tree", "a.bin")));
         Assert.Equal(!tree, Directory.Exists(Path.Combine(scratch.Path, "tree")));
-        Assert.True(waits >= 2);
+        Assert.True(how == "sharing" || waits >= 2);   // a file shared for deletion leaves its folder at once (POSIX delete)
     }
 
     [Fact]
