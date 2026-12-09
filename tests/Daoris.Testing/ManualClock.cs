@@ -6,7 +6,7 @@ namespace Daoris.Testing;
 public sealed class ManualClock : TimeProvider
 {
     readonly object gate = new();
-    readonly List<Timer> timers = [];
+    readonly List<SetTimer> timers = [];
     readonly Queue<TaskCompletionSource<TimeSpan>> watchers = [];
     long now;
 
@@ -38,7 +38,7 @@ public sealed class ManualClock : TimeProvider
 
     public void Advance(TimeSpan by)
     {
-        List<Timer> due;
+        List<SetTimer> due;
         lock (gate)
         {
             now += by.Ticks;
@@ -50,12 +50,12 @@ public sealed class ManualClock : TimeProvider
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
-        var timer = new Timer(this, callback, state);
+        var timer = new SetTimer(this, callback, state);
         timer.Change(dueTime, period);
         return timer;
     }
 
-    sealed class Timer(ManualClock clock, TimerCallback callback, object? state) : ITimer
+    sealed class SetTimer(ManualClock clock, TimerCallback callback, object? state) : ITimer
     {
         public long Due { get; private set; }
 
