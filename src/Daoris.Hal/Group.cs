@@ -36,7 +36,24 @@ public sealed class Group : IGroup
         }
     }
 
-    public IGroup OpenGroup() => new Group(place.Open(), this);
+    /// <summary>A group inside it; once it has ended, one that refuses everything and takes no place of the system's.</summary>
+    public IGroup OpenGroup()
+    {
+        lock (gate) return ending is null ? new Group(place.Open(), this) : new Group(Nowhere.Place, this) { ending = Task.CompletedTask, last = default(Usage) };
+    }
+
+    /// <summary>The place of a group that never began: nothing reaches it, the group having ended before.</summary>
+    sealed class Nowhere : IGroupPlace
+    {
+        public static readonly Nowhere Place = new();
+
+        public StartResult Start(StartSpec spec) => throw new InvalidOperationException("a group that ended starts nothing");
+        public IGroupPlace Open() => throw new InvalidOperationException("a group that ended opens nothing");
+        public Usage Measure() => default;
+        public Caps Cap(Caps caps) => throw new InvalidOperationException("a group that ended holds no caps");
+        public event Action<CapReached>? Reached { add { } remove { } }
+        public void Dispose() { }
+    }
 
     public Usage Measure()
     {

@@ -67,7 +67,8 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         {
             lock (owner.accounting)
             {
-                (meter.Caps, processors) = (caps, caps.Processors);
+                meter.Cap(caps, owner.clock);
+                processors = caps.Processors;
                 return caps with { Processors = Held() };
             }
         }
@@ -97,16 +98,21 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         public event Action<CapReached>? Reached;
 
-        public Caps Caps
+        /// <summary>The caps in place of those before, each armed when set to a value it did not have; a notice set anew below
+        /// what it holds tells at once.</summary>
+        public void Cap(Caps given, TimeProvider clock)
         {
-            set
-            {
-                caps = value;
-                armed.Clear();
-                if (value.MemoryNotice is not null) armed.Add(CapKind.MemoryNotice);
-                if (value.MemoryCeiling is not null) armed.Add(CapKind.MemoryCeiling);
-                if (value.Processes is not null) armed.Add(CapKind.Processes);
-            }
+            Arm(CapKind.MemoryNotice, caps.MemoryNotice, given.MemoryNotice);
+            Arm(CapKind.MemoryCeiling, caps.MemoryCeiling, given.MemoryCeiling);
+            Arm(CapKind.Processes, caps.Processes, given.Processes);
+            caps = given;
+            if (given.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice, clock);
+        }
+
+        void Arm(CapKind kind, long? was, long? now)
+        {
+            if (now is null) armed.Remove(kind);
+            else if (now != was) armed.Add(kind);
         }
 
         public bool Full => caps.Processes is { } most && processes >= most;
@@ -122,9 +128,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         public void Tell(CapKind kind, TimeProvider clock)
         {
-            if (!armed.Remove(kind) || Reached is not { } told) return;
-            var reached = new CapReached(kind, clock.GetElapsedTime(0, clock.GetTimestamp()));
-            _ = Task.Run(() => told(reached));   // apart from the program's steps
+            if (armed.Remove(kind)) CapReached.Tell(Reached, new(kind, clock.GetElapsedTime(0, clock.GetTimestamp())));
         }
 
         public Usage Reading(TimeProvider clock) => new(clock.GetElapsedTime(0, clock.GetTimestamp()), memory, peak, processor, processes);

@@ -114,7 +114,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                     UnicodeEnvironment | NoWindow | ExtendedStartupInfoPresent, environment, folder, ref startup, out var made))
             {
                 var failure = Marshal.GetLastPInvokeError();
-                return new StartResult.NotStarted(Why(failure), $"'{file}' did not start: {new Win32Exception(failure).Message.Replace("%1", file)}");
+                var why = Why(failure) is StartFailure.AtCap && around.Count == 0 ? StartFailure.System : Why(failure);   // no cap holds a start in no group
+                return new StartResult.NotStarted(why, $"'{file}' did not start: {new Win32Exception(failure).Message.Replace("%1", file)}");
             }
             CloseHandle(made.Thread);
             var process = new SafeProcessHandle(made.Process, true);
@@ -182,20 +183,21 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    /// <summary>A group's place: a job inside the jobs of the groups around it, with no limit and no kill-on-close, never ended,
-    /// so a start goes into it whatever its trees' kills ended (an emptied job keeps its place among the jobs and what it
-    /// counted). Released once its group has ended, what runs in it having ended first.</summary>
+    /// <summary>A group's place: a job inside the jobs of the groups around it, with no kill-on-close and never ended, so a
+    /// start goes into it whatever its trees' kills ended (an emptied job keeps its place among the jobs and what it
+    /// counted); its limits are the group's caps. Released once its group has ended, what runs in it having ended first.</summary>
     sealed class JobPlace : IGroupPlace
     {
-        static readonly object Shares = new();   // every job's processor share, which a share around it changes
+        static readonly object Shares = new();   // every job's caps, and its share, which a share around it changes
         readonly SystemProcesses owner;
         readonly JobPlace? around;
         readonly SafeFileHandle job;
         readonly IDisposable watch;
         readonly List<JobPlace> inside = [];
         readonly HashSet<CapKind> armed = [];
-        double? processors;   // its own share, as given
-        bool rated;
+        Caps given = new();   // the caps as last set
+        bool rated;           // a rate of its own is set on the job
+        volatile bool released;
 
         public JobPlace(SystemProcesses owner, JobPlace? around)
         {
@@ -210,63 +212,81 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
         IReadOnlyList<SafeFileHandle> Chain() => around is null ? [job] : [.. around.Chain(), job];
 
-        public StartResult Start(StartSpec spec) => owner.Start(spec, lent: null, Chain());
+        /// <summary>A start refused at a process cap is told by each group around it at its cap: the system's own notice of it
+        /// is not promised.</summary>
+        public StartResult Start(StartSpec spec)
+        {
+            var result = owner.Start(spec, lent: null, Chain());
+            if (result is StartResult.NotStarted { Why: StartFailure.AtCap })
+                for (var place = this; place is not null; place = place.around)
+                    if (place.given.Processes is { } most && ActiveProcesses(place.job) >= most) place.Tell(CapKind.Processes);
+            return result;
+        }
 
         public IGroupPlace Open() => new JobPlace(owner, this);
 
         public Usage Measure() => Measuring(job, owner.time);
 
-        /// <summary>The job's limits in place of those before, each told once until set again: the telling is armed before the
-        /// limits are set, and reading the violation arms the system's notice again (it tells once, and then only after a read).</summary>
+        /// <summary>The job's limits in place of those before. A cap set to a value it did not have is armed before its limit is
+        /// set; a notice set anew is armed in the system too by reading the violation (a notice tells once, and again only
+        /// after a read: design 56's spike-5); a limit as it was is left as it is.</summary>
         public Caps Cap(Caps caps)
         {
             lock (Shares)
             {
                 lock (armed)
                 {
-                    armed.Clear();
-                    if (caps.MemoryNotice is not null) armed.Add(CapKind.MemoryNotice);
-                    if (caps.MemoryCeiling is not null) armed.Add(CapKind.MemoryCeiling);
-                    if (caps.Processes is not null) armed.Add(CapKind.Processes);
+                    Arm(CapKind.MemoryNotice, given.MemoryNotice, caps.MemoryNotice);
+                    Arm(CapKind.MemoryCeiling, given.MemoryCeiling, caps.MemoryCeiling);
+                    Arm(CapKind.Processes, given.Processes, caps.Processes);
                 }
-                var limits = new ExtendedLimits
+                if (caps.MemoryCeiling != given.MemoryCeiling || caps.Processes != given.Processes)
                 {
-                    Basic = new BasicLimits { LimitFlags = (caps.MemoryCeiling is null ? 0 : JobMemory) | (caps.Processes is null ? 0 : ActiveProcess), ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
-                    JobMemoryLimit = (UIntPtr)(ulong)(caps.MemoryCeiling ?? 0),
-                };
-                var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
-                if (!Set(job, ExtendedLimitInformation, limits) || !Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
-                ReadViolation();
-                processors = caps.Processors;
-                Share();
-                return caps with { Processors = Held() };
+                    var limits = new ExtendedLimits
+                    {
+                        Basic = new BasicLimits { LimitFlags = (caps.MemoryCeiling is null ? 0 : JobMemory) | (caps.Processes is null ? 0 : ActiveProcess), ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
+                        JobMemoryLimit = (UIntPtr)(ulong)(caps.MemoryCeiling ?? 0),
+                    };
+                    if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
+                }
+                if (caps.MemoryNotice != given.MemoryNotice)
+                {
+                    var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
+                    if (!Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
+                    if (caps.MemoryNotice is not null) ReadViolation();
+                }
+                given = caps;
+                var machine = SystemLoad.Processors();
+                var of = around?.Effective(machine);
+                Share(of, machine);
+                return caps with { Processors = Held(of, machine) };
             }
         }
 
-        /// <summary>Its own rate, or none, then each job's inside it, whose share is of this one.</summary>
-        void Share()
+        void Arm(CapKind kind, long? was, long? now)
         {
-            if (processors is { } own)
-            {
-                if (!Set(job, CpuRateControlInformation, new CpuRate { Flags = RateEnable | RateHardCap, Rate = JobRates.Rate(own, around?.Effective(), SystemLoad.Processors()) })) throw new Win32Exception();
-                rated = true;
-            }
-            else if (rated)
-            {
-                if (!Set(job, CpuRateControlInformation, new CpuRate())) throw new Win32Exception();
-                rated = false;
-            }
-            foreach (var place in inside) place.Share();
+            if (now is null) armed.Remove(kind);
+            else if (now != was) armed.Add(kind);
         }
 
-        double? Held()
+        /// <summary>Its own rate, or none, given the share around it, then each job's inside it, whose share is of this one. A
+        /// rate the system will not hold (under its fair-share scheduling, say) leaves the job unrated.</summary>
+        void Share(double? of, int machine)
         {
-            if (processors is not { } own) return null;
-            var machine = SystemLoad.Processors();
-            return JobRates.Held(JobRates.Rate(own, around?.Effective(), machine), around?.Effective(), machine);
+            if (given.Processors is { } own) rated = Set(job, CpuRateControlInformation, new CpuRate { Flags = RateEnable | RateHardCap, Rate = JobRates.Rate(own, of, machine) });
+            else if (rated) rated = !Set(job, CpuRateControlInformation, new CpuRate());
+            var mine = Held(of, machine) ?? of;
+            foreach (var place in inside) place.Share(mine, machine);
         }
 
-        double? Effective() => Held() ?? around?.Effective();
+        double? Held(double? of, int machine) =>
+            given.Processors is { } own && rated ? JobRates.Held(JobRates.Rate(own, of, machine), of, machine) : null;
+
+        double? Effective(int machine)
+        {
+            var of = around?.Effective(machine);
+            return Held(of, machine) ?? of;
+        }
 
         void ReadViolation()
         {
@@ -279,28 +299,35 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             finally { Marshal.FreeHGlobal(buffer); }
         }
 
-        /// <summary>A notice of the job's, on the port's thread: a cap told once, apart from it.</summary>
+        /// <summary>A notice of the job's, on the port's thread. A memory notice is told only while the job holds more than the
+        /// notice set now: one queued from caps since replaced uses no arming of the new ones.</summary>
         void Notice(uint message)
         {
-            CapKind kind;
+            if (released) return;
             switch (message)
             {
-                case NotificationLimitReached: kind = CapKind.MemoryNotice; break;
-                case JobMemoryLimitReached: kind = CapKind.MemoryCeiling; break;
-                case ActiveProcessLimitReached: kind = CapKind.Processes; break;
-                default: return;
+                case NotificationLimitReached when given.MemoryNotice is { } notice && Measuring(job, owner.time).Memory > notice: Tell(CapKind.MemoryNotice); break;
+                case JobMemoryLimitReached: Tell(CapKind.MemoryCeiling); break;
+                case ActiveProcessLimitReached: Tell(CapKind.Processes); break;
             }
-            lock (armed) if (!armed.Remove(kind)) return;
-            if (Reached is not { } told) return;
-            var reached = new CapReached(kind, owner.time.GetElapsedTime(0, owner.time.GetTimestamp()));
-            ThreadPool.QueueUserWorkItem(_ => told(reached));
         }
 
+        void Tell(CapKind kind)
+        {
+            lock (armed) if (!armed.Remove(kind)) return;
+            CapReached.Tell(Reached, new(kind, owner.time.GetElapsedTime(0, owner.time.GetTimestamp())));
+        }
+
+        /// <summary>Out of the groups around it first, so no share set around it reaches its job once closed.</summary>
         public void Dispose()
         {
-            watch.Dispose();
-            job.Dispose();
-            if (around is not null) lock (Shares) around.inside.Remove(this);
+            lock (Shares)
+            {
+                around?.inside.Remove(this);
+                released = true;
+                watch.Dispose();
+                job.Dispose();
+            }
         }
     }
 
@@ -518,13 +545,14 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             }
         }
 
-        static uint ActiveProcesses(SafeFileHandle job)
-        {
-            var size = Marshal.SizeOf<BasicAccounting>();
-            var buffer = Marshal.AllocHGlobal(size);
-            try { return QueryInformationJobObject(job, AccountingInformation, buffer, (uint)size, out _) ? Marshal.PtrToStructure<BasicAccounting>(buffer).ActiveProcesses : uint.MaxValue; }
-            finally { Marshal.FreeHGlobal(buffer); }
-        }
+    }
+
+    static uint ActiveProcesses(SafeFileHandle job)
+    {
+        var size = Marshal.SizeOf<BasicAccounting>();
+        var buffer = Marshal.AllocHGlobal(size);
+        try { return QueryInformationJobObject(job, AccountingInformation, buffer, (uint)size, out _) ? Marshal.PtrToStructure<BasicAccounting>(buffer).ActiveProcesses : uint.MaxValue; }
+        finally { Marshal.FreeHGlobal(buffer); }
     }
 
     /// <summary>The program's input as the caller writes it: once the input ends, a write left waiting and a write after are
@@ -581,8 +609,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         public ProcessWait(SafeProcessHandle process) => SafeWaitHandle = new SafeWaitHandle(process.DangerousGetHandle(), ownsHandle: false);
     }
 
-    /// <summary>The jobs' notices: one completion port, one thread blocked on it, which tells each job's watcher when its last
-    /// process has gone (`JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO`).</summary>
+    /// <summary>The jobs' notices: one completion port, one thread blocked on it, which hands each job's to its watcher (a
+    /// tree's last process gone, a group's cap reached); a watcher's fault is kept from the thread, which every job needs.</summary>
     static class JobEvents
     {
         static readonly IntPtr Port = CreateIoCompletionPort(new IntPtr(-1), IntPtr.Zero, UIntPtr.Zero, 1);
@@ -608,7 +636,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         {
             while (true)
                 if (GetQueuedCompletionStatus(Port, out var message, out var key, out _, uint.MaxValue) && Watched.TryGetValue(key, out var notice))
-                    notice(message);
+                    try { notice(message); }
+                    catch (Exception) { }   // a job closed meanwhile, or a watcher's own fault: the next job's notice still comes
         }
 
         sealed class Forget(nuint key) : IDisposable

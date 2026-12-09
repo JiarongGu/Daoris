@@ -82,15 +82,18 @@ public interface IGroup : IProcesses, IAsyncDisposable
     /// what they had used at its end.</summary>
     Usage Measure();
 
-    /// <summary>Holds every program in it and in its groups to these caps from now on, in place of those before, and arms
-    /// each cap's telling again; returns them as this system holds them (a processor share to the system's grain below, and
-    /// no more than the groups around it give). A cap at or below zero is refused (<see cref="ArgumentOutOfRangeException"/>),
-    /// as are caps on a group that ended (<see cref="ObjectDisposedException"/>).</summary>
+    /// <summary>Holds every program in it and in its groups to these caps from now on, in place of those before, and arms the
+    /// telling of each cap set to a value it did not have (so a layer above that slows a group, its notice as it was, is not
+    /// told again); returns them as this system holds them: memory and processes as given (each group around holds its own
+    /// besides), a processor share as the processors' worth it is held to, at the system's grain, at least its grain, and no
+    /// more than the groups around give, or none where the system cannot hold one. A cap at or below zero is refused
+    /// (<see cref="ArgumentOutOfRangeException"/>), as are caps on a group that ended (<see cref="ObjectDisposedException"/>).</summary>
     Caps Cap(Caps caps);
 
-    /// <summary>Told when a cap is reached, each kind once until the caps are set again: its memory past the notice, an
-    /// allocation refused at the ceiling (Windows does not promise to say so), a process refused at the process cap. Told
-    /// apart from the steps of the program that reached it.</summary>
+    /// <summary>Told when a cap is reached, each kind once until it is set anew (<see cref="CapReached.Tell"/>): its memory past
+    /// the notice (a notice set anew below what the group holds tells at once or at its next allocation); an allocation
+    /// refused at the ceiling; a start refused at the process cap, and a program's own start refused there (the system's
+    /// notices of these two Windows does not promise).</summary>
     event Action<CapReached>? Reached;
 
     /// <summary>Stops every program in it and in its groups together, each as <see cref="ITree.StopAsync"/> does, under one
