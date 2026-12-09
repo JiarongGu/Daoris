@@ -17,7 +17,12 @@ namespace Daoris.Hal.Windows;
 /// a pipe end: Daoris starts its programs here only.</summary>
 public sealed class SystemProcesses : IProcesses
 {
-    public StartResult Start(StartSpec spec)
+    public StartResult Start(StartSpec spec) => Start(spec, []);
+
+    public IGroup OpenGroup() => SystemGroup.Open([], ended: false);
+
+    /// <summary>A start inside the given groups' jobs, outermost first; none for a program of the machine's own place.</summary>
+    static StartResult Start(StartSpec spec, IReadOnlyList<SafeFileHandle> groups)
     {
         string folder;
         try { folder = WindowsPaths.Plain(spec.WorkingFolder); }
@@ -28,7 +33,7 @@ public sealed class SystemProcesses : IProcesses
             return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is not on the path given, nor a file");
         return CommandLines.For(file, spec.Arguments, spec.Environment, folder, Environment.SystemDirectory) switch
         {
-            CommandLines.Plan.Run run => Launch(file, run, folder),
+            CommandLines.Plan.Run run => Launch(file, run, folder, groups),
             CommandLines.Plan.Refused refused => new StartResult.NotStarted(refused.Why, refused.Detail),
             _ => throw new InvalidOperationException("a plan is a run or a refusal"),
         };
@@ -41,11 +46,14 @@ public sealed class SystemProcesses : IProcesses
         catch (UnauthorizedAccessException) { return new(StartFailure.Denied, $"'{given}' is not open to Daoris"); }
     }
 
-    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder)
+    /// <summary>Made inside its groups' jobs and then its own, in that order, as `PROC_THREAD_ATTRIBUTE_JOB_LIST` takes them:
+    /// the system nests each empty job in the one before, so the program is in every job around it from its first instant.</summary>
+    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, IReadOnlyList<SafeFileHandle> groups)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
-        var (listed, holding) = (false, false);
+        var listed = false;
+        var held = new List<SafeFileHandle>();   // the jobs kept open until the program is made in them
         SafeFileHandle? job = null;
         try
         {
@@ -64,16 +72,22 @@ public sealed class SystemProcesses : IProcesses
                 if (!SetHandleInformation(end, InheritFlag, InheritFlag)) throw new Win32Exception();
             handles = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
             Marshal.Copy(inherited, 0, handles, inherited.Length);
-            job.DangerousAddRef(ref holding);
-            jobs = Marshal.AllocHGlobal(IntPtr.Size);
-            Marshal.WriteIntPtr(jobs, job.DangerousGetHandle());
+            SafeFileHandle[] each = [.. groups, job];
+            foreach (var one in each)
+            {
+                var holding = false;
+                one.DangerousAddRef(ref holding);   // a group disposed meanwhile throws here: the start is refused
+                if (holding) held.Add(one);
+            }
+            jobs = Marshal.AllocHGlobal(IntPtr.Size * each.Length);
+            Marshal.Copy([.. each.Select(j => j.DangerousGetHandle())], 0, jobs, each.Length);
             var size = IntPtr.Zero;
             InitializeProcThreadAttributeList(IntPtr.Zero, 2, 0, ref size);
             attributes = Marshal.AllocHGlobal(size);
             if (!InitializeProcThreadAttributeList(attributes, 2, 0, ref size)) throw new Win32Exception();
             listed = true;
             if (!UpdateProcThreadAttribute(attributes, 0, HandleListAttribute, handles, IntPtr.Size * inherited.Length, IntPtr.Zero, IntPtr.Zero)
-                || !UpdateProcThreadAttribute(attributes, 0, JobListAttribute, jobs, IntPtr.Size, IntPtr.Zero, IntPtr.Zero))
+                || !UpdateProcThreadAttribute(attributes, 0, JobListAttribute, jobs, IntPtr.Size * each.Length, IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception();
             var startup = new StartupInfoEx { AttributeList = attributes };
             startup.StartupInfo.Size = Marshal.SizeOf<StartupInfoEx>();
@@ -92,6 +106,10 @@ public sealed class SystemProcesses : IProcesses
             foreach (var mine in new IDisposable[] { job, watch, input, output, error }) owned.Remove(mine);   // the tree's now; the child ends stay to go
             return new StartResult.Started(new SystemTree(made.ProcessId, process, job, watch, emptied, input, output, error));
         }
+        catch (ObjectDisposedException)
+        {
+            return new StartResult.NotStarted(StartFailure.GroupEnded, "the group has ended");
+        }
         catch (Exception e) when (e is Win32Exception or IOException or TimeoutException or UnauthorizedAccessException)
         {
             return new StartResult.NotStarted(StartFailure.System, $"'{file}' could not be made ready to start: {e.Message}");
@@ -103,8 +121,84 @@ public sealed class SystemProcesses : IProcesses
             if (attributes != IntPtr.Zero) Marshal.FreeHGlobal(attributes);
             if (handles != IntPtr.Zero) Marshal.FreeHGlobal(handles);
             if (jobs != IntPtr.Zero) Marshal.FreeHGlobal(jobs);
-            if (holding) job!.DangerousRelease();
+            foreach (var one in held) one.DangerousRelease();
             if (environment != IntPtr.Zero) Marshal.FreeHGlobal(environment);
+        }
+    }
+
+    static SafeFileHandle NewJob()
+    {
+        var job = CreateJobObjectW(IntPtr.Zero, null);
+        if (!job.IsInvalid && KillOnClose(job)) return job;
+        var error = new Win32Exception();
+        job.Dispose();
+        throw error;
+    }
+
+    /// <summary>A group: a kill-on-close job, nested in its groups' when its first program is made. Killing ends the job,
+    /// so every program in it and in the groups inside it; disposing ends it, waits for what ran in it, and closes it.</summary>
+    sealed class SystemGroup : IGroup
+    {
+        readonly object gate = new();
+        readonly SafeFileHandle job;
+        readonly IReadOnlyList<SafeFileHandle> chain;   // the jobs of the groups around it and its own, outermost first
+        readonly HashSet<ITree> trees = [];
+        readonly List<SystemGroup> groups = [];
+        bool ended, closed;
+
+        SystemGroup(IReadOnlyList<SafeFileHandle> outer, SafeFileHandle job, bool ended) => (this.job, chain, this.ended) = (job, [.. outer, job], ended);
+
+        public static SystemGroup Open(IReadOnlyList<SafeFileHandle> outer, bool ended) => new(outer, NewJob(), ended);
+
+        public StartResult Start(StartSpec spec)
+        {
+            lock (gate)
+            {
+                if (ended) return new StartResult.NotStarted(StartFailure.GroupEnded, "the group has ended");
+                var result = SystemProcesses.Start(spec, chain);
+                if (result is StartResult.Started { Tree: var tree })
+                {
+                    trees.Add(tree);
+                    _ = tree.Exited.ContinueWith(_ => { lock (gate) trees.Remove(tree); }, TaskScheduler.Default);   // a long group keeps only what runs
+                }
+                return result;
+            }
+        }
+
+        public IGroup OpenGroup()
+        {
+            lock (gate)
+            {
+                var group = Open(chain, ended);
+                groups.Add(group);
+                return group;
+            }
+        }
+
+        public void Kill()
+        {
+            lock (gate)
+                if (!closed) TerminateJobObject(job, KillCode);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            List<ITree> running;
+            List<SystemGroup> inside;
+            lock (gate)
+            {
+                if (closed) return;
+                ended = true;
+                (running, inside) = ([.. trees], [.. groups]);
+            }
+            Kill();
+            foreach (var group in inside) await group.DisposeAsync();
+            foreach (var tree in running) await tree.Exited;
+            lock (gate)
+            {
+                closed = true;
+                job.Dispose();
+            }
         }
     }
 

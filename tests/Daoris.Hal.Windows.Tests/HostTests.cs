@@ -9,7 +9,7 @@ namespace Daoris.Hal.Windows.Tests;
 public sealed class HostTests : IDisposable
 {
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);
-    static readonly string Host = Path.Combine(AppContext.BaseDirectory, "Daoris.Hal.Windows.Tests.exe");
+    static readonly string Host = typeof(HostTests).Assembly.Location;   // run by `dotnet`: a test project builds no executable of its own
     readonly Scratch scratch = new();
 
     public void Dispose() => scratch.Dispose();
@@ -25,7 +25,7 @@ public sealed class HostTests : IDisposable
     public async Task A_host_killed_as_a_crash_leaves_none_of_its_programs_running_loose_or_in_groups()
     {
         var program = Program();
-        using var host = Process.Start(new ProcessStartInfo(Host, ["hold", program, "-n", "600", "127.0.0.1"])
+        using var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "hold", program, "-n", "600", "127.0.0.1"])
             { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardInput = true })!;
         var running = new List<Process>();
         try
@@ -46,7 +46,7 @@ public sealed class HostTests : IDisposable
         var program = Program();
         for (var round = 0; round < 3; round++)
         {
-            using (var host = Process.Start(new ProcessStartInfo(Host, ["starts", program, "-n", "600", "127.0.0.1"]) { UseShellExecute = false })!)
+            using (var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "starts", program, "-n", "600", "127.0.0.1"]) { UseShellExecute = false })!)
                 await host.WaitForExitAsync().WaitAsync(Bound);
             foreach (var left in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(program)))
                 using (left)

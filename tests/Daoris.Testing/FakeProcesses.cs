@@ -31,6 +31,59 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken));
     }
 
+    public IGroup OpenGroup() => new FakeGroup(this, ended: false);
+
+    /// <summary>A group of the stand-in: the trees started in it and the groups opened in it, killed and disposed together.</summary>
+    sealed class FakeGroup(FakeProcesses processes, bool ended) : IGroup
+    {
+        readonly object gate = new();
+        readonly List<ITree> trees = [];
+        readonly List<FakeGroup> groups = [];
+        bool ended = ended;
+
+        public StartResult Start(StartSpec spec)
+        {
+            lock (gate)
+            {
+                if (ended) return new StartResult.NotStarted(StartFailure.GroupEnded, "the group has ended");
+                var result = processes.Start(spec);
+                if (result is StartResult.Started started) trees.Add(started.Tree);
+                return result;
+            }
+        }
+
+        public IGroup OpenGroup()
+        {
+            lock (gate)
+            {
+                var group = new FakeGroup(processes, ended);
+                groups.Add(group);
+                return group;
+            }
+        }
+
+        public void Kill()
+        {
+            var (inside, below) = Members();
+            foreach (var tree in inside) tree.Kill();
+            foreach (var group in below) group.Kill();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            lock (gate) ended = true;
+            Kill();
+            var (inside, below) = Members();
+            foreach (var group in below) await group.DisposeAsync();
+            foreach (var tree in inside) await tree.Exited;   // each tree is its starter's to dispose
+        }
+
+        (List<ITree>, List<FakeGroup>) Members()
+        {
+            lock (gate) return ([.. trees], [.. groups]);
+        }
+    }
+
     sealed class FakeTree : ITree
     {
         readonly Pipe input = new(), output = new(), error = new();

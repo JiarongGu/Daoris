@@ -59,7 +59,10 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    with no process; an executable runs itself, a batch file runs through `cmd.exe` from the system folder with `cmd`'s
    own quoting (Rust's since CVE-2024-24576: `%` kept from expansion, quotes doubled, a line break refused), proved by
    one real round trip through a batch file. A PowerShell script is a row added the day a program needs one.
-3. Trees and groups, with the test that kills a host and finds nothing left.
+3. Groups (built): a group is a kill-on-close job; a program in it is made in the jobs of its groups, outermost first,
+   then its own, so the system nests them; killing a group ends all in it and its inner groups, disposing waits for
+   them and refuses later starts. A host killed as a crash, or ending while four threads start programs, leaves
+   nothing running (the test assembly's own entry is the host).
 4. Stopping: the Ctrl+Break helper (proved possible from a windowless desktop by design 56's spike), the grace, the kill.
 5. Load and caps. 6. Watching. 7. Sealing.
 

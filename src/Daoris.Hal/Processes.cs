@@ -22,7 +22,7 @@ public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, 
 
 /// <summary>Why a program never started. Unrepresentable: an argument or variable the system cannot carry as given (a NUL,
 /// a name that is empty or holds `=`; on a system, what else it cannot hold, such as a command line past its limit).</summary>
-public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, System }
+public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, GroupEnded, System }
 
 /// <summary>A start: the program running as a tree, or why it never started (a value, with nothing left behind).</summary>
 public abstract record StartResult
@@ -39,10 +39,22 @@ public enum ExitKind { Finished, Killed }
 /// <summary>How a program ended: on its own with its code, or killed (the code is the system's).</summary>
 public sealed record Exit(ExitKind Kind, int Code);
 
-/// <summary>Starts programs.</summary>
+/// <summary>Where programs start: the machine's own place, or a group.</summary>
 public interface IProcesses
 {
     StartResult Start(StartSpec spec);
+
+    /// <summary>A group in this place: what starts in it, and in its own groups, shares its fate.</summary>
+    IGroup OpenGroup();
+}
+
+/// <summary>Programs that share a fate, such as a session's and its helpers' (each helper a group inside it). Killing the
+/// group ends every program in it and in its groups at once, as killed, and nothing outside it; the group starts on.
+/// Disposing it ends what runs in it, waits for that, and releases it; a start after, in it or in a group inside it, is
+/// refused as <see cref="StartFailure.GroupEnded"/>. Nothing in a group outlives Daoris.</summary>
+public interface IGroup : IProcesses, IAsyncDisposable
+{
+    void Kill();
 }
 
 /// <summary>A started program and everything it starts. Its streams are bytes, written and read as they come: a program

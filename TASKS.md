@@ -16,7 +16,7 @@ it is rewritten into its layer when that layer is built (`ROADMAP.md`).
 | Layer | Unit | State | Note |
 |---|---|---|---|
 | 0 | Kernel | The microkernel landed (D414) | `36-microkernel.md` |
-| 1 | Hal | Building (D416): the contract `Daoris.Hal` and its Windows implementation are in the solution with files, folders, and starting and ending a program (executables, batch files through `cmd.exe`); the stand-ins, the contract checks and the behaviour stub in `Daoris.Testing`; Windows' tests apart and on change. Next: groups, stopping, load and caps, watching, sealing | `37-platform.md` |
+| 1 | Hal | Building (D416): the contract `Daoris.Hal` and its Windows implementation are in the solution with files, folders, and starting and ending a program (executables, batch files through `cmd.exe`) alone or in groups; the stand-ins, the contract checks and the behaviour stub in `Daoris.Testing`; Windows' tests apart and on change. Next: stopping, load and caps, watching, sealing | `37-platform.md` |
 | 2 | Access | Its gate became the kernel's (D414); its policy goes to configuration and outside rules | |
 | 3 | Sessions (was Lines) | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief, parking an idle line (1,228 / 916). Open: carrying a conversation file across accounts | `05-lines.md` |
 | 3, 5 | Work and authority | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them, and (in the Host) a runner that starts a role's holder (877 / 632). Open: the shared host (Exchange, later) | `06-work.md` |
