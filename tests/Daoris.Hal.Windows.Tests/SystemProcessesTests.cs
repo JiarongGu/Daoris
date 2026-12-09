@@ -29,6 +29,21 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
+    public async Task A_batch_file_runs_through_cmd_and_hands_on_each_argument_unchanged()
+    {
+        var batch = scratch.Sub("hand-on.cmd");
+        File.WriteAllText(batch, $"@\"{Stub}\" args %*\r\n");
+        string[] awkward = ["plain", "with space", "%PATH%", "a&b|c<d>e^f", @"trail\", "", "with \"quotes\"", "ünïcødé 漢字"];
+        var started = new SystemProcesses().Start(new StartSpec(batch, awkward, Least, FilePath.Parse(scratch.Path)));
+        await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
+        var output = new StreamReader(tree.Output);
+        var heard = new List<string>();
+        while (await output.ReadLineAsync().WaitAsync(Bound) is { } line) heard.Add(System.Text.Json.JsonSerializer.Deserialize<string>(line)!);
+        Assert.Equal(awkward, heard);
+        Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
     public void A_file_no_runner_knows_never_starts()
     {
         File.WriteAllText(scratch.Sub("notes.txt"), "not a program");
