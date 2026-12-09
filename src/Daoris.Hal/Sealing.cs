@@ -47,8 +47,8 @@ public abstract record Kept
     /// <summary>The system holds a key it will not open now, or one damaged: nothing moves and nothing is made. The owner's
     /// recovery code opens it (<see cref="IKeeper.RecoverAsync"/>); it may open again by itself (a domain back in reach, the
     /// old password restored); or, every way lost, the owner starts over (<see cref="IKeeper.ReplaceAsync"/>). <paramref name="Damaged"/>: waiting will not help. <paramref name="Found"/>
-    /// is the keeper's name for exactly the bytes refused (on Windows the first 16 bytes of their SHA-256, as lowercase
-    /// hex), so a replace takes those and no other; the layer above shows it, records the owner's consent with it, and
+    /// is the keeper's name for exactly the bytes refused (the first 16 bytes of their SHA-256, as lowercase hex), so a
+    /// replace takes those and no other; the layer above shows it, records the owner's consent with it, and
     /// tells a fault once for it.</summary>
     public sealed record Refused(bool Damaged, string Found, string Why, IReadOnlyList<string> SetAside) : Kept;
 
@@ -60,8 +60,8 @@ public abstract record Kept
     public sealed record NotProtected(string Why) : Kept;
 }
 
-/// <summary>The keeper of the sealing key, two ways at once in one keyring (<see cref="Keyring"/>), either of which opens
-/// it: the system's protection for this user (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), which
+/// <summary>The keeper of the sealing key (<see cref="Keeper"/> on every system), two ways at once in one keyring
+/// (<see cref="Keyring"/>), either of which opens it: the system's protection for this user (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), which
 /// opens it unattended, and a recovery code the owner keeps on paper (<see cref="RecoveryCode"/>), so the system's
 /// protection is never the only way. Any program of the user may ask the system for the key, and with it every value:
 /// the boundary every system's protection has.</summary>
@@ -84,13 +84,13 @@ public interface IKeeper
     /// given, the code in hand stays the way, and the answer is unavailable.</summary>
     ValueTask<Kept> NewRecoveryCodeAsync(CancellationToken ct = default);
 
-    /// <summary>The owner's act of starting over, every way lost: the keyring refused as <paramref name="found"/> is set
-    /// aside whole and a new one made, with a new recovery code. Only those
-    /// bytes move, and only while the keeper's last look still finds them refused (that look is the decision: a key that
-    /// opens again an instant after goes aside as the owner chose, whole); nothing is overwritten or deleted; keepers
-    /// replacing at once make one new key. Where the key is no longer the one found (another replaced it, it opens again,
-    /// it changed), nothing moves and the answer is what is there now. Once the refused key is aside the replace is done
-    /// whatever the caller does; a new key that cannot be put in place then is made by the next ask.</summary>
+    /// <summary>The owner's act of starting over, every way lost: a copy of the keyring refused as <paramref name="found"/>
+    /// is set aside whole, and a new one, with a new recovery code, written in its place. Only those bytes are copied, and
+    /// only while the keeper's last look still finds them refused (that look is the decision: a key that opens again an
+    /// instant after goes aside as the owner chose, whole); no copy set aside is overwritten, and nothing is deleted;
+    /// keepers replacing at once make one new key. Where the key is no longer the one found (another replaced it, it opens
+    /// again, it changed), nothing changes and the answer is what is there now. A replace cut short (a cancel, a crash)
+    /// leaves the refused keyring in place, perhaps its copy aside, which the next replace takes as it is.</summary>
     ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default);
 }
 

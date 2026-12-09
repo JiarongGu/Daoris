@@ -9,7 +9,7 @@ namespace Daoris.Hal;
 /// reads as the owner may type or paste it: any case, any spaces, line breaks or dashes between, I and L for 1, O for 0;
 /// one character mistyped is caught by the check before any key is tried, but for about one in a million, which the key's
 /// own tag then refuses.</summary>
-public static class RecoveryCode
+internal static class RecoveryCode
 {
     public const int Size = 20;
     const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -67,12 +67,12 @@ public static class RecoveryCode
     }
 }
 
-public enum SlotKind : byte { System = 1, Recovery = 2 }
+internal enum SlotKind : byte { System = 1, Recovery = 2 }
 
 /// <summary>One way to the key: the key wrapped by one protector. A system slot's bytes are that system's (on Windows a DPAPI
 /// blob of the key); a recovery slot's are the key in AES-256-GCM under a key drawn from the recovery code (HKDF-SHA256 with
 /// a salt of its own), the keyring's key id and the slot's kind bound in, so it opens no other keyring's key.</summary>
-public sealed record KeySlot(SlotKind Kind, byte[] Data)
+internal sealed record KeySlot(SlotKind Kind, byte[] Data)
 {
     const int Salt = 16, Nonce = 12, Tag = 16;
 
@@ -114,13 +114,13 @@ public sealed record KeySlot(SlotKind Kind, byte[] Data)
     static byte[] Bound(Guid keyId) => [.. "daoris keyring slot"u8, (byte)SlotKind.Recovery, .. keyId.ToByteArray()];
 }
 
-public enum KeyringShape { Whole, NotWhole, Later }
+internal enum KeyringShape { Whole, NotWhole, Later }
 
 /// <summary>The keyring file a keeper writes: a mark, a version, the key's id, then each slot as its kind, its length and its
 /// bytes, each kind once. Any one slot opens the key; a slot made again takes its kind's place, so the key never changes
 /// and no value is sealed again. A later version is a later build's keyring (a build that adds a kind of slot says so by
 /// its version); a kind this version does not know is damage.</summary>
-public sealed record Keyring(Guid KeyId, IReadOnlyList<KeySlot> Slots)
+internal sealed record Keyring(Guid KeyId, IReadOnlyList<KeySlot> Slots)
 {
     const byte Version = 1;
     const int Mark = 4, Head = Mark + 1 + 16;

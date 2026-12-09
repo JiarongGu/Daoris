@@ -17,7 +17,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
     /// <summary>The waits of an act another program's hold refuses for a moment (a scanner or an indexer looking at what was
-    /// just written holds a file without sharing its deletion): a whole write's rename, a delete. Ten, doubling from 1 ms
+    /// just written holds a file without sharing its deletion): a whole write's rename, a delete, a turn. Ten, doubling from 1 ms
     /// to 512 ms, about a second in all, then the refusal is told.</summary>
     static readonly TimeSpan[] HeldWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
 
@@ -48,10 +48,8 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => await Whole(path, content, replace: true, ct);
 
-    /// <summary>A whole write that lands only where nothing is, in one step: false, its temp gone, where a file is in the place
-    /// (a folder there is refused, as a whole write refuses it). Of writers racing to one place exactly one lands (design 56's
-    /// spike-7). The sealing key is made so.</summary>
-    internal ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => Whole(path, content, replace: false, ct);
+    /// <summary>Its temp gone where it does not land; of writers racing to one place exactly one lands (design 56's spike-7).</summary>
+    public ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => Whole(path, content, replace: false, ct);
 
     async ValueTask<bool> Whole(FilePath path, ReadOnlyMemory<byte> content, bool replace, CancellationToken ct)
     {
@@ -137,10 +135,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>A turn at the place: a file opened sharing nothing, gone when the turn is let go or its process ends, so no
-    /// turn outlives its holder. Another's turn is waited out as a whole write waits out a hold, then refused. The sealing
-    /// keyring's changes take turns so.</summary>
-    internal async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct)
+    /// <summary>A turn at the place: a file opened sharing nothing, gone when the turn is let go or its process ends. Another's
+    /// turn is waited out as a whole write waits out a hold, then refused.</summary>
+    public async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default)
     {
         var native = Native(path);
         SafeFileHandle? handle = null;
@@ -150,39 +147,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
             return handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
         }, error => Passing(error, native), ct);
         return refused == 0 ? handle! : throw Failure(path, refused);
-    }
-
-    /// <summary>Moves a file to the first of <paramref name="names"/> that is free, only while it holds
-    /// <paramref name="content"/>, read and renamed by one handle that lets no writer in; nothing is replaced. Another
-    /// program's passing hold is waited out as a whole write waits it out, then refused. The name it is at (a file moved to
-    /// the name it has keeps it); none where the file holds something else or is gone. A refused sealing key is set aside
-    /// so.</summary>
-    internal async ValueTask<FilePath?> MoveIfHoldingAsync(FilePath from, IEnumerable<FilePath> names, byte[] content, CancellationToken ct)
-    {
-        var native = Native(from);
-        SafeFileHandle? handle = null;
-        var refused = await Patiently(() =>
-        {
-            handle = CreateFileW(native, GenericRead | DeleteAccess, FileShare.Read | FileShare.Delete, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero);
-            return handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
-        }, error => Passing(error, native), ct);
-        if (refused != 0) return refused == NotFound ? null : throw Failure(from, refused);
-        using (handle!)
-        {
-            if (RandomAccess.GetLength(handle!) != content.Length) return null;
-            var held = new byte[content.Length];
-            for (int at = 0, read; at < held.Length; at += read)
-                if ((read = RandomAccess.Read(handle!, held.AsSpan(at), at)) == 0) return null;
-            if (!content.AsSpan().SequenceEqual(held)) return null;
-            foreach (var name in names)
-                switch (Rename(handle!, Native(name), replace: false))
-                {
-                    case 0: return name;
-                    case AlreadyExists: continue;
-                    case var error: throw Failure(name, error);
-                }
-            return null;
-        }
     }
 
     /// <summary>Every entry goes by its own handle, opened as itself (<see cref="Unlinking"/>); a file, or a folder, waits out

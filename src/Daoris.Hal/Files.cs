@@ -23,6 +23,15 @@ public interface IFiles
     /// writer holds stays. A cancel before the content is in place changes nothing; once it is, the write is done.</summary>
     ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default);
 
+    /// <summary>A whole write that lands only where nothing is, in one step: false, and nothing changed, where a file is in
+    /// the place, so of writers racing to one place exactly one lands. The rest is as a whole write.</summary>
+    ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default);
+
+    /// <summary>A turn at the place, among every program of this user on this machine: held until it is let go or its
+    /// holder ends, so no turn outlives its holder. Another's turn is waited out a while (about a second), then refused (an
+    /// <see cref="IOException"/>). Its folder must exist; the place is the turn's alone, and nothing else is kept there.</summary>
+    ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default);
+
     /// <summary>What is at the place; none where nothing is.</summary>
     ValueTask<Entry?> StatAsync(FilePath path);
 

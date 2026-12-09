@@ -92,12 +92,12 @@ public sealed class KeyringTests
     }
 
     [Theory]
-    [InlineData("", KeyringShape.NotWhole)]
-    [InlineData("6E6F742061206B657972696E67", KeyringShape.NotWhole)]   // no mark: something else in its place
-    [InlineData("DA054B52", KeyringShape.NotWhole)]                     // the mark alone
-    [InlineData("DA054B5202", KeyringShape.Later)]                      // a version this build does not read
-    public void A_file_that_is_not_a_whole_keyring_is_told_from_a_later_build_s(string hex, KeyringShape shape) =>
-        Assert.Equal(shape, Keyring.Read(Convert.FromHexString(hex), out _));
+    [InlineData("", false)]
+    [InlineData("6E6F742061206B657972696E67", false)]   // no mark: something else in its place
+    [InlineData("DA054B52", false)]                     // the mark alone
+    [InlineData("DA054B5202", true)]                    // a version this build does not read
+    public void A_file_that_is_not_a_whole_keyring_is_told_from_a_later_build_s(string hex, bool later) =>
+        Assert.Equal(later ? KeyringShape.Later : KeyringShape.NotWhole, Keyring.Read(Convert.FromHexString(hex), out _));
 
     /// <summary>A later build that adds a kind of slot says so by its version; a kind this build does not know in its own
     /// version is damage, which the owner can meet, never a later build's keyring left waiting for ever.</summary>

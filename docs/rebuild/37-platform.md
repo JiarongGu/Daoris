@@ -39,6 +39,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   list refuses its delete is emptied too. It runs in whole passes while any of the tree remains, as Orca's does;
   a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
+  A whole write may land only where nothing is (`CreateWholeAsync`), so of writers racing to one place one lands; a turn
+  (`HoldAsync`) is a place held among every program of the user and let go with its holder (on Windows a file opened
+  sharing nothing and gone when closed), another's waited out about a second, as a whole write waits out a hold.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
@@ -96,7 +99,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   of a folder tells nothing of its own rename. The folder is known by its identity (volume and file index), so the watch
   ends only when its path names another folder or none (Fable's second look, design 56's `fable-watch.md`; the spike
   `spike-6`).
-- **Sealing** (`Sealing`, `IKeeper`, `Kept`, `Keyring`, `RecoveryCode`, `SealResult`, `OpenResult`): one Daoris envelope
+- **Sealing** (`Sealing`, `IKeeper`, `Keeper`, `ISystemSlot`, `Kept`, `SealResult`, `OpenResult`): one Daoris envelope
   on every system, as Chromium's `os_crypt` and ASP.NET's data protection make theirs: a mark, a version, the key's id, a
   random nonce, and the value in AES-256-GCM with its tag, the version, the key's id and the purpose (whole text, as UTF-8)
   bound in; a key's id is its own SHA-256's first 16 bytes, so a key and its id cannot part. A sealing tells why nothing
@@ -116,16 +119,18 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   and whether waiting can help), since a refusal is no proof of loss (a domain user off the network opens it again once
   the domain is in reach). The owner's code opens it (`RecoverAsync`), and the system's way is made again, so no value
   is sealed again (where the system cannot make it again in this logon, the key opens for that keeper's life); a new code takes the old one's place (`NewRecoveryCodeAsync`); and, every way lost, starting over is
-  the owner's act (`ReplaceAsync`, given the hash the owner was shown): only those bytes are set aside, never a keyring
-  that opened at its last look, nothing is overwritten or deleted, and each answer names what was set aside until the
-  owner removes it. A keyring's making and changes take turns, on a lock file that goes with its holder; reading takes
+  the owner's act (`ReplaceAsync`, given the hash the owner was shown): a copy of only those bytes is set aside, then
+  the new keyring written in their place, never in place of a keyring that opened at its last look; no copy is
+  overwritten and nothing deleted, and each answer names what was set aside until the owner removes it. A keyring's making and changes take turns, on a lock file that goes with its holder; reading takes
   none. A sealing holds no key and asks on each act, so a
   key recovered or replaced in another run is followed at once. Above the platform: what the owner is shown and when it
   is asked again (the platform has no timer), whether a secret may be sealed before the code is confirmed, the record of
-  the owner's consent, a fault told once a hash. The way of keeping, the recovery code and its wrap are no system's and
-  live in the contract; on Windows the keeper keeps the keyring in one file in a folder the layer above gives (this
-  machine's, never roaming), the key in its system slot as a DPAPI blob for this user (Fable's looks, design 56's
-  `fable-seal.md`, `fable-seal-2.md`, `fable-keeper.md`, `fable-keeper-2.md`, Sol's design beside them,
+  the owner's consent, a fault told once a hash. One keeper (`Keeper`) keeps the keyring on every system, over the files
+  and the system's slot (`ISystemSlot`), as a group stands on its place, in one file in a folder the layer above gives
+  (this machine's, never roaming); a system gives only its slot (on Windows the key as a DPAPI blob for this user,
+  `Dpapi`), and the stand-in a slot in memory (`MemorySlot`), so the layers above test on the keeper every system runs
+  (Fable's looks, design 56's `fable-seal.md`, `fable-seal-2.md`, `fable-keeper.md`, `fable-keeper-2.md`,
+  `fable-keeper-3.md`, Sol's design beside them,
   `comparison-keeper.md`; the spike `spike-7`; the reviews). Who may open a value is the vault's and the gate's, above.
 - **Time**: .NET's `TimeProvider`, no interface of our own.
 
@@ -151,7 +156,11 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    the spike measured what DPAPI answers a blob it will not open and how creators racing to one name fare. The Host's
    DPAPI call left with it. 7b. The keyring (built): the key kept by the system and by a recovery code, designed again
    from a purpose brief by Fable and Sol after the owner's words, simplified at the owner's word ("简化一点就好": no
-   passphrase and no key file until a system needs them, which come as new slot kinds).
+   passphrase and no key file until a system needs them, which come as new slot kinds). 7c. The keeper written once
+   (built): the layer's whole reviews found the stand-in drifted from the Windows keeper, so its logic moved into the
+   contract over the files and a system slot, held to checks the stand-in and Windows both run; a refused keyring is set
+   aside as a copy in the keyring's turn rather than moved by the handle that read it, a move no other system has
+   (Fable's third look); a new code waits until the system's slot opens to the very key.
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
@@ -245,7 +254,7 @@ Known limits of sealing:
   Service all have. One key makes that one step rather than one a value; a keeper holds the key it last opened in memory
   while its file is unchanged.
 - A replace decides on the keeper's last look at the refused key: one that opens again in the instant after goes aside
-  as the owner chose, whole. A value another run seals with the old key in that instant reads as not ours after, as
+  as the owner chose, whole. What is set aside is a copy: the bytes the owner was shown, not the file's times. A value another run seals with the old key in that instant reads as not ours after, as
   every value sealed with it does.
 - Random nonces are safe for about 2^32 values a key; Daoris seals far fewer.
 - DPAPI's key for a user with a roaming profile travels with the profile: a keyring copied to another of that user's
