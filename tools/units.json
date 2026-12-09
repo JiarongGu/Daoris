@@ -223,9 +223,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1620,
+        "production": 1573,
         "tests": 1075,
-        "ratio": 0.67
+        "ratio": 0.69
       }
     },
     {
