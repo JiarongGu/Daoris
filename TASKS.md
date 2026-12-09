@@ -18,8 +18,8 @@ it is rewritten into its layer when that layer is built (`ROADMAP.md`).
 | 0 | Kernel | The microkernel landed (D414) | `36-microkernel.md` |
 | 1 | Hal | Next (D415): designed from a purpose brief, then rewritten in place. Today Windows only, with no split between what it offers and its implementation | `35-core-and-hal.md` |
 | 2 | Access | Its gate became the kernel's (D414); its policy goes to configuration and outside rules | |
-| 3 | Sessions (was Lines) | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief (1,228 / 916). Open: carrying a conversation file across accounts, parking an idle line | `05-lines.md` |
-| 3, 5 | Work and authority | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them (877 / 632). Open: a runner that starts a role's holder; the shared host (Exchange, later) | `06-work.md` |
+| 3 | Sessions (was Lines) | M1 landed 2026-12-01: start, submit, reds, words with two receipts, limits and moves, hand-over, crash recovery, the weighted brief, parking an idle line (1,228 / 916). Open: carrying a conversation file across accounts | `05-lines.md` |
+| 3, 5 | Work and authority | M1 landed 2026-12-01: asks, quests, the risk judge that never loosens, questions with five outcomes, casting, vacancy, the final exit, answers bound to who may give them, and (in the Host) a runner that starts a role's holder (877 / 632). Open: the shared host (Exchange, later) | `06-work.md` |
 | 4 | Drivers (was Agents) | Cut over 2026-12-01: contract, tables, accounts, the ACP door, the stub, runs, usage, resume and the account rows landed (1,550 production / 1,618 test lines against 7,000 / 5,000); the old Agents tree and its tests are deleted | `02-agents.md` |
 | 5 | Copies | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521) | `03-copies.md` |
 | 5 | Delivery | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
@@ -42,8 +42,6 @@ it is rewritten into its layer when that layer is built (`ROADMAP.md`).
 - **TASKGROUP1** (kernel): no background task is started and forgotten (`_ = Task.Run`, in the ACP transport, the Host's pipes, the
   holder runner, a session's pump): a kernel task group gives each one an owner, a cancel, a deadline and a logged fault, and a
   census of the forgotten ones only falls. In passing, where a slice touches that code.
-- **JOBOBJECT1** (kernel): the agents' processes sit in a job object of the Host, so a Host that dies takes their trees
-  with it instead of leaving them running on an account. In passing.
 - **TOOLSCS1** (tools): the land tool, the check runner and the censuses move to C#, so TypeScript only draws the window and
   runs Daoris's own plugins (D388). In passing, after the window's first slice.
 - **STOPTITLE1** (work, lines): a quest whose line the owner stopped stays `Off` and its title still blocks a new ask with the

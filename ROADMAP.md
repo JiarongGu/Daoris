@@ -34,14 +34,18 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 | Layer | Takes in from the tree | State |
 |---|---|---|
 | 0. The kernel | Kernel | Landed 2026-12-09 (D414) |
-| 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code the old kernel held (reference area) | Next: in design |
-| 2. System services: configuration, outside rules, guards, the vault, record readers, admission | Access's policy; what left the kernel (search, command patterns, path globs) | |
+| 1. The platform (Hal): an abstraction and one implementation per system | Hal; the Host's DPAPI; the platform code and case-insensitive path comparison the old kernel held (reference area) | Next: in design |
+| 2. System services: configuration, outside rules, guards, the vault, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | |
 | 3. The agent runtime and the driver interface | Sessions; Work's sessions | |
 | 4. Drivers, one per provider | Drivers | |
 | 5. Programs, plugins and the work flow | Copies, Delivery, Map, Plugins; Work's flow | |
 | 6. The surface: the host, the window, the console | Host, Views, Page, Desktop | |
 
 Beside the layers: the doctrine command (`daoris`, D381) and the tools. Knowledge needs no code (D385).
+
+The surface layer ends when, on a real repository, the owner signs an account in, asks in their own words, a real agent
+builds, the checks and a reader of another family pass, it lands, and the owner saw and answered everything through the
+window. The new install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D379).
 
 ## How a layer is built
 
@@ -55,8 +59,8 @@ Beside the layers: the doctrine command (`daoris`, D381) and the tools. Knowledg
   the layers inside it, and the old code it replaces leaves in the same change.
 - **Each slice:** `node tools/rebuild-checks.ts`, two reviews (close, and wide from another family), then
   `tools/land.ts`. A red main line comes first.
-- **The layer's end:** a whole review of the layer (its folders, logic, tests, and that it references nothing outward)
-  before the next layer starts.
+- **The layer's end:** `node tools/rebuild-checks.ts --all` (every suite, the slow ones too) and a whole review of the
+  layer (its folders, logic, tests, and that it references nothing outward) before the next layer starts.
 
 Each unit's production and test ceilings and its test ratio are in `tools/units.json`; `AGENTS.md` says how they move.
 
@@ -82,7 +86,7 @@ ratio, when a contract changes a third time after a layer outside was built on i
 | The second system grows back | Ceilings and the test ratio; a note that cannot fit is redrawn, not granted more |
 | No product the owner can run while the layers are rebuilt | The owner keeps the last old build; each layer runs headless in its tests |
 | Siblings move meanwhile (the window kit, the memory service) | Fixed in their own repositories by their own rules; pinned versions here |
-| What proves an act is the owner's | The kernel stamps the sender from the seat a message came through, and the owner holds every act by the charter's firm rules (D414) |
+| What proves an act is the owner's | The kernel stamps the sender from the seat a message came through, and the owner holds every act by the charter's firm rules (D414). The surface opens the owner's seat only at the window or the console that runs the host; any other caller of the command line is anonymous and reads rows (D380) |
 | Heavy runs bounded by a fixed count again | Admission from the machine's measured load (layer 2) |
 
 ## Later: Daoris as the container (the owner, 2026-12-02)

@@ -18,7 +18,8 @@ relative to this file.
 
 ## The rebuild's design notes (`rebuild/`)
 
-One note per slice, numbered by unit and wave; a unit's note is its contract until its area document is written in `areas/`.
+One note per slice, numbered as written (by unit and wave before D415); a unit's note is its contract until its area
+document is written in `areas/`. The order of the work is `../ROADMAP.md`'s alone; a route inside a note is history.
 A `-harvest` sheet lists the facts read out of the old product for that unit, with where each came from; a `-pass` note is a
 review of a design before it was built.
 
