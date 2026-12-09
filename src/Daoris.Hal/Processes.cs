@@ -34,9 +34,10 @@ public abstract record StartResult
     public sealed record NotStarted(StartFailure Why, string Detail) : StartResult;
 }
 
-public enum ExitKind { Finished, Killed }
+public enum ExitKind { Finished, Stopped, Killed }
 
-/// <summary>How a program ended: on its own with its code, or killed (the code is the system's).</summary>
+/// <summary>How a program ended: on its own, with its code; stopped, after it was asked to stop and before any kill, with
+/// its code (a program that ended as the ask came is told stopped too); or killed (the code is the system's).</summary>
 public sealed record Exit(ExitKind Kind, int Code);
 
 /// <summary>Where programs start: the machine's own place, or a group.</summary>
@@ -57,6 +58,10 @@ public interface IProcesses
 public interface IGroup : IProcesses, IAsyncDisposable
 {
     void Kill();
+
+    /// <summary>Stops every program in it and in its groups together, each as <see cref="ITree.StopAsync"/> does, under one
+    /// grace; the group starts on at once.</summary>
+    Task StopAsync(TimeSpan grace);
 }
 
 /// <summary>A started program and everything it starts. Its streams are bytes, written and read as they come: a program
@@ -80,4 +85,13 @@ public interface ITree : IAsyncDisposable
     /// <summary>Ends the whole tree at once; after the program's own end it changes nothing. Disposing does the same for a tree
     /// still running, then releases it; disposing again, or killing after, changes nothing.</summary>
     void Kill();
+
+    /// <summary>Asks the tree to stop, by the next polite step not yet taken, and returns at once: first its input ends;
+    /// asked again, the system's polite signal goes to every program of the tree (on Windows Ctrl+Break to the tree's
+    /// console). The signal is a courtesy: one that cannot be sent changes nothing else. After the end it changes nothing.</summary>
+    void RequestStop();
+
+    /// <summary>Stops the tree within the grace, as <see cref="Stopping"/> does: the input ends; a while after, the polite
+    /// signal if it still runs; at the grace, the kill. No grace kills at once.</summary>
+    Task<Exit> StopAsync(TimeSpan grace);
 }

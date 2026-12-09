@@ -1,7 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The platform layer on Windows (design 56, docs/rebuild/37-platform.md): what the contract in Daoris.Hal offers, done
-       with .NET's own libraries first and the system's calls where they lack one. -->
+       with .NET's own libraries first and the system's calls where they lack one. Its executable is the stop signal's
+       helper (Breaker.cs): attaching to a program's console is process-wide, so a short process of its own does it. -->
   <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
     <InternalsVisibleTo Include="Daoris.Hal.Windows.Tests" />

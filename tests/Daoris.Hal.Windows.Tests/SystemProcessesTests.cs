@@ -151,7 +151,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Assert.Equal("child ready", await Line(tree.Output));
         tree.RequestStop();   // the input ends
         tree.RequestStop();   // the signal, to every process on the tree's console
-        Assert.Equal(["break", "break"], new[] { await Line(tree.Output), await Line(tree.Output) });
+        Assert.Equal(new string?[] { "break", "break" }, new[] { await Line(tree.Output), await Line(tree.Output) });
         tree.Kill();
         Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Bound)).Kind);
     }

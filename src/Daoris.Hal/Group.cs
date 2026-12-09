@@ -31,6 +31,8 @@ public sealed class Group(IProcesses place) : IGroup
         foreach (var tree in Running()) tree.Kill();
     }
 
+    public Task StopAsync(TimeSpan grace) => Task.WhenAll(Running().Select(tree => tree.StopAsync(grace)));   // asked together: one deadline
+
     public ValueTask DisposeAsync()
     {
         lock (gate) ending ??= Task.Run(() => End(Running()));   // once it is set no start joins; the kills run outside the lock

@@ -41,11 +41,16 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   three pipe ends. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
   a program writing one stream while Daoris reads the other waits for ever). Its end is told once the job reports no
   process left, through the job's completion port (one thread for every job), so nothing it started still runs; a
-  kill gives a code of Daoris's own, so a kill that lands as a program ends by itself still tells its own end. A start
+  kill gives a code of Daoris's own, so a kill that lands as a program ends by itself still tells its own end; how a
+  tree ended is told from what Daoris did (killed, asked to stop) as libuv, .NET and Go record it. A start
   that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
-  memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping closes the
-  input, sends Ctrl+Break to the tree's group from a small helper process, waits a grace on the clock, then ends the
-  job. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
+  memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. A stop is staged,
+  one way for every implementation (`Stopping`, as Orca, Kubernetes and systemd stage theirs): the input ends, since
+  the agent tools end cleanly there and a signal with it would cut them short; a quarter of the grace later, at most a
+  second, the polite signal; at the grace, the kill. On Windows the signal is Ctrl+Break to every process on the tree's
+  own hidden console (group 0, no process group of its own, which would turn Ctrl+C off for the tree), sent by the
+  Windows implementation's own executable (attaching to a console is process-wide), a courtesy that never delays the
+  kill. A group's stop asks all its trees together under one grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A cap on a group's memory ends its tree with that cause.
 - **Load** (to come): a fresh reading per call of the machine and of each tree or group, with cumulative sums, so the
   asker derives rates from two readings and nothing samples in the background.
@@ -66,7 +71,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    ends each program in it and in its inner groups, and it starts on at once; disposing waits for them and refuses
    later starts. A host killed as a crash, or ending while four threads start programs loose and in groups, leaves
    nothing running (the test assembly's own entry is the host).
-4. Stopping: the Ctrl+Break helper (proved possible from a windowless desktop by design 56's spike), the grace, the kill.
+4. Stopping (built): staged as above, after a reading of how mature systems stop (design 56's `references.md`) and
+   Fable's answer on it; a crashing program ends at once rather than waiting on an error dialog.
 5. Load and caps. 6. Watching. 7. Sealing.
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
@@ -88,7 +94,11 @@ Known limits of the processes, from slice 2's reviews:
   new program's pipe end and hold its output open after it ended. Daoris starts its programs through the platform only.
 - The job's "no process left" notice is the system's, which it does not promise to deliver under a flooded port; the
   end is also told when the job reads empty as the program ends.
-- A program that ends by itself with Daoris's kill code (0xDA0510FF) is told as killed.
+- A program that starts a child with CREATE_BREAKAWAY_FROM_JOB fails: no job grants breakaway, so nothing leaves its tree.
+- The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
+  cannot reach the network; the layer that builds an environment gives it.
+- The stop's signal reaches the programs on the tree's console: one detached or with a console of its own gets only
+  the kill at the grace.
 - A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's
