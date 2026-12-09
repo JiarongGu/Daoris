@@ -10,7 +10,8 @@ public sealed class SealKey
     public SealKey(byte[] bytes)
     {
         if (bytes.Length != Sealing.KeySize) throw new ArgumentException($"a key is {Sealing.KeySize} bytes, not {bytes.Length}", nameof(bytes));
-        (Id, Bytes) = (new Guid(SHA256.HashData(bytes).AsSpan(0, 16)), bytes);
+        Bytes = [.. bytes];   // its own copy: a keeper may clear what it gave
+        Id = new Guid(SHA256.HashData(Bytes).AsSpan(0, 16));
     }
 
     public Guid Id { get; }
@@ -91,7 +92,8 @@ public abstract record OpenResult
 /// <summary>Seals small values (a token, a key the owner pastes) to this user on this machine, in one envelope on every
 /// system, the system keeping only the key (<see cref="IKeeper"/>), as Chromium's os_crypt does: a mark, a version, the
 /// key's id, a random nonce, and the value in AES-256-GCM with its tag; the version, the key's id and the purpose are bound
-/// in, so a value opens only for the purpose it was sealed for. A key, once given, is held for the process's life. Random
+/// in, so a value opens only for the purpose it was sealed for. It holds no key: each sealing and opening asks the keeper,
+/// so a key replaced in another run is followed at once, and while the key is refused nothing is sealed or opened. Random
 /// nonces are safe for about 2^32 values a key. Who may open a value is the layers' above.</summary>
 public sealed class Sealing(IKeeper keeper)
 {
@@ -102,17 +104,16 @@ public sealed class Sealing(IKeeper keeper)
 
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    SealKey? held;
-
     /// <summary>A purpose that is not whole text (half a surrogate pair) is refused: as UTF-8 it would read as another.</summary>
     public async ValueTask<SealResult> SealAsync(ReadOnlyMemory<byte> plain, string purpose, CancellationToken ct = default)
     {
         var bound = Strict.GetBytes(purpose);
-        return await Key(ct) switch
+        return await keeper.KeyAsync(ct) switch
         {
-            Kept.Unavailable u => new SealResult.Unavailable(u.Why),
+            Kept.Key key => new SealResult.Sealed(Seal(key.Value, plain.Span, bound)),
+            Kept.Refused r => new SealResult.Unavailable(r.Why),
             Kept.NotProtected n => new SealResult.NotProtected(n.Why),
-            var kept => new SealResult.Sealed(Seal(((Kept.Key)kept).Value, plain.Span, bound)),
+            var other => new SealResult.Unavailable(((Kept.Unavailable)other).Why),
         };
     }
 
@@ -126,28 +127,22 @@ public sealed class Sealing(IKeeper keeper)
         if (value.Length == Mark) return new OpenResult.Damaged("cut short after its mark");
         if (value.Span[Mark] != Version) return new OpenResult.NotOurs($"sealed in version {value.Span[Mark]}, which this build does not read");
         if (value.Length < Overhead) return new OpenResult.Damaged($"cut short at {value.Length} bytes");
-        return await Key(ct) switch
+        return await keeper.KeyAsync(ct) switch
         {
-            Kept.Unavailable u => new OpenResult.Unavailable(u.Why),
+            Kept.Key key => Open(key.Value, value.Span, bound),
+            Kept.Refused r => new OpenResult.Unavailable(r.Why),
             Kept.NotProtected => new OpenResult.NotOurs("no key is kept on this system"),
-            var kept => Open(((Kept.Key)kept).Value, value.Span, bound),
+            var other => new OpenResult.Unavailable(((Kept.Unavailable)other).Why),
         };
     }
 
     /// <summary>How secrets are kept now, for the layer above to tell the owner (as Orca tells how its secrets are sealed):
-    /// the keeper's answer on each ask. The first key it gives is held for sealing and opening, whatever it answers after.</summary>
-    public async ValueTask<Kept> StateAsync(CancellationToken ct = default)
-    {
-        var answer = await keeper.KeyAsync(ct);
-        if (answer is Kept.Key given) held ??= given.Value;
-        return answer;
-    }
+    /// the keeper's answer.</summary>
+    public ValueTask<Kept> StateAsync(CancellationToken ct = default) => keeper.KeyAsync(ct);
 
     /// <summary>The owner's act of starting over with a new key, the one refused as <paramref name="found"/> set aside
     /// (<see cref="IKeeper.ReplaceAsync"/>): the values sealed with it read as not ours from then on.</summary>
     public ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default) => keeper.ReplaceAsync(found, ct);
-
-    async ValueTask<Kept> Key(CancellationToken ct) => held is { } key ? new Kept.Key(key, []) : await StateAsync(ct);
 
     static byte[] Seal(SealKey key, ReadOnlySpan<byte> plain, byte[] purpose)
     {

@@ -1,28 +1,34 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 namespace Daoris.Hal.Windows;
 
 /// <summary>The sealing key on Windows: 32 random bytes the system's data protection seals for this user (DPAPI), in one
 /// file, `key`, in the folder the layer above gives, which must be this machine's and never roam: a mark, a version, then
 /// the system's blob (the key's id is its own hash, so nothing beside it can disagree). A new key is opened again before
-/// it is kept, so a logon whose data protection cannot work (one without the user's credentials, a profile not loaded)
-/// moves nothing and makes nothing; it is made by a whole write that lands only where nothing is, so of keepers racing the
-/// first makes it and the rest read it. A key the system will not open for this user is lost (another user's or machine's,
-/// or a reset password's: NTE_BAD_KEY_STATE; damaged or cut: ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER; design 56's
-/// spike-7): it is moved aside to `key.{its hash}.lost`, a name its own, by the handle that read it, so keepers that found
-/// it lost together leave one file aside and never move the key made after it; the old password opens it again, and every
-/// answer names it until the owner removes it. A file this build does not read, or any other refusal, makes nothing.
-/// DPAPI is called directly, as .NET's shared framework has no call for it (`ProtectedData` is a package of its own), with
-/// no entropy, which would sit beside the blob and protect nothing.</summary>
+/// it is kept, so a logon whose data protection cannot work makes nothing; it is made by a whole write that lands only
+/// where nothing is, so of keepers racing the first makes it and the rest read it. A key file the system will not open,
+/// or one damaged, is refused and left as it is: a refusal is no proof of loss (a domain user off the network opens it
+/// again once the domain is in reach; design 56's `fable-seal-2.md`), and ERROR_INVALID_DATA and ERROR_INVALID_PARAMETER,
+/// what a damaged or cut blob gave (design 56's spike-7), only say that waiting will not help. The owner's replace moves
+/// exactly the bytes refused, by the handle that read them, to `key.{their hash}.lost` (a suffix where that name is
+/// taken), never a key that opens, and every answer names what was set aside until the owner removes it. The key last
+/// opened is trusted while the file holds the bytes it came from, so an ask is one small read and no DPAPI call. DPAPI is
+/// called directly, as .NET's shared framework has no call for it (`ProtectedData` is a package of its own), with no
+/// entropy, which would sit beside the blob and protect nothing.</summary>
 public sealed class SystemKeeper(FilePath folder) : IKeeper
 {
     const byte Version = 1;
     const int Mark = 4, BlobAt = Mark + 1, Hashed = 16;
     static ReadOnlySpan<byte> Marked => [0xDA, 0x05, 0x4B, 0x59];
+    static readonly Regex SetAsideName = new(@"^key\.[0-9a-f]{32}(\.[1-9][0-9]*)?\.lost$", RegexOptions.CultureInvariant);
 
     readonly SystemFiles files = new();
+    Known? known;
+
+    sealed record Known(byte[] Held, SealKey Key);
 
     FilePath File => folder / "key";
 
@@ -30,34 +36,77 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
     {
         try
         {
-            FilePath? blocked = null;
-            for (var tries = 0; tries < 3; tries++)
+            for (var tries = 0; ; tries++)
             {
-                var held = await files.ReadAsync(File, ct);
-                if (held is not null)
-                {
-                    if (!held.AsSpan().StartsWith(Marked) || held.Length > Mark && held[Mark] != Version)
-                        return new Kept.Unavailable($"'{File}' is not a key this build reads, and is left as it is");
-                    var opened = Crypt(held[Math.Min(held.Length, BlobAt)..], protect: false, out var error);
-                    if (opened is { Length: Sealing.KeySize }) return await Found(opened);
-                    if (opened is not null) return new Kept.Unavailable($"'{File}' holds {opened.Length} bytes, not a key this build made");
-                    if (error is not (BadKeyState or InvalidData or InvalidParameter)) return Unavailable("would not open the key", error);
-                }
+                if (await files.ReadAsync(File, ct) is { } held) return await Judge(held);
+                if (tries == 2) return new Kept.Unavailable($"'{File}' changed under each of three asks");
                 if (Made(out var why) is not { } made) return why!;
-                var (key, blob) = made;
-                blocked = held is not null && !files.MoveIfHolding(File, Aside(held), held) ? Aside(held) : null;
-                byte[] record = [.. Marked, Version, .. blob];
-                await files.CreateFolderAsync(folder);
-                if (await files.CreateWholeAsync(File, record, ct)) return await Found(key);
-                CryptographicOperations.ZeroMemory(key);   // another keeper's landed first, or the lost one stayed: read again
+                try
+                {
+                    if (await Land(made, ct) is { } kept) return kept;   // else another keeper's landed first: it is read
+                }
+                finally { CryptographicOperations.ZeroMemory(made.Key); }
             }
-            return new Kept.Unavailable(blocked is null ? $"'{File}' changed under each of three asks"
-                : $"'{File}' can no longer be opened, and '{blocked}' already holds a key set aside: both are left as they are");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Kept.Unavailable($"'{File}': {e.Message}"); }
     }
 
-    public ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default) => throw new NotImplementedException(found);
+    public async ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default)
+    {
+        try
+        {
+            if (Made(out var why) is not { } made) return why!;   // a new key that opens in this logon, before anything moves
+            try
+            {
+                if (await files.ReadAsync(File, ct) is not { } held || Hash(held) != found) return await KeyAsync(ct);
+                var now = await Judge(held);
+                if (now is not Kept.Refused) return now;   // it opens again, or is a later build's: nothing moves
+                var names = Enumerable.Range(0, int.MaxValue).Select(n => folder / (n == 0 ? $"key.{found}.lost" : $"key.{found}.{n}.lost"));
+                if (files.MoveIfHolding(File, names, held) is null) return await KeyAsync(ct);   // it changed meanwhile
+                return await Land(made, ct) ?? await KeyAsync(ct);
+            }
+            finally { CryptographicOperations.ZeroMemory(made.Key); }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Kept.Unavailable($"'{File}': {e.Message}"); }
+    }
+
+    /// <summary>What the key file holds: the key; a later build's key, unavailable; or refused, damaged where waiting will
+    /// not help.</summary>
+    async ValueTask<Kept> Judge(byte[] held)
+    {
+        if (known is { } k && k.Held.AsSpan().SequenceEqual(held)) return new Kept.Key(k.Key, await SetAside());
+        if (held.Length > Mark && held.AsSpan().StartsWith(Marked) && held[Mark] != Version)
+            return new Kept.Unavailable($"'{File}' is a key of a later build, and is left as it is");
+        var (damaged, why) = (true, "it is not whole: a key of Daoris's begins with its mark and version");
+        if (held.Length > Mark && held.AsSpan().StartsWith(Marked))
+        {
+            if (Crypt(held[BlobAt..], protect: false, out var error) is { } opened)
+            {
+                if (opened.Length == Sealing.KeySize)
+                {
+                    var key = new SealKey(opened);
+                    CryptographicOperations.ZeroMemory(opened);
+                    known = new(held, key);
+                    return new Kept.Key(key, await SetAside());
+                }
+                CryptographicOperations.ZeroMemory(opened);
+                why = $"it opens to {opened.Length} bytes, not to a key";
+            }
+            else (damaged, why) = (error is InvalidData or InvalidParameter, $"the system's data protection will not open it: {new Win32Exception(error).Message}");
+        }
+        return new Kept.Refused(damaged, Hash(held), $"'{File}': {why}", await SetAside());
+    }
+
+    /// <summary>The new key's file put in place where none is; none where another keeper's landed first.</summary>
+    async ValueTask<Kept?> Land((byte[] Key, byte[] Blob) made, CancellationToken ct)
+    {
+        byte[] record = [.. Marked, Version, .. made.Blob];
+        await files.CreateFolderAsync(folder);
+        if (!await files.CreateWholeAsync(File, record, ct)) return null;
+        var key = new SealKey(made.Key);
+        known = new(record, key);
+        return new Kept.Key(key, await SetAside());
+    }
 
     /// <summary>A new key and its blob, the blob opened again to the same key; or why there is none.</summary>
     static (byte[] Key, byte[] Blob)? Made(out Kept.Unavailable? why)
@@ -67,27 +116,30 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
         var again = blob is null ? null : Crypt(blob, protect: false, out error);
         var same = again is not null && again.AsSpan().SequenceEqual(key);
         if (again is not null) CryptographicOperations.ZeroMemory(again);
-        why = same ? null : Unavailable(blob is null ? "would not seal a key" : "would not open a key it had just sealed", error);
+        why = same ? null : new($"the system's data protection {(blob is null ? "would not seal a key" : "would not open a key it had just sealed")}: {new Win32Exception(error).Message}");
         if (same) return (key, blob!);
         CryptographicOperations.ZeroMemory(key);
         return null;
     }
 
-    FilePath Aside(byte[] lost) => folder / $"key.{Convert.ToHexStringLower(SHA256.HashData(lost), 0, Hashed)}.lost";
+    /// <summary>What the owner is shown of a key file, and what a replace takes: the first 16 bytes of its SHA-256.</summary>
+    static string Hash(byte[] held) => Convert.ToHexStringLower(SHA256.HashData(held), 0, Hashed);
 
-    async ValueTask<Kept> Found(byte[] key)
+    /// <summary>The keys set aside in the folder, by name; none where it may not be listed, which hides nothing of the key.</summary>
+    async ValueTask<IReadOnlyList<string>> SetAside()
     {
-        var setAside = new List<string>();
-        await foreach (var entry in files.ListAsync(folder))
-            if (entry.Path.Name is { Length: 4 + 2 * Hashed + 5 } name && name.StartsWith("key.", StringComparison.Ordinal) && name.EndsWith(".lost", StringComparison.Ordinal))
-                setAside.Add(entry.Path.Text);
-        setAside.Sort(StringComparer.Ordinal);
-        return new Kept.Key(new SealKey(key), setAside);
+        var aside = new List<string>();
+        try
+        {
+            await foreach (var entry in files.ListAsync(folder))
+                if (entry.Kind == EntryKind.File && SetAsideName.IsMatch(entry.Path.Name)) aside.Add(entry.Path.Text);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        aside.Sort(StringComparer.Ordinal);
+        return aside;
     }
 
-    static Kept.Unavailable Unavailable(string what, int error) => new($"the system's data protection {what}: {new Win32Exception(error).Message}");
-
-    const int InvalidData = 13, InvalidParameter = 87, BadKeyState = unchecked((int)0x8009000B);
+    const int InvalidData = 13, InvalidParameter = 87;
 
     /// <summary>The data sealed or opened for this user, or none with the system's error. The system's prompt is forbidden.</summary>
     static byte[]? Crypt(byte[] data, bool protect, out int error)

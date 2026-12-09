@@ -137,25 +137,31 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>Moves a file to a free name only while it holds <paramref name="content"/>, read and renamed by one handle that
-    /// lets no writer in: true where the file holding it is now at the name (moved, or there already: a file moved to the name
-    /// it has keeps it); false where the file holds something else, is being written, is gone, or the name is another file's.
-    /// A lost sealing key is set aside so.</summary>
-    internal bool MoveIfHolding(FilePath from, FilePath to, ReadOnlySpan<byte> content)
+    /// <summary>Moves a file to the first of <paramref name="names"/> that is free, only while it holds
+    /// <paramref name="content"/>, read and renamed by one handle that lets no writer in; nothing is replaced. The name it
+    /// is at (a file moved to the name it has keeps it); none where the file holds something else, is being written, or is
+    /// gone. A refused sealing key is set aside so.</summary>
+    internal FilePath? MoveIfHolding(FilePath from, IEnumerable<FilePath> names, ReadOnlySpan<byte> content)
     {
         using var handle = CreateFileW(Native(from), GenericRead | DeleteAccess, FileShare.Read | FileShare.Delete, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero);
         if (handle.IsInvalid)
         {
             var refused = Marshal.GetLastPInvokeError();
-            return refused is NotFound or SharingViolation ? false : throw Failure(from, refused);
+            return refused is NotFound or SharingViolation ? null : throw Failure(from, refused);
         }
-        if (RandomAccess.GetLength(handle) != content.Length) return false;
+        if (RandomAccess.GetLength(handle) != content.Length) return null;
         var held = new byte[content.Length];
         for (int at = 0, read; at < held.Length; at += read)
-            if ((read = RandomAccess.Read(handle, held.AsSpan(at), at)) == 0) return false;
-        if (!content.SequenceEqual(held)) return false;
-        var error = Rename(handle, Native(to), replace: false);
-        return error == 0 || (error == AlreadyExists ? false : throw Failure(to, error));
+            if ((read = RandomAccess.Read(handle, held.AsSpan(at), at)) == 0) return null;
+        if (!content.SequenceEqual(held)) return null;
+        foreach (var name in names)
+            switch (Rename(handle, Native(name), replace: false))
+            {
+                case 0: return name;
+                case AlreadyExists: continue;
+                case var error: throw Failure(name, error);
+            }
+        return null;
     }
 
     /// <summary>Every entry goes by its own handle, opened as itself (<see cref="Unlinking"/>); a file, or a folder, waits out

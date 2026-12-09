@@ -136,7 +136,7 @@ public sealed class SystemKeeperTests : IDisposable
         File.Copy(aside, KeyFile, overwrite: true);   // the owner restores it by a copy, and it is refused again
         Assert.Equal(found, Assert.IsType<Kept.Refused>(await Ask(Folder)).Found);
         var again = await Key(Replace(Folder, found));
-        Assert.Equal([aside, (Folder / $"key.{found}.1.lost").Text], again.SetAside);
+        Assert.Equal(new[] { aside, (Folder / $"key.{found}.1.lost").Text }.Order(StringComparer.Ordinal), again.SetAside);
         Assert.All(again.SetAside, a => Assert.Equal(lost, File.ReadAllBytes(a)));
     }
 

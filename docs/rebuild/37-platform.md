@@ -105,15 +105,21 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   (the key unavailable now, or no keeper on this system: never a key of Daoris's own to fall back to); an opening is the
   value, not ours (no mark, a version this build does not read, another key's id: entered again), damaged (altered, cut
   short, or opened for another purpose, which the tag cannot tell apart: entered again, and a fault) or unavailable (wait,
-  ask nothing, overwrite nothing). A key the system can no longer open is set aside whole and a new one made, and each
-  answer names what was set aside until the owner removes it; any other refusal, or doubt, makes nothing. How the key is
-  kept now is the keeper's answer on each ask, a value the layer above shows the owner (`StateAsync`), as Orca shows how
-  its secrets are sealed; the first key given is held for the process's life. On Windows the key is 32 random bytes DPAPI
-  seals for this user, in one file in a folder the layer above gives (this machine's, never roaming), made by a whole
-  write that lands only where nothing is, once its blob has opened again in this logon; a lost one (another user's,
-  another machine's, a reset password's, damaged or cut) is moved aside under its own hash, by the handle that read it,
-  where the old password opens it again (Fable's second look, design 56's `fable-seal.md`; the spike `spike-7`; the
-  reviews). Who may open a value is the vault's and the gate's, above.
+  ask nothing, overwrite nothing). Asking never changes a key that is there: a key the system will not open, or one
+  damaged, is refused (`Kept.Refused`, with the hash of the bytes refused and whether waiting can help), and nothing is
+  sealed or opened while it is, since a refusal is no proof of loss (a domain user off the network opens it again once
+  the domain is in reach). Replacing it is the owner's act (`ReplaceAsync`, given the hash the owner was shown): only those
+  bytes are set aside, never a key that opens again, nothing is overwritten or deleted, keepers replacing at once make one
+  key, and each answer names what was set aside until the owner removes it. How the key is kept now is the keeper's
+  answer, a value the layer above shows the owner (`StateAsync`), as Orca shows how its secrets are sealed; a sealing holds
+  no key and asks on each act, so a key replaced in another run is followed at once. Above the platform: what the owner
+  is shown and when it is asked again (the owner's retry, a network change: the platform has no timer), the record of the
+  owner's consent with the hash, a fault told once a hash, and what a value pasted while the key is refused may be used
+  for. On Windows the key is 32 random bytes DPAPI seals for this user, in one file in a folder the layer above gives
+  (this machine's, never roaming), made by a whole write that lands only where nothing is, once its blob has opened again
+  in this logon; a replace moves the refused file under its own hash, by the handle that read it (Fable's looks, design
+  56's `fable-seal.md` and `fable-seal-2.md`; the spike `spike-7`; the reviews). Who may open a value is the vault's and
+  the gate's, above.
 - **Time**: .NET's `TimeProvider`, no interface of our own.
 
 ## Slices
@@ -233,6 +239,7 @@ Known limits of sealing:
   machines opens there. The folder the key lives in never roams, so only a copy made on purpose does.
 - A new key's file is flushed before its rename, the rename itself is not: a power loss in that moment can leave only its
   temp, which the next whole write of the key removes, and a value sealed with it in that moment reads as not ours.
-- A key set aside is restored by the owner (the old password back, the file renamed to `key`); a second loss of the same
-  key while its set-aside copy still holds the name makes nothing, as doubt.
-- A value sealed with a key set aside reads as not ours; nothing re-seals it.
+- A key set aside is restored by the owner (the old password back or the domain in reach, the file renamed to `key`).
+  A value sealed with it reads as not ours meanwhile; nothing tries the keys set aside or re-seals it (a later slice may:
+  the envelope's key id already tells which key a value needs).
+- While the key is refused nothing new can be sealed: the owner waits, or replaces it and enters every value again.
