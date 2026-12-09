@@ -50,6 +50,21 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
     }
 
+    [Theory]
+    [InlineData("car^et.cmd")]
+    [InlineData("amp&ersand.cmd")]
+    [InlineData("(paren).cmd")]
+    [InlineData("bang!.bat")]
+    public async Task A_batch_file_whose_name_holds_a_symbol_cmd_reads_runs_as_named(string name)
+    {
+        File.WriteAllText(scratch.Sub(name), "@\"%DAORIS_STUB%\" args %*\r\n");
+        var defined = new Dictionary<string, string>(Least) { ["DAORIS_STUB"] = Stub };
+        var started = new SystemProcesses().Start(new StartSpec(scratch.Sub(name), ["x"], defined, FilePath.Parse(scratch.Path)));
+        await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
+        Assert.Equal("\"x\"", await Line(tree.Output));
+        Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
+    }
+
     [Fact]
     public void A_file_no_runner_knows_never_starts()
     {

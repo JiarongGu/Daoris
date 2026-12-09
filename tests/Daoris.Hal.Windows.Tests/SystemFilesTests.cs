@@ -91,6 +91,61 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_delete_waits_out_another_program_holding_a_file_and_goes(bool tree)
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().CreateFolderAsync(root / "tree");
+        await new SystemFiles().WriteWholeAsync(root / "tree" / "a.bin", new byte[] { 1 });
+        using var hold = Held(Path.Combine("tree", "a.bin"));   // a fresh worktree a scanner is reading
+        var waits = 0;
+        var files = new SystemFiles(new AtOnce(_ =>
+        {
+            if (++waits == 2) hold.Dispose();
+        }));
+        await files.DeleteAsync(tree ? root / "tree" : root / "tree" / "a.bin", tree);
+        Assert.False(File.Exists(Path.Combine(scratch.Path, "tree", "a.bin")));
+        Assert.Equal(!tree, Directory.Exists(Path.Combine(scratch.Path, "tree")));
+        Assert.True(waits >= 2);
+    }
+
+    [Fact]
+    public async Task A_delete_held_off_past_its_patience_is_refused_and_leaves_the_file()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        using var holder = Held("a.bin");
+        var waits = 0;
+        var files = new SystemFiles(new AtOnce(_ =>
+        {
+            if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
+        }));
+        await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "a.bin").AsTask());
+        Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
+    }
+
+    [Fact]
+    public async Task A_file_moved_to_another_volume_is_refused_and_left_where_it_was()
+    {
+        var other = Path.Combine(Path.GetTempPath(), "daoris-move-" + Guid.NewGuid().ToString("N"));
+        if (string.Equals(Path.GetPathRoot(other), Path.GetPathRoot(scratch.Path), StringComparison.OrdinalIgnoreCase)) return;   // one volume here: nothing to cross
+        Directory.CreateDirectory(other);
+        try
+        {
+            var (files, root) = (new SystemFiles(), FilePath.Parse(scratch.Path));
+            await files.WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+            await Assert.ThrowsAsync<IOException>(() => files.MoveAsync(root / "a.bin", FilePath.Parse(other) / "a.bin").AsTask());   // a copy is no step
+            Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
+            Assert.False(File.Exists(Path.Combine(other, "a.bin")));
+        }
+        finally
+        {
+            Directory.Delete(other, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task A_whole_write_over_a_read_only_file_is_refused_at_once()
     {
