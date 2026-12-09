@@ -80,7 +80,8 @@ public interface IKeeper
 
     /// <summary>A new recovery code in the old one's place, given once (the paper lost, a code that never reached the owner,
     /// or the code out of the drawer after a recovery); the old one opens this keyring no more, though a copy of the keyring
-    /// made before still opens with it. Only while the key opens.</summary>
+    /// made before still opens with it. Only while the system's way opens the key: where it opens only by the code just
+    /// given, the code in hand stays the way, and the answer is unavailable.</summary>
     ValueTask<Kept> NewRecoveryCodeAsync(CancellationToken ct = default);
 
     /// <summary>The owner's act of starting over, every way lost: the keyring refused as <paramref name="found"/> is set

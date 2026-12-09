@@ -80,9 +80,7 @@ public sealed record KeySlot(SlotKind Kind, byte[] Data)
     {
         var data = new byte[Salt + Nonce + key.Length + Tag];
         RandomNumberGenerator.Fill(data.AsSpan(0, Salt + Nonce));
-        var wrapping = Wrapping(secret, data.AsSpan(0, Salt));
-        using var aes = new AesGcm(wrapping, Tag);
-        CryptographicOperations.ZeroMemory(wrapping);
+        using var aes = Wrap(secret, data.AsSpan(0, Salt));
         aes.Encrypt(data.AsSpan(Salt, Nonce), key, data.AsSpan(Salt + Nonce, key.Length), data.AsSpan(^Tag), Bound(new SealKey(key).Id));
         return new(SlotKind.Recovery, data);
     }
@@ -93,9 +91,7 @@ public sealed record KeySlot(SlotKind Kind, byte[] Data)
     {
         if (Kind != SlotKind.Recovery || Data.Length != Salt + Nonce + Sealing.KeySize + Tag) return null;
         var key = new byte[Sealing.KeySize];
-        var wrapping = Wrapping(secret, Data.AsSpan(0, Salt));
-        using var aes = new AesGcm(wrapping, Tag);
-        CryptographicOperations.ZeroMemory(wrapping);
+        using var aes = Wrap(secret, Data.AsSpan(0, Salt));
         try { aes.Decrypt(Data.AsSpan(Salt, Nonce), Data.AsSpan(Salt + Nonce, key.Length), Data.AsSpan(^Tag), key, Bound(keyId)); }
         catch (AuthenticationTagMismatchException) { return null; }
         if (new SealKey(key).Id == keyId) return key;
@@ -103,11 +99,16 @@ public sealed record KeySlot(SlotKind Kind, byte[] Data)
         return null;
     }
 
-    static byte[] Wrapping(ReadOnlySpan<byte> secret, ReadOnlySpan<byte> salt)
+    /// <summary>AES-GCM under the key drawn from the code's secret and the salt, the drawn key cleared once it is taken.</summary>
+    static AesGcm Wrap(ReadOnlySpan<byte> secret, ReadOnlySpan<byte> salt)
     {
-        var wrapping = new byte[Sealing.KeySize];
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, secret, wrapping, salt, "daoris keyring recovery"u8);
-        return wrapping;
+        Span<byte> wrapping = stackalloc byte[Sealing.KeySize];
+        try
+        {
+            HKDF.DeriveKey(HashAlgorithmName.SHA256, secret, wrapping, salt, "daoris keyring recovery"u8);
+            return new AesGcm(wrapping, Tag);
+        }
+        finally { CryptographicOperations.ZeroMemory(wrapping); }
     }
 
     static byte[] Bound(Guid keyId) => [.. "daoris keyring slot"u8, (byte)SlotKind.Recovery, .. keyId.ToByteArray()];

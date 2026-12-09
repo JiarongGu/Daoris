@@ -81,6 +81,11 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
         if (await files.ReadAsync(Ring, ct) is not { } held) return await Current(ct);   // made now, with its code
         var now = await Open(held);
         if (now.Raw is not { } raw) return now.Answer;
+        // The code in hand stays while the system's way does not open by itself (a key held only since a recovery): a new
+        // code then would be the only way, and lost with this process if it never reached the owner.
+        if (now.Ring?.Find(SlotKind.System) is not { } system || Crypt(system.Data, protect: false, out _) is not { } opens)
+            return new Kept.Unavailable($"'{Ring}': a new code waits until the system's way opens again, the code in hand being the only way now");
+        CryptographicOperations.ZeroMemory(opens);
         var code = RecoveryCode.New(out var secret);
         var slot = KeySlot.Recovery(raw, secret);
         CryptographicOperations.ZeroMemory(secret);

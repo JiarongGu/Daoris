@@ -29,6 +29,13 @@ public sealed class SystemKeeperTests : IDisposable
 
     public void Dispose() => scratch.Dispose();
 
+    /// <summary>The id of the code the keyring on disk holds, worked out apart from the keeper: its recovery slot's hash.</summary>
+    string CodeIdOnDisk()
+    {
+        Assert.Equal(KeyringShape.Whole, Keyring.Read(File.ReadAllBytes(RingFile), out var ring));
+        return Hash(ring!.Find(SlotKind.Recovery)!.Data);
+    }
+
     [Fact]
     public async Task The_keyring_is_made_once_with_its_recovery_code_given_once_and_a_value_sealed_in_one_run_opens_in_the_next()
     {
@@ -96,10 +103,12 @@ public sealed class SystemKeeperTests : IDisposable
     public async Task A_new_recovery_code_takes_the_old_one_s_place()
     {
         var made = await Key(Ask(Folder));
+        Assert.Equal(CodeIdOnDisk(), made.RecoveryCodeId);
         var renewed = await Key(new SystemKeeper(Folder).NewRecoveryCodeAsync().AsTask());
         Assert.Equal(made.Value.Id, renewed.Value.Id);
         Assert.NotEqual(made.NewRecoveryCode, renewed.NewRecoveryCode);
-        Assert.NotEqual(made.RecoveryCodeId, renewed.RecoveryCodeId);   // which code the owner confirmed is told by its id
+        Assert.Equal(CodeIdOnDisk(), renewed.RecoveryCodeId);   // which code the owner confirmed is told by its id
+        Assert.NotEqual(made.RecoveryCodeId, renewed.RecoveryCodeId);
         Assert.Equal(renewed.RecoveryCodeId, (await Key(Ask(Folder))).RecoveryCodeId);
         Spoil(KeysFolder, "another user's");
         Assert.IsType<Kept.Refused>(await Recover(Folder, made.NewRecoveryCode!));
@@ -207,10 +216,22 @@ public sealed class SystemKeeperTests : IDisposable
     }
 
     [Fact]
-    public async Task A_recovery_where_no_keyring_is_makes_none()
+    public async Task A_recovery_where_no_keyring_is_makes_none_and_a_new_code_there_makes_the_keyring()
     {
-        Assert.IsType<Kept.Unavailable>(await Recover(Folder, RecoveryCode.New(out _)));
+        Assert.Contains("no key to recover", Assert.IsType<Kept.Unavailable>(await Recover(Folder, RecoveryCode.New(out _))).Why);
         Assert.False(File.Exists(RingFile));
+        var made = await Key(new SystemKeeper(Folder).NewRecoveryCodeAsync().AsTask());   // made in the turn it already holds
+        Assert.NotNull(RecoveryCode.Read(made.NewRecoveryCode!));
+    }
+
+    [Fact]
+    public async Task The_first_keyring_waits_its_turn_and_while_another_holds_it_none_is_made()
+    {
+        Directory.CreateDirectory(KeysFolder);
+        using (new FileStream(Path.Combine(KeysFolder, "keyring.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            Assert.IsType<Kept.Unavailable>(await Ask(Folder));
+        Assert.False(File.Exists(RingFile));
+        Assert.NotNull((await Key(Ask(Folder))).NewRecoveryCode);
     }
 
     [Fact]
