@@ -36,6 +36,68 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         static extern bool FreeLibrary(IntPtr module);
     }
 
+    /// <summary>The watch's batches until one holds the path, or the watch ends; every batch taken.</summary>
+    static async Task<List<WatchBatch>> Until(IAsyncEnumerator<WatchBatch> changes, Func<WatchBatch, bool> enough)
+    {
+        var taken = new List<WatchBatch>();
+        using var bound = new CancellationTokenSource(Bound);
+        while (await changes.MoveNextAsync().AsTask().WaitAsync(bound.Token))
+        {
+            taken.Add(changes.Current);
+            if (enough(changes.Current)) break;
+        }
+        return taken;
+    }
+
+    [Fact]
+    public async Task A_watched_folder_renamed_in_its_case_alone_is_still_watched()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        Directory.CreateDirectory(scratch.Sub("Watched"));
+        await using var watch = new SystemFiles().Watch(root / "Watched", most: 1000);
+        var changes = watch.Changes().GetAsyncEnumerator();
+        Directory.Move(scratch.Sub("Watched"), scratch.Sub("watched"));   // the same folder, the same path as Windows reads it
+        await new SystemFiles().WriteWholeAsync(root / "Watched" / "after.txt", "a"u8.ToArray());
+        var taken = await Until(changes, batch => batch.Gone || batch.Paths.Contains(root / "Watched" / "after.txt"));
+        Assert.False(taken[^1].Gone);
+    }
+
+    [Fact]
+    public async Task A_folder_whose_name_ends_in_a_dot_is_watched_as_written()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        var files = new SystemFiles();
+        await files.CreateFolderAsync(root / "repo.");
+        await using var watch = files.Watch(root / "repo.", most: 1000);
+        var changes = watch.Changes().GetAsyncEnumerator();
+        await files.WriteWholeAsync(root / "repo." / "a.txt", "a"u8.ToArray());
+        var taken = await Until(changes, batch => batch.Paths.Contains(root / "repo." / "a.txt"));
+        Assert.Contains(root / "repo." / "a.txt", taken[^1].Paths);
+        await files.DeleteAsync(root / "repo.", tree: true);
+    }
+
+    [Fact]
+    public async Task A_folder_watched_by_its_short_name_ends_its_watch_when_it_is_moved_away()
+    {
+        // The system's temp folder, whose volume keeps short names where the test output's may not.
+        var place = Path.Combine(Path.GetTempPath(), "daoris-watch-" + Guid.NewGuid().ToString("N"));
+        var full = Path.Combine(place, "a folder with a long name");
+        Directory.CreateDirectory(full);
+        try
+        {
+            var shortName = new System.Text.StringBuilder(1024);
+            if (GetShortPathNameW(full, shortName, 1024) == 0 || Path.GetFileName(shortName.ToString()) == Path.GetFileName(full)) return;   // no short names here either
+            await using var watch = new SystemFiles().Watch(FilePath.Parse(place) / Path.GetFileName(shortName.ToString()), most: 1000);
+            var changes = watch.Changes().GetAsyncEnumerator();
+            Directory.Move(full, Path.Combine(place, "moved away"));
+            Assert.True((await Until(changes, batch => batch.Gone))[^1].Gone);
+        }
+        finally { Directory.Delete(place, true); }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern uint GetShortPathNameW(string longPath, System.Text.StringBuilder shortPath, uint length);
+
     /// <summary>A clock whose waits end at once, each told first to the test, which may let go of a hold or cancel then.</summary>
     sealed class AtOnce(Action<TimeSpan> waiting) : TimeProvider
     {
