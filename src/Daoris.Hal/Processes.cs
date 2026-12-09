@@ -48,10 +48,12 @@ public interface IProcesses
     IGroup OpenGroup();
 }
 
-/// <summary>Programs that share a fate, such as a session's and its helpers' (each helper a group inside it). Killing the
-/// group ends every program in it and in its groups at once, as killed, and nothing outside it; the group starts on.
-/// Disposing it ends what runs in it, waits for that, and releases it; a start after, in it or in a group inside it, is
-/// refused as <see cref="StartFailure.GroupEnded"/>. Nothing in a group outlives Daoris.</summary>
+/// <summary>Programs that share a fate, a group inside it sharing its fate as well. Killing the group ends every program
+/// started in it and in its groups, as killed, and nothing else; the group starts on at once. Disposing it ends what runs
+/// in it and waits for that; a start after, in it or in a group inside it, is refused as
+/// <see cref="StartFailure.GroupEnded"/>. As every program, none outlives the process that started it; what a program
+/// has a service of the system run for it is no part of its tree, nor of its group. <see cref="Group"/> is every
+/// implementation's.</summary>
 public interface IGroup : IProcesses, IAsyncDisposable
 {
     void Kill();

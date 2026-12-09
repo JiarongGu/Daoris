@@ -32,7 +32,10 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
-  kill-on-close job named at its creation (nested under a group's or the root's from slice 3), and dies with its root.
+  kill-on-close job named at its creation, held by Daoris alone, and dies with its root or with Daoris. A group
+  (`IGroup`, `Group`) is programs that share a fate: it starts in the place around it, the machine's or its outer
+  group, so each group knows every program started inside it; its kill ends each of them, and it holds no job, since a
+  job that is ending takes no new process until it has ended (a group's job comes with its caps, never ended).
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
   extension is one of PATHEXT, with each of PATHEXT); the environment is exactly the one given; it inherits exactly its
   three pipe ends. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
@@ -59,9 +62,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    with no process; an executable runs itself, a batch file runs through `cmd.exe` from the system folder with `cmd`'s
    own quoting (Rust's since CVE-2024-24576: `%` kept from expansion, quotes doubled, a line break refused), proved by
    one real round trip through a batch file. A PowerShell script is a row added the day a program needs one.
-3. Groups (built): a group is a kill-on-close job; a program in it is made in the jobs of its groups, outermost first,
-   then its own, so the system nests them; killing a group ends all in it and its inner groups, disposing waits for
-   them and refuses later starts. A host killed as a crash, or ending while four threads start programs, leaves
+3. Groups (built): one `Group` in the contract for every implementation, over the place it starts in; killing it
+   ends each program in it and in its inner groups, and it starts on at once; disposing waits for them and refuses
+   later starts. A host killed as a crash, or ending while four threads start programs loose and in groups, leaves
    nothing running (the test assembly's own entry is the host).
 4. Stopping: the Ctrl+Break helper (proved possible from a windowless desktop by design 56's spike), the grace, the kill.
 5. Load and caps. 6. Watching. 7. Sealing.
@@ -83,6 +86,12 @@ Known limits of the processes, from slice 2's reviews:
   new program's pipe end and hold its output open after it ended. Daoris starts its programs through the platform only.
 - The job's "no process left" notice is the system's, which it does not promise to deliver under a flooded port; the
   end is also told when the job reads empty as the program ends.
+- A program that ends by itself with Daoris's kill code (0xDA0510FF) is told as killed.
+- A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
+  wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
+- Starts in one group run one at a time, and its kill and its disposal wait for a start in progress.
+- What a program has a service of the system start for it (a scheduled task, a service, a COM server) is in none of
+  Daoris's jobs.
 - Another program of this user connecting to a new pipe in the instant before Daoris does makes that start fail; it
   reaches no data.
 - A command line is at most 32,766 characters on Windows, 8,190 for a batch file (cmd.exe's own line); a longer input
