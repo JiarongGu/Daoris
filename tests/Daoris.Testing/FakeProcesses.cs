@@ -162,7 +162,8 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
             Input = inputStream = new InputStream(input.Writer, exited.Task);
             Output = output.Reader.AsStream();
             Error = error.Reader.AsStream();
-            var io = new ProgramIo(spec.Arguments, spec.Environment, spec.WorkingFolder, input.Reader.AsStream(), output.Writer.AsStream(), error.Writer.AsStream(),
+            var io = new ProgramIo(spec.Arguments, spec.Environment, spec.WorkingFolder, input.Reader.AsStream(),
+                new ProgramOutput(output.Writer.AsStream(), killed.Token), new ProgramOutput(error.Writer.AsStream(), killed.Token),
                 TakeStopSignal: handler =>
                 {
                     lock (gate)
@@ -283,12 +284,11 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
             }
         }
 
-        /// <summary>Ends the program even where it waits to write output nobody reads, or to read input nobody writes.</summary>
+        /// <summary>Ends the program even where it waits to write output nobody reads (its writes are refused from now on, see
+        /// <see cref="ProgramOutput"/>), or to read input nobody writes.</summary>
         void EndProgram()
         {
             killed.Cancel();
-            output.Writer.CancelPendingFlush();
-            error.Writer.CancelPendingFlush();
             input.Reader.CancelPendingRead();
         }
 
@@ -311,6 +311,36 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
     /// <summary>The program's input as the caller writes it: refused, as a broken pipe is, once the program ended or its input
     /// ended, a write then waiting included.</summary>
+    /// <summary>A program's output as it writes it: every write and flush also ends at its kill, so a killed program writes
+    /// nothing, however often it tries (a runtime flushing its writer on the way out among them), as a killed process cannot.</summary>
+    sealed class ProgramOutput(Stream pipe, CancellationToken killed) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default)
+        {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, killed);
+            await pipe.WriteAsync(buffer, either.Token);
+        }
+
+        public override async Task FlushAsync(CancellationToken ct)
+        {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, killed);
+            await pipe.FlushAsync(either.Token);
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
+        public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count, default).GetAwaiter().GetResult();
+        public override void Flush() => FlushAsync(default).GetAwaiter().GetResult();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
+
     sealed class InputStream(PipeWriter writer, Task ended) : Stream
     {
         readonly object gate = new();
