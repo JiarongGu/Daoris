@@ -113,6 +113,15 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
+    public async Task A_flush_after_the_program_read_what_was_written_and_ended_is_no_failure()
+    {
+        await using var tree = Start("readline; exit 0");
+        await tree.Input.WriteAsync("x\n"u8.ToArray()).AsTask().WaitAsync(Bound);
+        await tree.Exited.WaitAsync(Bound);
+        await tree.Input.FlushAsync().WaitAsync(Bound);   // what was written was delivered: nothing is left to refuse
+    }
+
+    [Fact]
     public async Task A_program_that_ends_by_itself_says_its_code()
     {
         await using var tree = Start("exit 7");

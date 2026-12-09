@@ -12,6 +12,45 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
 
     public void Dispose() => scratch.Dispose();
 
+    /// <summary>Another program holding the file as a scanner or an indexer does: reading, not sharing its deletion.</summary>
+    FileStream Held(string name) => new(Path.Combine(scratch.Path, name), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    [Fact]
+    public async Task A_whole_write_waits_out_another_program_holding_the_file_and_lands()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        var holder = Held("a.bin");
+        var pauses = 0;
+        var files = new SystemFiles((_, _) =>
+        {
+            if (++pauses == 2) holder.Dispose();   // let go while the writer waits
+            return Task.CompletedTask;
+        });
+        await files.WriteWholeAsync(root / "a.bin", new byte[] { 2 });
+        Assert.Equal(new byte[] { 2 }, await files.ReadAsync(root / "a.bin"));
+        Assert.Equal(2, pauses);
+    }
+
+    [Fact]
+    public async Task A_whole_write_held_off_past_its_patience_is_refused_and_leaves_the_file_as_it_was_and_no_temp()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        using var holder = Held("a.bin");
+        var waited = TimeSpan.Zero;
+        var files = new SystemFiles((wait, _) =>
+        {
+            waited += wait;
+            return Task.CompletedTask;
+        });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());
+        Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
+        holder.Dispose();
+        Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
+        Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
+    }
+
     [Fact]
     public async Task A_true_name_spells_a_name_as_the_file_system_keeps_it()
     {
