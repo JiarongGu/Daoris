@@ -57,6 +57,8 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Kept.Unavailable($"'{File}': {e.Message}"); }
     }
 
+    public ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default) => throw new NotImplementedException(found);
+
     /// <summary>A new key and its blob, the blob opened again to the same key; or why there is none.</summary>
     static (byte[] Key, byte[] Blob)? Made(out Kept.Unavailable? why)
     {

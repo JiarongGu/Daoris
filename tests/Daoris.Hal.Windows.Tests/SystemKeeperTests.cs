@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Daoris.Testing;
 using Xunit;
@@ -14,7 +15,12 @@ public sealed class SystemKeeperTests : IDisposable
     string KeyFile => Path.Combine(KeysFolder, "key");
     FilePath Folder => FilePath.Parse(KeysFolder);
 
-    static async Task<Kept.Key> Key(IKeeper keeper) => Assert.IsType<Kept.Key>(await keeper.KeyAsync());
+    static async Task<Kept.Key> Key(Task<Kept> asked) => Assert.IsType<Kept.Key>(await asked);
+    static Task<Kept> Ask(FilePath folder) => new SystemKeeper(folder).KeyAsync().AsTask();
+    static Task<Kept> Replace(FilePath folder, string found) => new SystemKeeper(folder).ReplaceAsync(found).AsTask();
+
+    /// <summary>What the owner is shown of a key file: the first 16 bytes of its SHA-256.</summary>
+    static string Hash(byte[] file) => Convert.ToHexStringLower(SHA256.HashData(file), 0, 16);
 
     public void Dispose() => scratch.Dispose();
 
@@ -28,7 +34,8 @@ public sealed class SystemKeeperTests : IDisposable
 
     /// <summary>Spoils the key file in the folder as the system would no longer open it: its blob's master key altered, at 29
     /// after the file's 5-byte head and DPAPI's own 24 (what another user's, another machine's or a reset password's blob is
-    /// to this user); its last byte altered; its last byte cut; or the blob cut away, the head alone left.</summary>
+    /// to this user); its last byte altered; its last byte cut; the blob cut away, the head alone left; or another file
+    /// in its place.</summary>
     static byte[] Lose(string folder, string how)
     {
         var file = Path.Combine(folder, "key");
@@ -38,75 +45,109 @@ public sealed class SystemKeeperTests : IDisposable
             "another user's" => [.. bytes[..29], (byte)(bytes[29] ^ 0xFF), .. bytes[30..]],
             "damaged" => [.. bytes[..^1], (byte)(bytes[^1] ^ 0xFF)],
             "cut" => bytes[..^1],
-            _ => bytes[..5],
+            "the head alone" => bytes[..5],
+            _ => Encoding.UTF8.GetBytes("not a key"),
         };
         File.WriteAllBytes(file, bytes);
         return bytes;
     }
 
     [Theory]
-    [InlineData("another user's")]
-    [InlineData("damaged")]
-    [InlineData("cut")]
-    [InlineData("the head alone")]
-    public async Task A_key_the_system_can_no_longer_open_is_set_aside_whole_and_named_until_it_is_removed(string how)
+    [InlineData("another user's", false)]
+    [InlineData("damaged", true)]
+    [InlineData("cut", true)]
+    [InlineData("the head alone", true)]
+    [InlineData("another file", true)]
+    public async Task A_key_the_system_will_not_open_is_refused_and_left_as_it_is(string how, bool damaged)
     {
-        var old = await Key(new SystemKeeper(Folder));
+        await Key(Ask(Folder));
         var lost = Lose(KeysFolder, how);
-        var made = await Key(new SystemKeeper(Folder));
+        var refused = Assert.IsType<Kept.Refused>(await Ask(Folder));
+        Assert.Equal((damaged, Hash(lost)), (refused.Damaged, refused.Found));
+        Assert.IsType<Kept.Refused>(await Ask(Folder));
+        Assert.Equal(lost, File.ReadAllBytes(KeyFile));
+        Assert.Equal(["key"], Directory.GetFiles(KeysFolder).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task A_replace_sets_the_refused_key_aside_whole_and_makes_a_new_one_named_until_the_aside_is_removed()
+    {
+        var old = await Key(Ask(Folder));
+        var lost = Lose(KeysFolder, "another user's");
+        var found = Assert.IsType<Kept.Refused>(await Ask(Folder)).Found;
+        var made = await Key(Replace(Folder, found));
         Assert.NotEqual(old.Value.Id, made.Value.Id);
-        var aside = Assert.Single(made.SetAside);
+        var aside = (Folder / $"key.{found}.lost").Text;
+        Assert.Equal([aside], made.SetAside);
         Assert.Equal(lost, File.ReadAllBytes(aside));
-        var later = await Key(new SystemKeeper(Folder));   // another run: still told, until the owner removes it
+        var later = await Key(Ask(Folder));   // another run: still told, until the owner removes it
         Assert.Equal((made.Value.Id, aside), (later.Value.Id, Assert.Single(later.SetAside)));
         File.Delete(aside);
-        Assert.Empty((await Key(new SystemKeeper(Folder))).SetAside);
+        Assert.Empty((await Key(Ask(Folder))).SetAside);
+    }
+
+    [Fact]
+    public async Task A_replace_moves_nothing_but_the_key_refused_as_the_owner_was_shown_it()
+    {
+        var kept = await Key(Ask(Folder));
+        Assert.Equal(kept.Value.Id, (await Key(Replace(Folder, Hash(File.ReadAllBytes(KeyFile))))).Value.Id);   // a key that opens stays
+        Lose(KeysFolder, "another user's");
+        var found = Assert.IsType<Kept.Refused>(await Ask(Folder)).Found;
+        Assert.Equal(found, Assert.IsType<Kept.Refused>(await Replace(Folder, new string('0', 32))).Found);   // not the key shown
+        var made = await Key(Replace(Folder, found));
+        Assert.Equal(made.Value.Id, (await Key(Replace(Folder, found))).Value.Id);   // asked again, once replaced: the new key stays
+        Assert.Equal(2, Directory.GetFiles(KeysFolder).Length);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Keepers_of_one_folder_asked_at_once_make_one_key_and_set_a_lost_one_aside_once(bool lost)
+    public async Task Keepers_of_one_folder_asked_at_once_make_one_key_and_replacing_at_once_set_the_refused_one_aside_once(bool replace)
     {
         for (var round = 0; round < 10; round++)
         {
-            var folder = scratch.Sub($"keys{round}");
-            if (lost) { await Key(new SystemKeeper(FilePath.Parse(folder))); Lose(folder, "another user's"); }
+            var folder = FilePath.Parse(scratch.Sub($"keys{round}"));
+            var found = "";
+            if (replace)
+            {
+                await Key(Ask(folder));
+                Lose(folder.Text, "another user's");
+                found = Assert.IsType<Kept.Refused>(await Ask(folder)).Found;
+            }
             using var together = new Barrier(6);   // every keeper running before any asks
-            var keys = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(async () =>
+            var keys = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() =>
             {
                 together.SignalAndWait();
-                return await Key(new SystemKeeper(FilePath.Parse(folder)));
+                return Key(replace ? Replace(folder, found) : Ask(folder));
             })));
             Assert.Single(keys.Select(k => k.Value.Id).Distinct());
-            Assert.All(keys, k => Assert.Equal(lost ? 1 : 0, k.SetAside.Count));
-            Assert.Equal(lost ? 2 : 1, Directory.GetFiles(folder).Length);   // the key, and what was set aside
+            Assert.All(keys, k => Assert.Equal(replace ? 1 : 0, k.SetAside.Count));
+            Assert.Equal(replace ? 2 : 1, Directory.GetFiles(folder.Text).Length);   // the key, and what was set aside
         }
     }
 
     [Fact]
-    public async Task A_key_lost_again_while_its_copy_set_aside_holds_the_name_is_left_as_it_is()
+    public async Task A_key_refused_again_while_its_copy_set_aside_holds_the_name_is_set_aside_beside_it()
     {
-        await Key(new SystemKeeper(Folder));
-        Lose(KeysFolder, "another user's");
-        var aside = Assert.Single((await Key(new SystemKeeper(Folder))).SetAside);
-        File.Copy(aside, KeyFile, overwrite: true);   // the owner restores it by a copy, and it is lost again
-        var (key, kept) = (File.ReadAllBytes(KeyFile), File.ReadAllBytes(aside));
-        Assert.IsType<Kept.Unavailable>(await new SystemKeeper(Folder).KeyAsync());
-        Assert.Equal(key, File.ReadAllBytes(KeyFile));
-        Assert.Equal(kept, File.ReadAllBytes(aside));
-        Assert.Equal(2, Directory.GetFiles(KeysFolder).Length);
+        await Key(Ask(Folder));
+        var lost = Lose(KeysFolder, "another user's");
+        var found = Assert.IsType<Kept.Refused>(await Ask(Folder)).Found;
+        var aside = Assert.Single((await Key(Replace(Folder, found))).SetAside);
+        File.Copy(aside, KeyFile, overwrite: true);   // the owner restores it by a copy, and it is refused again
+        Assert.Equal(found, Assert.IsType<Kept.Refused>(await Ask(Folder)).Found);
+        var again = await Key(Replace(Folder, found));
+        Assert.Equal([aside, (Folder / $"key.{found}.1.lost").Text], again.SetAside);
+        Assert.All(again.SetAside, a => Assert.Equal(lost, File.ReadAllBytes(a)));
     }
 
-    [Theory]
-    [InlineData("6E6F742061206B6579")]   // "not a key": no mark
-    [InlineData("DA054B5902000102")]     // the mark, then a version this build does not read: a later build's key
-    public async Task A_key_file_this_build_does_not_read_makes_nothing(string held)
+    [Fact]
+    public async Task A_key_file_of_a_later_build_makes_nothing()
     {
         Directory.CreateDirectory(KeysFolder);
-        File.WriteAllBytes(KeyFile, Convert.FromHexString(held));
-        Assert.IsType<Kept.Unavailable>(await new SystemKeeper(Folder).KeyAsync());
+        File.WriteAllBytes(KeyFile, [0xDA, 0x05, 0x4B, 0x59, 2, 0, 1, 2]);   // the mark, then a version this build does not read
+        Assert.IsType<Kept.Unavailable>(await Ask(Folder));
+        Assert.IsType<Kept.Unavailable>(await Replace(Folder, Hash(File.ReadAllBytes(KeyFile))));
         Assert.Equal(["key"], Directory.GetFiles(KeysFolder).Select(Path.GetFileName));
-        Assert.Equal(held, Convert.ToHexString(File.ReadAllBytes(KeyFile)));
+        Assert.Equal([0xDA, 0x05, 0x4B, 0x59, 2, 0, 1, 2], File.ReadAllBytes(KeyFile));
     }
 }

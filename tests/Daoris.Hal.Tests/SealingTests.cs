@@ -64,8 +64,9 @@ public sealed class SealingTests
     public async Task A_purpose_that_is_not_whole_text_is_refused()
     {
         var sealing = new Sealing(new MemoryKeeper());
+        var value = await Sealed(sealing, Token);
         await Assert.ThrowsAnyAsync<ArgumentException>(() => sealing.SealAsync(Token, "\uD800").AsTask());
-        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await sealing.OpenAsync(await Sealed(sealing, Token), "\uD800"));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => sealing.OpenAsync(value, "\uD800").AsTask());
     }
 
     [Theory]
@@ -101,33 +102,44 @@ public sealed class SealingTests
         Assert.IsType<OpenResult.NotOurs>(await new Sealing(new MemoryKeeper()).OpenAsync(Encoding.UTF8.GetBytes("a token kept as plain text, long enough to pass for an envelope"), Purpose));
 
     [Fact]
-    public async Task A_key_set_aside_is_named_by_the_state_and_its_values_are_not_ours()
+    public async Task The_state_is_the_keeper_s_answer_on_each_ask()
     {
         var keeper = new MemoryKeeper();
-        var old = await Sealed(new Sealing(keeper), Token);
-        var made = new Kept.Key(new SealKey(new byte[Sealing.KeySize]), ["keys/key.lost"]);
-        keeper.Answer = made;
         var sealing = new Sealing(keeper);
-        Assert.Equal(made, await sealing.StateAsync());
-        Assert.IsType<OpenResult.NotOurs>(await sealing.OpenAsync(old, Purpose));
+        Assert.IsType<Kept.Key>(await sealing.StateAsync());
+        keeper.Answer = new Kept.Unavailable("locked");
+        Assert.Equal(keeper.Answer, await sealing.StateAsync());
     }
 
-    [Fact]
-    public async Task Nothing_is_sealed_or_opened_while_the_key_is_unavailable_and_a_key_once_given_is_held()
+    public static TheoryData<Kept> NoKey => [new Kept.Unavailable("locked"), new Kept.Refused(false, "f00d", "will not open", [])];
+
+    [Theory]
+    [MemberData(nameof(NoKey))]
+    public async Task Nothing_is_sealed_or_opened_while_the_key_is_unavailable_or_refused(Kept answer)
     {
         var keeper = new MemoryKeeper();
         var value = await Sealed(new Sealing(keeper), Token);   // sealed in an earlier run
         var sealing = new Sealing(keeper);
-        keeper.Answer = new Kept.Unavailable("locked");
-        Assert.Equal("locked", Assert.IsType<SealResult.Unavailable>(await sealing.SealAsync(Token, Purpose)).Why);
+        keeper.Answer = answer;
+        Assert.IsType<SealResult.Unavailable>(await sealing.SealAsync(Token, Purpose));
         Assert.IsType<OpenResult.Unavailable>(await sealing.OpenAsync(value, Purpose));
         Assert.IsType<OpenResult.NotOurs>(await sealing.OpenAsync(Token, Purpose));   // what is not Daoris's needs no key to say so
-        Assert.Equal(keeper.Answer, await sealing.StateAsync());
         keeper.Answer = null;
         Assert.IsType<OpenResult.Opened>(await sealing.OpenAsync(value, Purpose));
-        keeper.Answer = new Kept.Unavailable("locked again");
-        Assert.IsType<SealResult.Sealed>(await sealing.SealAsync(Token, Purpose));
-        Assert.Equal(keeper.Answer, await sealing.StateAsync());   // the state is the keeper's now, the key held all the same
+    }
+
+    [Fact]
+    public async Task A_key_the_owner_replaces_seals_from_then_on_and_the_values_sealed_before_are_not_ours()
+    {
+        var keeper = new MemoryKeeper();
+        var sealing = new Sealing(keeper);
+        var old = await Sealed(sealing, Token);
+        keeper.Answer = new Kept.Refused(false, "f00d", "will not open", []);
+        Assert.IsType<Kept.Refused>(await sealing.ReplaceAsync("beef"));   // not the key the owner was shown: nothing changes
+        Assert.Single(Assert.IsType<Kept.Key>(await sealing.ReplaceAsync("f00d")).SetAside);
+        var value = await Sealed(sealing, Token);
+        Assert.IsType<OpenResult.Opened>(await sealing.OpenAsync(value, Purpose));
+        Assert.IsType<OpenResult.NotOurs>(await sealing.OpenAsync(old, Purpose));
     }
 
     [Fact]

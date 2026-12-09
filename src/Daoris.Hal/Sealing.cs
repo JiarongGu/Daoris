@@ -23,12 +23,19 @@ public abstract record Kept
 {
     Kept() { }
 
-    /// <summary>The key, and where each key the system could no longer open was set aside, for the owner to restore (on
-    /// Windows, once the old password is back) or remove: named on every answer until it is removed.</summary>
+    /// <summary>The key, and where each key the owner replaced was set aside, for the owner to restore (on Windows, once the
+    /// old password is back or the domain in reach) or remove: named on every answer until it is removed.</summary>
     public sealed record Key(SealKey Value, IReadOnlyList<string> SetAside) : Kept;
 
-    /// <summary>The system cannot give the key now (locked, its service out of reach, or in doubt): nothing was made, nothing
-    /// overwritten, and it is asked again next time.</summary>
+    /// <summary>The system holds a key it will not open now, or one damaged: nothing moves and nothing is made, so it may open
+    /// again (a domain back in reach, the old password restored) until the owner chooses to replace it
+    /// (<see cref="IKeeper.ReplaceAsync"/>). <paramref name="Damaged"/>: waiting will not help. <paramref name="Found"/>
+    /// names exactly the bytes refused, so a replace takes those and no other; the layer above shows it, records the
+    /// owner's consent with it, and tells a fault once for it.</summary>
+    public sealed record Refused(bool Damaged, string Found, string Why, IReadOnlyList<string> SetAside) : Kept;
+
+    /// <summary>The system cannot give the key now (its file held, out of reach, or written by a later build): nothing was
+    /// made, nothing moved, and it is asked again next time.</summary>
     public sealed record Unavailable(string Why) : Kept;
 
     /// <summary>This system keeps no key for Daoris, so nothing is sealed: there is no key of Daoris's own to fall back to.</summary>
@@ -41,9 +48,15 @@ public abstract record Kept
 public interface IKeeper
 {
     /// <summary>The key, made the first time it is asked for: two asking at once, in one process or in two, get the same one,
-    /// and no key is given before it is kept. A key the system can no longer open is set aside whole, never overwritten, and
-    /// a new one made; any other refusal, or any doubt, makes nothing and is told as unavailable.</summary>
+    /// and no key is given before it is kept. Asking never changes a key that is there: one the system will not open is
+    /// refused and left as it is.</summary>
     ValueTask<Kept> KeyAsync(CancellationToken ct = default);
+
+    /// <summary>The owner's act: the key refused as <paramref name="found"/> is set aside whole and a new one made. Only those
+    /// bytes move, and never once they open; nothing is overwritten or deleted; keepers replacing at once make one new key.
+    /// Where the key is no longer the one found (another replaced it, it opens again, it changed), nothing moves and the
+    /// answer is what is there now.</summary>
+    ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default);
 }
 
 /// <summary>A sealing: the value, Daoris's envelope; or why nothing could be sealed.</summary>
@@ -129,6 +142,10 @@ public sealed class Sealing(IKeeper keeper)
         if (answer is Kept.Key given) held ??= given.Value;
         return answer;
     }
+
+    /// <summary>The owner's act of starting over with a new key, the one refused as <paramref name="found"/> set aside
+    /// (<see cref="IKeeper.ReplaceAsync"/>): the values sealed with it read as not ours from then on.</summary>
+    public ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default) => keeper.ReplaceAsync(found, ct);
 
     async ValueTask<Kept> Key(CancellationToken ct) => held is { } key ? new Kept.Key(key, []) : await StateAsync(ct);
 
