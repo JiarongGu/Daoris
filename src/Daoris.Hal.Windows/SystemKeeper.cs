@@ -55,15 +55,16 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
     {
         try
         {
+            if (await files.ReadAsync(File, ct) is not { } held || Hash(held) != found) return await KeyAsync(ct);   // not the key shown
+            var now = await Judge(held);
+            if (now is not Kept.Refused) return now;   // it opens again, or is a later build's: nothing moves
             if (Made(out var why) is not { } made) return why!;   // a new key that opens in this logon, before anything moves
             try
             {
-                if (await files.ReadAsync(File, ct) is not { } held || Hash(held) != found) return await KeyAsync(ct);
-                var now = await Judge(held);
-                if (now is not Kept.Refused) return now;   // it opens again, or is a later build's: nothing moves
                 var names = Enumerable.Range(0, int.MaxValue).Select(n => folder / (n == 0 ? $"key.{found}.lost" : $"key.{found}.{n}.lost"));
                 if (files.MoveIfHolding(File, names, held) is null) return await KeyAsync(ct);   // it changed meanwhile
-                return await Land(made, ct) ?? await KeyAsync(ct);
+                // The refused key is aside: the replace is done, and its new key is put in place whatever the caller does now.
+                return await Land(made, CancellationToken.None) ?? await KeyAsync(CancellationToken.None);
             }
             finally { CryptographicOperations.ZeroMemory(made.Key); }
         }

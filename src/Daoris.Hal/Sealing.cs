@@ -31,12 +31,13 @@ public abstract record Kept
     /// <summary>The system holds a key it will not open now, or one damaged: nothing moves and nothing is made, so it may open
     /// again (a domain back in reach, the old password restored) until the owner chooses to replace it
     /// (<see cref="IKeeper.ReplaceAsync"/>). <paramref name="Damaged"/>: waiting will not help. <paramref name="Found"/>
-    /// names exactly the bytes refused, so a replace takes those and no other; the layer above shows it, records the
-    /// owner's consent with it, and tells a fault once for it.</summary>
+    /// is the keeper's name for exactly the bytes refused (on Windows the first 16 bytes of their SHA-256, as lowercase
+    /// hex), so a replace takes those and no other; the layer above shows it, records the owner's consent with it, and
+    /// tells a fault once for it.</summary>
     public sealed record Refused(bool Damaged, string Found, string Why, IReadOnlyList<string> SetAside) : Kept;
 
-    /// <summary>The system cannot give the key now (its file held, out of reach, or written by a later build): nothing was
-    /// made, nothing moved, and it is asked again next time.</summary>
+    /// <summary>The system cannot give the key now (its file held, out of reach, or written by a later build): this ask
+    /// made nothing, and it is asked again next time.</summary>
     public sealed record Unavailable(string Why) : Kept;
 
     /// <summary>This system keeps no key for Daoris, so nothing is sealed: there is no key of Daoris's own to fall back to.</summary>
@@ -54,9 +55,11 @@ public interface IKeeper
     ValueTask<Kept> KeyAsync(CancellationToken ct = default);
 
     /// <summary>The owner's act: the key refused as <paramref name="found"/> is set aside whole and a new one made. Only those
-    /// bytes move, and never once they open; nothing is overwritten or deleted; keepers replacing at once make one new key.
-    /// Where the key is no longer the one found (another replaced it, it opens again, it changed), nothing moves and the
-    /// answer is what is there now.</summary>
+    /// bytes move, and only while the keeper's last look still finds them refused (that look is the decision: a key that
+    /// opens again an instant after goes aside as the owner chose, whole); nothing is overwritten or deleted; keepers
+    /// replacing at once make one new key. Where the key is no longer the one found (another replaced it, it opens again,
+    /// it changed), nothing moves and the answer is what is there now. Once the refused key is aside the replace is done
+    /// whatever the caller does; a new key that cannot be put in place then is made by the next ask.</summary>
     ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default);
 }
 

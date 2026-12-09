@@ -233,7 +233,11 @@ Known limits of the processes, from slice 2's reviews:
 
 Known limits of sealing:
 - Any program of this user can open the key, and with it every value: the boundary DPAPI, the Keychain and the Secret
-  Service all have. One key makes that one step rather than one a value; the key stays in memory for the process's life.
+  Service all have. One key makes that one step rather than one a value; a keeper holds the key it last opened in memory
+  while its file is unchanged.
+- A replace decides on the keeper's last look at the refused key: one that opens again in the instant after goes aside
+  as the owner chose, whole. A value another run seals with the old key in that instant reads as not ours after, as
+  every value sealed with it does.
 - Random nonces are safe for about 2^32 values a key; Daoris seals far fewer.
 - DPAPI's key for a user with a roaming profile travels with the profile: a key file copied to another of that user's
   machines opens there. The folder the key lives in never roams, so only a copy made on purpose does.

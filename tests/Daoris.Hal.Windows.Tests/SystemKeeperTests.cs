@@ -102,7 +102,7 @@ public sealed class SystemKeeperTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Keepers_of_one_folder_asked_at_once_make_one_key_and_replacing_at_once_set_the_refused_one_aside_once(bool replace)
+    public async Task Keepers_of_one_folder_asked_at_once_make_one_key_and_replacing_at_once_amid_asks_set_the_refused_one_aside_once(bool replace)
     {
         for (var round = 0; round < 10; round++)
         {
@@ -114,12 +114,15 @@ public sealed class SystemKeeperTests : IDisposable
                 Lose(folder.Text, "another user's");
                 found = Assert.IsType<Kept.Refused>(await Ask(folder)).Found;
             }
-            using var together = new Barrier(6);   // every keeper running before any asks
-            var keys = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() =>
+            using var together = new Barrier(6);   // every keeper running before any asks; replacing, every other one asks
+            var answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => Task.Run(() =>
             {
                 together.SignalAndWait();
-                return Key(replace ? Replace(folder, found) : Ask(folder));
+                return replace && i % 2 == 0 ? Replace(folder, found) : Ask(folder);
             })));
+            Assert.All(answers.Where((_, i) => !replace || i % 2 == 0), a => Assert.IsType<Kept.Key>(a));
+            Assert.All(answers.Where(a => a is not Kept.Key), a => Assert.IsType<Kept.Refused>(a));   // an ask before the replace
+            var keys = answers.OfType<Kept.Key>().ToList();
             Assert.Single(keys.Select(k => k.Value.Id).Distinct());
             Assert.All(keys, k => Assert.Equal(replace ? 1 : 0, k.SetAside.Count));
             Assert.Equal(replace ? 2 : 1, Directory.GetFiles(folder.Text).Length);   // the key, and what was set aside
@@ -127,17 +130,20 @@ public sealed class SystemKeeperTests : IDisposable
     }
 
     [Fact]
-    public async Task A_key_refused_again_while_its_copy_set_aside_holds_the_name_is_set_aside_beside_it()
+    public async Task A_key_refused_again_while_its_set_aside_name_is_taken_is_set_aside_beside_it()
     {
         await Key(Ask(Folder));
         var lost = Lose(KeysFolder, "another user's");
         var found = Assert.IsType<Kept.Refused>(await Ask(Folder)).Found;
         var aside = Assert.Single((await Key(Replace(Folder, found))).SetAside);
         File.Copy(aside, KeyFile, overwrite: true);   // the owner restores it by a copy, and it is refused again
+        File.WriteAllText(aside, "the owner's own");   // and something of the owner's holds the name it was set aside under
         Assert.Equal(found, Assert.IsType<Kept.Refused>(await Ask(Folder)).Found);
         var again = await Key(Replace(Folder, found));
-        Assert.Equal(new[] { aside, (Folder / $"key.{found}.1.lost").Text }.Order(StringComparer.Ordinal), again.SetAside);
-        Assert.All(again.SetAside, a => Assert.Equal(lost, File.ReadAllBytes(a)));
+        var beside = (Folder / $"key.{found}.1.lost").Text;
+        Assert.Equal(new[] { aside, beside }.Order(StringComparer.Ordinal), again.SetAside);
+        Assert.Equal("the owner's own", File.ReadAllText(aside));
+        Assert.Equal(lost, File.ReadAllBytes(beside));
     }
 
     [Fact]
