@@ -86,12 +86,14 @@ public interface ITree : IAsyncDisposable
     /// still running, then releases it; disposing again, or killing after, changes nothing.</summary>
     void Kill();
 
-    /// <summary>Asks the tree to stop, by the next polite step not yet taken, and returns at once: first its input ends;
-    /// asked again, the system's polite signal goes to every program of the tree (on Windows Ctrl+Break to the tree's
-    /// console). The signal is a courtesy: one that cannot be sent changes nothing else. After the end it changes nothing.</summary>
+    /// <summary>Asks the tree to stop, by the next polite step not yet taken, and returns at once: first its input ends,
+    /// and a write left waiting on it or made after is refused; asked again, the system's polite signal, which the
+    /// programs of the tree able to take it may take to end cleanly. The signal is a courtesy, sent only where it reaches
+    /// nothing outside the tree: one that cannot be sent changes nothing else. After the end it changes nothing.</summary>
     void RequestStop();
 
     /// <summary>Stops the tree within the grace, as <see cref="Stopping"/> does: the input ends; a while after, the polite
-    /// signal if it still runs; at the grace, the kill. No grace kills at once.</summary>
+    /// signal if it still runs; at the grace, the kill. No grace kills at once. A stop under way is joined, its grace
+    /// standing.</summary>
     Task<Exit> StopAsync(TimeSpan grace);
 }

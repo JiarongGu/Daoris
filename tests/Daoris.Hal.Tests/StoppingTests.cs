@@ -92,7 +92,7 @@ public sealed class StoppingTests
     {
         var clock = new ManualClock();
         var tree = new Tree(clock);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Stopping.Within(tree.Steps, TimeSpan.FromMilliseconds(graceMs), clock));
+        Assert.Throws<ArgumentOutOfRangeException>(() => { _ = Stopping.Within(tree.Steps, TimeSpan.FromMilliseconds(graceMs), clock); });   // at the call, not in its task
         Assert.Empty(tree.Taken);
     }
 }

@@ -31,14 +31,35 @@ public static class Behaviour
         await using var output = new StreamWriter(io.Output, Utf8) { AutoFlush = true, NewLine = "\n" };
         using var steps = CancellationTokenSource.CreateLinkedTokenSource(killed);
         var broken = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var script = Steps(io, output, steps.Token, broken);
+        var script = Steps(io, new Speaker(output), steps.Token, broken);
         if (await Task.WhenAny(script, broken.Task) == script) return await script;
         steps.Cancel();   // the signal ended it: what the script waited on goes
         try { await script; } catch (OperationCanceledException) { }
         return await broken.Task;
     }
 
-    static async Task<int> Steps(ProgramIo io, StreamWriter output, CancellationToken killed, TaskCompletionSource<int> broken)
+    /// <summary>The output, one line at a time: the signal's `break` comes from another thread and waits its turn.</summary>
+    sealed class Speaker(StreamWriter output)
+    {
+        readonly SemaphoreSlim turn = new(1, 1);
+
+        public async Task Say(string? line, CancellationToken ct)
+        {
+            await turn.WaitAsync(ct);
+            try { await output.WriteLineAsync(line); }
+            finally { turn.Release(); }
+        }
+
+        public void SayNow(string line)
+        {
+            turn.Wait();
+            try { output.WriteLine(line); }
+            catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }   // it ended meanwhile
+            finally { turn.Release(); }
+        }
+    }
+
+    static async Task<int> Steps(ProgramIo io, Speaker output, CancellationToken killed, TaskCompletionSource<int> broken)
     {
         await using var error = new StreamWriter(io.Error, Utf8) { AutoFlush = true, NewLine = "\n" };
         using var input = new StreamReader(io.Input, Utf8);
@@ -47,14 +68,14 @@ public static class Behaviour
             var (verb, rest) = step.IndexOf(' ') is var at and > 0 ? (step[..at], step[(at + 1)..]) : (step, "");
             switch (verb)
             {
-                case "print": await output.WriteLineAsync(rest); break;
+                case "print": await output.Say(rest, killed); break;
                 case "eprint": await error.WriteLineAsync(rest); break;
-                case "readline": await output.WriteLineAsync(await input.ReadLineAsync(killed)); break;
-                case "echo": while (await input.ReadLineAsync(killed) is { } line) await output.WriteLineAsync(line); break;
-                case "env": await output.WriteLineAsync(io.Environment.TryGetValue(rest, out var value) ? value : "<absent>"); break;
-                case "cwd": await output.WriteLineAsync(io.WorkingFolder.Text); break;
-                case "args": foreach (var argument in io.Arguments.Skip(1)) await output.WriteLineAsync(JsonSerializer.Serialize(argument)); break;
-                case "bulk": await output.WriteLineAsync(new string('x', int.Parse(rest))); break;
+                case "readline": await output.Say(await input.ReadLineAsync(killed), killed); break;
+                case "echo": while (await input.ReadLineAsync(killed) is { } line) await output.Say(line, killed); break;
+                case "env": await output.Say(io.Environment.TryGetValue(rest, out var value) ? value : "<absent>", killed); break;
+                case "cwd": await output.Say(io.WorkingFolder.Text, killed); break;
+                case "args": foreach (var argument in io.Arguments.Skip(1)) await output.Say(JsonSerializer.Serialize(argument), killed); break;
+                case "bulk": await output.Say(new string('x', int.Parse(rest)), killed); break;
                 case "exit": return int.Parse(rest);
                 case "hang": await Task.Delay(Timeout.Infinite, killed); break;
                 case "spawn": (io.Spawn ?? throw new NotSupportedException("only a real program spawns"))(rest.Replace('|', ';')); break;
@@ -62,19 +83,19 @@ public static class Behaviour
                     int? code = rest == "ignore" ? null : int.Parse(rest);
                     io.TakeStopSignal().Register(() =>
                     {
-                        lock (output) output.WriteLine("break");
+                        output.SayNow("break");
                         if (code is { } ending) broken.TrySetResult(ending);
                     });
                     break;
                 case "crash": throw new InvalidOperationException("the stub crashes, as asked");
                 case "hold":
                     var held = new FileStream(rest, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
-                    await output.WriteLineAsync($"holding {Environment.ProcessId}");
+                    await output.Say($"holding {Environment.ProcessId}", killed);
                     await Task.Delay(Timeout.Infinite, killed);
                     GC.KeepAlive(held);
                     break;
-                case "nowait": await output.WriteLineAsync(NoWait()); break;
-                case "joinconsole": await output.WriteLineAsync(FreeConsole() && AttachConsole(uint.Parse(rest)) ? "joined" : $"error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}"); break;
+                case "nowait": await output.Say(NoWait(), killed); break;
+                case "joinconsole": await output.Say(FreeConsole() && AttachConsole(uint.Parse(rest)) ? "joined" : $"error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}", killed); break;
                 default: throw new ArgumentException($"the stub knows no step '{step}'");
             }
         }

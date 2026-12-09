@@ -47,10 +47,13 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. A stop is staged,
   one way for every implementation (`Stopping`, as Orca, Kubernetes and systemd stage theirs): the input ends, since
   the agent tools end cleanly there and a signal with it would cut them short; a quarter of the grace later, at most a
-  second, the polite signal; at the grace, the kill. On Windows the signal is Ctrl+Break to every process on the tree's
-  own hidden console (group 0, no process group of its own, which would turn Ctrl+C off for the tree), sent by the
-  Windows implementation's own executable (attaching to a console is process-wide), a courtesy that never delays the
-  kill. A group's stop asks all its trees together under one grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
+  second, the polite signal; at the grace, the kill. Each step is taken once, a second stop joins the first, and once
+  the input ends a write to it is refused. On Windows the signal is Ctrl+Break to every process on the tree's own
+  hidden console (group 0, no process group of its own, which would turn Ctrl+C off for the tree), sent only when every
+  process on that console is the tree's: Daoris signals nothing it did not start. Attaching to a console is
+  process-wide, so a helper sends it: the composing host started again with the helper's verb (as Chromium starts its
+  helpers), one at a time, a courtesy that never delays the kill. A group's stop asks all its trees together under one
+  grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A cap on a group's memory ends its tree with that cause.
 - **Load** (to come): a fresh reading per call of the machine and of each tree or group, with cumulative sums, so the
   asker derives rates from two readings and nothing samples in the background.
@@ -97,8 +100,9 @@ Known limits of the processes, from slice 2's reviews:
 - A program that starts a child with CREATE_BREAKAWAY_FROM_JOB fails: no job grants breakaway, so nothing leaves its tree.
 - The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
   cannot reach the network; the layer that builds an environment gives it.
-- The stop's signal reaches the programs on the tree's console: one detached or with a console of its own gets only
-  the kill at the grace.
+- The stop's signal reaches the programs on a console only the tree shares: one detached, or on a console of its own
+  or another's, gets only the kill at the grace, as does a tree of more than 1,024 processes.
+- A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
 - A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's

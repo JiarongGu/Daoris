@@ -39,22 +39,25 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         readonly Pipe input = new(), output = new(), error = new();
         readonly CancellationTokenSource killed = new(), signal = new();
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly InputStream inputStream;
         readonly TimeProvider time;
-        const int Runs = 0, KilledFirst = 1, EndedFirst = 2;
-        int state;   // a kill or the program's own end, whichever came first, decided once: as the system keeps a code set first
-        int asks, signalEnded, disposed;
-        volatile bool takes;   // the program took the signal itself
+        readonly object gate = new();   // every step of a stop or a kill, and the end, one at a time
+        enum End { None, Killed, Itself, BySignal }
+        End end;   // what ended it first, decided once: as the system keeps a code set first
+        bool asked, inputEnded, signalled, takes;
+        Task<Exit>? stopping;
+        int disposed;
 
         public FakeTree(int id, FakeProgram program, StartSpec spec, TimeProvider time)
         {
             (Id, this.time) = (id, time);
-            Input = new InputStream(input.Writer, exited.Task);
+            Input = inputStream = new InputStream(input.Writer, exited.Task);
             Output = output.Reader.AsStream();
             Error = error.Reader.AsStream();
             var io = new ProgramIo(spec.Arguments, spec.Environment, spec.WorkingFolder, input.Reader.AsStream(), output.Writer.AsStream(), error.Writer.AsStream(),
                 TakeStopSignal: () =>
                 {
-                    takes = true;
+                    lock (gate) takes = true;
                     return signal.Token;
                 });
             _ = Task.Run(async () =>
@@ -63,13 +66,21 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
                 try { code = await program(io, killed.Token); }
                 catch (OperationCanceledException) when (killed.IsCancellationRequested) { code = 1; }
                 catch (Exception) { code = 1; }   // a program that throws ends with a failure, as one the runtime ends would
-                if (Volatile.Read(ref signalEnded) == 1) code = SignalCode;
-                var kind = Interlocked.CompareExchange(ref state, EndedFirst, Runs) == KilledFirst ? ExitKind.Killed
-                    : Volatile.Read(ref asks) > 0 ? ExitKind.Stopped : ExitKind.Finished;
+                Exit exit;
+                lock (gate)
+                {
+                    if (end == End.None) end = End.Itself;
+                    exit = end switch
+                    {
+                        End.Killed => new(ExitKind.Killed, code),
+                        End.BySignal => new(ExitKind.Stopped, SignalCode),
+                        _ => new(asked ? ExitKind.Stopped : ExitKind.Finished, code),
+                    };
+                }
                 await output.Writer.CompleteAsync();
                 await error.Writer.CompleteAsync();
                 await input.Reader.CompleteAsync();
-                exited.TrySetResult(new Exit(kind, code));
+                exited.TrySetResult(exit);
             });
         }
 
@@ -81,21 +92,50 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         public void Kill()
         {
-            if (Interlocked.CompareExchange(ref state, KilledFirst, Runs) == Runs) End();   // else it ended, or a kill came already
+            lock (gate)
+            {
+                if (end != End.None) return;   // it ended, or a kill came already
+                end = End.Killed;
+            }
+            EndProgram();
         }
 
         public void RequestStop()
         {
-            if (exited.Task.IsCompleted) return;
-            if (Interlocked.Increment(ref asks) == 1) input.Writer.Complete();   // the input ends
-            else if (takes) signal.Cancel();
-            else if (Interlocked.Exchange(ref signalEnded, 1) == 0) End();   // as the system's default handler ends a program
+            lock (gate)
+                if (!inputEnded) EndInput();
+                else Signal();
         }
 
-        public Task<Exit> StopAsync(TimeSpan grace) => Stopping.Within(this, grace, time);
+        public Task<Exit> StopAsync(TimeSpan grace)
+        {
+            lock (gate) return stopping ??= Stopping.Within(new(Exited, EndInput, Signal, Kill), grace, time);
+        }
+
+        void EndInput()
+        {
+            lock (gate)
+            {
+                if (inputEnded || end != End.None) return;
+                (inputEnded, asked) = (true, true);
+            }
+            inputStream.End();
+        }
+
+        void Signal()
+        {
+            lock (gate)
+            {
+                if (signalled || end != End.None) return;
+                (signalled, asked) = (true, true);
+                if (!takes) end = End.BySignal;   // as the system's default handler ends a program
+            }
+            if (takes) _ = signal.CancelAsync();   // its handlers run apart: one that blocks or throws holds up no stop
+            else EndProgram();
+        }
 
         /// <summary>Ends the program even where it waits to write output nobody reads, or to read input nobody writes.</summary>
-        void End()
+        void EndProgram()
         {
             killed.Cancel();
             output.Writer.CancelPendingFlush();
@@ -114,19 +154,56 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         }
     }
 
-    /// <summary>The program's input as the caller writes it: refused, as a broken pipe is, once the program ended.</summary>
+    /// <summary>The program's input as the caller writes it: refused, as a broken pipe is, once the program ended or its input
+    /// ended, a write then waiting included.</summary>
     sealed class InputStream(PipeWriter writer, Task ended) : Stream
     {
+        readonly object gate = new();
+        bool closed, writing;
+
         public override bool CanRead => false;
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => throw new NotSupportedException();
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
+        /// <summary>The input ends: a write waiting is let go to be refused, and the program reads its end.</summary>
+        public void End()
+        {
+            lock (gate)
+            {
+                if (closed) return;
+                closed = true;
+                if (writing)
+                {
+                    writer.CancelPendingFlush();   // the waiting write completes the writer as it leaves
+                    return;
+                }
+            }
+            writer.Complete();
+        }
+
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default)
         {
-            if (ended.IsCompleted) throw new IOException("the program has ended");
-            if ((await writer.WriteAsync(buffer, ct)).IsCompleted) throw new IOException("the program has ended");
+            lock (gate)
+            {
+                if (closed) throw new IOException("the input has ended");
+                if (ended.IsCompleted) throw new IOException("the program has ended");
+                writing = true;
+            }
+            FlushResult result;
+            bool ending;
+            try
+            {
+                result = await writer.WriteAsync(buffer, ct);
+            }
+            finally
+            {
+                lock (gate) (writing, ending) = (false, closed);
+                if (ending) writer.Complete();
+            }
+            if (ending) throw new IOException("the input has ended");
+            if (result.IsCompleted) throw new IOException("the program has ended");
         }
 
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
@@ -139,7 +216,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) writer.Complete();
+            if (disposing) End();
             base.Dispose(disposing);
         }
     }
