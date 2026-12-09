@@ -28,11 +28,13 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
   or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused. A delete
-  removes each entry by a handle opened on itself, with POSIX semantics; a tree goes as Rust's remove_dir_all takes one,
-  what a folder holds first, read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing
-  it, so no file's attributes change, not even one hard-linked from outside, and a link (a junction, a symbolic link)
-  goes alone, what it points to never walked or touched. It runs in whole passes while any of the tree remains, as
-  Orca's does; a single read-only file is refused at once. A move is one step on one volume, and one to
+  removes each entry by a handle opened on itself, with POSIX semantics; a tree goes as Rust's remove_dir_all takes one
+  since CVE-2022-21658: each folder opened once, its entries listed by its handle and opened relative to it, never by a
+  path looked up again, so a folder swapped for a link mid-walk leads nowhere outside; what a folder holds first;
+  read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing it, so no file's
+  attributes change, not even one hard-linked from outside; a link (a junction, a symbolic link: a name surrogate) goes
+  alone, judged on its handle, while a reparse folder of another kind (a cloud placeholder) is walked. It runs in whole
+  passes while any of the tree remains, as Orca's does; a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
@@ -101,12 +103,6 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
   first: FAT has no hard links, but a share that lacks the flag may, and there a file hard-linked into a tree loses its
   read-only flag), and the refusal of a folder Daoris may not read, have no test here: none can be made on this
   machine's volumes.
-- A tree delete opens each entry by its full path, so a folder swapped for a link while the walk is in it is followed
-  through the link (CVE-2022-21658's race; .NET's recursive delete has it too): a program in the tree could make the
-  delete reach outside it. Opening each entry relative to its folder's own handle, as Rust's remove_dir_all does, closes
-  it, and is the next step for the files.
-- A folder that is a reparse point of another kind than a link (a cloud placeholder) is taken as a link and refused
-  when it holds anything; reading its tag, as the same step will, walks it.
 - A whole write replaces a link at the file rather than following it, and the old file's access list, streams and hard
   links go with it (ReplaceFileW would keep them): Daoris writes its own files.
 - A name Windows' own tools cannot open (`CON`, a trailing dot or space) is made as written.
