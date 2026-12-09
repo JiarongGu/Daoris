@@ -21,11 +21,20 @@ public sealed class HostTests : IDisposable
         return scratch.Sub(name + ".exe");
     }
 
+    /// <summary>Ends what a failed case left behind, so a failure leaves no ping running for ten minutes.</summary>
+    static void Reap(IEnumerable<Process> processes)
+    {
+        foreach (var process in processes)
+            using (process)
+                try { process.Kill(); }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }   // it had ended
+    }
+
     [Fact]
     public async Task A_host_killed_as_a_crash_leaves_none_of_its_programs_running_loose_or_in_groups()
     {
         var program = Program();
-        using var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "hold", program, "-n", "600", "127.0.0.1"])
+        var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "hold", program, "-n", "600", "127.0.0.1"])
             { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardInput = true })!;
         var running = new List<Process>();
         try
@@ -36,7 +45,7 @@ public sealed class HostTests : IDisposable
         }
         finally
         {
-            foreach (var process in running) process.Dispose();
+            Reap([host, .. running]);
         }
     }
 
@@ -44,13 +53,24 @@ public sealed class HostTests : IDisposable
     public async Task A_host_that_ends_while_it_starts_programs_leaves_none_of_them_running()
     {
         var program = Program();
-        for (var round = 0; round < 3; round++)
+        var name = Path.GetFileNameWithoutExtension(program);
+        var hosts = new List<Process>();
+        try
         {
-            using (var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "starts", program, "-n", "600", "127.0.0.1"]) { UseShellExecute = false })!)
+            for (var round = 0; round < 3; round++)
+            {
+                var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "starts", program, "-n", "600", "127.0.0.1"]) { UseShellExecute = false })!;
+                hosts.Add(host);
                 await host.WaitForExitAsync().WaitAsync(Bound);
-            foreach (var left in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(program)))
-                using (left)
-                    await left.WaitForExitAsync().WaitAsync(Bound);   // one held outside every job would run on: ping for ten minutes
+                Assert.Equal(0, host.ExitCode);   // it started twelve, and ended as it meant to
+                foreach (var left in Process.GetProcessesByName(name))
+                    using (left)
+                        await left.WaitForExitAsync().WaitAsync(Bound);   // one held outside every job would run on: ping for ten minutes
+            }
+        }
+        finally
+        {
+            Reap([.. hosts, .. Process.GetProcessesByName(name)]);
         }
     }
 }

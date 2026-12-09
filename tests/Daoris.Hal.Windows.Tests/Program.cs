@@ -4,8 +4,8 @@ using Daoris.Hal.Windows;
 /// <summary>The test assembly's own entry, which the test runner never calls: a host that starts programs through the
 /// platform, for the cases that end it as a crash would (<see cref="Daoris.Hal.Windows.Tests.HostTests"/>).
 /// `hold <program> <arguments>`: starts six trees (two loose, two in a group, two in its inner group), prints each id, and
-/// waits on its input, which nobody writes. `starts <program> <arguments>`: starts trees from four threads and ends while
-/// they still start them.</summary>
+/// waits on its input, which nobody writes. `starts <program> <arguments>`: starts trees from four threads, loose and in
+/// groups, and ends with code 0 once twelve have started, while the threads still start more.</summary>
 static class Program
 {
     static int Main(string[] args)
@@ -25,15 +25,15 @@ static class Program
         }
         if (mode == "starts")
         {
-            using var twelve = new CountdownEvent(12);
-            for (var thread = 0; thread < 4; thread++)
+            var group = processes.OpenGroup();
+            IProcesses[] places = [processes, group, group.OpenGroup(), processes];
+            var started = 0;
+            using var twelve = new ManualResetEventSlim();
+            foreach (var place in places)
                 new Thread(() =>
                 {
                     for (; ; )
-                    {
-                        processes.Start(spec);
-                        if (!twelve.IsSet) twelve.Signal();
-                    }
+                        if (place.Start(spec) is StartResult.Started && Interlocked.Increment(ref started) == 12) twelve.Set();
                 }) { IsBackground = true }.Start();
             twelve.Wait();
             Environment.Exit(0);
