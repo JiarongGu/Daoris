@@ -93,7 +93,8 @@ public sealed class SystemKeeperTests : IDisposable
         File.Copy(aside, KeyFile, overwrite: true);   // the owner restores it by a copy, and it is lost again
         var (key, kept) = (File.ReadAllBytes(KeyFile), File.ReadAllBytes(aside));
         Assert.IsType<Kept.Unavailable>(await new SystemKeeper(Folder).KeyAsync());
-        Assert.Equal((key, kept), (File.ReadAllBytes(KeyFile), File.ReadAllBytes(aside)));
+        Assert.Equal(key, File.ReadAllBytes(KeyFile));
+        Assert.Equal(kept, File.ReadAllBytes(aside));
         Assert.Equal(2, Directory.GetFiles(KeysFolder).Length);
     }
 

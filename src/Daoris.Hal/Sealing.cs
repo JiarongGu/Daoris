@@ -87,42 +87,52 @@ public sealed class Sealing(IKeeper keeper)
     const int Mark = 4, IdAt = Mark + 1, NonceAt = IdAt + 16, ValueAt = NonceAt + 12, TagSize = 16, Overhead = ValueAt + TagSize;
     static ReadOnlySpan<byte> Marked => [0xDA, 0x05, 0x5E, 0xA1];
 
-    Kept.Key? held;
+    static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    public async ValueTask<SealResult> SealAsync(ReadOnlyMemory<byte> plain, string purpose, CancellationToken ct = default) => await StateAsync(ct) switch
+    SealKey? held;
+
+    /// <summary>A purpose that is not whole text (half a surrogate pair) is refused: as UTF-8 it would read as another.</summary>
+    public async ValueTask<SealResult> SealAsync(ReadOnlyMemory<byte> plain, string purpose, CancellationToken ct = default)
     {
-        Kept.Unavailable u => new SealResult.Unavailable(u.Why),
-        Kept.NotProtected n => new SealResult.NotProtected(n.Why),
-        var kept => new SealResult.Sealed(Seal(((Kept.Key)kept).Value, plain.Span, purpose)),
-    };
+        var bound = Strict.GetBytes(purpose);
+        return await Key(ct) switch
+        {
+            Kept.Unavailable u => new SealResult.Unavailable(u.Why),
+            Kept.NotProtected n => new SealResult.NotProtected(n.Why),
+            var kept => new SealResult.Sealed(Seal(((Kept.Key)kept).Value, plain.Span, bound)),
+        };
+    }
 
     /// <summary>What it reads, in order: Daoris's mark, or it is not ours; then a version this build reads, or not ours; then
-    /// the whole head and tag, or damaged; then the key, its id the value's, or not ours; then the tag, or damaged.</summary>
+    /// the whole head and tag, or damaged; then the key, its id the value's, or not ours; then the tag, or damaged. A purpose
+    /// is refused as a sealing refuses it.</summary>
     public async ValueTask<OpenResult> OpenAsync(ReadOnlyMemory<byte> value, string purpose, CancellationToken ct = default)
     {
+        var bound = Strict.GetBytes(purpose);
         if (value.Length < Mark || !value.Span[..Mark].SequenceEqual(Marked)) return new OpenResult.NotOurs("not a value Daoris sealed");
         if (value.Length == Mark) return new OpenResult.Damaged("cut short after its mark");
         if (value.Span[Mark] != Version) return new OpenResult.NotOurs($"sealed in version {value.Span[Mark]}, which this build does not read");
         if (value.Length < Overhead) return new OpenResult.Damaged($"cut short at {value.Length} bytes");
-        return await StateAsync(ct) switch
+        return await Key(ct) switch
         {
             Kept.Unavailable u => new OpenResult.Unavailable(u.Why),
             Kept.NotProtected => new OpenResult.NotOurs("no key is kept on this system"),
-            var kept => Open(((Kept.Key)kept).Value, value.Span, purpose),
+            var kept => Open(((Kept.Key)kept).Value, value.Span, bound),
         };
     }
 
     /// <summary>How secrets are kept now, for the layer above to tell the owner (as Orca tells how its secrets are sealed):
-    /// the keeper's answer, asked again until it gives a key.</summary>
+    /// the keeper's answer on each ask. The first key it gives is held for sealing and opening, whatever it answers after.</summary>
     public async ValueTask<Kept> StateAsync(CancellationToken ct = default)
     {
-        if (held is { } key) return key;
         var answer = await keeper.KeyAsync(ct);
-        if (answer is Kept.Key given) held = given;
+        if (answer is Kept.Key given) held ??= given.Value;
         return answer;
     }
 
-    static byte[] Seal(SealKey key, ReadOnlySpan<byte> plain, string purpose)
+    async ValueTask<Kept> Key(CancellationToken ct) => held is { } key ? new Kept.Key(key, []) : await StateAsync(ct);
+
+    static byte[] Seal(SealKey key, ReadOnlySpan<byte> plain, byte[] purpose)
     {
         var value = new byte[Overhead + plain.Length];
         Marked.CopyTo(value);
@@ -134,7 +144,7 @@ public sealed class Sealing(IKeeper keeper)
         return value;
     }
 
-    static OpenResult Open(SealKey key, ReadOnlySpan<byte> value, string purpose)
+    static OpenResult Open(SealKey key, ReadOnlySpan<byte> value, byte[] purpose)
     {
         if (new Guid(value[IdAt..NonceAt]) != key.Id) return new OpenResult.NotOurs("sealed with a key this machine does not hold: another machine's or user's, or one set aside");
         var plain = new byte[value.Length - Overhead];
@@ -145,5 +155,5 @@ public sealed class Sealing(IKeeper keeper)
     }
 
     /// <summary>What the tag binds beside the value: its version and key id, then the purpose, last so it needs no length.</summary>
-    static byte[] Bound(ReadOnlySpan<byte> value, string purpose) => [.. value[Mark..NonceAt], .. Encoding.UTF8.GetBytes(purpose)];
+    static byte[] Bound(ReadOnlySpan<byte> value, byte[] purpose) => [.. value[Mark..NonceAt], .. purpose];
 }

@@ -48,8 +48,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => await Whole(path, content, replace: true, ct);
 
-    /// <summary>A whole write that lands only where nothing is, in one step: false, its temp gone, where the place is taken.
-    /// Of writers racing to one place exactly one lands (design 56's spike-7). The sealing key is made so.</summary>
+    /// <summary>A whole write that lands only where nothing is, in one step: false, its temp gone, where a file is in the place
+    /// (a folder there is refused, as a whole write refuses it). Of writers racing to one place exactly one lands (design 56's
+    /// spike-7). The sealing key is made so.</summary>
     internal ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => Whole(path, content, replace: false, ct);
 
     async ValueTask<bool> Whole(FilePath path, ReadOnlyMemory<byte> content, bool replace, CancellationToken ct)
@@ -136,13 +137,25 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>Moves a file to a name that is free, in one step by the handle it opens: where the name is taken, or the file
-    /// is gone, nothing moves; a file moved to the name it has keeps it. A lost sealing key is set aside so.</summary>
-    internal void MoveFree(FilePath from, FilePath to)
+    /// <summary>Moves a file to a free name only while it holds <paramref name="content"/>, read and renamed by one handle that
+    /// lets no writer in: true where the file holding it is now at the name (moved, or there already: a file moved to the name
+    /// it has keeps it); false where the file holds something else, is being written, is gone, or the name is another file's.
+    /// A lost sealing key is set aside so.</summary>
+    internal bool MoveIfHolding(FilePath from, FilePath to, ReadOnlySpan<byte> content)
     {
-        using var handle = CreateFileW(Native(from), DeleteAccess, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero);
-        var error = handle.IsInvalid ? Marshal.GetLastPInvokeError() : Rename(handle, Native(to), replace: false);
-        if (error is not (0 or NotFound or AlreadyExists)) throw Failure(from, error);
+        using var handle = CreateFileW(Native(from), GenericRead | DeleteAccess, FileShare.Read | FileShare.Delete, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero);
+        if (handle.IsInvalid)
+        {
+            var refused = Marshal.GetLastPInvokeError();
+            return refused is NotFound or SharingViolation ? false : throw Failure(from, refused);
+        }
+        if (RandomAccess.GetLength(handle) != content.Length) return false;
+        var held = new byte[content.Length];
+        for (int at = 0, read; at < held.Length; at += read)
+            if ((read = RandomAccess.Read(handle, held.AsSpan(at), at)) == 0) return false;
+        if (!content.SequenceEqual(held)) return false;
+        var error = Rename(handle, Native(to), replace: false);
+        return error == 0 || (error == AlreadyExists ? false : throw Failure(to, error));
     }
 
     /// <summary>Every entry goes by its own handle, opened as itself (<see cref="Unlinking"/>); a file, or a folder, waits out
@@ -390,7 +403,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, DispositionDelete = 0x1;
     const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     const uint OpenReparsePoint = 0x00200000;   // opens a link itself, not what it points to
-    const uint GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file
+    const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern SafeFileHandle CreateFileW(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);

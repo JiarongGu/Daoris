@@ -98,19 +98,22 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   `spike-6`).
 - **Sealing** (`Sealing`, `IKeeper`, `Kept`, `SealResult`, `OpenResult`): one Daoris envelope on every system, as
   Chromium's `os_crypt` and ASP.NET's data protection make theirs: a mark, a version, the key's id, a random nonce, and the
-  value in AES-256-GCM with its tag, the version, the key's id and the purpose bound in. Each system only keeps the small
-  key (`IKeeper`: DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), made the first time it is asked
-  for; keepers asking at once get one key, and none is given before it is kept. A sealing tells why nothing was sealed
+  value in AES-256-GCM with its tag, the version, the key's id and the purpose (whole text, as UTF-8) bound in; a key's id
+  is its own SHA-256's first 16 bytes, so a key and its id cannot part. Each system only keeps the small key (`IKeeper`:
+  DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), made the first time it is asked for; keepers
+  asking at once get one key, and none is given before it is kept. A sealing tells why nothing was sealed
   (the key unavailable now, or no keeper on this system: never a key of Daoris's own to fall back to); an opening is the
   value, not ours (no mark, a version this build does not read, another key's id: entered again), damaged (altered, cut
   short, or opened for another purpose, which the tag cannot tell apart: entered again, and a fault) or unavailable (wait,
-  ask nothing, overwrite nothing). A key the system can no longer open is set aside whole and a new one made; any other
-  refusal, or doubt, makes nothing. How the key is kept now is a value the layer above shows the owner (`StateAsync`), as
-  Orca shows how its secrets are sealed. On Windows the key is 32 random bytes DPAPI seals for this user, in one file in a
-  folder the layer above gives (this machine's, never roaming), made by a whole write that lands only where nothing is; a
-  lost one (another user's, another machine's, a reset password's, or damaged) is moved aside under its own id, where the
-  old password opens it again (Fable's second look, design 56's `fable-seal.md`; the spike `spike-7`). Who may open a
-  value is the vault's and the gate's, above.
+  ask nothing, overwrite nothing). A key the system can no longer open is set aside whole and a new one made, and each
+  answer names what was set aside until the owner removes it; any other refusal, or doubt, makes nothing. How the key is
+  kept now is the keeper's answer on each ask, a value the layer above shows the owner (`StateAsync`), as Orca shows how
+  its secrets are sealed; the first key given is held for the process's life. On Windows the key is 32 random bytes DPAPI
+  seals for this user, in one file in a folder the layer above gives (this machine's, never roaming), made by a whole
+  write that lands only where nothing is, once its blob has opened again in this logon; a lost one (another user's,
+  another machine's, a reset password's, damaged or cut) is moved aside under its own hash, by the handle that read it,
+  where the old password opens it again (Fable's second look, design 56's `fable-seal.md`; the spike `spike-7`; the
+  reviews). Who may open a value is the vault's and the gate's, above.
 - **Time**: .NET's `TimeProvider`, no interface of our own.
 
 ## Slices
@@ -226,6 +229,10 @@ Known limits of sealing:
 - Any program of this user can open the key, and with it every value: the boundary DPAPI, the Keychain and the Secret
   Service all have. One key makes that one step rather than one a value; the key stays in memory for the process's life.
 - Random nonces are safe for about 2^32 values a key; Daoris seals far fewer.
+- DPAPI's key for a user with a roaming profile travels with the profile: a key file copied to another of that user's
+  machines opens there. The folder the key lives in never roams, so only a copy made on purpose does.
+- A new key's file is flushed before its rename, the rename itself is not: a power loss in that moment can leave only its
+  temp, which the next whole write of the key removes, and a value sealed with it in that moment reads as not ours.
 - A key set aside is restored by the owner (the old password back, the file renamed to `key`); a second loss of the same
   key while its set-aside copy still holds the name makes nothing, as doubt.
 - A value sealed with a key set aside reads as not ours; nothing re-seals it.

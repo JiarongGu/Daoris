@@ -64,8 +64,8 @@ public sealed class SealingTests
     public async Task A_purpose_that_is_not_whole_text_is_refused()
     {
         var sealing = new Sealing(new MemoryKeeper());
-        await Assert.ThrowsAsync<ArgumentException>(() => sealing.SealAsync(Token, "\uD800").AsTask());
-        await Assert.ThrowsAsync<ArgumentException>(async () => await sealing.OpenAsync(await Sealed(sealing, Token), "\uD800"));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => sealing.SealAsync(Token, "\uD800").AsTask());
+        await Assert.ThrowsAnyAsync<ArgumentException>(async () => await sealing.OpenAsync(await Sealed(sealing, Token), "\uD800"));
     }
 
     [Theory]
