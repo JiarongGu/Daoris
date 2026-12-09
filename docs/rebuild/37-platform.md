@@ -23,7 +23,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   `C:/`, `//server/share/` or `/`), compared ordinally; the files' true name says whether two spellings are one file.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
-  file's and 32 hex digits). A reader never blocks a write or a move: on Windows the rename is by handle with POSIX
+  file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
   semantics, so a reader holding the old file keeps it (a plain replace is refused there), and every handle shares
   reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
@@ -73,8 +73,10 @@ Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandb
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
 
 Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
-- A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) holds a whole
-  write over it back: the write waits it out for about a second (seen 12-09, twice in fifty runs), then is refused.
+- A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) or maps it as
+  an image holds a whole write over it back: the write waits it out for about a second (seen 12-09, twice in fifty
+  runs), then is refused. A denial that will not pass but cannot be told from such a hold (an access list that lets
+  Daoris make the temp and not replace the file) costs that second too; a read-only file or a folder is refused at once.
 - A file name of more than about 217 characters cannot be written whole (its temp's name would pass 255).
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
 - The plain replace that a volume without POSIX renames gets, and the refusal of a folder Daoris may not read, have no

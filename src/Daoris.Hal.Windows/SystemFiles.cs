@@ -71,8 +71,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                 var error = Rename(handle, target);
                 foreach (var wait in RenameWaits)
                 {
-                    if (error is not (AccessDenied or SharingViolation)) break;
-                    await Task.Delay(wait, time, ct);   // a cancel here still changes nothing
+                    if (!Passing(error, target)) break;
+                    await Task.Delay(wait, time, ct);
+                    ct.ThrowIfCancellationRequested();   // a cancel that came as the wait ended still changes nothing
                     error = Rename(handle, target);
                 }
                 if (error != 0) throw Failure(path, error);
@@ -179,6 +180,15 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         var error = SetInfo(handle, FileRenameInfoEx, ReplaceIfExists | PosixSemantics, target);
         return error is InvalidParameter or NotSupported ? SetInfo(handle, FileRenameInfo, ReplaceIfExists, target) : error;
     }
+
+    /// <summary>Whether a refused rename may be another program's passing hold: a sharing violation, or a denial of a file
+    /// that is neither read-only nor a folder (a mapped image, a scanner's handle). The others are refused at once.</summary>
+    static bool Passing(int error, string target) => error switch
+    {
+        SharingViolation => true,
+        AccessDenied => AttributesOf(target) is not { } held || (held & (FileAttributes.ReadOnly | FileAttributes.Directory)) == 0,
+        _ => false,
+    };
 
     /// <summary>Marks the handle's file to go when the handle closes, and closes it; false where the system refused.</summary>
     static bool Discard(SafeFileHandle handle)
