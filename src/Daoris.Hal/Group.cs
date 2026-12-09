@@ -4,7 +4,8 @@ namespace Daoris.Hal;
 /// in a group is known to each group around it. It holds nothing of the system's: its kill ends each of its programs as
 /// <see cref="ITree.Kill"/> does, and what it starts after goes on at once. Each system and the stand-in open their groups
 /// as this one; a group with caps of its own will start in a place the system gives it.
-/// Starts in one group run one at a time, and its kill and its disposal wait for a start in progress.</summary>
+/// A start holds the group it starts in and each group around it, so starts under one outermost group run one at a time,
+/// and a group's kill and disposal wait for a start in progress in it or inside it.</summary>
 public sealed class Group(IProcesses place) : IGroup
 {
     readonly object gate = new();
@@ -32,7 +33,7 @@ public sealed class Group(IProcesses place) : IGroup
 
     public ValueTask DisposeAsync()
     {
-        lock (gate) ending ??= End(Running());
+        lock (gate) ending ??= Task.Run(() => End(Running()));   // once it is set no start joins; the kills run outside the lock
         return new(ending);
     }
 

@@ -38,6 +38,8 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         readonly Pipe input = new(), output = new(), error = new();
         readonly CancellationTokenSource killed = new();
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        const int Runs = 0, KilledFirst = 1, EndedFirst = 2;
+        int state;   // a kill or the program's own end, whichever came first, decided once: as the system keeps a code set first
         int disposed;
 
         public FakeTree(int id, FakeProgram program, StartSpec spec)
@@ -53,10 +55,11 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
                 try { code = await program(io, killed.Token); }
                 catch (OperationCanceledException) when (killed.IsCancellationRequested) { code = 1; }
                 catch (Exception) { code = 1; }   // a program that throws ends with a failure, as one the runtime ends would
+                var kind = Interlocked.CompareExchange(ref state, EndedFirst, Runs) == KilledFirst ? ExitKind.Killed : ExitKind.Finished;
                 await output.Writer.CompleteAsync();
                 await error.Writer.CompleteAsync();
                 await input.Reader.CompleteAsync();
-                exited.TrySetResult(new Exit(killed.IsCancellationRequested ? ExitKind.Killed : ExitKind.Finished, code));
+                exited.TrySetResult(new Exit(kind, code));
             });
         }
 
@@ -69,7 +72,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         /// <summary>Ends the program even where it waits to write output nobody reads, or to read input nobody writes.</summary>
         public void Kill()
         {
-            if (exited.Task.IsCompleted || Volatile.Read(ref disposed) == 1) return;
+            if (Interlocked.CompareExchange(ref state, KilledFirst, Runs) != Runs) return;   // it ended, or a kill came already
             killed.Cancel();
             output.Writer.CancelPendingFlush();
             error.Writer.CancelPendingFlush();

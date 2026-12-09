@@ -89,7 +89,8 @@ Known limits of the processes, from slice 2's reviews:
 - A program that ends by itself with Daoris's kill code (0xDA0510FF) is told as killed.
 - A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
-- Starts in one group run one at a time, and its kill and its disposal wait for a start in progress.
+- A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's
+  kill and disposal wait for a start in progress in it or inside it.
 - What a program has a service of the system start for it (a scheduled task, a service, a COM server) is in none of
   Daoris's jobs.
 - Another program of this user connecting to a new pipe in the instant before Daoris does makes that start fail; it

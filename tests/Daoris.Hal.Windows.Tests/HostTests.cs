@@ -62,7 +62,7 @@ public sealed class HostTests : IDisposable
                 var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "starts", program, "-n", "600", "127.0.0.1"]) { UseShellExecute = false })!;
                 hosts.Add(host);
                 await host.WaitForExitAsync().WaitAsync(Bound);
-                Assert.Equal(0, host.ExitCode);   // it started twelve, and ended as it meant to
+                Assert.Equal(0, host.ExitCode);   // it started three in each place, and ended as it meant to
                 foreach (var left in Process.GetProcessesByName(name))
                     using (left)
                         await left.WaitForExitAsync().WaitAsync(Bound);   // one held outside every job would run on: ping for ten minutes
@@ -70,7 +70,8 @@ public sealed class HostTests : IDisposable
         }
         finally
         {
-            Reap([.. hosts, .. Process.GetProcessesByName(name)]);
+            Reap(hosts);   // first, so no host starts another after the search below
+            Reap(Process.GetProcessesByName(name));
         }
     }
 }
