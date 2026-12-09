@@ -167,11 +167,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         try
         {
             Directory.CreateDirectory(scratch.Sub("tree"));
-            using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/d", "/c", "mklink", "/J", Path.Combine(scratch.Sub("tree"), "link"), outside]) { UseShellExecute = false, RedirectStandardOutput = true })!)
-            {
-                await mklink.WaitForExitAsync();
-                Assert.Equal(0, mklink.ExitCode);
-            }
+            await Mklink("/J", Path.Combine(scratch.Sub("tree"), "link"), outside);
             await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true);
             Assert.False(Directory.Exists(scratch.Sub("tree")));
             Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));   // nothing outside the tree is touched
@@ -180,6 +176,109 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             File.SetAttributes(kept, FileAttributes.Normal);
         }
+    }
+
+    /// <summary>A link made as the system's own tool makes it: a junction (`/J`) or a hard link (`/H`).</summary>
+    static async Task Mklink(string kind, string link, string target)
+    {
+        using var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/d", "/c", "mklink", kind, link, target]) { UseShellExecute = false, RedirectStandardOutput = true })!;
+        await mklink.WaitForExitAsync();
+        Assert.Equal(0, mklink.ExitCode);
+    }
+
+    /// <summary>A folder outside the tree holding one read-only file, for a case to see that nothing of it changes.</summary>
+    string Outside(out string kept)
+    {
+        var outside = scratch.Sub("outside");
+        Directory.CreateDirectory(outside);
+        kept = Path.Combine(outside, "kept.txt");
+        File.WriteAllText(kept, "not the tree's");
+        File.SetAttributes(kept, FileAttributes.ReadOnly);
+        return outside;
+    }
+
+    [Fact]
+    public async Task A_tree_delete_leaves_a_file_hard_linked_into_it_from_outside_as_it_was()
+    {
+        Outside(out var kept);
+        try
+        {
+            Directory.CreateDirectory(scratch.Sub("tree"));
+            await Mklink("/H", Path.Combine(scratch.Sub("tree"), "object"), kept);   // as a local clone shares a repository's objects
+            await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true);
+            Assert.False(Directory.Exists(scratch.Sub("tree")));
+            Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));   // read-only is the file's, not the name's
+        }
+        finally
+        {
+            File.SetAttributes(kept, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task A_link_deleted_as_a_tree_goes_alone_and_what_it_points_to_stays_as_it_was()
+    {
+        var outside = Outside(out var kept);
+        try
+        {
+            await Mklink("/J", scratch.Sub("link"), outside);
+            await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "link", tree: true);
+            Assert.False(Directory.Exists(scratch.Sub("link")));
+            Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));
+        }
+        finally
+        {
+            File.SetAttributes(kept, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task A_tree_delete_takes_a_link_in_it_that_is_itself_read_only()
+    {
+        var outside = Outside(out var kept);
+        try
+        {
+            Directory.CreateDirectory(scratch.Sub("tree"));
+            var link = Path.Combine(scratch.Sub("tree"), "link");
+            await Mklink("/J", link, outside);
+            File.SetAttributes(link, File.GetAttributes(link) | FileAttributes.ReadOnly);   // on the link itself
+            await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true);
+            Assert.False(Directory.Exists(scratch.Sub("tree")));
+            Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));
+        }
+        finally
+        {
+            File.SetAttributes(kept, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task A_tree_delete_takes_hidden_and_system_entries_read_only_ones_too()
+    {
+        var git = Path.Combine(scratch.Sub("tree"), ".git", "objects");   // as Git for Windows hides a clone's own folder
+        Directory.CreateDirectory(git);
+        File.WriteAllText(Path.Combine(git, "object"), "kept read-only");
+        File.SetAttributes(Path.Combine(git, "object"), FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System);
+        File.SetAttributes(Path.Combine(scratch.Sub("tree"), ".git"), FileAttributes.Directory | FileAttributes.Hidden);
+        await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true);
+        Assert.False(Directory.Exists(scratch.Sub("tree")));
+    }
+
+    [Fact]
+    public async Task A_file_that_turns_into_a_folder_while_its_delete_waits_ends_the_delete()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        var hold = Held("a.bin");
+        var files = new SystemFiles(new AtOnce(_ =>
+        {
+            if (!hold.CanRead) return;
+            hold.Dispose();   // let go, and another takes the name for a folder
+            File.Delete(scratch.Sub("a.bin"));
+            Directory.CreateDirectory(scratch.Sub("a.bin"));
+        }));
+        await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "a.bin").AsTask());
+        Assert.True(Directory.Exists(scratch.Sub("a.bin")));   // the folder is not the file it was asked to delete
     }
 
     [Fact]
