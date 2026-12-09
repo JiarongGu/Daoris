@@ -13,6 +13,19 @@ public sealed class MemoryFilesTests : FilesChecks
         files.CreateFolderAsync(root).AsTask().GetAwaiter().GetResult();
         return (files, root);
     }
+
+    [Fact]
+    public async Task A_file_moved_to_another_root_is_refused_as_another_volume_and_left_where_it_was()
+    {
+        var files = new MemoryFiles();
+        var (here, there) = (FilePath.Parse("C:/memory"), FilePath.Parse("D:/memory"));
+        await files.CreateFolderAsync(here);
+        await files.CreateFolderAsync(there);
+        await files.WriteWholeAsync(here / "a.bin", new byte[] { 1 });
+        await Assert.ThrowsAsync<IOException>(() => files.MoveAsync(here / "a.bin", there / "a.bin").AsTask());
+        Assert.Equal(new byte[] { 1 }, await files.ReadAsync(here / "a.bin"));
+        Assert.Null(await files.ReadAsync(there / "a.bin"));
+    }
 }
 
 /// <summary>The processes stand-in the layers above test on, held to the processes contract.</summary>
