@@ -141,6 +141,8 @@ Known limits of the processes, from slice 2's reviews:
 - An ended program's memory is not all gone at once: Windows keeps a remainder of each (tens to hundreds of KiB), charged
   to its jobs, while the output it wrote is open to read, and lets it go soon after its tree is disposed. A program's
   console host counts among a tree's processes.
+- On a machine with more than 64 logical processors, the machine's processor time and its busy share are those of the
+  reading thread's primary processor group (`GetSystemTimes`); its processor count is every group's.
 - A job's memory now and at peak is read with `JobObjectMemoryUsageInformation`, a class the system answers and the SDK
   lists only as reserved; were a later Windows to refuse it, a reading would fail rather than guess.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's

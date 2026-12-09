@@ -62,8 +62,8 @@ public sealed class Group : IGroup
         foreach (var tree in running) await tree.Exited;
         lock (gate)
         {
-            last = place.Measure();
-            place.Dispose();
+            try { last = place.Measure(); }
+            finally { place.Dispose(); }   // released though its reading failed, which the disposal then tells
         }
     }
 

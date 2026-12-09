@@ -9,24 +9,45 @@ public sealed class FakeLoad(IFiles files, TimeProvider? time = null) : ILoad
 {
     readonly TimeProvider clock = time ?? TimeProvider.System;
     readonly object gate = new();
-    long? lastAt;
+    long lastAt = (time ?? TimeProvider.System).GetTimestamp();
     TimeSpan busy, total;
+    int processors = 8;
+    double share = 0.25;
 
     public long MemoryTotal { get; set; } = 32L << 30;
     public long MemoryAvailable { get; set; } = 16L << 30;
-    public int Processors { get; set; } = 8;
-    public double Busy { get; set; } = 0.25;
+
+    /// <summary>Its processors from now on: the time before is counted at the number set before.</summary>
+    public int Processors
+    {
+        get { lock (gate) return processors; }
+        set { lock (gate) { Accrue(); processors = value; } }
+    }
+
+    /// <summary>The busy share from now on: the time before is counted at the share set before.</summary>
+    public double Busy
+    {
+        get { lock (gate) return share; }
+        set { lock (gate) { Accrue(); share = value; } }
+    }
+
     public DiskSpace Space { get; set; } = new(1L << 40, 1L << 39);
 
     public MachineLoad Machine()
     {
         lock (gate)
         {
-            var now = clock.GetTimestamp();
-            var passed = lastAt is { } at ? clock.GetElapsedTime(at, now) * Processors : TimeSpan.Zero;   // each reading adds what passed at the share set then
-            (lastAt, total, busy) = (now, total + passed, busy + passed * Busy);
-            return new(clock.GetElapsedTime(0, now), MemoryTotal, MemoryAvailable, busy, total, Processors);
+            Accrue();
+            return new(clock.GetElapsedTime(0, lastAt), MemoryTotal, MemoryAvailable, busy, total, processors);
         }
+    }
+
+    /// <summary>The time since the last count, every processor's, a share of it busy.</summary>
+    void Accrue()
+    {
+        var now = clock.GetTimestamp();
+        var passed = clock.GetElapsedTime(lastAt, now) * processors;
+        (lastAt, total, busy) = (now, total + passed, busy + passed * share);
     }
 
     public DiskSpace Disk(FilePath folder) => files.StatAsync(folder).AsTask().GetAwaiter().GetResult() is { Kind: EntryKind.Folder }

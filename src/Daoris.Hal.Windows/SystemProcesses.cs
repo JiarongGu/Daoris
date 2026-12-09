@@ -241,6 +241,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         Usage? last;   // what it had used, read as it was disposed
         Task signalling = Task.CompletedTask;
         Task<Exit>? stopping;
+        Task? disposing;   // one disposal, which a second awaits
 
         public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, IDisposable watch, TaskCompletionSource emptied, PipeInput input, Stream output, Stream error, SystemProcesses owner)
         {
@@ -383,14 +384,19 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             finally { Marshal.FreeHGlobal(buffer); }
         }
 
-        public async ValueTask DisposeAsync()
+        public ValueTask DisposeAsync()
+        {
+            lock (gate) disposing ??= Task.Run(Disposing);
+            return new(disposing);
+        }
+
+        async Task Disposing()
         {
             Kill();
             await Exited;
             Task sending;
             lock (gate)
             {
-                if (disposed) return;
                 disposed = true;
                 sending = signalling;
             }
@@ -407,8 +413,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 await Output.DisposeAsync();
                 await Error.DisposeAsync();
                 process.Dispose();
-                lock (gate) last = Measuring(job, owner.time);   // once Daoris let go of what ended (see the contract's Measure)
-                job.Dispose();
+                try { lock (gate) last = Measuring(job, owner.time); }   // once Daoris let go of what ended (see the contract's Measure)
+                finally { job.Dispose(); }   // released though its reading failed, which the disposal then tells
             }
         }
 

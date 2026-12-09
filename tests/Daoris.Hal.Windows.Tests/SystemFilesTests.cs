@@ -370,8 +370,9 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         Directory.CreateDirectory(held);
         for (var i = 0; i < 5; i++) File.WriteAllText(Path.Combine(held, $"f{i}"), "the tree's");
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Testing.exe");
-        var started = new SystemProcesses().Start(new StartSpec(stub, ["hang"], new Dictionary<string, string> { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! }, FilePath.Parse(held)));
+        var started = new SystemProcesses().Start(new StartSpec(stub, ["print ready; hang"], new Dictionary<string, string> { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! }, FilePath.Parse(held)));
         await using var worker = Assert.IsType<StartResult.Started>(started).Tree;   // its working folder is held so, as any program's is
+        Assert.Equal("ready", await new StreamReader(worker.Output).ReadLineAsync().WaitAsync(Bound));   // the program opens its folder as it starts, not before
         var waits = 0;
         var files = new SystemFiles(new AtOnce(_ =>
         {

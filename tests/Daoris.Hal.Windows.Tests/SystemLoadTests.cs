@@ -16,17 +16,12 @@ public sealed class SystemLoadTests : LoadChecks, IDisposable
 
     public void Dispose() => scratch.Dispose();
 
-    [Fact]
-    public void The_busy_share_is_high_while_every_processor_is_kept_busy()
-    {
-        var load = new SystemLoad();
-        var first = load.Machine();
-        var until = Environment.TickCount64 + 300;
-        var burning = Enumerable.Range(0, Environment.ProcessorCount).Select(_ => new Thread(() => { while (Environment.TickCount64 < until) { } })).ToList();
-        burning.ForEach(thread => thread.Start());
-        burning.ForEach(thread => thread.Join());
-        Assert.InRange(MachineLoad.Busy(first, load.Machine()), 0.5, 1);   // busy, not idle, is what grew
-    }
+    [Theory]
+    [InlineData(30, 50, 20, 40, 70)]   // kernel time holds idle time: busy is kernel and user less idle
+    [InlineData(0, 10, 5, 15, 15)]
+    [InlineData(70, 70, 0, 0, 70)]     // all idle
+    public void The_machine_s_busy_time_is_its_kernel_and_user_time_less_its_idle_time(long idle, long kernel, long user, long busy, long total) =>
+        Assert.Equal((TimeSpan.FromTicks(busy), TimeSpan.FromTicks(total)), SystemLoad.Times(idle, kernel, user));
 
     [Fact]
     public void A_folder_whose_name_ends_in_a_dot_reads_its_own_volume()

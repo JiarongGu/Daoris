@@ -172,9 +172,8 @@ public abstract class ProcessesChecks
         Assert.Equal("ready", await Line(running.Output));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
         var ended = Now();
-        await Task.Delay(50);
         var last = group.Measure();
-        Assert.InRange(last.At, TimeSpan.Zero, ended);   // read at its end, not when asked
+        Assert.InRange(last.At, TimeSpan.Zero, ended);   // read at its end: one read when asked would come after the mark
         Assert.Equal(0, last.Processes);
         Assert.InRange(last.Memory, 0, Megabyte);   // its program's remainder, its tree not yet disposed
         Assert.InRange(last.MemoryPeak, 16 * Megabyte, long.MaxValue);
@@ -182,7 +181,6 @@ public abstract class ProcessesChecks
         Assert.Equal(last, group.Measure());
         await running.DisposeAsync();
         var disposed = Now();
-        await Task.Delay(50);
         var tree = running.Measure();
         Assert.InRange(tree.At, TimeSpan.Zero, disposed);
         Assert.Equal(0, tree.Processes);

@@ -91,7 +91,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         End end;   // what ended it first, decided once: as the system keeps a code set first
         bool asked, inputEnded, signalled, takes;
         Task<Exit>? stopping;
-        int disposed;
+        Task? disposing;   // one disposal, which a second awaits
         long committed;
         Usage? last;
 
@@ -217,11 +217,16 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
             input.Reader.CancelPendingRead();
         }
 
-        public async ValueTask DisposeAsync()
+        public ValueTask DisposeAsync()
+        {
+            lock (gate) disposing ??= Task.Run(Disposing);
+            return new(disposing);
+        }
+
+        async Task Disposing()
         {
             Kill();
             await Exited;
-            if (Interlocked.Exchange(ref disposed, 1) == 1) return;
             lock (gate) last = meters[0].Reading(time);
             await Input.DisposeAsync();
             await Output.DisposeAsync();

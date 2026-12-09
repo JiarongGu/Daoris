@@ -24,7 +24,8 @@ public readonly record struct MachineLoad(TimeSpan At, long MemoryTotal, long Me
         later.ProcessorTime > earlier.ProcessorTime ? Math.Clamp((later.ProcessorBusy - earlier.ProcessorBusy) / (later.ProcessorTime - earlier.ProcessorTime), 0, 1) : 0;
 }
 
-/// <summary>A volume's space: all of it, and what Daoris may still write there.</summary>
+/// <summary>A volume's space as Daoris's user has it: all of it (less than the volume's under a per-user quota), and what
+/// Daoris may still write there.</summary>
 public readonly record struct DiskSpace(long Total, long Free);
 
 /// <summary>The machine's load, read fresh at each call: nothing is sampled in the background, and nothing is kept.</summary>
