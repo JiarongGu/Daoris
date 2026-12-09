@@ -15,7 +15,7 @@ public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDiction
 /// back), `echo` (every line of input until it ends), `env NAME` (its value, or `&lt;absent&gt;`), `cwd`, `args` (each further
 /// argument as a JSON string), `bulk n` (n bytes and a newline), `exit n`, `hang` (until killed). As a real program only:
 /// `spawn script` (a child running the script, sharing this program's streams), `hold path` (the file held open, unshared,
-/// then `holding` printed and a hang), `nowait` (its input pipe set to no-wait and back, as some runtimes do: `ok` or the
+/// then `holding` and the process id printed, and a hang), `nowait` (its input pipe set to no-wait and back, as some runtimes do: `ok` or the
 /// system's error).</summary>
 public static class Behaviour
 {
@@ -44,7 +44,7 @@ public static class Behaviour
                 case "spawn": (io.Spawn ?? throw new NotSupportedException("only a real program spawns"))(rest); break;
                 case "hold":
                     var held = new FileStream(rest, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
-                    await output.WriteLineAsync("holding");
+                    await output.WriteLineAsync($"holding {Environment.ProcessId}");
                     await Task.Delay(Timeout.Infinite, killed);
                     GC.KeepAlive(held);
                     break;

@@ -28,10 +28,13 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
   kill-on-close job named at its creation (nested under a group's or the root's from slice 3), and dies with its root.
-  The program is found on the given PATH with its PATHEXT, never in the working folder; the environment is exactly the
-  one given; it inherits exactly its three pipe ends. Its streams are bytes on asynchronous named pipes open to this
-  user only, each holding 64 KiB (with none, a program writing one stream while Daoris reads the other waits for
-  ever). A start that fails returns why. The behaviour stub, one small script language that the stand-in runs in
+  The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
+  extension is one of PATHEXT, with each of PATHEXT); the environment is exactly the one given; it inherits exactly its
+  three pipe ends. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
+  a program writing one stream while Daoris reads the other waits for ever). Its end is told once the job reports no
+  process left, through the job's completion port (one thread for every job), so nothing it started still runs; a
+  kill gives a code of Daoris's own, so a kill that lands as a program ends by itself still tells its own end. A start
+  that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
   memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping closes the
   input, sends Ctrl+Break to the tree's group from a small helper process, waits a grace on the clock, then ends the
   job. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
@@ -63,3 +66,12 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - The plain replace that a volume without POSIX renames gets, and the refusal of a folder Daoris may not read, have no
   test here: neither can be made on this machine's volumes.
 - On Linux and macOS a name may hold `\`; their implementation brings its own parsing when it comes.
+
+Known limits of the processes, from slice 2's reviews:
+- A start elsewhere in the host that inherits every handle (`Process.Start`) during one of Daoris's starts can take a
+  new program's pipe end and hold its output open after it ended. Daoris starts its programs through the platform only.
+- The job's "no process left" notice is the system's, which it does not promise to deliver under a flooded port; the
+  end is also told when the job reads empty as the program ends.
+- Another program of this user connecting to a new pipe in the instant before Daoris does makes that start fail; it
+  reaches no data.
+- A command line is at most 32,766 characters on Windows; a longer input goes through the program's input.

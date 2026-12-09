@@ -3,9 +3,26 @@ namespace Daoris.Hal;
 /// <summary>What to start: a program, found as the system finds it (a bare name on the environment's PATH, never in the
 /// working folder) or by its path (relative to the working folder), its arguments one by one, exactly the environment
 /// given (a caller that wants the host's copies it), and the folder it runs in.</summary>
-public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder);
+public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder)
+{
+    /// <summary>What no system can carry as given, or none: a NUL in the program, an argument, a variable's name or value,
+    /// and a variable's name that is empty or holds `=` (every system splits a variable at its first `=`).</summary>
+    public string? Unrepresentable()
+    {
+        if (Program.Contains('\0')) return "the program's name holds a NUL";
+        if (Arguments.FirstOrDefault(a => a.Contains('\0')) is { } argument) return $"an argument holds a NUL ({argument.Length} characters)";
+        foreach (var (name, value) in Environment)
+        {
+            if (name.Length == 0 || name.Contains('=') || name.Contains('\0')) return $"the variable name '{name.Replace("\0", "\\0")}' cannot be carried";
+            if (value.Contains('\0')) return $"the variable {name} holds a NUL";
+        }
+        return null;
+    }
+}
 
-public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, System }
+/// <summary>Why a program never started. Unrepresentable: an argument or variable the system cannot carry as given (a NUL,
+/// a name that is empty or holds `=`; on a system, what else it cannot hold, such as a command line past its limit).</summary>
+public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, System }
 
 /// <summary>A start: the program running as a tree, or why it never started (a value, with nothing left behind).</summary>
 public abstract record StartResult
@@ -29,8 +46,9 @@ public interface IProcesses
 }
 
 /// <summary>A started program and everything it starts. Its streams are bytes, written and read as they come: a program
-/// whose output nobody reads waits once the system's pipe is full, so a caller reads both outputs or drops them. The tree
-/// ends with its root: when the program ends, whatever it left running is ended too, and its output ends.</summary>
+/// whose output nobody reads waits once the system's pipe is full, so a caller reads both outputs or drops them; what it
+/// wrote before its end stays to be read after it; writing to it once it ended is refused. The tree ends with its root:
+/// when the program ends, whatever it left running is ended too, and its output ends.</summary>
 public interface ITree : IAsyncDisposable
 {
     /// <summary>The program's process id, for the record and the owner's eye.</summary>
@@ -42,9 +60,10 @@ public interface ITree : IAsyncDisposable
 
     Stream Error { get; }
 
-    /// <summary>Its end, once it ended and its tree is ended with it.</summary>
+    /// <summary>Its end, once it ended and nothing of its tree runs any more.</summary>
     Task<Exit> Exited { get; }
 
-    /// <summary>Ends the whole tree at once. Disposing does the same for a tree still running, then releases it.</summary>
+    /// <summary>Ends the whole tree at once; after the program's own end it changes nothing. Disposing does the same for a tree
+    /// still running, then releases it; disposing again, or killing after, changes nothing.</summary>
     void Kill();
 }

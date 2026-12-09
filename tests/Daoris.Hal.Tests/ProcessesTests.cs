@@ -98,12 +98,14 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     [Fact]
     public async Task What_a_program_started_is_gone_once_its_end_is_told()
     {
-        var held = scratch.Sub("held.txt");
-        await using var tree = Start($"spawn hold {held}; exit 0");
-        Assert.Equal("holding", await new StreamReader(tree.Output).ReadLineAsync().WaitAsync(Bound));   // the grandchild holds the file
+        await using var tree = Start($"spawn hold {scratch.Sub("held.txt")}; readline; exit 0");
+        var output = new StreamReader(tree.Output);
+        var holding = (await output.ReadLineAsync().WaitAsync(Bound))!.Split(' ');
+        Assert.Equal("holding", holding[0]);   // the grandchild runs and holds a file
+        await tree.Input.WriteAsync("go\n"u8.ToArray());
+        await tree.Input.FlushAsync();   // the program ends; the grandchild still runs
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
-        File.Delete(held);   // no sharing violation: the grandchild that held it is gone
-        Assert.False(File.Exists(held));
+        Assert.Throws<ArgumentException>(() => System.Diagnostics.Process.GetProcessById(int.Parse(holding[1])));   // gone, not ending
     }
 
     [Fact]
