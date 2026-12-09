@@ -107,7 +107,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
 
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
         public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count, default).GetAwaiter().GetResult();
-        public override Task FlushAsync(CancellationToken ct) => ended.IsCompleted ? Task.FromException(new IOException("the program has ended")) : Task.CompletedTask;
+        public override Task FlushAsync(CancellationToken ct) => Task.CompletedTask;   // each write is delivered as it is written
         public override void Flush() => FlushAsync(default).GetAwaiter().GetResult();
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();

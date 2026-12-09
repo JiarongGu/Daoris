@@ -9,9 +9,16 @@ namespace Daoris.Hal.Windows;
 /// (`GetFinalPathNameByHandleW`). Every path goes to the system in its verbatim form (`\\?\`), so what the path value says
 /// is what the system reads: no trailing dot or space trimmed, no length limit. Every open shares reading, writing and
 /// deleting, so no reader or writer of Daoris's blocks another.</summary>
-public sealed class SystemFiles : IFiles
+public sealed class SystemFiles(Func<TimeSpan, CancellationToken, Task> pause) : IFiles
 {
     const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
+
+    /// <summary>How long a whole write waits out another program that holds its file without sharing its deletion (a
+    /// scanner or an indexer looking at what was just written): doubling waits, about a second in all, as Git for Windows
+    /// waits on a rename, then the refusal is told.</summary>
+    static readonly TimeSpan[] Patience = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
+
+    public SystemFiles() : this(Task.Delay) { }
 
     static string Native(FilePath path) => WindowsPaths.Verbatim(path);
 
@@ -61,7 +68,14 @@ public sealed class SystemFiles : IFiles
                 await RandomAccess.WriteAsync(handle, content, 0, ct);
                 if (!FlushFileBuffers(handle)) throw Failure(path, Marshal.GetLastPInvokeError());
                 ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the rename publishes
-                if (Rename(handle, target) is var error and not 0) throw Failure(path, error);
+                var error = Rename(handle, target);
+                foreach (var wait in Patience)
+                {
+                    if (error is not (AccessDenied or SharingViolation)) break;
+                    await pause(wait, ct);   // a cancel here still changes nothing
+                    error = Rename(handle, target);
+                }
+                if (error != 0) throw Failure(path, error);
                 return;
             }
             catch
@@ -211,7 +225,7 @@ public sealed class SystemFiles : IFiles
         _ => new IOException($"'{path}': {new Win32Exception(error).Message}", new Win32Exception(error)),
     };
 
-    const int NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, NotSupported = 50, InvalidParameter = 87;
+    const int NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87;
     const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2;
     const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     const uint GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file

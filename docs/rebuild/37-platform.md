@@ -73,8 +73,8 @@ Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandb
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
 
 Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
-- A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) makes a whole
-  write over it fail at once; a short bounded retry is added the day one is seen.
+- A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) holds a whole
+  write over it back: the write waits it out for about a second (seen 12-09, twice in fifty runs), then is refused.
 - A file name of more than about 217 characters cannot be written whole (its temp's name would pass 255).
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
 - The plain replace that a volume without POSIX renames gets, and the refusal of a folder Daoris may not read, have no

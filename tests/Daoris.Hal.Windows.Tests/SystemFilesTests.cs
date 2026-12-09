@@ -44,7 +44,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             waited += wait;
             return Task.CompletedTask;
         });
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());
+        await Assert.ThrowsAsync<IOException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());   // held so, the system tells a sharing violation
         Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
         holder.Dispose();
         Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
