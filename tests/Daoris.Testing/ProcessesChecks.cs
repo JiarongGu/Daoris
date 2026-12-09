@@ -216,7 +216,7 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task A_memory_notice_holds_nothing_back_and_tells_once_until_the_caps_are_set_again()
+    public async Task A_memory_notice_holds_nothing_back_and_tells_once_until_it_is_set_anew()
     {
         var (processes, stub, folder, environment) = Open();
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
@@ -228,11 +228,14 @@ public abstract class ProcessesChecks
         Assert.Equal(CapKind.MemoryNotice, await told.Next());
         await using var second = Started(group.Start(Spec("alloc 16; print ready; hang")));
         Assert.Equal("ready", await Line(second.Output));
-        Assert.False(told.Any());   // once
-        group.Cap(new Caps(MemoryNotice: 48 * Megabyte));   // set again: armed again
+        group.Cap(new Caps(MemoryNotice: 48 * Megabyte, Processors: 2));   // the group slowed, its notice as it was: not armed again
         await using var third = Started(group.Start(Spec("alloc 8; print ready; hang")));
         Assert.Equal("ready", await Line(third.Output));
+        group.Cap(new Caps(MemoryNotice: 64 * Megabyte, Processors: 2));   // a notice of another value, already passed: armed again
+        await using var fourth = Started(group.Start(Spec("alloc 8; print ready; hang")));
+        Assert.Equal("ready", await Line(fourth.Output));
         Assert.Equal(CapKind.MemoryNotice, await told.Next());
+        Assert.False(told.Any());   // two in all: the second, third and fourth allocations past a notice told it, once
     }
 
     [Fact]
@@ -242,28 +245,48 @@ public abstract class ProcessesChecks
         await using var group = processes.OpenGroup();
         var told = new Told(group);
         group.Cap(new Caps(MemoryCeiling: 64 * Megabyte));
-        await using var tree = Started(group.Start(new StartSpec(stub, ["alloc 96; print after; hang"], environment, folder)));
+        await using var tree = Started(group.Start(new StartSpec(stub, ["alloc 8; print below; alloc 96; print after; hang"], environment, folder)));
+        Assert.Equal("below", await Line(tree.Output));   // under the ceiling, given
         Assert.Equal("refused", await Line(tree.Output));
         Assert.Equal("after", await Line(tree.Output));
         Assert.Equal(CapKind.MemoryCeiling, await told.Next());
     }
 
     [Fact]
-    public async Task A_process_cap_refuses_a_start_past_it_and_tells_and_takes_one_again_once_one_ended()
+    public async Task A_process_cap_refuses_a_start_past_it_tells_once_and_takes_one_again_once_one_ended_or_the_cap_went()
     {
         var (processes, stub, folder, environment) = Open();
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
         await using var group = processes.OpenGroup();
         var told = new Told(group);
         group.Cap(new Caps(Processes: 1));
-        var first = Started(group.Start(Spec("print ready; hang")));
+        await using var first = Started(group.Start(Spec("print ready; hang")));
         Assert.Equal("ready", await Line(first.Output));
+        Assert.False(told.Any());   // a start under the cap tells nothing
         Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(Spec("exit 0"))).Why);
         Assert.Equal(CapKind.Processes, await told.Next());
+        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(Spec("exit 0"))).Why);
         first.Kill();
-        await first.DisposeAsync().AsTask().WaitAsync(Bound);
-        await using var next = Started(group.Start(Spec("exit 5")));
-        Assert.Equal(new Exit(ExitKind.Finished, 5), await next.Exited.WaitAsync(Bound));
+        await first.Exited.WaitAsync(Bound);   // ended, not yet disposed
+        await using var next = Started(group.Start(Spec("print ready; hang")));
+        Assert.Equal("ready", await Line(next.Output));
+        group.Cap(new Caps());   // the cap went: what it refused starts
+        await using var more = Started(group.Start(Spec("exit 5")));
+        Assert.Equal(new Exit(ExitKind.Finished, 5), await more.Exited.WaitAsync(Bound));
+        Assert.False(told.Any());   // once: the second refusal told nothing more
+    }
+
+    [Fact]
+    public async Task A_handler_that_throws_keeps_no_other_from_being_told_and_ends_nothing()
+    {
+        var (processes, stub, folder, environment) = Open();
+        await using var group = processes.OpenGroup();
+        group.Reached += _ => throw new InvalidOperationException("a handler's own fault");
+        var told = new Told(group);
+        group.Cap(new Caps(MemoryNotice: 32 * Megabyte));
+        await using var tree = Started(group.Start(new StartSpec(stub, ["alloc 48; print ready; hang"], environment, folder)));
+        Assert.Equal("ready", await Line(tree.Output));
+        Assert.Equal(CapKind.MemoryNotice, await told.Next());
     }
 
     [Fact]

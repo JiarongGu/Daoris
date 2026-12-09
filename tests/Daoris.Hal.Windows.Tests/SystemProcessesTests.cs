@@ -46,6 +46,24 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_share_set_around_while_groups_inside_open_and_end_reaches_every_group_still_there()
+    {
+        var processes = new SystemProcesses(TimeProvider.System, Helper);
+        await using var outer = processes.OpenGroup();
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(2);
+        var churn = Task.Run(async () =>
+        {
+            for (var round = 0; round < 2000 && DateTime.UtcNow < until; round++)
+            {
+                await using var inner = outer.OpenGroup();
+                inner.Cap(new Caps(Processors: 0.5));
+            }
+        });
+        for (var round = 0; round < 2000 && DateTime.UtcNow < until; round++) outer.Cap(new Caps(Processors: round % 2 == 0 ? 2 : 3));
+        await churn.WaitAsync(Bound);
+    }
+
     [Theory]
     [InlineData(1.0, null, 22, 454)]       // of the machine, to its grain below
     [InlineData(0.5, 4.0, 22, 1250)]       // a share of the group around it
