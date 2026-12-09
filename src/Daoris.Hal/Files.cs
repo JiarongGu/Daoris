@@ -43,6 +43,13 @@ public interface IFiles
     /// <summary>The place as the file system resolves it: its case, its long names, its links followed. Two hard links to one
     /// file keep two names. One that is absent is refused.</summary>
     ValueTask<FilePath> TrueNameAsync(FilePath path);
+
+    /// <summary>Watches the folder's whole tree from now on (<see cref="Watching"/>): what changes in it is told as the system
+    /// tells it, never looked for again and again, so a reader that watches and then reads the folder misses nothing.
+    /// <paramref name="most"/> is how many paths may wait untaken before they are told as lost, the caller's to choose;
+    /// <paramref name="skip"/> what the caller does not want told (a build's output, say), passed over before it counts. A
+    /// folder that is not there is refused, as a bound below one is.</summary>
+    IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null);
 }
 
 /// <summary>The names whole writes give their temps, one rule for every implementation: `.{file}.{32 hex digits}.tmp` beside
@@ -53,6 +60,13 @@ public static class TempNames
     const int Random = 32;
 
     public static string For(string fileName) => $".{fileName}.{Guid.NewGuid():N}.tmp";
+
+    /// <summary>Whether the name is any whole write's temp, of whatever file: what a watch drops, its own and another Daoris's.</summary>
+    public static bool IsTemp(string name)
+    {
+        var file = name.Length - 1 - 1 - Random - ".tmp".Length;   // `.`, the file's name, `.`, the digits, `.tmp`
+        return file > 0 && name[0] == '.' && IsTempOf(name, name.Substring(1, file));
+    }
 
     public static bool IsTempOf(string name, string fileName)
     {

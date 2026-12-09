@@ -3,12 +3,14 @@ using Daoris.Hal;
 namespace Daoris.Testing;
 
 /// <summary>The files contract in memory, for the layers above to test on with no disk: the same rules as the system's
-/// (held to them by <see cref="FilesChecks"/>), every root already there, names compared ordinally.</summary>
+/// (held to them by <see cref="FilesChecks"/>), every root already there, names compared ordinally. A watch is told each
+/// change as it is made: a whole write as its file (it makes no temp), a move as both its places, a delete as its place.</summary>
 public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 {
     readonly TimeProvider time = time ?? TimeProvider.System;
     readonly object gate = new();
     readonly Dictionary<FilePath, Node> nodes = [];
+    readonly List<(FilePath Folder, Watching Watch)> watches = [];
 
     sealed record Node(byte[]? Content, DateTimeOffset Modified)
     {
@@ -44,6 +46,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw new IOException($"'{path}' is a folder");
             foreach (var stale in Children(folder).Where(c => TempNames.IsTempOf(c.Name, path.Name)).ToList()) nodes.Remove(stale);
             nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
+            Tell(path);
         }
         return ValueTask.CompletedTask;
     }
@@ -80,7 +83,11 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             for (FilePath? at = folder; at is { } place && !place.IsRoot && !nodes.ContainsKey(place); at = place.Parent) missing.Push(place);
             for (FilePath? at = folder; at is { } place && !place.IsRoot; at = place.Parent)
                 if (nodes.TryGetValue(place, out var node) && !node.IsFolder) throw new IOException($"'{place}' is a file");
-            foreach (var place in missing) nodes[place] = new Node(null, time.GetUtcNow());
+            foreach (var place in missing)
+            {
+                nodes[place] = new Node(null, time.GetUtcNow());
+                Tell(place);
+            }
         }
         return ValueTask.CompletedTask;
     }
@@ -100,6 +107,8 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
                 nodes.Remove(place);
                 nodes[place == from ? to : to / place.RelativeTo(from)] = moved;
             }
+            Tell(from);
+            Tell(to);
         }
         return ValueTask.CompletedTask;
     }
@@ -113,6 +122,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (node.IsFolder && inside.Count > 0 && !tree) throw new IOException($"'{path}' holds {inside.Count} entries");
             foreach (var place in inside) nodes.Remove(place);
             nodes.Remove(path);
+            Tell(path);
         }
         return ValueTask.CompletedTask;
     }
@@ -123,6 +133,35 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         {
             if (!path.IsRoot && !nodes.ContainsKey(path)) throw new FileNotFoundException($"'{path}' is not there", path.Text);
             return ValueTask.FromResult(path);
+        }
+    }
+
+    public IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null)
+    {
+        var watch = new Watching(most, skip);
+        lock (gate)
+        {
+            if (!IsFolder(folder))
+                throw nodes.ContainsKey(folder) ? new IOException($"'{folder}' is a file") : new DirectoryNotFoundException($"'{folder}' is not a folder");
+            watches.Add((folder, watch));
+        }
+        watch.Hold(new Unwatch(this, watch));
+        return watch;
+    }
+
+    /// <summary>A change at the place, told to each watch over it; a watch whose folder it was, or held, is gone.</summary>
+    void Tell(FilePath place)
+    {
+        foreach (var (folder, watch) in watches.ToList())
+            if (folder.IsUnder(place)) watch.Leave();
+            else if (place.IsUnder(folder)) watch.Changed(place);
+    }
+
+    sealed class Unwatch(MemoryFiles files, Watching watch) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (files.gate) files.watches.RemoveAll(w => w.Watch == watch);
         }
     }
 

@@ -8,7 +8,10 @@ namespace Daoris.Hal.Windows;
 /// POSIX semantics, so a reader holding the old file never blocks a whole write or a move, and the true name
 /// (`GetFinalPathNameByHandleW`). Every path goes to the system in its verbatim form (`\\?\`), so what the path value says
 /// is what the system reads: no trailing dot or space trimmed, no length limit. Every open shares reading, writing and
-/// deleting, so no reader or writer of Daoris's blocks another.</summary>
+/// deleting, so no reader or writer of Daoris's blocks another. A watch is .NET's `FileSystemWatcher` (the system's
+/// `ReadDirectoryChangesW`, as design 56's spike-6 measured it), two to a watch: the folder's tree, its buffer the most the
+/// system takes (64 KiB, the network's limit); and the names of folders beside it, since a watch of the folder tells
+/// nothing of its own rename and follows it by handle.</summary>
 public sealed class SystemFiles(TimeProvider time) : IFiles
 {
     const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
@@ -145,6 +148,56 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
             : code is SharingViolation or AccessDenied && AttributesOf(native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), default);
         if (error == Changed) throw new IOException($"'{path}' turned into another kind of entry while it was deleted");
         if (error != 0) throw Failure(path, error);
+    }
+
+    public IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null)
+    {
+        var watch = new Watching(most, skip);
+        var native = WindowsPaths.Plain(folder);
+        if (!Directory.Exists(native))
+            throw File.Exists(native) ? new IOException($"'{folder}' is a file") : new DirectoryNotFoundException($"'{folder}' is not a folder");
+        var tree = new FileSystemWatcher(native)
+        {
+            IncludeSubdirectories = true,
+            InternalBufferSize = 64 * 1024,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes | NotifyFilters.Size
+                | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Security,
+        };
+        void Told(object _, FileSystemEventArgs e) => watch.Changed(FilePath.Parse(e.FullPath));
+        tree.Created += Told;
+        tree.Changed += Told;
+        tree.Deleted += Told;
+        tree.Renamed += (_, e) =>
+        {
+            watch.Changed(FilePath.Parse(e.OldFullPath));   // a rename is both its places
+            watch.Changed(FilePath.Parse(e.FullPath));
+        };
+        // An overflow loses changes; any other refusal of the folder's reads is its end (deleted: spike-6, case W1).
+        tree.Error += (_, e) => { if (e.GetException() is InternalBufferOverflowException) watch.Lose(); else watch.Leave(); };
+        FileSystemWatcher? beside = null;
+        if (Path.GetDirectoryName(native) is { } parent)
+        {
+            var name = Path.GetFileName(native);
+            beside = new FileSystemWatcher(parent, name) { IncludeSubdirectories = false, NotifyFilter = NotifyFilters.DirectoryName };
+            void Ends(object _, FileSystemEventArgs e) { if (string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)) watch.Leave(); }
+            beside.Deleted += Ends;
+            beside.Renamed += (_, e) => { if (string.Equals(e.OldName, name, StringComparison.OrdinalIgnoreCase)) watch.Leave(); };
+            beside.Error += (_, _) => { if (!Directory.Exists(native)) watch.Leave(); };   // its names lost: the folder looked at once
+        }
+        tree.EnableRaisingEvents = true;   // its first read out before the watch is handed back: nothing falls between
+        if (beside is not null) beside.EnableRaisingEvents = true;
+        watch.Hold(new Watchers(tree, beside));
+        return watch;
+    }
+
+    /// <summary>A watch's two watchers, let go of together.</summary>
+    sealed class Watchers(FileSystemWatcher tree, FileSystemWatcher? beside) : IDisposable
+    {
+        public void Dispose()
+        {
+            tree.Dispose();
+            beside?.Dispose();
+        }
     }
 
     public ValueTask<FilePath> TrueNameAsync(FilePath path)

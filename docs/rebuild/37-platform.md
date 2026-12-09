@@ -83,7 +83,16 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   may still write; a tree's and a group's memory now and at peak (committed memory), processor time and processes
   alive, each counting what already ended in it (`Measure`), and what it had used once it ended. On Windows a reading
   is a job's own accounting, a group's its job's, which counts its nested groups' too.
-- **Watching** (to come): a folder's changes as they happen, reduced to "this path changed" and "events were lost".
+- **Watching** (`IFiles.Watch`, `IWatch`, `WatchBatch`, `Watching`): a folder's whole tree, its changes told as the
+  system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
+  nothing. Each change is reduced to its path (a rename is both its places; a folder's path stands for all it holds, as
+  one moved in comes alone); a whole write's temp and what the caller skips are passed over. The reader pulls batches,
+  each as soon as something is pending: a path waiting untaken is told once however often it changed, so a fast reader
+  sees each change and a slow one sees them folded, and the platform holds no time of its own (Orca's 75/100 ms cadence
+  is a reader's choice). More paths pending than the caller's bound, or a system overflow, is told as lost, and the reader
+  looks at everything again; the folder deleted or moved away ends the watch as gone and lets go of it. On Windows two
+  `FileSystemWatcher`s: the tree, and the folder names beside it, since a watch of a folder tells nothing of its own
+  rename (Fable's second look, design 56's `fable-watch.md`, and the spike `spike-6`).
 - **Sealing** (to come): one Daoris envelope on every system (AES-GCM, versioned, its purpose bound in); each system
   only keeps the small key (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), as Chromium's
   `os_crypt` does. Who may open a value is the vault's and the gate's, above.
@@ -105,7 +114,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 5. Load (built): the machine's, a volume's, a tree's and a group's readings, each group a job of its own (design 56's
    `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps (built): as above, after
    Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
-   nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching. 7. Sealing.
+   nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built): as above, the folding
+   without a clock Fable's second look agreed to; the spike measured how a deleted, renamed or flooded folder is told.
+   7. Sealing.
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
@@ -136,6 +147,14 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - On Linux and macOS a name may hold `\`; their implementation brings its own parsing when it comes. There the dead
   temp sweep cannot tell a live writer by share modes, so it brings a lock or the writer's id in the temp's name, and a
   whole write flushes the folder after its rename, best-effort, as atomicwrites and Orca do.
+
+Known limits of a watch:
+- A watched folder blocks renaming every folder above it (spike-6, case W5): whoever moves a worktree's parent ends its
+  watches first.
+- A watch costs a handle and 64 KiB of the system's memory that is never paged, and one more handle for the folder names
+  beside it; a folder at a volume's root has no such names to watch, and cannot be renamed anyway.
+- A system overflow and a bound passed are told alike, as lost; the reader looks at everything either way.
+- A change made and undone before the reader takes it is still told: the reader looks and finds it as it was.
 
 Known limits of the processes, from slice 2's reviews:
 - A start elsewhere in the host that inherits every handle (`Process.Start`) during one of Daoris's starts can take a
