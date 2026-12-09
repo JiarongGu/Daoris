@@ -40,6 +40,54 @@ public abstract class ProcessesChecks
         await input.FlushAsync().WaitAsync(Bound);
     }
 
+    static ITree Started(StartResult result) => Assert.IsType<StartResult.Started>(result).Tree;
+
+    [Fact]
+    public async Task Killing_a_group_ends_every_program_in_it_and_in_its_groups_and_nothing_outside_it()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        await using var group = processes.OpenGroup();
+        await using var inner = group.OpenGroup();
+        await using var mine = Started(group.Start(Spec("hang")));
+        await using var helpers = Started(inner.Start(Spec("hang")));
+        await using var outside = Started(processes.Start(Spec("hang")));
+        group.Kill();
+        Assert.Equal(ExitKind.Killed, (await mine.Exited.WaitAsync(Bound)).Kind);
+        Assert.Equal(ExitKind.Killed, (await helpers.Exited.WaitAsync(Bound)).Kind);
+        Assert.False(outside.Exited.IsCompleted);   // nothing ends it but its own kill, below
+        outside.Kill();
+        Assert.Equal(ExitKind.Killed, (await outside.Exited.WaitAsync(Bound)).Kind);
+    }
+
+    [Fact]
+    public async Task A_program_in_a_group_ends_by_itself_as_any_other_and_the_group_starts_on()
+    {
+        var (processes, stub, folder, environment) = Open();
+        await using var group = processes.OpenGroup();
+        await using (var first = Started(group.Start(new StartSpec(stub, ["exit 3"], environment, folder))))
+            Assert.Equal(new Exit(ExitKind.Finished, 3), await first.Exited.WaitAsync(Bound));
+        await using var second = Started(group.Start(new StartSpec(stub, ["exit 4"], environment, folder)));
+        Assert.Equal(new Exit(ExitKind.Finished, 4), await second.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task Disposing_a_group_ends_what_runs_in_it_waits_for_it_and_refuses_what_comes_after()
+    {
+        var (processes, stub, folder, environment) = Open();
+        var group = processes.OpenGroup();
+        var inner = group.OpenGroup();
+        var running = Started(inner.Start(new StartSpec(stub, ["hang"], environment, folder)));
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(running.Exited.IsCompleted);   // the disposal waited for it
+        Assert.Equal(ExitKind.Killed, (await running.Exited).Kind);
+        var late = group.Start(new StartSpec(stub, ["exit 0"], environment, folder));
+        var lateInner = inner.Start(new StartSpec(stub, ["exit 0"], environment, folder));
+        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(late).Why);
+        Assert.Equal(StartFailure.GroupEnded, Assert.IsType<StartResult.NotStarted>(lateInner).Why);
+        await group.DisposeAsync();   // again: nothing more
+    }
+
     [Fact]
     public async Task A_program_that_ends_by_itself_says_its_code()
     {
