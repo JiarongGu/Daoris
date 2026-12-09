@@ -44,8 +44,8 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 300,
-        "tests": 967,
+        "production": 301,
+        "tests": 970,
         "ratio": 3.23
       }
     },
