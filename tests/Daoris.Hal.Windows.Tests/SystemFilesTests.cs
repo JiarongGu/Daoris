@@ -336,11 +336,30 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
-    public async Task A_tree_thousands_of_folders_deep_is_deleted_without_exhausting_the_host()
+    public void A_tree_deleted_on_a_thread_of_small_stack_costs_no_frame_a_level()
     {
-        var deep = @"\\?\" + Path.Combine([scratch.Sub("tree"), .. Enumerable.Repeat("a", 5000)]);   // a program in a tree may make one
-        Directory.CreateDirectory(deep);
-        await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask().WaitAsync(Bound);
+        // 1,500 folders `a` deep, as a program in a tree may make them deeper still: built from the bottom, each level a short
+        // path (a new folder, the chain so far moved into it). On a thread of 128 KiB a walk that recursed a frame a level
+        // overflows and takes the host down; the walk keeps its own stack.
+        var under = scratch.Sub("level-0");
+        Directory.CreateDirectory(under);
+        for (var level = 1; level < 1500; level++)
+        {
+            var over = scratch.Sub($"level-{level}");
+            Directory.CreateDirectory(over);
+            Directory.Move(under, Path.Combine(over, "a"));
+            under = over;
+        }
+        Directory.Move(under, scratch.Sub("tree"));
+        Exception? refused = null;
+        var deleting = new Thread(() =>
+        {
+            try { new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask().GetAwaiter().GetResult(); }
+            catch (Exception e) { refused = e; }
+        }, maxStackSize: 128 * 1024);
+        deleting.Start();
+        Assert.True(deleting.Join(Bound));
+        Assert.Null(refused);
         Assert.False(Directory.Exists(scratch.Sub("tree")));
     }
 

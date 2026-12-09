@@ -33,8 +33,10 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   path looked up again, so a folder swapped for a link mid-walk leads nowhere outside; what a folder holds first;
   read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing it, so no file's
   attributes change, not even one hard-linked from outside; a link (a junction, a symbolic link: a name surrogate) goes
-  alone, judged on its handle, while a reparse folder of another kind (a cloud placeholder) is walked. It runs in whole
-  passes while any of the tree remains, as Orca's does; a single read-only file is refused at once. A move is one step on one volume, and one to
+  alone, judged on its handle, while a reparse folder of another kind (a cloud placeholder) is walked. The walk keeps
+  its own stack, so no depth exhausts the host's; it opens each entry with no more rights than it needs, so a folder a
+  program works in is emptied and waits for it. It runs in whole passes while any of the tree remains, as Orca's does;
+  a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
@@ -103,6 +105,10 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
   first: FAT has no hard links, but a share that lacks the flag may, and there a file hard-linked into a tree loses its
   read-only flag), and the refusal of a folder Daoris may not read, have no test here: none can be made on this
   machine's volumes.
+- A tree's own path is the caller's, as Rust's remove_dir_all trusts its own: a folder above the tree replaced by a link
+  redirects the delete, and a folder the walk has opened, moved out of the tree meanwhile, is emptied where it went (of
+  what was the tree's, which whoever moved it could delete).
+- A folder's names are read whole before any is taken, so a folder of millions costs that memory on each pass.
 - A whole write replaces a link at the file rather than following it, and the old file's access list, streams and hard
   links go with it (ReplaceFileW would keep them): Daoris writes its own files.
 - A name Windows' own tools cannot open (`CON`, a trailing dot or space) is made as written.
