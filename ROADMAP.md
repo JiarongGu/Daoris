@@ -34,7 +34,7 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 | Layer | Takes in from the tree | State |
 |---|---|---|
 | 0. The kernel | Kernel | Landed 2026-12-09 (D414) |
-| 1. The platform (Hal): an abstraction and one implementation per system | Hal; the Host's DPAPI; the platform code and case-insensitive path comparison the old kernel held (reference area) | Next: in design |
+| 1. The platform (Hal): an abstraction and one implementation per system | Hal; the Host's DPAPI; the platform code and case-insensitive path comparison the old kernel held (reference area) | Building (D416, `docs/rebuild/37-platform.md`): files and folders built; processes, load, watching and sealing next |
 | 2. System services: configuration, outside rules, guards, the vault, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | |
 | 3. The agent runtime and the driver interface | Sessions; Work's sessions | |
 | 4. Drivers, one per provider | Drivers | |

@@ -1,0 +1,46 @@
+# 37: the platform layer, Hal (D416)
+
+Layer 1 of `ROADMAP.md`: everything Daoris does with the machine itself. It knows the operating system only: no agent,
+rule, provider, version control or kernel. Designed in design 56 from a purpose brief by two designers of different
+families, then compared with the old Hal, Orca's process host and the platforms' own libraries.
+
+## Its shape
+- `Daoris.Hal` is the contract, in words no system owns, and references nothing. The layers above (services, drivers,
+  programs) reference it.
+- `Daoris.Hal.Windows` implements it on Windows and references only the contract; Linux and macOS will each add one
+  project beside it and change nothing above. Only the surface composes an implementation (the census's `system`).
+- `Daoris.Testing` holds the stand-ins the layers above test on, and each contract's checks, written once: the
+  stand-in's tests and each system's tests derive the same checks, so a stand-in cannot drift from the real thing.
+- .NET's own libraries first; a system call only where they lack one, and the reason beside it.
+
+## The parts
+- **Files** (`IFiles`, `FilePath`, `Entry`). A path is one spelling on every system (`/` between names, a root of
+  `C:/`, `//server/share/` or `/`), compared ordinally; the files' true name says whether two spellings are one file.
+  A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
+  or the new; the next whole write of a file removes what a dead writer left of it. A reader never blocks it: on Windows
+  the rename has POSIX semantics, so a reader holding the old file keeps it (a plain replace is refused there).
+- **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
+  under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
+- **Processes** (to come): a program and all it starts is a tree in a kill-on-close job named at its creation, nested
+  under a group's (a session's) or the root's, and dies with its root. The program is found on the given PATH, never
+  the current folder; the environment is exactly the one given. A start that fails returns why. Stopping closes the
+  input, sends Ctrl+Break to the tree's group from a small helper process, waits a grace on the clock, then ends the
+  job. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
+  own quoting, refusing an argument it cannot carry). A cap on a group's memory ends its tree with that cause.
+- **Load** (to come): a fresh reading per call of the machine and of each tree or group, with cumulative sums, so the
+  asker derives rates from two readings and nothing samples in the background.
+- **Watching** (to come): a folder's changes as they happen, reduced to "this path changed" and "events were lost".
+- **Sealing** (to come): one Daoris envelope on every system (AES-GCM, versioned, its purpose bound in); each system
+  only keeps the small key (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), as Chromium's
+  `os_crypt` does. Who may open a value is the vault's and the gate's, above.
+- **Time**: .NET's `TimeProvider`, no interface of our own.
+
+## Slices
+1. The contract's projects, files and folders, the files stand-in and checks (built).
+2. Start and end: finding a program, the exact environment, byte streams on overlapped pipes, how it ended.
+3. Trees and groups, with the test that kills a host and finds nothing left.
+4. Stopping: the Ctrl+Break helper (proved possible from a windowless desktop by design 56's spike), the grace, the kill.
+5. Load and caps. 6. Watching. 7. Sealing.
+
+Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
+appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.

@@ -1,0 +1,121 @@
+using Daoris.Hal;
+
+namespace Daoris.Testing;
+
+/// <summary>The files contract in memory, for the layers above to test on with no disk: the same rules as the system's
+/// (held to them by <see cref="FilesChecks"/>), every root already there, names compared ordinally.</summary>
+public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
+{
+    readonly TimeProvider time = time ?? TimeProvider.System;
+    readonly object gate = new();
+    readonly Dictionary<FilePath, Node> nodes = [];
+
+    sealed record Node(byte[]? Content, DateTimeOffset Modified)
+    {
+        public bool IsFolder => Content is null;
+    }
+
+    public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
+    {
+        lock (gate)
+        {
+            if (!nodes.TryGetValue(path, out var node)) return ValueTask.FromResult<byte[]?>(null);
+            if (node.IsFolder) throw new IOException($"'{path}' is a folder");
+            return ValueTask.FromResult<byte[]?>([.. node.Content!]);
+        }
+    }
+
+    public Stream OpenRead(FilePath path) =>
+        new MemoryStream(ReadAsync(path).Result ?? throw new FileNotFoundException($"'{path}' is not there", path.Text), writable: false);
+
+    public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
+    {
+        lock (gate)
+        {
+            var folder = path.Parent ?? throw new IOException($"'{path}' is a root");
+            if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+            if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw new IOException($"'{path}' is a folder");
+            foreach (var stale in Children(folder).Where(c => TempNames.IsTempOf(c.Name, path.Name)).ToList()) nodes.Remove(stale);
+            nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask<Entry?> StatAsync(FilePath path)
+    {
+        lock (gate)
+        {
+            Entry? entry = path.IsRoot ? new Entry(path, EntryKind.Folder, 0, default)
+                : nodes.TryGetValue(path, out var node) ? Of(path, node) : null;
+            return ValueTask.FromResult(entry);
+        }
+    }
+
+    public IAsyncEnumerable<Entry> ListAsync(FilePath folder)
+    {
+        lock (gate)
+        {
+            if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+            return Children(folder).Select(c => Of(c, nodes[c])).ToList().ToAsyncEnumerable();
+        }
+    }
+
+    public ValueTask CreateFolderAsync(FilePath folder)
+    {
+        lock (gate)
+        {
+            var missing = new Stack<FilePath>();
+            for (FilePath? at = folder; at is { } place && !place.IsRoot && !nodes.ContainsKey(place); at = place.Parent) missing.Push(place);
+            for (FilePath? at = folder; at is { } place && !place.IsRoot; at = place.Parent)
+                if (nodes.TryGetValue(place, out var node) && !node.IsFolder) throw new IOException($"'{place}' is a file");
+            foreach (var place in missing) nodes[place] = new Node(null, time.GetUtcNow());
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask MoveAsync(FilePath from, FilePath to)
+    {
+        lock (gate)
+        {
+            if (!nodes.TryGetValue(from, out var node)) throw new FileNotFoundException($"'{from}' is not there", from.Text);
+            if (!IsFolder(to.Parent ?? throw new IOException($"'{to}' is a root"))) throw new DirectoryNotFoundException($"'{to.Parent}' is not a folder");
+            if (nodes.TryGetValue(to, out var there) && (node.IsFolder || there.IsFolder)) throw new IOException($"'{to}' is taken");
+            foreach (var place in nodes.Keys.Where(k => k.IsUnder(from)).ToList())
+            {
+                var moved = nodes[place];
+                nodes.Remove(place);
+                nodes[place == from ? to : to / place.RelativeTo(from)] = moved;
+            }
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DeleteAsync(FilePath path, bool tree = false)
+    {
+        lock (gate)
+        {
+            if (!nodes.TryGetValue(path, out var node)) return ValueTask.CompletedTask;
+            var inside = nodes.Keys.Where(k => k != path && k.IsUnder(path)).ToList();
+            if (node.IsFolder && inside.Count > 0 && !tree) throw new IOException($"'{path}' holds {inside.Count} entries");
+            foreach (var place in inside) nodes.Remove(place);
+            nodes.Remove(path);
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask<FilePath> TrueNameAsync(FilePath path)
+    {
+        lock (gate)
+        {
+            if (!path.IsRoot && !nodes.ContainsKey(path)) throw new FileNotFoundException($"'{path}' is not there", path.Text);
+            return ValueTask.FromResult(path);
+        }
+    }
+
+    bool IsFolder(FilePath path) => path.IsRoot || nodes.TryGetValue(path, out var node) && node.IsFolder;
+
+    IEnumerable<FilePath> Children(FilePath folder) => nodes.Keys.Where(k => k.Parent == folder);
+
+    static Entry Of(FilePath path, Node node) =>
+        node.IsFolder ? new(path, EntryKind.Folder, 0, node.Modified) : new(path, EntryKind.File, node.Content!.Length, node.Modified);
+}

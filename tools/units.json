@@ -8,7 +8,7 @@
     "host"
   ],
   "onChangeWhy": "The land's test step runs these units' tests only when the branch changes a file under the unit (owner 12-08: the slow suites off the land, the core done well). Copies, Delivery, Map and Plugins are frozen programs (design 52's route); Host is a whole-stack suite until the route's slice 3 rewrites it; Sessions left the list in 1b, its tests on folder copies and the in-memory process, a core suite of seconds. The whole set runs with --all at the route's phase ends.",
-  "system": "hal",
+  "system": "hal-windows",
   "core": [
     "kernel",
     "access",
@@ -34,14 +34,12 @@
     },
     {
       "id": "hal",
-      "references": [
-        "kernel"
-      ],
+      "references": [],
       "paths": [
         "src/Daoris.Hal/"
       ],
       "tests": [
-        "tests/Daoris.Hal.Tests/"
+        "tests/Daoris.Testing/"
       ],
       "ceiling": {
         "production": 673,
@@ -50,16 +48,33 @@
       }
     },
     {
+      "id": "hal-windows",
+      "references": [
+        "hal"
+      ],
+      "paths": [
+        "src/Daoris.Hal.Windows/"
+      ],
+      "tests": [
+        "tests/Daoris.Hal.Tests/"
+      ],
+      "ceiling": {
+        "production": 0,
+        "tests": 0,
+        "ratio": 0
+      }
+    },
+    {
       "id": "drivers",
       "references": [
-        "kernel"
+        "kernel",
+        "hal"
       ],
       "paths": [
         "src/Daoris.Drivers/"
       ],
       "tests": [
-        "tests/Daoris.Drivers.Tests/",
-        "tests/Daoris.Testing/"
+        "tests/Daoris.Drivers.Tests/"
       ],
       "ceiling": {
         "production": 5415,
@@ -181,7 +196,8 @@
     {
       "id": "plugins",
       "references": [
-        "kernel"
+        "kernel",
+        "hal"
       ],
       "paths": [
         "src/Daoris.Plugins/"
