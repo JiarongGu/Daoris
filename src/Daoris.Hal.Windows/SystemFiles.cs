@@ -46,7 +46,13 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         catch (UnauthorizedAccessException) when (AttributesOf(native) is { } a && a.HasFlag(FileAttributes.Directory)) { throw new IOException($"'{path}' is a folder"); }
     }
 
-    public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
+    public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => await Whole(path, content, replace: true, ct);
+
+    /// <summary>A whole write that lands only where nothing is, in one step: false, its temp gone, where the place is taken.
+    /// Of writers racing to one place exactly one lands (design 56's spike-7). The sealing key is made so.</summary>
+    internal ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => Whole(path, content, replace: false, ct);
+
+    async ValueTask<bool> Whole(FilePath path, ReadOnlyMemory<byte> content, bool replace, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var target = Native(path);
@@ -59,7 +65,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                     using (var dead = CreateFileW(stale, DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero))
                         if (!dead.IsInvalid) Discard(dead);
 
-        // One handle writes the temp, flushes it to the disk and renames itself over the file. It shares reading, so a reader
+        // One handle writes the temp, flushes it to the disk and renames itself over the file (or, not replacing, to it). It shares reading, so a reader
         // may open the file the moment it lands, and deleting, so the next writer's rename may replace it before it closes.
         var temp = folder + @"\" + TempNames.For(path.Name);
         var handle = CreateFileW(temp, GenericWrite | DeleteAccess, FileShare.Read | FileShare.Delete, IntPtr.Zero, FileMode.CreateNew, 0, IntPtr.Zero);
@@ -71,13 +77,15 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                 await RandomAccess.WriteAsync(handle, content, 0, ct);
                 if (!FlushFileBuffers(handle)) throw Failure(path, Marshal.GetLastPInvokeError());
                 ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the rename publishes
-                var error = await Patiently(() => Rename(handle, target), refused => Passing(refused, target), ct);
-                if (error != 0) throw Failure(path, error);
-                return;
+                var error = await Patiently(() => Rename(handle, target, replace), refused => Passing(refused, target), ct);
+                if (error == 0) return true;
+                if (replace || error != AlreadyExists) throw Failure(path, error);
+                Remove(handle, temp);
+                return false;
             }
             catch
             {
-                if (!Discard(handle)) { handle.Dispose(); try { File.Delete(temp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+                Remove(handle, temp);
                 throw;
             }
         }
@@ -126,6 +134,15 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
         if (error != 0) throw Failure(to, error);   // another volume among them: a copy is no one step
         return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Moves a file to a name that is free, in one step by the handle it opens: where the name is taken, or the file
+    /// is gone, nothing moves; a file moved to the name it has keeps it. A lost sealing key is set aside so.</summary>
+    internal void MoveFree(FilePath from, FilePath to)
+    {
+        using var handle = CreateFileW(Native(from), DeleteAccess, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero);
+        var error = handle.IsInvalid ? Marshal.GetLastPInvokeError() : Rename(handle, Native(to), replace: false);
+        if (error is not (0 or NotFound or AlreadyExists)) throw Failure(from, error);
     }
 
     /// <summary>Every entry goes by its own handle, opened as itself (<see cref="Unlinking"/>); a file, or a folder, waits out
@@ -286,12 +303,22 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     static Entry Of(FilePath path, FileSystemInfo info) =>
         info is FileInfo file ? new(path, EntryKind.File, file.Length, file.LastWriteTimeUtc) : new(path, EntryKind.Folder, 0, info.LastWriteTimeUtc);
 
-    /// <summary>Renames the handle's file over the target: with POSIX semantics where the volume has them (a reader holding
-    /// the target keeps the old file), else a plain replace by the same handle. Zero, or the system's error.</summary>
-    static int Rename(SafeFileHandle handle, string target)
+    /// <summary>Renames the handle's file over the target, or only to a free one: with POSIX semantics where the volume has
+    /// them (a reader holding the target keeps the old file), else a plain rename by the same handle. Zero, or the system's
+    /// error (<see cref="AlreadyExists"/> where the target is taken and not replaced).</summary>
+    static int Rename(SafeFileHandle handle, string target, bool replace = true)
     {
-        var error = SetInfo(handle, FileRenameInfoEx, ReplaceIfExists | PosixSemantics, target);
-        return error is InvalidParameter or NotSupported or InvalidFunction ? SetInfo(handle, FileRenameInfo, ReplaceIfExists, target) : error;
+        var over = replace ? ReplaceIfExists : 0;
+        var error = SetInfo(handle, FileRenameInfoEx, over | PosixSemantics, target);
+        return error is InvalidParameter or NotSupported or InvalidFunction ? SetInfo(handle, FileRenameInfo, over, target) : error;
+    }
+
+    /// <summary>A temp that did not land goes: by its handle, or by its name where the system refused that.</summary>
+    static void Remove(SafeFileHandle handle, string temp)
+    {
+        if (Discard(handle)) return;
+        handle.Dispose();
+        try { File.Delete(temp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>The act tried again after each of <see cref="HeldWaits"/> while what refuses it may be another program's
@@ -358,7 +385,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         _ => new IOException($"'{path}': {new Win32Exception(error).Message}", new Win32Exception(error)),
     };
 
-    const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirNotEmpty = 145;
+    const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirNotEmpty = 145, AlreadyExists = 183;
     const int Changed = -1;   // a delete's entry turned into another kind: no hold to wait out
     const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, DispositionDelete = 0x1;
     const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file

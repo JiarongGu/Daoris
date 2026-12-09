@@ -96,9 +96,21 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   of a folder tells nothing of its own rename. The folder is known by its identity (volume and file index), so the watch
   ends only when its path names another folder or none (Fable's second look, design 56's `fable-watch.md`; the spike
   `spike-6`).
-- **Sealing** (to come): one Daoris envelope on every system (AES-GCM, versioned, its purpose bound in); each system
-  only keeps the small key (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), as Chromium's
-  `os_crypt` does. Who may open a value is the vault's and the gate's, above.
+- **Sealing** (`Sealing`, `IKeeper`, `Kept`, `SealResult`, `OpenResult`): one Daoris envelope on every system, as
+  Chromium's `os_crypt` and ASP.NET's data protection make theirs: a mark, a version, the key's id, a random nonce, and the
+  value in AES-256-GCM with its tag, the version, the key's id and the purpose bound in. Each system only keeps the small
+  key (`IKeeper`: DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), made the first time it is asked
+  for; keepers asking at once get one key, and none is given before it is kept. A sealing tells why nothing was sealed
+  (the key unavailable now, or no keeper on this system: never a key of Daoris's own to fall back to); an opening is the
+  value, not ours (no mark, a version this build does not read, another key's id: entered again), damaged (altered, cut
+  short, or opened for another purpose, which the tag cannot tell apart: entered again, and a fault) or unavailable (wait,
+  ask nothing, overwrite nothing). A key the system can no longer open is set aside whole and a new one made; any other
+  refusal, or doubt, makes nothing. How the key is kept now is a value the layer above shows the owner (`StateAsync`), as
+  Orca shows how its secrets are sealed. On Windows the key is 32 random bytes DPAPI seals for this user, in one file in a
+  folder the layer above gives (this machine's, never roaming), made by a whole write that lands only where nothing is; a
+  lost one (another user's, another machine's, a reset password's, or damaged) is moved aside under its own id, where the
+  old password opens it again (Fable's second look, design 56's `fable-seal.md`; the spike `spike-7`). Who may open a
+  value is the vault's and the gate's, above.
 - **Time**: .NET's `TimeProvider`, no interface of our own.
 
 ## Slices
@@ -119,7 +131,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
    nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built): as above, the folding
    without a clock Fable's second look agreed to; the spike measured how a deleted, renamed or flooded folder is told.
-   7. Sealing.
+   7. Sealing (built): as above, the envelope tested over a keeper in memory and the Windows keeper against the system;
+   the spike measured what DPAPI answers a blob it will not open and how creators racing to one name fare. The Host's
+   DPAPI call left with it.
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
@@ -207,3 +221,11 @@ Known limits of the processes, from slice 2's reviews:
 - A batch file runs through cmd.exe, which sets ComSpec and PROMPT for what it runs when they were not given, cannot
   stand in a shared (UNC) folder, and reads a script's name with its `%` expanded: such a folder or name is refused.
   Its `%*` hands each argument on unchanged to a program it starts; its own `%~1` sees quotes doubled.
+
+Known limits of sealing:
+- Any program of this user can open the key, and with it every value: the boundary DPAPI, the Keychain and the Secret
+  Service all have. One key makes that one step rather than one a value; the key stays in memory for the process's life.
+- Random nonces are safe for about 2^32 values a key; Daoris seals far fewer.
+- A key set aside is restored by the owner (the old password back, the file renamed to `key`); a second loss of the same
+  key while its set-aside copy still holds the name makes nothing, as doubt.
+- A value sealed with a key set aside reads as not ours; nothing re-seals it.
