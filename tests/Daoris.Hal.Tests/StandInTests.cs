@@ -67,6 +67,27 @@ public sealed class FakeProcessesOwnTests
         tree.Kill();
         Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(TimeSpan.FromSeconds(20))).Kind);
     }
+
+    [Fact]
+    public async Task A_program_that_closes_its_output_ends_it_for_the_reader_while_it_runs_on()
+    {
+        var files = new MemoryFiles();
+        var folder = FilePath.Parse("C:/memory/work");
+        await files.CreateFolderAsync(folder);
+        var processes = new FakeProcesses(files);
+        processes.Register("closes", async (io, killed) =>
+        {
+            await io.Output.WriteAsync("x\n"u8.ToArray());
+            await io.Output.DisposeAsync();   // as a program closes its standard output and goes on
+            await Task.Delay(Timeout.Infinite, killed);
+            return 0;
+        });
+        await using var tree = Assert.IsType<StartResult.Started>(processes.Start(new StartSpec("closes", [], new Dictionary<string, string>(), folder))).Tree;
+        var output = new StreamReader(tree.Output);
+        Assert.Equal("x", await output.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Null(await output.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));   // its end, though the program runs
+        Assert.False(tree.Exited.IsCompleted);
+    }
 }
 
 /// <summary>The load stand-in the layers above test on, held to the load contract.</summary>
