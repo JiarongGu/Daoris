@@ -68,6 +68,7 @@ public sealed class FilePathTests
         Assert.True(path.IsUnder(path));
         Assert.False(FilePath.Parse("C:/ab").IsUnder(FilePath.Parse("C:/a")));
         Assert.False(path.IsUnder(FilePath.Parse("C:/A")));
+        Assert.False(FilePath.Parse("//s/sh/x").IsUnder(FilePath.Parse("/")));
         Assert.Equal("b/c", path.RelativeTo(FilePath.Parse("C:/a")));
         Assert.Equal("", path.RelativeTo(path));
         Assert.Throws<ArgumentException>(() => path.RelativeTo(FilePath.Parse("C:/x")));

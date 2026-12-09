@@ -38,13 +38,69 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_whole_write_leaves_only_its_file_and_clears_a_stale_temp_of_that_file_alone()
+    public async Task A_whole_write_clears_a_temp_a_dead_writer_left_of_that_file_and_nothing_else()
     {
         var (files, root) = Open();
-        await files.WriteWholeAsync(root / ".a.txt.left-by-a-crash.tmp", Bytes("half"));
-        await files.WriteWholeAsync(root / ".b.txt.left-by-a-crash.tmp", Bytes("half"));
+        var stale = TempNames.For("a.txt");
+        var anothers = TempNames.For("a.txt.backup");
+        await files.WriteWholeAsync(root / stale, Bytes("half"));
+        await files.WriteWholeAsync(root / anothers, Bytes("half"));
+        await files.WriteWholeAsync(root / ".a.txt.old.tmp", Bytes("a file of someone's own"));
         await files.WriteWholeAsync(root / "a.txt", Bytes("whole"));
-        Assert.Equal([".b.txt.left-by-a-crash.tmp", "a.txt"], await Names(files, root));
+        Assert.Equal(new[] { anothers, ".a.txt.old.tmp", "a.txt" }.Order(StringComparer.Ordinal), await Names(files, root));
+    }
+
+    [Fact]
+    public async Task A_cancelled_whole_write_changes_nothing()
+    {
+        var (files, root) = Open();
+        await files.WriteWholeAsync(root / "a.txt", Bytes("old"));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.WriteWholeAsync(root / "a.txt", Bytes("new"), new CancellationToken(true)).AsTask());
+        Assert.Equal(Bytes("old"), await files.ReadAsync(root / "a.txt"));
+        Assert.Equal(["a.txt"], await Names(files, root));
+    }
+
+    [Fact]
+    public async Task Two_names_that_differ_by_a_trailing_dot_are_two_files()
+    {
+        var (files, root) = Open();
+        await files.WriteWholeAsync(root / "a", Bytes("plain"));
+        await files.WriteWholeAsync(root / "a.", Bytes("dotted"));
+        Assert.Equal(Bytes("plain"), await files.ReadAsync(root / "a"));
+        Assert.Equal(["a", "a."], await Names(files, root));
+    }
+
+    [Fact]
+    public async Task Writing_or_moving_a_file_over_a_folder_is_refused()
+    {
+        var (files, root) = Open();
+        await files.CreateFolderAsync(root / "f");
+        await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
+        await Assert.ThrowsAnyAsync<IOException>(() => files.WriteWholeAsync(root / "f", Bytes("x")).AsTask());
+        await Assert.ThrowsAnyAsync<IOException>(() => files.MoveAsync(root / "a.txt", root / "f").AsTask());
+        Assert.Equal(EntryKind.Folder, (await files.StatAsync(root / "f"))!.Value.Kind);
+    }
+
+    [Fact]
+    public async Task A_folder_moved_into_itself_is_refused_and_stays_whole()
+    {
+        var (files, root) = Open();
+        await files.CreateFolderAsync(root / "f" / "sub");
+        await Assert.ThrowsAnyAsync<IOException>(() => files.MoveAsync(root / "f", root / "f" / "sub" / "new").AsTask());
+        Assert.Equal(["sub"], await Names(files, root / "f"));
+    }
+
+    [Fact]
+    public async Task A_reader_holding_a_file_does_not_block_a_move_over_it()
+    {
+        var (files, root) = Open();
+        await files.WriteWholeAsync(root / "a.txt", Bytes("old"));
+        await files.WriteWholeAsync(root / "b.txt", Bytes("new"));
+        using var reader = files.OpenRead(root / "a.txt");
+        await files.MoveAsync(root / "b.txt", root / "a.txt");
+        using var text = new StreamReader(reader);
+        Assert.Equal("old", await text.ReadToEndAsync());
+        Assert.Equal(Bytes("new"), await files.ReadAsync(root / "a.txt"));
     }
 
     [Fact]
@@ -56,7 +112,7 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_reader_holding_a_file_neither_blocks_a_whole_write_nor_sees_it_half_done()
+    public async Task A_reader_holding_a_file_keeps_what_it_opened_and_does_not_block_a_whole_write()
     {
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("old"));
@@ -131,12 +187,13 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_read_stream_gives_the_content_and_an_absent_file_is_refused()
+    public async Task A_read_stream_gives_the_content_and_an_absent_file_or_folder_is_told_apart()
     {
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("content"));
         using (var text = new StreamReader(files.OpenRead(root / "a.txt"))) Assert.Equal("content", await text.ReadToEndAsync());
         Assert.ThrowsAny<FileNotFoundException>(() => files.OpenRead(root / "none.txt"));
+        Assert.ThrowsAny<DirectoryNotFoundException>(() => files.OpenRead(root / "none" / "a.txt"));
     }
 
     [Fact]

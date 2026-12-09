@@ -25,8 +25,8 @@ public sealed class FoldersTests
         var folders = WindowsFolders.For(null);
         var roaming = FilePath.Parse(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
         var local = FilePath.Parse(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-        Assert.True(folders.Config.IsUnder(roaming));
-        Assert.All(new[] { folders.State, folders.Cache, folders.Logs, folders.Run }, f => Assert.True(f.IsUnder(local)));
+        Assert.True(folders.Config.IsUnder(roaming) && folders.Config != roaming);
+        Assert.All(new[] { folders.State, folders.Cache, folders.Logs, folders.Run }, f => Assert.True(f.IsUnder(local) && f != local));
         Assert.Equal(5, All(folders).Distinct().Count());
     }
 }

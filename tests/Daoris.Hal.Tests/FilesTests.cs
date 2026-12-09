@@ -32,4 +32,46 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         await files.WriteWholeAsync(root / "Mixed.txt", "m"u8.ToArray());
         Assert.Equal(await files.TrueNameAsync(root) / "Mixed.txt", await files.TrueNameAsync(root / "MIXED.TXT"));
     }
+
+    [Fact]
+    public async Task A_path_under_the_root_slash_is_no_place_on_windows()
+    {
+        var files = new SystemFiles();
+        await Assert.ThrowsAsync<ArgumentException>(() => files.ReadAsync(FilePath.Parse("/work/a.txt")).AsTask());
+        await Assert.ThrowsAsync<ArgumentException>(() => files.DeleteAsync(FilePath.Parse("/work"), tree: true).AsTask());
+    }
+
+    [Fact]
+    public async Task Readers_beside_a_writer_always_read_one_whole_content()
+    {
+        var (files, root) = Open();
+        byte[] one = [.. Enumerable.Repeat((byte)1, 4096)], two = [.. Enumerable.Repeat((byte)2, 4096)];
+        await files.WriteWholeAsync(root / "a.bin", one);
+        using var writing = new CancellationTokenSource();
+        var reader = Task.Run(async () =>
+        {
+            var reads = 0;
+            while (!writing.IsCancellationRequested)
+            {
+                var content = await files.ReadAsync(root / "a.bin");
+                Assert.True(content!.SequenceEqual(one) || content!.SequenceEqual(two));
+                reads++;
+            }
+            return reads;
+        });
+        for (var i = 0; i < 300 && !reader.IsCompleted; i++) await files.WriteWholeAsync(root / "a.bin", i % 2 == 0 ? two : one);
+        writing.Cancel();
+        Assert.True(await reader > 0);
+    }
+
+    [Fact]
+    public async Task A_tree_holding_a_read_only_file_is_deleted_whole()
+    {
+        var (files, root) = Open();
+        await files.CreateFolderAsync(root / "tree" / "objects");
+        await files.WriteWholeAsync(root / "tree" / "objects" / "pack", "p"u8.ToArray());
+        File.SetAttributes(Path.Combine(scratch.Path, "tree", "objects", "pack"), FileAttributes.ReadOnly);
+        await files.DeleteAsync(root / "tree", tree: true);
+        Assert.Null(await files.StatAsync(root / "tree"));
+    }
 }
