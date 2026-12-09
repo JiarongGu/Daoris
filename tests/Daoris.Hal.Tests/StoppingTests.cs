@@ -34,6 +34,7 @@ public sealed class StoppingTests
     }
 
     [Theory]
+    [InlineData(8000, 1000)]
     [InlineData(4000, 1000)]
     [InlineData(2000, 500)]
     [InlineData(400, 100)]
@@ -68,6 +69,20 @@ public sealed class StoppingTests
         Assert.Equal(new Exit(ExitKind.Stopped, 3), await stop.WaitAsync(Bound));
         clock.Advance(TimeSpan.FromSeconds(5));
         Assert.Equal([("input", TimeSpan.Zero)], tree.Taken);
+    }
+
+    [Fact]
+    public async Task A_tree_that_ends_after_the_signal_is_not_killed_and_its_stop_ends_then()
+    {
+        var clock = new ManualClock();
+        var tree = new Tree(clock);
+        var stop = Stopping.Within(tree.Steps, TimeSpan.FromSeconds(4), clock);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await tree.Signalled.Task.WaitAsync(Bound);
+        tree.Ended.SetResult(new Exit(ExitKind.Stopped, 42));
+        Assert.Equal(new Exit(ExitKind.Stopped, 42), await stop.WaitAsync(Bound));   // before the grace: no time has passed since
+        clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal([("input", TimeSpan.Zero), ("signal", TimeSpan.FromSeconds(1))], tree.Taken);
     }
 
     [Fact]

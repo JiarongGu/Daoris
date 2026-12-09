@@ -189,4 +189,12 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         await other.Exited.WaitAsync(Bound);
         Assert.Null(await Line(other.Output));   // nothing reached the other tree: after `ready`, the end
     }
+
+    [Fact]
+    public async Task A_tree_busy_starting_children_still_takes_the_signal()
+    {
+        await using var tree = Start("onbreak 7; print ready; churn");   // children come and go while the helper starts
+        Assert.Equal("ready", await Line(tree.Output));
+        Assert.Equal(new Exit(ExitKind.Stopped, 7), await tree.StopAsync(Grace).WaitAsync(Bound));
+    }
 }

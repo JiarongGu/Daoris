@@ -190,6 +190,19 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
+    public async Task The_signal_is_sent_once_however_often_the_tree_is_asked()
+    {
+        await using var tree = Start("onbreak ignore; print ready; hang");
+        Assert.Equal("ready", await Line(tree.Output));
+        tree.RequestStop();   // the input
+        tree.RequestStop();   // the signal
+        Assert.Equal("break", await Line(tree.Output));
+        tree.RequestStop();
+        Assert.Equal(ExitKind.Killed, (await tree.StopAsync(Grace).WaitAsync(Bound)).Kind);   // its signal step, and the kill
+        Assert.Null(await Line(tree.Output));   // no second `break` before the end
+    }
+
+    [Fact]
     public async Task A_stop_after_the_program_ended_by_itself_changes_nothing()
     {
         await using var tree = Start("exit 7");

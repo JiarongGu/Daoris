@@ -8,19 +8,16 @@ using Daoris.Testing;
 // system's default handler.
 var environment = Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
     .ToDictionary(e => (string)e.Key, e => (string?)e.Value ?? "", StringComparer.OrdinalIgnoreCase);
-var stop = new CancellationTokenSource();
-var taken = 0;
 return await Behaviour.Run(new ProgramIo(args, environment, FilePath.Parse(Directory.GetCurrentDirectory()),
     Console.OpenStandardInput(), Console.OpenStandardOutput(), Console.OpenStandardError(),
-    TakeStopSignal: () =>
+    TakeStopSignal: handler => Console.CancelKeyPress += (_, e) =>
     {
-        if (Interlocked.Exchange(ref taken, 1) == 0)
-            Console.CancelKeyPress += (_, e) =>
-            {
-                if (e.SpecialKey != ConsoleSpecialKey.ControlBreak) return;
-                e.Cancel = true;
-                stop.Cancel();
-            };
-        return stop.Token;
+        if (e.SpecialKey != ConsoleSpecialKey.ControlBreak) return;
+        e.Cancel = true;
+        handler();
     },
-    Spawn: script => Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [script]) { UseShellExecute = false })!.Dispose()), CancellationToken.None);
+    Spawn: async script =>
+    {
+        using var child = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [script]) { UseShellExecute = false })!;
+        await child.WaitForExitAsync();
+    }), CancellationToken.None);

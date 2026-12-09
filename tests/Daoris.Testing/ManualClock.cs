@@ -2,7 +2,9 @@ namespace Daoris.Testing;
 
 /// <summary>A clock the test moves: time stands until <see cref="Advance"/>, and each timer whose time came fires then, in
 /// order. <see cref="Waiting"/> tells when each timer still set is due, and <see cref="NextSet"/> when the next one to be
-/// set will be, so a case reads what a clock user waits for without letting any real time pass.</summary>
+/// set will be, so a case reads what a clock user waits for without letting any real time pass. Its timers are one-shot,
+/// as Task.Delay's and WaitAsync's are: a period is not kept, a timer due at once fires as it is set, and one set again
+/// while it fires fires once more at its new time.</summary>
 public sealed class ManualClock : TimeProvider
 {
     readonly object gate = new();

@@ -37,7 +37,8 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
     {
         const int SignalCode = 130;   // a program the signal ended, as a shell reports one its interrupt ended
         readonly Pipe input = new(), output = new(), error = new();
-        readonly CancellationTokenSource killed = new(), signal = new();
+        readonly CancellationTokenSource killed = new();
+        readonly List<Action> handlers = [];   // the program's own, for the signal it took
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly InputStream inputStream;
         readonly TimeProvider time;
@@ -55,10 +56,13 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
             Output = output.Reader.AsStream();
             Error = error.Reader.AsStream();
             var io = new ProgramIo(spec.Arguments, spec.Environment, spec.WorkingFolder, input.Reader.AsStream(), output.Writer.AsStream(), error.Writer.AsStream(),
-                TakeStopSignal: () =>
+                TakeStopSignal: handler =>
                 {
-                    lock (gate) takes = true;
-                    return signal.Token;
+                    lock (gate)
+                    {
+                        takes = true;
+                        handlers.Add(handler);
+                    }
                 });
             _ = Task.Run(async () =>
             {
@@ -130,8 +134,13 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
                 (signalled, asked) = (true, true);
                 if (!takes) end = End.BySignal;   // as the system's default handler ends a program
             }
-            if (takes) _ = signal.CancelAsync();   // its handlers run apart: one that blocks or throws holds up no stop
-            else EndProgram();
+            if (!takes) EndProgram();
+            else
+            {
+                Action[] taking;
+                lock (gate) taking = [.. handlers];
+                foreach (var handler in taking) _ = Task.Run(handler);   // apart: one that blocks or throws holds up no stop
+            }
         }
 
         /// <summary>Ends the program even where it waits to write output nobody reads, or to read input nobody writes.</summary>
