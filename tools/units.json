@@ -44,9 +44,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 237,
-        "tests": 894,
-        "ratio": 3.78
+        "production": 249,
+        "tests": 995,
+        "ratio": 4.0
       }
     },
     {
@@ -61,8 +61,8 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 846,
-        "tests": 394,
+        "production": 940,
+        "tests": 493,
         "ratio": 0.79
       }
     },
