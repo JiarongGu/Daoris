@@ -136,7 +136,6 @@ public sealed class SealingTests
         var old = await Sealed(sealing, Token);
         keeper.Answer = new Kept.Refused(false, "f00d", "will not open", []);
         var elsewhere = new Sealing(keeper);   // the owner replaces it through another sealing, as in another run
-        Assert.IsType<Kept.Refused>(await elsewhere.ReplaceAsync("beef"));   // not the key the owner was shown: nothing changes
         Assert.Single(Assert.IsType<Kept.Key>(await elsewhere.ReplaceAsync("f00d")).SetAside);
         var value = await Sealed(sealing, Token);
         Assert.IsType<OpenResult.Opened>(await sealing.OpenAsync(value, Purpose));
