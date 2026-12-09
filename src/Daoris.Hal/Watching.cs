@@ -15,7 +15,8 @@ public interface IWatch : IAsyncDisposable
 {
     /// <summary>Its batches, each as soon as something is pending after the last was taken, never on a timer: a reader that
     /// takes them as they come sees each change, one that takes them slowly sees them folded. One reader: a second reading,
-    /// of this sequence or another, is refused. A skip that throws ends the reading with its fault.</summary>
+    /// of this sequence or another, is refused. A skip that throws, or a read the system refuses while the folder is still
+    /// there, ends the reading with its fault: the reader watches again.</summary>
     IAsyncEnumerable<WatchBatch> Changes();
 }
 
@@ -90,17 +91,26 @@ public sealed class Watching : IWatch
     /// <summary>The watch cannot go on: its reader's next pull throws the fault, and the system's hold is let go of.</summary>
     public void Fail(Exception e) => Stop(() => fault = e);
 
+    /// <summary>The hold let go of first, then the end marked and told: a reader never reads an end the system still holds.
+    /// One end at a time, a disposal's included.</summary>
     void Stop(Action mark)
     {
-        IDisposable? letGo;
-        lock (gate)
+        lock (releasing)
         {
-            if (gone || ended || fault is not null) return;
-            mark();
-            (letGo, held) = (held, null);
+            IDisposable? letGo;
+            lock (gate)
+            {
+                if (gone || ended || fault is not null) return;
+                (letGo, held) = (held, null);
+            }
+            letGo?.Dispose();
+            lock (gate)
+            {
+                if (ended) return;
+                mark();
+                ready.TrySetResult();
+            }
         }
-        Release(letGo);
-        lock (gate) ready.TrySetResult();
     }
 
     void Release(IDisposable? system)
@@ -163,13 +173,16 @@ public sealed class Watching : IWatch
 
     public ValueTask DisposeAsync()
     {
-        IDisposable? letGo;
-        lock (gate)
+        lock (releasing)   // after an end under way: none returns before the hold went
         {
-            (ended, letGo, held) = (true, held, null);
-            ready.TrySetResult();
+            IDisposable? letGo;
+            lock (gate)
+            {
+                (ended, letGo, held) = (true, held, null);
+                ready.TrySetResult();
+            }
+            letGo?.Dispose();
         }
-        Release(letGo);   // or waits for one under way
         return ValueTask.CompletedTask;
     }
 }

@@ -151,11 +151,12 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     }
 
     /// <summary>The folder watched by its true name (its case, its long name, its links followed) and known by its identity
-    /// (volume and file index): a name beside it renamed or deleted, or a read of its tree refused, ends the watch only when
-    /// the path no longer names that folder, so a rename of its case alone, or a namesake in a folder that tells case apart,
-    /// leaves it. The names beside it are watched first, so no rename falls before the tree is out. A read refused while
-    /// the folder is still there loses what came meanwhile, and the watcher is made again. Paths are told as the caller
-    /// wrote the folder.</summary>
+    /// (`FILE_ID_INFO`: the volume and a file id unique on it, ReFS's too): a name beside it renamed or deleted, or a read of
+    /// its tree refused, ends the watch as gone only when the path no longer names that folder, so a rename of its case
+    /// alone, or a namesake in a folder that tells case apart, leaves it. The names beside it are watched first, so no
+    /// rename falls before the tree is out, and the path is looked at once both are. A read refused while the folder is still
+    /// there ends the watch with the refusal, for its reader to watch again: .NET's watcher stops at one. Paths are told as
+    /// the caller wrote the folder.</summary>
     public IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null)
     {
         var watch = new Watching(most, skip);
@@ -163,54 +164,51 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (!attributes.HasFlag(FileAttributes.Directory)) throw new IOException($"'{folder}' is a file");
         var real = TrueNameAsync(folder).GetAwaiter().GetResult();
         var identity = Identity(Native(real)) ?? throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-        var watchers = new Watchers();
+        FileSystemWatcher? beside = null, tree = null;
         try
         {
             if (real.Parent is { } parent)
-                watchers.Beside = watchers.Make(() =>
-                {
-                    var beside = new FileSystemWatcher(Native(parent), real.Name) { IncludeSubdirectories = false, NotifyFilter = NotifyFilters.DirectoryName };
-                    beside.Deleted += (_, _) => Guard(() => Still());
-                    beside.Renamed += (_, _) => Guard(() => Still());
-                    beside.Error += (_, _) => Guard(() => { if (Still()) watchers.Renew(ref watchers.Beside); });
-                    return beside;
-                });
-            watchers.Tree = watchers.Make(() =>
             {
-                var tree = new FileSystemWatcher(Native(real))
+                beside = new FileSystemWatcher(Native(parent), real.Name) { IncludeSubdirectories = false, NotifyFilter = NotifyFilters.DirectoryName };
+                beside.Deleted += (_, _) => Guard(() => Still());
+                beside.Renamed += (_, _) => Guard(() => Still());
+                beside.Error += (_, e) => Guard(() =>
                 {
-                    IncludeSubdirectories = true,
-                    InternalBufferSize = 64 * 1024,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes | NotifyFilters.Size
-                        | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Security,
-                };
-                tree.Created += (_, e) => Guard(() => Told(e.Name));
-                tree.Changed += (_, e) => Guard(() => Told(e.Name));
-                tree.Deleted += (_, e) => Guard(() => Told(e.Name));
-                tree.Renamed += (_, e) => Guard(() =>
-                {
-                    Told(e.OldName);   // a rename is both its places, each one the system named
-                    Told(e.Name);
+                    if (Still() && e.GetException() is not InternalBufferOverflowException) watch.Fail(e.GetException());   // it watches no more
                 });
-                tree.Error += (_, e) => Guard(() =>
-                {
-                    if (e.GetException() is InternalBufferOverflowException) watch.Lose();
-                    else if (Still())
-                    {
-                        watch.Lose();
-                        watchers.Renew(ref watchers.Tree);
-                    }
-                });
-                return tree;
+                beside.EnableRaisingEvents = true;
+            }
+            tree = new FileSystemWatcher(Native(real))
+            {
+                IncludeSubdirectories = true,
+                InternalBufferSize = 64 * 1024,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes | NotifyFilters.Size
+                    | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Security,
+            };
+            tree.Created += (_, e) => Guard(() => Told(e.Name));
+            tree.Changed += (_, e) => Guard(() => Told(e.Name));
+            tree.Deleted += (_, e) => Guard(() => Told(e.Name));
+            tree.Renamed += (_, e) => Guard(() =>
+            {
+                Told(e.OldName);   // a rename is both its places, each one the system named
+                Told(e.Name);
             });
+            tree.Error += (_, e) => Guard(() =>
+            {
+                if (e.GetException() is InternalBufferOverflowException) watch.Lose();
+                else if (Still()) watch.Fail(e.GetException());   // its reads refused, the folder still there: it watches no more
+            });
+            tree.EnableRaisingEvents = true;
             Still();   // the path may have been given to another folder before the names beside were watched
         }
-        catch
+        catch (Exception e)
         {
-            watchers.Dispose();
+            tree?.Dispose();
+            beside?.Dispose();
+            if (e is ArgumentException) throw new DirectoryNotFoundException($"'{folder}' is not a folder", e);   // gone as the watch began
             throw;
         }
-        watch.Hold(watchers);
+        watch.Hold(new Watchers(tree, beside));
         return watch;
 
         void Told(string? name)
@@ -233,63 +231,35 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
     }
 
-    /// <summary>A watch's two watchers, made again where the system stopped one, let go of together.</summary>
-    sealed class Watchers : IDisposable
+    /// <summary>A watch's two watchers, let go of together.</summary>
+    sealed class Watchers(FileSystemWatcher tree, FileSystemWatcher? beside) : IDisposable
     {
-        readonly Dictionary<FileSystemWatcher, Func<FileSystemWatcher>> makers = [];
-        public FileSystemWatcher? Tree, Beside;
-        bool released;
-
-        public FileSystemWatcher Make(Func<FileSystemWatcher> make)
-        {
-            var watcher = make();
-            lock (makers) makers[watcher] = make;
-            watcher.EnableRaisingEvents = true;
-            return watcher;
-        }
-
-        public void Renew(ref FileSystemWatcher? slot)
-        {
-            lock (makers)
-            {
-                if (released || slot is null || !makers.Remove(slot, out var make)) return;
-                slot.Dispose();
-                slot = make();
-                makers[slot] = make;
-                slot.EnableRaisingEvents = true;
-            }
-        }
-
         public void Dispose()
         {
-            lock (makers)
-            {
-                released = true;
-                Tree?.Dispose();
-                Beside?.Dispose();
-            }
+            tree.Dispose();
+            beside?.Dispose();
         }
     }
 
-    /// <summary>The folder's volume and file index: what it is, whatever its name; none where the path names nothing.</summary>
-    static (uint Volume, ulong Index)? Identity(string native)
+    /// <summary>The folder's volume and file id: what it is, whatever its name; none where the path names nothing.</summary>
+    static (ulong Volume, ulong Low, ulong High)? Identity(string native)
     {
         using var handle = CreateFileW(native, 0x80, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);   // FILE_READ_ATTRIBUTES
-        if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var info)) return null;
-        return (info.VolumeSerialNumber, (ulong)info.FileIndexHigh << 32 | info.FileIndexLow);
+        if (handle.IsInvalid || !GetFileInformationByHandleEx(handle, FileIdInfo, out var info, (uint)Marshal.SizeOf<FileId>())) return null;
+        return (info.VolumeSerialNumber, info.Low, info.High);
     }
 
+    const int FileIdInfo = 18;
+
     [StructLayout(LayoutKind.Sequential)]
-    struct FileInformation
+    struct FileId
     {
-        public uint FileAttributes;
-        public long CreationTime, LastAccessTime, LastWriteTime;
-        public uint VolumeSerialNumber, FileSizeHigh, FileSizeLow, NumberOfLinks, FileIndexHigh, FileIndexLow;
+        public ulong VolumeSerialNumber, Low, High;   // FILE_ID_INFO: the volume, then the 128-bit file id
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool GetFileInformationByHandle(SafeFileHandle handle, out FileInformation info);
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, out FileId info, uint size);
 
     public ValueTask<FilePath> TrueNameAsync(FilePath path)
     {
