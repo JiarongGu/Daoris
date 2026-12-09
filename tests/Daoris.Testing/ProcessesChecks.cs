@@ -123,9 +123,19 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
+    public async Task A_second_stop_joins_the_first_and_the_input_still_ends_first()
+    {
+        await using var tree = Start("echo; exit 3");
+        var (first, second) = (tree.StopAsync(Grace), tree.StopAsync(Grace));
+        Assert.Equal(new Exit(ExitKind.Stopped, 3), await first.WaitAsync(Bound));
+        Assert.Equal(new Exit(ExitKind.Stopped, 3), await second.WaitAsync(Bound));
+    }
+
+    [Fact]
     public async Task A_program_that_reads_no_input_is_sent_the_polite_signal_and_ends_as_it_takes_it()
     {
-        await using var tree = Start("onbreak 42; hang");
+        await using var tree = Start("onbreak 42; print ready; hang");
+        Assert.Equal("ready", await Line(tree.Output));   // it took the signal before the stop began
         Assert.Equal(new Exit(ExitKind.Stopped, 42), await tree.StopAsync(Grace).WaitAsync(Bound));
         Assert.Equal("break", await Line(tree.Output));
     }
@@ -140,11 +150,31 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task A_program_that_ignores_the_signal_is_killed_at_the_grace_and_no_grace_kills_at_once()
     {
-        await using var stubborn = Start("onbreak ignore; hang");
+        await using var stubborn = Start("onbreak ignore; print ready; hang");
+        Assert.Equal("ready", await Line(stubborn.Output));
         Assert.Equal(ExitKind.Killed, (await stubborn.StopAsync(Grace).WaitAsync(Bound)).Kind);
         Assert.Equal("break", await Line(stubborn.Output));   // it was asked, and said so
         await using var hurried = Start("onbreak 5; hang");
         Assert.Equal(ExitKind.Killed, (await hurried.StopAsync(TimeSpan.Zero).WaitAsync(Bound)).Kind);
+    }
+
+    [Fact]
+    public async Task A_program_stuck_writing_output_nobody_reads_is_killed_at_the_grace_though_it_takes_the_signal()
+    {
+        await using var tree = Start("onbreak ignore; print ready; bulk 1000000; hang");
+        Assert.Equal("ready", await Line(tree.Output));
+        Assert.Equal(ExitKind.Killed, (await tree.StopAsync(Grace).WaitAsync(Bound)).Kind);
+    }
+
+    [Fact]
+    public async Task Once_the_input_ends_a_write_left_waiting_and_a_write_after_are_refused()
+    {
+        await using var tree = Start("hang");   // it reads nothing, so a large write waits on the full pipe
+        var waiting = tree.Input.WriteAsync(new byte[1 << 20]).AsTask();
+        tree.RequestStop();
+        await Assert.ThrowsAsync<IOException>(() => waiting.WaitAsync(Bound));
+        await Assert.ThrowsAsync<IOException>(() => tree.Input.WriteAsync(new byte[1]).AsTask().WaitAsync(Bound));
+        tree.Kill();
     }
 
     [Fact]
@@ -176,10 +206,11 @@ public abstract class ProcessesChecks
         await using var group = processes.OpenGroup();
         await using var inner = group.OpenGroup();
         await using var reader = Started(group.Start(Spec("echo; exit 1")));
-        await using var sleeper = Started(inner.Start(Spec("onbreak 2; hang")));
+        await using var sleeper = Started(inner.Start(Spec("onbreak 2; print ready; hang")));
+        Assert.Equal("ready", await Line(sleeper.Output));
         await group.StopAsync(Grace).WaitAsync(Bound);
-        Assert.Equal(new Exit(ExitKind.Stopped, 1), await reader.Exited);
-        Assert.Equal(new Exit(ExitKind.Stopped, 2), await sleeper.Exited);
+        Assert.Equal(new Exit(ExitKind.Stopped, 1), await reader.Exited.WaitAsync(Bound));
+        Assert.Equal(new Exit(ExitKind.Stopped, 2), await sleeper.Exited.WaitAsync(Bound));
         await using var next = Started(group.Start(Spec("exit 3")));
         Assert.Equal(new Exit(ExitKind.Finished, 3), await next.Exited.WaitAsync(Bound));
     }

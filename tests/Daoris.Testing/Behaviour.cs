@@ -18,7 +18,8 @@ public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDiction
 /// argument as a JSON string), `bulk n` (n bytes and a newline), `exit n`, `hang` (until killed), `onbreak n` (the stop
 /// signal taken: when it comes, `break` printed and the program ended with n), `onbreak ignore` (`break` printed, and on),
 /// `crash` (an exception nothing catches). As a real program only:
-/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path` (the file held open, unshared,
+/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `joinconsole pid`
+/// (its console left for that program's: `joined` or the system's error), `hold path` (the file held open, unshared,
 /// then `holding` and the process id printed, and a hang), `nowait` (its input pipe set to no-wait and back, as some runtimes do: `ok` or the
 /// system's error).</summary>
 public static class Behaviour
@@ -73,6 +74,7 @@ public static class Behaviour
                     GC.KeepAlive(held);
                     break;
                 case "nowait": await output.WriteLineAsync(NoWait()); break;
+                case "joinconsole": await output.WriteLineAsync(FreeConsole() && AttachConsole(uint.Parse(rest)) ? "joined" : $"error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}"); break;
                 default: throw new ArgumentException($"the stub knows no step '{step}'");
             }
         }
@@ -91,6 +93,12 @@ public static class Behaviour
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     static extern IntPtr GetStdHandle(int which);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool FreeConsole();
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool AttachConsole(uint pid);
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     static extern bool SetNamedPipeHandleState(IntPtr pipe, ref uint mode, IntPtr maxCollection, IntPtr timeout);

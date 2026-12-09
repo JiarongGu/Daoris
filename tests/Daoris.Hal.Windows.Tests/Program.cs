@@ -5,11 +5,13 @@ using Daoris.Hal.Windows;
 /// platform, for the cases that end it as a crash would (<see cref="Daoris.Hal.Windows.Tests.HostTests"/>).
 /// `hold <program> <arguments>`: starts six trees (two loose, two in a group, two in its inner group), prints each id, and
 /// waits on its input, which nobody writes. `starts <program> <arguments>`: starts trees from four threads, loose and in
-/// groups, and ends with code 0 once three have started in each place, while the threads still start more.</summary>
+/// groups, and ends with code 0 once three have started in each place, while the threads still start more. Started with
+/// the stop signal's verb, it is the helper (<see cref="Daoris.Hal.Windows.Breaker"/>), as a host composing the platform is.</summary>
 static class Program
 {
     static int Main(string[] args)
     {
+        if (Breaker.Asked(args)) return Breaker.Run(args);   // started again as the stop signal's helper
         if (args is not [var mode, var program, .. var arguments]) return 2;
         var environment = new Dictionary<string, string> { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! };
         var spec = new StartSpec(program, arguments, environment, FilePath.Parse(Path.GetDirectoryName(program)!));

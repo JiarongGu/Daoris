@@ -11,8 +11,13 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     static readonly Dictionary<string, string> Least = new() { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! };
     readonly Scratch scratch = new();
 
+    /// <summary>The stop signal's helper: this test assembly started again by `dotnet` with the helper's verb (Program.cs).</summary>
+    static readonly StartSpec Helper = new("dotnet", [typeof(SystemProcessesTests).Assembly.Location],
+        new Dictionary<string, string> { ["SystemRoot"] = Least["SystemRoot"], ["PATH"] = Environment.GetEnvironmentVariable("PATH")! },
+        FilePath.Parse(Path.GetDirectoryName(typeof(SystemProcessesTests).Assembly.Location)!));
+
     protected override (IProcesses Processes, string Stub, FilePath Folder, IReadOnlyDictionary<string, string> Environment) Open() =>
-        (new SystemProcesses(), Stub, FilePath.Parse(scratch.Path), Least);
+        (new SystemProcesses(TimeProvider.System, Helper), Stub, FilePath.Parse(scratch.Path), Least);
 
     public void Dispose() => scratch.Dispose();
 
@@ -145,7 +150,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
-    public async Task The_polite_signal_reaches_a_program_and_its_child_on_the_trees_own_console_with_no_group_of_its_own()
+    public async Task The_polite_signal_reaches_a_program_and_its_child_on_the_trees_own_console()
     {
         await using var tree = Start("onbreak ignore; spawn onbreak ignore|print child ready|hang; hang");
         Assert.Equal("child ready", await Line(tree.Output));
@@ -170,5 +175,18 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         var exit = await tree.Exited.WaitAsync(Bound);
         Assert.Equal(ExitKind.Finished, exit.Kind);
         Assert.NotEqual(0, exit.Code);
+    }
+
+    [Fact]
+    public async Task A_program_that_joined_another_programs_console_is_sent_no_signal_there_and_is_killed_at_the_grace()
+    {
+        await using var other = Start("onbreak ignore; print ready; hang");   // another tree's program, on its own console
+        Assert.Equal("ready", await Line(other.Output));
+        await using var mover = Start($"onbreak ignore; joinconsole {other.Id}; hang");
+        Assert.Equal("joined", await Line(mover.Output));
+        Assert.Equal(ExitKind.Killed, (await mover.StopAsync(Grace).WaitAsync(Bound)).Kind);   // no signal that stays in its tree
+        other.Kill();
+        await other.Exited.WaitAsync(Bound);
+        Assert.Null(await Line(other.Output));   // nothing reached the other tree: after `ready`, the end
     }
 }
