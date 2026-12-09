@@ -18,7 +18,12 @@ return await Behaviour.Run(new ProgramIo(args, environment, FilePath.Parse(Direc
         e.Cancel = true;
         handler();
     },
-    Commit: bytes => held.Add(Marshal.AllocHGlobal((nint)bytes)),
+    Commit: bytes =>
+    {
+        try { held.Add(Marshal.AllocHGlobal((nint)bytes)); }
+        catch (OutOfMemoryException) { return false; }   // a memory ceiling refused it
+        return true;
+    },
     Busy: span =>
     {
         var until = Process.GetCurrentProcess().TotalProcessorTime + span;

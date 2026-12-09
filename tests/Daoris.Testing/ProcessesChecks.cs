@@ -203,6 +203,86 @@ public abstract class ProcessesChecks
         await first;
     }
 
+    /// <summary>What a group tells, as it tells it apart from the caller's steps, kept in order.</summary>
+    sealed class Told
+    {
+        readonly System.Threading.Channels.Channel<CapReached> told = System.Threading.Channels.Channel.CreateUnbounded<CapReached>();
+
+        public Told(IGroup group) => group.Reached += reached => told.Writer.TryWrite(reached);
+
+        public async Task<CapKind> Next() => (await told.Reader.ReadAsync().AsTask().WaitAsync(Bound)).Kind;
+
+        public bool Any() => told.Reader.TryPeek(out _);
+    }
+
+    [Fact]
+    public async Task A_memory_notice_holds_nothing_back_and_tells_once_until_the_caps_are_set_again()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        await using var group = processes.OpenGroup();
+        var told = new Told(group);
+        group.Cap(new Caps(MemoryNotice: 48 * Megabyte));
+        await using var first = Started(group.Start(Spec("alloc 64; print ready; hang")));
+        Assert.Equal("ready", await Line(first.Output));   // past the notice, and it ran on
+        Assert.Equal(CapKind.MemoryNotice, await told.Next());
+        await using var second = Started(group.Start(Spec("alloc 16; print ready; hang")));
+        Assert.Equal("ready", await Line(second.Output));
+        Assert.False(told.Any());   // once
+        group.Cap(new Caps(MemoryNotice: 48 * Megabyte));   // set again: armed again
+        await using var third = Started(group.Start(Spec("alloc 8; print ready; hang")));
+        Assert.Equal("ready", await Line(third.Output));
+        Assert.Equal(CapKind.MemoryNotice, await told.Next());
+    }
+
+    [Fact]
+    public async Task A_memory_ceiling_refuses_an_allocation_past_it_and_tells_and_the_program_runs_on()
+    {
+        var (processes, stub, folder, environment) = Open();
+        await using var group = processes.OpenGroup();
+        var told = new Told(group);
+        group.Cap(new Caps(MemoryCeiling: 64 * Megabyte));
+        await using var tree = Started(group.Start(new StartSpec(stub, ["alloc 96; print after; hang"], environment, folder)));
+        Assert.Equal("refused", await Line(tree.Output));
+        Assert.Equal("after", await Line(tree.Output));
+        Assert.Equal(CapKind.MemoryCeiling, await told.Next());
+    }
+
+    [Fact]
+    public async Task A_process_cap_refuses_a_start_past_it_and_tells_and_takes_one_again_once_one_ended()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        await using var group = processes.OpenGroup();
+        var told = new Told(group);
+        group.Cap(new Caps(Processes: 1));
+        var first = Started(group.Start(Spec("print ready; hang")));
+        Assert.Equal("ready", await Line(first.Output));
+        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(Spec("exit 0"))).Why);
+        Assert.Equal(CapKind.Processes, await told.Next());
+        first.Kill();
+        await first.DisposeAsync().AsTask().WaitAsync(Bound);
+        await using var next = Started(group.Start(Spec("exit 5")));
+        Assert.Equal(new Exit(ExitKind.Finished, 5), await next.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task Caps_are_held_as_given_a_share_no_more_than_the_group_around_gives_and_none_at_or_below_zero()
+    {
+        var (processes, _, _, _) = Open();
+        var group = processes.OpenGroup();
+        await using var inner = group.OpenGroup();
+        foreach (var wrong in new Caps[] { new(MemoryNotice: 0), new(MemoryCeiling: -1), new(Processors: 0), new(Processes: 0) })
+            Assert.Throws<ArgumentOutOfRangeException>(() => group.Cap(wrong));
+        var held = group.Cap(new Caps(MemoryNotice: 64 * Megabyte, MemoryCeiling: 128 * Megabyte, Processors: 1, Processes: 8));
+        Assert.Equal((64 * Megabyte, 128 * Megabyte, 8), (held.MemoryNotice!.Value, held.MemoryCeiling!.Value, held.Processes!.Value));
+        Assert.InRange(held.Processors!.Value, 0.99, 1);   // to the system's grain, never above
+        Assert.InRange(inner.Cap(new Caps(Processors: 4)).Processors!.Value, 0.99, 1);   // held to the group around it
+        Assert.Equal(new Caps(), group.Cap(new Caps()));   // none: the caps before go
+        await group.DisposeAsync();
+        Assert.Throws<ObjectDisposedException>(() => group.Cap(new Caps(Processes: 1)));
+    }
+
     /// <summary>The grace the stop cases give: long enough for the system's polite signal to reach a program and be taken.</summary>
     protected virtual TimeSpan Grace => TimeSpan.FromSeconds(2);
 

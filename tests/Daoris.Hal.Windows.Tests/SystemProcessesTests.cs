@@ -22,6 +22,39 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public void Dispose() => scratch.Dispose();
 
     [Fact]
+    public async Task A_processor_share_holds_a_group_inside_another_and_follows_the_group_around_as_it_changes()
+    {
+        var processes = new SystemProcesses(TimeProvider.System, Helper);
+        await using var outer = processes.OpenGroup();
+        await using var inner = outer.OpenGroup();
+        outer.Cap(new Caps(Processors: 4));
+        inner.Cap(new Caps(Processors: 0.5));
+        Assert.InRange(await Share(inner), 0.25, 0.7);   // half a processor, of the four around it
+        outer.Cap(new Caps(Processors: 0.5));
+        Assert.InRange(await Share(inner), 0.25, 0.7);   // half a processor still, now all that is around it
+
+        // The processors' worth a program busy on one thread had while it was busy (one, held by none).
+        async Task<double> Share(IGroup group)
+        {
+            var started = group.Start(new StartSpec(Stub, ["print ready; busy 400; print done; hang"], Least, FilePath.Parse(scratch.Path)));
+            await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
+            Assert.Equal("ready", await Line(tree.Output));
+            var before = group.Measure();
+            Assert.Equal("done", await Line(tree.Output));
+            return Usage.Processors(before, group.Measure());
+        }
+    }
+
+    [Theory]
+    [InlineData(1.0, null, 22, 454)]       // of the machine, to its grain below
+    [InlineData(0.5, 4.0, 22, 1250)]       // a share of the group around it
+    [InlineData(4.0, 2.0, 22, 10000)]      // no more than the group around gives
+    [InlineData(0.00001, null, 22, 1)]     // at least the system's grain
+    [InlineData(30.0, null, 22, 10000)]    // no more than the machine
+    public void A_processor_share_is_a_rate_of_the_group_around_or_of_the_machine(double processors, double? around, int machine, int rate) =>
+        Assert.Equal((uint)rate, JobRates.Rate(processors, around, machine));
+
+    [Fact]
     public async Task A_bare_name_is_found_on_the_path_given_and_never_in_the_working_folder()
     {
         var processes = new SystemProcesses();
