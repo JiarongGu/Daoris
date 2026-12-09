@@ -65,6 +65,42 @@ public sealed class WatchingTests
         Assert.False(await changes.MoveNextAsync().AsTask().WaitAsync(Bound));
     }
 
+    /// <summary>A hold whose release takes as long as the test lets it.</summary>
+    sealed class Slow : IDisposable
+    {
+        readonly ManualResetEventSlim letGo = new();
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Released { get; private set; }
+
+        public void Go() => letGo.Set();
+
+        public void Dispose()
+        {
+            Entered.TrySetResult();
+            letGo.Wait();
+            Released = true;
+        }
+    }
+
+    [Fact]
+    public async Task A_reader_pulling_while_the_hold_is_let_go_of_reads_gone_only_after_it_went()
+    {
+        var held = new Slow();
+        var watch = new Watching(most: 10, skip: null);
+        watch.Hold(held);
+        var changes = watch.Changes().GetAsyncEnumerator();
+        var leaving = Task.Run(watch.Leave);
+        await held.Entered.Task.WaitAsync(Bound);
+        var pulled = changes.MoveNextAsync().AsTask();   // as the hold goes
+        await Task.Yield();
+        Assert.False(pulled.IsCompleted);
+        held.Go();
+        Assert.True(await pulled.WaitAsync(Bound));
+        Assert.True(changes.Current.Gone);
+        Assert.True(held.Released);
+        await leaving.WaitAsync(Bound);
+    }
+
     [Fact]
     public async Task A_skip_that_throws_ends_the_watch_for_its_reader_with_its_fault()
     {
