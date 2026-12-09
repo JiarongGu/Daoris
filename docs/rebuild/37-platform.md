@@ -43,9 +43,10 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
   kill-on-close job named at its creation, held by Daoris alone, and dies with its root or with Daoris. A group
-  (`IGroup`, `Group`) is programs that share a fate: it starts in the place around it, the machine's or its outer
-  group, so each group knows every program started inside it; its kill ends each of them, and it holds no job, since a
-  job that is ending takes no new process until it has ended (a group's job comes with its caps, never ended).
+  (`IGroup`, `Group`) is programs that share a fate: it stands on a place the system gives it (`IGroupPlace`), inside
+  its outer group's, so each group knows and counts every program started inside it; its kill ends each of them. On
+  Windows its place is a job of its own nested in its outer group's and never ended, since a job that is ending takes no
+  new process until it has ended: a program is made in each job around it, outermost first, its tree's last.
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
   extension is one of PATHEXT, with each of PATHEXT); the environment is exactly the one given; it inherits exactly its
   three pipe ends. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
@@ -66,8 +67,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   helpers), one at a time, a courtesy that never delays the kill. A group's stop asks all its trees together under one
   grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A cap on a group's memory ends its tree with that cause.
-- **Load** (to come): a fresh reading per call of the machine and of each tree or group, with cumulative sums, so the
-  asker derives rates from two readings and nothing samples in the background.
+- **Load** (`ILoad`, `MachineLoad`, `DiskSpace`, `Usage`): a fresh reading per call, so nothing samples in the
+  background and the asker derives a rate from two readings (`Usage.Processors`, `MachineLoad.Busy`): the machine's
+  memory, its processor time and the busy part of it, and its processors; a folder's volume, all of it and what Daoris
+  may still write; a tree's and a group's memory now and at peak (committed memory), processor time and processes
+  alive, each counting what already ended in it (`Measure`), and what it had used once it ended. On Windows a reading
+  is a job's own accounting, a group's its job's, which counts its nested groups' too.
 - **Watching** (to come): a folder's changes as they happen, reduced to "this path changed" and "events were lost".
 - **Sealing** (to come): one Daoris envelope on every system (AES-GCM, versioned, its purpose bound in); each system
   only keeps the small key (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), as Chromium's
@@ -87,7 +92,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    nothing running (the test assembly's own entry is the host).
 4. Stopping (built): staged as above, after a reading of how mature systems stop (design 56's `references.md`) and
    Fable's answer on it; a crashing program ends at once rather than waiting on an error dialog.
-5. Load and caps. 6. Watching. 7. Sealing.
+5. Load (built): the machine's, a volume's, a tree's and a group's readings, each group a job of its own (design 56's
+   `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps. 6. Watching. 7. Sealing.
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, file locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
@@ -132,6 +138,11 @@ Known limits of the processes, from slice 2's reviews:
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
 - A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
+- An ended program's memory is not all gone at once: Windows keeps a remainder of each (tens to hundreds of KiB), charged
+  to its jobs, while the output it wrote is open to read, and lets it go soon after its tree is disposed. A program's
+  console host counts among a tree's processes.
+- A job's memory now and at peak is read with `JobObjectMemoryUsageInformation`, a class the system answers and the SDK
+  lists only as reserved; were a later Windows to refuse it, a reading would fail rather than guess.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's
   kill and disposal wait for a start in progress in it or inside it.
 - Daoris ends what it started, and only that (owner 12-09: what an agent deliberately puts outside Daoris "就不在daoris

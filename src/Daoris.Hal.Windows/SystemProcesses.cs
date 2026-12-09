@@ -17,7 +17,9 @@ namespace Daoris.Hal.Windows;
 /// a pipe end: Daoris starts its programs here only. A stop waits on the clock given. Its polite signal is Ctrl+Break to
 /// the tree's own console, sent by the helper the composing host names: itself started again with <see cref="Breaker.Verb"/>
 /// (as Chromium starts its helpers), the tree's ids appended to the helper's arguments. With no helper the signal is
-/// skipped, and a stop's kill comes at its grace.</summary>
+/// skipped, and a stop's kill comes at its grace. A group's place is a job of its own, nested in its outer group's and
+/// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
+/// own accounting, which keeps what its ended processes used.</summary>
 public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null) : IProcesses
 {
     static readonly TimeSpan HelperBound = TimeSpan.FromSeconds(5);
@@ -26,15 +28,16 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
     public SystemProcesses() : this(TimeProvider.System) { }
 
-    /// <summary>No job of its own: each program in it is in its own, so its kill never ends a job a start goes into next
-    /// (a job ending, or one above it, takes no new process until it has ended).</summary>
-    public IGroup OpenGroup() => new Group(this);
+    /// <summary>A job of its own that no kill ends, each program in it in its own as well: a kill ends a tree's job, never one
+    /// a start goes into next (a job ending, or one above it, takes no new process until it has ended).</summary>
+    public IGroup OpenGroup() => new Group(new JobPlace(this, null));
 
-    public StartResult Start(StartSpec spec) => Start(spec, lent: null);
+    public StartResult Start(StartSpec spec) => Start(spec, lent: null, around: []);
 
-    /// <summary>A start that also lends the program one handle of Daoris's, inherited beside its three pipe ends: the stop
-    /// signal's helper is lent the tree's job, to ask of each process it finds whether it is the tree's.</summary>
-    StartResult Start(StartSpec spec, SafeHandle? lent)
+    /// <summary>A start in the jobs around it, outermost first, that may also lend the program one handle of Daoris's,
+    /// inherited beside its three pipe ends: the stop signal's helper is lent the tree's job, to ask of each process it
+    /// finds whether it is the tree's.</summary>
+    StartResult Start(StartSpec spec, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around)
     {
         string folder;
         try { folder = WindowsPaths.Plain(spec.WorkingFolder); }
@@ -45,7 +48,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is not on the path given, nor a file");
         return CommandLines.For(file, spec.Arguments, spec.Environment, folder, Environment.SystemDirectory) switch
         {
-            CommandLines.Plan.Run run => Launch(file, run, folder, this, lent),
+            CommandLines.Plan.Run run => Launch(file, run, folder, this, lent, around),
             CommandLines.Plan.Refused refused => new StartResult.NotStarted(refused.Why, refused.Detail),
             _ => throw new InvalidOperationException("a plan is a run or a refusal"),
         };
@@ -58,11 +61,12 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         catch (UnauthorizedAccessException) { return new(StartFailure.Denied, $"'{given}' is not open to Daoris"); }
     }
 
-    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, SafeHandle? lent)
+    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
-        var (listed, holding) = (false, false);
+        var listed = false;
+        var held = new List<SafeHandle>();   // each job named in the list, kept open until the process is made
         SafeFileHandle? job = null;
         try
         {
@@ -81,16 +85,22 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 if (!SetHandleInformation(end, InheritFlag, InheritFlag)) throw new Win32Exception();
             handles = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
             Marshal.Copy(inherited, 0, handles, inherited.Length);
-            job.DangerousAddRef(ref holding);
-            jobs = Marshal.AllocHGlobal(IntPtr.Size);
-            Marshal.WriteIntPtr(jobs, job.DangerousGetHandle());
+            SafeFileHandle[] chain = [.. around, job];   // outermost first: each job is empty or already inside the one before
+            jobs = Marshal.AllocHGlobal(IntPtr.Size * chain.Length);
+            for (var at = 0; at < chain.Length; at++)
+            {
+                var holding = false;
+                chain[at].DangerousAddRef(ref holding);
+                if (holding) held.Add(chain[at]);
+                Marshal.WriteIntPtr(jobs, at * IntPtr.Size, chain[at].DangerousGetHandle());
+            }
             var size = IntPtr.Zero;
             InitializeProcThreadAttributeList(IntPtr.Zero, 2, 0, ref size);
             attributes = Marshal.AllocHGlobal(size);
             if (!InitializeProcThreadAttributeList(attributes, 2, 0, ref size)) throw new Win32Exception();
             listed = true;
             if (!UpdateProcThreadAttribute(attributes, 0, HandleListAttribute, handles, IntPtr.Size * inherited.Length, IntPtr.Zero, IntPtr.Zero)
-                || !UpdateProcThreadAttribute(attributes, 0, JobListAttribute, jobs, IntPtr.Size, IntPtr.Zero, IntPtr.Zero))
+                || !UpdateProcThreadAttribute(attributes, 0, JobListAttribute, jobs, IntPtr.Size * chain.Length, IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception();
             var startup = new StartupInfoEx { AttributeList = attributes };
             startup.StartupInfo.Size = Marshal.SizeOf<StartupInfoEx>();
@@ -120,7 +130,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             if (attributes != IntPtr.Zero) Marshal.FreeHGlobal(attributes);
             if (handles != IntPtr.Zero) Marshal.FreeHGlobal(handles);
             if (jobs != IntPtr.Zero) Marshal.FreeHGlobal(jobs);
-            if (holding) job!.DangerousRelease();
+            foreach (var handle in held) handle.DangerousRelease();
             if (environment != IntPtr.Zero) Marshal.FreeHGlobal(environment);
         }
     }
@@ -167,6 +177,52 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
+    /// <summary>A group's place: a job inside the jobs of the groups around it, with no limit and no kill-on-close, never ended,
+    /// so a start goes into it whatever its trees' kills ended (an emptied job keeps its place among the jobs and what it
+    /// counted). Released once its group has ended, what runs in it having ended first.</summary>
+    sealed class JobPlace : IGroupPlace
+    {
+        readonly SystemProcesses owner;
+        readonly JobPlace? around;
+        readonly SafeFileHandle job;
+
+        public JobPlace(SystemProcesses owner, JobPlace? around)
+        {
+            (this.owner, this.around) = (owner, around);
+            job = CreateJobObjectW(IntPtr.Zero, null);
+            if (job.IsInvalid) throw new Win32Exception();
+        }
+
+        IReadOnlyList<SafeFileHandle> Chain() => around is null ? [job] : [.. around.Chain(), job];
+
+        public StartResult Start(StartSpec spec) => owner.Start(spec, lent: null, Chain());
+
+        public IGroupPlace Open() => new JobPlace(owner, this);
+
+        public Usage Measure() => Measuring(job, owner.time);
+
+        public void Dispose() => job.Dispose();
+    }
+
+    /// <summary>What a job's processes have used, its ended ones and its nested jobs' included: memory now and at peak as the
+    /// job counts its commit (`JobObjectMemoryUsageInformation`, the system's own class, which the SDK lists only as reserved;
+    /// the measure a job's memory limit holds to), its processor time and its processes alive.</summary>
+    static Usage Measuring(SafeFileHandle job, TimeProvider time)
+    {
+        var size = Math.Max(Marshal.SizeOf<BasicAccounting>(), 2 * sizeof(ulong));
+        var buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            var at = time.GetElapsedTime(0, time.GetTimestamp());
+            if (!QueryInformationJobObject(job, MemoryUsageInformation, buffer, 2 * sizeof(ulong), out _)) throw new Win32Exception();
+            var (memory, peak) = (Marshal.ReadInt64(buffer), Marshal.ReadInt64(buffer, sizeof(ulong)));
+            if (!QueryInformationJobObject(job, AccountingInformation, buffer, (uint)size, out _)) throw new Win32Exception();
+            var accounting = Marshal.PtrToStructure<BasicAccounting>(buffer);
+            return new(at, memory, peak, TimeSpan.FromTicks(accounting.TotalUserTime + accounting.TotalKernelTime), (int)accounting.ActiveProcesses);
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
+    }
+
     /// <summary>A started program and its job. When the program ends, its job is ended with whatever it left running; its end
     /// is told once the job reports no process left. A kill ends the job, unless the program has already ended.</summary>
     sealed class SystemTree : ITree
@@ -182,6 +238,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         readonly SystemProcesses owner;
         readonly PipeInput input;
         bool disposed, killed, asked, inputEnded, signalled;   // killed: by Daoris, not the tree's end with its root
+        Usage? last;   // what it had used, read as it was disposed
         Task signalling = Task.CompletedTask;
         Task<Exit>? stopping;
 
@@ -198,6 +255,11 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         public Stream Output { get; }
         public Stream Error { get; }
         public Task<Exit> Exited { get; }
+
+        public Usage Measure()
+        {
+            lock (gate) return last ?? Measuring(job, owner.time);
+        }
 
         // Told from what Daoris did: killed when it killed and the program carries its code (the system keeps a code a program
         // set first, so a kill landing as the program ends by itself leaves the program's own); stopped when it was asked;
@@ -282,7 +344,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 var given = (long)lent.DangerousGetHandle();
                 var spec = owner.helper with { Arguments = [.. owner.helper.Arguments, Breaker.Verb, given.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     .. members.Select(pid => pid.ToString(System.Globalization.CultureInfo.InvariantCulture))] };
-                var start = owner.Start(spec, lent);
+                var start = owner.Start(spec, lent, around: []);
                 lent.Dispose();   // the helper holds its own now
                 if (start is not StartResult.Started { Tree: var started }) return;
                 sender = started;
@@ -344,8 +406,9 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 await Input.DisposeAsync();
                 await Output.DisposeAsync();
                 await Error.DisposeAsync();
-                job.Dispose();
                 process.Dispose();
+                lock (gate) last = Measuring(job, owner.time);   // once Daoris let go of what ended (see the contract's Measure)
+                job.Dispose();
             }
         }
 
@@ -459,7 +522,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     const int HandleListAttribute = 0x00020002, JobListAttribute = 0x0002000D, UseStdHandles = 0x00000100;
     const uint ExtendedStartupInfoPresent = 0x00080000, UnicodeEnvironment = 0x00000400, NoWindow = 0x08000000, InheritFlag = 1;
     const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, FileReadAttributes = 0x0080, FileWriteAttributes = 0x0100;
-    const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
+    const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, MemoryUsageInformation = 28, Buffer = 1 << 16;
     const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcessZero = 4, JobQuery = 0x0004;
     const uint KillCode = 0xDA0510FF;   // the code a kill gives: no program's own
 

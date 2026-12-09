@@ -40,6 +40,18 @@ public enum ExitKind { Finished, Stopped, Killed }
 /// its code (a program that ended as the ask came is told stopped too); or killed (the code is the system's).</summary>
 public sealed record Exit(ExitKind Kind, int Code);
 
+/// <summary>The system's part of a group, which <see cref="Group"/> stands on: where its programs start (each in every place
+/// around it as well), a place inside it, and what every program in it and in its places has used. Each system gives its
+/// own (a job on Windows), the stand-in its own; it is never ended, and is released once its group has ended.</summary>
+public interface IGroupPlace : IDisposable
+{
+    StartResult Start(StartSpec spec);
+
+    IGroupPlace Open();
+
+    Usage Measure();
+}
+
 /// <summary>Where programs start: the machine's own place, or a group.</summary>
 public interface IProcesses
 {
@@ -58,6 +70,10 @@ public interface IProcesses
 public interface IGroup : IProcesses, IAsyncDisposable
 {
     void Kill();
+
+    /// <summary>What every program in it and in its groups has used, read now, those that ended included; once it has ended,
+    /// what they had used at its end.</summary>
+    Usage Measure();
 
     /// <summary>Stops every program in it and in its groups together, each as <see cref="ITree.StopAsync"/> does, under one
     /// grace; the group starts on at once.</summary>
@@ -81,6 +97,12 @@ public interface ITree : IAsyncDisposable
 
     /// <summary>Its end, once it ended and nothing of its tree runs any more.</summary>
     Task<Exit> Exited { get; }
+
+    /// <summary>What the whole tree has used, read now, what ended in it included; once it is disposed, what it had used then.
+    /// Once it ended, its memory is what the system still keeps for its ended programs: on Windows a remainder of each (tens
+    /// to hundreds of KiB), held while the output it wrote is open to read and let go by the system soon after the tree is
+    /// disposed.</summary>
+    Usage Measure();
 
     /// <summary>Ends the whole tree at once; after the program's own end it changes nothing. Disposing does the same for a tree
     /// still running, then releases it; disposing again, or killing after, changes nothing.</summary>

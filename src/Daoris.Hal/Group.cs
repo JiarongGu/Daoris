@@ -1,30 +1,47 @@
 namespace Daoris.Hal;
 
-/// <summary>A group over the place it starts in: the machine's own place, or the group around it, so every program started
-/// in a group is known to each group around it. It holds nothing of the system's: its kill ends each of its programs as
-/// <see cref="ITree.Kill"/> does, and what it starts after goes on at once. Each system and the stand-in open their groups
-/// as this one; a group with caps of its own will start in a place the system gives it.
+/// <summary>A group over the place the system gives it (<see cref="IGroupPlace"/>), each group inside it over a place inside
+/// that one, so every program started in a group is known to each group around it and counted by each. Its kill ends each
+/// of its programs as <see cref="ITree.Kill"/> does, and what it starts after goes on at once: the system's place is
+/// never ended. Each system and the stand-in open their groups as this one.
 /// A start holds the group it starts in and each group around it, so starts under one outermost group run one at a time,
-/// and a group's kill and disposal wait for a start in progress in it or inside it.</summary>
-public sealed class Group(IProcesses place) : IGroup
+/// and a group's kill and disposal wait for a start in progress in it or inside it. Once it has ended it reads what its
+/// programs had used then, and its place is released.</summary>
+public sealed class Group : IGroup
 {
     readonly object gate = new();
     readonly HashSet<ITree> trees = [];
+    readonly IGroupPlace place;
+    readonly Group? around;
     Task? ending;
+    Usage? last;
 
-    public StartResult Start(StartSpec spec)
+    public Group(IGroupPlace place) : this(place, null) { }
+
+    Group(IGroupPlace place, Group? around) => (this.place, this.around) = (place, around);
+
+    public StartResult Start(StartSpec spec) => StartIn(place, spec);
+
+    /// <summary>A start in this group or in a group inside it: held here, then in each group around, then made by the place
+    /// it starts in.</summary>
+    StartResult StartIn(IGroupPlace where, StartSpec spec)
     {
         lock (gate)
         {
             if (ending is not null) return new StartResult.NotStarted(StartFailure.GroupEnded, "the group has ended");
-            var result = place.Start(spec);
+            var result = around is null ? where.Start(spec) : around.StartIn(where, spec);
             if (result is StartResult.Started { Tree: var tree } && trees.Add(tree))
                 _ = tree.Exited.ContinueWith(_ => { lock (gate) trees.Remove(tree); }, TaskScheduler.Default);   // it keeps only what runs
             return result;
         }
     }
 
-    public IGroup OpenGroup() => new Group(this);
+    public IGroup OpenGroup() => new Group(place.Open(), this);
+
+    public Usage Measure()
+    {
+        lock (gate) return last ?? place.Measure();
+    }
 
     public void Kill()
     {
@@ -39,10 +56,15 @@ public sealed class Group(IProcesses place) : IGroup
         return new(ending);
     }
 
-    static async Task End(ITree[] running)
+    async Task End(ITree[] running)
     {
         foreach (var tree in running) tree.Kill();
         foreach (var tree in running) await tree.Exited;
+        lock (gate)
+        {
+            last = place.Measure();
+            place.Dispose();
+        }
     }
 
     ITree[] Running()

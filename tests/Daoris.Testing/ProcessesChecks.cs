@@ -129,7 +129,8 @@ public abstract class ProcessesChecks
         tree.Kill();
         await tree.Exited.WaitAsync(Bound);
         var ended = tree.Measure();
-        Assert.Equal((0L, 0), (ended.Memory, ended.Processes));
+        Assert.Equal(0, ended.Processes);
+        Assert.InRange(ended.Memory, 0, Megabyte);   // what it held went; a remainder the system keeps while its output is open to read
         Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
         Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
         Assert.InRange(ended.At, running.At, TimeSpan.MaxValue);
@@ -165,13 +166,15 @@ public abstract class ProcessesChecks
         Assert.Equal("ready", await Line(running.Output));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
         var last = group.Measure();
-        Assert.Equal((0L, 0), (last.Memory, last.Processes));
+        Assert.Equal(0, last.Processes);
+        Assert.InRange(last.Memory, 0, Megabyte);   // its program's remainder, its tree not yet disposed
         Assert.InRange(last.MemoryPeak, 16 * Megabyte, long.MaxValue);
         Assert.InRange(last.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
         Assert.Equal(last, group.Measure());   // read once, at its end
         await running.DisposeAsync();
         var tree = running.Measure();
-        Assert.Equal((0L, 0), (tree.Memory, tree.Processes));
+        Assert.Equal(0, tree.Processes);
+        Assert.InRange(tree.Memory, 0, Megabyte);
         Assert.InRange(tree.MemoryPeak, 16 * Megabyte, long.MaxValue);
         Assert.Equal(tree, running.Measure());
     }
