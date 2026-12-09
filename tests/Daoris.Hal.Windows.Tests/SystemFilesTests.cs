@@ -132,7 +132,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             waited += wait;
         }));
         var refused = await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "a.bin").AsTask());
-        Assert.Equal(32, refused.HResult & 0xFFFF);   // held so: a sharing violation
+        Assert.Equal(32, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // held so: a sharing violation
         Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
         Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
     }

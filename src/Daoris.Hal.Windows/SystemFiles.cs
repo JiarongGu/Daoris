@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -126,68 +125,66 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>A file, or a folder, waits out another program's passing hold as a whole write does; a read-only file is
-    /// refused at once. A tree is deleted in whole passes while any of it remains, as Orca's tree delete repeats its passes:
-    /// a reader sharing deletion leaves a file pending and its folder refusing until it lets go, and the system's own
-    /// errors for a folder tell too little to sort; at the end of the patience the last refusal is told, the tree perhaps
-    /// part gone. An entry that turns into another kind meanwhile ends it.</summary>
+    /// <summary>Every entry goes by its own handle, opened as itself (<see cref="Unlink"/>); a file, or a folder, waits out
+    /// another program's passing hold as a whole write does, and a read-only file is refused at once. A tree goes in
+    /// whole passes while any of it remains (<see cref="Pass"/>), as Orca's tree delete repeats its passes; at the end of
+    /// the patience the last refusal is told, the tree perhaps part gone. An entry that turns into another kind meanwhile
+    /// ends it.</summary>
     public async ValueTask DeleteAsync(FilePath path, bool tree = false)
     {
         var native = Native(path);
         if (AttributesOf(native) is not { } first) return;
         var folder = first.HasFlag(FileAttributes.Directory);
-        ExceptionDispatchInfo? refused = null;
         var error = await Patiently(() =>
         {
-            refused = null;
-            try
-            {
-                if (AttributesOf(native) is not { } now) return 0;   // an earlier pass took the last of it
-                if (now.HasFlag(FileAttributes.Directory) != folder)
-                {
-                    refused = ExceptionDispatchInfo.Capture(new IOException($"'{path}' turned into another kind of entry while it was deleted"));
-                    return Changed;
-                }
-                if (!folder) File.Delete(native);
-                else
-                {
-                    if (tree) Writable(native);
-                    Directory.Delete(native, tree);
-                    if (AttributesOf(native) is not null) return DirNotEmpty;   // a child still pending its delete
-                }
-                return 0;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                refused = ExceptionDispatchInfo.Capture(e);
-                return e is UnauthorizedAccessException ? AccessDenied : e.HResult & 0xFFFF;
-            }
+            if (AttributesOf(native) is not { } now) return 0;   // an earlier pass took the last of it
+            if (now.HasFlag(FileAttributes.Directory) != folder) return Changed;
+            return folder && tree ? Pass(native) : Unlink(native, ignoreReadOnly: false);
         }, code => code != Changed && (folder && tree
             ? AttributesOf(native) is not null
             : code is SharingViolation or AccessDenied && AttributesOf(native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), default);
-        if (error == 0) return;
-        refused?.Throw();
-        throw new IOException($"'{path}' still holds an entry another program keeps", new Win32Exception(error));
+        if (error == Changed) throw new IOException($"'{path}' turned into another kind of entry while it was deleted");
+        if (error != 0) throw Failure(path, error);
     }
 
-    /// <summary>The tree's read-only entries, its own folder among them, made writable (git keeps its objects read-only),
-    /// since the caller asked for all of it. A link in it (a junction, a symbolic link) is the tree's only as a link:
-    /// nothing it points to is walked or touched, and the delete takes the link alone. An entry gone meanwhile is passed by.</summary>
-    static void Writable(string tree)
+    /// <summary>One pass over a tree, as Rust's remove_dir_all deletes one: what a folder holds before the folder, each
+    /// entry unlinked as itself with its read-only flag ignored, so no file's attributes change, not even one hard-linked
+    /// from outside, and a link (a junction, a symbolic link) goes alone, what it points to never walked or touched; hidden
+    /// and system entries are the tree's like any. Zero once the tree is gone, else the last of the system's refusals.</summary>
+    static int Pass(string tree)
     {
-        Write(tree);
-        if (AttributesOf(tree) is not { } root || root.HasFlag(FileAttributes.ReparsePoint)) return;
-        var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
-        foreach (var entry in Directory.EnumerateFileSystemEntries(tree, "*", walk)) Write(entry);
+        var last = 0;
+        Take(tree);
+        return AttributesOf(tree) is null ? 0 : last != 0 ? last : DirNotEmpty;
 
-        static void Write(string entry)
+        void Take(string entry)
         {
-            try
-            {
-                if (File.GetAttributes(entry) is var a && a.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(entry, a & ~FileAttributes.ReadOnly);
-            }
-            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { }
+            if (AttributesOf(entry) is not { } a) return;
+            if (a.HasFlag(FileAttributes.Directory) && !a.HasFlag(FileAttributes.ReparsePoint))
+                try
+                {
+                    foreach (var inner in Directory.EnumerateFileSystemEntries(entry, "*", new EnumerationOptions { AttributesToSkip = 0 }).ToList()) Take(inner);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    last = e is UnauthorizedAccessException ? AccessDenied : e.HResult & 0xFFFF;
+                }
+            if (Unlink(entry, ignoreReadOnly: true) is var error and not 0) last = error;
         }
+    }
+
+    /// <summary>Removes one entry by a handle opened on itself, a link as the link: with POSIX semantics, so its name goes at
+    /// once though a reader sharing deletion holds it, and, asked, its read-only flag ignored rather than cleared. A volume
+    /// without them (FAT, some redirectors) gets the plain delete, its read-only cleared first when asked: it has no hard
+    /// links. Zero once it is gone, or the system's error.</summary>
+    static int Unlink(string entry, bool ignoreReadOnly)
+    {
+        using var handle = CreateFileW(entry, DeleteAccess, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
+        if (handle.IsInvalid) return Marshal.GetLastPInvokeError() is var refused and not (NotFound or PathNotFound) ? refused : 0;
+        var error = Disposition(handle, FileDispositionInfoEx, DispositionDelete | DispositionPosix | (ignoreReadOnly ? DispositionIgnoreReadOnly : 0));
+        if (error is not (InvalidParameter or NotSupported or InvalidFunction)) return error;
+        if (ignoreReadOnly && AttributesOf(entry) is { } a && a.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(entry, a & ~FileAttributes.ReadOnly);
+        return Disposition(handle, FileDispositionInfo, DispositionDelete);
     }
 
     public ValueTask<FilePath> TrueNameAsync(FilePath path)
@@ -250,13 +247,19 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     /// <summary>Marks the handle's file to go when the handle closes, and closes it; false where the system refused.</summary>
     static bool Discard(SafeFileHandle handle)
     {
+        if (Disposition(handle, FileDispositionInfo, DispositionDelete) != 0) return false;
+        handle.Dispose();
+        return true;
+    }
+
+    /// <summary>Marks the handle's entry to go, by the disposition class and flags given; zero, or the system's error.</summary>
+    static int Disposition(SafeFileHandle handle, int infoClass, int flags)
+    {
         var info = Marshal.AllocHGlobal(sizeof(int));
         try
         {
-            Marshal.WriteInt32(info, 1);
-            var done = SetFileInformationByHandle(handle, FileDispositionInfo, info, sizeof(int));
-            if (done) handle.Dispose();
-            return done;
+            Marshal.WriteInt32(info, flags);
+            return SetFileInformationByHandle(handle, infoClass, info, sizeof(int)) ? 0 : Marshal.GetLastPInvokeError();
         }
         finally { Marshal.FreeHGlobal(info); }
     }
@@ -295,7 +298,8 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirNotEmpty = 145;
     const int Changed = -1;   // a delete's entry turned into another kind: no hold to wait out
-    const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2;
+    const int FileRenameInfo = 3, FileDispositionInfo = 4, FileDispositionInfoEx = 21, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2;
+    const int DispositionDelete = 0x1, DispositionPosix = 0x2, DispositionIgnoreReadOnly = 0x10;
     const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     const uint OpenReparsePoint = 0x00200000;   // opens a link itself, not what it points to
     const uint GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file

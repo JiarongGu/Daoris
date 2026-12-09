@@ -27,10 +27,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   semantics, so a reader holding the old file keeps it (a plain replace is refused there), and every handle shares
   reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
-  or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused. A tree delete
-  takes read-only entries too (git keeps its objects so), its own folder included, and a link in it only as a link:
-  nothing a junction or a symbolic link points to is walked or touched. It runs in whole passes while any of the tree
-  remains, as Orca's does; a single read-only file is refused at once. A move is one step on one volume, and one to
+  or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused. A delete
+  removes each entry by a handle opened on itself, with POSIX semantics; a tree goes as Rust's remove_dir_all takes one,
+  what a folder holds first, read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing
+  it, so no file's attributes change, not even one hard-linked from outside, and a link (a junction, a symbolic link)
+  goes alone, what it points to never walked or touched. It runs in whole passes while any of the tree remains, as
+  Orca's does; a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
@@ -95,8 +97,9 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - A file name of more than about 217 characters cannot be written whole (its temp's name would pass 255).
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
 - The plain replace that a volume without POSIX renames gets (one answering invalid parameter, not supported or invalid
-  function, as Git for Windows falls back on), and the refusal of a folder Daoris may not read, have no test here:
-  neither can be made on this machine's volumes.
+  function, as Git for Windows falls back on), the plain delete such a volume gets (an entry's read-only flag cleared
+  first: it has no hard links), and the refusal of a folder Daoris may not read, have no test here: none can be made on
+  this machine's volumes.
 - A whole write replaces a link at the file rather than following it, and the old file's access list, streams and hard
   links go with it (ReplaceFileW would keep them): Daoris writes its own files.
 - A name Windows' own tools cannot open (`CON`, a trailing dot or space) is made as written.
