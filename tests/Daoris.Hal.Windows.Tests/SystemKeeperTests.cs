@@ -21,6 +21,9 @@ public sealed class SystemKeeperTests : IDisposable
     static Task<Kept> Recover(FilePath folder, string code) => new SystemKeeper(folder).RecoverAsync(code).AsTask();
     static Task<Kept> Replace(FilePath folder, string found) => new SystemKeeper(folder).ReplaceAsync(found).AsTask();
 
+    /// <summary>The folder's files but the lock, which goes with its holder (a scanner may hold it a moment after).</summary>
+    static IEnumerable<string?> Files(string folder) => Directory.GetFiles(folder).Select(Path.GetFileName).Where(n => n != "keyring.lock");
+
     /// <summary>What the owner is shown of a keyring file: the first 16 bytes of its SHA-256.</summary>
     static string Hash(byte[] file) => Convert.ToHexStringLower(SHA256.HashData(file), 0, 16);
 
@@ -35,7 +38,7 @@ public sealed class SystemKeeperTests : IDisposable
         Assert.Equal((made.Value.Id, null), (later.Value.Id, later.NewRecoveryCode));
         var value = Assert.IsType<SealResult.Sealed>(await new Sealing(new SystemKeeper(Folder)).SealAsync(Token, "p")).Value;
         Assert.Equal(Token, Assert.IsType<OpenResult.Opened>(await new Sealing(new SystemKeeper(Folder)).OpenAsync(value, "p")).Value);
-        Assert.Equal(["keyring"], Directory.GetFiles(KeysFolder).Select(Path.GetFileName));   // no temp left
+        Assert.Equal(["keyring"], Files(KeysFolder));   // no temp left
         Assert.Equal(KeyringShape.Whole, Keyring.Read(File.ReadAllBytes(RingFile), out var ring));
         Assert.Equal([SlotKind.System, SlotKind.Recovery], ring!.Slots.Select(s => s.Kind));   // never the system's way alone
     }
@@ -71,7 +74,7 @@ public sealed class SystemKeeperTests : IDisposable
         var refused = Assert.IsType<Kept.Refused>(await Ask(Folder));
         Assert.Equal((damaged, Hash(spoiled)), (refused.Damaged, refused.Found));
         Assert.Equal(spoiled, File.ReadAllBytes(RingFile));
-        Assert.Equal(["keyring"], Directory.GetFiles(KeysFolder).Select(Path.GetFileName));
+        Assert.Equal(["keyring"], Files(KeysFolder));
     }
 
     [Theory]
@@ -96,6 +99,8 @@ public sealed class SystemKeeperTests : IDisposable
         var renewed = await Key(new SystemKeeper(Folder).NewRecoveryCodeAsync().AsTask());
         Assert.Equal(made.Value.Id, renewed.Value.Id);
         Assert.NotEqual(made.NewRecoveryCode, renewed.NewRecoveryCode);
+        Assert.NotEqual(made.RecoveryCodeId, renewed.RecoveryCodeId);   // which code the owner confirmed is told by its id
+        Assert.Equal(renewed.RecoveryCodeId, (await Key(Ask(Folder))).RecoveryCodeId);
         Spoil(KeysFolder, "another user's");
         Assert.IsType<Kept.Refused>(await Recover(Folder, made.NewRecoveryCode!));
         Assert.Equal(made.Value.Id, (await Key(Recover(Folder, renewed.NewRecoveryCode!))).Value.Id);
@@ -122,7 +127,6 @@ public sealed class SystemKeeperTests : IDisposable
         Assert.Equal(found, Assert.IsType<Kept.Refused>(await Replace(Folder, new string('0', 32))).Found);   // not the one shown
         var made = await Key(Replace(Folder, found));
         Assert.NotEqual(old.Value.Id, made.Value.Id);
-        Assert.NotNull(RecoveryCode.Read(made.NewRecoveryCode!));
         var aside = (Folder / $"keyring.{found}.aside").Text;
         Assert.Equal([aside], made.SetAside);
         Assert.Equal(spoiled, File.ReadAllBytes(aside));
@@ -131,6 +135,8 @@ public sealed class SystemKeeperTests : IDisposable
         Assert.Equal((made.Value.Id, aside), (later.Value.Id, Assert.Single(later.SetAside)));
         File.Delete(aside);
         Assert.Empty((await Key(Ask(Folder))).SetAside);
+        Spoil(KeysFolder, "another user's");   // the code given with the new keyring opens it
+        Assert.Equal(made.Value.Id, (await Key(Recover(Folder, made.NewRecoveryCode!))).Value.Id);
     }
 
     [Fact]
@@ -138,7 +144,7 @@ public sealed class SystemKeeperTests : IDisposable
     {
         var kept = await Key(Ask(Folder));
         Assert.Equal(kept.Value.Id, (await Key(Replace(Folder, Hash(File.ReadAllBytes(RingFile))))).Value.Id);
-        Assert.Equal(["keyring"], Directory.GetFiles(KeysFolder).Select(Path.GetFileName));
+        Assert.Equal(["keyring"], Files(KeysFolder));
     }
 
     [Theory]
@@ -166,7 +172,7 @@ public sealed class SystemKeeperTests : IDisposable
             var keys = answers.OfType<Kept.Key>().ToList();
             Assert.Single(keys.Select(k => k.Value.Id).Distinct());
             Assert.Equal(recover ? 0 : 1, keys.Count(k => k.NewRecoveryCode is not null));   // the one that made it
-            Assert.Equal(["keyring"], Directory.GetFiles(folder.Text).Select(Path.GetFileName));   // no temp, no lock left
+            Assert.Equal(["keyring"], Files(folder.Text));   // no temp, no lock left
         }
     }
 
@@ -181,8 +187,54 @@ public sealed class SystemKeeperTests : IDisposable
             Assert.IsType<Kept.Unavailable>(await Replace(Folder, found));
             Assert.IsType<Kept.Unavailable>(await Recover(Folder, made.NewRecoveryCode!));
         }
-        Assert.Equal(["keyring"], Directory.GetFiles(KeysFolder).Select(Path.GetFileName));
+        Assert.Equal(["keyring"], Files(KeysFolder));
         Assert.IsType<Kept.Key>(await Recover(Folder, made.NewRecoveryCode!));   // once it lets go
+    }
+
+    [Fact]
+    public async Task A_code_mistyped_or_another_opens_nothing_and_is_never_told_back()
+    {
+        var made = await Key(Ask(Folder));
+        var spoiled = Spoil(KeysFolder, "another user's");
+        var mistyped = made.NewRecoveryCode![..^1] + (made.NewRecoveryCode[^1] == 'A' ? 'B' : 'A');
+        foreach (var code in new[] { mistyped, RecoveryCode.New(out _) })
+        {
+            var refused = Assert.IsType<Kept.Refused>(await Recover(Folder, code));
+            Assert.DoesNotContain(code, refused.Why);
+            Assert.DoesNotContain(code.Replace("-", ""), refused.Why);
+        }
+        Assert.Equal(spoiled, File.ReadAllBytes(RingFile));
+    }
+
+    [Fact]
+    public async Task A_recovery_where_no_keyring_is_makes_none()
+    {
+        Assert.IsType<Kept.Unavailable>(await Recover(Folder, RecoveryCode.New(out _)));
+        Assert.False(File.Exists(RingFile));
+    }
+
+    [Fact]
+    public async Task A_keyring_that_lost_its_recovery_slot_says_so_and_a_new_code_puts_one_back()
+    {
+        await Key(Ask(Folder));
+        Assert.Equal(KeyringShape.Whole, Keyring.Read(File.ReadAllBytes(RingFile), out var ring));
+        File.WriteAllBytes(RingFile, (ring! with { Slots = [ring.Find(SlotKind.System)!] }).ToBytes());   // cut after its system slot
+        Assert.Null((await Key(Ask(Folder))).RecoveryCodeId);
+        var renewed = await Key(new SystemKeeper(Folder).NewRecoveryCodeAsync().AsTask());
+        Assert.NotNull(renewed.RecoveryCodeId);
+        Spoil(KeysFolder, "another user's");
+        Assert.Equal(renewed.Value.Id, (await Key(Recover(Folder, renewed.NewRecoveryCode!))).Value.Id);
+    }
+
+    [Fact]
+    public async Task A_change_waits_its_turn_and_while_another_holds_the_turn_moves_nothing()
+    {
+        var made = await Key(Ask(Folder));
+        var spoiled = Spoil(KeysFolder, "another user's");
+        using (new FileStream(Path.Combine(KeysFolder, "keyring.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))   // another Daoris mid-change
+            Assert.IsType<Kept.Unavailable>(await Recover(Folder, made.NewRecoveryCode!));
+        Assert.Equal(spoiled, File.ReadAllBytes(RingFile));
+        Assert.IsType<Kept.Key>(await Recover(Folder, made.NewRecoveryCode!));
     }
 
     [Fact]

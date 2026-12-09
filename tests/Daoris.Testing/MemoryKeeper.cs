@@ -9,7 +9,11 @@ namespace Daoris.Testing;
 public sealed class MemoryKeeper : IKeeper
 {
     readonly List<string> setAside = [];
-    Kept own = new Kept.Key(new SealKey(RandomNumberGenerator.GetBytes(Sealing.KeySize)), []);
+    Kept.Key own;
+
+    public MemoryKeeper() => own = new Kept.Key(new SealKey(RandomNumberGenerator.GetBytes(Sealing.KeySize)), []) { RecoveryCodeId = IdOf(Code) };
+
+    static string IdOf(string code) => Convert.ToHexStringLower(SHA256.HashData(RecoveryCode.Read(code)!), 0, 16);
 
     /// <summary>What it answers from now on; none for its own key.</summary>
     public Kept? Answer { get; set; }
@@ -30,15 +34,17 @@ public sealed class MemoryKeeper : IKeeper
     {
         if (Answer is not null) return KeyAsync(ct);
         Code = RecoveryCode.New(out _);
-        return ValueTask.FromResult<Kept>(((Kept.Key)own) with { NewRecoveryCode = Code });
+        own = own with { RecoveryCodeId = IdOf(Code) };
+        return ValueTask.FromResult<Kept>(own with { NewRecoveryCode = Code });
     }
 
     public ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default)
     {
         if (Answer is Kept.Refused refused && refused.Found == found)
         {
-            setAside.Add($"key.{found}.aside");
-            (own, Answer) = (new Kept.Key(new SealKey(RandomNumberGenerator.GetBytes(Sealing.KeySize)), [.. setAside]), null);
+            setAside.Add($"keyring.{found}.aside");
+            Code = RecoveryCode.New(out _);
+            (own, Answer) = (new Kept.Key(new SealKey(RandomNumberGenerator.GetBytes(Sealing.KeySize)), [.. setAside]) { RecoveryCodeId = IdOf(Code) }, null);
         }
         return KeyAsync(ct);
     }
