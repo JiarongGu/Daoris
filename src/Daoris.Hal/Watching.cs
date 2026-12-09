@@ -1,11 +1,12 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 
 namespace Daoris.Hal;
 
 /// <summary>What a watch tells at once: the paths that changed since its reader last took a batch, each once however often
 /// it changed (a folder's path for all it holds: one moved in comes as its own path); or that changes were lost, past the
 /// caller's bound or the system's own, so the reader looks at everything again (no path then); or that the folder is gone,
-/// deleted or moved away, the last batch.</summary>
+/// deleted or moved away, the last batch (never lost as well: there is nothing to look at again).</summary>
 public sealed record WatchBatch(IReadOnlySet<FilePath> Paths, bool Lost, bool Gone);
 
 /// <summary>A folder's tree watched (<see cref="IFiles.Watch"/>). Disposing it lets go of what the system holds for it and
@@ -13,22 +14,26 @@ public sealed record WatchBatch(IReadOnlySet<FilePath> Paths, bool Lost, bool Go
 public interface IWatch : IAsyncDisposable
 {
     /// <summary>Its batches, each as soon as something is pending after the last was taken, never on a timer: a reader that
-    /// takes them as they come sees each change, one that takes them slowly sees them folded. One reader: a second is refused.</summary>
+    /// takes them as they come sees each change, one that takes them slowly sees them folded. One reader: a second reading,
+    /// of this sequence or another, is refused. A skip that throws ends the reading with its fault.</summary>
     IAsyncEnumerable<WatchBatch> Changes();
 }
 
 /// <summary>A watch's changes not yet taken, one rule for every implementation, which feeds it what its system tells
-/// (<see cref="Changed"/>, <see cref="Lose"/>, <see cref="Leave"/>) and hands it what the system holds for the watch to
-/// let go of (<see cref="Hold"/>), at the folder's end or the watch's disposal. A whole write's temp
-/// (<see cref="TempNames.IsTemp"/>) and what the caller skips are passed over before they count against the bound.</summary>
+/// (<see cref="Changed"/>, <see cref="Lose"/>, <see cref="Leave"/>, <see cref="Fail"/>) on the system's own thread, which it
+/// never lets a fault end, and hands it what the system holds for the watch (<see cref="Hold"/>), let go of before its end
+/// is told and before a disposal returns. A whole write's temp (<see cref="TempNames.IsTemp"/>) and what the caller skips
+/// are passed over before they count against the bound.</summary>
 public sealed class Watching : IWatch
 {
     readonly object gate = new();
+    readonly object releasing = new();   // a release under way, which a disposal waits for
     readonly HashSet<FilePath> pending = [];
     readonly int most;
     readonly Func<FilePath, bool>? skip;
     TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     IDisposable? held;
+    Exception? fault;
     bool lost, gone, ended, reading;
 
     public Watching(int most, Func<FilePath, bool>? skip)
@@ -41,17 +46,25 @@ public sealed class Watching : IWatch
     public void Hold(IDisposable system)
     {
         lock (gate)
-            if (!gone && !ended)
+            if (!gone && !ended && fault is null)
             {
                 held = system;
                 return;
             }
-        system.Dispose();
+        Release(system);
     }
 
     public void Changed(FilePath path)
     {
-        if (TempNames.IsTemp(path.Name) || skip?.Invoke(path) == true) return;
+        try
+        {
+            if (TempNames.IsTemp(path.Name) || skip?.Invoke(path) == true) return;
+        }
+        catch (Exception e)
+        {
+            Fail(e);   // the caller's skip: its fault goes to its reader, not to the system's thread
+            return;
+        }
         lock (gate)
         {
             if (gone || ended) return;
@@ -71,17 +84,28 @@ public sealed class Watching : IWatch
         }
     }
 
-    /// <summary>The folder is gone: told in the last batch, and the system's hold on it let go of now, so it can go.</summary>
-    public void Leave()
+    /// <summary>The folder is gone: the system's hold on it let go of, so it can go, then told in the last batch.</summary>
+    public void Leave() => Stop(() => gone = true);
+
+    /// <summary>The watch cannot go on: its reader's next pull throws the fault, and the system's hold is let go of.</summary>
+    public void Fail(Exception e) => Stop(() => fault = e);
+
+    void Stop(Action mark)
     {
         IDisposable? letGo;
         lock (gate)
         {
-            if (gone || ended) return;
-            (gone, letGo, held) = (true, held, null);
-            ready.TrySetResult();
+            if (gone || ended || fault is not null) return;
+            mark();
+            (letGo, held) = (held, null);
         }
-        letGo?.Dispose();
+        Release(letGo);
+        lock (gate) ready.TrySetResult();
+    }
+
+    void Release(IDisposable? system)
+    {
+        lock (releasing) system?.Dispose();
     }
 
     void LoseAll()
@@ -90,14 +114,20 @@ public sealed class Watching : IWatch
         lost = true;
     }
 
-    public IAsyncEnumerable<WatchBatch> Changes()
+    public IAsyncEnumerable<WatchBatch> Changes() => new Reading(this);
+
+    /// <summary>The batches as a sequence whose reading claims the watch's one reader, whichever sequence it is read from.</summary>
+    sealed class Reading(Watching watch) : IAsyncEnumerable<WatchBatch>
     {
-        lock (gate)
+        public IAsyncEnumerator<WatchBatch> GetAsyncEnumerator(CancellationToken ct = default)
         {
-            if (reading) throw new InvalidOperationException("a watch has one reader");
-            reading = true;
+            lock (watch.gate)
+            {
+                if (watch.reading) throw new InvalidOperationException("a watch has one reader");
+                watch.reading = true;
+            }
+            return watch.Read(ct).GetAsyncEnumerator(ct);
         }
-        return Read();
     }
 
     async IAsyncEnumerable<WatchBatch> Read([EnumeratorCancellation] CancellationToken ct = default)
@@ -105,19 +135,22 @@ public sealed class Watching : IWatch
         while (true)
         {
             WatchBatch? batch = null;
+            Exception? failed;
             Task waiting;
             lock (gate)
             {
                 if (ended) yield break;
-                if (pending.Count > 0 || lost || gone)
+                failed = fault;
+                if (failed is null && (pending.Count > 0 || lost || gone))
                 {
-                    batch = new WatchBatch(pending.ToHashSet(), lost, gone);
+                    batch = new WatchBatch(pending.ToHashSet(), lost && !gone, gone);
                     pending.Clear();
                     lost = false;
                 }
                 if (ready.Task.IsCompleted) ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 waiting = ready.Task;
             }
+            if (failed is not null) ExceptionDispatchInfo.Throw(failed);
             if (batch is not null)
             {
                 yield return batch;
@@ -136,7 +169,7 @@ public sealed class Watching : IWatch
             (ended, letGo, held) = (true, held, null);
             ready.TrySetResult();
         }
-        letGo?.Dispose();
+        Release(letGo);   // or waits for one under way
         return ValueTask.CompletedTask;
     }
 }

@@ -4,7 +4,8 @@ namespace Daoris.Testing;
 
 /// <summary>The files contract in memory, for the layers above to test on with no disk: the same rules as the system's
 /// (held to them by <see cref="FilesChecks"/>), every root already there, names compared ordinally. A watch is told each
-/// change as it is made: a whole write as its file (it makes no temp), a move as both its places, a delete as its place.</summary>
+/// change as it is made: a whole write as its file (it makes no temp), a move as both its places, a delete as its place;
+/// a folder above a watched one is not moved, as a system's watch keeps it in place.</summary>
 public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 {
     readonly TimeProvider time = time ?? TimeProvider.System;
@@ -101,6 +102,8 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (nodes.TryGetValue(to, out var there) && (node.IsFolder || there.IsFolder)) throw new IOException($"'{to}' is taken");
             if (node.IsFolder && to.IsUnder(from)) throw new IOException($"'{from}' cannot move into itself");
             if (!to.IsUnder(RootOf(from))) throw new IOException($"'{to}' is on another volume: a move is one step on one volume");
+            if (watches.Any(w => w.Folder != from && w.Folder.IsUnder(from)))
+                throw new UnauthorizedAccessException($"'{from}' holds a watched folder, which keeps every folder above it in place");
             foreach (var place in nodes.Keys.Where(k => k.IsUnder(from)).ToList())
             {
                 var moved = nodes[place];

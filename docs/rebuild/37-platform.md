@@ -90,9 +90,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   each as soon as something is pending: a path waiting untaken is told once however often it changed, so a fast reader
   sees each change and a slow one sees them folded, and the platform holds no time of its own (Orca's 75/100 ms cadence
   is a reader's choice). More paths pending than the caller's bound, or a system overflow, is told as lost, and the reader
-  looks at everything again; the folder deleted or moved away ends the watch as gone and lets go of it. On Windows two
-  `FileSystemWatcher`s: the tree, and the folder names beside it, since a watch of a folder tells nothing of its own
-  rename (Fable's second look, design 56's `fable-watch.md`, and the spike `spike-6`).
+  looks at everything again; the folder deleted or moved away ends the watch as gone and lets go of it first; a skip that
+  throws ends it with its fault, for the reader to meet. On Windows two `FileSystemWatcher`s on the folder's true name
+  (its case, its long name, its links followed): the tree, and the folder names beside it, watched first, since a watch
+  of a folder tells nothing of its own rename. The folder is known by its identity (volume and file index), so the watch
+  ends only when its path names another folder or none (Fable's second look, design 56's `fable-watch.md`; the spike
+  `spike-6`).
 - **Sealing** (to come): one Daoris envelope on every system (AES-GCM, versioned, its purpose bound in); each system
   only keeps the small key (DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux), as Chromium's
   `os_crypt` does. Who may open a value is the vault's and the gate's, above.
@@ -153,7 +156,12 @@ Known limits of a watch:
   watches first.
 - A watch costs a handle and 64 KiB of the system's memory that is never paged, and one more handle for the folder names
   beside it; a folder at a volume's root has no such names to watch, and cannot be renamed anyway.
-- A system overflow and a bound passed are told alike, as lost; the reader looks at everything either way.
+- A system overflow and a bound passed are told alike, as lost; the reader looks at everything either way. A read the
+  system refuses while the folder is still there (its notices lost to it) is told as lost too, and the watcher made again.
+- A name in a whole write's temp form (`.{name}.{32 hex digits}.tmp`) is Daoris's own, a folder's as a file's: it is never
+  told.
+- A folder given through a link is watched where the link leads: the link renamed or removed leaves the watch on what
+  it pointed at, until that is moved or deleted.
 - A change made and undone before the reader takes it is still told: the reader looks and finds it as it was.
 
 Known limits of the processes, from slice 2's reviews:
