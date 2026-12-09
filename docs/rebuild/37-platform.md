@@ -98,8 +98,15 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
 - The plain replace that a volume without POSIX renames gets (one answering invalid parameter, not supported or invalid
   function, as Git for Windows falls back on), the plain delete such a volume gets (an entry's read-only flag cleared
-  first: it has no hard links), and the refusal of a folder Daoris may not read, have no test here: none can be made on
-  this machine's volumes.
+  first: FAT has no hard links, but a share that lacks the flag may, and there a file hard-linked into a tree loses its
+  read-only flag), and the refusal of a folder Daoris may not read, have no test here: none can be made on this
+  machine's volumes.
+- A tree delete opens each entry by its full path, so a folder swapped for a link while the walk is in it is followed
+  through the link (CVE-2022-21658's race; .NET's recursive delete has it too): a program in the tree could make the
+  delete reach outside it. Opening each entry relative to its folder's own handle, as Rust's remove_dir_all does, closes
+  it, and is the next step for the files.
+- A folder that is a reparse point of another kind than a link (a cloud placeholder) is taken as a link and refused
+  when it holds anything; reading its tag, as the same step will, walks it.
 - A whole write replaces a link at the file rather than following it, and the old file's access list, streams and hard
   links go with it (ReplaceFileW would keep them): Daoris writes its own files.
 - A name Windows' own tools cannot open (`CON`, a trailing dot or space) is made as written.

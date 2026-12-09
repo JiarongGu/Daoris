@@ -150,12 +150,18 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     /// <summary>One pass over a tree, as Rust's remove_dir_all deletes one: what a folder holds before the folder, each
     /// entry unlinked as itself with its read-only flag ignored, so no file's attributes change, not even one hard-linked
     /// from outside, and a link (a junction, a symbolic link) goes alone, what it points to never walked or touched; hidden
-    /// and system entries are the tree's like any. Zero once the tree is gone, else the last of the system's refusals.</summary>
+    /// and system entries are the tree's like any. Zero once the tree is gone, else the first refusal that tells why (a
+    /// hold, a denial), before the folders it left not empty; an entry gone meanwhile is gone.</summary>
     static int Pass(string tree)
     {
-        var last = 0;
+        var cause = 0;
         Take(tree);
-        return AttributesOf(tree) is null ? 0 : last != 0 ? last : DirNotEmpty;
+        return AttributesOf(tree) is null ? 0 : cause != 0 ? cause : DirNotEmpty;
+
+        void Note(int error)
+        {
+            if (cause == 0 && error is not (0 or NotFound or PathNotFound or DirNotEmpty)) cause = error;
+        }
 
         void Take(string entry)
         {
@@ -167,9 +173,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    last = e is UnauthorizedAccessException ? AccessDenied : e.HResult & 0xFFFF;
+                    Note(e is UnauthorizedAccessException ? AccessDenied : e is DirectoryNotFoundException ? PathNotFound : e.HResult & 0xFFFF);
                 }
-            if (Unlink(entry, ignoreReadOnly: true) is var error and not 0) last = error;
+            Note(Unlink(entry, ignoreReadOnly: true));
         }
     }
 
