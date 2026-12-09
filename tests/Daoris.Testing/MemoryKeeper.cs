@@ -19,7 +19,7 @@ public sealed class MemoryKeeper : IKeeper
     {
         if (Answer is Kept.Refused refused && refused.Found == found)
         {
-            setAside.Add($"key.{found}.lost");
+            setAside.Add($"key.{found}.aside");
             (own, Answer) = (new Kept.Key(new SealKey(RandomNumberGenerator.GetBytes(Sealing.KeySize)), [.. setAside]), null);
         }
         return KeyAsync(ct);

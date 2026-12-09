@@ -13,9 +13,10 @@ namespace Daoris.Hal.Windows;
 /// or one damaged, is refused and left as it is: a refusal is no proof of loss (a domain user off the network opens it
 /// again once the domain is in reach; design 56's `fable-seal-2.md`), and ERROR_INVALID_DATA and ERROR_INVALID_PARAMETER,
 /// what a damaged or cut blob gave (design 56's spike-7), only say that waiting will not help. The owner's replace moves
-/// exactly the bytes refused, by the handle that read them, to `key.{their hash}.lost` (a suffix where that name is
-/// taken), never a key that opens, and every answer names what was set aside until the owner removes it. The key last
-/// opened is trusted while the file holds the bytes it came from, so an ask is one small read and no DPAPI call. DPAPI is
+/// exactly the bytes refused, by the handle that read them, to `key.{their hash}.aside` (a suffix where that name is
+/// taken), never a key that opened at its last look, and every answer names what was set aside until the owner removes
+/// it. The key last opened is trusted while the file holds the bytes it came from, so an ask is one small read and a
+/// listing of the folder, with no DPAPI call. DPAPI is
 /// called directly, as .NET's shared framework has no call for it (`ProtectedData` is a package of its own), with no
 /// entropy, which would sit beside the blob and protect nothing.</summary>
 public sealed class SystemKeeper(FilePath folder) : IKeeper
@@ -23,7 +24,7 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
     const byte Version = 1;
     const int Mark = 4, BlobAt = Mark + 1, Hashed = 16;
     static ReadOnlySpan<byte> Marked => [0xDA, 0x05, 0x4B, 0x59];
-    static readonly Regex SetAsideName = new(@"^key\.[0-9a-f]{32}(\.[1-9][0-9]*)?\.lost$", RegexOptions.CultureInvariant);
+    static readonly Regex SetAsideName = new(@"^key\.[0-9a-f]{32}(\.[1-9][0-9]*)?\.aside$", RegexOptions.CultureInvariant);
 
     readonly SystemFiles files = new();
     Known? known;
@@ -61,8 +62,9 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
             if (Made(out var why) is not { } made) return why!;   // a new key that opens in this logon, before anything moves
             try
             {
-                var names = Enumerable.Range(0, int.MaxValue).Select(n => folder / (n == 0 ? $"key.{found}.lost" : $"key.{found}.{n}.lost"));
-                if (files.MoveIfHolding(File, names, held) is null) return await KeyAsync(ct);   // it changed meanwhile
+                var names = Enumerable.Range(0, int.MaxValue).Select(n => folder / (n == 0 ? $"key.{found}.aside" : $"key.{found}.{n}.aside"));
+                ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the move decides
+                if (await files.MoveIfHoldingAsync(File, names, held, ct) is null) return await KeyAsync(ct);   // it changed meanwhile
                 // The refused key is aside: the replace is done, and its new key is put in place whatever the caller does now.
                 return await Land(made, CancellationToken.None) ?? await KeyAsync(CancellationToken.None);
             }
@@ -76,10 +78,10 @@ public sealed class SystemKeeper(FilePath folder) : IKeeper
     async ValueTask<Kept> Judge(byte[] held)
     {
         if (known is { } k && k.Held.AsSpan().SequenceEqual(held)) return new Kept.Key(k.Key, await SetAside());
-        if (held.Length > Mark && held.AsSpan().StartsWith(Marked) && held[Mark] != Version)
+        if (held.Length > Mark && held.AsSpan().StartsWith(Marked) && held[Mark] > Version)
             return new Kept.Unavailable($"'{File}' is a key of a later build, and is left as it is");
         var (damaged, why) = (true, "it is not whole: a key of Daoris's begins with its mark and version");
-        if (held.Length > Mark && held.AsSpan().StartsWith(Marked))
+        if (held.Length > Mark && held.AsSpan().StartsWith(Marked) && held[Mark] == Version)
         {
             if (Crypt(held[BlobAt..], protect: false, out var error) is { } opened)
             {

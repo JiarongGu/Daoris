@@ -36,8 +36,8 @@ public abstract record Kept
     /// tells a fault once for it.</summary>
     public sealed record Refused(bool Damaged, string Found, string Why, IReadOnlyList<string> SetAside) : Kept;
 
-    /// <summary>The system cannot give the key now (its file held, out of reach, or written by a later build): this ask
-    /// made nothing, and it is asked again next time.</summary>
+    /// <summary>The system cannot give the key now (its file held, out of reach, or written by a later build): it is asked
+    /// again next time.</summary>
     public sealed record Unavailable(string Why) : Kept;
 
     /// <summary>This system keeps no key for Daoris, so nothing is sealed: there is no key of Daoris's own to fall back to.</summary>

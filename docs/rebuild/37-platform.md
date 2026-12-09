@@ -109,7 +109,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   damaged, is refused (`Kept.Refused`, with the hash of the bytes refused and whether waiting can help), and nothing is
   sealed or opened while it is, since a refusal is no proof of loss (a domain user off the network opens it again once
   the domain is in reach). Replacing it is the owner's act (`ReplaceAsync`, given the hash the owner was shown): only those
-  bytes are set aside, never a key that opens again, nothing is overwritten or deleted, keepers replacing at once make one
+  bytes are set aside, never a key that opened at its last look, nothing is overwritten or deleted, keepers replacing at once make one
   key, and each answer names what was set aside until the owner removes it. How the key is kept now is the keeper's
   answer, a value the layer above shows the owner (`StateAsync`), as Orca shows how its secrets are sealed; a sealing holds
   no key and asks on each act, so a key replaced in another run is followed at once. Above the platform: what the owner
