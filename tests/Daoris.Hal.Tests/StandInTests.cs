@@ -42,6 +42,33 @@ public sealed class FakeProcessesTests : ProcessesChecks
     }
 }
 
+/// <summary>The stand-in's own rules beside the contract's.</summary>
+public sealed class FakeProcessesOwnTests
+{
+    [Fact]
+    public async Task A_killed_program_that_still_writes_output_nobody_reads_ends_as_a_killed_one_does()
+    {
+        var files = new MemoryFiles();
+        var folder = FilePath.Parse("C:/memory/work");
+        await files.CreateFolderAsync(folder);
+        var processes = new FakeProcesses(files);
+        processes.Register("late", async (io, killed) =>
+        {
+            try { await Task.Delay(Timeout.Infinite, killed); }
+            catch (OperationCanceledException) { }
+            // After its kill, as a runtime flushing its writer on the way out does: a killed process writes nothing, so
+            // each write is refused, the second as the first.
+            try { await io.Output.WriteAsync(new byte[1 << 20]); }
+            catch (Exception e) when (e is OperationCanceledException or IOException) { }
+            await io.Output.WriteAsync(new byte[1 << 20]);
+            return 0;
+        });
+        var tree = Assert.IsType<StartResult.Started>(processes.Start(new StartSpec("late", [], new Dictionary<string, string>(), folder))).Tree;
+        tree.Kill();
+        Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(TimeSpan.FromSeconds(20))).Kind);
+    }
+}
+
 /// <summary>The load stand-in the layers above test on, held to the load contract.</summary>
 public sealed class FakeLoadTests : LoadChecks
 {
