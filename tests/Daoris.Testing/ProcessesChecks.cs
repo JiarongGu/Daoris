@@ -112,6 +112,70 @@ public abstract class ProcessesChecks
         await running.DisposeAsync();
     }
 
+    const long Megabyte = 1 << 20;
+
+    static (long Memory, long Peak, TimeSpan Processor, int Processes) Used(Usage usage) => (usage.Memory, usage.MemoryPeak, usage.Processor, usage.Processes);
+
+    [Fact]
+    public async Task A_tree_measures_its_memory_processor_and_processes_and_keeps_its_peak_and_its_time_after_its_end()
+    {
+        await using var tree = Start("alloc 64; busy 300; print ready; hang");
+        Assert.Equal("ready", await Line(tree.Output));
+        var running = tree.Measure();
+        Assert.InRange(running.Memory, 64 * Megabyte, long.MaxValue);   // committed: what it holds, its runtime's own besides
+        Assert.InRange(running.MemoryPeak, running.Memory, long.MaxValue);
+        Assert.InRange(running.Processor, TimeSpan.FromMilliseconds(300), TimeSpan.MaxValue);
+        Assert.InRange(running.Processes, 1, int.MaxValue);
+        tree.Kill();
+        await tree.Exited.WaitAsync(Bound);
+        var ended = tree.Measure();
+        Assert.Equal((0L, 0), (ended.Memory, ended.Processes));
+        Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
+        Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
+        Assert.InRange(ended.At, running.At, TimeSpan.MaxValue);
+    }
+
+    [Fact]
+    public async Task A_group_counts_what_its_ended_programs_used_and_what_its_groups_used()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        await using var outer = processes.OpenGroup();
+        await using var inner = outer.OpenGroup();
+        Assert.Equal((0L, 0L, TimeSpan.Zero, 0), Used(outer.Measure()));   // nothing started yet
+        await using (var done = Started(inner.Start(Spec("alloc 32; busy 200; exit 0"))))
+            await done.Exited.WaitAsync(Bound);
+        await using var running = Started(outer.Start(Spec("print ready; hang")));
+        Assert.Equal("ready", await Line(running.Output));
+        var (innerUse, outerUse) = (inner.Measure(), outer.Measure());
+        Assert.Equal((0L, 0), (innerUse.Memory, innerUse.Processes));   // its program ended
+        Assert.InRange(innerUse.MemoryPeak, 32 * Megabyte, long.MaxValue);
+        Assert.InRange(innerUse.Processor, TimeSpan.FromMilliseconds(200), TimeSpan.MaxValue);
+        Assert.InRange(outerUse.Processes, 1, int.MaxValue);   // the one that runs in it
+        Assert.InRange(outerUse.MemoryPeak, 32 * Megabyte, long.MaxValue);
+        Assert.InRange(outerUse.Processor, innerUse.Processor, TimeSpan.MaxValue);
+    }
+
+    [Fact]
+    public async Task A_group_and_a_tree_that_ended_keep_what_they_used_at_their_end()
+    {
+        var (processes, stub, folder, environment) = Open();
+        var group = processes.OpenGroup();
+        var running = Started(group.Start(new StartSpec(stub, ["alloc 16; busy 100; print ready; hang"], environment, folder)));
+        Assert.Equal("ready", await Line(running.Output));
+        await group.DisposeAsync().AsTask().WaitAsync(Bound);
+        var last = group.Measure();
+        Assert.Equal((0L, 0), (last.Memory, last.Processes));
+        Assert.InRange(last.MemoryPeak, 16 * Megabyte, long.MaxValue);
+        Assert.InRange(last.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
+        Assert.Equal(last, group.Measure());   // read once, at its end
+        await running.DisposeAsync();
+        var tree = running.Measure();
+        Assert.Equal((0L, 0), (tree.Memory, tree.Processes));
+        Assert.InRange(tree.MemoryPeak, 16 * Megabyte, long.MaxValue);
+        Assert.Equal(tree, running.Measure());
+    }
+
     /// <summary>The grace the stop cases give: long enough for the system's polite signal to reach a program and be taken.</summary>
     protected virtual TimeSpan Grace => TimeSpan.FromSeconds(2);
 
