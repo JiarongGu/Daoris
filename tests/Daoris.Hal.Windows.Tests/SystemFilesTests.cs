@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Daoris.Testing;
 using Xunit;
 
@@ -65,6 +66,70 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         Assert.Equal(32, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // held so: a sharing violation
         Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
         holder.Dispose();
+        Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
+        Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
+
+    [DllImport("kernel32.dll")]
+    static extern bool FreeLibrary(IntPtr module);
+
+    [Fact]
+    public async Task A_whole_write_waits_out_a_program_image_mapped_from_the_file_and_lands()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.dll", await File.ReadAllBytesAsync(typeof(SystemFiles).Assembly.Location));
+        var image = LoadLibraryExW(Path.Combine(scratch.Path, "a.dll"), IntPtr.Zero, 0x20 | 0x2);   // as an image, as a loader or a scanner maps it
+        Assert.NotEqual(IntPtr.Zero, image);
+        var waits = 0;
+        try
+        {
+            var files = new SystemFiles(new AtOnce(_ =>
+            {
+                if (++waits == 2 && FreeLibrary(image)) image = IntPtr.Zero;   // refused meanwhile as access denied, not shared
+            }));
+            await files.WriteWholeAsync(root / "a.dll", new byte[] { 2 });
+            Assert.Equal(new byte[] { 2 }, await files.ReadAsync(root / "a.dll"));
+        }
+        finally
+        {
+            if (image != IntPtr.Zero) FreeLibrary(image);
+        }
+    }
+
+    [Fact]
+    public async Task A_whole_write_over_a_read_only_file_is_refused_at_once()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        var native = Path.Combine(scratch.Path, "a.bin");
+        File.SetAttributes(native, FileAttributes.ReadOnly);
+        try
+        {
+            var files = new SystemFiles(new AtOnce(_ => throw new InvalidOperationException("a read-only file was waited on")));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());
+        }
+        finally
+        {
+            File.SetAttributes(native, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task A_cancel_as_a_wait_ends_changes_nothing_though_the_hold_has_gone()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        using var holder = Held("a.bin");
+        using var cancel = new CancellationTokenSource();
+        var files = new SystemFiles(new AtOnce(_ =>
+        {
+            holder.Dispose();
+            cancel.Cancel();   // the wait itself still ends as it should
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }, cancel.Token).AsTask());
         Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
         Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
     }
