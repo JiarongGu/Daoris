@@ -24,13 +24,11 @@ public sealed class SystemProcesses : IProcesses
         catch (ArgumentException e) { return new StartResult.NotStarted(StartFailure.NoWorkingFolder, e.Message); }
         if (FolderProblem(folder, spec.WorkingFolder) is { } notStarted) return notStarted;
         if (spec.Unrepresentable() is { } why) return new StartResult.NotStarted(StartFailure.Unrepresentable, why);
-        if (spec.Environment.Keys.GroupBy(k => k, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
-            return new StartResult.NotStarted(StartFailure.Unrepresentable, $"the variable {twice.Key} is given twice, differing only in case, which Windows holds as one");
         if (ProgramSearch.Find(spec.Program, spec.Environment, folder, File.Exists) is not { } file)
             return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is not on the path given, nor a file");
-        return CommandLines.For(file, spec.Arguments, Environment.SystemDirectory) switch
+        return CommandLines.For(file, spec.Arguments, spec.Environment, folder, Environment.SystemDirectory) switch
         {
-            CommandLines.Plan.Run run => Launch(file, run, spec.Environment, folder),
+            CommandLines.Plan.Run run => Launch(file, run, folder),
             CommandLines.Plan.Refused refused => new StartResult.NotStarted(refused.Why, refused.Detail),
             _ => throw new InvalidOperationException("a plan is a run or a refusal"),
         };
@@ -43,7 +41,7 @@ public sealed class SystemProcesses : IProcesses
         catch (UnauthorizedAccessException) { return new(StartFailure.Denied, $"'{given}' is not open to Daoris"); }
     }
 
-    static StartResult Launch(string file, CommandLines.Plan.Run run, IReadOnlyDictionary<string, string> variables, string folder)
+    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
@@ -81,7 +79,7 @@ public sealed class SystemProcesses : IProcesses
             startup.StartupInfo.Size = Marshal.SizeOf<StartupInfoEx>();
             startup.StartupInfo.Flags = UseStdHandles;
             (startup.StartupInfo.StdInput, startup.StartupInfo.StdOutput, startup.StartupInfo.StdError) = (inherited[0], inherited[1], inherited[2]);
-            environment = Marshal.StringToHGlobalUni(CommandLines.Block(variables));
+            environment = Marshal.StringToHGlobalUni(run.Environment);
 
             if (!CreateProcessW(run.Application, new StringBuilder(run.CommandLine), IntPtr.Zero, IntPtr.Zero, true,
                     UnicodeEnvironment | NoWindow | ExtendedStartupInfoPresent, environment, folder, ref startup, out var made))

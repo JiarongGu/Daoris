@@ -82,4 +82,8 @@ Known limits of the processes, from slice 2's reviews:
   end is also told when the job reads empty as the program ends.
 - Another program of this user connecting to a new pipe in the instant before Daoris does makes that start fail; it
   reaches no data.
-- A command line is at most 32,766 characters on Windows; a longer input goes through the program's input.
+- A command line is at most 32,766 characters on Windows, 8,190 for a batch file (cmd.exe's own line); a longer input
+  goes through the program's input.
+- A batch file runs through cmd.exe, which sets ComSpec and PROMPT for what it runs when they were not given, cannot
+  stand in a shared (UNC) folder, and reads a script's name with its `%` expanded: such a folder or name is refused.
+  Its `%*` hands each argument on unchanged to a program it starts; its own `%~1` sees quotes doubled.
