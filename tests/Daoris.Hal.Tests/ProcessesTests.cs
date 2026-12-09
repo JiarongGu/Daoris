@@ -47,8 +47,71 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public void A_file_no_runner_knows_never_starts()
     {
         File.WriteAllText(scratch.Sub("notes.txt"), "not a program");
-        var started = new SystemProcesses().Start(new StartSpec(scratch.Sub("notes.txt"), [], Least, FilePath.Parse(scratch.Path)));
-        Assert.Equal(StartFailure.NotRunnable, Assert.IsType<StartResult.NotStarted>(started).Why);
+        File.WriteAllText(scratch.Sub("bare"), "no extension");
+        var processes = new SystemProcesses();
+        var notes = processes.Start(new StartSpec(scratch.Sub("notes.txt"), [], Least, FilePath.Parse(scratch.Path)));
+        var bare = processes.Start(new StartSpec(scratch.Sub("bare"), [], Least, FilePath.Parse(scratch.Path)));
+        Assert.Equal(StartFailure.NotRunnable, Assert.IsType<StartResult.NotStarted>(notes).Why);
+        Assert.Equal(StartFailure.NotRunnable, Assert.IsType<StartResult.NotStarted>(bare).Why);
+    }
+
+    [Fact]
+    public void An_executable_the_system_cannot_run_never_starts_and_says_which()
+    {
+        File.WriteAllText(scratch.Sub("bad.exe"), "not a program at all");
+        var started = new SystemProcesses().Start(new StartSpec(scratch.Sub("bad.exe"), [], Least, FilePath.Parse(scratch.Path)));
+        var failed = Assert.IsType<StartResult.NotStarted>(started);
+        Assert.Equal(StartFailure.NotRunnable, failed.Why);
+        Assert.Contains("bad.exe", failed.Detail);
+        Assert.DoesNotContain("%1", failed.Detail);
+    }
+
+    [Fact]
+    public async Task A_name_with_its_extension_is_looked_for_exactly()
+    {
+        var (first, second) = (Directory.CreateDirectory(scratch.Sub("first")).FullName, Directory.CreateDirectory(scratch.Sub("second")).FullName);
+        File.WriteAllText(Path.Combine(first, "tool.exe.exe"), "a decoy no one asked for: picking it would not run");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Path.Combine(second, "tool.exe"));
+        var onPath = new Dictionary<string, string>(Least) { ["PATH"] = $"{first};{second}" };
+        var started = new SystemProcesses().Start(new StartSpec("tool.exe", ["/d", "/c", "exit 6"], onPath, FilePath.Parse(scratch.Path)));
+        await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
+        Assert.Equal(new Exit(ExitKind.Finished, 6), await tree.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
+    public void A_working_folder_that_is_no_place_on_windows_never_starts()
+    {
+        var started = new SystemProcesses().Start(new StartSpec(Stub, ["exit 0"], Least, FilePath.Parse("/work")));
+        Assert.Equal(StartFailure.NoWorkingFolder, Assert.IsType<StartResult.NotStarted>(started).Why);
+    }
+
+    [Fact]
+    public void Names_that_differ_only_in_case_or_a_command_line_past_the_systems_limit_never_start()
+    {
+        var processes = new SystemProcesses();
+        var twice = processes.Start(new StartSpec(Stub, ["exit 0"], new Dictionary<string, string>(Least) { ["Path"] = "a", ["PATH"] = "b" }, FilePath.Parse(scratch.Path)));
+        var long_ = processes.Start(new StartSpec(Stub, ["exit 0", new string('x', 40000)], Least, FilePath.Parse(scratch.Path)));
+        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<StartResult.NotStarted>(twice).Why);
+        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<StartResult.NotStarted>(long_).Why);
+    }
+
+    [Fact]
+    public async Task What_a_program_started_is_gone_once_its_end_is_told()
+    {
+        var held = scratch.Sub("held.txt");
+        await using var tree = Start($"spawn hold {held}; exit 0");
+        Assert.Equal("holding", await new StreamReader(tree.Output).ReadLineAsync().WaitAsync(Bound));   // the grandchild holds the file
+        Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
+        File.Delete(held);   // no sharing violation: the grandchild that held it is gone
+        Assert.False(File.Exists(held));
+    }
+
+    [Fact]
+    public async Task A_program_may_set_its_input_pipe_as_a_runtime_does()
+    {
+        await using var tree = Start("nowait; exit 0");
+        Assert.Equal("ok", await new StreamReader(tree.Output).ReadLineAsync().WaitAsync(Bound));
+        await tree.Exited.WaitAsync(Bound);
     }
 
     [Fact]
@@ -56,20 +119,24 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         var processes = new SystemProcesses();
         var folder = FilePath.Parse(scratch.Path);
-        var hanging = new List<ITree>();
+        var trees = new List<ITree>();
         try
         {
-            var starts = Enumerable.Range(0, 12).Select(i => Task.Run(() => processes.Start(new StartSpec(Stub, [i == 0 ? "print done; exit 0" : "hang"], Least, folder)))).ToArray();
-            var trees = (await Task.WhenAll(starts)).Select(s => Assert.IsType<StartResult.Started>(s).Tree).ToList();
-            hanging.AddRange(trees.Skip(1));
-            var output = new StreamReader(trees[0].Output);
+            var starts = Enumerable.Range(0, 12).Select(i => Task.Run(() =>
+            {
+                var tree = Assert.IsType<StartResult.Started>(processes.Start(new StartSpec(Stub, [i == 0 ? "print done; exit 0" : "hang"], Least, folder))).Tree;
+                lock (trees) trees.Add(tree);
+                return tree;
+            })).ToArray();
+            var first = await starts[0].WaitAsync(Bound);
+            await Task.WhenAll(starts).WaitAsync(Bound);
+            var output = new StreamReader(first.Output);
             Assert.Equal("done", await output.ReadLineAsync().WaitAsync(Bound));
             Assert.Null(await output.ReadLineAsync().WaitAsync(Bound));   // its end comes while the others still run
-            await trees[0].DisposeAsync();
         }
         finally
         {
-            foreach (var tree in hanging) await tree.DisposeAsync();
+            foreach (var tree in trees) await tree.DisposeAsync().AsTask().WaitAsync(Bound);
         }
     }
 }

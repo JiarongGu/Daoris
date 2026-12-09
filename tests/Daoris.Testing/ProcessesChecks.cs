@@ -78,14 +78,76 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task The_environment_is_exactly_the_one_given()
+    public async Task The_environment_is_exactly_the_one_given_and_nothing_of_the_hosts()
     {
         var (processes, stub, folder, environment) = Open();
+        Assert.NotNull(Environment.GetEnvironmentVariable("PATH"));   // the host has one: a launcher that merged it in would show it
         var given = new Dictionary<string, string>(environment) { ["DAORIS_PROBE"] = "yes" };
-        var started = processes.Start(new StartSpec(stub, ["env DAORIS_PROBE; env DAORIS_NEVER_GIVEN; exit 0"], given, folder));
+        Assert.DoesNotContain(given.Keys, k => k.Equals("PATH", StringComparison.OrdinalIgnoreCase));
+        var started = processes.Start(new StartSpec(stub, ["env DAORIS_PROBE; env PATH; exit 0"], given, folder));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         Assert.Equal(new string?[] { "yes", "<absent>" }, new[] { await Line(tree.Output), await Line(tree.Output) });
         await tree.Exited.WaitAsync(Bound);
+    }
+
+    [Fact]
+    public void An_argument_or_variable_no_system_can_carry_never_starts_and_says_why()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartResult With(string[] arguments, Dictionary<string, string> variables) => processes.Start(new StartSpec(stub, arguments, variables, folder));
+        var nulArgument = With(["exit 0", "a\0b"], new(environment));
+        var nulValue = With(["exit 0"], new(environment) { ["A"] = "1\0B=injected" });
+        var equalsInName = With(["exit 0"], new(environment) { ["A=B"] = "1" });
+        var emptyName = With(["exit 0"], new(environment) { [""] = "1" });
+        Assert.All(new[] { nulArgument, nulValue, equalsInName, emptyName },
+            r => Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<StartResult.NotStarted>(r).Why));
+    }
+
+    [Fact]
+    public async Task Output_written_before_the_end_stays_whole_to_read_after_it()
+    {
+        await using var tree = Start("bulk 50000; eprint done; exit 0");   // less than a pipe holds, so it ends unread
+        var ended = await tree.Exited.WaitAsync(Bound);
+        var all = new MemoryStream();
+        await tree.Output.CopyToAsync(all).WaitAsync(Bound);
+        Assert.Equal(new Exit(ExitKind.Finished, 0), ended);
+        Assert.Equal(50000 + 1, all.Length);
+        Assert.Equal("done", await Line(tree.Error));
+    }
+
+    [Fact]
+    public async Task A_kill_after_the_program_ended_by_itself_changes_nothing()
+    {
+        await using var tree = Start("exit 4");
+        Assert.Null(await Line(tree.Output));   // its output ended: the program has
+        tree.Kill();
+        Assert.Equal(new Exit(ExitKind.Finished, 4), await tree.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task Disposing_twice_and_killing_after_disposing_change_nothing()
+    {
+        var tree = Start("hang");
+        await tree.DisposeAsync().AsTask().WaitAsync(Bound);
+        await tree.DisposeAsync().AsTask().WaitAsync(Bound);
+        tree.Kill();
+        Assert.Equal(ExitKind.Killed, (await tree.Exited).Kind);
+    }
+
+    [Fact]
+    public async Task A_program_stuck_writing_output_nobody_reads_still_ends_when_killed()
+    {
+        await using var tree = Start("bulk 1000000; hang");
+        tree.Kill();
+        Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Bound)).Kind);
+    }
+
+    [Fact]
+    public async Task Writing_to_a_program_that_ended_is_refused()
+    {
+        await using var tree = Start("exit 0");
+        await tree.Exited.WaitAsync(Bound);
+        await Assert.ThrowsAnyAsync<IOException>(() => Send(tree.Input, "too late\n"));
     }
 
     [Fact]
@@ -100,10 +162,10 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task Each_argument_reaches_the_program_unchanged()
     {
-        string[] awkward = ["plain", "with space", "with \"quotes\"", @"trailing\", "", @"back\\slash \"" mix", "tab\there", "ünïcødé 漢字"];
+        string[] awkward = ["plain", "with space", "with \"quotes\"", @"trailing\", @"with space and trailing\", "", @"back\\slash \"" mix", "tab\there", "ünïcødé 漢字"];
         await using var tree = Start("args; exit 0", awkward);
         var heard = new List<string>();
-        for (var i = 0; i < awkward.Length; i++) heard.Add(JsonSerializer.Deserialize<string>((await Line(tree.Output))!)!);
+        while (await Line(tree.Output) is { } line) heard.Add(JsonSerializer.Deserialize<string>(line)!);
         Assert.Equal(awkward, heard);
         await tree.Exited.WaitAsync(Bound);
     }

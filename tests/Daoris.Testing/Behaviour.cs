@@ -4,15 +4,19 @@ using Daoris.Hal;
 
 namespace Daoris.Testing;
 
-/// <summary>What a program is handed: its arguments, environment, folder and three byte streams.</summary>
+/// <summary>What a program is handed: its arguments, environment, folder and three byte streams; as a real program, also a
+/// way to start a child of its own, which inherits its streams.</summary>
 public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder,
-    Stream Input, Stream Output, Stream Error);
+    Stream Input, Stream Output, Stream Error, Action<string>? Spawn = null);
 
 /// <summary>The behaviour stub: one small script language, run in memory by the stand-in (<see cref="FakeProcesses"/>) and as
 /// a real program by this project's executable, so one check reads the same against both. The script is the first
 /// argument, steps parted by `;`: `print x`, `eprint x` (to the error stream), `readline` (one line of input, printed
 /// back), `echo` (every line of input until it ends), `env NAME` (its value, or `&lt;absent&gt;`), `cwd`, `args` (each further
-/// argument as a JSON string), `exit n`, `hang` (until killed).</summary>
+/// argument as a JSON string), `bulk n` (n bytes and a newline), `exit n`, `hang` (until killed). As a real program only:
+/// `spawn script` (a child running the script, sharing this program's streams), `hold path` (the file held open, unshared,
+/// then `holding` printed and a hang), `nowait` (its input pipe set to no-wait and back, as some runtimes do: `ok` or the
+/// system's error).</summary>
 public static class Behaviour
 {
     static readonly UTF8Encoding Utf8 = new(false);
@@ -34,11 +38,36 @@ public static class Behaviour
                 case "env": await output.WriteLineAsync(io.Environment.TryGetValue(rest, out var value) ? value : "<absent>"); break;
                 case "cwd": await output.WriteLineAsync(io.WorkingFolder.Text); break;
                 case "args": foreach (var argument in io.Arguments.Skip(1)) await output.WriteLineAsync(JsonSerializer.Serialize(argument)); break;
+                case "bulk": await output.WriteLineAsync(new string('x', int.Parse(rest))); break;
                 case "exit": return int.Parse(rest);
                 case "hang": await Task.Delay(Timeout.Infinite, killed); break;
+                case "spawn": (io.Spawn ?? throw new NotSupportedException("only a real program spawns"))(rest); break;
+                case "hold":
+                    var held = new FileStream(rest, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                    await output.WriteLineAsync("holding");
+                    await Task.Delay(Timeout.Infinite, killed);
+                    GC.KeepAlive(held);
+                    break;
+                case "nowait": await output.WriteLineAsync(NoWait()); break;
                 default: throw new ArgumentException($"the stub knows no step '{step}'");
             }
         }
         return 0;
     }
+
+    // The input pipe set to PIPE_NOWAIT and back to PIPE_WAIT, as runtimes that make their input non-blocking do.
+    static string NoWait()
+    {
+        var input = GetStdHandle(-10);
+        uint noWait = 1, wait = 0;
+        if (!SetNamedPipeHandleState(input, ref noWait, IntPtr.Zero, IntPtr.Zero)) return $"error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}";
+        SetNamedPipeHandleState(input, ref wait, IntPtr.Zero, IntPtr.Zero);
+        return "ok";
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr GetStdHandle(int which);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool SetNamedPipeHandleState(IntPtr pipe, ref uint mode, IntPtr maxCollection, IntPtr timeout);
 }
