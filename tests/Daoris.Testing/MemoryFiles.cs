@@ -93,7 +93,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (!IsFolder(to.Parent ?? throw new IOException($"'{to}' is a root"))) throw new DirectoryNotFoundException($"'{to.Parent}' is not a folder");
             if (nodes.TryGetValue(to, out var there) && (node.IsFolder || there.IsFolder)) throw new IOException($"'{to}' is taken");
             if (node.IsFolder && to.IsUnder(from)) throw new IOException($"'{from}' cannot move into itself");
-            if (node.IsFolder && !to.IsUnder(RootOf(from))) throw new IOException($"'{from}' moves within its root only");
+            if (!to.IsUnder(RootOf(from))) throw new IOException($"'{to}' is on another volume: a move is one step on one volume");
             foreach (var place in nodes.Keys.Where(k => k.IsUnder(from)).ToList())
             {
                 var moved = nodes[place];

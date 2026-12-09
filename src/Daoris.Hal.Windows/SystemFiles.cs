@@ -13,10 +13,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 {
     const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
-    /// <summary>The waits of a whole write whose file another program holds without sharing its deletion (a scanner or an
-    /// indexer looking at what was just written): ten, doubling from 1 ms to 512 ms, about a second in all, then the
-    /// refusal is told.</summary>
-    static readonly TimeSpan[] RenameWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
+    /// <summary>The waits of an act another program's hold refuses for a moment (a scanner or an indexer looking at what was
+    /// just written holds a file without sharing its deletion): a whole write's rename, a delete. Ten, doubling from 1 ms
+    /// to 512 ms, about a second in all, then the refusal is told.</summary>
+    static readonly TimeSpan[] HeldWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
 
     public SystemFiles() : this(TimeProvider.System) { }
 
@@ -68,14 +68,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                 await RandomAccess.WriteAsync(handle, content, 0, ct);
                 if (!FlushFileBuffers(handle)) throw Failure(path, Marshal.GetLastPInvokeError());
                 ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the rename publishes
-                var error = Rename(handle, target);
-                foreach (var wait in RenameWaits)
-                {
-                    if (!Passing(error, target)) break;
-                    await Task.Delay(wait, time, ct);
-                    ct.ThrowIfCancellationRequested();   // a cancel that came as the wait ended still changes nothing
-                    error = Rename(handle, target);
-                }
+                var error = await Patiently(() => Rename(handle, target), refused => Passing(refused, target), ct);
                 if (error != 0) throw Failure(path, error);
                 return;
             }
@@ -128,24 +121,35 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
             if (handle.IsInvalid) throw Failure(from, Marshal.GetLastPInvokeError());
             error = Rename(handle, target);
         }
-        if (error == NotSameDevice) File.Move(source, target, overwrite: true);   // another volume: copied, then the source removed
-        else if (error != 0) throw Failure(to, error);
+        if (error != 0) throw Failure(to, error);   // another volume among them: a copy is no one step
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask DeleteAsync(FilePath path, bool tree = false)
+    public async ValueTask DeleteAsync(FilePath path, bool tree = false)
     {
         var native = Native(path);
-        if (AttributesOf(native) is not { } a) return ValueTask.CompletedTask;
-        if (!a.HasFlag(FileAttributes.Directory)) File.Delete(native);
-        else
+        if (AttributesOf(native) is not { } a) return;
+        var folder = a.HasFlag(FileAttributes.Directory);
+        if (folder && tree)   // what the tree holds read-only (git keeps its objects so) goes with it: the caller asked for all of it
+            foreach (var entry in Directory.EnumerateFileSystemEntries(native, "*", SearchOption.AllDirectories))
+                if (File.GetAttributes(entry) is var e && e.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(entry, e & ~FileAttributes.ReadOnly);
+        Exception? refused = null;
+        var error = await Patiently(() =>
         {
-            if (tree)   // what the tree holds read-only (git keeps its objects so) goes with it: the caller asked for all of it
-                foreach (var entry in Directory.EnumerateFileSystemEntries(native, "*", SearchOption.AllDirectories))
-                    if (File.GetAttributes(entry) is var e && e.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(entry, e & ~FileAttributes.ReadOnly);
-            Directory.Delete(native, tree);
-        }
-        return ValueTask.CompletedTask;
+            try
+            {
+                if (AttributesOf(native) is null) return 0;   // an earlier try took the last of it
+                if (folder) Directory.Delete(native, tree);
+                else File.Delete(native);
+                return 0;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                refused = e;
+                return e is UnauthorizedAccessException ? AccessDenied : e.HResult & 0xFFFF;
+            }
+        }, code => code == SharingViolation || code == AccessDenied && (folder ? tree : Passing(code, native)), default);
+        if (error != 0) throw refused!;
     }
 
     public ValueTask<FilePath> TrueNameAsync(FilePath path)
@@ -178,7 +182,22 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     static int Rename(SafeFileHandle handle, string target)
     {
         var error = SetInfo(handle, FileRenameInfoEx, ReplaceIfExists | PosixSemantics, target);
-        return error is InvalidParameter or NotSupported ? SetInfo(handle, FileRenameInfo, ReplaceIfExists, target) : error;
+        return error is InvalidParameter or NotSupported or InvalidFunction ? SetInfo(handle, FileRenameInfo, ReplaceIfExists, target) : error;
+    }
+
+    /// <summary>The act tried again after each of <see cref="HeldWaits"/> while what refuses it may be another program's
+    /// passing hold; a cancel that comes as a wait ends still changes nothing. Zero, or the system's last error.</summary>
+    async Task<int> Patiently(Func<int> attempt, Func<int, bool> passing, CancellationToken ct)
+    {
+        var error = attempt();
+        foreach (var wait in HeldWaits)
+        {
+            if (error == 0 || !passing(error)) break;
+            await Task.Delay(wait, time, ct);
+            ct.ThrowIfCancellationRequested();
+            error = attempt();
+        }
+        return error;
     }
 
     /// <summary>Whether a refused rename may be another program's passing hold: a sharing violation, or a denial of a file
@@ -232,10 +251,11 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         NotFound => new FileNotFoundException($"'{path}' is not there", path.Text),
         PathNotFound => new DirectoryNotFoundException($"'{path.Parent}' is not a folder"),
         AccessDenied => new UnauthorizedAccessException($"'{path}' is refused to Daoris (read-only, or not open to it)", new Win32Exception(error)),
+        NotSameDevice => new IOException($"'{path}' is on another volume: a move is one step on one volume", new Win32Exception(error)),
         _ => new IOException($"'{path}': {new Win32Exception(error).Message}", new Win32Exception(error)),
     };
 
-    const int NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87;
+    const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87;
     const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2;
     const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     const uint GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file

@@ -32,8 +32,8 @@ public interface IFiles
     /// <summary>Makes the folder and any parent it lacks; one already there is left as it is.</summary>
     ValueTask CreateFolderAsync(FilePath folder);
 
-    /// <summary>Moves a file over whatever file is at the target, in one step, or a folder with all it holds to a free target
-    /// on the same root. A folder at a file's target, or a folder moved into itself, is refused.</summary>
+    /// <summary>Moves a file over whatever file is at the target, or a folder with all it holds to a free target, in one step
+    /// on one volume: a move to another volume is refused, as a folder at a file's target, or a folder moved into itself, is.</summary>
     ValueTask MoveAsync(FilePath from, FilePath to);
 
     /// <summary>Removes a file, or a folder: one that holds anything only as a <paramref name="tree"/>, which takes all of it,

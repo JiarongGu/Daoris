@@ -28,7 +28,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
   or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused. A tree delete
-  takes read-only entries too (git keeps its objects so); a single read-only file is refused.
+  takes read-only entries too (git keeps its objects so); a single read-only file is refused. A move is one step on
+  one volume, and one to another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step).
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
@@ -84,14 +85,20 @@ appends and access lists, per-process detail inside a tree, services and autosta
 
 Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
 - A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) or maps it as
-  an image holds a whole write over it back: the write waits it out for about a second (seen 12-09, twice in fifty
-  runs), then is refused. A denial that will not pass but cannot be told from such a hold (an access list that lets
+  an image holds a whole write or a delete of it back: each waits it out for about a second (seen 12-09, twice in fifty
+  runs; Git retries an unlink, Orca a tree delete), then is refused. A denial that will not pass but cannot be told from such a hold (an access list that lets
   Daoris make the temp and not replace the file) costs that second too; a read-only file or a folder is refused at once.
 - A file name of more than about 217 characters cannot be written whole (its temp's name would pass 255).
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
-- The plain replace that a volume without POSIX renames gets, and the refusal of a folder Daoris may not read, have no
-  test here: neither can be made on this machine's volumes.
-- On Linux and macOS a name may hold `\`; their implementation brings its own parsing when it comes.
+- The plain replace that a volume without POSIX renames gets (one answering invalid parameter, not supported or invalid
+  function, as Git for Windows falls back on), and the refusal of a folder Daoris may not read, have no test here:
+  neither can be made on this machine's volumes.
+- A whole write replaces a link at the file rather than following it, and the old file's access list, streams and hard
+  links go with it (ReplaceFileW would keep them): Daoris writes its own files.
+- A name Windows' own tools cannot open (`CON`, a trailing dot or space) is made as written.
+- On Linux and macOS a name may hold `\`; their implementation brings its own parsing when it comes. There the dead
+  temp sweep cannot tell a live writer by share modes, so it brings a lock or the writer's id in the temp's name, and a
+  whole write flushes the folder after its rename, best-effort, as atomicwrites and Orca do.
 
 Known limits of the processes, from slice 2's reviews:
 - A start elsewhere in the host that inherits every handle (`Process.Start`) during one of Daoris's starts can take a
@@ -108,8 +115,10 @@ Known limits of the processes, from slice 2's reviews:
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's
   kill and disposal wait for a start in progress in it or inside it.
-- What a program has a service of the system start for it (a scheduled task, a service, a COM server) is in none of
-  Daoris's jobs.
+- Daoris ends what it started, and only that (owner 12-09: what an agent deliberately puts outside Daoris "就不在daoris
+  的周期内 这个得让使用者自己去决定怎么关闭"): what a program has a service of the system start for it (a scheduled
+  task, a service, a COM server), or reaches on a console that is not its tree's, is in none of Daoris's jobs, and its
+  owner decides how it ends.
 - Another program of this user connecting to a new pipe in the instant before Daoris does makes that start fail; it
   reaches no data.
 - A command line is at most 32,766 characters on Windows, 8,190 for a batch file (cmd.exe's own line); a longer input
