@@ -34,12 +34,12 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     /// a start goes into next (a job ending, or one above it, takes no new process until it has ended).</summary>
     public IGroup OpenGroup() => new Group(new JobPlace(this, null));
 
-    public StartResult Start(StartSpec spec) => Start(spec, lent: null, around: []);
+    public StartResult Start(StartSpec spec) => Start(spec, lent: null, around: [], capped: false);
 
     /// <summary>A start in the jobs around it, outermost first, that may also lend the program one handle of Daoris's,
     /// inherited beside its three pipe ends: the stop signal's helper is lent the tree's job, to ask of each process it
     /// finds whether it is the tree's.</summary>
-    StartResult Start(StartSpec spec, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around)
+    StartResult Start(StartSpec spec, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around, bool capped)
     {
         string folder;
         try { folder = WindowsPaths.Plain(spec.WorkingFolder); }
@@ -50,7 +50,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is not on the path given, nor a file");
         return CommandLines.For(file, spec.Arguments, spec.Environment, folder, Environment.SystemDirectory) switch
         {
-            CommandLines.Plan.Run run => Launch(file, run, folder, this, lent, around),
+            CommandLines.Plan.Run run => Launch(file, run, folder, this, lent, around, capped),
             CommandLines.Plan.Refused refused => new StartResult.NotStarted(refused.Why, refused.Detail),
             _ => throw new InvalidOperationException("a plan is a run or a refusal"),
         };
@@ -63,7 +63,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         catch (UnauthorizedAccessException) { return new(StartFailure.Denied, $"'{given}' is not open to Daoris"); }
     }
 
-    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around)
+    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around, bool capped)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
@@ -114,7 +114,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                     UnicodeEnvironment | NoWindow | ExtendedStartupInfoPresent, environment, folder, ref startup, out var made))
             {
                 var failure = Marshal.GetLastPInvokeError();
-                var why = Why(failure) is StartFailure.AtCap && around.Count == 0 ? StartFailure.System : Why(failure);   // no cap holds a start in no group
+                var why = Why(failure) is StartFailure.AtCap && !capped ? StartFailure.System : Why(failure);   // a quota, with no process cap around it
                 return new StartResult.NotStarted(why, $"'{file}' did not start: {new Win32Exception(failure).Message.Replace("%1", file)}");
             }
             CloseHandle(made.Thread);
@@ -212,16 +212,10 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
         IReadOnlyList<SafeFileHandle> Chain() => around is null ? [job] : [.. around.Chain(), job];
 
-        /// <summary>A start refused at a process cap is told by each group around it at its cap: the system's own notice of it
-        /// is not promised.</summary>
-        public StartResult Start(StartSpec spec)
-        {
-            var result = owner.Start(spec, lent: null, Chain());
-            if (result is StartResult.NotStarted { Why: StartFailure.AtCap })
-                for (var place = this; place is not null; place = place.around)
-                    if (place.given.Processes is { } most && ActiveProcesses(place.job) >= most) place.Tell(CapKind.Processes);
-            return result;
-        }
+        public StartResult Start(StartSpec spec) => owner.Start(spec, lent: null, Chain(), Capped());
+
+        /// <summary>Whether a process cap holds it, its own or one around it.</summary>
+        bool Capped() => given.Processes is not null || around?.Capped() == true;
 
         public IGroupPlace Open() => new JobPlace(owner, this);
 
@@ -234,13 +228,15 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         {
             lock (Shares)
             {
+                var was = given;
+                given = caps;   // before the limits: a notice handled meanwhile is weighed against the caps it may be of
                 lock (armed)
                 {
-                    Arm(CapKind.MemoryNotice, given.MemoryNotice, caps.MemoryNotice);
-                    Arm(CapKind.MemoryCeiling, given.MemoryCeiling, caps.MemoryCeiling);
-                    Arm(CapKind.Processes, given.Processes, caps.Processes);
+                    Arm(CapKind.MemoryNotice, was.MemoryNotice, caps.MemoryNotice);
+                    Arm(CapKind.MemoryCeiling, was.MemoryCeiling, caps.MemoryCeiling);
+                    Arm(CapKind.Processes, was.Processes, caps.Processes);
                 }
-                if (caps.MemoryCeiling != given.MemoryCeiling || caps.Processes != given.Processes)
+                if (caps.MemoryCeiling != was.MemoryCeiling || caps.Processes != was.Processes)
                 {
                     var limits = new ExtendedLimits
                     {
@@ -249,13 +245,12 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                     };
                     if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
                 }
-                if (caps.MemoryNotice != given.MemoryNotice)
+                if (caps.MemoryNotice != was.MemoryNotice)
                 {
                     var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
                     if (!Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
                     if (caps.MemoryNotice is not null) ReadViolation();
                 }
-                given = caps;
                 var machine = SystemLoad.Processors();
                 var of = around?.Effective(machine);
                 Share(of, machine);
@@ -270,10 +265,11 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         }
 
         /// <summary>Its own rate, or none, given the share around it, then each job's inside it, whose share is of this one. A
-        /// rate the system will not hold (under its fair-share scheduling, say) leaves the job unrated.</summary>
+        /// rate the system will not hold (under its fair-share scheduling, say) leaves the job with no rate, the one before
+        /// taken off.</summary>
         void Share(double? of, int machine)
         {
-            if (given.Processors is { } own) rated = Set(job, CpuRateControlInformation, new CpuRate { Flags = RateEnable | RateHardCap, Rate = JobRates.Rate(own, of, machine) });
+            if (given.Processors is { } own && Set(job, CpuRateControlInformation, new CpuRate { Flags = RateEnable | RateHardCap, Rate = JobRates.Rate(own, of, machine) })) rated = true;
             else if (rated) rated = !Set(job, CpuRateControlInformation, new CpuRate());
             var mine = Held(of, machine) ?? of;
             foreach (var place in inside) place.Share(mine, machine);
@@ -300,13 +296,17 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         }
 
         /// <summary>A notice of the job's, on the port's thread. A memory notice is told only while the job holds more than the
-        /// notice set now: one queued from caps since replaced uses no arming of the new ones.</summary>
+        /// notice set now: one queued from caps since replaced uses no arming of the new ones, and the system's, spent on it,
+        /// is armed again.</summary>
         void Notice(uint message)
         {
             if (released) return;
             switch (message)
             {
-                case NotificationLimitReached when given.MemoryNotice is { } notice && Measuring(job, owner.time).Memory > notice: Tell(CapKind.MemoryNotice); break;
+                case NotificationLimitReached when given.MemoryNotice is { } notice:
+                    if (Measuring(job, owner.time).Memory > notice) Tell(CapKind.MemoryNotice);
+                    else lock (Shares) if (!released) ReadViolation();
+                    break;
                 case JobMemoryLimitReached: Tell(CapKind.MemoryCeiling); break;
                 case ActiveProcessLimitReached: Tell(CapKind.Processes); break;
             }
@@ -472,7 +472,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 var given = (long)lent.DangerousGetHandle();
                 var spec = owner.helper with { Arguments = [.. owner.helper.Arguments, Breaker.Verb, given.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     .. members.Select(pid => pid.ToString(System.Globalization.CultureInfo.InvariantCulture))] };
-                var start = owner.Start(spec, lent, around: []);
+                var start = owner.Start(spec, lent, around: [], capped: false);
                 lent.Dispose();   // the helper holds its own now
                 if (start is not StartResult.Started { Tree: var started }) return;
                 sender = started;

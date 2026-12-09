@@ -22,8 +22,8 @@ public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, 
 
 /// <summary>Why a program never started. Unrepresentable: an argument or variable the system cannot carry as given (a NUL,
 /// a name that is empty or holds `=`; on a system, what else it cannot hold, such as a command line past its limit).
-/// AtCap: its group, or one around it, holds as many processes as its cap allows (on Windows, or another of the system's
-/// quotas is spent).</summary>
+/// AtCap: its group, or one around it, holds as many processes as its cap allows (on Windows, under such a cap, or another
+/// of the system's quotas is spent).</summary>
 public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System }
 
 /// <summary>A start: the program running as a tree, or why it never started (a value, with nothing left behind).</summary>
@@ -92,8 +92,8 @@ public interface IGroup : IProcesses, IAsyncDisposable
 
     /// <summary>Told when a cap is reached, each kind once until it is set anew (<see cref="CapReached.Tell"/>): its memory past
     /// the notice (a notice set anew below what the group holds tells at once or at its next allocation); an allocation
-    /// refused at the ceiling; a start refused at the process cap, and a program's own start refused there (the system's
-    /// notices of these two Windows does not promise).</summary>
+    /// refused at the ceiling; a start refused at the process cap (a start of Daoris's is refused as
+    /// <see cref="StartFailure.AtCap"/> besides). Windows does not promise its notices of the last two.</summary>
     event Action<CapReached>? Reached;
 
     /// <summary>Stops every program in it and in its groups together, each as <see cref="ITree.StopAsync"/> does, under one

@@ -309,10 +309,9 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         }
     }
 
-    /// <summary>The program's input as the caller writes it: refused, as a broken pipe is, once the program ended or its input
-    /// ended, a write then waiting included.</summary>
     /// <summary>A program's output as it writes it: every write and flush also ends at its kill, so a killed program writes
-    /// nothing, however often it tries (a runtime flushing its writer on the way out among them), as a killed process cannot.</summary>
+    /// nothing, however often it tries (a runtime flushing its writer on the way out among them), as a killed process cannot;
+    /// closed by the program, it ends for the reader.</summary>
     sealed class ProgramOutput(Stream pipe, CancellationToken killed) : Stream
     {
         public override bool CanRead => false;
@@ -339,8 +338,16 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) pipe.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
+    /// <summary>The program's input as the caller writes it: refused, as a broken pipe is, once the program ended or its input
+    /// ended, a write then waiting included.</summary>
     sealed class InputStream(PipeWriter writer, Task ended) : Stream
     {
         readonly object gate = new();
