@@ -9,6 +9,7 @@ Daoris is an operating system for coding agents, built from the inside out. This
 - **1, the platform (Hal, an abstraction and one implementation per system):** processes, files, the machine's load,
   sealing values, and the wall clock.
 - **2, system services:**
+  - the machine's seat: the one holder of the platform, which every other layer asks (`38-machine.md`);
   - configuration: who each principal is, and the charter the surface opens the kernel with;
   - outside rules: a repository's or a plugin's, within their scope;
   - guards: catch an agent's own slip;
