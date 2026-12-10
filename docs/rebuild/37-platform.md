@@ -44,6 +44,10 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   list refuses its delete is emptied too. It runs in whole passes while any of the tree remains, as Orca's does;
   a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
+  Every refusal is a `FileFault` of one kind (`NotFound`, `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`: said
+  in `IFiles`'s summary), the place refused and the system's error inside; Windows reads the kind from the error (or from
+  the low word of a .NET exception's `HResult`). The contract promises no wait and the platform decides no time: what a
+  caller does with `Busy` (give its message back to the kernel with a time) is the caller's (D417).
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
@@ -141,8 +145,9 @@ appends and access lists, per-process detail inside a tree, services and autosta
 
 Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
 - A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) or maps it as
-  an image holds a whole write or a delete of it back: each waits it out for about a second (seen 12-09, twice in fifty
-  runs; Git retries an unlink, Orca a tree delete), then is refused, a tree perhaps part gone. A denial that will not
+  an image holds a whole write or a delete of it back: Windows' implementation absorbs it inside the one act, a wait of up
+  to about a second, measured (seen 12-09, twice in fifty runs; Git retries an unlink, Orca a tree delete), never past the
+  caller's cancel, then the refusal is `Busy` (a sharing hold) or `Denied`, a tree perhaps part gone. A denial that will not
   pass but cannot be told from such a hold (an access list that lets Daoris make the temp and not replace the file)
   costs that second too; a whole write over a read-only file or a folder, and a delete of a read-only file, are refused
   at once.
