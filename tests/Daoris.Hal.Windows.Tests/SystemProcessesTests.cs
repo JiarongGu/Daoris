@@ -41,9 +41,10 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
             var started = group.Start(new StartSpec(Stub, ["print ready; busy 1000; print done; hang"], Least, Paths.FromSystem(scratch.Path)));
             await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
             Assert.Equal("ready", await Line(tree.Output));
-            var before = group.Measure();
+            var (before, began) = (group.Measure(), System.Diagnostics.Stopwatch.GetTimestamp());
             Assert.Equal("done", await Line(tree.Output));
-            return Usage.Processors(before, group.Measure());
+            var (after, ended) = (group.Measure(), System.Diagnostics.Stopwatch.GetTimestamp());
+            return (after.Processor - before.Processor) / System.Diagnostics.Stopwatch.GetElapsedTime(began, ended);
         }
     }
 

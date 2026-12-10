@@ -112,13 +112,12 @@ public sealed class FakeProcessesOwnTests
 /// <summary>The load stand-in the layers above test on, held to the load contract.</summary>
 public sealed class FakeLoadTests : LoadChecks
 {
-    protected override (ILoad Load, FilePath Folder, ManualClock Clock) Open()
+    protected override (ILoad Load, FilePath Folder) Open()
     {
         var files = new MemoryFiles();
         var folder = FilePath.Parse("C:/memory/work");
         files.CreateFolderAsync(folder).AsTask().GetAwaiter().GetResult();
-        var clock = new ManualClock();
-        return (new FakeLoad(files, clock), folder, clock);
+        return (new FakeLoad(files, new ManualClock()), folder);
     }
 
     [Fact]

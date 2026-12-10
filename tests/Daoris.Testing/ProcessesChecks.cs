@@ -133,7 +133,6 @@ public abstract class ProcessesChecks
         Assert.InRange(ended.Memory, 0, Megabyte);   // what it held went; a remainder the system keeps while its output is open to read
         Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
         Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
-        Assert.InRange(ended.At, running.At, TimeSpan.MaxValue);
     }
 
     [Fact]
@@ -160,9 +159,6 @@ public abstract class ProcessesChecks
         Assert.InRange(outerUse.Processor, innerUse.Processor, TimeSpan.MaxValue);
     }
 
-    /// <summary>Now on the system's clock, which both implementations read here.</summary>
-    static TimeSpan Now() => PlatformClock.Now(TimeProvider.System);
-
     [Fact]
     public async Task A_group_and_a_tree_that_ended_keep_what_they_used_at_their_end()
     {
@@ -171,18 +167,14 @@ public abstract class ProcessesChecks
         var running = Started(group.Start(new StartSpec(stub, ["alloc 16; busy 100; print ready; hang"], environment, folder)));
         Assert.Equal("ready", await Line(running.Output));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
-        var ended = Now();
         var last = group.Measure();
-        Assert.InRange(last.At, TimeSpan.Zero, ended);   // read at its end: one read when asked would come after the mark
         Assert.Equal(0, last.Processes);
         Assert.InRange(last.Memory, 0, Megabyte);   // its program's remainder, its tree not yet disposed
         Assert.InRange(last.MemoryPeak, 16 * Megabyte, long.MaxValue);
         Assert.InRange(last.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
         Assert.Equal(last, group.Measure());
         await running.DisposeAsync();
-        var disposed = Now();
         var tree = running.Measure();
-        Assert.InRange(tree.At, TimeSpan.Zero, disposed);
         Assert.Equal(0, tree.Processes);
         Assert.InRange(tree.Memory, 0, Megabyte);
         Assert.InRange(tree.MemoryPeak, 16 * Megabyte, long.MaxValue);

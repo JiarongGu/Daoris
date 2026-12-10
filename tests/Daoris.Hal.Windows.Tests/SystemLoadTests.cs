@@ -9,11 +9,7 @@ public sealed class SystemLoadTests : LoadChecks, IDisposable
     static readonly IPaths Paths = new WindowsPaths();
     readonly Scratch scratch = new();
 
-    protected override (ILoad Load, FilePath Folder, ManualClock Clock) Open()
-    {
-        var clock = new ManualClock();
-        return (new SystemLoad(clock), Paths.FromSystem(scratch.Path), clock);
-    }
+    protected override (ILoad Load, FilePath Folder) Open() => (new SystemLoad(), Paths.FromSystem(scratch.Path));
 
     public void Dispose() => scratch.Dispose();
 
