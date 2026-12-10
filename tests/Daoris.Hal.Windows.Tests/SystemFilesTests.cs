@@ -307,7 +307,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [Fact]
     public async Task A_folder_swapped_for_a_link_while_its_tree_is_deleted_leads_the_delete_nowhere_outside()
     {
-        const int many = 200;
+        const int many = 500;
         var outside = scratch.Sub("outside");   // what a program in the tree would have Daoris delete for it
         Directory.CreateDirectory(outside);
         var inside = Path.Combine(scratch.Sub("tree"), "a");
@@ -328,8 +328,8 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
                 {
                     try { Directory.Move(inside, inside + "-moved"); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-                    var left = Directory.EnumerateFiles(inside + "-moved").Count();   // what the walk still had to take
                     Directory.CreateSymbolicLink(inside, outside);   // where the walk saw a folder, a link now (needs developer mode)
+                    var left = Directory.EnumerateFiles(inside + "-moved").Count();   // what the walk still had to take
                     swapped.SetResult(left);
                     return;
                 }
@@ -348,8 +348,8 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [Fact]
     public void A_tree_deleted_on_a_thread_of_small_stack_costs_no_frame_a_level()
     {
-        // 500 folders `a` deep (a program may make more): a frame a level, over 130 bytes each at the least, outgrows the thread's
-        // 64 KiB, so a recursing walk overflows and takes the host down; the walk keeps its own stack.
+        // 500 folders deep: a walk costing a frame a level overflows a 64 KiB thread by 300 levels (measured, a minimal
+        // frame) and takes the host down; the walk keeps its own stack.
         Directory.CreateDirectory(@"\\?\" + scratch.Sub("tree") + string.Concat(Enumerable.Repeat(@"\a", 499)));
         Exception? refused = null;
         var deleting = new Thread(() =>

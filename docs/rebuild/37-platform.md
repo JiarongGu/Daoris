@@ -35,7 +35,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   shares reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. The files give Windows every path verbatim (`\\?\`), so no
   trailing dot or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused, as a name holding `:` is (a stream of another file there) or `\` (two names there). A delete
-  removes each entry by a handle opened on itself, with POSIX semantics; a tree goes as Rust's remove_dir_all takes one
+  removes each entry by a handle opened on itself, with POSIX semantics (its name goes at once though a reader that
+  shares deletion still holds it, so the folder above can go); a tree goes as Rust's remove_dir_all takes one
   since CVE-2022-21658: each folder opened once, its entries listed by its handle and opened relative to it, never by a
   path looked up again, so a folder swapped for a link mid-walk leads nowhere outside; what a folder holds first;
   read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing it, so no file's
@@ -43,12 +44,13 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   alone, judged on its handle, while a reparse folder of another kind (a cloud placeholder) is walked. The walk keeps
   its own stack, so no depth exhausts the host's, and opens a folder only to list it, deleting it at the end by its
   own handle opened again, as Rust's does: a folder a program works in is emptied and waits for it, and one whose access
-  list refuses its delete is emptied too.
-  The reopen is an open by an empty name relative to the handle, as `ReOpenFile` cannot reopen a folder. Each entry is
-  opened with `OBJ_DONT_REPARSE`, asked again without it where a system answers invalid parameter (the entry is still
-  opened as itself, so a link is never followed). An entry whose delete is already pending answers as a hold (a sharing
-  violation), as another's delete waiting on a holder is one, so it is waited out as one. It runs in whole passes while any of the tree remains, as Orca's does;
-  a single read-only file is refused at once. A move is one step on one volume, and one to
+  list refuses its delete is emptied too. The reopen is an open by an empty name relative to the handle, as
+  `ReOpenFile` cannot reopen a folder. Each entry under the root is opened with `OBJ_DONT_REPARSE`, asked again without
+  it where a system answers invalid parameter (the entry is still opened as itself, so a link is never followed). An
+  entry under the root whose delete is already pending answers as a hold (a sharing violation), as another's delete
+  waiting on a holder is one, so out of patience it is told `Busy`, not `Denied`. It runs in whole passes while any of
+  the tree remains, as Orca's does; a single read-only file is refused at once.
+  A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
   Every refusal is a `FileFault` of one kind (`NotFound`, `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`: said
   in `IFiles`'s summary), the place refused and, where the system gave one, its error inside; Windows reads the kind from
@@ -183,7 +185,8 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - A file name of more than about 217 characters cannot be written whole (its temp's name would pass 255).
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
 - The plain replace that a volume without POSIX renames gets (one answering invalid parameter, not supported or invalid
-  function, as Git for Windows falls back on), the plain delete such a volume gets (an entry's read-only flag cleared
+  function, as Git for Windows falls back on: FAT, some network redirectors), the plain delete such a volume gets (an
+  entry's read-only flag cleared
   first by its handle, unless the file has another name, which may be outside the tree: then refused, its flag left as
   it was; a flag cleared for a delete that then fails stays cleared), and the
   refusal of a folder Daoris may not read, have no test here: none can be made on this

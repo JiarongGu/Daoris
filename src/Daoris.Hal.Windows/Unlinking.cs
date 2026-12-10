@@ -59,7 +59,6 @@ static class Unlinking
 
     public const int Changed = -1;
 
-    /// <summary><see cref="Changed"/> where the handle opened another kind than the delete saw.</summary>
     public static int Entry(string entry, bool ignoreReadOnly, bool folder)
     {
         using var handle = CreateFileW(entry, Leaf, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
@@ -164,7 +163,7 @@ static class Unlinking
             error = status switch
             {
                 0 => 0,
-                DeletePending => SharingViolation,   // delete pending: a hold
+                DeletePending => SharingViolation,
                 _ => (int)RtlNtStatusToDosError(status),
             };
             return handle;
@@ -180,21 +179,22 @@ static class Unlinking
     /// <summary>Refused where the file has another name, which may be outside the tree.</summary>
     static int Writable(SafeFileHandle handle)
     {
-        const int size = 40;
+        const int size = 40, NumberOfLinks = 16, BasicAttributes = 32;
         var info = Marshal.AllocHGlobal(size);
         try
         {
             if (!GetFileInformationByHandleEx(handle, FileBasicInfo, info, size)) return Marshal.GetLastPInvokeError();
-            var attributes = (FileAttributes)Marshal.ReadInt32(info, 32);
+            var attributes = (FileAttributes)Marshal.ReadInt32(info, BasicAttributes);
             if (!attributes.HasFlag(FileAttributes.ReadOnly)) return 0;
             if (!GetFileInformationByHandleEx(handle, FileStandardInfo, info, 24)) return Marshal.GetLastPInvokeError();
-            if (Marshal.ReadInt32(info, 16) > 1) return AccessDenied;
+            if (Marshal.ReadInt32(info, NumberOfLinks) > 1) return AccessDenied;
             using var writing = Again(handle, WriteAttributes, out var refused);
             if (refused != 0) return refused;
             if (!GetFileInformationByHandleEx(writing, FileBasicInfo, info, size)) return Marshal.GetLastPInvokeError();
-            for (var time = 0; time < 32; time += sizeof(long)) Marshal.WriteInt64(info, time, 0);
+            // a zero time is left as it is
+            for (var time = 0; time < BasicAttributes; time += sizeof(long)) Marshal.WriteInt64(info, time, 0);
             var writable = attributes & ~FileAttributes.ReadOnly;
-            Marshal.WriteInt32(info, 32, (int)(writable == 0 ? FileAttributes.Normal : writable));
+            Marshal.WriteInt32(info, BasicAttributes, (int)(writable == 0 ? FileAttributes.Normal : writable));
             return SetFileInformationByHandle(writing, FileBasicInfo, info, size) ? 0 : Marshal.GetLastPInvokeError();
         }
         finally { Marshal.FreeHGlobal(info); }
