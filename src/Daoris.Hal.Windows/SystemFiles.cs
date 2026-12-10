@@ -21,6 +21,8 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     public SystemFiles() : this(TimeProvider.System) { }
 
+    static readonly WindowsPaths Paths = new();
+
     static string Native(FilePath path) => WindowsPaths.Verbatim(path);
 
     public async ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
@@ -312,7 +314,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
             length = GetFinalPathNameByHandleW(handle, name, name.Length, 0);
         }
         if (length == 0) throw Failure(path, Marshal.GetLastPInvokeError());
-        return ValueTask.FromResult(FilePath.Parse(new string(name, 0, (int)length)));
+        return ValueTask.FromResult(Paths.FromSystem(new string(name, 0, (int)length)));
     }
 
     static Entry Of(FilePath path, FileSystemInfo info) =>

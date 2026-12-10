@@ -4,11 +4,13 @@ namespace Daoris.Hal.Windows;
 /// each in a folder of its own; or all under the home the owner set.</summary>
 public static class WindowsFolders
 {
+    static readonly WindowsPaths Paths = new();
+
     public static Folders For(string? home)
     {
-        if (!string.IsNullOrEmpty(home)) return Folders.Under(FilePath.Parse(home));
-        var roaming = FilePath.Parse(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)) / "Daoris";
-        var local = FilePath.Parse(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) / "Daoris";
+        if (!string.IsNullOrEmpty(home)) return Folders.Under(Paths.FromSystem(home));
+        var roaming = Paths.FromSystem(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)) / "Daoris";
+        var local = Paths.FromSystem(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) / "Daoris";
         return new(roaming, local / "State", local / "Cache", local / "Logs", local / "Run");
     }
 }

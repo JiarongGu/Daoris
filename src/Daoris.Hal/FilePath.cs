@@ -28,17 +28,16 @@ public readonly record struct FilePath
         }
     }
 
-    /// <summary>Parses a system's spelling of an absolute place: either separator, `.` and `..` resolved, repeated and
-    /// trailing separators dropped, a drive letter in upper case, the `\\?\` and `\\?\UNC\` prefixes read through.
-    /// What names no absolute place (relative, a bare drive, a share with no name, a climb above the root) is refused, as
-    /// a NUL is, which a system's call reads as the path's end: another place.</summary>
+    /// <summary>Parses the printed form: '/' between names, under a root `X:/` (the letter made upper case),
+    /// `//server/share/` or `/`; repeated and trailing '/' dropped. What names no absolute place (relative, a bare drive, a
+    /// share with no name) is refused, as is a name `.` or `..` and a NUL, which a system's call reads as the path's end:
+    /// another place. A backslash is a character of a name: a system that reads it as a separator refuses it at its door,
+    /// so `C:\a` is a drive with no root.</summary>
     public static FilePath Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Contains('\0')) throw Refused(text, "it holds a NUL");
-        var s = text.Replace('\\', '/');
-        if (s.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) s = "//" + s[8..];
-        else if (s.StartsWith("//?/", StringComparison.Ordinal) || s.StartsWith("//./", StringComparison.Ordinal)) s = s[4..];
+        var s = text;
 
         string root, rest;
         if (s.Length >= 2 && char.IsAsciiLetter(s[0]) && s[1] == ':')
@@ -55,28 +54,25 @@ public readonly record struct FilePath
         else if (s.StartsWith('/')) (root, rest) = ("/", s[1..]);
         else throw Refused(text, "it is relative");
 
-        var names = new List<string>();
-        foreach (var name in rest.Split('/'))
-        {
-            if (name is "" or ".") continue;
-            if (name != "..") names.Add(name);
-            else if (names.Count == 0) throw Refused(text, "it climbs above its root");
-            else names.RemoveAt(names.Count - 1);
-        }
-        return new FilePath(root + string.Join('/', names), root.Length);
+        return new FilePath(root + Names(text, rest), root.Length);
     }
 
-    /// <summary>The place a relative path names inside this folder; a rooted path, a climb (`..`), a NUL or nothing is refused.</summary>
+    /// <summary>The place a relative path names inside this folder, '/' between names under the rules of <see cref="Parse"/>;
+    /// a rooted path, a NUL or nothing is refused.</summary>
     public static FilePath operator /(FilePath folder, string relative)
     {
         if (relative.Contains('\0')) throw Refused(relative, "it holds a NUL");
-        var s = relative.Replace('\\', '/');
-        if (s.StartsWith('/') || s.Length >= 2 && s[1] == ':') throw Refused(relative, "it is rooted");
-        var names = s.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(n => n != ".").ToArray();
-        if (names.Contains("..")) throw Refused(relative, "it climbs out of its folder");
-        if (names.Length == 0) throw Refused(relative, "it names nothing");
-        var joined = string.Join('/', names);
+        if (relative.StartsWith('/') || relative.Length >= 2 && relative[1] == ':') throw Refused(relative, "it is rooted");
+        var joined = Names(relative, relative);
+        if (joined.Length == 0) throw Refused(relative, "it names nothing");
         return new FilePath(folder.IsRoot ? folder.Text + joined : folder.Text + "/" + joined, folder.rootLength);
+    }
+
+    static string Names(string text, string rest)
+    {
+        var names = rest.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (names.Any(n => n is "." or "..")) throw Refused(text, "a name is `.` or `..`");
+        return string.Join('/', names);
     }
 
     /// <summary>Whether this is the folder itself or inside it; never across roots (the root `/` holds no share).</summary>
