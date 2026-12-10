@@ -54,3 +54,12 @@ when its asker took it back or ended. Before, a long act (a tree delete, a start
 reader holds the request, as it does to answer it, so an address bound again tells its new reader. A box no one live
 reads (a sink) is told nothing, nor one the asker reads itself: it took the request back, is ending, or hears the
 deadline as the asker. A request not yet taken has no taker to tell; its reader's take is refused.
+
+## 2. Attachments
+A seat sends a message with an attachment beside it (`Seat.SendAsync(message, attachment)`): a live object, a stream
+or a value the record must never hold, which the kernel keeps in memory only. It goes with the delivery to the reader
+the message was sent to, where that reader gets the body, and to no observer. It is that reader's once it takes the
+request or settles the message; given back, it is handed over again with it. The kernel disposes one whose message
+ends first (refused, no address, a request ended untaken, its reader's principal ended) and every one it holds when it
+stops; a restart has none, so a reader handed a message without the attachment its kind needs refuses it. Unix sends
+a descriptor over a socket the same way (`SCM_RIGHTS`): the right travels, never the bytes.

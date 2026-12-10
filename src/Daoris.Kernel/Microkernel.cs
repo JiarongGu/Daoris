@@ -7,7 +7,9 @@ namespace Daoris.Kernel;
 /// core through each, writes the batch in one transaction and only then answers the senders and hands out what is owed: no record, no delivery. A batch that
 /// cannot be written is undone by reading the record again, and each of its senders is told. Delivery is from the record, at least once, in order: a reader is handed
 /// each message owed to it once, settles it (done, or given back with the time to hand it over again), and how it orders its own work is its own. One timer,
-/// set to what falls due next and never further than a minute, ticks the core.</summary>
+/// set to what falls due next and never further than a minute, ticks the core. What a sender attaches to a message (a stream, a value the record must never
+/// hold) stays in memory, goes only to the reader the message was sent to, and is that reader's once it takes or settles the message; the kernel disposes one
+/// whose message ends before that, and every one it holds when it stops.</summary>
 public sealed class Microkernel : IAsyncDisposable
 {
     const int Batch = 256;
@@ -20,6 +22,7 @@ public sealed class Microkernel : IAsyncDisposable
     readonly Channel<Work> inbox = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
     readonly List<Seat> seats = [];
     readonly Dictionary<(string Reader, long Seq), Seat> lent = [];
+    readonly Dictionary<long, Attached> attached = [];
     readonly ITimer timer;
     readonly Task loop;
     State state;
@@ -60,10 +63,14 @@ public sealed class Microkernel : IAsyncDisposable
 
     internal void Leave(Seat seat) => inbox.Writer.TryWrite(new Work.Leave(seat));
 
-    internal async Task<Sent?> Run(Command command)
+    internal async Task<Sent?> Run(Command command, IDisposable? attachment = null)
     {
         var done = new TaskCompletionSource<Sent?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!inbox.Writer.TryWrite(new Work.Do(command, done))) throw Stopped();
+        if (!inbox.Writer.TryWrite(new Work.Do(command, done, attachment)))
+        {
+            attachment?.Dispose();
+            throw Stopped();
+        }
         return await done.Task.ConfigureAwait(false);
     }
 
@@ -74,8 +81,20 @@ public sealed class Microkernel : IAsyncDisposable
     {
         fault = e;
         inbox.Writer.TryComplete();
-        while (inbox.Reader.TryRead(out var w)) if (w is Work.Do d) d.Done?.TrySetException(Stopped());
+        while (inbox.Reader.TryRead(out var w))
+            if (w is Work.Do d)
+            {
+                d.Attachment?.Dispose();
+                d.Done?.TrySetException(Stopped());
+            }
         foreach (var seat in seats) seat.Close();
+        DropAll();
+    }
+
+    void DropAll()
+    {
+        foreach (var at in attached.Values) at.Item.Dispose();
+        attached.Clear();
     }
 
     async Task RunAsync()
@@ -89,6 +108,7 @@ public sealed class Microkernel : IAsyncDisposable
             var now = clock.GetUtcNow();
             var changes = new Changes();
             var answers = new List<(TaskCompletionSource<Sent?> Done, Sent? Sent)>();
+            var given = new List<(IDisposable Item, Message Message, Sent? Sent)>();
             foreach (var w in batch)   // seats come and go whatever becomes of the batch's commands
                 switch (w)
                 {
@@ -108,12 +128,17 @@ public sealed class Microkernel : IAsyncDisposable
                     var outcome = Core.Step(state, d.Command, now);
                     changes.Add(outcome.Changes);
                     if (d.Done is { } done) answers.Add((done, outcome.Sent));
+                    if (d.Attachment is { } item) given.Add((item, ((Command.Send)d.Command).Message, outcome.Sent));
                 }
                 if (!changes.Empty) store.Commit(changes);
             }
             catch (Exception e)
             {
-                foreach (var d in batch.OfType<Work.Do>()) d.Done?.TrySetException(e);
+                foreach (var d in batch.OfType<Work.Do>())
+                {
+                    d.Attachment?.Dispose();
+                    d.Done?.TrySetException(e);
+                }
                 try
                 {
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter
@@ -127,12 +152,20 @@ public sealed class Microkernel : IAsyncDisposable
                 Arm(now);
                 continue;
             }
+            foreach (var (item, m, sent) in given)   // before its sender hears, so one its message did not carry is gone by then
+                if (sent is not { Verdict: not (Verdict.Denied or Verdict.NoAddress) } || !attached.TryAdd(sent.Seq, new(m.To, m.Request, item))) item.Dispose();
             foreach (var d in batch.OfType<Work.Do>())   // a loan ends once its settling is in the record
                 switch (d.Command)
                 {
-                    case Command.Ack a: lent.Remove((a.Reader, a.Seq)); break;
+                    case Command.Ack a: lent.Remove((a.Reader, a.Seq)); Let(a.Principal, a.Reader, a.Seq); break;
                     case Command.Nack n: lent.Remove((n.Reader, n.Seq)); break;
+                    case Command.Begin b: Let(b.Principal, b.Reader, b.Seq); break;
                 }
+            foreach (var (seq, at) in attached.Where(p => !state.Awaits(p.Key, p.Value.To, p.Value.Request)).ToList())
+            {
+                attached.Remove(seq);
+                at.Item.Dispose();
+            }
             foreach (var (done, sent) in answers) done.TrySetResult(sent);
             try
             {
@@ -167,12 +200,20 @@ public sealed class Microkernel : IAsyncDisposable
             foreach (var (reader, row) in due.OrderBy(d => d.Row.Seq))   // the record's order across every box the seat reads
             {
                 if (store.Get(row.Seq) is not { } st) continue;
-                if (st.Message.Access is { } access && !access.Contains(reader) && !access.Contains(Boxes.Of(seat.Principal)))
-                    st = st with { Message = st.Message with { Body = "" } };
+                var whole = st.Message.Access is not { } access || access.Contains(reader) || access.Contains(Boxes.Of(seat.Principal));
+                if (!whole) st = st with { Message = st.Message with { Body = "" } };
                 lent[(reader, row.Seq)] = seat;
-                seat.Hand(new Delivery(reader, st, row.Attempts + 1));
+                seat.Hand(new Delivery(reader, st, row.Attempts + 1, whole && attached.TryGetValue(row.Seq, out var at) && at.To == reader ? at.Hand() : null));
             }
         }
+    }
+
+    /// <summary>The reader an attachment was sent to takes or settles its message: it is the reader's now, or disposed if it was never handed over.</summary>
+    void Let(long principal, string reader, long seq)
+    {
+        if (!attached.TryGetValue(seq, out var at) || at.To != reader || !state.Reads(principal, reader)) return;
+        attached.Remove(seq);
+        if (!at.Handed) at.Item.Dispose();
     }
 
     void Arm(DateTimeOffset now)
@@ -187,11 +228,23 @@ public sealed class Microkernel : IAsyncDisposable
         await loop.ConfigureAwait(false);
         await timer.DisposeAsync().ConfigureAwait(false);
         foreach (var seat in seats) seat.Close();
+        DropAll();
+    }
+
+    sealed record Attached(string To, bool Request, IDisposable Item)
+    {
+        public bool Handed { get; private set; }
+
+        public IDisposable Hand()
+        {
+            Handed = true;
+            return Item;
+        }
     }
 
     abstract record Work
     {
-        public sealed record Do(Command Command, TaskCompletionSource<Sent?>? Done) : Work;
+        public sealed record Do(Command Command, TaskCompletionSource<Sent?>? Done, IDisposable? Attachment = null) : Work;
         public sealed record Join(Seat Seat) : Work;
         public sealed record Leave(Seat Seat) : Work;
     }
@@ -212,7 +265,9 @@ public sealed class Seat : IAsyncDisposable
     public long Principal { get; }
     public ChannelReader<Delivery> Inbox => deliveries.Reader;
 
-    public async Task<Sent> SendAsync(Message message) => (await kernel.Run(new Command.Send(Principal, message)).ConfigureAwait(false))!;
+    /// <summary>Sends as the principal; an attachment travels beside the message, never in the record.</summary>
+    public async Task<Sent> SendAsync(Message message, IDisposable? attachment = null) =>
+        (await kernel.Run(new Command.Send(Principal, message), attachment).ConfigureAwait(false))!;
     public Task Done(Delivery d) => kernel.Run(new Command.Ack(Principal, d.Reader, d.Message.Seq));
     /// <summary>Gives a message back: it is handed over again at the time given, or at once.</summary>
     public Task GiveBack(Delivery d, DateTimeOffset? at = null) => kernel.Run(new Command.Nack(Principal, d.Reader, d.Message.Seq, at));

@@ -47,7 +47,10 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   remembers what its holders approved and is asked only what is new. A timer is judged again when it fires.
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
   reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Begin`) before acting on
-  it, and a restart interrupts a taken act instead of running it again.
+  it, and a restart interrupts a taken act instead of running it again. A sender may attach a live object to a message
+  (a stream, a value the record must never hold): kept in memory only, handed to the reader the message was sent to
+  and to no observer, that reader's once it takes or settles the message, and disposed when its message ends first or
+  the kernel stops (`38-machine.md`).
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them.
 
