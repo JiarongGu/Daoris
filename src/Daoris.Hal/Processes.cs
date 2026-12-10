@@ -70,7 +70,7 @@ public interface IProcesses
 
 /// <summary>Programs that share a fate, a group inside it sharing its fate as well. Killing the group ends every program
 /// started in it and in its groups, as killed, and nothing else; the group starts on at once. Disposing it ends what runs
-/// in it and waits for that; a start after, in it or in a group inside it, is refused as
+/// in it and waits for each program's own end; a start after, in it or in a group inside it, is refused as
 /// <see cref="StartFailure.GroupEnded"/>. As every program, none outlives the process that started it; what a program
 /// has a service of the system run for it is no part of its tree, nor of its group. <see cref="Group"/> is every
 /// implementation's.</summary>
@@ -120,7 +120,7 @@ public interface ITree : IAsyncDisposable
     Task<Exit> Exited { get; }
 
     /// <summary>What the whole tree has used, read now, what ended in it included; once it is disposed, what it had used then.
-    /// Once it ended, its memory is what the system still keeps for its ended programs: on Windows a remainder of each (up
+    /// At its end what it started is being ended, so a reading then may still count a descendant and its memory. Once it ended, its memory is what the system still keeps for its ended programs: on Windows a remainder of each (up
     /// to about a MiB, more under load), held while the output it wrote is open to read and let go by the system soon after the tree is
     /// disposed.</summary>
     Usage Measure();

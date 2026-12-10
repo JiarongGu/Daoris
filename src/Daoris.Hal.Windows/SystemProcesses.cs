@@ -11,8 +11,8 @@ namespace Daoris.Hal.Windows;
 /// <summary>The processes contract on Windows. A program is made inside a kill-on-close job named at its creation
 /// (`PROC_THREAD_ATTRIBUTE_JOB_LIST`), so there is no moment it or anything it starts is outside the job, and inherits
 /// exactly its three pipe ends (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`), so no start of Daoris's hands another program a
-/// pipe end. Its environment is exactly the one given. Its end is told once the job reports no process left (the job's
-/// completion port), so nothing it started still runs. Daoris's ends of the pipes are asynchronous named pipes open to
+/// pipe end. Its environment is exactly the one given. Its end is its own process's end, told by a wait on its
+/// handle; the job is ended then, so what it started is ended with it. Daoris's ends of the pipes are asynchronous named pipes open to
 /// this user. `System.Diagnostics.Process` starts no process in a job and lists no handles, hence the system's calls.
 /// A start elsewhere in the host that inherits every handle (`Process.Start`) during one of these starts can still take
 /// a pipe end: Daoris starts its programs here only. A stop waits on the clock given. Its polite signal is Ctrl+Break to
@@ -23,7 +23,7 @@ namespace Daoris.Hal.Windows;
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
 /// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
 /// notification limit (the one the system promises to tell), a ceiling and a process cap its hard limits, a processor
-/// share its hard rate (<see cref="JobRates"/>); every job's notices come to one completion port, read by one thread.</summary>
+/// share its hard rate (<see cref="JobRates"/>); the groups' jobs' notices come to one completion port, read by one thread.</summary>
 public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null) : IProcesses
 {
     static readonly TimeSpan HelperBound = TimeSpan.FromSeconds(5);
@@ -368,7 +368,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         readonly object gate = new();
         readonly SafeProcessHandle process;
         readonly SafeFileHandle job;
-        readonly TaskCompletionSource<int> rootEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly TaskCompletionSource<Exit> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly ProcessWait signal;
         readonly RegisteredWaitHandle wait;
         readonly SystemProcesses owner;
@@ -382,7 +382,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, PipeInput input, Stream output, Stream error, SystemProcesses owner)
         {
             (Id, this.process, this.job, Input, this.input, Output, Error, this.owner) = (id, process, job, input, input, output, error, owner);
-            Exited = Ending();
+            Exited = ended.Task;
             signal = new ProcessWait(process);
             wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => RootEnded(), null, Timeout.Infinite, executeOnlyOnce: true);
         }
@@ -398,25 +398,20 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             lock (gate) return last ?? Measuring(job);
         }
 
-        // Told from what Daoris did: killed when it killed and the program carries its code (the system keeps a code a program
-        // set first, so a kill landing as the program ends by itself leaves the program's own); stopped when it was asked;
-        // else finished.
-        async Task<Exit> Ending()
-        {
-            var code = await rootEnded.Task;
-            lock (gate)
-                return new Exit(killed && code == unchecked((int)KillCode) ? ExitKind.Killed : asked ? ExitKind.Stopped : ExitKind.Finished, code);
-        }
-
+        // The end, told as the root's wait fires, its kind from what Daoris did, fixed in the hold of the gate that reads the
+        // code (a stop asked after the program ended by itself does not make it stopped): killed when it killed and the program
+        // carries its code (the system keeps a code a program set first, so a kill landing as the program ends by itself leaves
+        // the program's own); stopped when it was asked; else finished.
         void RootEnded()
         {
-            int code;
+            Exit end;
             lock (gate)
             {
-                code = GetExitCodeProcess(process, out var exit) ? unchecked((int)exit) : -1;
+                var code = GetExitCodeProcess(process, out var exit) ? unchecked((int)exit) : -1;
                 TerminateJobObject(job, KillCode);   // the tree ends with its root
+                end = new(killed && code == unchecked((int)KillCode) ? ExitKind.Killed : asked ? ExitKind.Stopped : ExitKind.Finished, code);
             }
-            rootEnded.TrySetResult(code);
+            ended.TrySetResult(end);
         }
 
         /// <summary>Ends the job while anything of the tree may run, the root's end or not: a program that already ended keeps
@@ -607,7 +602,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     }
 
     /// <summary>The jobs' notices: one completion port, one thread blocked on it, which hands each job's to its watcher (a
-    /// tree's last process gone, a group's cap reached); a watcher's fault is kept from the thread, which every job needs.</summary>
+    /// group's cap reached); a watcher's fault is kept from the thread, which every job needs.</summary>
     static class JobEvents
     {
         static readonly IntPtr Port = CreateIoCompletionPort(new IntPtr(-1), IntPtr.Zero, UIntPtr.Zero, 1);

@@ -205,8 +205,9 @@ Known limits of the processes, from slice 2's reviews:
   lookup on a network path out of reach) holds the signal, and a tree's disposal, until the start returns; the kill
   still comes at the grace.
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
-- A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
-  wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
+- A tree's end is its program's own: what it started is being ended then, not yet gone, so a reading at the end, and the
+  reading a disposal keeps, may still count a descendant being ended and its memory; a group's process cap may count it
+  too, and refuse a start just after. A program stuck in a driver's wait that cannot be cut short holds its own end.
 - An ended program's memory is not all gone at once: Windows keeps a remainder of each (up to about a MiB, more under load), charged
   to its jobs, while the output it wrote is open to read, and lets it go soon after its tree is disposed. A program's
   console host counts among a tree's processes.
