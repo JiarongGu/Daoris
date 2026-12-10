@@ -19,18 +19,21 @@ public sealed class GroupTests
 
     sealed class CountingPlace : IGroupPlace
     {
-        public int Opened { get; private set; }
+        public List<CountingPlace> Inner { get; } = [];
+        public int Opened => Inner.Count;
+        public bool Released { get; private set; }
 
         public StartResult Start(StartSpec spec) => throw new NotSupportedException();
         public IGroupPlace Open()
         {
-            Opened++;
-            return new CountingPlace();
+            var inner = new CountingPlace();
+            Inner.Add(inner);
+            return inner;
         }
-        public Usage Measure() => default;
-        public Caps Cap(Caps caps) => caps;
+        public Usage Measure() => Released ? throw new ObjectDisposedException("place") : default;
+        public Caps Cap(Caps caps) => Released ? throw new ObjectDisposedException("place") : caps;
         public event Action<CapReached>? Reached { add { } remove { } }
-        public void Dispose() { }
+        public void Dispose() => Released = true;
     }
 
     [Fact]
@@ -54,6 +57,31 @@ public sealed class GroupTests
         var group = new Group(place);
         await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask());
         Assert.True(place.Released);
-        Assert.ThrowsAny<Exception>(() => group.Measure());   // it has no reading to give
+        Assert.Throws<InvalidOperationException>(() => group.Measure());   // it has no reading to give, and asks its released place for none
+    }
+
+    [Fact]
+    public async Task A_group_s_end_ends_the_groups_inside_it_and_their_places()
+    {
+        var place = new CountingPlace();
+        var outer = new Group(place);
+        var inner = outer.OpenGroup();
+        var innermost = inner.OpenGroup();
+        await outer.DisposeAsync();
+        Assert.True(place.Inner[0].Released && place.Inner[0].Inner[0].Released);
+        Assert.Throws<ObjectDisposedException>(() => inner.Cap(new Caps(Processes: 1)));
+        inner.OpenGroup();
+        Assert.Single(place.Inner[0].Inner);   // a group opened in an ended one takes no place of the system's
+        Assert.Equal(default, innermost.Measure());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task A_grace_out_of_bounds_is_refused_by_a_group_with_nothing_running(int beyond)
+    {
+        await using var group = new Group(new CountingPlace());
+        var grace = beyond < 0 ? TimeSpan.FromTicks(-1) : Stopping.LongestGrace + TimeSpan.FromTicks(1);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => group.StopAsync(grace));
     }
 }

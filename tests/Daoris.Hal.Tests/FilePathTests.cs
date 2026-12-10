@@ -27,6 +27,7 @@ public sealed class FilePathTests
     [InlineData(@"C:\..")]
     [InlineData("/../x")]
     [InlineData(@"\\server")]
+    [InlineData("C:/a\0b")]   // a native call would read only to the NUL: another place
     public void What_names_no_absolute_place_is_refused(string system) =>
         Assert.Throws<ArgumentException>(() => FilePath.Parse(system));
 
@@ -47,6 +48,7 @@ public sealed class FilePathTests
         Assert.Throws<ArgumentException>(() => folder / "/b");
         Assert.Throws<ArgumentException>(() => folder / "D:/b");
         Assert.Throws<ArgumentException>(() => folder / "");
+        Assert.Throws<ArgumentException>(() => folder / "b\0c");
     }
 
     [Fact]

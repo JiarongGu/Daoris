@@ -40,6 +40,8 @@ public sealed class FakeProcessesTests : ProcessesChecks
         processes.Register("stub", Behaviour.Run);
         return (processes, "stub", folder, new Dictionary<string, string>());
     }
+
+    protected override TimeSpan Grace => TimeSpan.FromMilliseconds(200);   // the stand-in answers at once: its stops wait out no real system
 }
 
 /// <summary>The stand-in's own rules beside the contract's.</summary>

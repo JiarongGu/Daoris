@@ -370,17 +370,17 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_folder_above_a_watched_one_is_not_moved_while_it_is_watched()
+    public async Task A_watch_tells_its_reader_outside_the_files_own_hold_so_a_skip_may_use_the_files()
     {
         var (files, root) = Open();
-        await files.CreateFolderAsync(root / "above" / "watched");
-        await using (var watch = files.Watch(root / "above" / "watched", most: 1000))
+        var answered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var watch = files.Watch(root, most: 1000, skip: path =>
         {
-            var refused = await Record.ExceptionAsync(() => files.MoveAsync(root / "above", root / "moved").AsTask());
-            Assert.True(refused is IOException or UnauthorizedAccessException, $"refused as {refused?.GetType().Name ?? "nothing"}");
-            Assert.NotNull(await files.StatAsync(root / "above" / "watched"));
-        }
-        await files.MoveAsync(root / "above", root / "moved");   // once the watch ended
+            if (path.Name == "a.txt") answered.TrySetResult(Task.Run(() => files.StatAsync(root).AsTask()).Wait(Bound));   // another thread's call
+            return false;
+        });
+        await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
+        Assert.True(await answered.Task.WaitAsync(Bound));
     }
 
     [Fact]

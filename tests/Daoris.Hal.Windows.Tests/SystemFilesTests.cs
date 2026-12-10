@@ -76,7 +76,34 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         await files.DeleteAsync(root / "repo.", tree: true);
     }
 
-    [Fact]
+    /// <summary>A fact the run reports skipped where the system's temp folder keeps no short names (8.3).</summary>
+    sealed class ShortNamesFactAttribute : FactAttribute
+    {
+        public ShortNamesFactAttribute()
+        {
+            var probe = Path.Combine(Path.GetTempPath(), "daoris-short-" + Guid.NewGuid().ToString("N"), "a folder with a long name");
+            Directory.CreateDirectory(probe);
+            try
+            {
+                var shortName = new System.Text.StringBuilder(1024);
+                if (GetShortPathNameW(probe, shortName, 1024) == 0 || Path.GetFileName(shortName.ToString()) == Path.GetFileName(probe))
+                    Skip = "the system's temp folder keeps no short names";
+            }
+            finally { Directory.Delete(Path.GetDirectoryName(probe)!, true); }
+        }
+    }
+
+    /// <summary>A fact the run reports skipped where the system's temp folder is on the test output's own volume.</summary>
+    sealed class TwoVolumesFactAttribute : FactAttribute
+    {
+        public TwoVolumesFactAttribute()
+        {
+            if (string.Equals(Path.GetPathRoot(Path.GetTempPath()), Path.GetPathRoot(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase))
+                Skip = "the system's temp folder is on the test output's volume: nothing to cross";
+        }
+    }
+
+    [ShortNamesFact]
     public async Task A_folder_watched_by_its_short_name_ends_its_watch_when_it_is_moved_away()
     {
         // The system's temp folder, whose volume keeps short names where the test output's may not.
@@ -86,7 +113,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         try
         {
             var shortName = new System.Text.StringBuilder(1024);
-            if (GetShortPathNameW(full, shortName, 1024) == 0 || Path.GetFileName(shortName.ToString()) == Path.GetFileName(full)) return;   // no short names here either
+            Assert.NotEqual(0u, GetShortPathNameW(full, shortName, 1024));
             await using var watch = new SystemFiles().Watch(FilePath.Parse(place) / Path.GetFileName(shortName.ToString()), most: 1000);
             var changes = watch.Changes().GetAsyncEnumerator();
             Directory.Move(full, Path.Combine(place, "moved away"));
@@ -377,18 +404,22 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var swapped = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var swapper = new Thread(() =>   // a thread of its own, so the swap comes the moment the walk is inside `a`
         {
-            var (first, until) = (Path.Combine(inside, "f0"), DateTime.UtcNow + Bound);
-            while (File.Exists(first) && DateTime.UtcNow < until) { }
-            while (DateTime.UtcNow < until)
+            try
             {
-                try { Directory.Move(inside, inside + "-moved"); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-                var left = Directory.EnumerateFiles(inside + "-moved").Count();   // what the walk still had to take
-                Directory.CreateSymbolicLink(inside, outside);   // where the walk saw a folder, a link now (needs developer mode)
-                swapped.SetResult(left);
-                return;
+                var (first, until) = (Path.Combine(inside, "f0"), DateTime.UtcNow + Bound);
+                while (File.Exists(first) && DateTime.UtcNow < until) { }
+                while (DateTime.UtcNow < until)
+                {
+                    try { Directory.Move(inside, inside + "-moved"); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+                    var left = Directory.EnumerateFiles(inside + "-moved").Count();   // what the walk still had to take
+                    Directory.CreateSymbolicLink(inside, outside);   // where the walk saw a folder, a link now (needs developer mode)
+                    swapped.SetResult(left);
+                    return;
+                }
+                swapped.SetResult(-1);
             }
-            swapped.SetResult(-1);
+            catch (Exception e) { swapped.TrySetException(e); }   // told to the test, never left to end the host
         }) { IsBackground = true };
         swapper.Start();
         await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask().WaitAsync(Bound);
@@ -468,10 +499,50 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
+    public async Task A_dead_writer_s_temp_that_is_a_link_goes_as_itself_and_leaves_what_it_points_to()
+    {
+        File.WriteAllText(scratch.Sub("target.txt"), "kept");
+        var temp = TempNames.For("a.txt");
+        File.CreateSymbolicLink(scratch.Sub(temp), scratch.Sub("target.txt"));   // needs the right to make links (developer mode)
+        await new SystemFiles().WriteWholeAsync(FilePath.Parse(scratch.Path) / "a.txt", new byte[] { 1 });
+        Assert.Equal("kept", File.ReadAllText(scratch.Sub("target.txt")));
+        Assert.False(File.Exists(scratch.Sub(temp)));
+    }
+
+    [Fact]
+    public async Task A_name_holding_a_colon_is_refused_as_another_file_s_stream()
+    {
+        var root = FilePath.Parse(scratch.Path);
+        await Assert.ThrowsAsync<ArgumentException>(() => new SystemFiles().WriteWholeAsync(root / "a:b", new byte[] { 1 }).AsTask());
+        Assert.False(File.Exists(scratch.Sub("a")));
+    }
+
+    [Fact]
+    public void A_delete_by_a_handle_that_opened_another_kind_of_entry_than_was_seen_takes_nothing()
+    {
+        Directory.CreateDirectory(scratch.Sub("was a file"));   // what a delete that saw a file finds in its place
+        Assert.NotEqual(0, Unlinking.Entry(@"\\?\" + scratch.Sub("was a file"), ignoreReadOnly: false, folder: false));
+        Assert.True(Directory.Exists(scratch.Sub("was a file")));
+    }
+
+    [Fact]
+    public async Task A_folder_above_a_watched_one_is_not_moved_while_it_is_watched()   // Windows' watch keeps it (spike-6, case W5)
+    {
+        var (files, root) = (new SystemFiles(), FilePath.Parse(scratch.Path));
+        await files.CreateFolderAsync(root / "above" / "watched");
+        await using (var watch = files.Watch(root / "above" / "watched", most: 1000))
+        {
+            var refused = await Record.ExceptionAsync(() => files.MoveAsync(root / "above", root / "moved").AsTask());
+            Assert.True(refused is IOException or UnauthorizedAccessException, $"refused as {refused?.GetType().Name ?? "nothing"}");
+            Assert.NotNull(await files.StatAsync(root / "above" / "watched"));
+        }
+        await files.MoveAsync(root / "above", root / "moved");   // once the watch ended
+    }
+
+    [TwoVolumesFact]
     public async Task A_file_moved_to_another_volume_is_refused_and_left_where_it_was()
     {
         var other = Path.Combine(Path.GetTempPath(), "daoris-move-" + Guid.NewGuid().ToString("N"));
-        if (string.Equals(Path.GetPathRoot(other), Path.GetPathRoot(scratch.Path), StringComparison.OrdinalIgnoreCase)) return;   // one volume here: nothing to cross
         Directory.CreateDirectory(other);
         try
         {
