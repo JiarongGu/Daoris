@@ -6,12 +6,13 @@ namespace Daoris.Hal.Windows.Tests;
 /// <summary>The system's load, held to the load contract.</summary>
 public sealed class SystemLoadTests : LoadChecks, IDisposable
 {
+    static readonly IPaths Paths = new WindowsPaths();
     readonly Scratch scratch = new();
 
     protected override (ILoad Load, FilePath Folder, ManualClock Clock) Open()
     {
         var clock = new ManualClock();
-        return (new SystemLoad(clock), FilePath.Parse(scratch.Path), clock);
+        return (new SystemLoad(clock), Paths.FromSystem(scratch.Path), clock);
     }
 
     public void Dispose() => scratch.Dispose();
@@ -28,7 +29,7 @@ public sealed class SystemLoadTests : LoadChecks, IDisposable
     {
         var dotted = @"\\?\" + scratch.Sub("cache.");   // a name the files contract keeps as written
         Directory.CreateDirectory(dotted);
-        try { Assert.InRange(new SystemLoad().Disk(FilePath.Parse(scratch.Path) / "cache.").Total, 1, long.MaxValue); }
+        try { Assert.InRange(new SystemLoad().Disk(Paths.FromSystem(scratch.Path) / "cache.").Total, 1, long.MaxValue); }
         finally { Directory.Delete(dotted); }
     }
 }

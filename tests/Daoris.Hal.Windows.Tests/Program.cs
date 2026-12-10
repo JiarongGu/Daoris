@@ -14,7 +14,7 @@ static class Program
         if (Breaker.Asked(args)) return Breaker.Run(args);   // started again as the stop signal's helper
         if (args is not [var mode, var program, .. var arguments]) return 2;
         var environment = new Dictionary<string, string> { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! };
-        var spec = new StartSpec(program, arguments, environment, FilePath.Parse(Path.GetDirectoryName(program)!));
+        var spec = new StartSpec(program, arguments, environment, new WindowsPaths().FromSystem(Path.GetDirectoryName(program)!));
         var processes = new SystemProcesses();
         if (mode == "hold")
         {

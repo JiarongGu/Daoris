@@ -7,12 +7,13 @@ namespace Daoris.Hal.Windows.Tests;
 /// kept by DPAPI and by a recovery code, either of which opens it.</summary>
 public sealed class DpapiTests : KeeperChecks, IDisposable
 {
+    static readonly IPaths Paths = new WindowsPaths();
     readonly Scratch scratch = new();
 
     protected override (IFiles Files, FilePath Root, Func<FilePath, IKeeper> Keeper) Open()
     {
         var files = new SystemFiles();
-        return (files, FilePath.Parse(scratch.Path), folder => new Keeper(files, folder, new Dpapi()));
+        return (files, Paths.FromSystem(scratch.Path), folder => new Keeper(files, folder, new Dpapi()));
     }
 
     protected override int UserAt => 24;   // DPAPI's blob names the master key that sealed it there

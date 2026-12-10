@@ -9,15 +9,16 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);
     static readonly string Stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Testing.exe");
     static readonly Dictionary<string, string> Least = new() { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! };
+    static readonly IPaths Paths = new WindowsPaths();
     readonly Scratch scratch = new();
 
     /// <summary>The stop signal's helper: this test assembly started again by `dotnet` with the helper's verb (Program.cs).</summary>
     static readonly StartSpec Helper = new("dotnet", [typeof(SystemProcessesTests).Assembly.Location],
         new Dictionary<string, string> { ["SystemRoot"] = Least["SystemRoot"], ["PATH"] = Environment.GetEnvironmentVariable("PATH")! },
-        FilePath.Parse(Path.GetDirectoryName(typeof(SystemProcessesTests).Assembly.Location)!));
+        Paths.FromSystem(Path.GetDirectoryName(typeof(SystemProcessesTests).Assembly.Location)!));
 
     protected override (IProcesses Processes, string Stub, FilePath Folder, IReadOnlyDictionary<string, string> Environment) Open() =>
-        (new SystemProcesses(TimeProvider.System, Helper), Stub, FilePath.Parse(scratch.Path), Least);
+        (new SystemProcesses(TimeProvider.System, Helper), Stub, Paths.FromSystem(scratch.Path), Least);
 
     public void Dispose() => scratch.Dispose();
 
@@ -37,7 +38,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         // own time: a hard rate lets a shorter burst run at full speed (design 56's spike-5, case I).
         async Task<double> Share(IGroup group)
         {
-            var started = group.Start(new StartSpec(Stub, ["print ready; busy 1000; print done; hang"], Least, FilePath.Parse(scratch.Path)));
+            var started = group.Start(new StartSpec(Stub, ["print ready; busy 1000; print done; hang"], Least, Paths.FromSystem(scratch.Path)));
             await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
             Assert.Equal("ready", await Line(tree.Output));
             var before = group.Measure();
@@ -78,10 +79,10 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         var processes = new SystemProcesses();
         var onPath = new Dictionary<string, string>(Least) { ["PATH"] = AppContext.BaseDirectory };
-        var found = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], onPath, FilePath.Parse(scratch.Path)));
+        var found = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], onPath, Paths.FromSystem(scratch.Path)));
         await using (var tree = Assert.IsType<StartResult.Started>(found).Tree) Assert.Equal(new Exit(ExitKind.Finished, 5), await tree.Exited.WaitAsync(Bound));
 
-        var inFolder = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], Least, FilePath.Parse(AppContext.BaseDirectory)));
+        var inFolder = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], Least, Paths.FromSystem(AppContext.BaseDirectory)));
         Assert.Equal(StartFailure.NotFound, Assert.IsType<StartResult.NotStarted>(inFolder).Why);
     }
 
@@ -93,7 +94,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         string[] awkward = ["plain", "with space", "%DAORIS_PROBE%", "a&b|c<d>e^f", @"trail\", "", "with \"quotes\"", "a\\\"b", "!DAORIS_PROBE!", "(paren)",
             "tab\there", "ideographic　space", "ünïcødé 漢字"];
         var defined = new Dictionary<string, string>(Least) { ["DAORIS_PROBE"] = "expanded", ["DAORIS_STUB"] = Stub };   // cmd would expand a defined variable
-        var started = new SystemProcesses().Start(new StartSpec(batch, awkward, defined, FilePath.Parse(scratch.Path)));
+        var started = new SystemProcesses().Start(new StartSpec(batch, awkward, defined, Paths.FromSystem(scratch.Path)));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         var output = new StreamReader(tree.Output);
         var heard = new List<string>();
@@ -111,7 +112,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         File.WriteAllText(scratch.Sub(name), "@\"%DAORIS_STUB%\" args %*\r\n");
         var defined = new Dictionary<string, string>(Least) { ["DAORIS_STUB"] = Stub };
-        var started = new SystemProcesses().Start(new StartSpec(scratch.Sub(name), ["x"], defined, FilePath.Parse(scratch.Path)));
+        var started = new SystemProcesses().Start(new StartSpec(scratch.Sub(name), ["x"], defined, Paths.FromSystem(scratch.Path)));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         Assert.Equal("\"x\"", await Line(tree.Output));
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
@@ -123,8 +124,8 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         File.WriteAllText(scratch.Sub("notes.txt"), "not a program");
         File.WriteAllText(scratch.Sub("bare"), "no extension");
         var processes = new SystemProcesses();
-        var notes = processes.Start(new StartSpec(scratch.Sub("notes.txt"), [], Least, FilePath.Parse(scratch.Path)));
-        var bare = processes.Start(new StartSpec(scratch.Sub("bare"), [], Least, FilePath.Parse(scratch.Path)));
+        var notes = processes.Start(new StartSpec(scratch.Sub("notes.txt"), [], Least, Paths.FromSystem(scratch.Path)));
+        var bare = processes.Start(new StartSpec(scratch.Sub("bare"), [], Least, Paths.FromSystem(scratch.Path)));
         Assert.Equal(StartFailure.NotRunnable, Assert.IsType<StartResult.NotStarted>(notes).Why);
         Assert.Equal(StartFailure.NotRunnable, Assert.IsType<StartResult.NotStarted>(bare).Why);
     }
@@ -133,7 +134,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public void An_executable_the_system_cannot_run_never_starts_and_says_which()
     {
         File.WriteAllText(scratch.Sub("bad.exe"), "not a program at all");
-        var started = new SystemProcesses().Start(new StartSpec(scratch.Sub("bad.exe"), [], Least, FilePath.Parse(scratch.Path)));
+        var started = new SystemProcesses().Start(new StartSpec(scratch.Sub("bad.exe"), [], Least, Paths.FromSystem(scratch.Path)));
         var failed = Assert.IsType<StartResult.NotStarted>(started);
         Assert.Equal(StartFailure.NotRunnable, failed.Why);
         Assert.Contains("bad.exe", failed.Detail);
@@ -147,7 +148,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         File.WriteAllText(Path.Combine(first, "tool.exe.exe"), "a decoy no one asked for: picking it would not run");
         File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Path.Combine(second, "tool.exe"));
         var onPath = new Dictionary<string, string>(Least) { ["PATH"] = $"{first};{second}" };
-        var started = new SystemProcesses().Start(new StartSpec("tool.exe", ["/d", "/c", "exit 6"], onPath, FilePath.Parse(scratch.Path)));
+        var started = new SystemProcesses().Start(new StartSpec("tool.exe", ["/d", "/c", "exit 6"], onPath, Paths.FromSystem(scratch.Path)));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         Assert.Equal(new Exit(ExitKind.Finished, 6), await tree.Exited.WaitAsync(Bound));
     }
@@ -163,8 +164,8 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public void Names_that_differ_only_in_case_or_a_command_line_past_the_systems_limit_never_start()
     {
         var processes = new SystemProcesses();
-        var twice = processes.Start(new StartSpec(Stub, ["exit 0"], new Dictionary<string, string>(Least) { ["Path"] = "a", ["PATH"] = "b" }, FilePath.Parse(scratch.Path)));
-        var long_ = processes.Start(new StartSpec(Stub, ["exit 0", new string('x', 40000)], Least, FilePath.Parse(scratch.Path)));
+        var twice = processes.Start(new StartSpec(Stub, ["exit 0"], new Dictionary<string, string>(Least) { ["Path"] = "a", ["PATH"] = "b" }, Paths.FromSystem(scratch.Path)));
+        var long_ = processes.Start(new StartSpec(Stub, ["exit 0", new string('x', 40000)], Least, Paths.FromSystem(scratch.Path)));
         Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<StartResult.NotStarted>(twice).Why);
         Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<StartResult.NotStarted>(long_).Why);
     }
@@ -194,7 +195,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public async Task Programs_started_at_the_same_time_never_hold_each_others_output_open()
     {
         var processes = new SystemProcesses();
-        var folder = FilePath.Parse(scratch.Path);
+        var folder = Paths.FromSystem(scratch.Path);
         var trees = new List<ITree>();
         try
         {
