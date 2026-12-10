@@ -1,5 +1,12 @@
 namespace Daoris.Hal;
 
+/// <summary>The platform's clock, which every reading and every cap reached tells its moment on: the time since the clock's
+/// own zero, by its timestamp, so a test's clock moves it as the test drives it.</summary>
+public static class PlatformClock
+{
+    public static TimeSpan Now(TimeProvider time) => time.GetElapsedTime(0, time.GetTimestamp());
+}
+
 /// <summary>What a tree or a group has used, read at once (<see cref="ITree.Measure"/>, <see cref="IGroup.Measure"/>): its
 /// memory now and at its peak, as committed memory (what the system has promised its processes as their own, not what
 /// they share), the processor time it has had, and its processes alive (on Windows a program's console host among them),

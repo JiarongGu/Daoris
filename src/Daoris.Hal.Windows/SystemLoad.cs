@@ -14,7 +14,7 @@ public sealed class SystemLoad(TimeProvider time) : ILoad
 
     public MachineLoad Machine()
     {
-        var at = time.GetElapsedTime(0, time.GetTimestamp());
+        var at = PlatformClock.Now(time);
         var memory = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
         if (!GlobalMemoryStatusEx(ref memory) || !GetSystemTimes(out var idle, out var kernel, out var user)) throw new Win32Exception();
         var (busy, all) = Times(idle, kernel, user);

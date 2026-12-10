@@ -161,7 +161,7 @@ public abstract class ProcessesChecks
     }
 
     /// <summary>Now on the system's clock, which both implementations read here.</summary>
-    static TimeSpan Now() => TimeProvider.System.GetElapsedTime(0, TimeProvider.System.GetTimestamp());
+    static TimeSpan Now() => PlatformClock.Now(TimeProvider.System);
 
     [Fact]
     public async Task A_group_and_a_tree_that_ended_keep_what_they_used_at_their_end()

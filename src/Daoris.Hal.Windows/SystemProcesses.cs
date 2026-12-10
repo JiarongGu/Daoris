@@ -261,12 +261,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         /// it changed, or every one while unsure of what the system holds.</summary>
         void Limit(Caps was, Caps caps)
         {
-            lock (armed)
-            {
-                Arm(CapKind.MemoryNotice, was.MemoryNotice, caps.MemoryNotice);
-                Arm(CapKind.MemoryCeiling, was.MemoryCeiling, caps.MemoryCeiling);
-                Arm(CapKind.Processes, was.Processes, caps.Processes);
-            }
+            lock (armed) CapReached.Arm(armed, was, caps);
             if (unsure || caps.MemoryCeiling != was.MemoryCeiling || caps.Processes != was.Processes)
             {
                 var limits = new ExtendedLimits
@@ -282,12 +277,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 if (!Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
                 if (caps.MemoryNotice is not null) ReadViolation();
             }
-        }
-
-        void Arm(CapKind kind, long? was, long? now)
-        {
-            if (now is null) armed.Remove(kind);
-            else if (now != was) armed.Add(kind);
         }
 
         /// <summary>Its own rate, or none, given the share around it, then each job's inside it, whose share is of this one. A
@@ -341,7 +330,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         void Tell(CapKind kind)
         {
             lock (armed) if (!armed.Remove(kind)) return;
-            CapReached.Tell(Reached, new(kind, owner.time.GetElapsedTime(0, owner.time.GetTimestamp())));
+            CapReached.Tell(Reached, new(kind, PlatformClock.Now(owner.time)));
         }
 
         /// <summary>Out of the groups around it first, so no share set around it reaches its job once closed.</summary>
@@ -366,7 +355,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         var buffer = Marshal.AllocHGlobal(size);
         try
         {
-            var at = time.GetElapsedTime(0, time.GetTimestamp());
+            var at = PlatformClock.Now(time);
             if (!QueryInformationJobObject(job, MemoryUsageInformation, buffer, 2 * sizeof(ulong), out _)) throw new Win32Exception();
             var (memory, peak) = (Marshal.ReadInt64(buffer), Marshal.ReadInt64(buffer, sizeof(ulong)));
             if (!QueryInformationJobObject(job, AccountingInformation, buffer, (uint)size, out _)) throw new Win32Exception();

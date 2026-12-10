@@ -30,4 +30,20 @@ public sealed record CapReached(CapKind Kind, TimeSpan At)
         foreach (var handler in handlers.GetInvocationList().Cast<Action<CapReached>>())
             Task.Run(() => handler(reached)).ContinueWith(told => _ = told.Exception, TaskContinuationOptions.OnlyOnFaulted);   // the handler's own fault, kept to it
     }
+
+    /// <summary>The caps to tell once reached, as a group's caps change from <paramref name="was"/> to <paramref name="now"/>:
+    /// a cap set to a value it did not have is armed, one taken away is not, one as it was is left as it is. Every
+    /// implementation arms so.</summary>
+    public static void Arm(ISet<CapKind> armed, Caps was, Caps now)
+    {
+        Arm(armed, CapKind.MemoryNotice, was.MemoryNotice, now.MemoryNotice);
+        Arm(armed, CapKind.MemoryCeiling, was.MemoryCeiling, now.MemoryCeiling);
+        Arm(armed, CapKind.Processes, was.Processes, now.Processes);
+    }
+
+    static void Arm(ISet<CapKind> armed, CapKind kind, long? was, long? now)
+    {
+        if (now is null) armed.Remove(kind);
+        else if (now != was) armed.Add(kind);
+    }
 }
