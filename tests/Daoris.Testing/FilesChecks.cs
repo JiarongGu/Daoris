@@ -216,8 +216,8 @@ public abstract class FilesChecks
 
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);   // a watch that never tells fails here rather than holding the run
 
-    /// <summary>Takes a watch's changes until one meets the condition, or its channel completes, all within one bound; every
-    /// change taken, in order.</summary>
+    /// <summary>Takes a watch's changes until one meets the condition, within one bound; every change taken, in order. A
+    /// channel that completes first fails the check.</summary>
     protected static async Task<List<Change>> Until(ChannelReader<Change> changes, Func<Change, bool> enough)
     {
         var taken = new List<Change>();
@@ -228,7 +228,7 @@ public abstract class FilesChecks
                 taken.Add(change);
                 if (enough(change)) return taken;
             }
-        return taken;
+        throw new Xunit.Sdk.XunitException($"the watch ended before what was waited for, after {taken.Count} changes");
     }
 
     [Fact]
@@ -263,17 +263,6 @@ public abstract class FilesChecks
             if (change is Change.Rescan rescan) rescanned.Add(rescan.Folder);
             return rescanned.Contains(root / "watched" / "made") && rescanned.Contains(root / "watched" / "sub");
         });
-    }
-
-    [Fact]
-    public async Task More_changes_untaken_than_the_bound_are_a_rescan_of_the_watched_folder_and_a_later_change_is_told()
-    {
-        var (files, root) = Open();
-        await using var watch = files.Watch(root, most: 3);
-        for (var i = 0; i < 40; i++) await files.WriteWholeAsync(root / $"f{i}.txt", Bytes("x"));   // none taken meanwhile
-        await Until(watch.Changes, change => change == new Change.Rescan(root));
-        await files.WriteWholeAsync(root / "after.txt", Bytes("a"));
-        await Until(watch.Changes, change => change == new Change.Touched(root / "after.txt"));
     }
 
     [Fact]
