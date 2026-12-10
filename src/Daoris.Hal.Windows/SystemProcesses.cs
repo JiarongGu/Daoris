@@ -16,7 +16,8 @@ namespace Daoris.Hal.Windows;
 /// A start elsewhere in the host that inherits every handle (`Process.Start`) during one of these starts can still take
 /// a pipe end: Daoris starts its programs here only. A stop waits on the clock given. Its polite signal is Ctrl+Break to
 /// the tree's own console, sent by the helper the composing host names: itself started again with <see cref="Breaker.Verb"/>
-/// (as Chromium starts its helpers), the tree's ids appended to the helper's arguments. With no helper the signal is
+/// (as Chromium starts its helpers), the verb and the tree's ids after the helper's own arguments, which only start the host
+/// (a `dotnet` host's assembly), so its entry reads the verb first. With no helper the signal is
 /// skipped, and a stop's kill comes at its grace. A group's place is a job of its own, nested in its outer group's and
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
 /// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
@@ -61,6 +62,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         try { return File.GetAttributes(folder).HasFlag(FileAttributes.Directory) ? null : new(StartFailure.NoWorkingFolder, $"'{given}' is a file"); }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(StartFailure.NoWorkingFolder, $"'{given}' is not there"); }
         catch (UnauthorizedAccessException) { return new(StartFailure.Denied, $"'{given}' is not open to Daoris"); }
+        catch (IOException e) { return new(StartFailure.NoWorkingFolder, $"'{given}': {e.Message}"); }   // a share out of reach, say
     }
 
     static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around, bool capped)
@@ -230,31 +232,42 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             {
                 var was = given;
                 given = caps;   // before the limits: a notice handled meanwhile is weighed against the caps it may be of
-                lock (armed)
+                try { Limit(was, caps); }
+                catch
                 {
-                    Arm(CapKind.MemoryNotice, was.MemoryNotice, caps.MemoryNotice);
-                    Arm(CapKind.MemoryCeiling, was.MemoryCeiling, caps.MemoryCeiling);
-                    Arm(CapKind.Processes, was.Processes, caps.Processes);
-                }
-                if (caps.MemoryCeiling != was.MemoryCeiling || caps.Processes != was.Processes)
-                {
-                    var limits = new ExtendedLimits
-                    {
-                        Basic = new BasicLimits { LimitFlags = (caps.MemoryCeiling is null ? 0 : JobMemory) | (caps.Processes is null ? 0 : ActiveProcess), ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
-                        JobMemoryLimit = (UIntPtr)(ulong)(caps.MemoryCeiling ?? 0),
-                    };
-                    if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
-                }
-                if (caps.MemoryNotice != was.MemoryNotice)
-                {
-                    var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
-                    if (!Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
-                    if (caps.MemoryNotice is not null) ReadViolation();
+                    given = was;   // refused: a cap asked again is asked of the system again, never believed held
+                    throw;
                 }
                 var machine = SystemLoad.Processors();
                 var of = around?.Effective(machine);
                 Share(of, machine);
                 return caps with { Processors = Held(of, machine) };
+            }
+        }
+
+        /// <summary>The system's limits and notice for the caps, those before being <paramref name="was"/>.</summary>
+        void Limit(Caps was, Caps caps)
+        {
+            lock (armed)
+            {
+                Arm(CapKind.MemoryNotice, was.MemoryNotice, caps.MemoryNotice);
+                Arm(CapKind.MemoryCeiling, was.MemoryCeiling, caps.MemoryCeiling);
+                Arm(CapKind.Processes, was.Processes, caps.Processes);
+            }
+            if (caps.MemoryCeiling != was.MemoryCeiling || caps.Processes != was.Processes)
+            {
+                var limits = new ExtendedLimits
+                {
+                    Basic = new BasicLimits { LimitFlags = (caps.MemoryCeiling is null ? 0 : JobMemory) | (caps.Processes is null ? 0 : ActiveProcess), ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
+                    JobMemoryLimit = (UIntPtr)(ulong)(caps.MemoryCeiling ?? 0),
+                };
+                if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
+            }
+            if (caps.MemoryNotice != was.MemoryNotice)
+            {
+                var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
+                if (!Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();
+                if (caps.MemoryNotice is not null) ReadViolation();
             }
         }
 

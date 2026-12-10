@@ -61,7 +61,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (AttributesOf(folder) is { } f && f.HasFlag(FileAttributes.Directory))
             foreach (var stale in Directory.EnumerateFiles(folder, $".{path.Name}.*.tmp"))
                 if (TempNames.IsTempOf(Path.GetFileName(stale), path.Name))
-                    using (var dead = CreateFileW(stale, DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero))
+                    using (var dead = CreateFileW(stale, DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero))   // a link as itself
                         if (!dead.IsInvalid) Discard(dead);
 
         // One handle writes the temp, flushes it to the disk and renames itself over the file (or, not replacing, to it). It shares reading, so a reader
@@ -164,12 +164,12 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         var error = await Patiently(() =>
         {
             if (AttributesOf(native) is not { } now) return 0;   // an earlier pass took the last of it
-            if (now.HasFlag(FileAttributes.Directory) != folder) return Changed;
-            return folder && tree ? Unlinking.Pass(native) : Unlinking.Entry(native, ignoreReadOnly: false);
-        }, code => code != Changed && (folder && tree
+            if (now.HasFlag(FileAttributes.Directory) != folder) return Unlinking.Changed;
+            return folder && tree ? Unlinking.Pass(native) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
+        }, code => code != Unlinking.Changed && (folder && tree
             ? AttributesOf(native) is not null
             : code is SharingViolation or AccessDenied && AttributesOf(native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), default);
-        if (error == Changed) throw new IOException($"'{path}' turned into another kind of entry while it was deleted");
+        if (error == Unlinking.Changed) throw new IOException($"'{path}' turned into another kind of entry while it was deleted");
         if (error != 0) throw Failure(path, error);
     }
 
@@ -186,7 +186,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (AttributesOf(Native(folder)) is not { } attributes) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
         if (!attributes.HasFlag(FileAttributes.Directory)) throw new IOException($"'{folder}' is a file");
         var real = TrueNameAsync(folder).GetAwaiter().GetResult();
-        var identity = Identity(Native(real)) ?? throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+        var identity = Identity(real) ?? throw new DirectoryNotFoundException($"'{folder}' is not a folder");
         FileSystemWatcher? beside = null, tree = null;
         try
         {
@@ -242,7 +242,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         // Whether the path still names the folder the watch opened; the watch ends where it does not.
         bool Still()
         {
-            if (Identity(Native(real)) == identity) return true;
+            if (Identity(real) == identity) return true;   // a refused look throws: the watch ends with it, its folder not gone
             watch.Leave();
             return false;
         }
@@ -264,11 +264,17 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
     }
 
-    /// <summary>The folder's volume and file id: what it is, whatever its name; none where the path names nothing.</summary>
-    static (ulong Volume, ulong Low, ulong High)? Identity(string native)
+    /// <summary>The folder's volume and file id: what it is, whatever its name; none where the path names nothing. A look
+    /// the system refuses is told as the refusal, never as a folder gone.</summary>
+    static (ulong Volume, ulong Low, ulong High)? Identity(FilePath path)
     {
-        using var handle = CreateFileW(native, 0x80, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);   // FILE_READ_ATTRIBUTES
-        if (handle.IsInvalid || !GetFileInformationByHandleEx(handle, FileIdInfo, out var info, (uint)Marshal.SizeOf<FileId>())) return null;
+        using var handle = CreateFileW(Native(path), 0x80, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);   // FILE_READ_ATTRIBUTES
+        if (handle.IsInvalid)
+        {
+            var error = Marshal.GetLastPInvokeError();
+            return error is NotFound or PathNotFound ? null : throw Failure(path, error);
+        }
+        if (!GetFileInformationByHandleEx(handle, FileIdInfo, out var info, (uint)Marshal.SizeOf<FileId>())) throw Failure(path, Marshal.GetLastPInvokeError());
         return (info.VolumeSerialNumber, info.Low, info.High);
     }
 
@@ -392,7 +398,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     };
 
     const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirNotEmpty = 145, AlreadyExists = 183;
-    const int Changed = -1;   // a delete's entry turned into another kind: no hold to wait out
     const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, DispositionDelete = 0x1;
     const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     const uint OpenReparsePoint = 0x00200000;   // opens a link itself, not what it points to

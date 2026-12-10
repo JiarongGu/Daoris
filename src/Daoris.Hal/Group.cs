@@ -5,16 +5,18 @@ namespace Daoris.Hal;
 /// of its programs as <see cref="ITree.Kill"/> does, and what it starts after goes on at once: the system's place is
 /// never ended. Each system and the stand-in open their groups as this one.
 /// A start holds the group it starts in and each group around it, so starts under one outermost group run one at a time,
-/// and a group's kill and disposal wait for a start in progress in it or inside it. Once it has ended it reads what its
-/// programs had used then, and its place is released.</summary>
+/// and a group's kill and disposal wait for a start in progress in it or inside it. Its end ends each group inside it, and
+/// their places, before its own; once it has ended it reads what its programs had used then, and its place is released.</summary>
 public sealed class Group : IGroup
 {
     readonly object gate = new();
     readonly HashSet<ITree> trees = [];
+    readonly HashSet<Group> inside = [];
     readonly IGroupPlace place;
     readonly Group? around;
     Task? ending;
     Usage? last;
+    bool released;
 
     public Group(IGroupPlace place) : this(place, null) { }
 
@@ -39,7 +41,13 @@ public sealed class Group : IGroup
     /// <summary>A group inside it; once it has ended, one that refuses everything and takes no place of the system's.</summary>
     public IGroup OpenGroup()
     {
-        lock (gate) return ending is null ? new Group(place.Open(), this) : new Group(Nowhere.Place, this) { ending = Task.CompletedTask, last = default(Usage) };
+        lock (gate)
+        {
+            if (ending is not null) return new Group(Nowhere.Place, this) { ending = Task.CompletedTask, last = default(Usage) };
+            var group = new Group(place.Open(), this);
+            inside.Add(group);
+            return group;
+        }
     }
 
     /// <summary>The place of a group that never began: nothing reaches it, the group having ended before.</summary>
@@ -55,9 +63,10 @@ public sealed class Group : IGroup
         public void Dispose() { }
     }
 
+    /// <summary>Its reading; once it has ended, the one it read then, and where that failed, none from its released place.</summary>
     public Usage Measure()
     {
-        lock (gate) return last ?? place.Measure();
+        lock (gate) return last ?? (released ? throw new InvalidOperationException("the group has ended and its last reading failed") : place.Measure());
     }
 
     public Caps Cap(Caps caps)
@@ -81,7 +90,11 @@ public sealed class Group : IGroup
         foreach (var tree in Running()) tree.Kill();
     }
 
-    public Task StopAsync(TimeSpan grace) => Task.WhenAll(Running().Select(tree => tree.StopAsync(grace)));   // asked together: one deadline
+    public Task StopAsync(TimeSpan grace)
+    {
+        Stopping.Checked(grace);   // refused as a tree refuses it, though none runs
+        return Task.WhenAll(Running().Select(tree => tree.StopAsync(grace)));   // asked together: one deadline
+    }
 
     public ValueTask DisposeAsync()
     {
@@ -93,11 +106,30 @@ public sealed class Group : IGroup
     {
         foreach (var tree in running) tree.Kill();
         foreach (var tree in running) await tree.Exited;
-        lock (gate)
+        Group[] inner;
+        lock (gate) inner = [.. inside];
+        foreach (var group in inner)   // their places, nested in this one's, go first
+            try { await group.DisposeAsync(); }
+            catch (Exception) { }   // its last reading's failure, told to whoever ends it
+        try
         {
-            try { last = place.Measure(); }
-            finally { place.Dispose(); }   // released though its reading failed, which the disposal then tells
+            lock (gate)
+            {
+                try { last = place.Measure(); }
+                finally
+                {
+                    place.Dispose();   // released though its reading failed, which the disposal then tells
+                    released = true;
+                }
+            }
         }
+        finally { around?.Forget(this); }
+    }
+
+    /// <summary>A group inside it that has ended, no longer one to end with it.</summary>
+    void Forget(Group group)
+    {
+        lock (gate) inside.Remove(group);
     }
 
     ITree[] Running()

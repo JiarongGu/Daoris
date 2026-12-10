@@ -5,8 +5,9 @@ namespace Daoris.Testing;
 /// <summary>The files contract in memory, for the layers above to test on with no disk: the same rules as the system's
 /// (held to them by <see cref="FilesChecks"/>), every root already there, names compared ordinally. A watch is told each
 /// change as it is made: a whole write as its file (it makes no temp), a move as both its places, a delete as its place;
-/// a folder above a watched one is not moved, as a system's watch keeps it in place. A turn is held in memory and makes no
-/// file; another's is waited out a second on its clock, as long as the system's patience.</summary>
+/// what a change tells is told once the change is made and the stand-in's lock let go, so a watch's reader, or its skip,
+/// may use the files meanwhile. A turn is held in memory and makes no file; another's is waited out a second on its clock,
+/// as long as the system's patience.</summary>
 public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 {
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
@@ -43,21 +44,26 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        lock (gate)
-        {
-            var folder = path.Parent ?? throw new IOException($"'{path}' is a root");
-            if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-            if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw new IOException($"'{path}' is a folder");
-            ClearTemps(path);
-            nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
-            Tell(path);
-        }
+        List<Action> told = [];
+        lock (gate) Write(path, content, told);
+        Tell(told);
         return ValueTask.CompletedTask;
+    }
+
+    void Write(FilePath path, ReadOnlyMemory<byte> content, List<Action> told)
+    {
+        var folder = path.Parent ?? throw new IOException($"'{path}' is a root");
+        if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+        if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw new IOException($"'{path}' is a folder");
+        ClearTemps(path);
+        nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
+        Changing(path, told);
     }
 
     public ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        List<Action> told = [];
         lock (gate)
         {
             if (nodes.TryGetValue(path, out var there) && !there.IsFolder)
@@ -65,9 +71,10 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
                 ClearTemps(path);
                 return ValueTask.FromResult(false);
             }
-            WriteWholeAsync(path, content, ct).GetAwaiter().GetResult();   // a folder there refused as a whole write refuses it
-            return ValueTask.FromResult(true);
+            Write(path, content, told);   // a folder there refused as a whole write refuses it
         }
+        Tell(told);
+        return ValueTask.FromResult(true);
     }
 
     public async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default)
@@ -123,6 +130,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 
     public ValueTask CreateFolderAsync(FilePath folder)
     {
+        List<Action> told = [];
         lock (gate)
         {
             var missing = new Stack<FilePath>();
@@ -132,14 +140,16 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             foreach (var place in missing)
             {
                 nodes[place] = new Node(null, time.GetUtcNow());
-                Tell(place);
+                Changing(place, told);
             }
         }
+        Tell(told);
         return ValueTask.CompletedTask;
     }
 
     public ValueTask MoveAsync(FilePath from, FilePath to)
     {
+        List<Action> told = [];
         lock (gate)
         {
             if (!nodes.TryGetValue(from, out var node)) throw new FileNotFoundException($"'{from}' is not there", from.Text);
@@ -147,22 +157,22 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (nodes.TryGetValue(to, out var there) && (node.IsFolder || there.IsFolder)) throw new IOException($"'{to}' is taken");
             if (node.IsFolder && to.IsUnder(from)) throw new IOException($"'{from}' cannot move into itself");
             if (!to.IsUnder(RootOf(from))) throw new IOException($"'{to}' is on another volume: a move is one step on one volume");
-            if (watches.Any(w => w.Folder != from && w.Folder.IsUnder(from)))
-                throw new UnauthorizedAccessException($"'{from}' holds a watched folder, which keeps every folder above it in place");
             foreach (var place in nodes.Keys.Where(k => k.IsUnder(from)).ToList())
             {
                 var moved = nodes[place];
                 nodes.Remove(place);
                 nodes[place == from ? to : to / place.RelativeTo(from)] = moved;
             }
-            Tell(from);
-            Tell(to);
+            Changing(from, told);
+            Changing(to, told);
         }
+        Tell(told);
         return ValueTask.CompletedTask;
     }
 
     public ValueTask DeleteAsync(FilePath path, bool tree = false)
     {
+        List<Action> told = [];
         lock (gate)
         {
             if (!nodes.TryGetValue(path, out var node)) return ValueTask.CompletedTask;
@@ -170,8 +180,9 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (node.IsFolder && inside.Count > 0 && !tree) throw new IOException($"'{path}' holds {inside.Count} entries");
             foreach (var place in inside) nodes.Remove(place);
             nodes.Remove(path);
-            Tell(path);
+            Changing(path, told);
         }
+        Tell(told);
         return ValueTask.CompletedTask;
     }
 
@@ -197,12 +208,18 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         return watch;
     }
 
-    /// <summary>A change at the place, told to each watch over it; a watch whose folder it was, or held, is gone.</summary>
-    void Tell(FilePath place)
+    /// <summary>A change at the place, for each watch over it, to tell once the lock is let go; a watch whose folder it was,
+    /// or held, is gone.</summary>
+    void Changing(FilePath place, List<Action> told)
     {
-        foreach (var (folder, watch) in watches.ToList())
-            if (folder.IsUnder(place)) watch.Leave();
-            else if (place.IsUnder(folder)) watch.Changed(place);
+        foreach (var (folder, watch) in watches)
+            if (folder.IsUnder(place)) told.Add(watch.Leave);
+            else if (place.IsUnder(folder)) told.Add(() => watch.Changed(place));
+    }
+
+    static void Tell(List<Action> told)
+    {
+        foreach (var tell in told) tell();
     }
 
     sealed class Unwatch(MemoryFiles files, Watching watch) : IDisposable

@@ -30,10 +30,12 @@ public readonly record struct FilePath
 
     /// <summary>Parses a system's spelling of an absolute place: either separator, `.` and `..` resolved, repeated and
     /// trailing separators dropped, a drive letter in upper case, the `\\?\` and `\\?\UNC\` prefixes read through.
-    /// What names no absolute place (relative, a bare drive, a share with no name, a climb above the root) is refused.</summary>
+    /// What names no absolute place (relative, a bare drive, a share with no name, a climb above the root) is refused, as
+    /// a NUL is, which a system's call reads as the path's end: another place.</summary>
     public static FilePath Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        if (text.Contains('\0')) throw Refused(text, "it holds a NUL");
         var s = text.Replace('\\', '/');
         if (s.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) s = "//" + s[8..];
         else if (s.StartsWith("//?/", StringComparison.Ordinal) || s.StartsWith("//./", StringComparison.Ordinal)) s = s[4..];
@@ -64,9 +66,10 @@ public readonly record struct FilePath
         return new FilePath(root + string.Join('/', names), root.Length);
     }
 
-    /// <summary>The place a relative path names inside this folder; a rooted path, a climb (`..`) or nothing is refused.</summary>
+    /// <summary>The place a relative path names inside this folder; a rooted path, a climb (`..`), a NUL or nothing is refused.</summary>
     public static FilePath operator /(FilePath folder, string relative)
     {
+        if (relative.Contains('\0')) throw Refused(relative, "it holds a NUL");
         var s = relative.Replace('\\', '/');
         if (s.StartsWith('/') || s.Length >= 2 && s[1] == ':') throw Refused(relative, "it is rooted");
         var names = s.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(n => n != ".").ToArray();

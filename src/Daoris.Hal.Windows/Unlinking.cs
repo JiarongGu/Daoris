@@ -81,12 +81,17 @@ static class Unlinking
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return false; }
     }
 
-    /// <summary>One entry, by a handle opened on itself (a link as the link); its read-only flag ignored only when asked.</summary>
-    public static int Entry(string entry, bool ignoreReadOnly)
+    /// <summary>A delete's entry that turned into another kind than the delete saw: no hold to wait out.</summary>
+    public const int Changed = -1;
+
+    /// <summary>One entry, by a handle opened on itself (a link as the link), only where the handle opened the kind the
+    /// delete saw (a folder, or not), else <see cref="Changed"/>; its read-only flag ignored only when asked.</summary>
+    public static int Entry(string entry, bool ignoreReadOnly, bool folder)
     {
         using var handle = CreateFileW(entry, Leaf, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
         if (handle.IsInvalid) return Marshal.GetLastPInvokeError() is var refused and not (NotFound or PathNotFound) ? refused : 0;
-        return Unlink(handle, ignoreReadOnly);
+        if (Kind(handle, out var error) is not { } kind) return error;
+        return kind.Attributes.HasFlag(FileAttributes.Directory) != folder ? Changed : Unlink(handle, ignoreReadOnly);
     }
 
     /// <summary>Marks the handle's entry to go, by the disposition class and flags given; zero, or the system's error.</summary>
@@ -120,17 +125,23 @@ static class Unlinking
     /// handle the system will not tell about is left unwalked, its refusal noted.</summary>
     static bool Walkable(SafeFileHandle handle, Action<int> note)
     {
+        if (Kind(handle, out var error) is not var (attributes, tag))
+        {
+            note(error);
+            return false;
+        }
+        return attributes.HasFlag(FileAttributes.Directory) && !(attributes.HasFlag(FileAttributes.ReparsePoint) && (tag & NameSurrogate) != 0);
+    }
+
+    /// <summary>What the handle opened, as the system tells it (FILE_ATTRIBUTE_TAG_INFO): its attributes and reparse tag;
+    /// none, with the refusal, where it will not tell.</summary>
+    static (FileAttributes Attributes, uint Tag)? Kind(SafeFileHandle handle, out int error)
+    {
         var info = Marshal.AllocHGlobal(2 * sizeof(uint));
         try
         {
-            if (!GetFileInformationByHandleEx(handle, FileAttributeTagInfo, info, 2 * sizeof(uint)))
-            {
-                note(Marshal.GetLastPInvokeError());
-                return false;
-            }
-            var attributes = (FileAttributes)Marshal.ReadInt32(info);
-            var tag = (uint)Marshal.ReadInt32(info, sizeof(uint));
-            return attributes.HasFlag(FileAttributes.Directory) && !(attributes.HasFlag(FileAttributes.ReparsePoint) && (tag & NameSurrogate) != 0);
+            error = GetFileInformationByHandleEx(handle, FileAttributeTagInfo, info, 2 * sizeof(uint)) ? 0 : Marshal.GetLastPInvokeError();
+            return error == 0 ? ((FileAttributes)Marshal.ReadInt32(info), (uint)Marshal.ReadInt32(info, sizeof(uint))) : null;
         }
         finally { Marshal.FreeHGlobal(info); }
     }

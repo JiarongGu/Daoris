@@ -18,6 +18,8 @@ public static class Breaker
     const uint CtrlBreak = 1, QueryLimited = 0x1000;
     static readonly HandlerRoutine Survive = _ => true;   // kept alive: the system calls it on a thread of its own
 
+    /// <summary>Whether the host's entry was started as the helper: what it reads begins with the verb, the helper's own
+    /// arguments only starting the host (a `dotnet` host's assembly).</summary>
     public static bool Asked(IReadOnlyList<string> args) => args is [Verb, ..];
 
     public static int Run(IReadOnlyList<string> args)

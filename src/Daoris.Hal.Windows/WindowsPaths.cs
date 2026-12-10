@@ -1,7 +1,8 @@
 namespace Daoris.Hal.Windows;
 
 /// <summary>A path value in the two spellings Windows takes. A path under the root `/` names no place on Windows (the system
-/// would read it on whatever drive is current), so both refuse it.</summary>
+/// would read it on whatever drive is current), and a name holding `:` names a stream of another file (`a:b` is the stream
+/// `b` of `a`), so both refuse them.</summary>
 static class WindowsPaths
 {
     /// <summary>The verbatim spelling (`\\?\`), for files: what the path value says is what the system reads, no trailing dot
@@ -18,6 +19,8 @@ static class WindowsPaths
         var text = path.Text.Replace('/', '\\');
         if (text.StartsWith('\\') && !text.StartsWith(@"\\", StringComparison.Ordinal))
             throw new ArgumentException($"'{path}' is under the root '/', which is no place on Windows", nameof(path));
+        if (text.IndexOf(':', text.Length > 1 && text[1] == ':' ? 2 : 0) >= 0)
+            throw new ArgumentException($"'{path}' holds ':' in a name, which on Windows names a stream of another file", nameof(path));
         return text;
     }
 }

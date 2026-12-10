@@ -14,20 +14,21 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 - The logic is apart from the dependency: an implementation's rules (quoting, the environment block, finding a
   program, choosing a runner) are pure and tested by tables; the system calls around them are thin. Tests split the
   same way: `Daoris.Hal.Tests` (the path value, the folders, the stand-ins held to each contract) runs on every landing
-  in under a second; `Daoris.Hal.Windows.Tests` (the rules' tables and the contract's checks on the real system) runs
+  in a few seconds; `Daoris.Hal.Windows.Tests` (the rules' tables and the contract's checks on the real system) runs
   when the branch changes what it builds from (`onChange`), and goes as deep as it needs.
 - .NET's own libraries first; a system call only where they lack one, and the reason beside it.
 
 ## The parts
 - **Files** (`IFiles`, `FilePath`, `Entry`). A path is one spelling on every system (`/` between names, a root of
-  `C:/`, `//server/share/` or `/`), compared ordinally; the files' true name says whether two spellings are one file.
+  `C:/`, `//server/share/` or `/`; a NUL, which a system's call reads as the end, refused), compared ordinally; the
+  files' true name says whether two spellings are one file.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
   file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
   semantics, so a reader holding the old file keeps it (a plain replace is refused there), and every handle shares
   reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
-  or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused. A delete
+  or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused, as a name holding `:` is (a stream of another file there). A delete
   removes each entry by a handle opened on itself, with POSIX semantics; a tree goes as Rust's remove_dir_all takes one
   since CVE-2022-21658: each folder opened once, its entries listed by its handle and opened relative to it, never by a
   path looked up again, so a folder swapped for a link mid-walk leads nowhere outside; what a folder holds first;
@@ -47,7 +48,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
   kill-on-close job named at its creation, held by Daoris alone, and dies with its root or with Daoris. A group
   (`IGroup`, `Group`) is programs that share a fate: it stands on a place the system gives it (`IGroupPlace`), inside
-  its outer group's, so each group knows and counts every program started inside it; its kill ends each of them. On
+  its outer group's, so each group knows and counts every program started inside it; its kill ends each of them, and its end ends each group inside it. On
   Windows its place is a job of its own nested in its outer group's and never ended, since a job that is ending takes no
   new process until it has ended: a program is made in each job around it, outermost first, its tree's last.
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
@@ -97,7 +98,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   throws, or a read the system refuses, ends it with its fault, for the reader to meet. On Windows two `FileSystemWatcher`s on the folder's true name
   (its case, its long name, its links followed): the tree, and the folder names beside it, watched first, since a watch
   of a folder tells nothing of its own rename. The folder is known by its identity (volume and file index), so the watch
-  ends only when its path names another folder or none (Fable's second look, design 56's `fable-watch.md`; the spike
+  ends only when its path names another folder or none, and a look at it the system refuses ends it with the refusal
+  (Fable's second look, design 56's `fable-watch.md`; the spike
   `spike-6`).
 - **Sealing** (`Sealing`, `IKeeper`, `Keeper`, `ISystemSlot`, `Kept`, `SealResult`, `OpenResult`): one Daoris envelope
   on every system, as Chromium's `os_crypt` and ASP.NET's data protection make theirs: a mark, a version, the key's id,

@@ -16,13 +16,15 @@ public static class Stopping
     /// <summary>How long after the input's end the signal waits: a quarter of the grace, at most a second.</summary>
     public static TimeSpan SignalAfter(TimeSpan grace) => TimeSpan.FromTicks(Math.Min(grace.Ticks / 4, TimeSpan.TicksPerSecond));
 
-    /// <summary>Stops the tree within the grace; no grace kills at once. A grace below zero or beyond
-    /// <see cref="LongestGrace"/> is refused before any step.</summary>
-    public static Task<Exit> Within(Steps tree, TimeSpan grace, TimeProvider time)
+    /// <summary>Stops the tree within the grace; no grace kills at once. A grace out of bounds is refused before any step.</summary>
+    public static Task<Exit> Within(Steps tree, TimeSpan grace, TimeProvider time) => Ladder(tree, Checked(grace), time);
+
+    /// <summary>The grace, refused below zero or beyond <see cref="LongestGrace"/>: a stop of one tree or of many.</summary>
+    public static TimeSpan Checked(TimeSpan grace)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(grace, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(grace, LongestGrace);
-        return Ladder(tree, grace, time);
+        return grace;
     }
 
     static async Task<Exit> Ladder(Steps tree, TimeSpan grace, TimeProvider time)

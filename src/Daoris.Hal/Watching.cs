@@ -35,7 +35,7 @@ public sealed class Watching : IWatch
     TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     IDisposable? held;
     Exception? fault;
-    bool lost, gone, ended, reading;
+    bool lost, gone, ended, reading, stopping;
 
     public Watching(int most, Func<FilePath, bool>? skip)
     {
@@ -47,7 +47,7 @@ public sealed class Watching : IWatch
     public void Hold(IDisposable system)
     {
         lock (gate)
-            if (!gone && !ended && fault is null)
+            if (!gone && !ended && fault is null && !stopping)
             {
                 held = system;
                 return;
@@ -91,8 +91,8 @@ public sealed class Watching : IWatch
     /// <summary>The watch cannot go on: its reader's next pull throws the fault, and the system's hold is let go of.</summary>
     public void Fail(Exception e) => Stop(() => fault = e);
 
-    /// <summary>The hold let go of first, then the end marked and told: a reader never reads an end the system still holds.
-    /// One end at a time, a disposal's included.</summary>
+    /// <summary>The end claimed, then the hold let go of, then the end marked and told: a reader never reads an end the
+    /// system still holds, and a hold given meanwhile goes at once. One end at a time, a disposal's included.</summary>
     void Stop(Action mark)
     {
         lock (releasing)
@@ -100,7 +100,8 @@ public sealed class Watching : IWatch
             IDisposable? letGo;
             lock (gate)
             {
-                if (gone || ended || fault is not null) return;
+                if (gone || ended || fault is not null || stopping) return;
+                stopping = true;
                 (letGo, held) = (held, null);
             }
             letGo?.Dispose();
