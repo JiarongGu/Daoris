@@ -67,3 +67,26 @@ message keeps one (a resend with a key already used brings none). The kernel dis
 stops, and goes on when one fails as it closes; a restart has none, so a reader handed a message without the
 attachment its kind needs refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): the right
 travels, never the bytes.
+
+## 3. The port and the client
+- **Projects.** `src/Daoris.Machine`, the client, references the kernel only; `src/Daoris.Machine.Port`, the port,
+  references the kernel, the platform's contract and the client (for the kinds); `tests/Daoris.Machine.Tests` runs the
+  port over the platform's stand-ins and the kernel on an in-memory record with the fake clock. Two units hold the
+  split: `machine` (the kernel) and `machine-port` (the kernel, the platform, the client), the tests under the port.
+- **The acts.** Each is a request to `machine` with a deadline: `file.stat@1`, `file.write@1`, `file.folder@1`,
+  `file.move@1`, `file.delete@1` (a file or an empty folder; a tree is slice 4). The subject and the attribute `path` are
+  the path in its one printed form; a move adds `to`. The gate reads them, and the port acts on them alone, never on a
+  body. A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
+- **The answers.** The port replies to the asker: `machine.done@1` (a stat's entry in the body, its kind, length and
+  time; an empty body where nothing is), or `machine.fault@1` with the attribute `fault` (the platform's kind: NotFound,
+  Taken, Denied, Busy, NoSpace, BadName, Other) and a one-line reason as its text. A kind the port does not know is
+  answered `Other`.
+- **Busy** is that fault: the client sends the act again as a timer (`NotBefore`) at the time its caller gives, under
+  the same deadline; the port and the platform decide no time.
+- **The port** reads `machine`'s seat in order: it takes a request, acts, answers, then settles it; one act at a time
+  until slice 8 measures. Its notices (a taken act ended first) wait for slice 4, the first long act.
+- **The client** (`Machine`) sends from its service's own seat and returns each call's outcome: done (with a stat's
+  entry), the port's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended,
+  interrupted). The service's own loop hands each delivery to `Machine.Take`, which keeps and settles the replies and
+  notices about its calls and leaves the rest to the service. Paths cross as text: the client does not reference the
+  platform.
