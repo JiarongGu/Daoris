@@ -36,8 +36,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     /// a start goes into next (a job ending, or one above it, takes no new process until it has ended).</summary>
     public IGroup OpenGroup() => new Group(new JobPlace(this, null), this);
 
-    /// <summary>`SystemRoot`: the Windows folder, read from the system (this process's own environment may lack it), its
-    /// name read in any case as Windows reads it.</summary>
     public IReadOnlyDictionary<string, string> RequiredEnvironment => Required;
 
     static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

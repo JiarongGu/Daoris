@@ -44,7 +44,6 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, clock, around, accounting));
     }
 
-    /// <summary>None unless a test sets what its system would need, so a layer above can test that it adds it.</summary>
     public IReadOnlyDictionary<string, string> RequiredEnvironment { get; set; } = new Dictionary<string, string>();
 
     public IGroup OpenGroup() => new Group(new FakePlace(this, null), this);

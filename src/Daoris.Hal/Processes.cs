@@ -64,9 +64,7 @@ public interface IProcesses
 {
     StartResult Start(StartSpec spec);
 
-    /// <summary>What the system needs in every program's environment, with the values this process has (on Windows
-    /// `SystemRoot`, without which a program cannot reach the network): offered to the layer that builds an environment, never
-    /// added to a start. A group answers as the processes it was opened from.</summary>
+    /// <summary>What the system needs in a program's environment; never added to a start.</summary>
     IReadOnlyDictionary<string, string> RequiredEnvironment { get; }
 
     /// <summary>A group in this place: what starts in it, and in its own groups, shares its fate.</summary>

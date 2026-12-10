@@ -21,7 +21,6 @@ public sealed class Group : IGroup
     Usage? last;
     bool released;
 
-    /// <summary>A group on a place, answering <see cref="RequiredEnvironment"/> as the processes it was opened from.</summary>
     public Group(IGroupPlace place, IProcesses origin) : this(place, null, origin) { }
 
     Group(IGroupPlace place, Group? around, IProcesses origin) => (this.place, this.around, this.origin) = (place, around, origin);
