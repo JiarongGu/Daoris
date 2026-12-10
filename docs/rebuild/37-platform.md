@@ -19,16 +19,19 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 - .NET's own libraries first; a system call only where they lack one, and the reason beside it.
 
 ## The parts
-- **Files** (`IFiles`, `FilePath`, `Entry`). A path is one spelling on every system (`/` between names, a root of
-  `C:/`, `//server/share/` or `/`; a NUL, which a system's call reads as the end, refused), compared ordinally; the
-  files' true name says whether two spellings are one file.
+- **Files** (`IFiles`, `FilePath`, `IPaths`, `Entry`). A path above the platform is one value in one printed form (`/`
+  between names, a root of `C:/`, `//server/share/` or `/`; a NUL, which a system's call reads as the end, and a name
+  `.` or `..` refused; a `\` is a character of a name), compared ordinally (D417). Each system reads and writes its own
+  spelling at its own door (`IPaths`: `FromSystem`, `ToSystem`, and `FoldsCase`, whether two values differing only in
+  case may be one file); Windows' (`WindowsPaths`) takes either separator, resolves `.` and `..` and reads the `\\?\`
+  prefixes through. The files' true name says whether two spellings are one file.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
   file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
   semantics, so a reader holding the old file keeps it (a plain replace is refused there), and every reader's handle
   shares reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
-  or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused, as a name holding `:` is (a stream of another file there). A delete
+  or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused, as a name holding `:` is (a stream of another file there) or `\` (two names there). A delete
   removes each entry by a handle opened on itself, with POSIX semantics; a tree goes as Rust's remove_dir_all takes one
   since CVE-2022-21658: each folder opened once, its entries listed by its handle and opened relative to it, never by a
   path looked up again, so a folder swapped for a link mid-walk leads nowhere outside; what a folder holds first;
@@ -194,7 +197,7 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - A name Windows' own tools cannot open (`CON`, a trailing dot or space) is made as written.
 - A folder moved between two drive letters of one volume (`subst`) is refused, as .NET compares the roots first.
 - A path deleted, emptied by another and made again within a delete's second of patience is taken as the same entry.
-- On Linux and macOS a name may hold `\`; their implementation brings its own parsing when it comes. There the dead
+- On Linux and macOS a name may hold `\`, which the value carries; their `IPaths` brings its own spelling when it comes. There the dead
   temp sweep cannot tell a live writer by share modes, so it brings a lock or the writer's id in the temp's name, and a
   whole write flushes the folder after its rename, best-effort, as atomicwrites and Orca do.
 

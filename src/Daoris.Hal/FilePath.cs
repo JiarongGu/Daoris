@@ -1,9 +1,9 @@
 namespace Daoris.Hal;
 
 /// <summary>An absolute place in one spelling on every system: '/' between names, under a root that is a drive (`C:/`), a
-/// share (`//server/share/`) or `/`. Every spelling of one place parses to one value, compared ordinally; a name differing
-/// only in case is another value, and the files' true name says whether two are one file. Each system's implementation
-/// turns it back into its own spelling.</summary>
+/// share (`//server/share/`) or `/`. One place is one value, compared ordinally; a name differing only in case is another
+/// value, and the files' true name says whether two are one file. Each system reads and writes its own spelling through
+/// its <see cref="IPaths"/>.</summary>
 public readonly record struct FilePath
 {
     readonly int rootLength;
