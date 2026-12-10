@@ -4,9 +4,9 @@ namespace Daoris.Testing;
 
 /// <summary>The files contract in memory, for the layers above to test on with no disk: the same rules as the system's
 /// (held to them by <see cref="FilesChecks"/>), every root already there, names compared ordinally. A watch is told each
-/// change as it is made: a whole write as its file (it makes no temp), a move as both its places, a delete as its place;
-/// what a change tells is told once the change is made and the stand-in's lock let go, so a watch's reader, or its skip,
-/// may use the files meanwhile.</summary>
+/// change as it is made: a whole write as its file (it makes no temp), a move as both its places, a folder made or moved in as a
+/// rescan of it, a delete as its place, a watched folder deleted as its end; told once the change is made and the stand-in's
+/// lock let go.</summary>
 public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 {
     readonly TimeProvider time = time ?? TimeProvider.System;
@@ -93,7 +93,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             foreach (var place in missing)
             {
                 nodes[place] = new Node(null, time.GetUtcNow());
-                Changing(place, told);
+                Changing(place, told, appeared: true);
             }
         }
         Tell(told);
@@ -117,7 +117,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
                 nodes[place == from ? to : to / place.RelativeTo(from)] = moved;
             }
             Changing(from, told);
-            Changing(to, told);
+            Changing(to, told, appeared: node.IsFolder);
         }
         Tell(told);
         return ValueTask.CompletedTask;
@@ -133,24 +133,15 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             if (node.IsFolder && inside.Count > 0 && !tree) throw Taken(path, $"holds {inside.Count} entries");
             foreach (var place in inside) nodes.Remove(place);
             nodes.Remove(path);
-            Changing(path, told);
+            Changing(path, told, deleted: true);
         }
         Tell(told);
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask<FilePath> TrueNameAsync(FilePath path)
+    public IWatch Watch(FilePath folder, int most)
     {
-        lock (gate)
-        {
-            if (!path.IsRoot && !nodes.ContainsKey(path)) throw NotFound(path, "is not there");
-            return ValueTask.FromResult(path);
-        }
-    }
-
-    public IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null)
-    {
-        var watch = new Watching(most, skip);
+        var watch = new Watching(folder, most);
         lock (gate)
         {
             if (!IsFolder(folder))
@@ -167,14 +158,14 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 
     static FileFault Other(FilePath path, string what) => new(FileFaultKind.Other, path, $"'{path}' {what}");
 
-    /// <summary>A change at the place, for each watch over it, to tell once the lock is let go; a watch whose folder it was,
-    /// or held, is gone.</summary>
-    void Changing(FilePath place, List<Action> told)
+    /// <summary>A change at the place, for each watch over it, to tell once the lock is let go; a watch whose folder it deletes
+    /// ends. A folder moved away is not followed: nothing is told of it.</summary>
+    void Changing(FilePath place, List<Action> told, bool deleted = false, bool appeared = false)
     {
         foreach (var (folder, watch) in watches)
-            if (folder.IsUnder(place)) told.Add(watch.Leave);
-            else if (place.IsUnder(folder)) told.Add(() => watch.Changed(place));
-        watches.RemoveAll(w => w.Folder.IsUnder(place));   // gone now: a folder made again in its place is not its own
+            if (deleted && folder.IsUnder(place)) told.Add(() => watch.End(NotFound(folder, "is gone")));
+            else if (place != folder && place.IsUnder(folder)) told.Add(appeared ? () => watch.Appeared(place) : () => watch.Touched(place));
+        if (deleted) watches.RemoveAll(w => w.Folder.IsUnder(place));
     }
 
     static void Tell(List<Action> told)

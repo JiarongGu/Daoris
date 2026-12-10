@@ -62,16 +62,12 @@ public interface IFiles
     /// read-only entries too. Nothing there is nothing to do.</summary>
     ValueTask DeleteAsync(FilePath path, bool tree = false);
 
-    /// <summary>The place as the file system resolves it: its case, its long names, its links followed. Two hard links to one
-    /// file keep two names. One that is absent is refused.</summary>
-    ValueTask<FilePath> TrueNameAsync(FilePath path);
-
-    /// <summary>Watches the folder's whole tree from now on (<see cref="Watching"/>): what changes in it is told as the system
+    /// <summary>Watches the folder's whole tree from now on (<see cref="Change"/>): what changes in it is told as the system
     /// tells it, never looked for again and again, so a reader that watches and then reads the folder misses nothing.
-    /// <paramref name="most"/> is how many paths may wait untaken before they are told as lost, the caller's to choose;
-    /// <paramref name="skip"/> what the caller does not want told (a build's output, say), passed over before it counts. A
-    /// folder that is not there is refused, as a bound below one is.</summary>
-    IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null);
+    /// <paramref name="most"/> is how many changes may wait untaken before they are told as one rescan of the folder, the
+    /// caller's to choose. A folder that is not there is refused as not found, a file as taken, a bound below one as an
+    /// <see cref="ArgumentOutOfRangeException"/>.</summary>
+    IWatch Watch(FilePath folder, int most);
 }
 
 /// <summary>The names whole writes give their temps, one rule for every implementation: `.{file}.{32 hex digits}.tmp` beside

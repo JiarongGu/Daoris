@@ -1,193 +1,118 @@
-using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
+using System.Threading.Channels;
 
 namespace Daoris.Hal;
 
-/// <summary>What a watch tells at once: the paths that changed since its reader last took a batch, each once however often
-/// it changed (a folder's path for all it holds: one moved in comes as its own path); or that changes were lost, past the
-/// caller's bound or the system's own, so the reader looks at everything again (no path then); or that the folder is gone,
-/// deleted or moved away, the last batch (never lost as well: there is nothing to look at again).</summary>
-public sealed record WatchBatch(IReadOnlySet<FilePath> Paths, bool Lost, bool Gone);
-
-/// <summary>A folder's tree watched (<see cref="IFiles.Watch"/>). Disposing it lets go of what the system holds for it and
-/// ends a reader's wait.</summary>
-public interface IWatch : IAsyncDisposable
+/// <summary>What a watch tells: where to look again, or that it is over.</summary>
+public abstract record Change
 {
-    /// <summary>Its batches, each as soon as something is pending after the last was taken, never on a timer: a reader that
-    /// takes them as they come sees each change, one that takes them slowly sees them folded. One reader: a second reading,
-    /// of this sequence or another, is refused. A skip that throws, a read or a look at the folder the system refuses while
-    /// it is still there, or a hold the system will not let go of, ends the reading with its fault: the reader watches
-    /// again.</summary>
-    IAsyncEnumerable<WatchBatch> Changes();
+    /// <summary>A file or a folder was made, changed or deleted, or is either end of a rename: look at it again.</summary>
+    public sealed record Touched(FilePath Path) : Change;
+
+    /// <summary>Look at everything under the folder again: a folder that appeared there, or changes were lost, then the
+    /// watched folder itself.</summary>
+    public sealed record Rescan(FilePath Folder) : Change;
+
+    /// <summary>The last change: the folder is gone (<see cref="FileFaultKind.NotFound"/>), or its reads are refused while it
+    /// is there. The channel completes after it.</summary>
+    public sealed record Ended(FileFault Why) : Change;
 }
 
-/// <summary>A watch's changes not yet taken, one rule for every implementation, which feeds it what its system tells
-/// (<see cref="Changed"/>, <see cref="Lose"/>, <see cref="Leave"/>, <see cref="Fail"/>) on the system's own thread, which it
-/// never lets a fault end, and hands it what the system holds for the watch (<see cref="Hold"/>), let go of before its end
-/// is told and before a disposal returns. A whole write's temp (<see cref="TempNames.IsTemp"/>) and what the caller skips
-/// are passed over before they count against the bound.</summary>
+/// <summary>A folder's tree watched (<see cref="IFiles.Watch"/>). Disposing it lets go of what the system holds for it and
+/// completes the channel.</summary>
+public interface IWatch : IAsyncDisposable
+{
+    /// <summary>What changed, each as the system tells it, never on a timer. One reader.</summary>
+    ChannelReader<Change> Changes { get; }
+}
+
+/// <summary>The watch every implementation shares, over a channel: the implementation tells it what its system tells
+/// (<see cref="Touched"/>, <see cref="Appeared"/>, <see cref="Lose"/>, <see cref="End"/>) on the system's own thread, which
+/// it never lets a fault end, and hands it what the system holds for the watch (<see cref="Hold"/>), let go of at the end and
+/// at a disposal. A whole write's temp (<see cref="TempNames.IsTemp"/>) is passed over. More than <c>most</c> changes
+/// waiting untaken are replaced by one <see cref="Change.Rescan"/> of the watched folder, and what changes after it is told
+/// again once the reader has taken it.</summary>
 public sealed class Watching : IWatch
 {
     readonly object gate = new();
-    readonly object releasing = new();   // a release under way, which a disposal waits for
-    readonly HashSet<FilePath> pending = [];
+    readonly Channel<Change> channel = Channel.CreateUnbounded<Change>();
+    readonly FilePath folder;
     readonly int most;
-    readonly Func<FilePath, bool>? skip;
-    TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     IDisposable? held;
-    Exception? fault;
-    bool lost, gone, ended, reading, stopping;
+    bool ended, lost;
 
-    public Watching(int most, Func<FilePath, bool>? skip)
+    public Watching(FilePath folder, int most)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(most, 1);
-        (this.most, this.skip) = (most, skip);
+        (this.folder, this.most) = (folder, most);
     }
 
-    /// <summary>What the system holds for the watch, let go of at once if the folder is already gone or the watch disposed.</summary>
+    public ChannelReader<Change> Changes => channel.Reader;
+
+    /// <summary>What the system holds for the watch, let go of at once if the watch is over.</summary>
     public void Hold(IDisposable system)
     {
         lock (gate)
-            if (!gone && !ended && fault is null && !stopping)
+            if (!ended)
             {
                 held = system;
                 return;
             }
-        Release(system);
+        system.Dispose();
     }
 
-    public void Changed(FilePath path)
+    public void Touched(FilePath path)
     {
-        try
-        {
-            if (TempNames.IsTemp(path.Name) || skip?.Invoke(path) == true) return;
-        }
-        catch (Exception e)
-        {
-            Fail(e);   // the caller's skip: its fault goes to its reader, not to the system's thread
-            return;
-        }
-        lock (gate)
-        {
-            if (gone || ended) return;
-            if (!lost && pending.Add(path) && pending.Count > most) LoseAll();
-            ready.TrySetResult();
-        }
+        if (!TempNames.IsTemp(path.Name)) Tell(new Change.Touched(path));
     }
 
-    /// <summary>Changes were lost: what is pending goes, and the reader looks at everything.</summary>
+    /// <summary>A folder appeared (made, or moved in): everything under it is to be looked at.</summary>
+    public void Appeared(FilePath appeared) => Tell(new Change.Rescan(appeared));
+
+    /// <summary>Changes were lost: the reader looks at everything again.</summary>
     public void Lose()
     {
         lock (gate)
-        {
-            if (gone || ended) return;
-            LoseAll();
-            ready.TrySetResult();
-        }
+            if (!ended) Replace();
     }
 
-    /// <summary>The folder is gone: the system's hold on it let go of, so it can go, then told in the last batch.</summary>
-    public void Leave() => Stop(() => gone = true);
-
-    /// <summary>The watch cannot go on: its reader's next pull throws the fault, and the system's hold is let go of.</summary>
-    public void Fail(Exception e) => Stop(() => fault = e);
-
-    /// <summary>The end claimed, then the hold let go of, then the end marked and told: a reader never reads an end the
-    /// system still holds, and a hold given meanwhile goes at once. One end at a time, a disposal's included.</summary>
-    void Stop(Action mark)
-    {
-        lock (releasing)
-        {
-            IDisposable? letGo;
-            lock (gate)
-            {
-                if (gone || ended || fault is not null || stopping) return;
-                stopping = true;
-                (letGo, held) = (held, null);
-            }
-            Exception? refused = null;
-            try { letGo?.Dispose(); }
-            catch (Exception e) { refused = e; }   // what the system would not let go of: the reader's fault, never the caller's
-            lock (gate)
-            {
-                if (ended) return;
-                mark();
-                fault ??= refused;   // a fault of the watch's own stays the one told
-                ready.TrySetResult();
-            }
-        }
-    }
-
-    void Release(IDisposable? system)
-    {
-        lock (releasing) system?.Dispose();
-    }
-
-    void LoseAll()
-    {
-        pending.Clear();
-        lost = true;
-    }
-
-    public IAsyncEnumerable<WatchBatch> Changes() => new Reading(this);
-
-    /// <summary>The batches as a sequence whose reading claims the watch's one reader, whichever sequence it is read from.</summary>
-    sealed class Reading(Watching watch) : IAsyncEnumerable<WatchBatch>
-    {
-        public IAsyncEnumerator<WatchBatch> GetAsyncEnumerator(CancellationToken ct = default)
-        {
-            lock (watch.gate)
-            {
-                if (watch.reading) throw new InvalidOperationException("a watch has one reader");
-                watch.reading = true;
-            }
-            return watch.Read(ct).GetAsyncEnumerator(ct);
-        }
-    }
-
-    async IAsyncEnumerable<WatchBatch> Read([EnumeratorCancellation] CancellationToken ct = default)
-    {
-        while (true)
-        {
-            WatchBatch? batch = null;
-            Exception? failed;
-            Task waiting;
-            lock (gate)
-            {
-                if (ended) yield break;
-                failed = fault;
-                if (failed is null && (pending.Count > 0 || lost || gone))
-                {
-                    batch = new WatchBatch(pending.ToHashSet(), lost && !gone, gone);
-                    pending.Clear();
-                    lost = false;
-                }
-                if (ready.Task.IsCompleted) ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                waiting = ready.Task;
-            }
-            if (failed is not null) ExceptionDispatchInfo.Throw(failed);
-            if (batch is not null)
-            {
-                yield return batch;
-                if (batch.Gone) yield break;
-                continue;
-            }
-            await waiting.WaitAsync(ct);
-        }
-    }
+    /// <summary>The watch cannot go on: told last, the system's hold let go of, the channel completed.</summary>
+    public void End(FileFault why) => Finish(why);
 
     public ValueTask DisposeAsync()
     {
-        lock (releasing)   // after an end under way: none returns before the hold went
-        {
-            IDisposable? letGo;
-            lock (gate)
-            {
-                (ended, letGo, held) = (true, held, null);
-                ready.TrySetResult();
-            }
-            letGo?.Dispose();
-        }
+        Finish(null);
         return ValueTask.CompletedTask;
+    }
+
+    void Tell(Change change)
+    {
+        lock (gate)
+        {
+            if (ended) return;
+            if (lost && channel.Reader.Count > 0) return;   // the rescan waiting says it all
+            lost = false;
+            if (channel.Reader.Count >= most) Replace();
+            else channel.Writer.TryWrite(change);
+        }
+    }
+
+    void Replace()
+    {
+        while (channel.Reader.TryRead(out _)) { }
+        channel.Writer.TryWrite(new Change.Rescan(folder));
+        lost = true;
+    }
+
+    void Finish(FileFault? why)
+    {
+        IDisposable? letGo;
+        lock (gate)
+        {
+            if (ended) return;
+            (ended, letGo, held) = (true, held, null);
+            if (why is not null) channel.Writer.TryWrite(new Change.Ended(why));
+            channel.Writer.TryComplete();
+        }
+        letGo?.Dispose();
     }
 }

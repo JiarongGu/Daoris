@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using static Daoris.Hal.Windows.Native;
@@ -5,13 +6,10 @@ using static Daoris.Hal.Windows.Native;
 namespace Daoris.Hal.Windows;
 
 /// <summary>The files contract over .NET's own file calls, with the system's where .NET has none: a rename by handle with
-/// POSIX semantics, so a reader holding the old file never blocks a whole write or a move, and the true name
-/// (`GetFinalPathNameByHandleW`). Every path goes to the system in its verbatim form (`\\?\`), so what the path value says
+/// POSIX semantics, so a reader holding the old file never blocks a whole write or a move. Every path goes to the system in
+/// its verbatim form (`\\?\`), so what the path value says
 /// is what the system reads: no trailing dot or space trimmed, no length limit. Every reader's open shares reading,
-/// writing and deleting, so no reader of Daoris's blocks a writer. A watch is .NET's `FileSystemWatcher` (the system's
-/// `ReadDirectoryChangesW`, as design 56's spike-6 measured it), two to a watch: the folder's tree, its buffer the most the
-/// system takes (64 KiB, the network's limit); and the names of folders beside it, since a watch of the folder tells
-/// nothing of its own rename and follows it by handle (<see cref="Watch"/>).</summary>
+/// writing and deleting, so no reader of Daoris's blocks a writer. A watch is .NET's `FileSystemWatcher` (<see cref="Watch"/>).</summary>
 public sealed class SystemFiles(TimeProvider time) : IFiles
 {
     /// <summary>This implementation's absorb, measured, not a term of the contract (which promises no wait): the waits of an
@@ -22,8 +20,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     static readonly TimeSpan[] HeldWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
 
     public SystemFiles() : this(TimeProvider.System) { }
-
-    static readonly WindowsPaths Paths = new();
 
     /// <summary>The path as Windows spells it; a name Windows cannot hold (a colon, a root of another system) is a BadName.</summary>
     static string Native(FilePath path)
@@ -192,149 +188,76 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (error != 0) throw Failure(path, error);
     }
 
-    /// <summary>The folder watched by its true name (its case, its long name, its links followed) and known by its identity
-    /// (`FILE_ID_INFO`: the volume and a file id unique on it, ReFS's too): a name beside it renamed or deleted, or a read of
-    /// its tree refused, ends the watch as gone only when the path no longer names that folder, so a rename of its case
-    /// alone, or a namesake in a folder that tells case apart, leaves it. The names beside it are watched first, so no
-    /// rename falls before the tree is out, and the path is looked at once both are. A read, or a look at the path, refused
-    /// while the folder is still there ends the watch with the refusal, for its reader to watch again: .NET's watcher stops
-    /// at one. A folder deleted whose name waits for another program's handle is gone. Paths are told as
-    /// the caller wrote the folder.</summary>
-    public IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null)
+    /// <summary>One <see cref="FileSystemWatcher"/> (the system's `ReadDirectoryChangesW`, as design 56's spike-6 measured it)
+    /// on the folder as given, its whole tree, its buffer the most the system takes (64 KiB, the network's limit): a change is
+    /// told by its path as the caller wrote the folder, a folder made or renamed in as a rescan of it, the system's overflow as
+    /// a loss, and any other error as the end, where the folder is gone as not found. The system follows a watched folder
+    /// renamed or moved away by its handle, so paths go on being told under the name it was given.</summary>
+    public IWatch Watch(FilePath folder, int most)
     {
-        var watch = new Watching(most, skip);
-        if (Attributes(folder, Native(folder)) is not { } attributes) throw NotThere(folder);
+        var watch = new Watching(folder, most);
+        var native = Native(folder);
+        if (Attributes(folder, native) is not { } attributes) throw NotThere(folder);
         if (!attributes.HasFlag(FileAttributes.Directory)) throw new FileFault(FileFaultKind.Taken, folder, $"'{folder}' is a file");
-        var real = TrueNameAsync(folder).GetAwaiter().GetResult();
-        var identity = Identity(real) ?? throw NotThere(folder);
-        FileSystemWatcher? beside = null, tree = null;
+        var tree = new FileSystemWatcher(native)
+        {
+            IncludeSubdirectories = true,
+            InternalBufferSize = 64 * 1024,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes | NotifyFilters.Size
+                | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Security,
+        };
         try
         {
-            if (real.Parent is { } parent)
-            {
-                beside = new FileSystemWatcher(Native(parent), real.Name) { IncludeSubdirectories = false, NotifyFilter = NotifyFilters.DirectoryName };
-                beside.Deleted += (_, _) => Guard(() => Still());
-                beside.Renamed += (_, _) => Guard(() => Still());
-                beside.Error += (_, e) => Guard(() =>
-                {
-                    if (Still() && e.GetException() is not InternalBufferOverflowException) watch.Fail(e.GetException());   // it watches no more
-                });
-                beside.EnableRaisingEvents = true;
-            }
-            tree = new FileSystemWatcher(Native(real))
-            {
-                IncludeSubdirectories = true,
-                InternalBufferSize = 64 * 1024,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes | NotifyFilters.Size
-                    | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Security,
-            };
-            tree.Created += (_, e) => Guard(() => Told(e.Name));
-            tree.Changed += (_, e) => Guard(() => Told(e.Name));
-            tree.Deleted += (_, e) => Guard(() => Told(e.Name));
+            tree.Created += (_, e) => Guard(() => Arrived(e.Name));
+            tree.Changed += (_, e) => Guard(() => Touched(e.Name));
+            tree.Deleted += (_, e) => Guard(() => Touched(e.Name));
             tree.Renamed += (_, e) => Guard(() =>
             {
-                Told(e.OldName);   // a rename is both its places, each one the system named
-                Told(e.Name);
+                Touched(e.OldName);   // a rename is both its places, each one the system named
+                Arrived(e.Name);
             });
             tree.Error += (_, e) => Guard(() =>
             {
-                if (e.GetException() is InternalBufferOverflowException) watch.Lose();
-                else if (Still()) watch.Fail(e.GetException());   // its reads refused, the folder still there: it watches no more
+                var error = e.GetException();
+                if (error is InternalBufferOverflowException) watch.Lose();
+                else watch.End(Ended(error));
             });
             tree.EnableRaisingEvents = true;
-            Still();   // the path may have been given to another folder before the names beside were watched
         }
         catch (Exception e)
         {
-            tree?.Dispose();
-            beside?.Dispose();
+            tree.Dispose();
             if (e is ArgumentException) throw new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is not a folder", e);   // gone as the watch began
             if (Refusal(e)) throw Fault(folder, e);
             throw;
         }
-        watch.Hold(new Watchers(tree, beside));
+        watch.Hold(tree);
         return watch;
 
-        void Told(string? name)
+        FilePath Under(string name) => name.Split('\\').Aggregate(folder, (at, part) => at / part);
+
+        void Touched(string? name)
         {
-            if (name is not null) watch.Changed(name.Split('\\').Aggregate(folder, (at, part) => at / part));
+            if (name is not null) watch.Touched(Under(name));
         }
 
-        // Whether the path still names the folder the watch opened; the watch ends where it does not.
-        bool Still()
+        void Arrived(string? name)
         {
-            if (Identity(real) == identity) return true;   // a refused look throws: the watch ends with it, its folder not gone
-            watch.Leave();
-            return false;
+            if (name is null) return;
+            var path = Under(name);
+            if (AttributesOf(Native(path)) is { } a && a.HasFlag(FileAttributes.Directory)) watch.Appeared(path);
+            else watch.Touched(path);
         }
+
+        FileFault Ended(Exception error) => Directory.Exists(native)
+            ? Failure(folder, error is Win32Exception w ? w.NativeErrorCode : error.HResult & 0xFFFF, error)
+            : new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is gone", error);
 
         void Guard(Action told)
         {
             try { told(); }
-            catch (Exception e) { watch.Fail(e); }   // on the system's thread, which no fault may end
+            catch (Exception e) { watch.End(new FileFault(FileFaultKind.Other, folder, e.Message, e)); }   // on the system's thread, which no fault may end
         }
-    }
-
-    /// <summary>A watch's two watchers, let go of together.</summary>
-    sealed class Watchers(FileSystemWatcher tree, FileSystemWatcher? beside) : IDisposable
-    {
-        public void Dispose()
-        {
-            tree.Dispose();
-            beside?.Dispose();
-        }
-    }
-
-    /// <summary>The folder's volume and file id: what it is, whatever its name; none where the path names nothing, or a
-    /// folder deleted whose name waits only for another program's handle to close (STATUS_DELETE_PENDING, which the system
-    /// tells as a denial). Any other look the system refuses is told as the refusal, never as a folder gone.</summary>
-    internal static (ulong Volume, ulong Low, ulong High)? Identity(FilePath path)
-    {
-        using var handle = CreateFileW(Native(path), 0x80, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);   // FILE_READ_ATTRIBUTES
-        if (handle.IsInvalid)
-        {
-            var (error, status) = (Marshal.GetLastPInvokeError(), RtlGetLastNtStatus());
-            return error is NotFound or PathNotFound || error == AccessDenied && status == DeletePending ? null : throw Failure(path, error);
-        }
-        var size = Marshal.SizeOf<FileId>();
-        var buffer = Marshal.AllocHGlobal(size);
-        try
-        {
-            if (!GetFileInformationByHandleEx(handle, FileIdInfo, buffer, (uint)size)) throw Failure(path, Marshal.GetLastPInvokeError());
-            var info = Marshal.PtrToStructure<FileId>(buffer);
-            return (info.VolumeSerialNumber, info.Low, info.High);
-        }
-        finally { Marshal.FreeHGlobal(buffer); }
-    }
-
-    const int FileIdInfo = 18;
-
-    [DllImport("ntdll.dll")]
-    static extern int RtlGetLastNtStatus();   // the status behind the last error, read at once after the call that set it
-
-    /// <summary>The status call bound once, before any open: bound at its first call, its library's search would set the
-    /// thread's status in place of the open's.</summary>
-    static SystemFiles() => RtlGetLastNtStatus();
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct FileId
-    {
-        public ulong VolumeSerialNumber, Low, High;   // FILE_ID_INFO: the volume, then the 128-bit file id
-    }
-
-    public ValueTask<FilePath> TrueNameAsync(FilePath path)
-    {
-        using var handle = CreateFileW(Native(path), 0, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);
-        if (handle.IsInvalid) throw Failure(path, Marshal.GetLastPInvokeError());
-        var name = new char[512];
-        var length = GetFinalPathNameByHandleW(handle, name, name.Length, 0);
-        if (length > name.Length)
-        {
-            name = new char[length];
-            length = GetFinalPathNameByHandleW(handle, name, name.Length, 0);
-        }
-        if (length == 0) throw Failure(path, Marshal.GetLastPInvokeError());
-        return ValueTask.FromResult(Paths.FromSystem(new string(name, 0, (int)length)));
     }
 
     static Entry Of(FilePath path, FileSystemInfo info) =>
@@ -412,9 +335,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     }
 
     const int FileRenameInfo = 3, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2;
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, char[] name, int size, uint flags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool FlushFileBuffers(SafeFileHandle handle);
