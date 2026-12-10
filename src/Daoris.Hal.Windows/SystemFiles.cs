@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using static Daoris.Hal.Windows.Native;
 
 namespace Daoris.Hal.Windows;
 
@@ -14,7 +15,6 @@ namespace Daoris.Hal.Windows;
 /// nothing of its own rename and follows it by handle (<see cref="Watch"/>).</summary>
 public sealed class SystemFiles(TimeProvider time) : IFiles
 {
-    const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
     /// <summary>The waits of an act another program's hold refuses for a moment (a scanner or an indexer looking at what was
     /// just written holds a file without sharing its deletion): a whole write's rename, a delete, a turn. Ten, doubling from 1 ms
@@ -280,7 +280,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return (info.VolumeSerialNumber, info.Low, info.High);
     }
 
-    const int FileIdInfo = 18, DeletePending = unchecked((int)0xC0000056);
+    const int FileIdInfo = 18;
 
     [DllImport("ntdll.dll")]
     static extern int RtlGetLastNtStatus();   // the status behind the last error, read at once after the call that set it
@@ -312,13 +312,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
         if (length == 0) throw Failure(path, Marshal.GetLastPInvokeError());
         return ValueTask.FromResult(FilePath.Parse(new string(name, 0, (int)length)));
-    }
-
-    /// <summary>What is at the place, keeping every error but absence (`File.Exists` would read a denied lookup as absent).</summary>
-    static FileAttributes? AttributesOf(string native)
-    {
-        try { return File.GetAttributes(native); }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
     static Entry Of(FilePath path, FileSystemInfo info) =>
@@ -397,30 +390,12 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         finally { Marshal.FreeHGlobal(info); }
     }
 
-    static Exception Failure(FilePath path, int error) => error switch
-    {
-        NotFound => new FileNotFoundException($"'{path}' is not there", path.Text),
-        PathNotFound => new DirectoryNotFoundException($"'{path.Parent}' is not a folder"),
-        AccessDenied => new UnauthorizedAccessException($"'{path}' is refused to Daoris (read-only, or not open to it)", new Win32Exception(error)),
-        NotSameDevice => new IOException($"'{path}' is on another volume: a move is one step on one volume", new Win32Exception(error)),
-        _ => new IOException($"'{path}': {new Win32Exception(error).Message}", new Win32Exception(error)),
-    };
 
-    const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirNotEmpty = 145, AlreadyExists = 183;
     const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, DispositionDelete = 0x1;
-    const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
-    const uint OpenReparsePoint = 0x00200000;   // opens a link itself, not what it points to
     const uint DeleteOnClose = 0x04000000;   // the file goes when its last handle closes
-    const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern SafeFileHandle CreateFileW(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, char[] name, int size, uint flags);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool SetFileInformationByHandle(SafeFileHandle handle, int infoClass, IntPtr info, uint size);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool FlushFileBuffers(SafeFileHandle handle);

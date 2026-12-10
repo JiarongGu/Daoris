@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using static Daoris.Hal.Windows.Native;
 
 namespace Daoris.Hal.Windows;
 
@@ -49,7 +50,7 @@ static class Unlinking
                     using (entry) Note(Unlink(entry, ignoreReadOnly: true));
             }
         }
-        return Remains(tree) ? cause != 0 ? cause : DirNotEmpty : 0;
+        return AttributesOf(tree) is not null ? cause != 0 ? cause : DirNotEmpty : 0;   // anything there, a link that points nowhere included
 
         void Note(int error)
         {
@@ -70,17 +71,6 @@ static class Unlinking
             using (var deleting = Again(folder, Leaf, out var error)) Note(error != 0 ? error : Unlink(deleting, ignoreReadOnly: true));
             if (folder != root) folder.Dispose();
         }
-    }
-
-    /// <summary>Whether anything is at the path, a link that points nowhere included.</summary>
-    static bool Remains(string path)
-    {
-        try
-        {
-            File.GetAttributes(path);
-            return true;
-        }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return false; }
     }
 
     /// <summary>A delete's entry that turned into another kind than the delete saw: no hold to wait out.</summary>
@@ -200,7 +190,7 @@ static class Unlinking
             error = status switch   // a failed open leaves an invalid handle, its error in the status
             {
                 0 => 0,
-                DeletePendingStatus => SharingViolation,   // another's delete waits on a holder: a hold, as it is
+                DeletePending => SharingViolation,   // another's delete waits on a holder: a hold, as it is
                 _ => (int)RtlNtStatusToDosError(status),
             };
             return handle;
@@ -238,17 +228,14 @@ static class Unlinking
         finally { Marshal.FreeHGlobal(info); }
     }
 
-    const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
     const uint Leaf = 0x00010000 | 0x00100000 | 0x80;   // DELETE, SYNCHRONIZE, FILE_READ_ATTRIBUTES: what a delete needs
     const uint Listing = 0x00100000 | 0x80 | 0x1;   // SYNCHRONIZE, FILE_READ_ATTRIBUTES, FILE_LIST_DIRECTORY: shared by a program working in it
     const uint WriteAttributes = 0x00100000 | 0x80 | 0x100;   // and FILE_WRITE_ATTRIBUTES, for the fallback alone
-    const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
     const uint OpenExisting = 1, OpenAsItself = 0x00200000 | 0x00000020 | 0x00004000;   // FILE_OPEN; FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, FILE_OPEN_FOR_BACKUP_INTENT
     const uint DontReparse = 0x1000, NameSurrogate = 0x20000000;
-    const int InvalidParameterStatus = unchecked((int)0xC000000D), DeletePendingStatus = unchecked((int)0xC0000056);
+    const int InvalidParameterStatus = unchecked((int)0xC000000D);
     const int FileBasicInfo = 0, FileStandardInfo = 1, FileDispositionInfo = 4, FileAttributeTagInfo = 9, FullDirectoryInfo = 14, FullDirectoryRestartInfo = 15, FileDispositionInfoEx = 21;
     const int DispositionDelete = 0x1, DispositionPosix = 0x2, DispositionIgnoreReadOnly = 0x10;
-    const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NoMoreFiles = 18, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirNotEmpty = 145;
 
     [StructLayout(LayoutKind.Sequential)]
     struct UnicodeString
@@ -271,15 +258,6 @@ static class Unlinking
     {
         public IntPtr Status, Information;
     }
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern SafeFileHandle CreateFileW(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool SetFileInformationByHandle(SafeFileHandle handle, int infoClass, IntPtr info, uint size);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, IntPtr info, uint size);
 
     [DllImport("ntdll.dll")]
     static extern int NtCreateFile(out SafeFileHandle handle, uint access, ref ObjectAttributes attributes, out IoStatus status, IntPtr allocationSize,

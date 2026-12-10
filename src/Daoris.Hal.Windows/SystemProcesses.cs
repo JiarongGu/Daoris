@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using static Daoris.Hal.Windows.Native;
 
 namespace Daoris.Hal.Windows;
 
@@ -162,7 +163,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         owned.Add(server);
         var connecting = server.WaitForConnectionAsync();
         var access = ours == PipeDirection.Out ? GenericRead | FileWriteAttributes : GenericWrite | FileReadAttributes;
-        var client = CreateFileW(@"\\.\pipe\" + name, access, 0, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
+        var client = CreateFileW(@"\\.\pipe\" + name, access, FileShare.None, IntPtr.Zero, FileMode.Open, 0, IntPtr.Zero);
         owned.Add(client);
         if (client.IsInvalid) throw new Win32Exception();
         connecting.GetAwaiter().GetResult();
@@ -673,7 +674,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
     const int HandleListAttribute = 0x00020002, JobListAttribute = 0x0002000D, UseStdHandles = 0x00000100;
     const uint ExtendedStartupInfoPresent = 0x00080000, UnicodeEnvironment = 0x00000400, NoWindow = 0x08000000, InheritFlag = 1;
-    const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, FileReadAttributes = 0x0080, FileWriteAttributes = 0x0100;
+    const uint FileReadAttributes = 0x0080, FileWriteAttributes = 0x0100;
     const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
     const int NotificationLimitInformation = 12, LimitViolationInformation = 13, CpuRateControlInformation = 15, MemoryUsageInformation = 28;
     const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcess = 0x8, JobMemory = 0x200, JobQuery = 0x0004;
@@ -779,8 +780,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     static extern bool CreateProcessW(string? application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
         [MarshalAs(UnmanagedType.Bool)] bool inheritHandles, uint flags, IntPtr environment, string? directory, ref StartupInfoEx startup, out ProcessInformation information);
 
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, FileMode mode, uint flags, IntPtr template);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -33,7 +33,7 @@ public sealed class SystemLoad(TimeProvider time) : ILoad
         if (!path.EndsWith('\\')) path += '\\';   // a share's name is read only with the separator after it
         if (GetDiskFreeSpaceExW(path, out var free, out var total, out _)) return new((long)total, (long)free);
         var error = Marshal.GetLastPInvokeError();
-        throw error is 2 or 3 or 267 ? new DirectoryNotFoundException($"'{folder}' is not a folder") : new IOException($"'{folder}': {new Win32Exception(error).Message}", new Win32Exception(error));
+        throw error is Native.NotFound or Native.PathNotFound or 267 ? new DirectoryNotFoundException($"'{folder}' is not a folder") : Native.Failure(folder, error);   // ERROR_DIRECTORY: a file
     }
 
     const ushort AllProcessorGroups = 0xFFFF;
