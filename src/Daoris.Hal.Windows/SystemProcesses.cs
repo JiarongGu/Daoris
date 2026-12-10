@@ -78,9 +78,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             job = CreateJobObjectW(IntPtr.Zero, null);
             owned.Add(job);
             if (job.IsInvalid || !KillOnClose(job)) throw new Win32Exception();
-            var emptied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var watch = JobEvents.Watch(job, message => { if (message == ActiveProcessZero) emptied.TrySetResult(); });   // before any process is in it, so no notice is missed
-            owned.Add(watch);
             var (input, childInput) = Pair(PipeDirection.Out, owned);
             var (output, childOutput) = Pair(PipeDirection.In, owned);
             var (error, childError) = Pair(PipeDirection.In, owned);
@@ -122,8 +119,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             }
             CloseHandle(made.Thread);
             var process = new SafeProcessHandle(made.Process, true);
-            foreach (var mine in new IDisposable[] { job, watch, input, output, error }) owned.Remove(mine);   // the tree's now; the child ends stay to go
-            return new StartResult.Started(new SystemTree(made.ProcessId, process, job, watch, emptied, new PipeInput(input), output, error, owner));
+            foreach (var mine in new IDisposable[] { job, input, output, error }) owned.Remove(mine);   // the tree's now; the child ends stay to go
+            return new StartResult.Started(new SystemTree(made.ProcessId, process, job, new PipeInput(input), output, error, owner));
         }
         catch (Exception e) when (e is Win32Exception or IOException or TimeoutException or UnauthorizedAccessException)
         {
@@ -364,15 +361,13 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    /// <summary>A started program and its job. When the program ends, its job is ended with whatever it left running; its end
-    /// is told once the job reports no process left. A kill ends the job, unless the program has already ended.</summary>
+    /// <summary>A started program and its job. When the program ends, its job is ended with whatever it left running, and its
+    /// end is told with its code, not waiting to see the last of them gone. A kill ends the job, unless the program has already ended.</summary>
     sealed class SystemTree : ITree
     {
         readonly object gate = new();
         readonly SafeProcessHandle process;
         readonly SafeFileHandle job;
-        readonly IDisposable watch;
-        readonly TaskCompletionSource emptied;
         readonly TaskCompletionSource<int> rootEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly ProcessWait signal;
         readonly RegisteredWaitHandle wait;
@@ -384,9 +379,9 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         Task<Exit>? stopping;
         Task? disposing;   // one disposal, which a second awaits
 
-        public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, IDisposable watch, TaskCompletionSource emptied, PipeInput input, Stream output, Stream error, SystemProcesses owner)
+        public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, PipeInput input, Stream output, Stream error, SystemProcesses owner)
         {
-            (Id, this.process, this.job, this.watch, this.emptied, Input, this.input, Output, Error, this.owner) = (id, process, job, watch, emptied, input, input, output, error, owner);
+            (Id, this.process, this.job, Input, this.input, Output, Error, this.owner) = (id, process, job, input, input, output, error, owner);
             Exited = Ending();
             signal = new ProcessWait(process);
             wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => RootEnded(), null, Timeout.Infinite, executeOnlyOnce: true);
@@ -409,7 +404,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         async Task<Exit> Ending()
         {
             var code = await rootEnded.Task;
-            await emptied.Task;
             lock (gate)
                 return new Exit(killed && code == unchecked((int)KillCode) ? ExitKind.Killed : asked ? ExitKind.Stopped : ExitKind.Finished, code);
         }
@@ -421,7 +415,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             {
                 code = GetExitCodeProcess(process, out var exit) ? unchecked((int)exit) : -1;
                 TerminateJobObject(job, KillCode);   // the tree ends with its root
-                if (ActiveProcesses(job) == 0) emptied.TrySetResult();   // its notice may have come, or be on its way
             }
             rootEnded.TrySetResult(code);
         }
@@ -549,7 +542,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             {
                 wait.Unregister(null);
                 signal.Dispose();
-                watch.Dispose();
                 await Input.DisposeAsync();
                 await Output.DisposeAsync();
                 await Error.DisposeAsync();
@@ -558,14 +550,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 finally { job.Dispose(); }   // released though its reading failed, which the disposal then tells
             }
         }
-    }
-
-    static uint ActiveProcesses(SafeFileHandle job)
-    {
-        var size = Marshal.SizeOf<BasicAccounting>();
-        var buffer = Marshal.AllocHGlobal(size);
-        try { return QueryInformationJobObject(job, AccountingInformation, buffer, (uint)size, out _) ? Marshal.PtrToStructure<BasicAccounting>(buffer).ActiveProcesses : uint.MaxValue; }
-        finally { Marshal.FreeHGlobal(buffer); }
     }
 
     /// <summary>The program's input as the caller writes it: once the input ends, a write left waiting and a write after are
@@ -665,7 +649,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
     const int NotificationLimitInformation = 12, LimitViolationInformation = 13, CpuRateControlInformation = 15, MemoryUsageInformation = 28;
     const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcess = 0x8, JobMemory = 0x200, JobQuery = 0x0004;
-    const uint ActiveProcessLimitReached = 3, ActiveProcessZero = 4, JobMemoryLimitReached = 10, NotificationLimitReached = 11;   // a job's notices
+    const uint ActiveProcessLimitReached = 3, JobMemoryLimitReached = 10, NotificationLimitReached = 11;   // a job's notices
     const uint RateEnable = 0x1, RateHardCap = 0x4;
     const uint KillCode = 0xDA0510FF;   // the code a kill gives: no program's own
 

@@ -59,8 +59,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
   extension is one of PATHEXT, with each of PATHEXT); the environment is exactly the one given; it inherits exactly its
   three pipe ends. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
-  a program writing one stream while Daoris reads the other waits for ever). Its end is told once the job reports no
-  process left, through the job's completion port (one thread for every job), so nothing it started still runs; a
+  a program writing one stream while Daoris reads the other waits for ever). Its end is the program's own process's, told by a wait on its handle with its code; as it ends, its job is
+  terminated, so what it started ends with it (the end does not wait to see the last one gone, and a reading of the job's
+  count right after is not promised); a
   kill gives a code of Daoris's own, so a kill that lands as a program ends by itself still tells its own end; how a
   tree ended is told from what Daoris did (killed, asked to stop) as libuv, .NET and Go record it. A start
   that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
@@ -121,7 +122,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 
 ## Slices
 1. The contract's projects, files and folders, the files stand-in and checks (built).
-2. Start and end of an executable: finding it, the exact environment, byte streams, how it ended, a kill (built).
+2. Start and end of an executable: finding it, the exact environment, byte streams, how it ended, a kill (built; slice 2c, D417: the end is the root's own, told by a wait on its handle, the job terminated with it).
    2b. The script runners (built): one runner a kind, as pure rules (`CommandLines`, `ProgramSearch`) tested by tables
    with no process; an executable runs itself, a batch file runs through `cmd.exe` from the system folder with `cmd`'s
    own quoting (Rust's since CVE-2024-24576: `%` kept from expansion, quotes doubled, a line break refused), proved by
@@ -193,10 +194,6 @@ Known limits of the processes, from slice 2's reviews:
 - A start elsewhere in the host that inherits every handle (`Process.Start`) during one of Daoris's starts can take a
   new program's pipe end and hold its output open after it ended, or the stop's helper's handle to a tree's job and keep
   that tree past a crash of the host until the program that start made ends or lets the handle go. Daoris starts its programs through the platform only.
-- The job's "no process left" notice is the system's, which it does not promise to deliver under a flooded port; the
-  end is also told when the job reads empty as the program ends, which Daoris looks at once. A descendant still ending
-  then, and the job's notice dropped, leaves the end, and so the tree's and its group's disposal, untold for good though
-  nothing runs: a caller that cannot wait bounds its own wait.
 - A program that starts a child with CREATE_BREAKAWAY_FROM_JOB fails: no job grants breakaway, so nothing leaves its tree.
 - The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
   cannot reach the network; the layer that builds an environment gives it.
