@@ -11,6 +11,10 @@ public abstract class FilesChecks
     /// <summary>The implementation under test and an empty folder of this test's own in it.</summary>
     protected abstract (IFiles Files, FilePath Root) Open();
 
+    /// <summary>That the act is refused as a <see cref="FileFault"/> of the kind; for the system's tests too.</summary>
+    public static async Task Refused(FileFaultKind kind, Func<ValueTask> act) =>
+        Assert.Equal(kind, (await Assert.ThrowsAsync<FileFault>(async () => await act())).Kind);
+
     static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 
     static async Task<string[]> Names(IFiles files, FilePath folder)
@@ -79,8 +83,8 @@ public abstract class FilesChecks
         var (files, root) = Open();
         await files.CreateFolderAsync(root / "f");
         await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
-        await Assert.ThrowsAnyAsync<IOException>(() => files.WriteWholeAsync(root / "f", Bytes("x")).AsTask());
-        await Assert.ThrowsAnyAsync<IOException>(() => files.MoveAsync(root / "a.txt", root / "f").AsTask());
+        await Refused(FileFaultKind.Taken, () => files.WriteWholeAsync(root / "f", Bytes("x")));
+        await Refused(FileFaultKind.Taken, () => files.MoveAsync(root / "a.txt", root / "f"));
         Assert.Equal(EntryKind.Folder, (await files.StatAsync(root / "f"))!.Value.Kind);
     }
 
@@ -89,7 +93,7 @@ public abstract class FilesChecks
     {
         var (files, root) = Open();
         await files.CreateFolderAsync(root / "f" / "sub");
-        await Assert.ThrowsAnyAsync<IOException>(() => files.MoveAsync(root / "f", root / "f" / "sub" / "new").AsTask());
+        await Refused(FileFaultKind.Other, () => files.MoveAsync(root / "f", root / "f" / "sub" / "new"));
         Assert.Equal(["sub"], await Names(files, root / "f"));
     }
 
@@ -110,7 +114,7 @@ public abstract class FilesChecks
     public async Task A_whole_write_into_a_folder_that_does_not_exist_is_refused()
     {
         var (files, root) = Open();
-        await Assert.ThrowsAnyAsync<DirectoryNotFoundException>(() => files.WriteWholeAsync(root / "no" / "a.txt", Bytes("x")).AsTask());
+        await Refused(FileFaultKind.NotFound, () => files.WriteWholeAsync(root / "no" / "a.txt", Bytes("x")));
         Assert.Null(await files.StatAsync(root / "no"));
     }
 
@@ -146,7 +150,7 @@ public abstract class FilesChecks
         await files.CreateFolderAsync(root / "f");
         await files.WriteWholeAsync(root / "f" / "inner.txt", Bytes("i"));
         Assert.Equal(["a.txt", "f"], await Names(files, root));
-        await Assert.ThrowsAnyAsync<DirectoryNotFoundException>(() => Names(files, root / "none"));
+        await Refused(FileFaultKind.NotFound, async () => await Names(files, root / "none"));
     }
 
     [Fact]
@@ -183,7 +187,7 @@ public abstract class FilesChecks
         await files.WriteWholeAsync(root / "f" / "in.txt", Bytes("in"));
         await files.DeleteAsync(root / "a.txt");
         await files.DeleteAsync(root / "never");
-        await Assert.ThrowsAnyAsync<IOException>(() => files.DeleteAsync(root / "f").AsTask());
+        await Refused(FileFaultKind.Taken, () => files.DeleteAsync(root / "f"));
         Assert.Equal(["f"], await Names(files, root));
         await files.DeleteAsync(root / "f", tree: true);
         Assert.Empty(await Names(files, root));
@@ -195,8 +199,8 @@ public abstract class FilesChecks
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("content"));
         using (var text = new StreamReader(files.OpenRead(root / "a.txt"))) Assert.Equal("content", await text.ReadToEndAsync());
-        Assert.ThrowsAny<FileNotFoundException>(() => files.OpenRead(root / "none.txt"));
-        Assert.ThrowsAny<DirectoryNotFoundException>(() => files.OpenRead(root / "none" / "a.txt"));
+        Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.OpenRead(root / "none.txt")).Kind);
+        Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.OpenRead(root / "none" / "a.txt")).Kind);
     }
 
     [Fact]
@@ -204,7 +208,7 @@ public abstract class FilesChecks
     {
         var (files, root) = Open();
         await files.CreateFolderAsync(root / "f");
-        await Assert.ThrowsAnyAsync<IOException>(() => files.ReadAsync(root / "f").AsTask());
+        await Refused(FileFaultKind.Taken, async () => await files.ReadAsync(root / "f"));
     }
 
     [Fact]
@@ -213,7 +217,7 @@ public abstract class FilesChecks
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
         Assert.Equal(await files.TrueNameAsync(root) / "a.txt", await files.TrueNameAsync(root / "a.txt"));
-        await Assert.ThrowsAnyAsync<FileNotFoundException>(() => files.TrueNameAsync(root / "none.txt").AsTask());
+        await Refused(FileFaultKind.NotFound, async () => await files.TrueNameAsync(root / "none.txt"));
     }
 
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);   // a watch that never tells fails here rather than holding the run
@@ -359,7 +363,7 @@ public abstract class FilesChecks
     {
         var (files, root) = Open();
         Assert.Throws<ArgumentOutOfRangeException>(() => files.Watch(root, most: 0));
-        Assert.Throws<DirectoryNotFoundException>(() => files.Watch(root / "not-there", most: 10));
+        Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.Watch(root / "not-there", most: 10)).Kind);
         await using var watch = files.Watch(root, most: 10);
         var changes = watch.Changes();
         _ = changes.GetAsyncEnumerator();

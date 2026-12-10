@@ -22,7 +22,7 @@ public sealed class MemoryFilesTests : FilesChecks
         await files.CreateFolderAsync(here);
         await files.CreateFolderAsync(there);
         await files.WriteWholeAsync(here / "a.bin", new byte[] { 1 });
-        await Assert.ThrowsAsync<IOException>(() => files.MoveAsync(here / "a.bin", there / "a.bin").AsTask());
+        await FilesChecks.Refused(FileFaultKind.Other, () => files.MoveAsync(here / "a.bin", there / "a.bin"));
         Assert.Equal(new byte[] { 1 }, await files.ReadAsync(here / "a.bin"));
         Assert.Null(await files.ReadAsync(there / "a.bin"));
     }

@@ -161,8 +161,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             if (++waits > 20) throw new InvalidOperationException("the write waits without end");
             waited += wait;
         }));
-        var refused = await Assert.ThrowsAsync<IOException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());
-        Assert.Equal(32, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // held so: a sharing violation
+        await FilesChecks.Refused(FileFaultKind.Busy, () => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }));   // held so: a sharing violation
         Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
         holder.Dispose();
         Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
@@ -209,8 +208,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
             waited += wait;
         }));
-        var refused = await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "a.bin").AsTask());
-        Assert.Equal(32, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // held so: a sharing violation
+        await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(root / "a.bin"));   // held so: a sharing violation
         Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
         Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
     }
@@ -228,8 +226,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
         }));
-        var refused = await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "tree", tree: true).AsTask());
-        Assert.Equal(32, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // the hold, not "not empty"
+        await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(root / "tree", tree: true));   // the hold, not "not empty"
     }
 
     [Fact]
@@ -242,8 +239,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             using var holder = Held("a.bin");
             var files = new SystemFiles(new AtOnce(_ => throw new InvalidOperationException("a read-only file was waited on")));
-            var refused = await Record.ExceptionAsync(() => files.DeleteAsync(root / "a.bin").AsTask());
-            Assert.True(refused is IOException or UnauthorizedAccessException, $"refused as {refused?.GetType().Name}: {refused?.Message}");
+            await FilesChecks.Refused(FileFaultKind.Denied, () => files.DeleteAsync(root / "a.bin"));
         }
         finally
         {
@@ -370,7 +366,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             File.Delete(scratch.Sub("a.bin"));
             Directory.CreateDirectory(scratch.Sub("a.bin"));
         }));
-        await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(root / "a.bin").AsTask());
+        await FilesChecks.Refused(FileFaultKind.Taken, () => files.DeleteAsync(root / "a.bin"));
         Assert.True(Directory.Exists(scratch.Sub("a.bin")));   // the folder is not the file it was asked to delete
     }
 
@@ -458,7 +454,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
         }));
-        await Assert.ThrowsAsync<IOException>(() => files.DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true).AsTask());
+        await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true));
         Assert.Empty(Directory.EnumerateFileSystemEntries(held));   // all it could take went; the folder waits for the program
     }
 
@@ -540,8 +536,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         await files.CreateFolderAsync(root / "above" / "watched");
         await using (var watch = files.Watch(root / "above" / "watched", most: 1000))
         {
-            var refused = await Record.ExceptionAsync(() => files.MoveAsync(root / "above", root / "moved").AsTask());
-            Assert.True(refused is IOException or UnauthorizedAccessException, $"refused as {refused?.GetType().Name ?? "nothing"}");
+            await Assert.ThrowsAsync<FileFault>(() => files.MoveAsync(root / "above", root / "moved").AsTask());
             Assert.NotNull(await files.StatAsync(root / "above" / "watched"));
         }
         await files.MoveAsync(root / "above", root / "moved");   // once the watch ended
@@ -556,8 +551,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             var (files, root) = (new SystemFiles(), Paths.FromSystem(scratch.Path));
             await files.WriteWholeAsync(root / "a.bin", new byte[] { 1 });
-            var refused = await Assert.ThrowsAsync<IOException>(() => files.MoveAsync(root / "a.bin", Paths.FromSystem(other) / "a.bin").AsTask());   // a copy is no step
-            Assert.Equal(17, Assert.IsType<System.ComponentModel.Win32Exception>(refused.InnerException).NativeErrorCode);   // not the same device
+            await FilesChecks.Refused(FileFaultKind.Other, () => files.MoveAsync(root / "a.bin", Paths.FromSystem(other) / "a.bin"));   // a copy is no step: not the same device
             Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
             Assert.False(File.Exists(Path.Combine(other, "a.bin")));
         }
@@ -577,7 +571,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         try
         {
             var files = new SystemFiles(new AtOnce(_ => throw new InvalidOperationException("a read-only file was waited on")));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }).AsTask());
+            await FilesChecks.Refused(FileFaultKind.Denied, () => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }));
         }
         finally
         {
