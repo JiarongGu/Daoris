@@ -382,21 +382,25 @@ public sealed class CoreTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
+        var (asker, taker) = (Boxes.Of(a), Boxes.Of(c));
         b.Policy(Rule(Effect.Allow, "*"));
-        long Ask(bool take)
+        b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = taker, sink = true }));
+        long Ask(string to, long? by = null)
         {
-            var seq = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
-            if (take) b.Step(new Command.Begin(c, Boxes.Of(c), seq));
+            var seq = b.Send(a, new Message("note@1", to, "task-1") { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
+            if (by is { } p) b.Step(new Command.Begin(p, to, seq));
             return seq;
         }
-        string? Told(long seq) => b.All.Messages.SingleOrDefault(m => m.Message.To == Boxes.Of(c) && m.Message.Cause == seq)?.Message.Kind;
+        string Told(long seq) => string.Join(", ", b.All.Messages.Where(m => m.Message.Cause == seq).Select(m => $"{m.Message.To} {m.Message.Kind}"));
 
-        var (untaken, late) = (Ask(take: false), Ask(take: true));
+        var (untaken, late, own, caught) = (Ask(taker), Ask(taker, c), Ask(asker, a), Ask("tool.edit"));
         b.Pass(TimeSpan.FromMinutes(5));
-        var withdrawn = Ask(take: true);
+        var withdrawn = Ask(taker, c);
         b.Send(a, Verb(Kinds.Cancel, new { seq = withdrawn }));
-        var orphaned = Ask(take: true);
+        var orphaned = Ask(taker, c);
         b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = a }));
-        Assert.Equal([null, Kinds.TimedOut, Kinds.Ended, Kinds.Ended], new[] { untaken, late, withdrawn, orphaned }.Select(Told));
+        var (timedOut, ended) = ($"{asker} {Kinds.TimedOut}", $"{taker} {Kinds.Ended}");
+        Assert.Equal([timedOut, $"{taker} {Kinds.TimedOut}, {timedOut}", timedOut, timedOut, ended, ended],
+            new[] { untaken, late, own, caught, withdrawn, orphaned }.Select(Told));
     }
 }
