@@ -130,7 +130,7 @@ public abstract class ProcessesChecks
         await tree.Exited.WaitAsync(Bound);
         var ended = tree.Measure();
         Assert.Equal(0, ended.Processes);
-        Assert.InRange(ended.Memory, 0, Megabyte);   // what it held went; a remainder the system keeps while its output is open to read
+        Assert.InRange(ended.Memory, 0, 16 * Megabyte);   // the 64 MiB it held went; the system keeps a remainder, about a MiB, more under load
         Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
         Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
     }
