@@ -46,8 +46,11 @@ public abstract class FilesChecks
         await files.WriteWholeAsync(root / stale, Bytes("half"));
         await files.WriteWholeAsync(root / anothers, Bytes("half"));
         await files.WriteWholeAsync(root / ".a.txt.old.tmp", Bytes("a file of someone's own"));
+        var folder = TempNames.For("a.txt");
+        await files.CreateFolderAsync(root / folder / "inside");   // a folder of someone's own, though named as a temp
         await files.WriteWholeAsync(root / "a.txt", Bytes("whole"));
-        Assert.Equal(new[] { anothers, ".a.txt.old.tmp", "a.txt" }.Order(StringComparer.Ordinal), await Names(files, root));
+        Assert.Equal(new[] { anothers, ".a.txt.old.tmp", folder, "a.txt" }.Order(StringComparer.Ordinal), await Names(files, root));
+        Assert.Equal(["inside"], await Names(files, root / folder));
     }
 
     [Fact]

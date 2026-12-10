@@ -219,11 +219,11 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         return path;
     }
 
-    /// <summary>What a dead writer left of the file: its temps beside it.</summary>
+    /// <summary>What a dead writer left of the file: the files beside it named as its temps, never a folder.</summary>
     void ClearTemps(FilePath path)
     {
         if (path.Parent is { } folder)
-            foreach (var stale in Children(folder).Where(c => TempNames.IsTempOf(c.Name, path.Name)).ToList()) nodes.Remove(stale);
+            foreach (var stale in Children(folder).Where(c => TempNames.IsTempOf(c.Name, path.Name) && !nodes[c].IsFolder).ToList()) nodes.Remove(stale);
     }
 
     bool IsFolder(FilePath path) => path.IsRoot || nodes.TryGetValue(path, out var node) && node.IsFolder;
