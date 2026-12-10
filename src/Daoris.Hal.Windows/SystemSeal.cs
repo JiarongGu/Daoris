@@ -46,7 +46,11 @@ public sealed class SystemSeal : ISeal
             }
             finally { LocalFree(Cleared(output)); }
         }
-        finally { Marshal.FreeHGlobal(Cleared(input)); }
+        finally
+        {
+            Marshal.FreeHGlobal(Cleared(input));
+            if (protect) CryptographicOperations.ZeroMemory(data);
+        }
     }
 
     /// <summary>Zeroed first: one side of each call holds the plain key.</summary>

@@ -15,7 +15,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   program, choosing a runner) are pure and tested by tables; the system calls around them are thin. Tests split the
   same way: `Daoris.Hal.Tests` (the path value, the folders, the stand-ins held to each contract) runs on every landing
   in a few seconds; `Daoris.Hal.Windows.Tests` (the rules' tables and the contract's checks on the real system) runs
-  when the branch changes what it builds from (`onChange`), and goes as deep as it needs.
+  when the branch changes what it builds from (`onChange`), and holds to what only the real system shows.
 - .NET's own libraries first; a system call only where they lack one, its reason in this note.
 
 ## The parts
@@ -59,8 +59,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   safe to send again unchanged, though not at once (a whole write leaves the old content, a tree delete goes on where it
   stopped), and a stream `OpenRead` gave fails later as streams do. Windows absorbs what another program's hold refuses
   for a moment (a scanner or an indexer holds what was just written without sharing its deletion, for up to about a
-  second) in a whole write's rename and a delete: ten waits doubling from 1 ms to 512 ms, never past the caller's
-  cancel, then a sharing hold is told `Busy` and a denial `Denied`.
+  second) in a whole write's rename and a delete: ten waits doubling from 1 ms to 512 ms, which only a whole write's
+  cancel stops (`DeleteAsync` takes no token: its patience, about a second, is not cancelled), then a sharing hold is
+  told `Busy` and a denial `Denied`.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams: a sealed value opens for this user,
   and on another machine only where the user's profile roams. On Windows config is in the roaming application data and
@@ -89,10 +90,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   and changes nothing after the end or a kill, or where no helper is named. A tree is told stopped when it ended after an
   ask went out (on Windows, once the helper started) and without Daoris's kill, its code carried: after, not by it (a
   program that finished as the ask came, or one whose helper failed, is told stopped with its code); killed as before;
-  else finished, as a program that ends at its input's end. On Windows the ask is Ctrl+Break to group 0 of the tree's own
+  else finished, as a program that ends at its input's end. A stopped program's code is the system's (Windows'
+  0xC000013A for one that took no handler, the stand-in's 130). On Windows the ask is Ctrl+Break to group 0 of the tree's own
   hidden console (no process group of its own, which would turn Ctrl+C off for the tree and miss a child with its own
   group). Attaching to a console is process-wide, so a helper sends it: the composing host started again with the
-  helper's verb, the root's id and its own (as Chromium starts its helpers), which frees its console, attaches to the
+  helper's verb, the root's id and its own (as Chromium starts its helpers; the helper's own arguments only start the
+  host, the verb follows them and is the host's first), which frees its console, attaches to the
   root's, refuses one the host itself is on, takes a handler that returns TRUE for the event (a null handler ignores only
   Ctrl+C) and sends it; it exits 0 sent, non-zero otherwise. The host names the helper by its own file's full path: the
   helper starts under its tree's lock, which a kill of that tree waits for. The helper is a tree held by the program's:
@@ -177,8 +180,8 @@ appends and access lists, per-process detail inside a tree, services and autosta
 Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
 - A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) or maps it as
   an image holds a whole write or a delete of it back: Windows' implementation absorbs it inside the one act, a wait of up
-  to about a second, measured (seen 12-09, twice in fifty runs; Git retries an unlink, Orca a tree delete), never past the
-  caller's cancel, then the refusal is `Busy` (a sharing hold) or `Denied`, a tree perhaps part gone. A denial that will not
+  to about a second, measured (seen 12-09, twice in fifty runs; Git retries an unlink, Orca a tree delete), a delete's
+  not cancelled, then the refusal is `Busy` (a sharing hold) or `Denied`, a tree perhaps part gone. A denial that will not
   pass but cannot be told from such a hold (an access list that lets Daoris make the temp and not replace the file)
   costs that second too; a whole write over a read-only file or a folder, and a delete of a read-only file, are refused
   at once.
@@ -235,6 +238,23 @@ Known limits of the processes, from slice 2's reviews:
   path under the tree's lock. The helper's end before the root's handle closes, a hung helper ended at the program's end,
   the host's own console refused and no helper named are code, with no check of their own.
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
+- Windows details the contract leaves out: a start refused at a quota with no process cap around it is `System`, under a
+  cap `AtCap`; the notice of the process cap is not promised by the system; a tree's memory once it ended is the
+  remainder the system keeps for each ended program (up to about a MiB, more under load), held while the output it wrote
+  is open and let go soon after the tree is disposed; a tree whose last reading failed answers `Measure` with an
+  `InvalidOperationException`, as a group does.
+- DPAPI may answer corrupted bytes as opened (Microsoft documents some blobs that way): the vault above verifies its
+  payload before it takes the value.
+- A folder readable but not listable is watched as not found (the system's watcher reports the failed open so).
+- `cmd.exe` drops an environment past its limit: a batch launcher then cannot find its tools, as with a command line past
+  its own limit.
+- A device name such as `nul` passes as a path (`ToSystem` does not look for one).
+- A folder move raced into a file between the look and the move may copy across a mount under one drive's root, not
+  one step.
+- A wait registration failing after a start, or a refused job termination, can leave a tree to its job's close or hold
+  its disposal.
+- The link-swap test needs developer mode for a symbolic link, and a swapper starved past the walk fails it, the walk being
+  correct; the delete's guard is kept on 500 files, which the swap measured within thirty deletions.
 - A tree's end is its program's own: what it started is being ended then, not yet gone, so a reading at the end, and the
   reading a disposal keeps, may still count a descendant being ended and its memory; a group's process cap may count it
   too, and refuse a start just after. A program stuck in a driver's wait that cannot be cut short holds its own end.

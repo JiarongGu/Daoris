@@ -1,7 +1,7 @@
 namespace Daoris.Hal;
 
-/// <summary>What to start: a program, found as the system finds it (a bare name on the environment's PATH, never in the
-/// working folder) or by its path (relative to the working folder), its arguments one by one, exactly the environment
+/// <summary>What to start: a program, a bare name found on the environment's PATH (never in the working folder) or a path
+/// in the system's own spelling (relative to the working folder), its arguments one by one, exactly the environment
 /// given (a caller that wants the host's copies it), and the folder it runs in.</summary>
 public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder)
 {
@@ -21,9 +21,8 @@ public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, 
 }
 
 /// <summary>Why a program never started. Unrepresentable: an argument or variable the system cannot carry as given (a NUL,
-/// a name that is empty or holds `=`; on a system, what else it cannot hold, such as a command line past its limit).
-/// AtCap: its group, or one around it, holds as many processes as its cap allows (on Windows, under such a cap, or another
-/// of the system's quotas is spent).</summary>
+/// a name that is empty or holds `=`, or what else a system cannot hold). AtCap: its group, or one around it, holds as
+/// many processes as its cap allows.</summary>
 public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System }
 
 /// <summary>A start: the program running as a tree, or why it never started (a value, with nothing left behind).</summary>
@@ -39,8 +38,8 @@ public abstract record StartResult
 public enum ExitKind { Finished, Stopped, Killed }
 
 /// <summary>How a program ended: on its own, with its code; stopped, after an ask went out and with no kill, with its
-/// code (after, not by it: a program that finished as the ask came is told stopped too); or killed (the code is the
-/// system's).</summary>
+/// code (after, not by it: a program that finished as the ask came is told stopped too); or killed. A code is the
+/// system's: a program the ask ended has the code its system gives, which differs between systems.</summary>
 public sealed record Exit(ExitKind Kind, int Code);
 
 /// <summary>The system's part of a group, which <see cref="Group"/> stands on: where its programs start (each in every place
@@ -96,8 +95,8 @@ public interface IGroup : IProcesses, IAsyncDisposable
 
     /// <summary>Told when a cap is reached, each kind once until it is set anew (<see cref="CapReached.Tell"/>): its memory past
     /// the notice (a notice set anew below what the group holds tells at once or at its next allocation); a start
-    /// refused at the process cap (a start of Daoris's is refused as <see cref="StartFailure.AtCap"/> besides).
-    /// Windows does not promise its notice of the process cap.</summary>
+    /// refused at the process cap (a start of Daoris's is refused as <see cref="StartFailure.AtCap"/> besides;
+    /// a system may not promise its notice of it).</summary>
     event Action<CapReached>? Reached;
 }
 
@@ -120,9 +119,9 @@ public interface ITree : IAsyncDisposable
     Task<Exit> Exited { get; }
 
     /// <summary>What the whole tree has used, read now, what ended in it included; once it is disposed, what it had used then.
-    /// At its end what it started is being ended, so a reading then may still count a descendant and its memory. Once it ended, its memory is what the system still keeps for its ended programs: on Windows a remainder of each (up
-    /// to about a MiB, more under load), held while the output it wrote is open to read and let go by the system soon after the tree is
-    /// disposed.</summary>
+    /// At its end what it started is being ended, so a reading then may still count a descendant and its memory; once it
+    /// ended, its memory is what the system still keeps for its ended programs. Where that last reading failed, an
+    /// <see cref="InvalidOperationException"/>, as a group's.</summary>
     Usage Measure();
 
     /// <summary>Ends the whole tree at once; after the program's own end it changes nothing. Disposing does the same for a tree

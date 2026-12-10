@@ -18,7 +18,7 @@ namespace Daoris.Hal.Windows;
 /// A start elsewhere in the host that inherits every handle (`Process.Start`) during one of these starts can still take
 /// a pipe end: Daoris starts its programs here only. The ask is sent by <see cref="Breaker"/> in the helper the
 /// composing host names, its own file by full path (the start runs under the tree's lock), or skipped where it names
-/// none. A group's place is a job of its own, nested in its outer group's and
+/// none; the helper's arguments only start the host, the verb follows them as the host's first. A group's place is a job of its own, nested in its outer group's and
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
 /// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
 /// notification limit (the one the system promises to tell), a process cap its hard limit, a processor share its hard
@@ -308,24 +308,24 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
 
         /// <summary>A notice of the job's, on the port's thread. A memory notice is told only while the job holds more than the
         /// notice set now: one queued from caps since replaced uses no arming of the new ones, and the system's, spent on it,
-        /// is armed again.</summary>
+        /// is armed again. The caps and their arming are read under the lock <see cref="Cap"/> holds.</summary>
         void Notice(uint message)
         {
-            if (released) return;
-            switch (message)
+            CapKind? told = null;
+            lock (Shares)
             {
-                case NotificationLimitReached when given.MemoryNotice is { } notice:
-                    if (Measuring(job).Memory > notice) Tell(CapKind.MemoryNotice);
-                    else lock (Shares) if (!released) ReadViolation();
-                    break;
-                case ActiveProcessLimitReached: Tell(CapKind.Processes); break;
+                if (released) return;
+                switch (message)
+                {
+                    case NotificationLimitReached when given.MemoryNotice is { } notice:
+                        if (Measuring(job).Memory > notice) told = CapKind.MemoryNotice;
+                        else ReadViolation();
+                        break;
+                    case ActiveProcessLimitReached: told = CapKind.Processes; break;
+                }
+                if (told is { } kind) lock (armed) if (!armed.Remove(kind)) told = null;
             }
-        }
-
-        void Tell(CapKind kind)
-        {
-            lock (armed) if (!armed.Remove(kind)) return;
-            CapReached.Tell(Reached, new(kind));
+            if (told is { } tell) CapReached.Tell(Reached, new(tell));
         }
 
         /// <summary>Out of the groups around it first, so no share set around it reaches its job once closed.</summary>
@@ -370,7 +370,7 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
         readonly ProcessWait signal;
         readonly RegisteredWaitHandle wait;
         readonly SystemProcesses owner;
-        bool over, disposed, killed, asked;   // killed: by Daoris, not the tree's end with its root; over: the root has ended
+        bool over, disposed, killed, asked, lost;   // killed: by Daoris, not the tree's end with its root; over: the root has ended; lost: its last reading failed
         ITree? helper;
         Usage? last;   // what it had used, read as it was disposed
         Task? disposing;   // one disposal, which a second awaits
@@ -391,7 +391,7 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
 
         public Usage Measure()
         {
-            lock (gate) return last ?? Measuring(job);
+            lock (gate) return last ?? (lost ? throw new InvalidOperationException("the tree has ended and its last reading failed") : Measuring(job));
         }
 
         // The end, told as the root's wait fires, its kind from what Daoris did, fixed in the hold of the gate that reads the
@@ -468,7 +468,8 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
                 await Error.DisposeAsync();
                 process.Dispose();
                 try { lock (gate) last = Measuring(job); }   // once Daoris let go of what ended (see the contract's Measure)
-                finally { job.Dispose(); }   // released though its reading failed, which the disposal then tells
+                catch (Win32Exception) { lock (gate) lost = true; }   // kept for Measure, as a group keeps it
+                finally { job.Dispose(); }
             }
         }
     }
