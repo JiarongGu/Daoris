@@ -32,9 +32,9 @@ more with the evidence it lacked (the platform's tree walk, the guards, the kern
 - Two projects because the build must hold the split: only the port references the platform.
 
 ## The cost
-Every agent act is about four rows (the ask, its decision, the take, the answer), never content. A busy agent-hour
-(about 18,000 reads, 1,800 writes, 180 starts) is 60,000 to 120,000 rows, some tens of MB; five sessions write a few
-hundred MB a day before retention. The record's period segments and the retention service (record readers, this
+Every agent act is about six rows (the ask and its decision, the take, the answer and its decision, the request's
+end), never content. A busy agent-hour (about 18,000 reads, 1,800 writes, 180 starts) is about 120,000 rows, some tens
+of MB; five sessions write a few hundred MB a day before retention. The record's period segments and the retention service (record readers, this
 layer) bound it.
 
 ## Slices
@@ -50,6 +50,7 @@ layer) bound it.
 ## 1. A taker told
 A request taken and then ended without its answer (at its deadline, by its asker's cancel, or with its asker's end)
 is told to the box that took it, the notice's cause the request: `kernel.timed_out` at the deadline, `kernel.ended`
-when its asker took it back or ended. The asker was told already; the taker was not, so a long act (a tree delete, a
-start) ran on for no one. A request not yet taken tells only its asker, and its reader's take is refused. A sink's
-holder reads nothing and is told nothing.
+when its asker took it back or ended. Before, a long act (a tree delete, a start) ran on for no one. The box's present
+reader holds the request, as it does to answer it, so an address bound again tells its new reader. A box no one live
+reads (a sink) is told nothing, nor one the asker reads itself: it took the request back, is ending, or hears the
+deadline as the asker. A request not yet taken has no taker to tell; its reader's take is refused.

@@ -42,7 +42,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - bind an address;
   - cancel.
 - **Waiting** (`Core.cs`): a request ends once, by its reply, at its deadline, or when its holder ends. A taken request
-  that ends without its reply is told to its taker, so the act stops (`38-machine.md`). A held message
+  that ends at its deadline, by its asker's cancel or with its asker's end is told to the box that took it, so an act
+  no one waits for can stop (`38-machine.md`). A held message
   remembers what its holders approved and is asked only what is new. A timer is judged again when it fires.
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
   reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Begin`) before acting on

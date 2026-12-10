@@ -514,11 +514,13 @@ public static partial class Core
         }
     }
 
-    /// <summary>A request ends without its answer: closed, and told to whoever took it, so an act in progress stops for no one.</summary>
+    /// <summary>A request ends without its answer: closed, and told to the box that took it, so an act no one waits for can stop. A box no one live reads is
+    /// told nothing, nor one its asker reads, who knows already.</summary>
     static void Abandon(State s, Changes x, OpenRequest r, string kind, DateTimeOffset now)
     {
         Close(s, x, r.Seq);
-        if (r.Taken) Emit(s, x, new Message(kind, r.Holder, r.Subject) { Cause = r.Seq }, now);
+        if (r.Taken && Readable(s, r.Holder) && !(r.Asker is { } asker && s.Reads(asker, r.Holder)))
+            Emit(s, x, new Message(kind, r.Holder, r.Subject) { Cause = r.Seq }, now);
     }
 
     // ---- time ----
