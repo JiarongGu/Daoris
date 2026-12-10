@@ -41,24 +41,24 @@ public static class Behaviour
         return await broken.Task;
     }
 
-    /// <summary>The output, one line at a time: the signal's `break` comes from another thread and waits its turn.</summary>
+    /// <summary>The output, one line at a time: the signal's `break` comes from another thread and waits for the line in hand.</summary>
     sealed class Speaker(StreamWriter output)
     {
-        readonly SemaphoreSlim turn = new(1, 1);
+        readonly SemaphoreSlim one = new(1, 1);
 
         public async Task Say(string? line, CancellationToken ct)
         {
-            await turn.WaitAsync(ct);
+            await one.WaitAsync(ct);
             try { await output.WriteLineAsync(line); }
-            finally { turn.Release(); }
+            finally { one.Release(); }
         }
 
         public void SayNow(string line)
         {
-            turn.Wait();
+            one.Wait();
             try { output.WriteLine(line); }
             catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }   // it ended meanwhile
-            finally { turn.Release(); }
+            finally { one.Release(); }
         }
     }
 

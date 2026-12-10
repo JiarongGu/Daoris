@@ -15,7 +15,7 @@ namespace Daoris.Hal.Windows;
 public sealed class SystemFiles(TimeProvider time) : IFiles
 {
     /// <summary>The waits of an act another program's hold refuses for a moment (a scanner or an indexer looking at what was
-    /// just written holds a file without sharing its deletion): a whole write's rename, a delete, a turn. Ten, doubling from 1 ms
+    /// just written holds a file without sharing its deletion): a whole write's rename, a delete. Ten, doubling from 1 ms
     /// to 512 ms, about a second in all, then the refusal is told.</summary>
     static readonly TimeSpan[] HeldWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
 
@@ -47,9 +47,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     }
 
     public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => await Whole(path, content, replace: true, ct);
-
-    /// <summary>Its temp gone where it does not land; of writers racing to one place exactly one lands (design 56's spike-7).</summary>
-    public ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => Whole(path, content, replace: false, ct);
 
     async ValueTask<bool> Whole(FilePath path, ReadOnlyMemory<byte> content, bool replace, CancellationToken ct)
     {
@@ -133,22 +130,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
         if (error != 0) throw Failure(to, error);   // another volume among them: a copy is no one step
         return ValueTask.CompletedTask;
-    }
-
-    /// <summary>A turn at the place: a file opened sharing nothing, gone when the turn is let go or its process ends. Another's
-    /// turn is waited out as a whole write waits out a hold, then refused.</summary>
-    public async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        var native = Native(path);
-        if (AttributesOf(native) is { } there && there.HasFlag(FileAttributes.Directory)) throw new IOException($"'{path}' is a folder");
-        SafeFileHandle? handle = null;
-        var refused = await Patiently(() =>
-        {
-            handle = CreateFileW(native, GenericRead | DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.OpenOrCreate, DeleteOnClose | OpenReparsePoint, IntPtr.Zero);   // a link there goes, never what it points to
-            return handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
-        }, error => Passing(error, native), ct);
-        return refused == 0 ? handle! : throw Failure(path, refused);
     }
 
     /// <summary>Every entry goes by its own handle, opened as itself (<see cref="Unlinking"/>); a file, or a folder, waits out

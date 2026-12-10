@@ -6,15 +6,12 @@ namespace Daoris.Testing;
 /// (held to them by <see cref="FilesChecks"/>), every root already there, names compared ordinally. A watch is told each
 /// change as it is made: a whole write as its file (it makes no temp), a move as both its places, a delete as its place;
 /// what a change tells is told once the change is made and the stand-in's lock let go, so a watch's reader, or its skip,
-/// may use the files meanwhile. A turn is held in memory and makes no file; another's is waited out a second on its clock,
-/// as long as the system's patience.</summary>
+/// may use the files meanwhile.</summary>
 public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 {
-    static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
     readonly TimeProvider time = time ?? TimeProvider.System;
     readonly object gate = new();
     readonly Dictionary<FilePath, Node> nodes = [];
-    readonly Dictionary<FilePath, SemaphoreSlim> turns = [];
     readonly List<(FilePath Folder, Watching Watch)> watches = [];
 
     sealed record Node(byte[]? Content, DateTimeOffset Modified)
@@ -58,50 +55,6 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         ClearTemps(path);
         nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
         Changing(path, told);
-    }
-
-    public ValueTask<bool> CreateWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        List<Action> told = [];
-        lock (gate)
-        {
-            if (nodes.TryGetValue(path, out var there) && !there.IsFolder)
-            {
-                ClearTemps(path);
-                return ValueTask.FromResult(false);
-            }
-            Write(path, content, told);   // a folder there refused as a whole write refuses it
-        }
-        Tell(told);
-        return ValueTask.FromResult(true);
-    }
-
-    public async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        SemaphoreSlim turn;
-        lock (gate)
-        {
-            if (IsFolder(path)) throw new IOException($"'{path}' is a folder");
-            if (path.Parent is { } folder && !IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-            if (!turns.TryGetValue(path, out turn!)) turns[path] = turn = new SemaphoreSlim(1, 1);
-        }
-        using var patience = new CancellationTokenSource(Patience, time);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, patience.Token);
-        try { await turn.WaitAsync(either.Token); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new IOException($"'{path}' is another's turn"); }
-        return new Turn(turn);
-    }
-
-    sealed class Turn(SemaphoreSlim turn) : IDisposable
-    {
-        int gone;
-
-        public void Dispose()
-        {
-            if (Interlocked.Exchange(ref gone, 1) == 0) turn.Release();
-        }
     }
 
     public ValueTask<Entry?> StatAsync(FilePath path)

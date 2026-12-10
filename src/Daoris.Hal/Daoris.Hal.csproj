@@ -2,8 +2,4 @@
   <!-- The platform layer's contract (design 56, docs/rebuild/37-platform.md): what Daoris does with the machine, in words no
        system owns. It references nothing; each system's implementation references it (Daoris.Hal.Windows). -->
   <Import Project="..\Rebuild.props" />
-  <ItemGroup>
-    <!-- The keyring's format and recovery code are the keeper's own, tested as written down beside it. -->
-    <InternalsVisibleTo Include="Daoris.Hal.Tests" />
-  </ItemGroup>
 </Project>

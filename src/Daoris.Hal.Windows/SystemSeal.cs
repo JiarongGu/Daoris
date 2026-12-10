@@ -1,25 +1,31 @@
 using System.ComponentModel;
+using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>The keyring's system slot on Windows (<see cref="ISystemSlot"/>): the bytes in a blob the system's data
-/// protection seals for this user (DPAPI), its prompt forbidden. ERROR_INVALID_DATA and ERROR_INVALID_PARAMETER, what a
-/// damaged or cut blob gave (design 56's spike-7), say waiting will not help; every other refusal (another user's blob,
-/// another machine's, a reset password's: NTE_BAD_KEY_STATE) may open yet. It is called directly, as .NET's shared
-/// framework has no call for it (`ProtectedData` is a package of its own), with no entropy, which would sit beside the
-/// blob and protect nothing.</summary>
-public sealed class Dpapi : ISystemSlot
+/// <summary>The seal on Windows: the value in a blob the system's data protection seals for this user (DPAPI), its prompt
+/// forbidden, behind the envelope's two bytes. ERROR_INVALID_DATA and ERROR_INVALID_PARAMETER, what a cut or altered blob gave
+/// (design 56's spike-7), say it is damaged; every other refusal (another user's blob, another machine's, a reset password's:
+/// NTE_BAD_KEY_STATE) may open yet. It is called directly, as .NET's shared framework has no call for it (`ProtectedData` is a
+/// package of its own), with no entropy, which would sit beside the blob and protect nothing.</summary>
+public sealed class SystemSeal : ISeal
 {
     const int InvalidData = 13, UiForbidden = 0x1;
+    const byte Format = 1, Dpapi = 1;
 
-    public byte[]? Seal(byte[] plain, out string why) => Crypt(plain, protect: true, out why, out _);
-
-    public byte[]? Open(byte[] blob, out bool damaged, out string why)
+    public byte[] Seal(ReadOnlySpan<byte> plain)
     {
-        var opened = Crypt(blob, protect: false, out why, out var error);
-        damaged = error is InvalidData or Native.InvalidParameter;
-        return opened;
+        var blob = Crypt(plain.ToArray(), protect: true, out var why, out _) ?? throw new CryptographicException(why);
+        return [Format, Dpapi, .. blob];
+    }
+
+    public Opened Open(ReadOnlySpan<byte> sealedValue)
+    {
+        if (sealedValue.Length < 2 || sealedValue[0] != Format || sealedValue[1] != Dpapi) return new Opened.Damaged("not a value this system sealed");
+        var plain = Crypt(sealedValue[2..].ToArray(), protect: false, out var why, out var error);
+        if (plain is not null) return new Opened.Value(plain);
+        return error is InvalidData or Native.InvalidParameter ? new Opened.Damaged(why) : new Opened.NotHere(why);
     }
 
     /// <summary>The data sealed or opened for this user, or none with the system's error.</summary>
