@@ -100,12 +100,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until it is set to another value
   (`Reached`; a handler is told apart, and one that throws ends nothing), and
   none ends anything (owner 12-09: a memory cap tells and slows, "其实直接杀死显得不合理"): a memory notice tells and
-  holds nothing back; a memory ceiling refuses an allocation past it, given only where asked for; a processor share holds
+  holds nothing back (no ceiling: no layer above asks for one, D417); a processor share holds
   its programs to so many processors' worth; a process cap refuses a start past it (`StartFailure.AtCap`). Slowing a group
   that passed its notice is the layer above's act, through its share, which tells the notice nothing again. A group
   inside another is held to the tighter of
   its own and each around it. On Windows they are the group's job's limits: the notice its notification limit (the one
-  the system promises to tell, armed again by reading the violation), the ceiling and the process cap its hard limits,
+  the system promises to tell, armed again by reading the violation), the process cap its hard limit,
   the share its hard rate, of the machine or of the rate around it.
 - **Load** (`ILoad`, `MachineLoad`, `DiskSpace`, `Usage`): a fresh reading per call, so nothing samples in the
   background and the asker derives a rate from two readings (`MachineLoad.Busy`; a tree's or group's processors' worth is its
@@ -238,16 +238,18 @@ Known limits of the processes, from slice 2's reviews:
 - On a machine with more than 64 logical processors, the machine's processor time and its busy share are those of the
   reading thread's primary processor group (`GetSystemTimes`); its processor count is every group's.
 - A processor share is the system's hard rate, which lets a burst shorter than about a second run at full speed and
-  holds what runs longer (half a processor held a busy thread to 0.53 of one over a second, let it 0.93 over 0.4 s).
-- A memory ceiling's own notice is the system's, which Windows does not promise to deliver; a notice at the ceiling's
-  value never fires, since the ceiling stops the memory first: a caller that must know sets a notice below it. A memory
+  holds what runs longer (half a processor held a busy thread to 0.53 of one over a second, let it 0.93 over 0.4 s). Its
+  real-system test therefore asserts only what tells the hold from its failure: a held half processor measures from 0.5 up to
+  about 0.7 over a second, so it is at most 0.85 (unheld, 1.0), and a group inside one whose share around changed is at
+  least 0.2 (rated against the old share it would get about 0.06); load only lowers a measure.
+- A process cap's own notice is the system's, which Windows does not promise to deliver. A memory
   notice is weighed against the memory held when Daoris takes it from the port, so a spike let go before then is passed
   over, the notice armed again.
 - A process cap counts programs and not their console hosts, which a reading counts (caps of two and three took two and
   three programs, read as four and six processes). A start in a group refused for a quota the system spent elsewhere is
   told as at a cap too.
 - A notice from caps just replaced, queued before they were, is told only if the group still holds more than the notice
-  set now; a ceiling's or a process cap's from just before may be told as the new caps'.
+  set now; a process cap's from just before may be told as the new caps'.
 - A job's memory now and at peak is read with `JobObjectMemoryUsageInformation`, a class the system answers and the SDK
   lists only as reserved; were a later Windows to refuse it, a reading would fail rather than guess.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's

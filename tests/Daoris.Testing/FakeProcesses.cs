@@ -109,8 +109,6 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
 
         public bool Full => caps.Processes is { } most && processes >= most;
 
-        public bool Refuses(long bytes) => caps.MemoryCeiling is { } most && memory + bytes > most;
-
         public void Add(long bytes, TimeSpan time, int alive)
         {
             (memory, processor, processes) = (memory + bytes, processor + time, processes + alive);
@@ -163,9 +161,8 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
                 },
                 Commit: bytes =>
                 {
-                    if (!Use(bytes, TimeSpan.Zero, 0)) return false;
+                    Use(bytes, TimeSpan.Zero, 0);
                     Interlocked.Add(ref committed, bytes);
-                    return true;
                 },
                 Busy: span => Use(0, span, 0));
             _ = Task.Run(async () =>
@@ -199,18 +196,12 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         public Stream Error { get; }
         public Task<Exit> Exited => exited.Task;
 
-        /// <summary>Counted by its meter and each group's, unless a group's ceiling refuses the memory.</summary>
-        bool Use(long bytes, TimeSpan processor, int alive)
+        /// <summary>Counted by its meter and each group's.</summary>
+        void Use(long bytes, TimeSpan processor, int alive)
         {
             lock (accounting)
             {
-                if (bytes > 0 && meters.FirstOrDefault(meter => meter.Refuses(bytes)) is { } refusing)
-                {
-                    refusing.Tell(CapKind.MemoryCeiling);
-                    return false;
-                }
                 foreach (var meter in meters) meter.Add(bytes, processor, alive);
-                return true;
             }
         }
 

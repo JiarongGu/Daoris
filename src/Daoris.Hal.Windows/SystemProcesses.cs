@@ -21,7 +21,7 @@ namespace Daoris.Hal.Windows;
 /// none. A group's place is a job of its own, nested in its outer group's and
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
 /// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
-/// notification limit (the one the system promises to tell), a ceiling and a process cap its hard limits, a processor
+/// notification limit (the one the system promises to tell), a process cap its hard limit, a processor
 /// share its hard rate (<see cref="JobRates"/>); the groups' jobs' notices come to one completion port, read by one thread.</summary>
 public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
 {
@@ -259,12 +259,11 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
         void Limit(Caps was, Caps caps)
         {
             lock (armed) CapReached.Arm(armed, was, caps);
-            if (unsure || caps.MemoryCeiling != was.MemoryCeiling || caps.Processes != was.Processes)
+            if (unsure || caps.Processes != was.Processes)
             {
                 var limits = new ExtendedLimits
                 {
-                    Basic = new BasicLimits { LimitFlags = (caps.MemoryCeiling is null ? 0 : JobMemory) | (caps.Processes is null ? 0 : ActiveProcess), ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
-                    JobMemoryLimit = (UIntPtr)(ulong)(caps.MemoryCeiling ?? 0),
+                    Basic = new BasicLimits { LimitFlags = caps.Processes is null ? 0 : ActiveProcess, ActiveProcessLimit = (uint)(caps.Processes ?? 0) },
                 };
                 if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
             }
@@ -319,7 +318,6 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
                     if (Measuring(job).Memory > notice) Tell(CapKind.MemoryNotice);
                     else lock (Shares) if (!released) ReadViolation();
                     break;
-                case JobMemoryLimitReached: Tell(CapKind.MemoryCeiling); break;
                 case ActiveProcessLimitReached: Tell(CapKind.Processes); break;
             }
         }
@@ -524,7 +522,7 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
     const int AccountingInformation = 1, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
     const int NotificationLimitInformation = 12, LimitViolationInformation = 13, CpuRateControlInformation = 15, MemoryUsageInformation = 28;
     const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcess = 0x8, JobMemory = 0x200;
-    const uint ActiveProcessLimitReached = 3, JobMemoryLimitReached = 10, NotificationLimitReached = 11;   // a job's notices
+    const uint ActiveProcessLimitReached = 3, NotificationLimitReached = 11;   // a job's notices
     const uint RateEnable = 0x1, RateHardCap = 0x4;
     const uint KillCode = 0xDA0510FF;   // the code a kill gives: no program's own
 

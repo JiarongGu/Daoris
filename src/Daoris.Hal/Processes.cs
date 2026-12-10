@@ -96,8 +96,8 @@ public interface IGroup : IProcesses, IAsyncDisposable
 
     /// <summary>Told when a cap is reached, each kind once until it is set anew (<see cref="CapReached.Tell"/>): its memory past
     /// the notice (a notice set anew below what the group holds tells at once or at its next allocation); an allocation
-    /// refused at the ceiling; a start refused at the process cap (a start of Daoris's is refused as
-    /// <see cref="StartFailure.AtCap"/> besides). Windows does not promise its notices of the last two.</summary>
+    /// a start refused at the process cap (a start of Daoris's is refused as <see cref="StartFailure.AtCap"/> besides).
+    /// Windows does not promise its notice of the process cap.</summary>
     event Action<CapReached>? Reached;
 }
 
