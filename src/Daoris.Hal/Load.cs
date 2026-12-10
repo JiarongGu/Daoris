@@ -1,32 +1,16 @@
 namespace Daoris.Hal;
 
-/// <summary>The platform's clock, which every reading and every cap reached tells its moment on: the time since the clock's
-/// own zero, by its timestamp, so a test's clock moves it as the test drives it.</summary>
-public static class PlatformClock
-{
-    public static TimeSpan Now(TimeProvider time) => At(time, time.GetTimestamp());
-
-    /// <summary>The moment of a timestamp already taken from the clock.</summary>
-    public static TimeSpan At(TimeProvider time, long timestamp) => time.GetElapsedTime(0, timestamp);
-}
-
 /// <summary>What a tree or a group has used, read at once (<see cref="ITree.Measure"/>, <see cref="IGroup.Measure"/>): its
 /// memory now and at its peak, as committed memory (what the system has promised its processes as their own, not what
 /// they share), the processor time it has had, and its processes alive (on Windows a program's console host among them),
-/// each counting what already ended in it. <see cref="At"/> is the reading's moment on the platform's clock: a rate is
-/// two readings apart, the asker choosing the period.</summary>
-public readonly record struct Usage(TimeSpan At, long Memory, long MemoryPeak, TimeSpan Processor, int Processes)
-{
-    /// <summary>The processors' worth used between two readings of one thing (1.5: one processor and a half all the while);
-    /// none when no time passed from the first to the second.</summary>
-    public static double Processors(Usage earlier, Usage later) =>
-        later.At > earlier.At ? (later.Processor - earlier.Processor) / (later.At - earlier.At) : 0;
-}
+/// each counting what already ended in it. The reading carries no moment: a rate is the asker's, from two readings and
+/// its own clock.</summary>
+public readonly record struct Usage(long Memory, long MemoryPeak, TimeSpan Processor, int Processes);
 
 /// <summary>The machine, read at once: its memory, all of it and what is free to give (what a program can be given without
 /// the system writing another's pages out), its processor time and how much of it was busy, both counted from its start
-/// over every processor, and how many processors it has.</summary>
-public readonly record struct MachineLoad(TimeSpan At, long MemoryTotal, long MemoryAvailable, TimeSpan ProcessorBusy, TimeSpan ProcessorTime, int Processors)
+/// over every processor, and how many processors it has. It carries no moment: the asker knows when it asked.</summary>
+public readonly record struct MachineLoad(long MemoryTotal, long MemoryAvailable, TimeSpan ProcessorBusy, TimeSpan ProcessorTime, int Processors)
 {
     /// <summary>The share of all its processor time the machine was busy between two readings, from 0 to 1; none when no
     /// processor time passed from the first to the second.</summary>
@@ -43,6 +27,6 @@ public interface ILoad
 {
     MachineLoad Machine();
 
-    /// <summary>The space of the volume holding the folder; a folder not there is refused (<see cref="DirectoryNotFoundException"/>).</summary>
+    /// <summary>The space of the volume holding the folder; a folder not there is a <see cref="FileFault"/> (<see cref="FileFaultKind.NotFound"/>), as every refusal of a place is.</summary>
     DiskSpace Disk(FilePath folder);
 }

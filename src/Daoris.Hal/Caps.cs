@@ -19,8 +19,8 @@ public sealed record Caps(long? MemoryNotice = null, long? MemoryCeiling = null,
 
 public enum CapKind { MemoryNotice, MemoryCeiling, Processes }
 
-/// <summary>A cap a group reached, and when, on the platform's clock.</summary>
-public sealed record CapReached(CapKind Kind, TimeSpan At)
+/// <summary>A cap a group reached; when its asker learns of it is its own to note.</summary>
+public sealed record CapReached(CapKind Kind)
 {
     /// <summary>Tells each handler on the thread pool, apart from the one that reached the cap and from each other: a handler
     /// that throws keeps no other from being told, and ends nothing. Every implementation tells so.</summary>

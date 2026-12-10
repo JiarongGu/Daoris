@@ -10,7 +10,7 @@ public delegate Task<int> FakeProgram(ProgramIo io, CancellationToken killed);
 /// registered with its logic, run on the pool over in-memory pipes; a working folder must be a folder of the files given.
 /// What a program commits and the processor time it says it used are counted, by its tree and by each group around it;
 /// a group's caps hold as a system's do, but for a processor share, which is kept and given back and holds nothing back.
-/// Its stop waits on the clock given, and its readings are taken on it. Held to the system's rules by
+/// Its stop waits on the clock given. Held to the system's rules by
 /// <see cref="ProcessesChecks"/>.</summary>
 public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IProcesses
 {
@@ -38,7 +38,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         lock (accounting)
             if (around.FirstOrDefault(meter => meter.Full) is { } full)
             {
-                full.Tell(CapKind.Processes, clock);
+                full.Tell(CapKind.Processes);
                 return new StartResult.NotStarted(StartFailure.AtCap, "the group holds as many programs as its cap allows");
             }
         return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, clock, around, accounting));
@@ -60,14 +60,14 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         public Usage Measure()
         {
-            lock (owner.accounting) return meter.Reading(owner.clock);
+            lock (owner.accounting) return meter.Reading();
         }
 
         public Caps Cap(Caps caps)
         {
             lock (owner.accounting)
             {
-                meter.Cap(caps, owner.clock);
+                meter.Cap(caps);
                 processors = caps.Processors;
                 return caps with { Processors = Held() };
             }
@@ -100,30 +100,30 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         /// <summary>The caps in place of those before, each armed when set to a value it did not have; a notice set anew below
         /// what it holds tells at once.</summary>
-        public void Cap(Caps given, TimeProvider clock)
+        public void Cap(Caps given)
         {
             CapReached.Arm(armed, caps, given);
             caps = given;
-            if (given.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice, clock);
+            if (given.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice);
         }
 
         public bool Full => caps.Processes is { } most && processes >= most;
 
         public bool Refuses(long bytes) => caps.MemoryCeiling is { } most && memory + bytes > most;
 
-        public void Add(long bytes, TimeSpan time, int alive, TimeProvider clock)
+        public void Add(long bytes, TimeSpan time, int alive)
         {
             (memory, processor, processes) = (memory + bytes, processor + time, processes + alive);
             peak = Math.Max(peak, memory);
-            if (bytes > 0 && caps.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice, clock);
+            if (bytes > 0 && caps.MemoryNotice is { } notice && memory > notice) Tell(CapKind.MemoryNotice);
         }
 
-        public void Tell(CapKind kind, TimeProvider clock)
+        public void Tell(CapKind kind)
         {
-            if (armed.Remove(kind)) CapReached.Tell(Reached, new(kind, PlatformClock.Now(clock)));
+            if (armed.Remove(kind)) CapReached.Tell(Reached, new(kind));
         }
 
-        public Usage Reading(TimeProvider clock) => new(PlatformClock.Now(clock), memory, peak, processor, processes);
+        public Usage Reading() => new(memory, peak, processor, processes);
     }
 
     sealed class FakeTree : ITree
@@ -209,10 +209,10 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
             {
                 if (bytes > 0 && meters.FirstOrDefault(meter => meter.Refuses(bytes)) is { } refusing)
                 {
-                    refusing.Tell(CapKind.MemoryCeiling, time);
+                    refusing.Tell(CapKind.MemoryCeiling);
                     return false;
                 }
-                foreach (var meter in meters) meter.Add(bytes, processor, alive, time);
+                foreach (var meter in meters) meter.Add(bytes, processor, alive);
                 return true;
             }
         }
@@ -224,7 +224,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
 
         Usage Reading()
         {
-            lock (accounting) return meters[0].Reading(time);
+            lock (accounting) return meters[0].Reading();
         }
 
         public void Kill()

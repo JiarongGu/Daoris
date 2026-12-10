@@ -223,7 +223,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
         public IGroupPlace Open() => new JobPlace(owner, this);
 
-        public Usage Measure() => Measuring(job, owner.time);
+        public Usage Measure() => Measuring(job);
 
         /// <summary>The job's limits in place of those before. A cap set to a value it did not have is armed before its limit is
         /// set; a notice set anew is armed in the system too by reading the violation (a notice tells once, and again only
@@ -319,7 +319,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             switch (message)
             {
                 case NotificationLimitReached when given.MemoryNotice is { } notice:
-                    if (Measuring(job, owner.time).Memory > notice) Tell(CapKind.MemoryNotice);
+                    if (Measuring(job).Memory > notice) Tell(CapKind.MemoryNotice);
                     else lock (Shares) if (!released) ReadViolation();
                     break;
                 case JobMemoryLimitReached: Tell(CapKind.MemoryCeiling); break;
@@ -330,7 +330,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         void Tell(CapKind kind)
         {
             lock (armed) if (!armed.Remove(kind)) return;
-            CapReached.Tell(Reached, new(kind, PlatformClock.Now(owner.time)));
+            CapReached.Tell(Reached, new(kind));
         }
 
         /// <summary>Out of the groups around it first, so no share set around it reaches its job once closed.</summary>
@@ -349,18 +349,17 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     /// <summary>What a job's processes have used, its ended ones and its nested jobs' included: memory now and at peak as the
     /// job counts its commit (`JobObjectMemoryUsageInformation`, the system's own class, which the SDK lists only as reserved;
     /// the measure a job's memory limit holds to), its processor time and its processes alive.</summary>
-    static Usage Measuring(SafeFileHandle job, TimeProvider time)
+    static Usage Measuring(SafeFileHandle job)
     {
         var size = Math.Max(Marshal.SizeOf<BasicAccounting>(), 2 * sizeof(ulong));
         var buffer = Marshal.AllocHGlobal(size);
         try
         {
-            var at = PlatformClock.Now(time);
             if (!QueryInformationJobObject(job, MemoryUsageInformation, buffer, 2 * sizeof(ulong), out _)) throw new Win32Exception();
             var (memory, peak) = (Marshal.ReadInt64(buffer), Marshal.ReadInt64(buffer, sizeof(ulong)));
             if (!QueryInformationJobObject(job, AccountingInformation, buffer, (uint)size, out _)) throw new Win32Exception();
             var accounting = Marshal.PtrToStructure<BasicAccounting>(buffer);
-            return new(at, memory, peak, TimeSpan.FromTicks(accounting.TotalUserTime + accounting.TotalKernelTime), (int)accounting.ActiveProcesses);
+            return new(memory, peak, TimeSpan.FromTicks(accounting.TotalUserTime + accounting.TotalKernelTime), (int)accounting.ActiveProcesses);
         }
         finally { Marshal.FreeHGlobal(buffer); }
     }
@@ -401,7 +400,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
         public Usage Measure()
         {
-            lock (gate) return last ?? Measuring(job, owner.time);
+            lock (gate) return last ?? Measuring(job);
         }
 
         // Told from what Daoris did: killed when it killed and the program carries its code (the system keeps a code a program
@@ -555,7 +554,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 await Output.DisposeAsync();
                 await Error.DisposeAsync();
                 process.Dispose();
-                try { lock (gate) last = Measuring(job, owner.time); }   // once Daoris let go of what ended (see the contract's Measure)
+                try { lock (gate) last = Measuring(job); }   // once Daoris let go of what ended (see the contract's Measure)
                 finally { job.Dispose(); }   // released though its reading failed, which the disposal then tells
             }
         }

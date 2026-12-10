@@ -7,18 +7,15 @@ namespace Daoris.Hal.Windows;
 /// it (`GetSystemTimes`: kernel time holds idle time, so busy is kernel and user less idle; above 64 processors, those of
 /// the reading thread's primary group), its processors in every group (`GetActiveProcessorCount`, whatever limits
 /// Daoris's own process has), and a folder's volume by the path as written (`GetDiskFreeSpaceExW`, as this user has it).
-/// Read at each call, on the clock given.</summary>
-public sealed class SystemLoad(TimeProvider time) : ILoad
+/// Read at each call.</summary>
+public sealed class SystemLoad : ILoad
 {
-    public SystemLoad() : this(TimeProvider.System) { }
-
     public MachineLoad Machine()
     {
-        var at = PlatformClock.Now(time);
         var memory = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
         if (!GlobalMemoryStatusEx(ref memory) || !GetSystemTimes(out var idle, out var kernel, out var user)) throw new Win32Exception();
         var (busy, all) = Times(idle, kernel, user);
-        return new(at, (long)memory.TotalPhysical, (long)memory.AvailablePhysical, busy, all, Processors());
+        return new((long)memory.TotalPhysical, (long)memory.AvailablePhysical, busy, all, Processors());
     }
 
     /// <summary>The machine's processors in every group, whatever limits this process has.</summary>
@@ -33,8 +30,7 @@ public sealed class SystemLoad(TimeProvider time) : ILoad
         if (!path.EndsWith('\\')) path += '\\';   // a share's name is read only with the separator after it
         if (GetDiskFreeSpaceExW(path, out var free, out var total, out _)) return new((long)total, (long)free);
         var error = Marshal.GetLastPInvokeError();
-        throw error is Native.NotFound or Native.PathNotFound or Native.NotAFolder ? new DirectoryNotFoundException($"'{folder}' is not a folder")
-            : new IOException($"'{folder}': {new Win32Exception(error).Message}", new Win32Exception(error));
+        throw Native.Failure(folder, error == Native.NotAFolder ? Native.PathNotFound : error);
     }
 
     const ushort AllProcessorGroups = 0xFFFF;

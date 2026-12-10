@@ -38,7 +38,7 @@ public sealed class FakeLoad(IFiles files, TimeProvider? time = null) : ILoad
         lock (gate)
         {
             Accrue();
-            return new(PlatformClock.At(clock, lastAt), MemoryTotal, MemoryAvailable, busy, total, processors);
+            return new(MemoryTotal, MemoryAvailable, busy, total, processors);
         }
     }
 
@@ -52,5 +52,5 @@ public sealed class FakeLoad(IFiles files, TimeProvider? time = null) : ILoad
 
     public DiskSpace Disk(FilePath folder) => files.StatAsync(folder).AsTask().GetAwaiter().GetResult() is { Kind: EntryKind.Folder }
         ? Space
-        : throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+        : throw new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is not a folder");
 }
