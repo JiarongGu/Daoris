@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO.Pipes;
@@ -18,11 +17,12 @@ namespace Daoris.Hal.Windows;
 /// A start elsewhere in the host that inherits every handle (`Process.Start`) during one of these starts can still take
 /// a pipe end: Daoris starts its programs here only. The ask is sent by <see cref="Breaker"/> in the helper the
 /// composing host names, its own file by full path (the start runs under the tree's lock), or skipped where it names
-/// none; the helper's arguments only start the host, the verb follows them as the host's first. A group's place is a job of its own, nested in its outer group's and
-/// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
-/// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
-/// notification limit (the one the system promises to tell), a process cap its hard limit, a processor share its hard
-/// rate (<see cref="JobRates"/>); the groups' jobs' notices come to one completion port, read by one thread.</summary>
+/// none; the helper's arguments only start the host, the verb follows them as the host's first. A group's place is a
+/// job of its own, nested in its outer group's and never ended: a program is made in each job around it, listed
+/// outermost first, its tree's last. A reading is the job's own accounting, which keeps what its ended processes used.
+/// A group's caps are its job's limits: a memory notice its notification limit (the one the system promises to tell), a
+/// process cap its hard limit, a processor share its hard rate (<see cref="JobRates"/>); the groups' jobs' notices come
+/// to one completion port, read by one thread.</summary>
 public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcesses
 {
     readonly StartSpec? helper = helper;
@@ -212,7 +212,8 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
         readonly ProcessWait signal;
         readonly RegisteredWaitHandle wait;
         readonly SystemProcesses owner;
-        bool over, disposed, killed, asked, lost;   // killed: by Daoris, not the tree's end with its root; over: the root has ended; lost: its last reading failed
+        // killed: by Daoris, not the tree's end with its root; over: the root has ended; lost: its last reading failed
+        bool over, disposed, killed, asked, lost;
         ITree? helper;
         Usage? last;   // what it had used, read as it was disposed
         Task? disposing;   // one disposal, which a second awaits
@@ -233,7 +234,9 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
 
         public Usage Measure()
         {
-            lock (gate) return last ?? (lost ? throw new InvalidOperationException("the tree has ended and its last reading failed") : Measuring(job));
+            lock (gate)
+                return last ?? (lost ? throw new InvalidOperationException("the tree has ended and its last reading failed")
+                    : Measuring(job));
         }
 
         // The end, told as the root's wait fires, its kind from what Daoris did, fixed in the hold of the gate that reads the
@@ -300,7 +303,7 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
             {
                 if (sending is not null) await sending.DisposeAsync();   // before the root's handle goes: its id is the root's only while held
             }
-            catch (Exception) { }   // the helper's last reading failing is no failure of this tree
+            catch (Exception) { }   // the ask's helper is a courtesy
             finally
             {
                 wait.Unregister(null);

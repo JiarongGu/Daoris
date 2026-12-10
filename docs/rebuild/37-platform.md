@@ -15,7 +15,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   program, choosing a runner) are pure and tested by tables; the system calls around them are thin. Tests split the
   same way: `Daoris.Hal.Tests` (the path value, the folders, the stand-ins held to each contract) runs on every landing
   in a few seconds; `Daoris.Hal.Windows.Tests` (the rules' tables and the contract's checks on the real system) runs
-  when the branch changes what it builds from (`onChange`), and holds to what only the real system shows.
+  when the branch changes what it builds from (`onChange`).
 - .NET's own libraries first; a system call only where they lack one, its reason in this note.
 
 ## The parts
@@ -208,6 +208,11 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
   absolute paths only. There the dead
   temp sweep cannot tell a live writer by share modes, so it brings a lock or the writer's id in the temp's name, and a
   whole write flushes the folder after its rename, best-effort, as atomicwrites and Orca do.
+- A device name such as `nul` passes as a path (`ToSystem` does not look for one).
+- A folder move raced into a file between the look and the move may copy across a mount under one drive's root, not
+  one step.
+- The link-swap test needs developer mode for a symbolic link, and a swapper starved past the walk fails it, the walk being
+  correct; the delete's guard is kept on 500 files, which the swap measured within thirty deletions.
 
 Known limits of a watch:
 - On Windows a watched folder blocks renaming every folder above it (spike-6, case W5): whoever moves a worktree's parent
@@ -223,6 +228,7 @@ Known limits of a watch:
 - A folder given through a link is watched where the link leads: the link renamed or removed leaves the watch on what
   it pointed at, until that is deleted (moved, it is followed as above).
 - A change made and undone before the reader takes it is still told: the reader looks and finds it as it was.
+- A folder readable but not listable is watched as not found (the system's watcher reports the failed open so).
 
 Known limits of the processes, from slice 2's reviews:
 - A start elsewhere in the host that inherits every handle (`Process.Start`) during one of Daoris's starts can take a
@@ -238,23 +244,11 @@ Known limits of the processes, from slice 2's reviews:
   path under the tree's lock. The helper's end before the root's handle closes, a hung helper ended at the program's end,
   the host's own console refused and no helper named are code, with no check of their own.
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
-- Windows details the contract leaves out: a start refused at a quota with no process cap around it is `System`, under a
-  cap `AtCap`; the notice of the process cap is not promised by the system; a tree's memory once it ended is the
-  remainder the system keeps for each ended program (up to about a MiB, more under load), held while the output it wrote
-  is open and let go soon after the tree is disposed; a tree whose last reading failed answers `Measure` with an
-  `InvalidOperationException`, as a group does.
-- DPAPI may answer corrupted bytes as opened (Microsoft documents some blobs that way): the vault above verifies its
-  payload before it takes the value.
-- A folder readable but not listable is watched as not found (the system's watcher reports the failed open so).
-- `cmd.exe` drops an environment past its limit: a batch launcher then cannot find its tools, as with a command line past
-  its own limit.
-- A device name such as `nul` passes as a path (`ToSystem` does not look for one).
-- A folder move raced into a file between the look and the move may copy across a mount under one drive's root, not
-  one step.
+- A start refused for a quota the system spent elsewhere is `System` with no process cap around it, `AtCap` under one.
+- `cmd.exe` drops an environment past its limit (a command line past its own is refused, `Unrepresentable`): a batch
+  launcher then cannot find its tools.
 - A wait registration failing after a start, or a refused job termination, can leave a tree to its job's close or hold
-  its disposal.
-- The link-swap test needs developer mode for a symbolic link, and a swapper starved past the walk fails it, the walk being
-  correct; the delete's guard is kept on 500 files, which the swap measured within thirty deletions.
+  its disposal. A group's disposal tells its last reading's failure; a tree's keeps it for `Measure`.
 - A tree's end is its program's own: what it started is being ended then, not yet gone, so a reading at the end, and the
   reading a disposal keeps, may still count a descendant being ended and its memory; a group's process cap may count it
   too, and refuse a start just after. A program stuck in a driver's wait that cannot be cut short holds its own end.
@@ -296,6 +290,8 @@ Known limits of the processes, from slice 2's reviews:
   Its `%*` hands each argument on unchanged to a program it starts; its own `%~1` sees quotes doubled.
 
 Known limits of sealing:
+- DPAPI may answer corrupted bytes as opened (Microsoft documents some blobs that way): the vault above verifies its
+  payload before it takes the value.
 - Any program of this user can open a value sealed for this user: the boundary DPAPI, the Keychain and the Secret Service
   all have.
 - DPAPI's key for a user with a roaming profile travels with the profile: a sealed value copied to another of that user's

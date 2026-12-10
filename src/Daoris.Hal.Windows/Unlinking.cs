@@ -37,8 +37,9 @@ static class Unlinking
                     using (entry) Note(Unlink(entry, ignoreReadOnly: true));
             }
         }
-        try { return AttributesOf(tree) is not null ? cause != 0 ? cause : DirNotEmpty : 0; }   // a link that points nowhere is still there
-        catch (Exception e) when (Refusal(e)) { return e.HResult & 0xFFFF; }   // the last look refused: a refusal as any, told as a FileFault
+        // a link that points nowhere is still there
+        try { return AttributesOf(tree) is not null ? cause != 0 ? cause : DirNotEmpty : 0; }
+        catch (Exception e) when (Refusal(e)) { return e.HResult & 0xFFFF; }
 
         void Note(int error)
         {

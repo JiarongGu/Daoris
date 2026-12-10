@@ -81,7 +81,8 @@ public abstract class ProcessesChecks
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
         await using var group = processes.OpenGroup();
         await using var inner = group.OpenGroup();
-        for (var round = 0; round < 5; round++)   // the system takes a moment to end what a kill ends: a start must not wait on it
+        // the system takes a moment to end what a kill ends: a start must not wait on it
+        for (var round = 0; round < 5; round++)
         {
             List<ITree> running = [];
             for (var each = 0; each < 3; each++) running.AddRange([Started(group.Start(Spec("hang"))), Started(inner.Start(Spec("hang")))]);

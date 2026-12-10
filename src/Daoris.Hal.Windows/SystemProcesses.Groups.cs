@@ -6,7 +6,6 @@ using static Daoris.Hal.Windows.Native;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>A group's job place and the jobs' notices, apart from a tree's: they change for their own reasons.</summary>
 public sealed partial class SystemProcesses
 {
     /// <summary>A group's place: a job inside the jobs of the groups around it, with no kill-on-close and never ended, so a
@@ -58,7 +57,7 @@ public sealed partial class SystemProcesses
                 var was = given;
                 CapKind[] wasArmed;
                 lock (armed) wasArmed = [.. armed];
-                given = caps;   // before the limits: a notice handled meanwhile is weighed against the caps it may be of
+                given = caps;
                 try { Limit(was, caps); }
                 catch
                 {
@@ -134,7 +133,7 @@ public sealed partial class SystemProcesses
 
         /// <summary>A notice of the job's, on the port's thread. A memory notice is told only while the job holds more than the
         /// notice set now: one queued from caps since replaced uses no arming of the new ones, and the system's, spent on it,
-        /// is armed again. The caps and their arming are read under the lock <see cref="Cap"/> holds.</summary>
+        /// is armed again, the memory weighed once more after, as a crossing in between is told by no notice.</summary>
         void Notice(uint message)
         {
             CapKind? told = null;
@@ -145,7 +144,11 @@ public sealed partial class SystemProcesses
                 {
                     case NotificationLimitReached when given.MemoryNotice is { } notice:
                         if (Measuring(job).Memory > notice) told = CapKind.MemoryNotice;
-                        else ReadViolation();
+                        else
+                        {
+                            ReadViolation();
+                            if (Measuring(job).Memory > notice) told = CapKind.MemoryNotice;
+                        }
                         break;
                     case ActiveProcessLimitReached: told = CapKind.Processes; break;
                 }

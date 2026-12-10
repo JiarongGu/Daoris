@@ -22,7 +22,7 @@ public sealed record StartSpec(string Program, IReadOnlyList<string> Arguments, 
 
 /// <summary>Why a program never started. Unrepresentable: an argument or variable the system cannot carry as given (a NUL,
 /// a name that is empty or holds `=`, or what else a system cannot hold). AtCap: its group, or one around it, holds as
-/// many processes as its cap allows.</summary>
+/// many processes as its cap allows (a system may say so too for a quota of its own spent elsewhere).</summary>
 public enum StartFailure { NotFound, NotRunnable, Denied, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System }
 
 /// <summary>A start: the program running as a tree, or why it never started (a value, with nothing left behind).</summary>

@@ -1,6 +1,6 @@
 namespace Daoris.Testing;
 
-/// <summary>A clock the test moves: time stands until <see cref="Advance"/>. It keeps timestamps and no timers.</summary>
+/// <summary>A clock the test moves: time stands until <see cref="Advance"/>. Its timers are the system's.</summary>
 public sealed class ManualClock : TimeProvider
 {
     long now;

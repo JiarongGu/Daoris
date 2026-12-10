@@ -12,8 +12,13 @@ public sealed class SystemSeal : ISeal
 
     public byte[] Seal(ReadOnlySpan<byte> plain)
     {
-        var blob = Crypt(plain.ToArray(), protect: true, out var why, out _) ?? throw new CryptographicException(why);
-        return [Format, Dpapi, .. blob];
+        var data = plain.ToArray();
+        try
+        {
+            var blob = Crypt(data, protect: true, out var why, out _) ?? throw new CryptographicException(why);
+            return [Format, Dpapi, .. blob];
+        }
+        finally { CryptographicOperations.ZeroMemory(data); }
     }
 
     public Opened Open(ReadOnlySpan<byte> sealedValue)
@@ -46,11 +51,7 @@ public sealed class SystemSeal : ISeal
             }
             finally { LocalFree(Cleared(output)); }
         }
-        finally
-        {
-            Marshal.FreeHGlobal(Cleared(input));
-            if (protect) CryptographicOperations.ZeroMemory(data);
-        }
+        finally { Marshal.FreeHGlobal(Cleared(input)); }
     }
 
     /// <summary>Zeroed first: one side of each call holds the plain key.</summary>
