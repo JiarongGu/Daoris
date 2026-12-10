@@ -65,9 +65,10 @@ public abstract class FilesChecks
     {
         var (files, root) = Open();
         Assert.True(await files.CreateWholeAsync(root / "a.txt", Bytes("first")));
+        await files.WriteWholeAsync(root / TempNames.For("a.txt"), Bytes("half"));   // a dead writer's
         Assert.False(await files.CreateWholeAsync(root / "a.txt", Bytes("second")));
         Assert.Equal(Bytes("first"), await files.ReadAsync(root / "a.txt"));
-        Assert.Equal(["a.txt"], await Names(files, root));   // the one that did not land left no temp
+        Assert.Equal(["a.txt"], await Names(files, root));   // the dead writer's temp gone, and none of its own left
         await files.CreateFolderAsync(root / "f");
         await Assert.ThrowsAnyAsync<IOException>(() => files.CreateWholeAsync(root / "f", Bytes("x")).AsTask());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.CreateWholeAsync(root / "b.txt", Bytes("x"), new CancellationToken(true)).AsTask());
@@ -99,6 +100,23 @@ public abstract class FilesChecks
         first.Dispose();
         using (await second) await Assert.ThrowsAnyAsync<IOException>(() => files.HoldAsync(root / "turn").AsTask());
         (await files.HoldAsync(root / "turn")).Dispose();   // let go, it is free again
+    }
+
+    [Fact]
+    public async Task A_turn_is_refused_at_a_folder_or_in_one_missing_and_a_cancel_ends_it_before_and_while_it_waits()
+    {
+        var (files, root) = Open();
+        await files.CreateFolderAsync(root / "f");
+        await Assert.ThrowsAnyAsync<IOException>(() => files.HoldAsync(root / "f").AsTask());
+        await Assert.ThrowsAnyAsync<DirectoryNotFoundException>(() => files.HoldAsync(root / "no" / "turn").AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.HoldAsync(root / "turn", new CancellationToken(true)).AsTask());
+        using var cancel = new CancellationTokenSource();
+        using (await files.HoldAsync(root / "turn"))
+        {
+            var waiting = files.HoldAsync(root / "turn", cancel.Token).AsTask();
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        }
     }
 
     [Fact]

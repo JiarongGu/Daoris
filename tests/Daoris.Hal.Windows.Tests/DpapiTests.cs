@@ -20,7 +20,7 @@ public sealed class DpapiTests : KeeperChecks, IDisposable
     public void Dispose() => scratch.Dispose();
 
     [Fact]
-    public async Task A_change_while_another_program_holds_the_keyring_changes_nothing_and_the_next_replace_goes_on_from_its_copy()
+    public async Task A_change_while_another_program_holds_the_keyring_leaves_it_and_a_replace_has_made_its_copy_first()
     {
         var room = New();
         var made = await Key(room.Ask());
@@ -31,6 +31,7 @@ public sealed class DpapiTests : KeeperChecks, IDisposable
             Assert.IsType<Kept.Unavailable>(await room.Recover(made.NewRecoveryCode!));
         }
         Assert.Equal(spoiled, await room.Held());
-        Assert.Single((await Key(room.Replace(Hash(spoiled)))).SetAside);   // the copy the held replace made, taken as it is
+        Assert.Equal(spoiled, await room.Files.ReadAsync(room.Folder / $"keyring.{Hash(spoiled)}.aside"));   // copied before the keyring's write
+        Assert.Equal(2, (await Key(room.Replace(Hash(spoiled)))).SetAside.Count);   // the next replace makes its own
     }
 }

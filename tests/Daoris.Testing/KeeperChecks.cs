@@ -210,21 +210,19 @@ public abstract class KeeperChecks
     }
 
     [Fact]
-    public async Task A_replace_cut_short_after_its_copy_goes_on_from_that_copy_and_a_name_taken_by_other_bytes_is_left_as_it_is()
+    public async Task A_replace_writes_its_own_copy_at_the_first_name_where_nothing_is_and_passes_over_whatever_holds_one()
     {
         var room = New();
         await Key(room.Ask());
         var spoiled = await room.Spoil("another user's");
-        var copy = room.Folder / $"keyring.{Hash(spoiled)}.aside";
-        await room.Files.WriteWholeAsync(copy, spoiled);   // a replace that stopped once its copy was made
-        Assert.Equal([copy.Text], (await Key(room.Replace(Hash(spoiled)))).SetAside);
-        var again = await room.Spoil("damaged");
-        var taken = room.Folder / $"keyring.{Hash(again)}.aside";
-        await room.Files.WriteWholeAsync(taken, Encoding.UTF8.GetBytes("the owner's own file"));
-        var made = await Key(room.Replace(Hash(again)));
-        Assert.Equal(Encoding.UTF8.GetBytes("the owner's own file"), await room.Files.ReadAsync(taken));
-        Assert.Equal(again, await room.Files.ReadAsync(room.Folder / $"keyring.{Hash(again)}.1.aside"));
-        Assert.Equal(3, made.SetAside.Count);
+        var found = Hash(spoiled);
+        var (left, taken, own) = (room.Folder / $"keyring.{found}.aside", room.Folder / $"keyring.{found}.1.aside", room.Folder / $"keyring.{found}.2.aside");
+        await room.Files.WriteWholeAsync(left, spoiled);   // a copy a replace cut short left: never taken for this one's
+        await room.Files.CreateFolderAsync(taken);
+        var made = await Key(room.Replace(found));
+        Assert.Equal(spoiled, await room.Files.ReadAsync(left));
+        Assert.Equal(spoiled, await room.Files.ReadAsync(own));
+        Assert.Equal([left.Text, own.Text], made.SetAside);
     }
 
     [Fact]
@@ -303,14 +301,15 @@ public abstract class KeeperChecks
     }
 
     [Fact]
-    public async Task A_change_waits_its_turn_and_while_another_holds_the_turn_changes_nothing()
+    public async Task Every_change_waits_its_turn_and_while_another_holds_the_turn_none_changes_anything()
     {
         var room = New();
         var made = await Key(room.Ask());
         var spoiled = await room.Spoil("another user's");
         using (await room.Files.HoldAsync(room.Folder / "keyring.lock"))
-            Assert.IsType<Kept.Unavailable>(await room.Recover(made.NewRecoveryCode!));
+            Assert.All(await Task.WhenAll(room.Recover(made.NewRecoveryCode!), room.Renew(), room.Replace(Hash(spoiled))), a => Assert.IsType<Kept.Unavailable>(a));
         Assert.Equal(spoiled, await room.Held());
+        Assert.Equal(["keyring"], await room.Names());
         Assert.IsType<Kept.Key>(await room.Recover(made.NewRecoveryCode!));
     }
 
