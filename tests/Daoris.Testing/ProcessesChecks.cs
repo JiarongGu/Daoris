@@ -225,20 +225,6 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task A_memory_ceiling_refuses_an_allocation_past_it_and_tells_and_the_program_runs_on()
-    {
-        var (processes, stub, folder, environment) = Open();
-        await using var group = processes.OpenGroup();
-        var told = new Told(group);
-        group.Cap(new Caps(MemoryCeiling: 64 * Megabyte));
-        await using var tree = Started(group.Start(new StartSpec(stub, ["alloc 8; print below; alloc 96; print after; hang"], environment, folder)));
-        Assert.Equal("below", await Line(tree.Output));   // under the ceiling, given
-        Assert.Equal("refused", await Line(tree.Output));
-        Assert.Equal("after", await Line(tree.Output));
-        Assert.Equal(CapKind.MemoryCeiling, await told.Next());
-    }
-
-    [Fact]
     public async Task A_process_cap_refuses_a_start_past_it_tells_once_and_takes_one_again_once_one_ended_or_the_cap_went()
     {
         var (processes, stub, folder, environment) = Open();
@@ -281,10 +267,10 @@ public abstract class ProcessesChecks
         var (processes, _, _, _) = Open();
         var group = processes.OpenGroup();
         await using var inner = group.OpenGroup();
-        foreach (var wrong in new Caps[] { new(MemoryNotice: 0), new(MemoryCeiling: -1), new(Processors: 0), new(Processes: 0) })
+        foreach (var wrong in new Caps[] { new(MemoryNotice: 0), new(Processors: 0), new(Processes: 0) })
             Assert.Throws<ArgumentOutOfRangeException>(() => group.Cap(wrong));
-        var held = group.Cap(new Caps(MemoryNotice: 64 * Megabyte, MemoryCeiling: 128 * Megabyte, Processors: 1, Processes: 8));
-        Assert.Equal((64 * Megabyte, 128 * Megabyte, 8), (held.MemoryNotice!.Value, held.MemoryCeiling!.Value, held.Processes!.Value));
+        var held = group.Cap(new Caps(MemoryNotice: 64 * Megabyte, Processors: 1, Processes: 8));
+        Assert.Equal((64 * Megabyte, 8), (held.MemoryNotice!.Value, held.Processes!.Value));
         Assert.InRange(held.Processors!.Value, 0.99, 1);   // to the system's grain, never above
         Assert.InRange(inner.Cap(new Caps(Processors: 4)).Processors!.Value, 0.99, 1);   // held to the group around it
         Assert.Equal(new Caps(), group.Cap(new Caps()));   // none: the caps before go

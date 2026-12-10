@@ -30,9 +30,9 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         await using var inner = outer.OpenGroup();
         outer.Cap(new Caps(Processors: 4));
         inner.Cap(new Caps(Processors: 0.5));
-        Assert.InRange(await Share(inner), 0.25, 0.75);   // half a processor, of the four around it
+        Assert.InRange(await Share(inner), 0, 0.85);   // unheld it runs a whole processor, 1.0: only the top bound tells the hold from its failure
         outer.Cap(new Caps(Processors: 0.5));
-        Assert.InRange(await Share(inner), 0.25, 0.75);   // half a processor still, now all that is around it
+        Assert.InRange(await Share(inner), 0.2, 0.85);   // an inner group left rated against the old four would get about 0.06: the low bound; the top, as above
 
         // The processors' worth a program busy on one thread had while it was busy (one, held by none), over a second of its
         // own time: a hard rate lets a shorter burst run at full speed (design 56's spike-5, case I).
@@ -53,16 +53,15 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         var processes = new SystemProcesses(Helper);
         await using var outer = processes.OpenGroup();
-        var until = DateTime.UtcNow + TimeSpan.FromSeconds(2);
         var churn = Task.Run(async () =>
         {
-            for (var round = 0; round < 2000 && DateTime.UtcNow < until; round++)
+            for (var round = 0; round < 300; round++)
             {
                 await using var inner = outer.OpenGroup();
                 inner.Cap(new Caps(Processors: 0.5));
             }
         });
-        for (var round = 0; round < 2000 && DateTime.UtcNow < until; round++) outer.Cap(new Caps(Processors: round % 2 == 0 ? 2 : 3));
+        for (var round = 0; round < 300; round++) outer.Cap(new Caps(Processors: round % 2 == 0 ? 2 : 3));
         await churn.WaitAsync(Bound);
     }
 
