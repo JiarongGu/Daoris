@@ -17,23 +17,47 @@ public sealed class GroupTests
         public void Dispose() => Released = true;
     }
 
-    sealed class CountingPlace : IGroupPlace
+    /// <summary>A place that counts the places opened in it and writes in a log shared with them the order they are released
+    /// in; it starts a tree whose kill throws, where it is given one.</summary>
+    sealed class CountingPlace(string name = "outer", List<string>? log = null) : IGroupPlace
     {
+        readonly List<string> log = log ?? [];
         public List<CountingPlace> Inner { get; } = [];
         public int Opened => Inner.Count;
         public bool Released { get; private set; }
+        public List<string> Log => log;
+        public ITree? Starts { get; init; }
 
-        public StartResult Start(StartSpec spec) => throw new NotSupportedException();
+        public StartResult Start(StartSpec spec) => new StartResult.Started(Starts ?? throw new NotSupportedException());
         public IGroupPlace Open()
         {
-            var inner = new CountingPlace();
+            var inner = new CountingPlace($"{name}/{Inner.Count}", log);
             Inner.Add(inner);
             return inner;
         }
         public Usage Measure() => Released ? throw new ObjectDisposedException("place") : default;
         public Caps Cap(Caps caps) => Released ? throw new ObjectDisposedException("place") : caps;
         public event Action<CapReached>? Reached { add { } remove { } }
-        public void Dispose() => Released = true;
+        public void Dispose()
+        {
+            Released = true;
+            log.Add(name);
+        }
+    }
+
+    /// <summary>A tree that has ended, whose kill throws, as a stand-in program's cancellation callback may.</summary>
+    sealed class ThrowingKill : ITree
+    {
+        public int Id => 1;
+        public Stream Input => Stream.Null;
+        public Stream Output => Stream.Null;
+        public Stream Error => Stream.Null;
+        public Task<Exit> Exited { get; } = Task.FromResult(new Exit(ExitKind.Killed, 1));
+        public Usage Measure() => default;
+        public void Kill() => throw new InvalidOperationException("the program's kill failed");
+        public void RequestStop() { }
+        public Task<Exit> StopAsync(TimeSpan grace) => Exited;
+        public ValueTask DisposeAsync() => default;
     }
 
     [Fact]
@@ -67,12 +91,26 @@ public sealed class GroupTests
         var outer = new Group(place);
         var inner = outer.OpenGroup();
         var innermost = inner.OpenGroup();
+        outer.OpenGroup();   // a sibling of the inner one
         await outer.DisposeAsync();
-        Assert.True(place.Inner[0].Released && place.Inner[0].Inner[0].Released);
+        Assert.Equal(["outer", "outer/0", "outer/0/0", "outer/1"], place.Log.Order(StringComparer.Ordinal));   // each released once
+        Assert.Equal("outer", place.Log[^1]);   // every place inside goes before the one around it
+        Assert.True(place.Log.IndexOf("outer/0/0") < place.Log.IndexOf("outer/0"));
         Assert.Throws<ObjectDisposedException>(() => inner.Cap(new Caps(Processes: 1)));
         inner.OpenGroup();
         Assert.Single(place.Inner[0].Inner);   // a group opened in an ended one takes no place of the system's
         Assert.Equal(default, innermost.Measure());
+    }
+
+    [Fact]
+    public async Task A_group_whose_program_s_kill_throws_still_releases_its_place_and_those_inside()
+    {
+        var place = new CountingPlace { Starts = new ThrowingKill() };
+        var outer = new Group(place);
+        var inner = outer.OpenGroup();
+        Assert.IsType<StartResult.Started>(outer.Start(new StartSpec("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/any"))));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => outer.DisposeAsync().AsTask());
+        Assert.True(place.Released && place.Inner[0].Released);
     }
 
     [Theory]

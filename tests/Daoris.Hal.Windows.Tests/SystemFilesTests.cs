@@ -422,8 +422,9 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             catch (Exception e) { swapped.TrySetException(e); }   // told to the test, never left to end the host
         }) { IsBackground = true };
         swapper.Start();
-        await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask().WaitAsync(Bound);
-        Assert.True(await swapped.Task.WaitAsync(Bound) > 0, "the swap came while the walk still had files of `a` to take");
+        var deleting = new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true).AsTask();
+        await Task.WhenAll(deleting, swapped.Task).WaitAsync(Bound);   // both ended, either's fault told, before the scratch goes
+        Assert.True(await swapped.Task > 0, "the swap came while the walk still had files of `a` to take");
         Assert.Equal(many, Directory.EnumerateFiles(outside).Count());   // CVE-2022-21658's race: nothing outside is reached
         Assert.False(Directory.Exists(scratch.Sub("tree")));
     }
@@ -513,17 +514,42 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     public async Task A_name_holding_a_colon_is_refused_as_another_file_s_stream()
     {
         var root = FilePath.Parse(scratch.Path);
-        await Assert.ThrowsAsync<ArgumentException>(() => new SystemFiles().WriteWholeAsync(root / "a:b", new byte[] { 1 }).AsTask());
-        Assert.False(File.Exists(scratch.Sub("a")));
+        await Assert.ThrowsAsync<ArgumentException>(() => new SystemFiles().WriteWholeAsync(root / "file:stream", new byte[] { 1 }).AsTask());
+        Assert.False(File.Exists(scratch.Sub("file")));
     }
 
     [Fact]
     public void A_delete_by_a_handle_that_opened_another_kind_of_entry_than_was_seen_takes_nothing()
     {
         Directory.CreateDirectory(scratch.Sub("was a file"));   // what a delete that saw a file finds in its place
-        Assert.NotEqual(0, Unlinking.Entry(@"\\?\" + scratch.Sub("was a file"), ignoreReadOnly: false, folder: false));
+        Assert.Equal(Unlinking.Changed, Unlinking.Entry(@"\\?\" + scratch.Sub("was a file"), ignoreReadOnly: false, folder: false));
         Assert.True(Directory.Exists(scratch.Sub("was a file")));
     }
+
+    [Fact]
+    public void A_tree_delete_whose_root_became_a_file_takes_nothing()
+    {
+        File.WriteAllText(scratch.Sub("was a folder"), "a file now");   // what a tree delete that saw a folder finds in its place
+        Assert.Equal(Unlinking.Changed, Unlinking.Pass(@"\\?\" + scratch.Sub("was a folder")));
+        Assert.True(File.Exists(scratch.Sub("was a folder")));
+    }
+
+    [Fact]
+    public void A_folder_deleted_while_another_program_holds_it_is_gone_to_a_watch_not_refused()
+    {
+        var folder = scratch.Sub("going");
+        Directory.CreateDirectory(folder);
+        using var holder = CreateFileW(folder, 0x80, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);   // another program's, sharing deletion
+        Assert.False(holder.IsInvalid);
+        using (var deleting = CreateFileW(folder, 0x00010000, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero))
+            Assert.Equal(0, Unlinking.Disposition(deleting, 4, 0x1));   // deleted without POSIX semantics: its name waits for the holder
+        Assert.Null(SystemFiles.Identity(FilePath.Parse(folder)));
+    }
+
+    const uint BackupSemantics = 0x02000000;
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
 
     [Fact]
     public async Task A_folder_above_a_watched_one_is_not_moved_while_it_is_watched()   // Windows' watch keeps it (spike-6, case W5)

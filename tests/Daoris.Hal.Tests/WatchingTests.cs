@@ -118,4 +118,19 @@ public sealed class WatchingTests
         public bool Equals(WatchBatch? x, WatchBatch? y) => x is not null && y is not null && x.Paths.SetEquals(y.Paths) && x.Lost == y.Lost && x.Gone == y.Gone;
         public int GetHashCode(WatchBatch batch) => 0;
     }
+
+    sealed class Refusing : IDisposable
+    {
+        public void Dispose() => throw new IOException("the system would not let go");
+    }
+
+    [Fact]
+    public async Task A_hold_the_system_will_not_let_go_ends_the_watch_with_that_fault_for_its_reader()
+    {
+        var watch = new Watching(most: 3, skip: null);
+        watch.Hold(new Refusing());
+        watch.Leave();
+        var changes = watch.Changes().GetAsyncEnumerator();
+        await Assert.ThrowsAsync<IOException>(() => changes.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
+    }
 }

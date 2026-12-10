@@ -384,6 +384,22 @@ public abstract class FilesChecks
     }
 
     [Fact]
+    public async Task A_watch_disposed_while_its_folder_is_deleted_ends_and_the_delete_returns()
+    {
+        var (files, root) = Open();
+        for (var round = 0; round < 50; round++)
+        {
+            var folder = root / $"w{round}";
+            await files.CreateFolderAsync(folder);
+            var watch = files.Watch(folder, most: 10);
+            using var together = new Barrier(2);   // the two at once, each on a thread of its own
+            var deleting = Task.Run(() => { together.SignalAndWait(); files.DeleteAsync(folder, tree: true).AsTask().GetAwaiter().GetResult(); });
+            var disposing = Task.Run(() => { together.SignalAndWait(); watch.DisposeAsync().AsTask().GetAwaiter().GetResult(); });
+            await Task.WhenAll(deleting, disposing).WaitAsync(Bound);
+        }
+    }
+
+    [Fact]
     public async Task Disposing_a_watch_ends_a_pull_that_waits()
     {
         var (files, root) = Open();

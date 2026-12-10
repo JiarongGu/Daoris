@@ -41,7 +41,7 @@ public sealed class FakeProcessesTests : ProcessesChecks
         return (processes, "stub", folder, new Dictionary<string, string>());
     }
 
-    protected override TimeSpan Grace => TimeSpan.FromMilliseconds(200);   // the stand-in answers at once: its stops wait out no real system
+    protected override TimeSpan Grace => TimeSpan.FromSeconds(1);   // its signal a quarter in: room for a program to end at its input's end
 }
 
 /// <summary>The stand-in's own rules beside the contract's.</summary>
