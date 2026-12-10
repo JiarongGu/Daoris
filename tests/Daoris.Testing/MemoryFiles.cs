@@ -24,7 +24,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         ct.ThrowIfCancellationRequested();
         lock (gate)
         {
-            if (IsFolder(path)) throw new IOException($"'{path}' is a folder");
+            if (IsFolder(path)) throw Taken(path, "is a folder");
             return ValueTask.FromResult<byte[]?>(nodes.TryGetValue(path, out var node) ? [.. node.Content!] : null);
         }
     }
@@ -33,8 +33,8 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     {
         lock (gate)
         {
-            if (path.Parent is { } folder && !IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-            return new MemoryStream(ReadAsync(path).Result ?? throw new FileNotFoundException($"'{path}' is not there", path.Text), writable: false);
+            if (path.Parent is { } folder && !IsFolder(folder)) throw NotFound(folder, "is not a folder");
+            return new MemoryStream(ReadAsync(path).Result ?? throw NotFound(path, "is not there"), writable: false);
         }
     }
 
@@ -49,9 +49,9 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 
     void Write(FilePath path, ReadOnlyMemory<byte> content, List<Action> told)
     {
-        var folder = path.Parent ?? throw new IOException($"'{path}' is a root");
-        if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-        if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw new IOException($"'{path}' is a folder");
+        var folder = path.Parent ?? throw Taken(path, "is a root");
+        if (!IsFolder(folder)) throw NotFound(folder, "is not a folder");
+        if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw Taken(path, "is a folder");
         ClearTemps(path);
         nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
         Changing(path, told);
@@ -75,7 +75,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         List<Entry> entries;
         lock (gate)
         {
-            if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+            if (!IsFolder(folder)) throw NotFound(folder, "is not a folder");
             entries = [.. Children(folder).Select(c => Of(c, nodes[c]))];
         }
         foreach (var entry in entries) yield return entry;
@@ -89,7 +89,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             var missing = new Stack<FilePath>();
             for (FilePath? at = folder; at is { } place && !place.IsRoot && !nodes.ContainsKey(place); at = place.Parent) missing.Push(place);
             for (FilePath? at = folder; at is { } place && !place.IsRoot; at = place.Parent)
-                if (nodes.TryGetValue(place, out var node) && !node.IsFolder) throw new IOException($"'{place}' is a file");
+                if (nodes.TryGetValue(place, out var node) && !node.IsFolder) throw Taken(place, "is a file");
             foreach (var place in missing)
             {
                 nodes[place] = new Node(null, time.GetUtcNow());
@@ -105,11 +105,11 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         List<Action> told = [];
         lock (gate)
         {
-            if (!nodes.TryGetValue(from, out var node)) throw new FileNotFoundException($"'{from}' is not there", from.Text);
-            if (!IsFolder(to.Parent ?? throw new IOException($"'{to}' is a root"))) throw new DirectoryNotFoundException($"'{to.Parent}' is not a folder");
-            if (nodes.TryGetValue(to, out var there) && (node.IsFolder || there.IsFolder)) throw new IOException($"'{to}' is taken");
-            if (node.IsFolder && to.IsUnder(from)) throw new IOException($"'{from}' cannot move into itself");
-            if (!to.IsUnder(RootOf(from))) throw new IOException($"'{to}' is on another volume: a move is one step on one volume");
+            if (!nodes.TryGetValue(from, out var node)) throw NotFound(from, "is not there");
+            if (!IsFolder(to.Parent ?? throw Taken(to, "is a root"))) throw NotFound(to.Parent.Value, "is not a folder");
+            if (nodes.TryGetValue(to, out var there) && (node.IsFolder || there.IsFolder)) throw Taken(to, "is taken");
+            if (node.IsFolder && to.IsUnder(from)) throw Other(from, "cannot move into itself");
+            if (!to.IsUnder(RootOf(from))) throw Other(to, "is on another volume: a move is one step on one volume");
             foreach (var place in nodes.Keys.Where(k => k.IsUnder(from)).ToList())
             {
                 var moved = nodes[place];
@@ -130,7 +130,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         {
             if (!nodes.TryGetValue(path, out var node)) return ValueTask.CompletedTask;
             var inside = nodes.Keys.Where(k => k != path && k.IsUnder(path)).ToList();
-            if (node.IsFolder && inside.Count > 0 && !tree) throw new IOException($"'{path}' holds {inside.Count} entries");
+            if (node.IsFolder && inside.Count > 0 && !tree) throw Taken(path, $"holds {inside.Count} entries");
             foreach (var place in inside) nodes.Remove(place);
             nodes.Remove(path);
             Changing(path, told);
@@ -143,7 +143,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     {
         lock (gate)
         {
-            if (!path.IsRoot && !nodes.ContainsKey(path)) throw new FileNotFoundException($"'{path}' is not there", path.Text);
+            if (!path.IsRoot && !nodes.ContainsKey(path)) throw NotFound(path, "is not there");
             return ValueTask.FromResult(path);
         }
     }
@@ -154,12 +154,18 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         lock (gate)
         {
             if (!IsFolder(folder))
-                throw nodes.ContainsKey(folder) ? new IOException($"'{folder}' is a file") : new DirectoryNotFoundException($"'{folder}' is not a folder");
+                throw nodes.ContainsKey(folder) ? Taken(folder, "is a file") : NotFound(folder, "is not a folder");
             watches.Add((folder, watch));
         }
         watch.Hold(new Unwatch(this, watch));
         return watch;
     }
+
+    static FileFault NotFound(FilePath path, string what) => new(FileFaultKind.NotFound, path, $"'{path}' {what}");
+
+    static FileFault Taken(FilePath path, string what) => new(FileFaultKind.Taken, path, $"'{path}' {what}");
+
+    static FileFault Other(FilePath path, string what) => new(FileFaultKind.Other, path, $"'{path}' {what}");
 
     /// <summary>A change at the place, for each watch over it, to tell once the lock is let go; a watch whose folder it was,
     /// or held, is gone.</summary>

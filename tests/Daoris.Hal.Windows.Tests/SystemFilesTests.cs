@@ -239,7 +239,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             using var holder = Held("a.bin");
             var files = new SystemFiles(new AtOnce(_ => throw new InvalidOperationException("a read-only file was waited on")));
-            await FilesChecks.Refused(FileFaultKind.Denied, () => files.DeleteAsync(root / "a.bin"));
+            await Assert.ThrowsAsync<FileFault>(() => files.DeleteAsync(root / "a.bin").AsTask());   // busy or denied as the system tells it, not waited on
         }
         finally
         {

@@ -12,7 +12,7 @@ static class Native
     /// <summary>What every handle of Daoris's own shares with others unless it says otherwise: reading, writing, deleting.</summary>
     public const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
-    public const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32,
+    public const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, SharingViolation = 32,
         NotSupported = 50, InvalidParameter = 87, NotAFolder = 267;
 
     /// <summary>STATUS_DELETE_PENDING: an entry deleted whose name waits for another handle to close, told as a denial.</summary>
@@ -22,15 +22,29 @@ static class Native
     public const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     public const uint OpenReparsePoint = 0x00200000;   // opens a link itself, not what it points to
 
-    /// <summary>What the files contract throws for the system's refusal of the place.</summary>
-    public static Exception Failure(FilePath path, int error) => error switch
+    /// <summary>The files contract's fault for the system's refusal of the place: the error's kind, the system's error (or the
+    /// .NET exception that told it) inside.</summary>
+    public static FileFault Failure(FilePath path, int error, Exception? inner = null)
     {
-        NotFound => new FileNotFoundException($"'{path}' is not there", path.Text),
-        PathNotFound => new DirectoryNotFoundException($"'{path.Parent}' is not a folder"),
-        AccessDenied => new UnauthorizedAccessException($"'{path}' is refused to Daoris (read-only, or not open to it)", new Win32Exception(error)),
-        NotSameDevice => new IOException($"'{path}' is on another volume: a move is one step on one volume", new Win32Exception(error)),
-        _ => new IOException($"'{path}': {new Win32Exception(error).Message}", new Win32Exception(error)),
-    };
+        inner ??= new Win32Exception(error);
+        var (kind, what) = error switch
+        {
+            NotFound or PathNotFound => (FileFaultKind.NotFound, "is not there, or a folder on the way is not"),
+            AccessDenied => (FileFaultKind.Denied, "is refused to Daoris (read-only, or not open to it)"),
+            SharingViolation or 33 => (FileFaultKind.Busy, "is held by another program"),
+            39 or 112 => (FileFaultKind.NoSpace, "has no room: the volume is full"),
+            123 or 161 or 206 => (FileFaultKind.BadName, "is a name the system cannot hold"),
+            80 or 145 or 183 => (FileFaultKind.Taken, "holds what this act cannot take"),
+            _ => (FileFaultKind.Other, inner.Message),
+        };
+        return new FileFault(kind, path, $"'{path}' {what}", inner);
+    }
+
+    /// <summary>The fault of a refusal .NET told as an exception: its HResult's low word is the system's error.</summary>
+    public static FileFault Fault(FilePath path, Exception e) => Failure(path, e.HResult & 0xFFFF, e);
+
+    /// <summary>Whether .NET told a file refusal that is not yet a fault.</summary>
+    public static bool Refusal(Exception e) => e is (IOException or UnauthorizedAccessException) and not FileFault;
 
     /// <summary>What is at the place, keeping every error but absence (`File.Exists` would read a denied lookup as absent).</summary>
     public static FileAttributes? AttributesOf(string native)

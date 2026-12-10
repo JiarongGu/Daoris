@@ -14,9 +14,11 @@ namespace Daoris.Hal.Windows;
 /// nothing of its own rename and follows it by handle (<see cref="Watch"/>).</summary>
 public sealed class SystemFiles(TimeProvider time) : IFiles
 {
-    /// <summary>The waits of an act another program's hold refuses for a moment (a scanner or an indexer looking at what was
-    /// just written holds a file without sharing its deletion): a whole write's rename, a delete. Ten, doubling from 1 ms
-    /// to 512 ms, about a second in all, then the refusal is told.</summary>
+    /// <summary>This implementation's absorb, measured, not a term of the contract (which promises no wait): the waits of an
+    /// act another program's hold refuses for a moment (a scanner or an indexer looking at what was just written holds a file
+    /// without sharing its deletion, for up to about a second): a whole write's rename, a delete. Ten, doubling from 1 ms to
+    /// 512 ms, about a second in all, never past the caller's cancel, then the refusal is told: a sharing hold as busy, a
+    /// denial as denied.</summary>
     static readonly TimeSpan[] HeldWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
 
     public SystemFiles() : this(TimeProvider.System) { }
@@ -30,11 +32,12 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         ct.ThrowIfCancellationRequested();
         Stream stream;
         try { stream = OpenRead(path); }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        catch (FileFault e) when (e.Kind == FileFaultKind.NotFound) { return null; }
         await using (stream)
         {
             var content = new MemoryStream();
-            await stream.CopyToAsync(content, ct);
+            try { await stream.CopyToAsync(content, ct); }
+            catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
             return content.ToArray();
         }
     }
@@ -43,21 +46,28 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     {
         var native = Native(path);
         try { return new FileStream(native, FileMode.Open, FileAccess.Read, Everything, 4096, FileOptions.Asynchronous); }
-        catch (UnauthorizedAccessException) when (AttributesOf(native) is { } a && a.HasFlag(FileAttributes.Directory)) { throw new IOException($"'{path}' is a folder"); }
+        catch (UnauthorizedAccessException) when (AttributesOf(native) is { } a && a.HasFlag(FileAttributes.Directory)) { throw Taken(path); }
+        catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
     }
+
+    static FileFault Taken(FilePath path) => new(FileFaultKind.Taken, path, $"'{path}' is a folder");
 
     public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         var target = Native(path);
-        var folder = Native(path.Parent ?? throw new IOException($"'{path}' is a root"));
-        if (AttributesOf(target) is { } there && there.HasFlag(FileAttributes.Directory)) throw new IOException($"'{path}' is a folder");
-        // A temp of this file goes only if it opens exclusively: a live writer's handle, whatever it shares, refuses that.
-        if (AttributesOf(folder) is { } f && f.HasFlag(FileAttributes.Directory))
-            foreach (var stale in Directory.EnumerateFiles(folder, $".{path.Name}.*.tmp"))
-                if (TempNames.IsTempOf(Path.GetFileName(stale), path.Name))
-                    using (var dead = CreateFileW(stale, DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero))   // a link as itself
-                        if (!dead.IsInvalid) Discard(dead);
+        var folder = Native(path.Parent ?? throw Taken(path));
+        try
+        {
+            if (AttributesOf(target) is { } there && there.HasFlag(FileAttributes.Directory)) throw Taken(path);
+            // A temp of this file goes only if it opens exclusively: a live writer's handle, whatever it shares, refuses that.
+            if (AttributesOf(folder) is { } f && f.HasFlag(FileAttributes.Directory))
+                foreach (var stale in Directory.EnumerateFiles(folder, $".{path.Name}.*.tmp"))
+                    if (TempNames.IsTempOf(Path.GetFileName(stale), path.Name))
+                        using (var dead = CreateFileW(stale, DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero))   // a link as itself
+                            if (!dead.IsInvalid) Discard(dead);
+        }
+        catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
 
         // One handle writes the temp, flushes it to the disk and renames itself over the file. It shares reading, so a reader
         // may open the file the moment it lands, and deleting, so the next writer's rename may replace it before it closes.
@@ -71,7 +81,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                 await RandomAccess.WriteAsync(handle, content, 0, ct);
                 if (!FlushFileBuffers(handle)) throw Failure(path, Marshal.GetLastPInvokeError());
                 ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the rename publishes
-                var error = await Patiently(() => Rename(handle, target), refused => Passing(refused, target), ct);
+                var error = await Patiently(() => Rename(handle, target), refused => Passing(refused, path, target), ct);
                 if (error != 0) throw Failure(path, error);
             }
             catch
@@ -86,9 +96,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     {
         var native = Native(path);
         Entry? entry = null;
-        if (AttributesOf(native) is { } a)
+        if (Attributes(path, native) is { } a)
             try { entry = a.HasFlag(FileAttributes.Directory) ? Of(path, new DirectoryInfo(native)) : Of(path, new FileInfo(native)); }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { }   // gone since: nothing is there
+            catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
         return ValueTask.FromResult(entry);
     }
 
@@ -97,26 +108,49 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     IEnumerable<Entry> List(FilePath folder)
     {
         var native = Native(folder);
-        if (AttributesOf(native) is not { } a || !a.HasFlag(FileAttributes.Directory)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-        foreach (var info in new DirectoryInfo(native).EnumerateFileSystemInfos()) yield return Of(folder / info.Name, info);
+        if (Attributes(folder, native) is not { } a || !a.HasFlag(FileAttributes.Directory)) throw NotThere(folder);
+        using var infos = new DirectoryInfo(native).EnumerateFileSystemInfos().GetEnumerator();
+        while (true)
+        {
+            Entry entry;
+            try
+            {
+                if (!infos.MoveNext()) yield break;
+                entry = Of(folder / infos.Current.Name, infos.Current);
+            }
+            catch (Exception e) when (Refusal(e)) { throw Fault(folder, e); }
+            yield return entry;
+        }
+    }
+
+    static FileFault NotThere(FilePath path) => new(FileFaultKind.NotFound, path, $"'{path}' is not a folder");
+
+    /// <summary>What is at the place (<see cref="AttributesOf"/>), a refusal of the look told as a fault.</summary>
+    static FileAttributes? Attributes(FilePath path, string native)
+    {
+        try { return AttributesOf(native); }
+        catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
     }
 
     public ValueTask CreateFolderAsync(FilePath folder)
     {
-        Directory.CreateDirectory(Native(folder));
+        try { Directory.CreateDirectory(Native(folder)); }
+        catch (Exception e) when (Refusal(e)) { throw Fault(folder, e); }
         return ValueTask.CompletedTask;
     }
 
     public ValueTask MoveAsync(FilePath from, FilePath to)
     {
         var (source, target) = (Native(from), Native(to));
-        var kind = AttributesOf(source) ?? throw new FileNotFoundException($"'{from}' is not there", from.Text);
+        var kind = Attributes(from, source) ?? throw Failure(from, NotFound);
         if (kind.HasFlag(FileAttributes.Directory))
         {
-            Directory.Move(source, target);
+            if (to.IsUnder(from)) throw new FileFault(FileFaultKind.Other, from, $"'{from}' cannot move into itself");   // the system tells it a denial
+            try { Directory.Move(source, target); }
+            catch (Exception e) when (Refusal(e)) { throw Fault(from, e); }
             return ValueTask.CompletedTask;
         }
-        if (AttributesOf(target) is { } there && there.HasFlag(FileAttributes.Directory)) throw new IOException($"'{to}' is a folder");
+        if (Attributes(to, target) is { } there && there.HasFlag(FileAttributes.Directory)) throw Taken(to);
         int error;
         using (var handle = CreateFileW(source, DeleteAccess, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero))   // a link moves as itself
         {
@@ -135,17 +169,17 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     public async ValueTask DeleteAsync(FilePath path, bool tree = false)
     {
         var native = Native(path);
-        if (AttributesOf(native) is not { } first) return;
+        if (Attributes(path, native) is not { } first) return;
         var folder = first.HasFlag(FileAttributes.Directory);
         var error = await Patiently(() =>
         {
-            if (AttributesOf(native) is not { } now) return 0;   // an earlier pass took the last of it
+            if (Attributes(path, native) is not { } now) return 0;   // an earlier pass took the last of it
             if (now.HasFlag(FileAttributes.Directory) != folder) return Unlinking.Changed;
             return folder && tree ? Unlinking.Pass(native) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
         }, code => code != Unlinking.Changed && (folder && tree
-            ? AttributesOf(native) is not null
-            : code is SharingViolation or AccessDenied && AttributesOf(native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), default);
-        if (error == Unlinking.Changed) throw new IOException($"'{path}' turned into another kind of entry while it was deleted");
+            ? Attributes(path, native) is not null
+            : code is SharingViolation or AccessDenied && Attributes(path, native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), default);
+        if (error == Unlinking.Changed) throw new FileFault(FileFaultKind.Taken, path, $"'{path}' turned into another kind of entry while it was deleted");
         if (error != 0) throw Failure(path, error);
     }
 
@@ -160,10 +194,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     public IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null)
     {
         var watch = new Watching(most, skip);
-        if (AttributesOf(Native(folder)) is not { } attributes) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
-        if (!attributes.HasFlag(FileAttributes.Directory)) throw new IOException($"'{folder}' is a file");
+        if (Attributes(folder, Native(folder)) is not { } attributes) throw NotThere(folder);
+        if (!attributes.HasFlag(FileAttributes.Directory)) throw new FileFault(FileFaultKind.Taken, folder, $"'{folder}' is a file");
         var real = TrueNameAsync(folder).GetAwaiter().GetResult();
-        var identity = Identity(real) ?? throw new DirectoryNotFoundException($"'{folder}' is not a folder");
+        var identity = Identity(real) ?? throw NotThere(folder);
         FileSystemWatcher? beside = null, tree = null;
         try
         {
@@ -205,7 +239,8 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         {
             tree?.Dispose();
             beside?.Dispose();
-            if (e is ArgumentException) throw new DirectoryNotFoundException($"'{folder}' is not a folder", e);   // gone as the watch began
+            if (e is ArgumentException) throw new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is not a folder", e);   // gone as the watch began
+            if (Refusal(e)) throw Fault(folder, e);
             throw;
         }
         watch.Hold(new Watchers(tree, beside));
@@ -329,10 +364,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     /// <summary>Whether a refused rename may be another program's passing hold: a sharing violation, or a denial of a file
     /// that is neither read-only nor a folder (a mapped image, a scanner's handle). The others are refused at once.</summary>
-    static bool Passing(int error, string target) => error switch
+    static bool Passing(int error, FilePath path, string target) => error switch
     {
         SharingViolation => true,
-        AccessDenied => AttributesOf(target) is not { } held || (held & (FileAttributes.ReadOnly | FileAttributes.Directory)) == 0,
+        AccessDenied => Attributes(path, target) is not { } held || (held & (FileAttributes.ReadOnly | FileAttributes.Directory)) == 0,
         _ => false,
     };
 

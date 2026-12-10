@@ -5,11 +5,31 @@ public enum EntryKind { File, Folder }
 /// <summary>What is at a place: a file with its length, or a folder (length 0), and when it last changed.</summary>
 public readonly record struct Entry(FilePath Path, EntryKind Kind, long Length, DateTimeOffset Modified);
 
+/// <summary>Why a file act was refused.</summary>
+public enum FileFaultKind { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other }
+
+/// <summary>A file act's refusal: what, and where. The kind is what a layer above acts on, the message what a reader sees.</summary>
+public sealed class FileFault(FileFaultKind kind, FilePath path, string message, Exception? inner = null) : IOException(message, inner)
+{
+    public FileFaultKind Kind { get; } = kind;
+
+    /// <summary>The place refused.</summary>
+    public FilePath Path { get; } = path;
+}
+
 /// <summary>The machine's files, for the layers above. A read never blocks a write or a move: a reader keeps what it opened,
 /// and a whole write lands as one step, so the file is the old content or the new one, never a mixture, even across a
-/// crash. Refusals: an absent file is a <see cref="FileNotFoundException"/>, an absent folder on the way a
-/// <see cref="DirectoryNotFoundException"/>, a place of the wrong kind an <see cref="IOException"/>, and what the system
-/// will not open to Daoris (a read-only file to write, a folder it may not read) an <see cref="UnauthorizedAccessException"/>.</summary>
+/// crash. The contract promises no wait: whatever an implementation absorbs inside one act is its own, and the time to try
+/// again is the caller's. Every refusal is a <see cref="FileFault"/> (a cancel stays an
+/// <see cref="OperationCanceledException"/>; a file never written reads as none, no fault), of a kind:
+/// NotFound, the place or a folder on the way is not there. Taken, the place holds what the act cannot take (a folder where
+/// a file is read, written or moved over; a folder that still holds entries, deleted without `tree`). Denied, the system will
+/// not open it to Daoris (a read-only file to write or delete, an access list), or a hold that outlasted what the
+/// implementation absorbs and shows as a denial. Busy, another program holds it past what the implementation absorbs:
+/// trying again at once is pointless, and the act is safe to send again unchanged (a whole write leaves the old content and
+/// no temp of its own; a tree delete may be part done and goes on where it stopped), whether and when being the caller's.
+/// NoSpace, the volume is full. BadName, a name the system cannot hold. Other, the rest (another volume for a move, a
+/// folder moved into itself), with the system's message.</summary>
 public interface IFiles
 {
     /// <summary>The whole content; none where nothing is. A folder is refused.</summary>
