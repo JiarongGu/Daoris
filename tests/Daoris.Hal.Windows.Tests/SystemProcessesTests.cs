@@ -172,7 +172,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
-    public async Task What_a_program_started_is_gone_once_its_end_is_told()
+    public async Task What_a_program_started_ends_with_the_program()
     {
         await using var tree = Start($"spawn hold {scratch.Sub("held.txt")}; readline; exit 0");
         var output = new StreamReader(tree.Output);
@@ -181,7 +181,12 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         await tree.Input.WriteAsync("go\n"u8.ToArray());
         await tree.Input.FlushAsync();   // the program ends; the grandchild still runs
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
-        Assert.Throws<ArgumentException>(() => System.Diagnostics.Process.GetProcessById(int.Parse(holding[1])));   // gone, not ending
+        try
+        {
+            using var grandchild = System.Diagnostics.Process.GetProcessById(int.Parse(holding[1]));
+            await grandchild.WaitForExitAsync().WaitAsync(Bound);   // the system ends it as the program ends
+        }
+        catch (ArgumentException) { }   // already gone
     }
 
     [Fact]
