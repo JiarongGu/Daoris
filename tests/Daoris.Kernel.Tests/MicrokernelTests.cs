@@ -222,6 +222,55 @@ public sealed class MicrokernelTests
         Assert.Equal((older, newer), ((await seat.Inbox.ReadAsync(Patience.Token)).Message.Seq, (await seat.Inbox.ReadAsync(Patience.Token)).Message.Seq));
     }
 
+    [Fact]
+    public async Task An_attachment_goes_with_its_message_to_that_reader_alone_and_is_theirs_once_taken()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        var owner = kernel.Member("owner");
+        var root = kernel.Attach(owner);
+        var (a, c) = (await Start(root), await Start(root));
+        await Allow(root, "write@1");
+        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "window", holder = Boxes.Of(owner), observes = new { kind = "write@*" } }));
+        var (seatC, bytes) = (kernel.Attach(c), new Probe());
+        await kernel.Attach(a).SendAsync(new Message("write@1", Boxes.Of(c), "task-1") { Request = true, Deadline = clock.Now.AddHours(1) }, bytes);
+        var got = await seatC.Inbox.ReadAsync(Patience.Token);
+        Assert.Same(bytes, got.Attachment);
+        Assert.Null((await root.Inbox.ReadAsync(Patience.Token)).Attachment);   // an observer's copy carries none
+        await seatC.Begin(got);
+        await kernel.DisposeAsync();
+        Assert.False(bytes.Disposed);
+    }
+
+    [Fact]
+    public async Task An_attachment_whose_message_ends_before_its_reader_takes_it_is_disposed()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        var root = kernel.Attach(kernel.Member("owner"));
+        var c = await Start(root);
+        var (lost, late, left) = (new Probe(), new Probe(), new Probe());
+        await root.SendAsync(new Message("write@1", "nowhere", "task-1"), lost);
+        Assert.True(lost.Disposed);
+        var deadline = clock.Now.AddSeconds(30);
+        await root.SendAsync(new Message("write@1", Boxes.Of(c), "task-2") { Request = true, Deadline = deadline }, late);
+        await root.SendAsync(new Message("write@1", Boxes.Of(c), "task-3"), left);
+        await clock.UntilWaiting(deadline, Patience.Token);
+        clock.Now = deadline;
+        await late.Gone.WaitAsync(Patience.Token);
+        Assert.False(left.Disposed);   // still owed to its reader
+        await kernel.DisposeAsync();
+        Assert.True(left.Disposed);
+    }
+
+    sealed class Probe : IDisposable
+    {
+        readonly TaskCompletionSource gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task Gone => gone.Task;
+        public bool Disposed => gone.Task.IsCompleted;
+        public void Dispose() => gone.TrySetResult();
+    }
+
     /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would.</summary>
     sealed class Refusing(IStore inner) : IStore
     {
