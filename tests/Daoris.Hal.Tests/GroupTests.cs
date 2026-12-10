@@ -1,3 +1,4 @@
+using Daoris.Testing;
 using Xunit;
 
 namespace Daoris.Hal.Tests;
@@ -5,6 +6,8 @@ namespace Daoris.Hal.Tests;
 /// <summary>The group every implementation shares, on a place of the test's own.</summary>
 public sealed class GroupTests
 {
+    static readonly IProcesses Origin = new FakeProcesses(new MemoryFiles());   // the processes a group answers for
+
     sealed class RefusingPlace : IGroupPlace
     {
         public bool Released { get; private set; }
@@ -71,7 +74,7 @@ public sealed class GroupTests
     public async Task A_group_opened_in_one_that_ended_takes_no_place_of_the_system_and_refuses_all()
     {
         var place = new CountingPlace();
-        var group = new Group(place);
+        var group = new Group(place, Origin);
         await group.DisposeAsync();
         var late = group.OpenGroup();
         Assert.Equal(0, place.Opened);
@@ -85,7 +88,7 @@ public sealed class GroupTests
     public async Task A_group_whose_last_reading_fails_is_still_released_and_tells_the_failure()
     {
         var place = new RefusingPlace();
-        var group = new Group(place);
+        var group = new Group(place, Origin);
         await Assert.ThrowsAsync<IOException>(() => group.DisposeAsync().AsTask());
         Assert.True(place.Released);
         Assert.Throws<InvalidOperationException>(() => group.Measure());   // it has no reading to give, and asks its released place for none
@@ -95,7 +98,7 @@ public sealed class GroupTests
     public async Task A_group_s_end_ends_the_groups_inside_it_and_their_places()
     {
         var place = new CountingPlace();
-        var outer = new Group(place);
+        var outer = new Group(place, Origin);
         var inner = outer.OpenGroup();
         var innermost = inner.OpenGroup();
         outer.OpenGroup();   // a sibling of the inner one
@@ -114,7 +117,7 @@ public sealed class GroupTests
     {
         var other = new ThrowingKill(throws: false);
         var place = new CountingPlace { Starts = new([new ThrowingKill(), other]) };
-        var outer = new Group(place);
+        var outer = new Group(place, Origin);
         var inner = outer.OpenGroup();
         for (var i = 0; i < 2; i++) Assert.IsType<StartResult.Started>(outer.Start(new StartSpec("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/any"))));
         await Assert.ThrowsAsync<InvalidOperationException>(() => outer.DisposeAsync().AsTask());
@@ -127,7 +130,7 @@ public sealed class GroupTests
     [InlineData(1)]
     public async Task A_grace_out_of_bounds_is_refused_by_a_group_with_nothing_running(int beyond)
     {
-        await using var group = new Group(new CountingPlace());
+        await using var group = new Group(new CountingPlace(), Origin);
         var grace = beyond < 0 ? TimeSpan.FromTicks(-1) : Stopping.LongestGrace + TimeSpan.FromTicks(1);
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => group.StopAsync(grace));
     }

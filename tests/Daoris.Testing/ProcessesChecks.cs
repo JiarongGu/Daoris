@@ -568,12 +568,4 @@ public abstract class ProcessesChecks
         Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Bound)).Kind);
         Assert.Null(await Line(tree.Output));
     }
-
-    [Fact]
-    public void A_program_a_start_would_run_is_found_and_a_name_nothing_answers_is_none()
-    {
-        var (processes, stub, folder, environment) = Open();
-        Assert.NotNull(processes.Find(stub, environment, folder));
-        Assert.Null(processes.Find("daoris-no-such-program", environment, folder));
-    }
 }

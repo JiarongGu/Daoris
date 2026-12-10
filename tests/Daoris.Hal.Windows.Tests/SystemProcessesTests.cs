@@ -76,10 +76,20 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Assert.Equal((uint)rate, JobRates.Rate(processors, around, machine));
 
     [Fact]
+    public async Task The_environment_the_system_needs_is_offered_whole_and_a_group_offers_the_same()
+    {
+        var processes = new SystemProcesses();
+        var required = processes.RequiredEnvironment;
+        Assert.Equal([new KeyValuePair<string, string>("SystemRoot", Path.GetDirectoryName(Environment.SystemDirectory)!)], required);
+        Assert.Equal(required["SystemRoot"], required["SYSTEMROOT"]);   // a name as Windows reads it, in any case
+        await using var group = processes.OpenGroup();
+        Assert.Equal(required, group.OpenGroup().RequiredEnvironment);
+    }
+
+    [Fact]
     public async Task A_bare_name_is_found_on_the_path_given_and_never_in_the_working_folder()
     {
         var processes = new SystemProcesses();
-        Assert.Equal(Least["SystemRoot"], processes.RequiredEnvironment["SystemRoot"]);
         var onPath = new Dictionary<string, string>(Least) { ["PATH"] = AppContext.BaseDirectory };
         var found = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], onPath, Paths.FromSystem(scratch.Path)));
         await using (var tree = Assert.IsType<StartResult.Started>(found).Tree) Assert.Equal(new Exit(ExitKind.Finished, 5), await tree.Exited.WaitAsync(Bound));
