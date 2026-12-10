@@ -199,15 +199,16 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         var native = Native(folder);
         if (Attributes(folder, native) is not { } attributes) throw NotThere(folder);
         if (!attributes.HasFlag(FileAttributes.Directory)) throw new FileFault(FileFaultKind.Taken, folder, $"'{folder}' is a file");
-        var tree = new FileSystemWatcher(native)
-        {
-            IncludeSubdirectories = true,
-            InternalBufferSize = 64 * 1024,
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes | NotifyFilters.Size
-                | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Security,
-        };
+        FileSystemWatcher? tree = null;
         try
         {
+            tree = new FileSystemWatcher(native)   // inside: it throws for a folder gone since the look above
+            {
+                IncludeSubdirectories = true,
+                InternalBufferSize = 64 * 1024,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Attributes | NotifyFilters.Size
+                    | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Security,
+            };
             tree.Created += (_, e) => Guard(() => Arrived(e.Name));
             tree.Changed += (_, e) => Guard(() => Touched(e.Name));
             tree.Deleted += (_, e) => Guard(() => Touched(e.Name));
@@ -226,12 +227,12 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
         catch (Exception e)
         {
-            tree.Dispose();
+            tree?.Dispose();
             if (e is ArgumentException) throw new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is not a folder", e);   // gone as the watch began
             if (Refusal(e)) throw Fault(folder, e);
             throw;
         }
-        watch.Hold(tree);
+        watch.Hold(tree!);
         return watch;
 
         FilePath Under(string name) => name.Split('\\').Aggregate(folder, (at, part) => at / part);
@@ -245,13 +246,23 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         {
             if (name is null) return;
             var path = Under(name);
-            if (AttributesOf(Native(path)) is { } a && a.HasFlag(FileAttributes.Directory)) watch.Appeared(path);
+            FileAttributes? kind;
+            try { kind = AttributesOf(Native(path)); }
+            catch (Exception e) when (e is FileFault || Refusal(e)) { kind = null; }   // its look refused: the reader looks and meets it
+            if (kind is { } a && a.HasFlag(FileAttributes.Directory)) watch.Appeared(path);
             else watch.Touched(path);
         }
 
-        FileFault Ended(Exception error) => Directory.Exists(native)
-            ? Failure(folder, error is Win32Exception w ? w.NativeErrorCode : error.HResult & 0xFFFF, error)
-            : new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is gone", error);
+        // Gone only where the look says nothing is there; a refused look is the refusal.
+        FileFault Ended(Exception error)
+        {
+            try
+            {
+                if (AttributesOf(native) is null) return new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is gone", error);
+            }
+            catch (Exception e) when (Refusal(e)) { return Fault(folder, e); }
+            return Failure(folder, error is Win32Exception w ? w.NativeErrorCode : error.HResult & 0xFFFF, error);
+        }
 
         void Guard(Action told)
         {

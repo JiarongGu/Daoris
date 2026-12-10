@@ -35,6 +35,7 @@ public sealed class Watching : IWatch
 {
     readonly object gate = new();
     readonly Channel<Change> channel = Channel.CreateUnbounded<Change>();
+    readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly FilePath folder;
     readonly int most;
     IDisposable? held;
@@ -66,7 +67,10 @@ public sealed class Watching : IWatch
     }
 
     /// <summary>A folder appeared (made, or moved in): everything under it is to be looked at.</summary>
-    public void Appeared(FilePath appeared) => Tell(new Change.Rescan(appeared));
+    public void Appeared(FilePath appeared)
+    {
+        if (!TempNames.IsTemp(appeared.Name)) Tell(new Change.Rescan(appeared));
+    }
 
     /// <summary>Changes were lost: the reader looks at everything again.</summary>
     public void Lose()
@@ -75,13 +79,14 @@ public sealed class Watching : IWatch
             if (!ended) Replace();
     }
 
-    /// <summary>The watch cannot go on: told last, the system's hold let go of, the channel completed.</summary>
+    /// <summary>The watch cannot go on: the system's hold let go of, then this told last and the channel completed.</summary>
     public void End(FileFault why) => Finish(why);
 
+    /// <summary>Ends the watch; returns once what the system holds is let go of, by this call or by an end under way.</summary>
     public ValueTask DisposeAsync()
     {
         Finish(null);
-        return ValueTask.CompletedTask;
+        return new ValueTask(released.Task);
     }
 
     void Tell(Change change)
@@ -103,6 +108,8 @@ public sealed class Watching : IWatch
         lost = true;
     }
 
+    /// <summary>Nothing more is told; what the system holds is let go of, and only then the end told and the channel
+    /// completed, so a reader that hears of the end finds the folder free.</summary>
     void Finish(FileFault? why)
     {
         IDisposable? letGo;
@@ -110,9 +117,13 @@ public sealed class Watching : IWatch
         {
             if (ended) return;
             (ended, letGo, held) = (true, held, null);
+        }
+        try { letGo?.Dispose(); }
+        finally
+        {
             if (why is not null) channel.Writer.TryWrite(new Change.Ended(why));
             channel.Writer.TryComplete();
+            released.TrySetResult();
         }
-        letGo?.Dispose();
     }
 }

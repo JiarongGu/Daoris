@@ -182,7 +182,7 @@ Known limits of a watch:
 - A name in a whole write's temp form (`.{name}.{32 hex digits}.tmp`) is Daoris's own, a folder's as a file's: it is never
   told.
 - A folder given through a link is watched where the link leads: the link renamed or removed leaves the watch on what
-  it pointed at, until that is moved or deleted.
+  it pointed at, until that is deleted (moved, it is followed as above).
 - A change made and undone before the reader takes it is still told: the reader looks and finds it as it was.
 
 Known limits of the processes, from slice 2's reviews:
