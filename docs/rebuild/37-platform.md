@@ -25,7 +25,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   spelling at its own door (`IPaths`: `FromSystem`, `ToSystem`); Windows' (`WindowsPaths`) reads a plain path as Windows
   reads it (either separator, `.` and `..` resolved, a name's trailing dots and spaces trimmed) and a verbatim one as
   written, and refuses a path on whatever drive is current; written for a program, a name a program would read as
-  another place is refused. The files' true name says whether two spellings are one file.
+  another place is refused.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
   file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
@@ -93,20 +93,16 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   may still write; a tree's and a group's memory now and at peak (committed memory), processor time and processes
   alive, each counting what already ended in it (`Measure`), and what it had used once it ended. On Windows a reading
   is a job's own accounting, a group's its job's, which counts its nested groups' too.
-- **Watching** (`IFiles.Watch`, `IWatch`, `WatchBatch`, `Watching`): a folder's whole tree, its changes told as the
+- **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D417): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
-  nothing. Each change is reduced to its path (a rename is both its places; a folder's path stands for all it holds, as
-  one moved in comes alone); a whole write's temp and what the caller skips are passed over. The reader pulls batches,
-  each as soon as something is pending: a path waiting untaken is told once however often it changed, so a fast reader
-  sees each change and a slow one sees them folded, and the platform holds no time of its own (Orca's 75/100 ms cadence
-  is a reader's choice). More paths pending than the caller's bound, or a system overflow, is told as lost, and the reader
-  looks at everything again; the folder deleted or moved away ends the watch as gone and lets go of it first; a skip that
-  throws, or a read the system refuses, ends it with its fault, for the reader to meet. On Windows two `FileSystemWatcher`s on the folder's true name
-  (its case, its long name, its links followed): the tree, and the folder names beside it, watched first, since a watch
-  of a folder tells nothing of its own rename. The folder is known by its identity (volume and file index), so the watch
-  ends only when its path names another folder or none, and a look at it the system refuses ends it with the refusal
-  (Fable's second look, design 56's `fable-watch.md`; the spike
-  `spike-6`).
+  nothing. A watch tells a path to look at again (`Touched`: made, changed, deleted, or either end of a rename), a folder
+  to look at whole again (`Rescan`: one made or moved in, changes lost, or past the caller's bound of changes waiting
+  untaken, then the watched folder itself, and what changes after it is told again once the reader has taken it), or its
+  end (`Ended`: the folder gone, not found, or its reads refused while it is there; the channel completes after it),
+  through a channel with one reader. A whole write's temp is passed over; nothing is folded or timed, and the platform
+  keeps no identity of the folder. On Windows one `FileSystemWatcher` on the folder as given, its whole tree; the system's
+  overflow is a loss. Disposing lets go of what the system holds and completes the channel (spike-6, design 56's
+  `fable-watch.md`, then design 57).
 - **Sealing** (`ISeal`, `Opened`): one small interface over each system's own protection, per value (D417): seal these
   bytes, and on opening the value, "not here" (the system will not open it now and may later: the vault asks the owner for
   the value again) or "damaged" (it will never open). A sealed value is an envelope, byte 0 the format (1), byte 1 the
@@ -135,8 +131,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 5. Load (built): the machine's, a volume's, a tree's and a group's readings, each group a job of its own (design 56's
    `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps (built): as above, after
    Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
-   nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built): as above, the folding
-   without a clock Fable's second look agreed to; the spike measured how a deleted, renamed or flooded folder is told.
+   nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built, D417): as above, a path, a folder or an end
+   through a channel, the folding batch, the folder's identity and the true name gone.
    7. Sealing (built, D417): the seal over each system's protection, per value; the keeper, the keyring and the recovery
    code that slices 7, 7b and 7c built left with the files' turn and create, their only users.
 
@@ -178,11 +174,11 @@ Known limits of a watch:
 - On Windows a watched folder blocks renaming every folder above it (spike-6, case W5): whoever moves a worktree's parent
   ends its watches first. The stand-in does not imitate it, the contract promising no such refusal: a layer above that
   must meet it tests on Windows.
-- A watch costs a handle and 64 KiB of the system's memory that is never paged, and one more handle for the folder names
-  beside it; a folder at a volume's root has no such names to watch, and cannot be renamed anyway.
-- A system overflow and a bound passed are told alike, as lost; the reader looks at everything either way. A read the
-  system refuses while the folder is still there (its notices lost to it) ends the watch with the refusal: the reader
-  watches again and looks at everything.
+- A watched folder renamed or moved away is followed silently by Windows (its handle): paths go on being told under the
+  name it was given. The stand-in tells nothing of it.
+- A watch costs a handle and 64 KiB of the system's memory that is never paged.
+- A system overflow and a bound passed are told alike, as a rescan of the watched folder. A read the system refuses while
+  the folder is still there ends the watch with the refusal: the reader watches again and looks at everything.
 - A name in a whole write's temp form (`.{name}.{32 hex digits}.tmp`) is Daoris's own, a folder's as a file's: it is never
   told.
 - A folder given through a link is watched where the link leads: the link renamed or removed leaves the watch on what
