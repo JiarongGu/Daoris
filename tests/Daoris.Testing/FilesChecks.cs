@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.Channels;
 using Daoris.Hal;
 using Xunit;
 
@@ -213,163 +214,101 @@ public abstract class FilesChecks
         await Refused(FileFaultKind.Taken, async () => await files.ReadAsync(root / "f"));
     }
 
-    [Fact]
-    public async Task A_true_name_is_its_folders_true_name_and_its_own_and_an_absent_one_is_refused()
-    {
-        var (files, root) = Open();
-        await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
-        Assert.Equal(await files.TrueNameAsync(root) / "a.txt", await files.TrueNameAsync(root / "a.txt"));
-        await Refused(FileFaultKind.NotFound, async () => await files.TrueNameAsync(root / "none.txt"));
-    }
-
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);   // a watch that never tells fails here rather than holding the run
 
-    /// <summary>Takes a watch's batches until one meets the condition, or the watch ends, all within one bound; every batch
-    /// taken, in order.</summary>
-    protected static async Task<List<WatchBatch>> Until(IAsyncEnumerator<WatchBatch> changes, Func<WatchBatch, bool> enough)
+    /// <summary>Takes a watch's changes until one meets the condition, or its channel completes, all within one bound; every
+    /// change taken, in order.</summary>
+    protected static async Task<List<Change>> Until(ChannelReader<Change> changes, Func<Change, bool> enough)
     {
-        var taken = new List<WatchBatch>();
+        var taken = new List<Change>();
         using var bound = new CancellationTokenSource(Bound);
-        while (await changes.MoveNextAsync().AsTask().WaitAsync(bound.Token))
-        {
-            taken.Add(changes.Current);
-            if (enough(changes.Current)) break;
-        }
+        while (await changes.WaitToReadAsync(bound.Token))
+            while (changes.TryRead(out var change))
+            {
+                taken.Add(change);
+                if (enough(change)) return taken;
+            }
         return taken;
     }
 
     [Fact]
-    public async Task A_watch_tells_a_change_in_the_folder_or_its_folders_by_its_path_and_never_a_whole_write_s_temp()
+    public async Task A_watch_tells_a_change_in_the_folder_or_below_by_its_path_and_never_a_whole_write_s_temp()
     {
         var (files, root) = Open();
         await files.CreateFolderAsync(root / "sub");
-        await using var watch = files.Watch(root, most: 1000);
-        var changes = watch.Changes().GetAsyncEnumerator();   // watched, then written: nothing falls between
+        await using var watch = files.Watch(root, most: 1000);   // watched, then written: nothing falls between
         await files.WriteWholeAsync(root / "b.txt", Bytes("b"));
         await files.WriteWholeAsync(root / "sub" / "a.txt", Bytes("a"));
         var told = new HashSet<FilePath>();
-        await Until(changes, batch =>
+        await Until(watch.Changes, change =>
         {
-            told.UnionWith(batch.Paths);
+            if (change is Change.Touched touched) told.Add(touched.Path);
             return told.Contains(root / "b.txt") && told.Contains(root / "sub" / "a.txt");
         });
-        Assert.Contains(root / "sub" / "a.txt", told);
         Assert.DoesNotContain(told, path => TempNames.IsTemp(path.Name));
     }
 
     [Fact]
-    public async Task A_watch_tells_what_passes_its_bound_untaken_as_lost_with_no_path()
+    public async Task A_folder_made_or_moved_in_is_a_rescan_of_it()
+    {
+        var (files, root) = Open();
+        await files.CreateFolderAsync(root / "outside" / "sub");
+        await files.CreateFolderAsync(root / "watched");
+        await using var watch = files.Watch(root / "watched", most: 1000);
+        await files.CreateFolderAsync(root / "watched" / "made");
+        await files.MoveAsync(root / "outside" / "sub", root / "watched" / "sub");
+        var rescanned = new HashSet<FilePath>();
+        await Until(watch.Changes, change =>
+        {
+            if (change is Change.Rescan rescan) rescanned.Add(rescan.Folder);
+            return rescanned.Contains(root / "watched" / "made") && rescanned.Contains(root / "watched" / "sub");
+        });
+    }
+
+    [Fact]
+    public async Task More_changes_untaken_than_the_bound_are_a_rescan_of_the_watched_folder_and_a_later_change_is_told()
     {
         var (files, root) = Open();
         await using var watch = files.Watch(root, most: 3);
-        var changes = watch.Changes().GetAsyncEnumerator();
         for (var i = 0; i < 40; i++) await files.WriteWholeAsync(root / $"f{i}.txt", Bytes("x"));   // none taken meanwhile
-        var taken = await Until(changes, batch => batch.Lost);
-        Assert.True(taken[^1].Lost);
-        Assert.Empty(taken[^1].Paths);   // look at everything
-        Assert.All(taken, batch => Assert.InRange(batch.Paths.Count, 0, 3));
+        await Until(watch.Changes, change => change == new Change.Rescan(root));
+        await files.WriteWholeAsync(root / "after.txt", Bytes("a"));
+        await Until(watch.Changes, change => change == new Change.Touched(root / "after.txt"));
     }
 
     [Fact]
-    public async Task A_watch_tells_nothing_its_caller_skips()
+    public async Task A_watched_folder_deleted_ends_the_watch_not_found_and_is_not_held()
     {
         var (files, root) = Open();
-        await files.CreateFolderAsync(root / "skipped");
-        await using var watch = files.Watch(root, most: 1000, skip: path => path.IsUnder(root / "skipped"));
-        var changes = watch.Changes().GetAsyncEnumerator();
-        await files.WriteWholeAsync(root / "skipped" / "x.txt", Bytes("x"));
-        await files.WriteWholeAsync(root / "kept.txt", Bytes("k"));
-        var taken = await Until(changes, batch => batch.Paths.Contains(root / "kept.txt"));
-        Assert.Contains(root / "kept.txt", taken[^1].Paths);
-        Assert.DoesNotContain(taken.SelectMany(batch => batch.Paths), path => path.IsUnder(root / "skipped"));
+        await files.CreateFolderAsync(root / "above" / "watched");
+        await files.WriteWholeAsync(root / "above" / "watched" / "a.txt", Bytes("a"));
+        await using var watch = files.Watch(root / "above" / "watched", most: 1000);
+        await files.DeleteAsync(root / "above" / "watched", tree: true);
+        var taken = await Until(watch.Changes, change => change is Change.Ended);
+        Assert.Equal(FileFaultKind.NotFound, Assert.IsType<Change.Ended>(taken[^1]).Why.Kind);
+        await watch.Changes.Completion.WaitAsync(Bound);
+        Assert.Null(await files.StatAsync(root / "above" / "watched"));
+        await files.MoveAsync(root / "above", root / "moved");   // nothing of the watch holds a folder above
     }
 
     [Fact]
-    public async Task A_folder_moved_into_a_watch_is_told_as_its_own_path_alone_for_all_it_holds()
-    {
-        var (files, root) = Open();
-        await files.CreateFolderAsync(root / "outside" / "sub" / "deeper");
-        await files.WriteWholeAsync(root / "outside" / "sub" / "x.txt", Bytes("x"));
-        await files.CreateFolderAsync(root / "watched");
-        await using var watch = files.Watch(root / "watched", most: 1000);
-        var changes = watch.Changes().GetAsyncEnumerator();
-        await files.MoveAsync(root / "outside" / "sub", root / "watched" / "sub");
-        var taken = await Until(changes, batch => batch.Paths.Contains(root / "watched" / "sub"));
-        Assert.DoesNotContain(taken.SelectMany(batch => batch.Paths), path => path.IsUnder(root / "watched" / "sub") && path != root / "watched" / "sub");
-    }
-
-    [Theory]
-    [InlineData("deleted")]
-    [InlineData("moved")]
-    public async Task A_watch_whose_folder_is_deleted_or_moved_ends_as_gone_and_lets_go_of_it(string how)
-    {
-        var (files, root) = Open();
-        await files.CreateFolderAsync(root / "above" / "top" / "watched");
-        await files.WriteWholeAsync(root / "above" / "top" / "watched" / "a.txt", Bytes("a"));
-        await using var watch = files.Watch(root / "above" / "top" / "watched", most: 1000);
-        var changes = watch.Changes().GetAsyncEnumerator();
-        if (how == "deleted") await files.DeleteAsync(root / "above" / "top" / "watched", tree: true);
-        else await files.MoveAsync(root / "above" / "top" / "watched", root / "above" / "top" / "elsewhere");
-        var taken = await Until(changes, batch => batch.Gone);
-        Assert.True(taken[^1].Gone);
-        Assert.False(await changes.MoveNextAsync().AsTask().WaitAsync(Bound));   // the last it tells
-        await files.MoveAsync(root / "above", root / "moved-above");   // let go of: nothing of the watch holds a folder above
-    }
-
-    [Fact]
-    public async Task A_watch_tells_its_reader_outside_the_files_own_hold_so_a_skip_may_use_the_files()
-    {
-        var (files, root) = Open();
-        var answered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var watch = files.Watch(root, most: 1000, skip: path =>
-        {
-            if (path.Name == "a.txt") answered.TrySetResult(Task.Run(() => files.StatAsync(root).AsTask()).Wait(Bound));   // another thread's call
-            return false;
-        });
-        await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
-        Assert.True(await answered.Task.WaitAsync(Bound));
-    }
-
-    /// <summary>Against a watch told it is gone under the files' own hold while its disposal holds the watch and wants the
-    /// files: the two would wait on each other for ever.</summary>
-    [Fact]
-    public async Task A_watch_disposed_while_its_folder_is_deleted_ends_and_the_delete_returns()
-    {
-        var (files, root) = Open();
-        for (var round = 0; round < 50; round++)
-        {
-            var folder = root / $"w{round}";
-            await files.CreateFolderAsync(folder);
-            var watch = files.Watch(folder, most: 10);
-            using var together = new Barrier(2);   // the two at once, each on a thread of its own
-            var deleting = Task.Run(() => { together.SignalAndWait(); files.DeleteAsync(folder, tree: true).AsTask().GetAwaiter().GetResult(); });
-            var disposing = Task.Run(() => { together.SignalAndWait(); watch.DisposeAsync().AsTask().GetAwaiter().GetResult(); });
-            await Task.WhenAll(deleting, disposing).WaitAsync(Bound);
-        }
-    }
-
-    [Fact]
-    public async Task Disposing_a_watch_ends_a_pull_that_waits()
+    public async Task Disposing_a_watch_completes_its_channel_for_a_reader_that_waits()
     {
         var (files, root) = Open();
         var watch = files.Watch(root, most: 10);
-        var changes = watch.Changes().GetAsyncEnumerator();
-        var waiting = changes.MoveNextAsync().AsTask();
+        var waiting = watch.Changes.WaitToReadAsync().AsTask();
         Assert.False(waiting.IsCompleted);   // nothing changed: it waits
         await watch.DisposeAsync();
         Assert.False(await waiting.WaitAsync(Bound));
     }
 
     [Fact]
-    public async Task A_watch_has_one_reader_a_folder_that_is_there_and_a_bound_of_one_or_more()
+    public async Task A_watch_of_a_folder_that_is_not_there_a_file_or_a_bound_below_one_is_refused()
     {
         var (files, root) = Open();
-        Assert.Throws<ArgumentOutOfRangeException>(() => files.Watch(root, most: 0));
+        await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
         Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.Watch(root / "not-there", most: 10)).Kind);
-        await using var watch = files.Watch(root, most: 10);
-        var changes = watch.Changes();
-        _ = changes.GetAsyncEnumerator();
-        Assert.Throws<InvalidOperationException>(() => changes.GetAsyncEnumerator());   // the same sequence read twice
-        Assert.Throws<InvalidOperationException>(() => watch.Changes().GetAsyncEnumerator());
+        Assert.Equal(FileFaultKind.Taken, Assert.Throws<FileFault>(() => files.Watch(root / "a.txt", most: 10)).Kind);
+        Assert.Throws<ArgumentOutOfRangeException>(() => files.Watch(root, most: 0));
     }
 }

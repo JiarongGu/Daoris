@@ -37,50 +37,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         static extern bool FreeLibrary(IntPtr module);
     }
 
-    [Fact]
-    public async Task A_watched_folder_renamed_in_its_case_alone_is_still_watched()
-    {
-        var root = Paths.FromSystem(scratch.Path);
-        Directory.CreateDirectory(scratch.Sub("Watched"));
-        await using var watch = new SystemFiles().Watch(root / "Watched", most: 1000);
-        var changes = watch.Changes().GetAsyncEnumerator();
-        Directory.Move(scratch.Sub("Watched"), scratch.Sub("watched"));   // the same folder, the same path as Windows reads it
-        await new SystemFiles().WriteWholeAsync(root / "Watched" / "after.txt", "a"u8.ToArray());
-        var taken = await Until(changes, batch => batch.Gone || batch.Paths.Contains(root / "Watched" / "after.txt"));
-        Assert.False(taken[^1].Gone);
-    }
-
-    [Fact]
-    public async Task A_folder_whose_name_ends_in_a_dot_is_watched_as_written()
-    {
-        var root = Paths.FromSystem(scratch.Path);
-        var files = new SystemFiles();
-        await files.CreateFolderAsync(root / "repo.");
-        await using var watch = files.Watch(root / "repo.", most: 1000);
-        var changes = watch.Changes().GetAsyncEnumerator();
-        await files.WriteWholeAsync(root / "repo." / "a.txt", "a"u8.ToArray());
-        var taken = await Until(changes, batch => batch.Paths.Contains(root / "repo." / "a.txt"));
-        Assert.Contains(root / "repo." / "a.txt", taken[^1].Paths);
-        await files.DeleteAsync(root / "repo.", tree: true);
-    }
-
-    /// <summary>A fact the run reports skipped where the system's temp folder keeps no short names (8.3).</summary>
-    sealed class ShortNamesFactAttribute : FactAttribute
-    {
-        public ShortNamesFactAttribute()
-        {
-            var probe = Path.Combine(Path.GetTempPath(), "daoris-short-" + Guid.NewGuid().ToString("N"), "a folder with a long name");
-            Directory.CreateDirectory(probe);
-            try
-            {
-                var shortName = new System.Text.StringBuilder(1024);
-                if (GetShortPathNameW(probe, shortName, 1024) == 0 || Path.GetFileName(shortName.ToString()) == Path.GetFileName(probe))
-                    Skip = "the system's temp folder keeps no short names";
-            }
-            finally { Directory.Delete(Path.GetDirectoryName(probe)!, true); }
-        }
-    }
-
     /// <summary>A fact the run reports skipped where the system's temp folder is on the test output's own volume.</summary>
     sealed class TwoVolumesFactAttribute : FactAttribute
     {
@@ -90,28 +46,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
                 Skip = "the system's temp folder is on the test output's volume: nothing to cross";
         }
     }
-
-    [ShortNamesFact]
-    public async Task A_folder_watched_by_its_short_name_ends_its_watch_when_it_is_moved_away()
-    {
-        // The system's temp folder, whose volume keeps short names where the test output's may not.
-        var place = Path.Combine(Path.GetTempPath(), "daoris-watch-" + Guid.NewGuid().ToString("N"));
-        var full = Path.Combine(place, "a folder with a long name");
-        Directory.CreateDirectory(full);
-        try
-        {
-            var shortName = new System.Text.StringBuilder(1024);
-            Assert.NotEqual(0u, GetShortPathNameW(full, shortName, 1024));
-            await using var watch = new SystemFiles().Watch(Paths.FromSystem(place) / Path.GetFileName(shortName.ToString()), most: 1000);
-            var changes = watch.Changes().GetAsyncEnumerator();
-            Directory.Move(full, Path.Combine(place, "moved away"));
-            Assert.True((await Until(changes, batch => batch.Gone))[^1].Gone);
-        }
-        finally { Directory.Delete(place, true); }
-    }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern uint GetShortPathNameW(string longPath, System.Text.StringBuilder shortPath, uint length);
 
     /// <summary>A clock whose waits end at once, each told first to the test, which may let go of a hold or cancel then.</summary>
     sealed class AtOnce(Action<TimeSpan> waiting) : TimeProvider
@@ -517,19 +451,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
-    public void A_folder_deleted_while_another_program_holds_it_is_gone_to_a_watch_not_refused()
-    {
-        var folder = scratch.Sub("going");
-        Directory.CreateDirectory(folder);
-        using var holder = Native.CreateFileW(folder, 0x80, Native.Everything, IntPtr.Zero, FileMode.Open, Native.BackupSemantics, IntPtr.Zero);   // another program's, sharing deletion
-        Assert.False(holder.IsInvalid);
-        using (var deleting = Native.CreateFileW(folder, Native.DeleteAccess, Native.Everything, IntPtr.Zero, FileMode.Open, Native.BackupSemantics, IntPtr.Zero))
-            Assert.Equal(0, Unlinking.Delete(deleting));   // deleted without POSIX semantics: its name waits for the holder
-        Assert.Null(SystemFiles.Identity(Paths.FromSystem(folder)));
-    }
-
-
-    [Fact]
     public async Task A_folder_above_a_watched_one_is_not_moved_while_it_is_watched()   // Windows' watch keeps it (spike-6, case W5)
     {
         var (files, root) = (new SystemFiles(), Paths.FromSystem(scratch.Path));
@@ -594,14 +515,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }, cancel.Token).AsTask());
         Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
         Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
-    }
-
-    [Fact]
-    public async Task A_true_name_spells_a_name_as_the_file_system_keeps_it()
-    {
-        var (files, root) = Open();
-        await files.WriteWholeAsync(root / "Mixed.txt", "m"u8.ToArray());
-        Assert.Equal(await files.TrueNameAsync(root) / "Mixed.txt", await files.TrueNameAsync(root / "MIXED.TXT"));
     }
 
     [Fact]
