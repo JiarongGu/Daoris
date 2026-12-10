@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Daoris.Hal;
 using Daoris.Kernel;
 using Daoris.Machine.Port;
@@ -49,13 +50,27 @@ public sealed class MachineTests
     {
         await using var rig = await Rig.Open();
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work"));
-        await rig.Policy("guard", new Condition(0, Effect.Deny, new Match(MachineKinds.Write, MachineKinds.Address,
-            [new Test("msg.path", Op.Eq, Value.Of("/work/.env"))])));
+        await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
+        static Condition Guard(string kind, string name) =>
+            new(0, Effect.Deny, new Match(kind, MachineKinds.Address, [new Test($"msg.{name}", Op.Eq, Value.Of("/work/.env"))]));
+        await rig.Policy("guard", Guard(MachineKinds.Write, "path"), Guard(MachineKinds.Move, "target"));
+        await rig.Policy("aside", new Condition(0, Effect.Allow, new Match("file.*", Boxes.Of(rig.MachineId), [])));
+        var write = new Message(MachineKinds.Write, MachineKinds.Address, "/work/.env") { Attrs = Attrs.None.With("path", "/work/.env") };
 
+        var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With("path", "/work/x") };
+        Assert.Equal("Other", await rig.Raw(plain, new Throwing()));   // no stream, and its disposal throws: the port goes on
         var denied = await rig.Machine.WriteWholeAsync("/work/.env", Content("secret"), rig.Until);
+        var into = await rig.Machine.MoveAsync("/work/a.txt", "/work/.env", rig.Until);
         var respelled = await rig.Machine.WriteWholeAsync("/work//.env", Content("secret"), rig.Until);   // the same place, a form the rule did not read
-        Assert.Equal((Fault.Refused, Fault.BadName), (denied.Fault, respelled.Fault));
+        Assert.Equal((Fault.Refused, Fault.Refused, Fault.BadName), (denied.Fault, into.Fault, respelled.Fault));
+        Assert.Equal("BadName", await rig.Raw(plain with { Subject = "/work/ok.txt" }, Content("secret")));   // a subject a rule may read, another path acted on
+        Assert.Equal("Other", await rig.Raw(write with { To = Boxes.Of(rig.MachineId) }, Content("secret")));   // sent past the address the rule guards
         Assert.Null(await rig.Files.StatAsync(FilePath.Parse("/work/.env")));
+    }
+
+    sealed class Throwing : IDisposable
+    {
+        public void Dispose() => throw new IOException("the disk is full");
     }
 
     [Fact]
@@ -102,6 +117,8 @@ public sealed class MachineTests
         readonly Microkernel kernel;
         readonly Seat owner;
         readonly List<(Seat Seat, Task Loop)> loops = [];
+        readonly Channel<Delivery> others = Channel.CreateUnbounded<Delivery>();
+        Seat asker = null!;
 
         Rig(IFiles files)
         {
@@ -113,27 +130,43 @@ public sealed class MachineTests
         public FakeClock Clock { get; } = new();
         public IFiles Files { get; }
         public Machine Machine { get; private set; } = null!;
+        public long MachineId { get; private set; }
         public DateTimeOffset Until => Clock.Now.AddHours(1);
 
         public static async Task<Rig> Open(IFiles? files = null)
         {
             var rig = new Rig(files ?? new MemoryFiles());
-            var machine = await rig.Make("machine");
-            await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = MachineKinds.Address, holder = Boxes.Of(machine) }));
+            rig.MachineId = await rig.Make("machine");
+            await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = MachineKinds.Address, holder = Boxes.Of(rig.MachineId) }));
             var service = await rig.Make("service");
             await rig.Policy("service", new Condition(0, Effect.Allow, new Match("file.*", MachineKinds.Address, [])));
-            var port = rig.kernel.Attach(machine);
+            var port = rig.kernel.Attach(rig.MachineId);
             rig.loops.Add((port, new MachinePort(port, rig.Files).RunAsync()));
-            var asker = rig.kernel.Attach(service);
-            rig.Machine = new Machine(asker);
-            rig.loops.Add((asker, Serve(asker, rig.Machine)));
+            rig.asker = rig.kernel.Attach(service);
+            rig.Machine = new Machine(rig.asker);
+            rig.loops.Add((rig.asker, rig.Serve()));
             return rig;
         }
 
-        static async Task Serve(Seat seat, Machine machine)
+        async Task Serve()
         {
-            await foreach (var d in seat.Inbox.ReadAllAsync())
-                if (!machine.Take(d)) await seat.Done(d);
+            await foreach (var d in asker.Inbox.ReadAllAsync())
+                if (!await Machine.TakeAsync(d))
+                {
+                    others.Writer.TryWrite(d);
+                    await asker.Done(d);
+                }
+        }
+
+        /// <summary>Sends an act as the service, past its client, and returns the fault the port answered (none where it was done).</summary>
+        public async Task<string?> Raw(Message act, IDisposable attachment)
+        {
+            var sent = await asker.SendAsync(act with { Request = true, Deadline = Until }, attachment);
+            while (true)
+            {
+                var d = await others.Reader.ReadAsync(Patience.Token);
+                if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs["fault"] as Value.Text)?.V;
+            }
         }
 
         async Task<long> Make(string name) => (await Verb(Kinds.PrincipalCreate, JsonSerializer.Serialize(new { name }))).Made!.Value;

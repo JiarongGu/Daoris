@@ -378,6 +378,22 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void A_timer_or_a_held_message_that_cannot_go_when_its_time_comes_is_told_to_its_sender()
+    {
+        var b = new Bench();
+        var (a, c, d) = (b.Start(), b.Start(), b.Start());
+        b.Register(b.Owner, "open", Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, "ping@1"));
+        var denied = b.Send(a, Note(c) with { NotBefore = b.Now.AddMinutes(1) }).Seq;
+        var lost = b.Send(a, new Message("ping@1", Boxes.Of(d), "t") { NotBefore = b.Now.AddMinutes(1) }).Seq;
+        var held = b.Send(a, new Message("hold@1", Boxes.Of(d), "t")).Seq;
+        b.Register(b.Owner, "closed", Rule(Effect.Deny, "note@1"));
+        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = d }));
+        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "once"));
+        b.Pass(TimeSpan.FromMinutes(1));
+        Assert.All(new[] { denied, lost, held }, seq => Assert.Single(b.To(Boxes.Of(a), Kinds.Refused), m => m.Message.Cause == seq));
+    }
+
+    [Fact]
     public void A_taken_request_ended_without_its_answer_is_told_to_its_taker()
     {
         var b = new Bench();
