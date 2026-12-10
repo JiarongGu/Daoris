@@ -66,7 +66,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   the input ends a write to it is refused. On Windows the signal is Ctrl+Break to every process on the tree's own
   hidden console (group 0, no process group of its own, which would turn Ctrl+C off for the tree), sent once and only
   when the system says every process on that console is in the tree's job, the helper being lent a handle that can only
-  ask: Daoris signals nothing it did not start, and a child started meanwhile is still the tree's. Attaching to a console is
+  ask: Daoris signals nothing it did not start, as the helper finds the console, and a child started meanwhile is still
+  the tree's. Attaching to a console is
   process-wide, so a helper sends it: the composing host started again with the helper's verb (as Chromium starts its
   helpers), one at a time, a courtesy that never delays the kill. A group's stop asks all its trees together under one
   grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
@@ -215,18 +216,21 @@ Known limits of a watch:
 Known limits of the processes, from slice 2's reviews:
 - A start elsewhere in the host that inherits every handle (`Process.Start`) during one of Daoris's starts can take a
   new program's pipe end and hold its output open after it ended, or the stop's helper's handle to a tree's job and keep
-  that tree past a crash of the host until the other program ends. Daoris starts its programs through the platform only.
+  that tree past a crash of the host until the program that start made ends or lets the handle go. Daoris starts its programs through the platform only.
 - The job's "no process left" notice is the system's, which it does not promise to deliver under a flooded port; the
-  end is also told when the job reads empty as the program ends. A descendant still ending then, its notice dropped,
-  leaves the end untold: a caller that cannot wait bounds it.
+  end is also told when the job reads empty as the program ends, which Daoris looks at once. A descendant still ending
+  then, and the job's notice dropped, leaves the end, and so the tree's and its group's disposal, untold for good though
+  nothing runs: a caller that cannot wait bounds its own wait.
 - A program that starts a child with CREATE_BREAKAWAY_FROM_JOB fails: no job grants breakaway, so nothing leaves its tree.
 - The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
   cannot reach the network; the layer that builds an environment gives it.
 - The stop's signal reaches the programs on a console only the tree shares: one detached, or on a console of its own
   or another's, gets only the kill at the grace, as does a tree with more than 1,024 processes on its console. A program
-  that joins the tree's console between the helper's look and its signal gets the signal too: Windows gives no signal
-  narrower than a console's. The helper's start comes before its five-second bound begins, so a start that stalls (a
-  lookup on a network path out of reach) holds the signal, and a tree's disposal, that much longer.
+  that joins the tree's console between the helper's look and its signal gets the signal too, and may end: it goes to
+  the whole console, the tree having no process group of its own (a group would miss what the tree starts in groups of
+  its own). The helper's five-second bound, counted from the ask, cannot cut its start short, so a start that stalls (a
+  lookup on a network path out of reach) holds the signal, and a tree's disposal, until the start returns; the kill
+  still comes at the grace.
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
 - A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
@@ -238,8 +242,9 @@ Known limits of the processes, from slice 2's reviews:
 - A processor share is the system's hard rate, which lets a burst shorter than about a second run at full speed and
   holds what runs longer (half a processor held a busy thread to 0.53 of one over a second, let it 0.93 over 0.4 s).
 - A memory ceiling's own notice is the system's, which Windows does not promise to deliver; a notice at the ceiling's
-  value never fires, since the ceiling stops the memory first: a caller that must know sets a notice below it. A notice
-  is weighed against the memory held when it is read, so a spike let go before then is passed over.
+  value never fires, since the ceiling stops the memory first: a caller that must know sets a notice below it. A memory
+  notice is weighed against the memory held when Daoris takes it from the port, so a spike let go before then is passed
+  over, the notice armed again.
 - A process cap counts programs and not their console hosts, which a reading counts (caps of two and three took two and
   three programs, read as four and six processes). A start in a group refused for a quota the system spent elsewhere is
   told as at a cap too.

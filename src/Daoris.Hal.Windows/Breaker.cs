@@ -9,7 +9,7 @@ namespace Daoris.Hal.Windows;
 /// Chromium starts its helpers. The helper attaches to the console of the first of them that has one, and sends
 /// Ctrl+Break to every process on it (group 0: the tree's own hidden console holds the tree, and no process group of its
 /// own is needed) only when the system says every one of them is in the tree's job, itself aside; a console shared with
-/// any other process is never signalled. It survives its own event. Its code: 0 sent; 1 no process of the tree has a
+/// any other process as it looks is never signalled (one that joins between its look and its signal is: a known limit). It survives its own event. Its code: 0 sent; 1 no process of the tree has a
 /// console; 2 the system refused; 3 not asked rightly; 4 every console found holds a process outside the tree.</summary>
 public static class Breaker
 {
