@@ -4,7 +4,8 @@ using Daoris.Hal;
 namespace Daoris.Testing;
 
 /// <summary>The seal contract in memory, for the layers above to test on: what it seals it keeps, under an envelope of the
-/// real one's shape (the format, the mechanism, then a random name for the value). A blob it never made is damaged. While
+/// real one's shape (the format, the mechanism, then a random name for the value). One instance is one user on one machine,
+/// so a test that restarts the layer above keeps the instance; a blob it never made, another instance's too, is damaged. While
 /// <see cref="Here"/> is false every opening of its own is "not here", so a layer above can test asking the owner again.</summary>
 public sealed class MemorySeal : ISeal
 {

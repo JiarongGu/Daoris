@@ -147,7 +147,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   checked again); `Accounts.GiveKey` seals it in Daoris's own store (`Kernel/SecretStore`: one document a key through a `FileStore` that
   keeps no spare, so a replaced key never survives on disk nor is read back, in a folder beside the accounts' records under no home,
   holding only the bytes the kernel's `IProtection` port sealed; the Host wired Windows's DPAPI for the current user, a call now the platform's
-  Windows system slot under its one keeper (`Dpapi`, D416), which the Host wires again once it is rebuilt, and with none wired it keeps nothing and says so; a file it cannot read is passed over with a
+  Windows seal (`SystemSeal`, D417), which the Host wires again once it is rebuilt, and with none wired it keeps nothing and says so; a file it cannot read is passed over with a
   fault traced and tried again at its next use, only what was read kept), the model among the records; a second gift replaces the first,
   *Remove* deletes it. DPAPI stops a plain read of the file, not a process of the same user, which can ask Windows to open it as Daoris
   does: the boundary against that is design 46's gate on reads of Daoris's home. Only the transport reads the key (`TransportStart.Key`), into ACP

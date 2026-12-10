@@ -242,3 +242,6 @@ Known limits of sealing:
   all have.
 - DPAPI's key for a user with a roaming profile travels with the profile: a sealed value copied to another of that user's
   machines opens there.
+- Damaged is told only where DPAPI says the data is bad (ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER): a blob altered in
+  its header (the algorithm, the prompt flags, the master key's id) can be refused as a key not here, which the vault
+  meets by asking for the value again, as it does for damaged.

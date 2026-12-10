@@ -46,9 +46,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         catch (UnauthorizedAccessException) when (AttributesOf(native) is { } a && a.HasFlag(FileAttributes.Directory)) { throw new IOException($"'{path}' is a folder"); }
     }
 
-    public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => await Whole(path, content, replace: true, ct);
-
-    async ValueTask<bool> Whole(FilePath path, ReadOnlyMemory<byte> content, bool replace, CancellationToken ct)
+    public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         var target = Native(path);
@@ -61,7 +59,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                     using (var dead = CreateFileW(stale, DeleteAccess, FileShare.None, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero))   // a link as itself
                         if (!dead.IsInvalid) Discard(dead);
 
-        // One handle writes the temp, flushes it to the disk and renames itself over the file (or, not replacing, to it). It shares reading, so a reader
+        // One handle writes the temp, flushes it to the disk and renames itself over the file. It shares reading, so a reader
         // may open the file the moment it lands, and deleting, so the next writer's rename may replace it before it closes.
         var temp = folder + @"\" + TempNames.For(path.Name);
         var handle = CreateFileW(temp, GenericWrite | DeleteAccess, FileShare.Read | FileShare.Delete, IntPtr.Zero, FileMode.CreateNew, 0, IntPtr.Zero);
@@ -73,11 +71,8 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                 await RandomAccess.WriteAsync(handle, content, 0, ct);
                 if (!FlushFileBuffers(handle)) throw Failure(path, Marshal.GetLastPInvokeError());
                 ct.ThrowIfCancellationRequested();   // the last moment a cancel still changes nothing: the rename publishes
-                var error = await Patiently(() => Rename(handle, target, replace), refused => Passing(refused, target), ct);
-                if (error == 0) return true;
-                if (replace || error != AlreadyExists) throw Failure(path, error);
-                Remove(handle, temp);
-                return false;
+                var error = await Patiently(() => Rename(handle, target), refused => Passing(refused, target), ct);
+                if (error != 0) throw Failure(path, error);
             }
             catch
             {
@@ -301,14 +296,12 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     static Entry Of(FilePath path, FileSystemInfo info) =>
         info is FileInfo file ? new(path, EntryKind.File, file.Length, file.LastWriteTimeUtc) : new(path, EntryKind.Folder, 0, info.LastWriteTimeUtc);
 
-    /// <summary>Renames the handle's file over the target, or only to a free one: with POSIX semantics where the volume has
-    /// them (a reader holding the target keeps the old file), else a plain rename by the same handle. Zero, or the system's
-    /// error (<see cref="AlreadyExists"/> where the target is taken and not replaced).</summary>
-    static int Rename(SafeFileHandle handle, string target, bool replace = true)
+    /// <summary>Renames the handle's file over the target: with POSIX semantics where the volume has them (a reader holding
+    /// the target keeps the old file), else a plain rename by the same handle. Zero, or the system's error.</summary>
+    static int Rename(SafeFileHandle handle, string target)
     {
-        var over = replace ? ReplaceIfExists : 0;
-        var error = SetInfo(handle, FileRenameInfoEx, over | PosixSemantics, target);
-        return error is InvalidParameter or NotSupported or InvalidFunction ? SetInfo(handle, FileRenameInfo, over, target) : error;
+        var error = SetInfo(handle, FileRenameInfoEx, ReplaceIfExists | PosixSemantics, target);
+        return error is InvalidParameter or NotSupported or InvalidFunction ? SetInfo(handle, FileRenameInfo, ReplaceIfExists, target) : error;
     }
 
     /// <summary>A temp that did not land goes: by its handle, or by its name where the system refused that.</summary>
@@ -374,8 +367,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         finally { Marshal.FreeHGlobal(info); }
     }
 
-    const int FileRenameInfo = 3, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, AlreadyExists = 183;
-    const uint DeleteOnClose = 0x04000000;   // the file goes when its last handle closes
+    const int FileRenameInfo = 3, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2;
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, char[] name, int size, uint flags);
