@@ -37,7 +37,8 @@ public enum Verdict { Delivered, Scheduled, Held, Denied, NoAddress }
 /// <summary>What a send came to: its sequence, its verdict, why where it was not delivered, and what a kernel verb made (a principal's or a condition's id).</summary>
 public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 
-/// <summary>A message handed to a reader, the how-many-th time it is handed to it, and what its sender attached where this reader is the one it was sent to.</summary>
+/// <summary>A message handed to a reader, the how-many-th time it is handed to it, and what its sender attached where this reader is the one it was sent to
+/// and gets its body.</summary>
 public sealed record Delivery(string Reader, Stored Message, int Attempt, IDisposable? Attachment = null);
 
 /// <summary>The kernel's own kinds: its verbs (sent to `kernel`) and its notices (sent by it).</summary>

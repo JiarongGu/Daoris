@@ -13,7 +13,8 @@ more with the evidence it lacked (the platform's tree walk, the guards, the kern
   service's own looks (configuration's own files, its store) go through a lease, judged and recorded once at its open,
   its uses not recorded, ended with the service or a rule's change.
 - **Bytes are not acts.** A file's large content, a program's three streams, a sealed or opened value travel as an
-  attachment: a live object the kernel hands only to the judged receivers, never writes, and drops with its request.
+  attachment: a live object the kernel hands only to the judged receiver, never writes, and disposes if its message
+  ends before that receiver takes it.
   Small reads come back inline. A program's start is the judged act; its bytes flow at their own pace.
 - **Events** are messages from the port to the address the ask named: a program's end, a cap reached, a lease's end. A
   watch's flood stays the platform's channel through a lease, a rescan its recovery.
@@ -58,8 +59,11 @@ deadline as the asker. A request not yet taken has no taker to tell; its reader'
 ## 2. Attachments
 A seat sends a message with an attachment beside it (`Seat.SendAsync(message, attachment)`): a live object, a stream
 or a value the record must never hold, which the kernel keeps in memory only. It goes with the delivery to the reader
-the message was sent to, where that reader gets the body, and to no observer. It is that reader's once it takes the
-request or settles the message; given back, it is handed over again with it. The kernel disposes one whose message
-ends first (refused, no address, a request ended untaken, its reader's principal ended) and every one it holds when it
-stops; a restart has none, so a reader handed a message without the attachment its kind needs refuses it. Unix sends
-a descriptor over a socket the same way (`SCM_RIGHTS`): the right travels, never the bytes.
+the message was sent to, where that reader gets the body, and to no observer; an address bound again hands it, with
+what waits there, to its new reader. It is that reader's once the kernel accepts its take of the request or its
+settling of the message; a message given back before that is handed over again with it. Only a send that writes a
+message keeps one (a resend with a key already used brings none). The kernel disposes one whose message ends first
+(refused, reaching no reader, a request ended untaken, its reader's principal ended) and every one it holds when it
+stops, and goes on when one fails as it closes; a restart has none, so a reader handed a message without the
+attachment its kind needs refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): the right
+travels, never the bytes.

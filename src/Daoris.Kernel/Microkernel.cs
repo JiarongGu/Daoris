@@ -68,7 +68,7 @@ public sealed class Microkernel : IAsyncDisposable
         var done = new TaskCompletionSource<Sent?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!inbox.Writer.TryWrite(new Work.Do(command, done, attachment)))
         {
-            attachment?.Dispose();
+            Drop(attachment);
             throw Stopped();
         }
         return await done.Task.ConfigureAwait(false);
@@ -84,7 +84,7 @@ public sealed class Microkernel : IAsyncDisposable
         while (inbox.Reader.TryRead(out var w))
             if (w is Work.Do d)
             {
-                d.Attachment?.Dispose();
+                Drop(d.Attachment);
                 d.Done?.TrySetException(Stopped());
             }
         foreach (var seat in seats) seat.Close();
@@ -93,8 +93,14 @@ public sealed class Microkernel : IAsyncDisposable
 
     void DropAll()
     {
-        foreach (var at in attached.Values) at.Item.Dispose();
+        foreach (var at in attached.Values) Drop(at.Item);
         attached.Clear();
+    }
+
+    static void Drop(IDisposable? item)
+    {
+        try { item?.Dispose(); }
+        catch (Exception) { }   // a sender's object failing as it closes is the sender's; the loop goes on
     }
 
     async Task RunAsync()
@@ -108,7 +114,8 @@ public sealed class Microkernel : IAsyncDisposable
             var now = clock.GetUtcNow();
             var changes = new Changes();
             var answers = new List<(TaskCompletionSource<Sent?> Done, Sent? Sent)>();
-            var given = new List<(IDisposable Item, Message Message, Sent? Sent)>();
+            var given = new List<(IDisposable Item, Message Message, long? Kept)>();
+            var settled = new List<(string Reader, long Seq)>();
             foreach (var w in batch)   // seats come and go whatever becomes of the batch's commands
                 switch (w)
                 {
@@ -125,10 +132,18 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 foreach (var d in batch.OfType<Work.Do>())
                 {
+                    var last = state.LastSeq;
                     var outcome = Core.Step(state, d.Command, now);
                     changes.Add(outcome.Changes);
                     if (d.Done is { } done) answers.Add((done, outcome.Sent));
-                    if (d.Attachment is { } item) given.Add((item, ((Command.Send)d.Command).Message, outcome.Sent));
+                    switch (d.Command)
+                    {
+                        case Command.Send s when d.Attachment is { } item:   // kept only beside a message this send wrote and the gate let through
+                            given.Add((item, s.Message, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.NoAddress) } sent && sent.Seq > last ? sent.Seq : null));
+                            break;
+                        case Command.Begin b when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((b.Reader, b.Seq)); break;
+                        case Command.Ack a when outcome.Changes.Done.Contains((a.Reader, a.Seq)): settled.Add((a.Reader, a.Seq)); break;
+                    }
                 }
                 if (!changes.Empty) store.Commit(changes);
             }
@@ -136,7 +151,7 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 foreach (var d in batch.OfType<Work.Do>())
                 {
-                    d.Attachment?.Dispose();
+                    Drop(d.Attachment);
                     d.Done?.TrySetException(e);
                 }
                 try
@@ -152,19 +167,20 @@ public sealed class Microkernel : IAsyncDisposable
                 Arm(now);
                 continue;
             }
-            foreach (var (item, m, sent) in given)   // before its sender hears, so one its message did not carry is gone by then
-                if (sent is not { Verdict: not (Verdict.Denied or Verdict.NoAddress) } || !attached.TryAdd(sent.Seq, new(m.To, m.Request, item))) item.Dispose();
+            foreach (var (item, m, kept) in given)   // before its sender hears, so one its message did not carry is gone by then
+                if (kept is { } seq) attached[seq] = new(m.To, m.Request, item);
+                else Drop(item);
+            foreach (var (reader, seq) in settled) Let(reader, seq);
             foreach (var d in batch.OfType<Work.Do>())   // a loan ends once its settling is in the record
                 switch (d.Command)
                 {
-                    case Command.Ack a: lent.Remove((a.Reader, a.Seq)); Let(a.Principal, a.Reader, a.Seq); break;
+                    case Command.Ack a: lent.Remove((a.Reader, a.Seq)); break;
                     case Command.Nack n: lent.Remove((n.Reader, n.Seq)); break;
-                    case Command.Begin b: Let(b.Principal, b.Reader, b.Seq); break;
                 }
             foreach (var (seq, at) in attached.Where(p => !state.Awaits(p.Key, p.Value.To, p.Value.Request)).ToList())
             {
                 attached.Remove(seq);
-                at.Item.Dispose();
+                Drop(at.Item);
             }
             foreach (var (done, sent) in answers) done.TrySetResult(sent);
             try
@@ -208,12 +224,12 @@ public sealed class Microkernel : IAsyncDisposable
         }
     }
 
-    /// <summary>The reader an attachment was sent to takes or settles its message: it is the reader's now, or disposed if it was never handed over.</summary>
-    void Let(long principal, string reader, long seq)
+    /// <summary>The core accepted a take or a settling by the reader an attachment was sent to: it is the reader's now, or disposed if it was never handed over.</summary>
+    void Let(string reader, long seq)
     {
-        if (!attached.TryGetValue(seq, out var at) || at.To != reader || !state.Reads(principal, reader)) return;
+        if (!attached.TryGetValue(seq, out var at) || at.To != reader) return;
         attached.Remove(seq);
-        if (!at.Handed) at.Item.Dispose();
+        if (!at.Handed) Drop(at.Item);
     }
 
     void Arm(DateTimeOffset now)

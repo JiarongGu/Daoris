@@ -58,8 +58,7 @@ public sealed class State
 
     internal bool Live(long id) => Principals.TryGetValue(id, out var a) && a.Ended is null;
 
-    /// <summary>Whether a message still waits for the reader it was sent to: held, a timer, or owed there (a request while it is open), to an address or a
-    /// live principal's box.</summary>
+    /// <summary>Whether a message still waits for the reader it was sent to.</summary>
     internal bool Awaits(long seq, string to, bool request) => Held.ContainsKey(seq) || Timers.ContainsKey(seq)
         || Pending.TryGetValue(to, out var lane) && lane.ContainsKey(seq) && (!request || Requests.ContainsKey(seq)) && (Boxes.IdOf(to) is not { } id || Live(id));
 
