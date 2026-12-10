@@ -1,21 +1,23 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 
 namespace Daoris.Machine;
 
 /// <summary>The machine's address and its kinds: each act a request to `machine` whose subject and attribute `path` are the path in its one printed form
-/// (a move adds `to`), answered `machine.done@1` or `machine.fault@1`.</summary>
+/// (a move adds `target`; `msg.to` is the address), named by its caller's `call`, answered `machine.done@1` or `machine.fault@1` with that `call`.</summary>
 public static class MachineKinds
 {
     public const string Address = "machine";
     public const string Stat = "file.stat@1", Write = "file.write@1", Folder = "file.folder@1", Move = "file.move@1", Delete = "file.delete@1";
     public const string Done = "machine.done@1", Fault = "machine.fault@1";
+    public const string Path = "path", Target = "target", Call = "call";
 
-    public static readonly IReadOnlySet<string> Acts = new HashSet<string>(StringComparer.Ordinal) { Stat, Write, Folder, Move, Delete };
+    public static readonly FrozenSet<string> Acts = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
 }
 
 /// <summary>The platform's seven kinds as the port answered them, then what the kernel said first: the gate or an ask's holder refused the act, or there
-/// was no address; its deadline passed; it ended (taken back, or its holder ended); the kernel stopped while it was carried out.</summary>
-public enum Fault { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, Refused, TimedOut, Ended, Interrupted }
+/// was no address; its deadline passed; it ended (taken back, or its holder ended).</summary>
+public enum Fault { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, Refused, TimedOut, Ended }
 
 /// <summary>What a call came to: done, with a stat's entry where there is one, or a fault and why.</summary>
 public sealed record Result(Fault? Fault, string Reason = "", FileEntry? Entry = null)

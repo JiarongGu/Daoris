@@ -29,7 +29,8 @@ more with the evidence it lacked (the platform's tree walk, the guards, the kern
 ## Projects
 - `Daoris.Machine`, the client (the message kinds, the calls, the lease keeper), references the kernel only; services
   reference it.
-- `Daoris.Machine.Port`, the port, references the kernel and the platform's contract; only the surface composes it.
+- `Daoris.Machine.Port`, the port, references the kernel, the platform's contract and the client (for the kinds); only
+  the surface composes it.
 - Two projects because the build must hold the split: only the port references the platform.
 
 ## The cost
@@ -75,18 +76,22 @@ travels, never the bytes.
   split: `machine` (the kernel) and `machine-port` (the kernel, the platform, the client), the tests under the port.
 - **The acts.** Each is a request to `machine` with a deadline: `file.stat@1`, `file.write@1`, `file.folder@1`,
   `file.move@1`, `file.delete@1` (a file or an empty folder; a tree is slice 4). The subject and the attribute `path` are
-  the path in its one printed form; a move adds `to`. The gate reads them, and the port acts on them alone, never on a
-  body. A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
+  the path in its one printed form; a move adds `target` (`msg.to` is the address). The gate reads them, and the port
+  acts on them alone, never on a body: it refuses `BadName` a path in another form or a subject other than the path,
+  and answers `Other` an act not sent to `machine` (the principal's own box is no way around the rules on `machine`).
+  A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
 - **The answers.** The port replies to the asker: `machine.done@1` (a stat's entry in the body, its kind, length and
   time; an empty body where nothing is), or `machine.fault@1` with the attribute `fault` (the platform's kind: NotFound,
-  Taken, Denied, Busy, NoSpace, BadName, Other) and a one-line reason as its text. A kind the port does not know is
-  answered `Other`.
-- **Busy** is that fault: the client sends the act again as a timer (`NotBefore`) at the time its caller gives, under
-  the same deadline; the port and the platform decide no time.
+  Taken, Denied, Busy, NoSpace, BadName, Other) and a one-line reason as its text, each carrying the act's `call`. A
+  kind the port does not know is answered `Other`. One delivery's failure is its own; the port goes on.
+- **Busy** is that fault: the caller sends the act again as a timer (`NotBefore`) at the time it chooses; the port and
+  the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
+  sender as refused (the kernel's rule for any timer, and for a held message released into no address).
 - **The port** reads `machine`'s seat in order: it takes a request, acts, answers, then settles it; one act at a time
   until slice 8 measures. Its notices (a taken act ended first) wait for slice 4, the first long act.
 - **The client** (`Machine`) sends from its service's own seat and returns each call's outcome: done (with a stat's
-  entry), the port's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended,
-  interrupted). The service's own loop hands each delivery to `Machine.Take`, which keeps and settles the replies and
-  notices about its calls and leaves the rest to the service. Paths cross as text: the client does not reference the
-  platform.
+  entry), the port's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended). It names
+  each call (`call`) before sending, so an answer finds its call however soon it comes. The service's own loop hands
+  each delivery to `Machine.TakeAsync`, which takes and settles the answers and notices about its calls and leaves the
+  rest to the service. A call cut by a restart is told interrupted to the next run's seat, not this call. Paths cross
+  as text: the client does not reference the platform.

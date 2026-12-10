@@ -4,12 +4,12 @@ namespace Daoris.Machine;
 
 /// <summary>A service's calls to the machine, sent from its own seat, each with its caller's deadline and, to send an act again after Busy, the time
 /// it is sent no earlier than. A call returns the port's answer, or what the kernel said first. The service's loop hands every delivery to
-/// <see cref="Take"/>, which keeps the replies and notices about its calls and leaves the rest to the service.</summary>
+/// <see cref="TakeAsync"/>, which takes the answers and notices about its calls and leaves the rest to the service.</summary>
 public sealed class Machine(Seat seat)
 {
     readonly Lock gate = new();
-    readonly Dictionary<long, TaskCompletionSource<Result>> calls = [];
-    readonly Dictionary<long, Result> early = [];
+    readonly Dictionary<string, TaskCompletionSource<Result>> calls = new(StringComparer.Ordinal);
+    readonly Dictionary<long, string> sent = [];
 
     public Task<Result> StatAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
         Call(MachineKinds.Stat, path, Attrs.None, deadline, notBefore);
@@ -21,58 +21,59 @@ public sealed class Machine(Seat seat)
     public Task<Result> CreateFolderAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
         Call(MachineKinds.Folder, path, Attrs.None, deadline, notBefore);
 
-    public Task<Result> MoveAsync(string path, string to, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
-        Call(MachineKinds.Move, path, Attrs.None.With("to", to), deadline, notBefore);
+    public Task<Result> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
+        Call(MachineKinds.Move, path, Attrs.None.With(MachineKinds.Target, target), deadline, notBefore);
 
     public Task<Result> DeleteAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
         Call(MachineKinds.Delete, path, Attrs.None, deadline, notBefore);
 
-    /// <summary>Takes and settles a reply to a call (kept, where it comes before its call's send returns) and a notice of the kernel's about a call;
-    /// false for anything else.</summary>
-    public bool Take(Delivery d)
+    /// <summary>Takes and settles an answer to one of its calls, or a notice of the kernel's about one; false for anything else.</summary>
+    public async Task<bool> TakeAsync(Delivery d)
     {
         var m = d.Message.Message;
-        if (m.Kind is MachineKinds.Done or MachineKinds.Fault && m.ReplyTo is { } call) Answer(call, Read(m));
-        else if (m.Cause is not { } cause || !Told(cause, m.Kind)) return false;
-        _ = seat.Done(d);
-        return true;
+        var done = m.Kind is MachineKinds.Done or MachineKinds.Fault && m.Attrs[MachineKinds.Call] is Value.Text call ? End(call.V, Read(m))
+            : m.Cause is { } cause && Told(cause, m.Kind);
+        if (done) await seat.Done(d).ConfigureAwait(false);
+        return done;
     }
 
     async Task<Result> Call(string kind, string path, Attrs attrs, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? content = null)
     {
-        var act = new Message(kind, MachineKinds.Address, path) { Attrs = attrs.With("path", path), Request = true, Deadline = deadline, NotBefore = notBefore };
-        var sent = await seat.SendAsync(act, content).ConfigureAwait(false);
-        if (sent.Verdict is Verdict.Denied or Verdict.NoAddress) return new Result(Fault.Refused, sent.Reason ?? "");
+        var call = Guid.NewGuid().ToString("N");
         var waiting = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
-        lock (gate)
+        lock (gate) calls[call] = waiting;
+        var act = new Message(kind, MachineKinds.Address, path)
         {
-            if (early.Remove(sent.Seq, out var answered)) return answered;
-            calls[sent.Seq] = waiting;
-        }
+            Attrs = attrs.With(MachineKinds.Path, path).With(MachineKinds.Call, call), Request = true, Deadline = deadline, NotBefore = notBefore,
+        };
+        var answer = await seat.SendAsync(act, content).ConfigureAwait(false);
+        if (answer.Verdict is Verdict.Denied or Verdict.NoAddress) End(call, new Result(Fault.Refused, answer.Reason ?? ""));
+        else lock (gate) if (calls.ContainsKey(call)) sent[answer.Seq] = call;
         return await waiting.Task.ConfigureAwait(false);
     }
 
-    void Answer(long call, Result result)
+    bool End(string call, Result result)
     {
         lock (gate)
-            if (calls.Remove(call, out var waiting)) waiting.SetResult(result);
-            else early[call] = result;
+        {
+            if (!calls.Remove(call, out var waiting)) return false;
+            foreach (var seq in sent.Where(p => p.Value == call).Select(p => p.Key).ToList()) sent.Remove(seq);
+            waiting.SetResult(result);
+            return true;
+        }
     }
 
     /// <summary>Whether a notice is about a call: one that ends it completes it; a release only settles.</summary>
-    bool Told(long call, string kind)
+    bool Told(long seq, string kind)
     {
         Fault? ends = kind switch
         {
-            Kinds.Refused => Fault.Refused, Kinds.TimedOut => Fault.TimedOut, Kinds.Ended => Fault.Ended, Kinds.Interrupted => Fault.Interrupted,
-            _ => null,
+            Kinds.Refused => Fault.Refused, Kinds.TimedOut => Fault.TimedOut, Kinds.Ended => Fault.Ended, _ => null,
         };
-        lock (gate)
-        {
-            if ((ends is null && kind != Kinds.Released) || !calls.TryGetValue(call, out var waiting)) return false;
-            if (ends is { } fault && calls.Remove(call)) waiting.SetResult(new Result(fault, kind));
-            return true;
-        }
+        if (ends is null && kind != Kinds.Released) return false;
+        string? call;
+        lock (gate) if (!sent.TryGetValue(seq, out call)) return false;
+        return ends is not { } fault || End(call, new Result(fault, kind));
     }
 
     static Result Read(Message m) => m.Kind == MachineKinds.Fault

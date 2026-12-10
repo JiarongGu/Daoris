@@ -483,7 +483,8 @@ public static partial class Core
         }
         var sent = Pass(s, x, st, d.By, now, "released");
         if (sent.Verdict != Verdict.Scheduled) s.Approved.Remove(st.Seq);
-        Notify(s, x, Kinds.Released, st, now, sent.Made is { } made ? Attrs.None.With("made", made) : null);
+        Notify(s, x, sent.Verdict is Verdict.Denied or Verdict.NoAddress ? Kinds.Refused : Kinds.Released, st, now,
+            sent.Made is { } made ? Attrs.None.With("made", made) : null);
     }
 
     /// <summary>The part of an ask a waiting message's holders have not approved yet.</summary>
@@ -537,12 +538,13 @@ public static partial class Core
             var d = Judge(s, t, now);
             var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
             if (d.Judged != Judged.Asked || fresh.Asks.Length == 0) s.Approved.Remove(t.Seq);
-            _ = d.Judged switch
+            var fired = d.Judged switch
             {
                 Judged.Denied => Fact(x, t.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d)),
                 Judged.Asked when fresh.Asks.Length > 0 => Hold(s, x, t, fresh, now),   // only what was not approved before
                 _ => Route(s, x, t, d.By, now, "fired"),
             };
+            if (fired.Verdict is Verdict.Denied or Verdict.NoAddress) Notify(s, x, Kinds.Refused, t, now);
         }
         foreach (var r in s.Requests.Values.Where(r => r.Deadline <= now).OrderBy(r => r.Seq).ToList())
         {
