@@ -116,8 +116,7 @@ public interface ITree : IAsyncDisposable
 
     Stream Error { get; }
 
-    /// <summary>The program's own end, with its code, told once its process ended; whatever it started is ended with it as it
-    /// ends, and the end does not wait to see the last of them gone.</summary>
+    /// <summary>The program's own end, with its code; what it started is ended with it as it ends, the end not waiting on them.</summary>
     Task<Exit> Exited { get; }
 
     /// <summary>What the whole tree has used, read now, what ended in it included; once it is disposed, what it had used then.
