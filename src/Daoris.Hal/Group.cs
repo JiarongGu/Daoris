@@ -16,13 +16,21 @@ public sealed class Group : IGroup
     readonly HashSet<Group> inside = [];
     readonly IGroupPlace place;
     readonly Group? around;
+    readonly IProcesses? origin;
     Task? ending;
     Usage? last;
     bool released;
 
-    public Group(IGroupPlace place) : this(place, null) { }
+    /// <summary>A group on a place, answering <see cref="Find"/> and <see cref="RequiredEnvironment"/> as the processes it was
+    /// opened from; with none, nothing is found and nothing is required.</summary>
+    public Group(IGroupPlace place, IProcesses? origin = null) : this(place, null, origin) { }
 
-    Group(IGroupPlace place, Group? around) => (this.place, this.around) = (place, around);
+    Group(IGroupPlace place, Group? around, IProcesses? origin) => (this.place, this.around, this.origin) = (place, around, origin);
+
+    public FilePath? Find(string program, IReadOnlyDictionary<string, string> environment, FilePath workingFolder) =>
+        origin?.Find(program, environment, workingFolder);
+
+    public IReadOnlyDictionary<string, string> RequiredEnvironment => origin?.RequiredEnvironment ?? new Dictionary<string, string>();
 
     public StartResult Start(StartSpec spec) => StartIn(place, spec);
 
@@ -45,8 +53,8 @@ public sealed class Group : IGroup
     {
         lock (gate)
         {
-            if (ending is not null) return new Group(Nowhere.Place, this) { ending = Task.CompletedTask, last = default(Usage) };
-            var group = new Group(place.Open(), this);
+            if (ending is not null) return new Group(Nowhere.Place, this, origin) { ending = Task.CompletedTask, last = default(Usage) };
+            var group = new Group(place.Open(), this, origin);
             inside.Add(group);
             return group;
         }

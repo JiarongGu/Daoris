@@ -64,6 +64,16 @@ public interface IProcesses
 {
     StartResult Start(StartSpec spec);
 
+    /// <summary>The file a start of this program with this environment and working folder would run, found as the start finds
+    /// it (the start and this share one search); none where none is found, where a start is refused as
+    /// <see cref="StartFailure.NotFound"/>. A group answers as the processes it was opened from.</summary>
+    FilePath? Find(string program, IReadOnlyDictionary<string, string> environment, FilePath workingFolder);
+
+    /// <summary>What the system needs in every program's environment, with the values this process has (on Windows
+    /// `SystemRoot`, without which a program cannot reach the network): offered to the layer that builds an environment, never
+    /// added to a start. A group answers as the processes it was opened from.</summary>
+    IReadOnlyDictionary<string, string> RequiredEnvironment { get; }
+
     /// <summary>A group in this place: what starts in it, and in its own groups, shares its fate.</summary>
     IGroup OpenGroup();
 }

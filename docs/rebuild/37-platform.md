@@ -58,7 +58,11 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   new process until it has ended: a program is made in each job around it, outermost first, its tree's last.
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
   extension is one of PATHEXT, with each of PATHEXT); the environment is exactly the one given; it inherits exactly its
-  three pipe ends. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
+  three pipe ends. `Find` gives the file a start of a program, with an environment and a working folder, would run (the
+  start's own search, so a rule on a program's path judges what really runs), none where a start would be refused as not
+  found; `RequiredEnvironment` is what the system needs in every program's environment (on Windows `SystemRoot`, as this
+  process has it), offered to the layer that builds an environment and never added to a start; a group answers both as
+  the processes it was opened from. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
   a program writing one stream while Daoris reads the other waits for ever). Its end is the program's own process's, told by a wait on its handle with its code; as it ends, its job is
   terminated, so what it started ends with it (the end does not wait to see the last one gone, and a reading of the job's
   count right after is not promised); a
@@ -196,7 +200,7 @@ Known limits of the processes, from slice 2's reviews:
   that tree past a crash of the host until the program that start made ends or lets the handle go. Daoris starts its programs through the platform only.
 - A program that starts a child with CREATE_BREAKAWAY_FROM_JOB fails: no job grants breakaway, so nothing leaves its tree.
 - The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
-  cannot reach the network; the layer that builds an environment gives it.
+  cannot reach the network; `RequiredEnvironment` offers it, and the layer that builds an environment adds it.
 - The stop's signal reaches the programs on a console only the tree shares: one detached, or on a console of its own
   or another's, gets only the kill at the grace, as does a tree with more than 1,024 processes on its console. A program
   that joins the tree's console between the helper's look and its signal gets the signal too, and may end: it goes to
