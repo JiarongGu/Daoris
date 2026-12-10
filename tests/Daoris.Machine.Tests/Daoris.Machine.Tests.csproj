@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\src\Rebuild.props" />
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <!-- The machine's seat in memory (design 58): the kernel on an in-memory record with the fake clock, the port over the
+       platform's stand-ins, and a service asking through the client. No system's code and no real process. -->
+  <ItemGroup>
+    <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
+    <Using Include="Daoris.Kernel.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Machine\Daoris.Machine.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Machine.Port\Daoris.Machine.Port.csproj" />
+  </ItemGroup>
+</Project>
