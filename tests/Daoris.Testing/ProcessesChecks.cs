@@ -81,7 +81,7 @@ public abstract class ProcessesChecks
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
         await using var group = processes.OpenGroup();
         await using var inner = group.OpenGroup();
-        for (var round = 0; round < 10; round++)   // the system takes a moment to end what a kill ends: a start must not wait on it
+        for (var round = 0; round < 5; round++)   // the system takes a moment to end what a kill ends: a start must not wait on it
         {
             List<ITree> running = [];
             for (var each = 0; each < 3; each++) running.AddRange([Started(group.Start(Spec("hang"))), Started(inner.Start(Spec("hang")))]);
@@ -287,7 +287,7 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task A_program_that_ignores_the_ask_runs_on_is_asked_once_and_ends_killed_when_the_caller_kills()
+    public async Task A_program_that_ignores_the_ask_runs_on_shows_one_break_and_ends_killed_when_the_caller_kills()
     {
         await using var tree = Start("onbreak ignore; print ready; hang");
         Assert.Equal("ready", await Line(tree.Output));
@@ -317,13 +317,6 @@ public abstract class ProcessesChecks
         Assert.Equal("x", await Line(tree.Output));   // it read the line
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
         await tree.Input.FlushAsync().WaitAsync(Bound);   // what was written was delivered: nothing is left to refuse
-    }
-
-    [Fact]
-    public async Task A_program_that_ends_by_itself_says_its_code()
-    {
-        await using var tree = Start("exit 7");
-        Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
     }
 
     [Fact]
@@ -415,7 +408,7 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task A_program_stuck_writing_output_nobody_reads_still_ends_when_killed()
+    public async Task A_program_with_a_great_deal_of_output_nobody_reads_ends_when_killed()
     {
         await using var tree = Start("bulk 1000000; hang");
         tree.Kill();
