@@ -22,7 +22,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     public SystemFiles() : this(TimeProvider.System) { }
 
     /// <summary>The path as Windows spells it; a name Windows cannot hold (a colon, a root of another system) is a BadName.</summary>
-    static string Native(FilePath path)
+    internal static string Native(FilePath path)
     {
         try { return WindowsPaths.Verbatim(path); }
         catch (ArgumentException e) { throw new FileFault(FileFaultKind.BadName, path, e.Message, e); }

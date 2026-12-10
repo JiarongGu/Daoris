@@ -120,8 +120,8 @@ public interface ITree : IAsyncDisposable
     Task<Exit> Exited { get; }
 
     /// <summary>What the whole tree has used, read now, what ended in it included; once it is disposed, what it had used then.
-    /// Once it ended, its memory is what the system still keeps for its ended programs: on Windows a remainder of each (tens
-    /// to hundreds of KiB), held while the output it wrote is open to read and let go by the system soon after the tree is
+    /// Once it ended, its memory is what the system still keeps for its ended programs: on Windows a remainder of each (up
+    /// to about a MiB, more under load), held while the output it wrote is open to read and let go by the system soon after the tree is
     /// disposed.</summary>
     Usage Measure();
 

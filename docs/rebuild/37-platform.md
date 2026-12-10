@@ -94,7 +94,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   may still write; a tree's and a group's memory now and at peak (committed memory), processor time and processes
   alive, each counting what already ended in it (`Measure`), and what it had used once it ended. On Windows a reading
   is a job's own accounting, a group's its job's, which counts its nested groups' too. A reading and a cap's notice carry
-  no moment, the platform keeping no clock: time is the kernel's, and the asker knows when it asked by its own. A folder
+  no moment, the platform stamping none: time is the kernel's, and the asker knows when it asked by its own (only the
+  stop's ladder still waits on a clock, until the stop slice). A folder
   not there is refused as every place is, a `FileFault` of kind `NotFound`.
 - **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D417): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
@@ -209,7 +210,7 @@ Known limits of the processes, from slice 2's reviews:
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
 - A tree's end, and so a group's disposal, waits for the system to end what was killed: a program stuck in a driver's
   wait that cannot be cut short holds it, and a caller that cannot wait bounds it.
-- An ended program's memory is not all gone at once: Windows keeps a remainder of each (tens to hundreds of KiB), charged
+- An ended program's memory is not all gone at once: Windows keeps a remainder of each (up to about a MiB, more under load), charged
   to its jobs, while the output it wrote is open to read, and lets it go soon after its tree is disposed. A program's
   console host counts among a tree's processes.
 - On a machine with more than 64 logical processors, the machine's processor time and its busy share are those of the

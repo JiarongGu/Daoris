@@ -26,11 +26,11 @@ public sealed class SystemLoad : ILoad
 
     public DiskSpace Disk(FilePath folder)
     {
-        var path = WindowsPaths.Verbatim(folder);   // as the files contract reads it: a trailing dot or space kept
+        var path = SystemFiles.Native(folder);   // through the files' door: a trailing dot or space kept, a name Windows cannot hold a BadName
         if (!path.EndsWith('\\')) path += '\\';   // a share's name is read only with the separator after it
         if (GetDiskFreeSpaceExW(path, out var free, out var total, out _)) return new((long)total, (long)free);
         var error = Marshal.GetLastPInvokeError();
-        throw Native.Failure(folder, error == Native.NotAFolder ? Native.PathNotFound : error);
+        throw Native.Failure(folder, error == Native.NotAFolder ? Native.PathNotFound : error, new Win32Exception(error));   // the system's own error inside
     }
 
     const ushort AllProcessorGroups = 0xFFFF;
