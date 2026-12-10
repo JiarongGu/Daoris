@@ -15,10 +15,10 @@ public abstract class ProcessesChecks
     /// the stub needs to run on this system.</summary>
     protected abstract (IProcesses Processes, string Stub, FilePath Folder, IReadOnlyDictionary<string, string> Environment) Open();
 
-    protected ITree Start(string script, params string[] more)
+    protected ITree Start(string script)
     {
         var (processes, stub, folder, environment) = Open();
-        var started = processes.Start(new StartSpec(stub, [script, .. more], environment, folder));
+        var started = processes.Start(new StartSpec(stub, [script], environment, folder));
         return Assert.IsType<StartResult.Started>(started).Tree;
     }
 
@@ -56,28 +56,42 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task Killing_a_group_ends_every_program_in_it_and_in_its_groups_and_nothing_outside_it_and_it_starts_on_at_once()
+    public async Task Killing_a_group_ends_every_program_in_it_and_in_its_groups_and_nothing_outside_it()
     {
         var (processes, stub, folder, environment) = Open();
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
         await using var outer = processes.OpenGroup();
         await using var group = outer.OpenGroup();
         await using var inner = group.OpenGroup();
+        await using var helper = Started(inner.Start(Spec("hang")));   // the first program of all three groups
+        await using var mine = Started(group.Start(Spec("hang")));
         await using var around = Started(outer.Start(Spec("echo")));
         await using var loose = Started(processes.Start(Spec("echo")));
-        for (var round = 0; round < 3; round++)   // the system takes a moment to end what a kill ends: a start must not wait on it
+        group.Kill();
+        Assert.Equal(ExitKind.Killed, (await helper.Exited.WaitAsync(Bound)).Kind);
+        Assert.Equal(ExitKind.Killed, (await mine.Exited.WaitAsync(Bound)).Kind);
+        await Answers(around, "still");   // the group's own outer group, and what started outside every group, run on
+        await Answers(loose, "still");
+    }
+
+    [Fact]
+    public async Task A_group_starts_on_at_once_after_a_kill_in_it_and_in_its_groups_and_its_programs_end_by_themselves()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        await using var group = processes.OpenGroup();
+        await using var inner = group.OpenGroup();
+        // the system takes a moment to end what a kill ends: a start must not wait on it
+        for (var round = 0; round < 5; round++)
         {
-            await using var helper = Started(inner.Start(Spec("hang")));   // the first program of all three groups
-            await using var mine = Started(group.Start(Spec("hang")));
+            List<ITree> running = [];
+            for (var each = 0; each < 3; each++) running.AddRange([Started(group.Start(Spec("hang"))), Started(inner.Start(Spec("hang")))]);
             group.Kill();
-            Assert.Equal(ExitKind.Killed, (await helper.Exited.WaitAsync(Bound)).Kind);
-            Assert.Equal(ExitKind.Killed, (await mine.Exited.WaitAsync(Bound)).Kind);
             await using var next = Started(group.Start(Spec("exit 5")));
             await using var nextHelper = Started(inner.Start(Spec("exit 6")));
             Assert.Equal(new Exit(ExitKind.Finished, 5), await next.Exited.WaitAsync(Bound));
             Assert.Equal(new Exit(ExitKind.Finished, 6), await nextHelper.Exited.WaitAsync(Bound));
-            await Answers(around, "still");   // the group's own outer group, and what started outside every group, run on
-            await Answers(loose, "still");
+            foreach (var tree in running) await tree.DisposeAsync();
         }
     }
 
@@ -268,14 +282,21 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task An_ask_or_a_kill_after_the_program_ended_by_itself_changes_nothing()
+    public async Task An_ask_after_the_program_ended_by_itself_changes_nothing()
     {
         await using var tree = Start("exit 7");
         Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
         tree.RequestStop();
         Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
+    public async Task A_kill_after_the_program_ended_by_itself_changes_nothing()
+    {
+        await using var tree = Start("exit 4");
+        Assert.Null(await Line(tree.Output));   // its output ended: the program has
         tree.Kill();
-        Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
+        Assert.Equal(new Exit(ExitKind.Finished, 4), await tree.Exited.WaitAsync(Bound));
     }
 
     [Fact]
@@ -291,9 +312,9 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task Output_and_error_arrive_apart_as_they_come_and_input_reaches_the_program_while_it_runs()
     {
-        await using var tree = Start("print hello; eprint oops; readline; exit 0");
-        Assert.Equal("hello", await Line(tree.Output));
-        Assert.Equal("oops", await Line(tree.Error));   // apart from the output
+        await using var tree = Start("eprint oops; print hello; readline; exit 0");
+        Assert.Equal("hello", await Line(tree.Output));   // apart from the error written first
+        Assert.Equal("oops", await Line(tree.Error));
         await Send(tree.Input, "back\n");
         Assert.Equal("back", await Line(tree.Output));
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
@@ -352,6 +373,18 @@ public abstract class ProcessesChecks
         Assert.Equal(new Exit(ExitKind.Finished, 0), ended);
         Assert.Equal(50000 + 1, all.Length);
         Assert.Equal("done", await Line(tree.Error));
+    }
+
+    [Fact]
+    public async Task A_second_disposal_of_a_tree_ends_with_the_first()
+    {
+        var tree = Start("onbreak ignore; print ready; hang");
+        Assert.Equal("ready", await Line(tree.Output));
+        tree.RequestStop();   // on a system, a helper on its way, which a disposal ends
+        var first = tree.DisposeAsync().AsTask();
+        await tree.DisposeAsync().AsTask().WaitAsync(Bound);
+        Assert.True(first.IsCompleted);   // the second returned once the tree was disposed, its last reading kept
+        await first;
     }
 
     [Fact]

@@ -103,9 +103,22 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
-    public async Task A_batch_file_whose_name_holds_symbols_cmd_reads_runs_as_named()
+    public async Task A_bare_name_is_found_on_the_path_given_and_never_in_the_working_folder()
     {
-        const string name = "car^et&amp.cmd";
+        var processes = new SystemProcesses();
+        var onPath = new Dictionary<string, string>(Least) { ["PATH"] = AppContext.BaseDirectory };
+        var found = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], onPath, Paths.FromSystem(scratch.Path)));
+        await using (var tree = Assert.IsType<StartResult.Started>(found).Tree) Assert.Equal(new Exit(ExitKind.Finished, 5), await tree.Exited.WaitAsync(Bound));
+
+        var inFolder = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], Least, Paths.FromSystem(AppContext.BaseDirectory)));
+        Assert.Equal(StartFailure.NotFound, Assert.IsType<StartResult.NotStarted>(inFolder).Why);
+    }
+
+    [Theory]
+    [InlineData("car^et&amp.cmd")]
+    [InlineData("(paren)bang!.bat")]
+    public async Task A_batch_file_whose_name_holds_symbols_cmd_reads_runs_as_named(string name)
+    {
         File.WriteAllText(scratch.Sub(name), "@\"%DAORIS_STUB%\" args %*\r\n");
         var defined = new Dictionary<string, string>(Least) { ["DAORIS_STUB"] = Stub };
         var started = new SystemProcesses().Start(new StartSpec(scratch.Sub(name), ["x"], defined, Paths.FromSystem(scratch.Path)));

@@ -107,6 +107,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [Theory]
     [InlineData("image", false)]   // refused meanwhile as access denied
     [InlineData("reading", true)]
+    [InlineData("sharing", true)]   // one of Daoris's own readers: it never holds the tree back
     public async Task A_delete_waits_out_another_program_holding_a_file_and_goes(string how, bool tree)
     {
         var root = Paths.FromSystem(scratch.Path);
@@ -429,8 +430,59 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
+    public async Task A_delete_held_off_past_its_patience_is_refused_and_leaves_the_file()
+    {
+        var root = Paths.FromSystem(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        using var holder = Held("a.bin");
+        var (waited, waits) = (TimeSpan.Zero, 0);
+        var files = new SystemFiles(new AtOnce(wait =>
+        {
+            if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
+            waited += wait;
+        }));
+        await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(root / "a.bin"));   // held so: a sharing violation
+        Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
+        Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
+    }
+
+    [Fact]
+    public async Task A_link_deleted_as_a_tree_goes_alone_and_what_it_points_to_stays_as_it_was()
+    {
+        var outside = Outside(out var kept);
+        try
+        {
+            await Mklink("/J", scratch.Sub("link"), outside);
+            await new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "link", tree: true);
+            Assert.False(Directory.Exists(scratch.Sub("link")));
+            Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));
+        }
+        finally
+        {
+            File.SetAttributes(kept, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task A_cancel_as_a_wait_ends_changes_nothing_though_the_hold_has_gone()
+    {
+        var root = Paths.FromSystem(scratch.Path);
+        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
+        using var holder = Held("a.bin");
+        using var cancel = new CancellationTokenSource();
+        var files = new SystemFiles(new AtOnce(_ =>
+        {
+            holder.Dispose();
+            cancel.Cancel();   // the wait itself still ends as it should
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }, cancel.Token).AsTask());
+        Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
+        Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task Readers_beside_a_writer_always_read_one_whole_content()
-    {   // 60 writes: the fewest that still leave the reader reading between them
+    {
         var (files, root) = Open();
         byte[] one = [.. Enumerable.Repeat((byte)1, 4096)], two = [.. Enumerable.Repeat((byte)2, 4096)];
         await files.WriteWholeAsync(root / "a.bin", one);
@@ -446,7 +498,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             }
             return reads;
         });
-        for (var i = 0; i < 60 && !reader.IsCompleted; i++) await files.WriteWholeAsync(root / "a.bin", i % 2 == 0 ? two : one);
+        for (var i = 0; i < 300 && !reader.IsCompleted; i++) await files.WriteWholeAsync(root / "a.bin", i % 2 == 0 ? two : one);
         writing.Cancel();
         Assert.True(await reader > 0);
     }
@@ -457,7 +509,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var (files, root) = Open();
         async Task Write(byte mark)
         {
-            for (var i = 0; i < 40; i++) await files.WriteWholeAsync(root / "a.bin", new byte[] { mark });
+            for (var i = 0; i < 150; i++) await files.WriteWholeAsync(root / "a.bin", new byte[] { mark });
         }
         await Task.WhenAll(Task.Run(() => Write(1)), Task.Run(() => Write(2)));
         var names = new List<string>();
