@@ -20,9 +20,7 @@ public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDiction
 /// signal taken: at each, `break` printed and the program ended with n), `onbreak ignore` (`break` printed, and on),
 /// `crash` (an exception nothing catches), `alloc n` (n MiB committed and kept to its end, or `refused` printed when the
 /// system refuses it), `busy n` (n ms of a processor's time used). As a real program only:
-/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `churn` (short
-/// children started one after another until it is ended, as a busy tool starts them), `joinconsole pid`
-/// (its console left for that program's: `joined` or the system's error), `hold path` (the file held open, unshared,
+/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path` (the file held open, unshared,
 /// then `holding` and the process id printed, and a hang), `nowait` (its input pipe set to no-wait and back, as some runtimes do: `ok` or the
 /// system's error).</summary>
 public static class Behaviour
@@ -82,7 +80,6 @@ public static class Behaviour
                 case "exit": return int.Parse(rest);
                 case "hang": await Task.Delay(Timeout.Infinite, killed); break;
                 case "spawn": _ = (io.Spawn ?? throw new NotSupportedException("only a real program spawns"))(rest.Replace('|', ';')); break;
-                case "churn": for (var spawn = io.Spawn ?? throw new NotSupportedException("only a real program spawns"); !killed.IsCancellationRequested;) await spawn("exit 0").WaitAsync(killed); break;
                 case "onbreak":
                     int? code = rest == "ignore" ? null : int.Parse(rest);
                     io.TakeStopSignal(() =>
@@ -101,7 +98,6 @@ public static class Behaviour
                     GC.KeepAlive(held);
                     break;
                 case "nowait": await output.Say(NoWait(), killed); break;
-                case "joinconsole": await output.Say(FreeConsole() && AttachConsole(uint.Parse(rest)) ? "joined" : $"error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}", killed); break;
                 default: throw new ArgumentException($"the stub knows no step '{step}'");
             }
         }
@@ -120,12 +116,6 @@ public static class Behaviour
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     static extern IntPtr GetStdHandle(int which);
-
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool FreeConsole();
-
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool AttachConsole(uint pid);
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     static extern bool SetNamedPipeHandleState(IntPtr pipe, ref uint mode, IntPtr maxCollection, IntPtr timeout);

@@ -10,12 +10,11 @@ public delegate Task<int> FakeProgram(ProgramIo io, CancellationToken killed);
 /// registered with its logic, run on the pool over in-memory pipes; a working folder must be a folder of the files given.
 /// What a program commits and the processor time it says it used are counted, by its tree and by each group around it;
 /// a group's caps hold as a system's do, but for a processor share, which is kept and given back and holds nothing back.
-/// Its stop waits on the clock given. Held to the system's rules by
+/// Held to the system's rules by
 /// <see cref="ProcessesChecks"/>.</summary>
-public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IProcesses
+public sealed class FakeProcesses(IFiles files) : IProcesses
 {
     readonly Dictionary<string, FakeProgram> programs = [];
-    readonly TimeProvider clock = time ?? TimeProvider.System;
     readonly object accounting = new();   // every meter's counts and caps, changed one step at a time
     int lastId = 1000;
 
@@ -41,7 +40,7 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
                 full.Tell(CapKind.Processes);
                 return new StartResult.NotStarted(StartFailure.AtCap, "the group holds as many programs as its cap allows");
             }
-        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, clock, around, accounting));
+        return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, around, accounting));
     }
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment { get; set; } = new Dictionary<string, string>();
@@ -136,21 +135,19 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         readonly List<Action> handlers = [];   // the program's own, for the signal it took
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly InputStream inputStream;
-        readonly TimeProvider time;
         readonly Meter[] meters;   // its own, then each group's around it
         readonly object accounting;
         readonly object gate = new();   // every step of a stop or a kill, and the end, one at a time
         enum End { None, Killed, Itself, BySignal }
         End end;   // what ended it first, decided once: as the system keeps a code set first
-        bool asked, inputEnded, signalled, takes;
-        Task<Exit>? stopping;
+        bool asked, takes;
         Task? disposing;   // one disposal, which a second awaits
         long committed;
         Usage? last;
 
-        public FakeTree(int id, FakeProgram program, StartSpec spec, TimeProvider time, IReadOnlyList<Meter> around, object accounting)
+        public FakeTree(int id, FakeProgram program, StartSpec spec, IReadOnlyList<Meter> around, object accounting)
         {
-            (Id, this.time, this.accounting) = (id, time, accounting);
+            (Id, this.accounting) = (id, accounting);
             meters = [new Meter(), .. around];
             Use(0, TimeSpan.Zero, 1);
             Input = inputStream = new InputStream(input.Writer, exited.Task);
@@ -242,31 +239,9 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         public void RequestStop()
         {
             lock (gate)
-                if (!inputEnded) EndInput();
-                else Signal();
-        }
-
-        public Task<Exit> StopAsync(TimeSpan grace)
-        {
-            lock (gate) return stopping ??= Stopping.Within(new(Exited, EndInput, Signal, Kill), grace, time);
-        }
-
-        void EndInput()
-        {
-            lock (gate)
             {
-                if (inputEnded || end != End.None) return;
-                (inputEnded, asked) = (true, true);
-            }
-            inputStream.End();
-        }
-
-        void Signal()
-        {
-            lock (gate)
-            {
-                if (signalled || end != End.None) return;
-                (signalled, asked) = (true, true);
+                if (asked || end != End.None) return;
+                asked = true;
                 if (!takes) end = End.BySignal;   // as the system's default handler ends a program
             }
             if (!takes) EndProgram();

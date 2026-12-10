@@ -66,7 +66,6 @@ public sealed class GroupTests
             exited.TrySetResult(new Exit(ExitKind.Killed, 1));
         }
         public void RequestStop() { }
-        public Task<Exit> StopAsync(TimeSpan grace) => Exited;
         public ValueTask DisposeAsync() => default;
     }
 
@@ -123,15 +122,5 @@ public sealed class GroupTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => outer.DisposeAsync().AsTask());
         Assert.True(other.Killed);   // each program is killed though another's kill failed
         Assert.True(place.Released && place.Inner[0].Released);
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(1)]
-    public async Task A_grace_out_of_bounds_is_refused_by_a_group_with_nothing_running(int beyond)
-    {
-        await using var group = new Group(new CountingPlace(), Origin);
-        var grace = beyond < 0 ? TimeSpan.FromTicks(-1) : Stopping.LongestGrace + TimeSpan.FromTicks(1);
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => group.StopAsync(grace));
     }
 }

@@ -18,14 +18,14 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Paths.FromSystem(Path.GetDirectoryName(typeof(SystemProcessesTests).Assembly.Location)!));
 
     protected override (IProcesses Processes, string Stub, FilePath Folder, IReadOnlyDictionary<string, string> Environment) Open() =>
-        (new SystemProcesses(TimeProvider.System, Helper), Stub, Paths.FromSystem(scratch.Path), Least);
+        (new SystemProcesses(Helper), Stub, Paths.FromSystem(scratch.Path), Least);
 
     public void Dispose() => scratch.Dispose();
 
     [Fact]
     public async Task A_processor_share_holds_a_group_inside_another_and_follows_the_group_around_as_it_changes()
     {
-        var processes = new SystemProcesses(TimeProvider.System, Helper);
+        var processes = new SystemProcesses(Helper);
         await using var outer = processes.OpenGroup();
         await using var inner = outer.OpenGroup();
         outer.Cap(new Caps(Processors: 4));
@@ -51,7 +51,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     [Fact]
     public async Task A_share_set_around_while_groups_inside_open_and_end_is_set_without_a_fault()
     {
-        var processes = new SystemProcesses(TimeProvider.System, Helper);
+        var processes = new SystemProcesses(Helper);
         await using var outer = processes.OpenGroup();
         var until = DateTime.UtcNow + TimeSpan.FromSeconds(2);
         var churn = Task.Run(async () =>
@@ -234,8 +234,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         await using var tree = Start("onbreak ignore; spawn onbreak ignore|print child ready|hang; hang");
         Assert.Equal("child ready", await Line(tree.Output));
-        tree.RequestStop();   // the input ends
-        tree.RequestStop();   // the signal, to every process on the tree's console
+        tree.RequestStop();   // to every process on the tree's console
         Assert.Equal(new string?[] { "break", "break" }, new[] { await Line(tree.Output), await Line(tree.Output) });
         tree.Kill();
         Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Bound)).Kind);
@@ -255,26 +254,5 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         var exit = await tree.Exited.WaitAsync(Bound);
         Assert.Equal(ExitKind.Finished, exit.Kind);
         Assert.NotEqual(0, exit.Code);
-    }
-
-    [Fact]
-    public async Task A_program_that_joined_another_programs_console_is_sent_no_signal_there_and_is_killed_at_the_grace()
-    {
-        await using var other = Start("onbreak ignore; print ready; hang");   // another tree's program, on its own console
-        Assert.Equal("ready", await Line(other.Output));
-        await using var mover = Start($"onbreak ignore; joinconsole {other.Id}; hang");
-        Assert.Equal("joined", await Line(mover.Output));
-        Assert.Equal(ExitKind.Killed, (await mover.StopAsync(Grace).WaitAsync(Bound)).Kind);   // no signal that stays in its tree
-        other.Kill();
-        await other.Exited.WaitAsync(Bound);
-        Assert.Null(await Line(other.Output));   // nothing reached the other tree: after `ready`, the end
-    }
-
-    [Fact]
-    public async Task A_tree_busy_starting_children_still_takes_the_signal()
-    {
-        await using var tree = Start("onbreak 7; print ready; churn");   // children come and go while the helper starts
-        Assert.Equal("ready", await Line(tree.Output));
-        Assert.Equal(new Exit(ExitKind.Stopped, 7), await tree.StopAsync(Grace).WaitAsync(Bound));
     }
 }
