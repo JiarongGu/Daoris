@@ -177,11 +177,11 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         await using var tree = Start($"spawn hold {scratch.Sub("held.txt")}; readline; exit 0");
         var holding = (await new StreamReader(tree.Output).ReadLineAsync().WaitAsync(Bound))!.Split(' ');
         Assert.Equal("holding", holding[0]);   // the grandchild runs and holds a file
+        using var grandchild = System.Diagnostics.Process.GetProcessById(int.Parse(holding[1]));   // taken while it runs: its id cannot be another's
         await tree.Input.WriteAsync("go\n"u8.ToArray());
         await tree.Input.FlushAsync();   // the program ends; the grandchild still runs
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
-        try { await System.Diagnostics.Process.GetProcessById(int.Parse(holding[1])).WaitForExitAsync().WaitAsync(Bound); }   // the system ends it as the program ends
-        catch (ArgumentException) { }   // already gone
+        await grandchild.WaitForExitAsync().WaitAsync(Bound);   // the system ends it as the program ends
     }
 
     [Fact]
