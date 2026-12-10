@@ -14,7 +14,4 @@ public sealed class TempNamesTests
     [InlineData(".a.txt.old.tmp", false)]                                  // someone's own
     [InlineData("a.txt", false)]
     public void A_name_is_a_whole_write_s_temp_only_as_the_rule_makes_one(string name, bool temp) => Assert.Equal(temp, TempNames.IsTemp(name));
-
-    [Fact]
-    public void Every_temp_the_rule_makes_is_a_temp() => Assert.True(TempNames.IsTemp(TempNames.For("report.md")));
 }

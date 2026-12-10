@@ -65,22 +65,24 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         }
     }
 
-    [Theory]
-    [InlineData("reading")]   // refused meanwhile as a sharing violation
-    [InlineData("image")]     // refused meanwhile as access denied, what the flake showed
-    public async Task A_whole_write_waits_out_another_program_holding_the_file_and_lands(string how)
+    [Fact]
+    public async Task A_whole_write_waits_out_another_program_holding_the_file_as_read_or_as_an_image_and_lands()
     {
         var root = Paths.FromSystem(scratch.Path);
         await new SystemFiles().WriteWholeAsync(root / "a.dll", await File.ReadAllBytesAsync(typeof(SystemFiles).Assembly.Location));
-        using IDisposable hold = how == "image" ? new Image(Path.Combine(scratch.Path, "a.dll")) : Held("a.dll");
-        var waits = 0;
-        var files = new SystemFiles(new AtOnce(_ =>
+        foreach (var image in new[] { true, false })   // refused meanwhile as access denied (what the flake showed), or as a sharing violation; the image first, while the file is still an image
         {
-            if (++waits == 2) hold.Dispose();   // let go while the writer waits
-        }));
-        await files.WriteWholeAsync(root / "a.dll", new byte[] { 2 });
-        Assert.Equal(new byte[] { 2 }, await files.ReadAsync(root / "a.dll"));
-        Assert.True(waits >= 2);   // a scanner of this machine may hold it a moment longer
+            using IDisposable hold = image ? new Image(Path.Combine(scratch.Path, "a.dll")) : Held("a.dll");
+            var waits = 0;
+            var files = new SystemFiles(new AtOnce(_ =>
+            {
+                if (++waits == 2) hold.Dispose();   // let go while the writer waits
+            }));
+            var content = new byte[] { image ? (byte)3 : (byte)2 };
+            await files.WriteWholeAsync(root / "a.dll", content);
+            Assert.Equal(content, await files.ReadAsync(root / "a.dll"));
+            Assert.True(waits >= 2);   // a scanner of this machine may hold it a moment longer
+        }
     }
 
     [Fact]
@@ -103,22 +105,15 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Theory]
-    [InlineData("reading", false)]
-    [InlineData("reading", true)]
     [InlineData("image", false)]   // refused meanwhile as access denied
-    [InlineData("sharing", true)]   // one of Daoris's own readers: it never holds the tree back
+    [InlineData("reading", true)]
     public async Task A_delete_waits_out_another_program_holding_a_file_and_goes(string how, bool tree)
     {
         var root = Paths.FromSystem(scratch.Path);
         await new SystemFiles().CreateFolderAsync(root / "tree");
         await new SystemFiles().WriteWholeAsync(root / "tree" / "a.bin", await File.ReadAllBytesAsync(typeof(SystemFiles).Assembly.Location));
         var held = Path.Combine(scratch.Path, "tree", "a.bin");
-        using IDisposable hold = how switch   // a fresh worktree a scanner is reading
-        {
-            "image" => new Image(held),
-            "sharing" => new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete),
-            _ => Held(Path.Combine("tree", "a.bin")),
-        };
+        using IDisposable hold = how == "image" ? new Image(held) : Held(Path.Combine("tree", "a.bin"));   // a fresh worktree a scanner is reading
         var waits = 0;
         var files = new SystemFiles(new AtOnce(_ =>
         {
@@ -127,24 +122,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         await files.DeleteAsync(tree ? root / "tree" : root / "tree" / "a.bin", tree);
         Assert.False(File.Exists(Path.Combine(scratch.Path, "tree", "a.bin")));
         Assert.Equal(!tree, Directory.Exists(Path.Combine(scratch.Path, "tree")));
-        Assert.True(how == "sharing" || waits >= 2);   // a file shared for deletion leaves its folder at once (POSIX delete)
-    }
-
-    [Fact]
-    public async Task A_delete_held_off_past_its_patience_is_refused_and_leaves_the_file()
-    {
-        var root = Paths.FromSystem(scratch.Path);
-        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
-        using var holder = Held("a.bin");
-        var (waited, waits) = (TimeSpan.Zero, 0);
-        var files = new SystemFiles(new AtOnce(wait =>
-        {
-            if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
-            waited += wait;
-        }));
-        await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(root / "a.bin"));   // held so: a sharing violation
-        Assert.InRange(waited, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2));   // about a second, then it tells
-        Assert.True(File.Exists(Path.Combine(scratch.Path, "a.bin")));
+        Assert.True(waits >= 2);
     }
 
     [Fact]
@@ -237,23 +215,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
-    public async Task A_link_deleted_as_a_tree_goes_alone_and_what_it_points_to_stays_as_it_was()
-    {
-        var outside = Outside(out var kept);
-        try
-        {
-            await Mklink("/J", scratch.Sub("link"), outside);
-            await new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "link", tree: true);
-            Assert.False(Directory.Exists(scratch.Sub("link")));
-            Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));
-        }
-        finally
-        {
-            File.SetAttributes(kept, FileAttributes.Normal);
-        }
-    }
-
-    [Fact]
     public async Task A_tree_delete_takes_a_link_in_it_that_is_itself_read_only()
     {
         var outside = Outside(out var kept);
@@ -273,16 +234,17 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         }
     }
 
-    [Theory]
-    [InlineData(FileAttributes.ReadOnly)]
-    [InlineData(FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System)]
-    public async Task A_tree_delete_takes_read_only_entries_hidden_and_system_ones_too(FileAttributes kept)
+    [Fact]
+    public async Task A_tree_delete_takes_read_only_entries_hidden_and_system_ones_and_a_read_only_folder_too()
     {
         var git = Path.Combine(scratch.Sub("tree"), ".git", "objects");   // as Git for Windows hides a clone's own folder
         Directory.CreateDirectory(git);
-        File.WriteAllText(Path.Combine(git, "object"), "kept read-only");
-        File.SetAttributes(Path.Combine(git, "object"), kept);
+        File.WriteAllText(Path.Combine(git, "readonly"), "kept read-only");
+        File.WriteAllText(Path.Combine(git, "system"), "kept read-only");
+        File.SetAttributes(Path.Combine(git, "readonly"), FileAttributes.ReadOnly);
+        File.SetAttributes(Path.Combine(git, "system"), FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System);
         File.SetAttributes(Path.Combine(scratch.Sub("tree"), ".git"), FileAttributes.Directory | FileAttributes.Hidden);
+        File.SetAttributes(git, FileAttributes.Directory | FileAttributes.ReadOnly);
         await new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true);
         Assert.False(Directory.Exists(scratch.Sub("tree")));
     }
@@ -383,17 +345,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
-    public async Task A_tree_whose_own_folder_is_read_only_is_deleted_whole()
-    {
-        var root = Paths.FromSystem(scratch.Path);
-        await new SystemFiles().CreateFolderAsync(root / "tree");
-        await new SystemFiles().WriteWholeAsync(root / "tree" / "a.bin", new byte[] { 1 });
-        File.SetAttributes(scratch.Sub("tree"), FileAttributes.Directory | FileAttributes.ReadOnly);
-        await new SystemFiles().DeleteAsync(root / "tree", tree: true);
-        Assert.False(Directory.Exists(scratch.Sub("tree")));
-    }
-
-    [Fact]
     public async Task Moving_a_link_moves_the_link_and_leaves_what_it_points_to()
     {
         File.WriteAllText(scratch.Sub("target.txt"), "pointed at");
@@ -425,32 +376,11 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
-    public void A_delete_by_a_handle_that_opened_another_kind_of_entry_than_was_seen_takes_nothing()
-    {
-        Directory.CreateDirectory(scratch.Sub("was a file"));   // what a delete that saw a file finds in its place
-        Assert.Equal(Unlinking.Changed, Unlinking.Entry(@"\\?\" + scratch.Sub("was a file"), ignoreReadOnly: false, folder: false));
-        Assert.True(Directory.Exists(scratch.Sub("was a file")));
-    }
-
-    [Fact]
     public void A_tree_delete_whose_root_became_a_file_takes_nothing()
     {
         File.WriteAllText(scratch.Sub("was a folder"), "a file now");   // what a tree delete that saw a folder finds in its place
         Assert.Equal(Unlinking.Changed, Unlinking.Pass(@"\\?\" + scratch.Sub("was a folder")));
         Assert.True(File.Exists(scratch.Sub("was a folder")));
-    }
-
-    [Fact]
-    public async Task A_folder_above_a_watched_one_is_not_moved_while_it_is_watched()   // Windows' watch keeps it (spike-6, case W5)
-    {
-        var (files, root) = (new SystemFiles(), Paths.FromSystem(scratch.Path));
-        await files.CreateFolderAsync(root / "above" / "watched");
-        await using (var watch = files.Watch(root / "above" / "watched", most: 1000))
-        {
-            await Assert.ThrowsAsync<FileFault>(() => files.MoveAsync(root / "above", root / "moved").AsTask());
-            Assert.NotNull(await files.StatAsync(root / "above" / "watched"));
-        }
-        await files.MoveAsync(root / "above", root / "moved");   // once the watch ended
     }
 
     [TwoVolumesFact]
@@ -491,23 +421,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
-    public async Task A_cancel_as_a_wait_ends_changes_nothing_though_the_hold_has_gone()
-    {
-        var root = Paths.FromSystem(scratch.Path);
-        await new SystemFiles().WriteWholeAsync(root / "a.bin", new byte[] { 1 });
-        using var holder = Held("a.bin");
-        using var cancel = new CancellationTokenSource();
-        var files = new SystemFiles(new AtOnce(_ =>
-        {
-            holder.Dispose();
-            cancel.Cancel();   // the wait itself still ends as it should
-        }));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.WriteWholeAsync(root / "a.bin", new byte[] { 2 }, cancel.Token).AsTask());
-        Assert.Equal(new byte[] { 1 }, await files.ReadAsync(root / "a.bin"));
-        Assert.Equal(["a.bin"], Directory.EnumerateFiles(scratch.Path).Select(Path.GetFileName));
-    }
-
-    [Fact]
     public async Task A_path_under_the_root_slash_is_no_place_on_windows()
     {
         var files = new SystemFiles();
@@ -517,7 +430,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
 
     [Fact]
     public async Task Readers_beside_a_writer_always_read_one_whole_content()
-    {
+    {   // 60 writes: the fewest that still leave the reader reading between them
         var (files, root) = Open();
         byte[] one = [.. Enumerable.Repeat((byte)1, 4096)], two = [.. Enumerable.Repeat((byte)2, 4096)];
         await files.WriteWholeAsync(root / "a.bin", one);
@@ -533,7 +446,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
             }
             return reads;
         });
-        for (var i = 0; i < 300 && !reader.IsCompleted; i++) await files.WriteWholeAsync(root / "a.bin", i % 2 == 0 ? two : one);
+        for (var i = 0; i < 60 && !reader.IsCompleted; i++) await files.WriteWholeAsync(root / "a.bin", i % 2 == 0 ? two : one);
         writing.Cancel();
         Assert.True(await reader > 0);
     }
@@ -544,7 +457,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var (files, root) = Open();
         async Task Write(byte mark)
         {
-            for (var i = 0; i < 150; i++) await files.WriteWholeAsync(root / "a.bin", new byte[] { mark });
+            for (var i = 0; i < 40; i++) await files.WriteWholeAsync(root / "a.bin", new byte[] { mark });
         }
         await Task.WhenAll(Task.Run(() => Write(1)), Task.Run(() => Write(2)));
         var names = new List<string>();

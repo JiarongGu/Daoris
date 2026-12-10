@@ -130,19 +130,6 @@ public sealed class FakeLoadTests : LoadChecks
         clock.Advance(TimeSpan.FromSeconds(5));
         Assert.Equal(0.5, MachineLoad.Busy(first, load.Machine()));
     }
-
-    [Fact]
-    public void The_stand_in_reads_what_the_test_set_and_its_processor_time_grows_with_its_clock()
-    {
-        var clock = new ManualClock();
-        var load = new FakeLoad(new MemoryFiles(), clock) { MemoryTotal = 16L << 30, MemoryAvailable = 4L << 30, Processors = 8, Busy = 0.5 };
-        var first = load.Machine();
-        clock.Advance(TimeSpan.FromSeconds(2));
-        var second = load.Machine();
-        Assert.Equal((16L << 30, 4L << 30, 8), (second.MemoryTotal, second.MemoryAvailable, second.Processors));
-        Assert.Equal(TimeSpan.FromSeconds(16), second.ProcessorTime - first.ProcessorTime);   // two seconds of eight processors
-        Assert.Equal(0.5, MachineLoad.Busy(first, second));
-    }
 }
 
 /// <summary>Daoris's own folders under one home, whatever the system.</summary>

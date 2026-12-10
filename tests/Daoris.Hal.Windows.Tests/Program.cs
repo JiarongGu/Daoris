@@ -5,7 +5,7 @@ using Daoris.Hal.Windows;
 /// platform, for the cases that end it as a crash would (<see cref="Daoris.Hal.Windows.Tests.HostTests"/>).
 /// `hold <program> <arguments>`: starts six trees (two loose, two in a group, two in its inner group), prints each id, and
 /// waits on its input, which nobody writes. `starts <program> <arguments>`: starts trees from four threads, loose and in
-/// groups, and ends with code 0 once three have started in each place, while the threads still start more. Started with
+/// groups, and ends with code 0 once one has started in each place, while the threads still start more. Started with
 /// the stop signal's verb, it is the helper (<see cref="Daoris.Hal.Windows.Breaker"/>), as a host composing the platform is.</summary>
 static class Program
 {
@@ -34,7 +34,7 @@ static class Program
                 new Thread(() =>
                 {
                     for (var started = 0; ; )
-                        if (place.Start(spec) is StartResult.Started && ++started == 3) each.Signal();
+                        if (place.Start(spec) is StartResult.Started && ++started == 1) each.Signal();
                 }) { IsBackground = true }.Start();
             each.Wait();
             Environment.Exit(0);

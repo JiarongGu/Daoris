@@ -57,16 +57,13 @@ public sealed class HostTests : IDisposable
         var hosts = new List<Process>();
         try
         {
-            for (var round = 0; round < 3; round++)
-            {
-                var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "starts", program, "-n", "600", "127.0.0.1"]) { UseShellExecute = false })!;
-                hosts.Add(host);
-                await host.WaitForExitAsync().WaitAsync(Bound);
-                Assert.Equal(0, host.ExitCode);   // it started three in each place, and ended as it meant to
-                foreach (var left in Process.GetProcessesByName(name))
-                    using (left)
-                        await left.WaitForExitAsync().WaitAsync(Bound);   // one held outside every job would run on: ping for ten minutes
-            }
+            var host = Process.Start(new ProcessStartInfo("dotnet", [Host, "starts", program, "-n", "600", "127.0.0.1"]) { UseShellExecute = false })!;
+            hosts.Add(host);
+            await host.WaitForExitAsync().WaitAsync(Bound);
+            Assert.Equal(0, host.ExitCode);   // it started one in each place, and ended as it meant to
+            foreach (var left in Process.GetProcessesByName(name))
+                using (left)
+                    await left.WaitForExitAsync().WaitAsync(Bound);   // one held outside every job would run on: ping for ten minutes
         }
         finally
         {

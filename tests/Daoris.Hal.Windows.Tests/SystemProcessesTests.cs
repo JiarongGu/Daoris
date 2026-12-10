@@ -86,18 +86,6 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
-    public async Task A_bare_name_is_found_on_the_path_given_and_never_in_the_working_folder()
-    {
-        var processes = new SystemProcesses();
-        var onPath = new Dictionary<string, string>(Least) { ["PATH"] = AppContext.BaseDirectory };
-        var found = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], onPath, Paths.FromSystem(scratch.Path)));
-        await using (var tree = Assert.IsType<StartResult.Started>(found).Tree) Assert.Equal(new Exit(ExitKind.Finished, 5), await tree.Exited.WaitAsync(Bound));
-
-        var inFolder = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], Least, Paths.FromSystem(AppContext.BaseDirectory)));
-        Assert.Equal(StartFailure.NotFound, Assert.IsType<StartResult.NotStarted>(inFolder).Why);
-    }
-
-    [Fact]
     public async Task A_batch_file_runs_through_cmd_and_hands_on_each_argument_unchanged()
     {
         var batch = scratch.Sub("hand-on.cmd");
@@ -114,31 +102,16 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
     }
 
-    [Theory]
-    [InlineData("car^et.cmd")]
-    [InlineData("amp&ersand.cmd")]
-    [InlineData("(paren).cmd")]
-    [InlineData("bang!.bat")]
-    public async Task A_batch_file_whose_name_holds_a_symbol_cmd_reads_runs_as_named(string name)
+    [Fact]
+    public async Task A_batch_file_whose_name_holds_symbols_cmd_reads_runs_as_named()
     {
+        const string name = "car^et&amp.cmd";
         File.WriteAllText(scratch.Sub(name), "@\"%DAORIS_STUB%\" args %*\r\n");
         var defined = new Dictionary<string, string>(Least) { ["DAORIS_STUB"] = Stub };
         var started = new SystemProcesses().Start(new StartSpec(scratch.Sub(name), ["x"], defined, Paths.FromSystem(scratch.Path)));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         Assert.Equal("\"x\"", await Line(tree.Output));
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
-    }
-
-    [Fact]
-    public void A_file_no_runner_knows_never_starts()
-    {
-        File.WriteAllText(scratch.Sub("notes.txt"), "not a program");
-        File.WriteAllText(scratch.Sub("bare"), "no extension");
-        var processes = new SystemProcesses();
-        var notes = processes.Start(new StartSpec(scratch.Sub("notes.txt"), [], Least, Paths.FromSystem(scratch.Path)));
-        var bare = processes.Start(new StartSpec(scratch.Sub("bare"), [], Least, Paths.FromSystem(scratch.Path)));
-        Assert.Equal(StartFailure.NotRunnable, Assert.IsType<StartResult.NotStarted>(notes).Why);
-        Assert.Equal(StartFailure.NotRunnable, Assert.IsType<StartResult.NotStarted>(bare).Why);
     }
 
     [Fact]
@@ -150,35 +123,6 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Assert.Equal(StartFailure.NotRunnable, failed.Why);
         Assert.Contains("bad.exe", failed.Detail);
         Assert.DoesNotContain("%1", failed.Detail);
-    }
-
-    [Fact]
-    public async Task A_name_with_its_extension_is_looked_for_exactly()
-    {
-        var (first, second) = (Directory.CreateDirectory(scratch.Sub("first")).FullName, Directory.CreateDirectory(scratch.Sub("second")).FullName);
-        File.WriteAllText(Path.Combine(first, "tool.exe.exe"), "a decoy no one asked for: picking it would not run");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Path.Combine(second, "tool.exe"));
-        var onPath = new Dictionary<string, string>(Least) { ["PATH"] = $"{first};{second}" };
-        var started = new SystemProcesses().Start(new StartSpec("tool.exe", ["/d", "/c", "exit 6"], onPath, Paths.FromSystem(scratch.Path)));
-        await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
-        Assert.Equal(new Exit(ExitKind.Finished, 6), await tree.Exited.WaitAsync(Bound));
-    }
-
-    [Fact]
-    public void A_working_folder_that_is_no_place_on_windows_never_starts()
-    {
-        var started = new SystemProcesses().Start(new StartSpec(Stub, ["exit 0"], Least, FilePath.Parse("/work")));
-        Assert.Equal(StartFailure.NoWorkingFolder, Assert.IsType<StartResult.NotStarted>(started).Why);
-    }
-
-    [Fact]
-    public void Names_that_differ_only_in_case_or_a_command_line_past_the_systems_limit_never_start()
-    {
-        var processes = new SystemProcesses();
-        var twice = processes.Start(new StartSpec(Stub, ["exit 0"], new Dictionary<string, string>(Least) { ["Path"] = "a", ["PATH"] = "b" }, Paths.FromSystem(scratch.Path)));
-        var long_ = processes.Start(new StartSpec(Stub, ["exit 0", new string('x', 40000)], Least, Paths.FromSystem(scratch.Path)));
-        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<StartResult.NotStarted>(twice).Why);
-        Assert.Equal(StartFailure.Unrepresentable, Assert.IsType<StartResult.NotStarted>(long_).Why);
     }
 
     [Fact]

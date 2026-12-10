@@ -101,16 +101,21 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_reader_holding_a_file_does_not_block_a_move_over_it()
+    public async Task A_reader_holding_a_file_keeps_what_it_opened_and_does_not_block_a_move_over_it_or_a_whole_write()
     {
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("old"));
         await files.WriteWholeAsync(root / "b.txt", Bytes("new"));
-        using var reader = files.OpenRead(root / "a.txt");
+        using var moved = files.OpenRead(root / "a.txt");
         await files.MoveAsync(root / "b.txt", root / "a.txt");
-        using var text = new StreamReader(reader);
-        Assert.Equal("old", await text.ReadToEndAsync());
+        using var movedText = new StreamReader(moved);
+        Assert.Equal("old", await movedText.ReadToEndAsync());
         Assert.Equal(Bytes("new"), await files.ReadAsync(root / "a.txt"));
+        using var written = files.OpenRead(root / "a.txt");
+        await files.WriteWholeAsync(root / "a.txt", Bytes("newer"));
+        using var writtenText = new StreamReader(written);
+        Assert.Equal("new", await writtenText.ReadToEndAsync());
+        Assert.Equal(Bytes("newer"), await files.ReadAsync(root / "a.txt"));
     }
 
     [Fact]
@@ -119,18 +124,6 @@ public abstract class FilesChecks
         var (files, root) = Open();
         await Refused(FileFaultKind.NotFound, () => files.WriteWholeAsync(root / "no" / "a.txt", Bytes("x")));
         Assert.Null(await files.StatAsync(root / "no"));
-    }
-
-    [Fact]
-    public async Task A_reader_holding_a_file_keeps_what_it_opened_and_does_not_block_a_whole_write()
-    {
-        var (files, root) = Open();
-        await files.WriteWholeAsync(root / "a.txt", Bytes("old"));
-        using var reader = files.OpenRead(root / "a.txt");
-        await files.WriteWholeAsync(root / "a.txt", Bytes("new"));
-        using var text = new StreamReader(reader);
-        Assert.Equal("old", await text.ReadToEndAsync());
-        Assert.Equal(Bytes("new"), await files.ReadAsync(root / "a.txt"));
     }
 
     [Fact]
@@ -197,21 +190,15 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_read_stream_gives_the_content_and_an_absent_file_or_folder_is_told_apart()
+    public async Task A_read_stream_gives_the_content_an_absent_file_or_folder_is_told_apart_and_a_folder_is_no_file()
     {
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("content"));
         using (var text = new StreamReader(files.OpenRead(root / "a.txt"))) Assert.Equal("content", await text.ReadToEndAsync());
         Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.OpenRead(root / "none.txt")).Kind);
         Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.OpenRead(root / "none" / "a.txt")).Kind);
-    }
-
-    [Fact]
-    public async Task Reading_a_folder_as_a_file_is_refused()
-    {
-        var (files, root) = Open();
         await files.CreateFolderAsync(root / "f");
-        await Refused(FileFaultKind.Taken, async () => await files.ReadAsync(root / "f"));
+        await Refused(FileFaultKind.Taken, async () => await files.ReadAsync(root / "f"));   // a folder is no file
     }
 
     static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);   // a watch that never tells fails here rather than holding the run
@@ -266,7 +253,7 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_watched_folder_deleted_ends_the_watch_not_found_and_is_not_held()
+    public async Task A_watched_folder_deleted_ends_the_watch_not_found_and_is_not_held_and_disposing_a_watch_completes_its_channel()
     {
         var (files, root) = Open();
         await files.CreateFolderAsync(root / "above" / "watched");
@@ -278,17 +265,11 @@ public abstract class FilesChecks
         await watch.Changes.Completion.WaitAsync(Bound);
         Assert.Null(await files.StatAsync(root / "above" / "watched"));
         await files.MoveAsync(root / "above", root / "moved");   // nothing of the watch holds a folder above
-    }
-
-    [Fact]
-    public async Task Disposing_a_watch_completes_its_channel_for_a_reader_that_waits()
-    {
-        var (files, root) = Open();
-        var watch = files.Watch(root, most: 10);
-        var waiting = watch.Changes.WaitToReadAsync().AsTask();
+        var other = files.Watch(root, most: 10);
+        var waiting = other.Changes.WaitToReadAsync().AsTask();
         Assert.False(waiting.IsCompleted);   // nothing changed: it waits
-        await watch.DisposeAsync();
-        Assert.False(await waiting.WaitAsync(Bound));
+        await other.DisposeAsync();
+        Assert.False(await waiting.WaitAsync(Bound));   // a disposal completes the channel for a reader that waits
     }
 
     [Fact]

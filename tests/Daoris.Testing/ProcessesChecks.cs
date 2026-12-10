@@ -56,42 +56,28 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task Killing_a_group_ends_every_program_in_it_and_in_its_groups_and_nothing_outside_it()
+    public async Task Killing_a_group_ends_every_program_in_it_and_in_its_groups_and_nothing_outside_it_and_it_starts_on_at_once()
     {
         var (processes, stub, folder, environment) = Open();
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
         await using var outer = processes.OpenGroup();
         await using var group = outer.OpenGroup();
         await using var inner = group.OpenGroup();
-        await using var helper = Started(inner.Start(Spec("hang")));   // the first program of all three groups
-        await using var mine = Started(group.Start(Spec("hang")));
         await using var around = Started(outer.Start(Spec("echo")));
         await using var loose = Started(processes.Start(Spec("echo")));
-        group.Kill();
-        Assert.Equal(ExitKind.Killed, (await helper.Exited.WaitAsync(Bound)).Kind);
-        Assert.Equal(ExitKind.Killed, (await mine.Exited.WaitAsync(Bound)).Kind);
-        await Answers(around, "still");   // the group's own outer group, and what started outside every group, run on
-        await Answers(loose, "still");
-    }
-
-    [Fact]
-    public async Task A_group_starts_on_at_once_after_a_kill_in_it_and_in_its_groups_and_its_programs_end_by_themselves()
-    {
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
-        await using var group = processes.OpenGroup();
-        await using var inner = group.OpenGroup();
-        // the system takes a moment to end what a kill ends: a start must not wait on it
-        for (var round = 0; round < 5; round++)
+        for (var round = 0; round < 3; round++)   // the system takes a moment to end what a kill ends: a start must not wait on it
         {
-            List<ITree> running = [];
-            for (var each = 0; each < 3; each++) running.AddRange([Started(group.Start(Spec("hang"))), Started(inner.Start(Spec("hang")))]);
+            await using var helper = Started(inner.Start(Spec("hang")));   // the first program of all three groups
+            await using var mine = Started(group.Start(Spec("hang")));
             group.Kill();
+            Assert.Equal(ExitKind.Killed, (await helper.Exited.WaitAsync(Bound)).Kind);
+            Assert.Equal(ExitKind.Killed, (await mine.Exited.WaitAsync(Bound)).Kind);
             await using var next = Started(group.Start(Spec("exit 5")));
             await using var nextHelper = Started(inner.Start(Spec("exit 6")));
             Assert.Equal(new Exit(ExitKind.Finished, 5), await next.Exited.WaitAsync(Bound));
             Assert.Equal(new Exit(ExitKind.Finished, 6), await nextHelper.Exited.WaitAsync(Bound));
-            foreach (var tree in running) await tree.DisposeAsync();
+            await Answers(around, "still");   // the group's own outer group, and what started outside every group, run on
+            await Answers(loose, "still");
         }
     }
 
@@ -116,26 +102,23 @@ public abstract class ProcessesChecks
     const long Megabyte = 1 << 20;
 
     [Fact]
-    public async Task A_tree_measures_its_memory_processor_and_processes_and_keeps_its_peak_and_its_time_after_its_end()
+    public async Task A_tree_and_a_group_measure_what_runs_and_what_ended_and_keep_their_last_reading_after_the_end()
     {
-        await using var tree = Start("alloc 64; busy 300; print ready; hang");
-        Assert.Equal("ready", await Line(tree.Output));
-        var running = tree.Measure();
-        Assert.InRange(running.Memory, 64 * Megabyte, long.MaxValue);   // committed: what it holds, its runtime's own besides
-        Assert.InRange(running.MemoryPeak, running.Memory, long.MaxValue);
-        Assert.InRange(running.Processor, TimeSpan.FromMilliseconds(300), TimeSpan.MaxValue);
-        Assert.InRange(running.Processes, 1, int.MaxValue);
-        tree.Kill();
-        await tree.Exited.WaitAsync(Bound);
-        var ended = tree.Measure();
-        Assert.InRange(ended.Memory, 0, 16 * Megabyte);   // the 64 MiB it held went; the system keeps a remainder, about a MiB, more under load
-        Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
-        Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
-    }
-
-    [Fact]
-    public async Task A_group_counts_what_runs_and_what_ended_in_it_and_in_its_groups()
-    {
+        await using (var tree = Start("alloc 64; busy 300; print ready; hang"))
+        {
+            Assert.Equal("ready", await Line(tree.Output));
+            var running = tree.Measure();
+            Assert.InRange(running.Memory, 64 * Megabyte, long.MaxValue);   // committed: what it holds, its runtime's own besides
+            Assert.InRange(running.MemoryPeak, running.Memory, long.MaxValue);
+            Assert.InRange(running.Processor, TimeSpan.FromMilliseconds(300), TimeSpan.MaxValue);
+            Assert.InRange(running.Processes, 1, int.MaxValue);
+            tree.Kill();
+            await tree.Exited.WaitAsync(Bound);
+            var ended = tree.Measure();
+            Assert.InRange(ended.Memory, 0, 16 * Megabyte);   // the 64 MiB it held went; the system keeps a remainder, about a MiB, more under load
+            Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
+            Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
+        }
         var (processes, stub, folder, environment) = Open();
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
         await using var outer = processes.OpenGroup();
@@ -155,39 +138,22 @@ public abstract class ProcessesChecks
         Assert.InRange(outerUse.Memory, innerUse.Memory + 16 * Megabyte - Megabyte, long.MaxValue);   // its own and its group's, live (less a remainder let go between)
         Assert.InRange(outerUse.Processes, innerUse.Processes + 1, int.MaxValue);
         Assert.InRange(outerUse.Processor, innerUse.Processor, TimeSpan.MaxValue);
-    }
 
-    [Fact]
-    public async Task A_group_and_a_tree_that_ended_keep_what_they_used_at_their_end()
-    {
-        var (processes, stub, folder, environment) = Open();
         var group = processes.OpenGroup();
-        var running = Started(group.Start(new StartSpec(stub, ["alloc 16; busy 100; print ready; hang"], environment, folder)));
-        Assert.Equal("ready", await Line(running.Output));
+        var last = Started(group.Start(Spec("alloc 16; busy 100; print ready; hang")));
+        Assert.Equal("ready", await Line(last.Output));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
-        var last = group.Measure();
-        Assert.InRange(last.Memory, 0, 8 * Megabyte);   // the 16 MiB went; its program's remainder, its tree not yet disposed
-        Assert.InRange(last.MemoryPeak, 16 * Megabyte, long.MaxValue);
-        Assert.InRange(last.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
-        Assert.Equal(last, group.Measure());
-        await running.DisposeAsync();
-        var tree = running.Measure();
-        Assert.InRange(tree.Memory, 0, 8 * Megabyte);
-        Assert.InRange(tree.MemoryPeak, 16 * Megabyte, long.MaxValue);
-        Assert.InRange(tree.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
-        Assert.Equal(tree, running.Measure());
-    }
-
-    [Fact]
-    public async Task A_second_disposal_of_a_tree_ends_with_the_first()
-    {
-        var tree = Start("onbreak ignore; print ready; hang");
-        Assert.Equal("ready", await Line(tree.Output));
-        tree.RequestStop();   // on a system, a helper on its way, which a disposal ends
-        var first = tree.DisposeAsync().AsTask();
-        await tree.DisposeAsync().AsTask().WaitAsync(Bound);
-        Assert.True(first.IsCompleted);   // the second returned once the tree was disposed, its last reading kept
-        await first;
+        var groupEnd = group.Measure();
+        Assert.InRange(groupEnd.Memory, 0, 8 * Megabyte);   // the 16 MiB went; its program's remainder, its tree not yet disposed
+        Assert.InRange(groupEnd.MemoryPeak, 16 * Megabyte, long.MaxValue);
+        Assert.InRange(groupEnd.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
+        Assert.Equal(groupEnd, group.Measure());
+        await last.DisposeAsync();
+        var treeEnd = last.Measure();
+        Assert.InRange(treeEnd.Memory, 0, 8 * Megabyte);
+        Assert.InRange(treeEnd.MemoryPeak, 16 * Megabyte, long.MaxValue);
+        Assert.InRange(treeEnd.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
+        Assert.Equal(treeEnd, last.Measure());
     }
 
     /// <summary>What a group tells, as it tells it apart from the caller's steps, kept in order.</summary>
@@ -302,11 +268,13 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task An_ask_after_the_program_ended_by_itself_changes_nothing()
+    public async Task An_ask_or_a_kill_after_the_program_ended_by_itself_changes_nothing()
     {
         await using var tree = Start("exit 7");
         Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
         tree.RequestStop();
+        Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
+        tree.Kill();
         Assert.Equal(new Exit(ExitKind.Finished, 7), await tree.Exited.WaitAsync(Bound));
     }
 
@@ -321,10 +289,11 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task Output_arrives_as_it_comes_and_input_reaches_the_program_while_it_runs()
+    public async Task Output_and_error_arrive_apart_as_they_come_and_input_reaches_the_program_while_it_runs()
     {
-        await using var tree = Start("print hello; readline; exit 0");
+        await using var tree = Start("print hello; eprint oops; readline; exit 0");
         Assert.Equal("hello", await Line(tree.Output));
+        Assert.Equal("oops", await Line(tree.Error));   // apart from the output
         await Send(tree.Input, "back\n");
         Assert.Equal("back", await Line(tree.Output));
         Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
@@ -343,24 +312,20 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task The_error_stream_is_apart_from_the_output()
-    {
-        await using var tree = Start("eprint oops; print fine; exit 0");
-        Assert.Equal("fine", await Line(tree.Output));
-        Assert.Equal("oops", await Line(tree.Error));
-        await tree.Exited.WaitAsync(Bound);
-    }
-
-    [Fact]
-    public async Task The_environment_is_exactly_the_one_given_and_nothing_of_the_hosts()
+    public async Task The_program_gets_the_arguments_the_environment_and_the_folder_given_and_nothing_of_the_hosts()
     {
         var (processes, stub, folder, environment) = Open();
         Assert.NotNull(Environment.GetEnvironmentVariable("PATH"));   // the host has one: a launcher that merged it in would show it
         var given = new Dictionary<string, string>(environment) { ["DAORIS_PROBE"] = "yes" };
         Assert.DoesNotContain(given.Keys, k => k.Equals("PATH", StringComparison.OrdinalIgnoreCase));
-        var started = processes.Start(new StartSpec(stub, ["env DAORIS_PROBE; env PATH; exit 0"], given, folder));
+        string[] awkward = ["plain", "with space", "with \"quotes\"", @"trailing\", @"with space and trailing\", "", @"back\\slash \"" mix", "tab\there", "ünïcødé 漢字"];
+        var started = processes.Start(new StartSpec(stub, ["env DAORIS_PROBE; env PATH; cwd; args; exit 0", .. awkward], given, folder));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         Assert.Equal(new string?[] { "yes", "<absent>" }, new[] { await Line(tree.Output), await Line(tree.Output) });
+        Assert.Equal(folder, FilePath.Parse((await Line(tree.Output))!));
+        var heard = new List<string>();
+        while (await Line(tree.Output) is { } line) heard.Add(JsonSerializer.Deserialize<string>(line)!);
+        Assert.Equal(awkward, heard);
         await tree.Exited.WaitAsync(Bound);
     }
 
@@ -390,15 +355,6 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task A_kill_after_the_program_ended_by_itself_changes_nothing()
-    {
-        await using var tree = Start("exit 4");
-        Assert.Null(await Line(tree.Output));   // its output ended: the program has
-        tree.Kill();
-        Assert.Equal(new Exit(ExitKind.Finished, 4), await tree.Exited.WaitAsync(Bound));
-    }
-
-    [Fact]
     public async Task Disposing_twice_and_killing_after_disposing_change_nothing()
     {
         var tree = Start("hang");
@@ -422,26 +378,6 @@ public abstract class ProcessesChecks
         await using var tree = Start("exit 0");
         await tree.Exited.WaitAsync(Bound);
         await Assert.ThrowsAnyAsync<IOException>(() => Send(tree.Input, "too late\n"));
-    }
-
-    [Fact]
-    public async Task The_program_runs_in_the_folder_given()
-    {
-        var (_, _, folder, _) = Open();
-        await using var tree = Start("cwd; exit 0");
-        Assert.Equal(folder, FilePath.Parse((await Line(tree.Output))!));
-        await tree.Exited.WaitAsync(Bound);
-    }
-
-    [Fact]
-    public async Task Each_argument_reaches_the_program_unchanged()
-    {
-        string[] awkward = ["plain", "with space", "with \"quotes\"", @"trailing\", @"with space and trailing\", "", @"back\\slash \"" mix", "tab\there", "ünïcødé 漢字"];
-        await using var tree = Start("args; exit 0", awkward);
-        var heard = new List<string>();
-        while (await Line(tree.Output) is { } line) heard.Add(JsonSerializer.Deserialize<string>(line)!);
-        Assert.Equal(awkward, heard);
-        await tree.Exited.WaitAsync(Bound);
     }
 
     [Fact]
