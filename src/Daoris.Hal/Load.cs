@@ -4,7 +4,10 @@ namespace Daoris.Hal;
 /// own zero, by its timestamp, so a test's clock moves it as the test drives it.</summary>
 public static class PlatformClock
 {
-    public static TimeSpan Now(TimeProvider time) => time.GetElapsedTime(0, time.GetTimestamp());
+    public static TimeSpan Now(TimeProvider time) => At(time, time.GetTimestamp());
+
+    /// <summary>The moment of a timestamp already taken from the clock.</summary>
+    public static TimeSpan At(TimeProvider time, long timestamp) => time.GetElapsedTime(0, timestamp);
 }
 
 /// <summary>What a tree or a group has used, read at once (<see cref="ITree.Measure"/>, <see cref="IGroup.Measure"/>): its

@@ -38,7 +38,7 @@ public sealed class FakeLoad(IFiles files, TimeProvider? time = null) : ILoad
         lock (gate)
         {
             Accrue();
-            return new(clock.GetElapsedTime(0, lastAt), MemoryTotal, MemoryAvailable, busy, total, processors);
+            return new(PlatformClock.At(clock, lastAt), MemoryTotal, MemoryAvailable, busy, total, processors);
         }
     }
 

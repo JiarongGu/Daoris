@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using static Daoris.Hal.Windows.Native;
@@ -8,14 +7,13 @@ namespace Daoris.Hal.Windows;
 /// <summary>The files contract over .NET's own file calls, with the system's where .NET has none: a rename by handle with
 /// POSIX semantics, so a reader holding the old file never blocks a whole write or a move, and the true name
 /// (`GetFinalPathNameByHandleW`). Every path goes to the system in its verbatim form (`\\?\`), so what the path value says
-/// is what the system reads: no trailing dot or space trimmed, no length limit. Every open shares reading, writing and
-/// deleting, so no reader or writer of Daoris's blocks another. A watch is .NET's `FileSystemWatcher` (the system's
+/// is what the system reads: no trailing dot or space trimmed, no length limit. Every reader's open shares reading,
+/// writing and deleting, so no reader of Daoris's blocks a writer. A watch is .NET's `FileSystemWatcher` (the system's
 /// `ReadDirectoryChangesW`, as design 56's spike-6 measured it), two to a watch: the folder's tree, its buffer the most the
 /// system takes (64 KiB, the network's limit); and the names of folders beside it, since a watch of the folder tells
 /// nothing of its own rename and follows it by handle (<see cref="Watch"/>).</summary>
 public sealed class SystemFiles(TimeProvider time) : IFiles
 {
-
     /// <summary>The waits of an act another program's hold refuses for a moment (a scanner or an indexer looking at what was
     /// just written holds a file without sharing its deletion): a whole write's rename, a delete, a turn. Ten, doubling from 1 ms
     /// to 512 ms, about a second in all, then the refusal is told.</summary>
@@ -276,8 +274,15 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
             var (error, status) = (Marshal.GetLastPInvokeError(), RtlGetLastNtStatus());
             return error is NotFound or PathNotFound || error == AccessDenied && status == DeletePending ? null : throw Failure(path, error);
         }
-        if (!GetFileInformationByHandleEx(handle, FileIdInfo, out var info, (uint)Marshal.SizeOf<FileId>())) throw Failure(path, Marshal.GetLastPInvokeError());
-        return (info.VolumeSerialNumber, info.Low, info.High);
+        var size = Marshal.SizeOf<FileId>();
+        var buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (!GetFileInformationByHandleEx(handle, FileIdInfo, buffer, (uint)size)) throw Failure(path, Marshal.GetLastPInvokeError());
+            var info = Marshal.PtrToStructure<FileId>(buffer);
+            return (info.VolumeSerialNumber, info.Low, info.High);
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
     }
 
     const int FileIdInfo = 18;
@@ -294,10 +299,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     {
         public ulong VolumeSerialNumber, Low, High;   // FILE_ID_INFO: the volume, then the 128-bit file id
     }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass, out FileId info, uint size);
 
     public ValueTask<FilePath> TrueNameAsync(FilePath path)
     {
@@ -362,7 +363,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     /// <summary>Marks the handle's file to go when the handle closes, and closes it; false where the system refused.</summary>
     static bool Discard(SafeFileHandle handle)
     {
-        if (Unlinking.Disposition(handle, FileDispositionInfo, DispositionDelete) != 0) return false;
+        if (Unlinking.Delete(handle) != 0) return false;
         handle.Dispose();
         return true;
     }
@@ -390,8 +391,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         finally { Marshal.FreeHGlobal(info); }
     }
 
-
-    const int FileRenameInfo = 3, FileDispositionInfo = 4, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, DispositionDelete = 0x1;
+    const int FileRenameInfo = 3, FileRenameInfoEx = 22, ReplaceIfExists = 0x1, PosixSemantics = 0x2, AlreadyExists = 183;
     const uint DeleteOnClose = 0x04000000;   // the file goes when its last handle closes
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]

@@ -144,11 +144,11 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     static StartFailure Why(int error) => error switch
     {
         1816 => StartFailure.AtCap,   // a job's process limit, or another of the system's quotas
-        2 or 3 => StartFailure.NotFound,
-        5 => StartFailure.Denied,
+        NotFound or PathNotFound => StartFailure.NotFound,
+        AccessDenied => StartFailure.Denied,
         129 or 193 or 216 => StartFailure.NotRunnable,   // a file the system cannot run as a program
         206 => StartFailure.Unrepresentable,              // the command line or a name past the system's length
-        267 => StartFailure.NoWorkingFolder,
+        NotAFolder => StartFailure.NoWorkingFolder,
         _ => StartFailure.System,
     };
 
@@ -559,7 +559,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 finally { job.Dispose(); }   // released though its reading failed, which the disposal then tells
             }
         }
-
     }
 
     static uint ActiveProcesses(SafeFileHandle job)
@@ -768,7 +767,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool CreateProcessW(string? application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
         [MarshalAs(UnmanagedType.Bool)] bool inheritHandles, uint flags, IntPtr environment, string? directory, ref StartupInfoEx startup, out ProcessInformation information);
-
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

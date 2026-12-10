@@ -11,14 +11,14 @@ namespace Daoris.Hal.Windows;
 /// blob and protect nothing.</summary>
 public sealed class Dpapi : ISystemSlot
 {
-    const int InvalidData = 13, InvalidParameter = 87, UiForbidden = 0x1;
+    const int InvalidData = 13, UiForbidden = 0x1;
 
     public byte[]? Seal(byte[] plain, out string why) => Crypt(plain, protect: true, out why, out _);
 
     public byte[]? Open(byte[] blob, out bool damaged, out string why)
     {
         var opened = Crypt(blob, protect: false, out why, out var error);
-        damaged = error is InvalidData or InvalidParameter;
+        damaged = error is InvalidData or Native.InvalidParameter;
         return opened;
     }
 

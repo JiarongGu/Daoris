@@ -12,8 +12,8 @@ static class Native
     /// <summary>What every handle of Daoris's own shares with others unless it says otherwise: reading, writing, deleting.</summary>
     public const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
-    public const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, NoMoreFiles = 18,
-        SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirNotEmpty = 145, AlreadyExists = 183;
+    public const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, SharingViolation = 32,
+        NotSupported = 50, InvalidParameter = 87, NotAFolder = 267;
 
     /// <summary>STATUS_DELETE_PENDING: an entry deleted whose name waits for another handle to close, told as a denial.</summary>
     public const int DeletePending = unchecked((int)0xC0000056);

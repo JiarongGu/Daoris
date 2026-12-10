@@ -87,8 +87,12 @@ static class Unlinking
         return Unlink(handle, ignoreReadOnly);
     }
 
+    /// <summary>Marks the handle's entry to go with the plain delete, as a volume without POSIX deletes takes it: its name
+    /// waits for every other handle to close. Zero, or the system's error.</summary>
+    public static int Delete(SafeFileHandle handle) => Disposition(handle, FileDispositionInfo, DispositionDelete);
+
     /// <summary>Marks the handle's entry to go, by the disposition class and flags given; zero, or the system's error.</summary>
-    public static int Disposition(SafeFileHandle handle, int infoClass, int flags)
+    static int Disposition(SafeFileHandle handle, int infoClass, int flags)
     {
         var info = Marshal.AllocHGlobal(sizeof(int));
         try
@@ -233,7 +237,7 @@ static class Unlinking
     const uint WriteAttributes = 0x00100000 | 0x80 | 0x100;   // and FILE_WRITE_ATTRIBUTES, for the fallback alone
     const uint OpenExisting = 1, OpenAsItself = 0x00200000 | 0x00000020 | 0x00004000;   // FILE_OPEN; FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, FILE_OPEN_FOR_BACKUP_INTENT
     const uint DontReparse = 0x1000, NameSurrogate = 0x20000000;
-    const int InvalidParameterStatus = unchecked((int)0xC000000D);
+    const int InvalidParameterStatus = unchecked((int)0xC000000D), NoMoreFiles = 18, DirNotEmpty = 145;
     const int FileBasicInfo = 0, FileStandardInfo = 1, FileDispositionInfo = 4, FileAttributeTagInfo = 9, FullDirectoryInfo = 14, FullDirectoryRestartInfo = 15, FileDispositionInfoEx = 21;
     const int DispositionDelete = 0x1, DispositionPosix = 0x2, DispositionIgnoreReadOnly = 0x10;
 

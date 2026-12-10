@@ -180,7 +180,8 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
 - The plain replace that a volume without POSIX renames gets (one answering invalid parameter, not supported or invalid
   function, as Git for Windows falls back on), the plain delete such a volume gets (an entry's read-only flag cleared
-  first, but refused for a file with another name, which may be outside the tree, so no file's flag changes), and the
+  first by its handle, unless the file has another name, which may be outside the tree: then refused, its flag left as
+  it was; a flag cleared for a delete that then fails stays cleared), and the
   refusal of a folder Daoris may not read, have no test here: none can be made on this
   machine's volumes.
 - A tree's own path is the caller's, as Rust's remove_dir_all trusts its own: a folder above the tree replaced by a link

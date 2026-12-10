@@ -342,13 +342,15 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         }
     }
 
-    [Fact]
-    public async Task A_tree_delete_takes_hidden_and_system_entries_read_only_ones_too()
+    [Theory]
+    [InlineData(FileAttributes.ReadOnly)]
+    [InlineData(FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System)]
+    public async Task A_tree_delete_takes_read_only_entries_hidden_and_system_ones_too(FileAttributes kept)
     {
         var git = Path.Combine(scratch.Sub("tree"), ".git", "objects");   // as Git for Windows hides a clone's own folder
         Directory.CreateDirectory(git);
         File.WriteAllText(Path.Combine(git, "object"), "kept read-only");
-        File.SetAttributes(Path.Combine(git, "object"), FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System);
+        File.SetAttributes(Path.Combine(git, "object"), kept);
         File.SetAttributes(Path.Combine(scratch.Sub("tree"), ".git"), FileAttributes.Directory | FileAttributes.Hidden);
         await new SystemFiles().DeleteAsync(FilePath.Parse(scratch.Path) / "tree", tree: true);
         Assert.False(Directory.Exists(scratch.Sub("tree")));
@@ -522,17 +524,13 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     {
         var folder = scratch.Sub("going");
         Directory.CreateDirectory(folder);
-        using var holder = CreateFileW(folder, 0x80, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);   // another program's, sharing deletion
+        using var holder = Native.CreateFileW(folder, 0x80, Native.Everything, IntPtr.Zero, FileMode.Open, Native.BackupSemantics, IntPtr.Zero);   // another program's, sharing deletion
         Assert.False(holder.IsInvalid);
-        using (var deleting = CreateFileW(folder, 0x00010000, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero))
-            Assert.Equal(0, Unlinking.Disposition(deleting, 4, 0x1));   // deleted without POSIX semantics: its name waits for the holder
+        using (var deleting = Native.CreateFileW(folder, Native.DeleteAccess, Native.Everything, IntPtr.Zero, FileMode.Open, Native.BackupSemantics, IntPtr.Zero))
+            Assert.Equal(0, Unlinking.Delete(deleting));   // deleted without POSIX semantics: its name waits for the holder
         Assert.Null(SystemFiles.Identity(FilePath.Parse(folder)));
     }
 
-    const uint BackupSemantics = 0x02000000;
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
 
     [Fact]
     public async Task A_folder_above_a_watched_one_is_not_moved_while_it_is_watched()   // Windows' watch keeps it (spike-6, case W5)
