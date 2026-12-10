@@ -43,7 +43,11 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   alone, judged on its handle, while a reparse folder of another kind (a cloud placeholder) is walked. The walk keeps
   its own stack, so no depth exhausts the host's, and opens a folder only to list it, deleting it at the end by its
   own handle opened again, as Rust's does: a folder a program works in is emptied and waits for it, and one whose access
-  list refuses its delete is emptied too. It runs in whole passes while any of the tree remains, as Orca's does;
+  list refuses its delete is emptied too.
+  The reopen is an open by an empty name relative to the handle, as `ReOpenFile` cannot reopen a folder. Each entry is
+  opened with `OBJ_DONT_REPARSE`, asked again without it where a system answers invalid parameter (the entry is still
+  opened as itself, so a link is never followed). An entry whose delete is already pending answers as a hold (a sharing
+  violation), as another's delete waiting on a holder is one, so it is waited out as one. It runs in whole passes while any of the tree remains, as Orca's does;
   a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
   Every refusal is a `FileFault` of one kind (`NotFound`, `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`: said

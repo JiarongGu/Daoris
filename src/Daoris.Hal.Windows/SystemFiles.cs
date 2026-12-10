@@ -154,11 +154,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>Every entry goes by its own handle, opened as itself (<see cref="Unlinking"/>); a file, or a folder, waits out
-    /// another program's passing hold as a whole write does, and a read-only file is refused at once. A tree goes in
-    /// whole passes while any of it remains (<see cref="Unlinking.Pass"/>), as Orca's tree delete repeats its passes; at the end of
-    /// the patience the last refusal is told, the tree perhaps part gone. An entry that turns into another kind meanwhile
-    /// ends it.</summary>
+    /// <summary>A passing hold is waited out as a whole write's is; a read-only file is refused at once; a tree goes in whole passes, the last refusal told, the tree perhaps part gone.</summary>
     public async ValueTask DeleteAsync(FilePath path, bool tree = false)
     {
         var native = Native(path);
@@ -166,7 +162,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         var folder = first.HasFlag(FileAttributes.Directory);
         var error = await Patiently(() =>
         {
-            if (Attributes(path, native) is not { } now) return 0;   // an earlier pass took the last of it
+            if (Attributes(path, native) is not { } now) return 0;   // an earlier pass took it
             if (now.HasFlag(FileAttributes.Directory) != folder) return Unlinking.Changed;
             return folder && tree ? Unlinking.Pass(native) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
         }, code => code != Unlinking.Changed && (folder && tree

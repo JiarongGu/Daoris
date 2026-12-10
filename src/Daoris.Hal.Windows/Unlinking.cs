@@ -4,22 +4,9 @@ using static Daoris.Hal.Windows.Native;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>Removing entries as Rust's remove_dir_all does on Windows, rewritten for CVE-2022-21658: each folder is opened
-/// once, its entries are listed by its handle and opened relative to it (`NtCreateFile`), never by a path looked up again,
-/// so a folder swapped for a link meanwhile leads nowhere outside the tree. What a handle opened is judged on that handle:
-/// a link (a name surrogate: a junction, a symbolic link) goes alone, never walked into; a reparse folder of another kind
-/// (a cloud placeholder) is walked as a folder. Each entry goes by its own handle with POSIX semantics, so its name goes at
-/// once though a reader sharing deletion holds it, and a tree's read-only entries go by ignoring the flag rather than
-/// clearing it, so no file's attributes change, not even one hard-linked from outside.</summary>
 static class Unlinking
 {
-    /// <summary>One pass over a tree, what a folder holds before the folder, as Rust's remove_dir_all_iterative: walked with
-    /// a stack of its own (each folder open with the names still to take), so a tree of any depth costs no frame a level; a
-    /// folder opened only to list it, which a program working in it shares, and deleted at the end by its own handle opened
-    /// again with the delete right, so one held so is emptied and tells the hold, and one whose access list refuses its
-    /// delete is emptied too. Zero once the tree is gone, else the first refusal that tells why (a hold, a denial), before
-    /// the folders it left not empty; an entry gone meanwhile is gone; a root that is no folder now, on the handle that
-    /// opened it, is <see cref="Changed"/> and stays.</summary>
+    /// <summary>Zero once the tree is gone, else the first refusal that tells why; a root that is no folder now is <see cref="Changed"/> and stays.</summary>
     public static int Pass(string tree)
     {
         var cause = 0;
@@ -50,22 +37,19 @@ static class Unlinking
                     using (entry) Note(Unlink(entry, ignoreReadOnly: true));
             }
         }
-        return AttributesOf(tree) is not null ? cause != 0 ? cause : DirNotEmpty : 0;   // anything there, a link that points nowhere included
+        return AttributesOf(tree) is not null ? cause != 0 ? cause : DirNotEmpty : 0;   // a link that points nowhere is still there
 
         void Note(int error)
         {
             if (cause == 0 && error is not (0 or NotFound or PathNotFound or DirNotEmpty)) cause = error;
         }
 
-        // A folder to walk goes on the stack with its names; anything else (a link) goes as itself at once.
         void Visit(SafeFileHandle folder)
         {
             if (Walkable(folder, Note)) walking.Push((folder, new Queue<(string, FileAttributes)>(Names(folder, Note))));
             else Finish(folder);
         }
 
-        // The folder, emptied, or a link, unlinked by its own handle opened again with the delete right; then closed, but
-        // for the tree's own, which the pass closes.
         void Finish(SafeFileHandle folder)
         {
             using (var deleting = Again(folder, Leaf, out var error)) Note(error != 0 ? error : Unlink(deleting, ignoreReadOnly: true));
@@ -73,12 +57,9 @@ static class Unlinking
         }
     }
 
-    /// <summary>A delete's entry that turned into another kind than the delete saw: no hold to wait out.</summary>
     public const int Changed = -1;
 
-    /// <summary>One entry, by a handle opened on itself (a link as the link), only where the handle opened the kind the
-    /// delete saw (a folder, or not), else <see cref="Changed"/> (a system that will not tell the kind deletes it as
-    /// before); its read-only flag ignored only when asked.</summary>
+    /// <summary><see cref="Changed"/> where the handle opened another kind than the delete saw.</summary>
     public static int Entry(string entry, bool ignoreReadOnly, bool folder)
     {
         using var handle = CreateFileW(entry, Leaf, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
@@ -87,11 +68,9 @@ static class Unlinking
         return Unlink(handle, ignoreReadOnly);
     }
 
-    /// <summary>Marks the handle's entry to go with the plain delete, as a volume without POSIX deletes takes it: its name
-    /// waits for every other handle to close. Zero, or the system's error.</summary>
+    /// <summary>The plain delete: the name waits for every other handle to close.</summary>
     public static int Delete(SafeFileHandle handle) => Disposition(handle, FileDispositionInfo, DispositionDelete);
 
-    /// <summary>Marks the handle's entry to go, by the disposition class and flags given; zero, or the system's error.</summary>
     static int Disposition(SafeFileHandle handle, int infoClass, int flags)
     {
         var info = Marshal.AllocHGlobal(sizeof(int));
@@ -103,9 +82,7 @@ static class Unlinking
         finally { Marshal.FreeHGlobal(info); }
     }
 
-    /// <summary>By a handle holding the delete right, with POSIX semantics, and the read-only flag ignored when asked. A
-    /// volume without them (FAT, some redirectors) gets the plain delete, the entry's read-only cleared first by its handle
-    /// when asked, unless another name outside may share the file: then it is refused, its flag left as it was.</summary>
+    /// <summary>A volume without POSIX deletes gets the plain delete, a read-only flag cleared first only where no other name may share the file.</summary>
     static int Unlink(SafeFileHandle handle, bool ignoreReadOnly)
     {
         var error = Disposition(handle, FileDispositionInfoEx, DispositionDelete | DispositionPosix | (ignoreReadOnly ? DispositionIgnoreReadOnly : 0));
@@ -114,12 +91,9 @@ static class Unlinking
         return Disposition(handle, FileDispositionInfo, DispositionDelete);
     }
 
-    /// <summary>The handle's own entry opened again with other rights, as itself: an empty name relative to the handle, as
-    /// Rust's delete of a folder it listed (ReOpenFile cannot reopen a folder); no path is looked up.</summary>
+    /// <summary>ReOpenFile cannot reopen a folder: an empty name relative to the handle does.</summary>
     static SafeFileHandle Again(SafeFileHandle handle, uint access, out int error) => Relative(handle, "", access, out error);
 
-    /// <summary>Whether what the handle opened is a folder to walk: a folder, unless it is a link (a name surrogate). A
-    /// handle the system will not tell about is left unwalked, its refusal noted.</summary>
     static bool Walkable(SafeFileHandle handle, Action<int> note)
     {
         if (Kind(handle, out var error) is not var (attributes, tag))
@@ -130,8 +104,6 @@ static class Unlinking
         return attributes.HasFlag(FileAttributes.Directory) && !(attributes.HasFlag(FileAttributes.ReparsePoint) && (tag & NameSurrogate) != 0);
     }
 
-    /// <summary>What the handle opened, as the system tells it (FILE_ATTRIBUTE_TAG_INFO): its attributes and reparse tag;
-    /// none, with the refusal, where it will not tell.</summary>
     static (FileAttributes Attributes, uint Tag)? Kind(SafeFileHandle handle, out int error)
     {
         var info = Marshal.AllocHGlobal(2 * sizeof(uint));
@@ -143,7 +115,6 @@ static class Unlinking
         finally { Marshal.FreeHGlobal(info); }
     }
 
-    /// <summary>The folder's entries as its handle lists them, `.` and `..` aside, with the attributes the listing gives.</summary>
     static List<(string Name, FileAttributes Attributes)> Names(SafeFileHandle folder, Action<int> note)
     {
         const int size = 64 * 1024;
@@ -158,7 +129,7 @@ static class Unlinking
                     if (Marshal.GetLastPInvokeError() is var error and not NoMoreFiles) note(error);
                     return names;
                 }
-                // FILE_FULL_DIR_INFO: the next entry's offset at 0, the attributes at 56, the name's length in bytes at 60, the name at 68.
+                // FILE_FULL_DIR_INFO: next offset at 0, attributes at 56, name length in bytes at 60, name at 68
                 for (var at = 0; ; )
                 {
                     var name = Marshal.PtrToStringUni(buffer + at + 68, Marshal.ReadInt32(buffer, at + 60) / sizeof(char));
@@ -172,8 +143,7 @@ static class Unlinking
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    /// <summary>The folder's entry of that name, opened relative to the folder's handle and as itself, with no reparse on
-    /// the way (a system without OBJ_DONT_REPARSE is asked again without it: the entry is still opened as itself).</summary>
+    /// <summary>Asked again without OBJ_DONT_REPARSE where a system refuses it (invalid parameter); the entry is still opened as itself.</summary>
     static SafeFileHandle Relative(SafeFileHandle folder, string name, uint access, out int error)
     {
         var text = Marshal.StringToHGlobalUni(name);
@@ -191,10 +161,10 @@ static class Unlinking
                 attributes.Attributes = 0;
                 status = NtCreateFile(out handle, access, ref attributes, out _, IntPtr.Zero, 0, Everything, OpenExisting, OpenAsItself, IntPtr.Zero, 0);
             }
-            error = status switch   // a failed open leaves an invalid handle, its error in the status
+            error = status switch
             {
                 0 => 0,
-                DeletePending => SharingViolation,   // another's delete waits on a holder: a hold, as it is
+                DeletePending => SharingViolation,   // delete pending: a hold
                 _ => (int)RtlNtStatusToDosError(status),
             };
             return handle;
@@ -207,9 +177,7 @@ static class Unlinking
         }
     }
 
-    /// <summary>The entry's read-only flag cleared by its handle, which takes the right to write attributes only now
-    /// (FILE_BASIC_INFO: four times left as they are, then the attributes); refused when the file has another name
-    /// (FILE_STANDARD_INFO's link count), which may be outside the tree. Zero, or the refusal.</summary>
+    /// <summary>Refused where the file has another name, which may be outside the tree.</summary>
     static int Writable(SafeFileHandle handle)
     {
         const int size = 40;
@@ -220,7 +188,7 @@ static class Unlinking
             var attributes = (FileAttributes)Marshal.ReadInt32(info, 32);
             if (!attributes.HasFlag(FileAttributes.ReadOnly)) return 0;
             if (!GetFileInformationByHandleEx(handle, FileStandardInfo, info, 24)) return Marshal.GetLastPInvokeError();
-            if (Marshal.ReadInt32(info, 16) > 1) return AccessDenied;   // FILE_STANDARD_INFO's NumberOfLinks
+            if (Marshal.ReadInt32(info, 16) > 1) return AccessDenied;
             using var writing = Again(handle, WriteAttributes, out var refused);
             if (refused != 0) return refused;
             if (!GetFileInformationByHandleEx(writing, FileBasicInfo, info, size)) return Marshal.GetLastPInvokeError();
