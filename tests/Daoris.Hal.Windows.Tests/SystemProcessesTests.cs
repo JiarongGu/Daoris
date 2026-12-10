@@ -47,7 +47,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     }
 
     [Fact]
-    public async Task A_share_set_around_while_groups_inside_open_and_end_reaches_every_group_still_there()
+    public async Task A_share_set_around_while_groups_inside_open_and_end_is_set_without_a_fault()
     {
         var processes = new SystemProcesses(TimeProvider.System, Helper);
         await using var outer = processes.OpenGroup();

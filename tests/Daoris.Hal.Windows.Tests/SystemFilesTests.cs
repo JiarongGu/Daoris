@@ -36,19 +36,6 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         static extern bool FreeLibrary(IntPtr module);
     }
 
-    /// <summary>The watch's batches until one holds the path, or the watch ends; every batch taken.</summary>
-    static async Task<List<WatchBatch>> Until(IAsyncEnumerator<WatchBatch> changes, Func<WatchBatch, bool> enough)
-    {
-        var taken = new List<WatchBatch>();
-        using var bound = new CancellationTokenSource(Bound);
-        while (await changes.MoveNextAsync().AsTask().WaitAsync(bound.Token))
-        {
-            taken.Add(changes.Current);
-            if (enough(changes.Current)) break;
-        }
-        return taken;
-    }
-
     [Fact]
     public async Task A_watched_folder_renamed_in_its_case_alone_is_still_watched()
     {
@@ -266,11 +253,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [Fact]
     public async Task A_tree_delete_takes_a_junction_in_it_as_a_link_and_leaves_what_it_points_to_as_it_was()
     {
-        var outside = scratch.Sub("outside");
-        Directory.CreateDirectory(outside);
-        var kept = Path.Combine(outside, "kept.txt");
-        File.WriteAllText(kept, "not the tree's");
-        File.SetAttributes(kept, FileAttributes.ReadOnly);
+        var outside = Outside(out var kept);
         try
         {
             Directory.CreateDirectory(scratch.Sub("tree"));
@@ -671,16 +654,5 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var names = new List<string>();
         await foreach (var entry in files.ListAsync(root)) names.Add(entry.Path.Name);
         Assert.Equal(["a.bin"], names);
-    }
-
-    [Fact]
-    public async Task A_tree_holding_a_read_only_file_is_deleted_whole()
-    {
-        var (files, root) = Open();
-        await files.CreateFolderAsync(root / "tree" / "objects");
-        await files.WriteWholeAsync(root / "tree" / "objects" / "pack", "p"u8.ToArray());
-        File.SetAttributes(Path.Combine(scratch.Path, "tree", "objects", "pack"), FileAttributes.ReadOnly);
-        await files.DeleteAsync(root / "tree", tree: true);
-        Assert.Null(await files.StatAsync(root / "tree"));
     }
 }

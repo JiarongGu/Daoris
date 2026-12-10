@@ -279,7 +279,7 @@ public abstract class FilesChecks
 
     /// <summary>Takes a watch's batches until one meets the condition, or the watch ends, all within one bound; every batch
     /// taken, in order.</summary>
-    static async Task<List<WatchBatch>> Until(IAsyncEnumerator<WatchBatch> changes, Func<WatchBatch, bool> enough)
+    protected static async Task<List<WatchBatch>> Until(IAsyncEnumerator<WatchBatch> changes, Func<WatchBatch, bool> enough)
     {
         var taken = new List<WatchBatch>();
         using var bound = new CancellationTokenSource(Bound);
