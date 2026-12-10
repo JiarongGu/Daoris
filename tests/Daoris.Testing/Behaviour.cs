@@ -7,8 +7,8 @@ namespace Daoris.Testing;
 /// <summary>What a program is handed: its arguments, environment, folder and three byte streams; a way to take the system's
 /// polite stop signal itself (the handler runs at each one, apart from the program's own steps; a program that never takes
 /// it is ended by the signal, as the system's default handler ends one); a way to use the machine, committing memory it
-/// keeps to its end and using a processor for a time (a real program does both, the
-/// stand-in counts them); as a real program, also a way to start a child of its own, which inherits its streams.</summary>
+/// keeps to its end and using a processor for a time (a real program does both, the stand-in counts them); as a real
+/// program, also a way to start a child of its own, which inherits its streams.</summary>
 public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder,
     Stream Input, Stream Output, Stream Error, Action<Action> TakeStopSignal, Action<long> Commit, Action<TimeSpan> Busy, Func<string, Task>? Spawn = null);
 
@@ -18,8 +18,8 @@ public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDiction
 /// back), `echo` (every line of input until it ends), `env NAME` (its value, or `&lt;absent&gt;`), `cwd`, `args` (each further
 /// argument as a JSON string), `bulk n` (n bytes and a newline), `exit n`, `hang` (until killed), `onbreak n` (the stop
 /// signal taken: at each, `break` printed and the program ended with n), `onbreak ignore` (`break` printed, and on),
-/// `crash` (an exception nothing catches), `alloc n` (n MiB committed and kept to its end), `busy n` (n ms of a processor's time used). As a real program only:
-/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path`
+/// `crash` (an exception nothing catches), `alloc n` (n MiB committed and kept to its end), `busy n` (n ms of a
+/// processor's time used). As a real program only: `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path`
 /// (the file held open, unshared, then `holding` and the process id printed, and a hang), `nowait` (its input pipe set
 /// to no-wait and back, as some runtimes do: `ok` or the system's error).</summary>
 public static class Behaviour

@@ -21,8 +21,8 @@ namespace Daoris.Hal.Windows;
 /// none. A group's place is a job of its own, nested in its outer group's and
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
 /// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
-/// notification limit (the one the system promises to tell), a process cap its hard limit, a processor
-/// share its hard rate (<see cref="JobRates"/>); the groups' jobs' notices come to one completion port, read by one thread.</summary>
+/// notification limit (the one the system promises to tell), a process cap its hard limit, a processor share its hard
+/// rate (<see cref="JobRates"/>); the groups' jobs' notices come to one completion port, read by one thread.</summary>
 public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
 {
     readonly StartSpec? helper = helper;
@@ -343,7 +343,7 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
 
     /// <summary>What a job's processes have used, its ended ones and its nested jobs' included: memory now and at peak as the
     /// job counts its commit (`JobObjectMemoryUsageInformation`, the system's own class, which the SDK lists only as reserved;
-    /// the measure a job's memory limit holds to), its processor time and its processes alive.</summary>
+    /// the measure a notice is weighed against), its processor time and its processes alive.</summary>
     static Usage Measuring(SafeFileHandle job)
     {
         var size = Math.Max(Marshal.SizeOf<BasicAccounting>(), 2 * sizeof(ulong));

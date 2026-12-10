@@ -2,9 +2,8 @@ namespace Daoris.Hal;
 
 /// <summary>What a group's programs may use, its groups' with its own, each absent unless a layer above gives it (the
 /// platform has no caps of its own): memory at which the group is told it passed (a notice: nothing in it is held back),
-/// the processors' worth it may run on at most (1.5: one processor and a half), and its
-/// processes alive at most, a start past them refused. A group inside another is held to the tighter of its own and each
-/// around it.</summary>
+/// the processors' worth it may run on at most (1.5: one processor and a half), and its processes alive at most, a start
+/// past them refused. A group inside another is held to the tighter of its own and each around it.</summary>
 public sealed record Caps(long? MemoryNotice = null, double? Processors = null, int? Processes = null)
 {
     /// <summary>The first cap at or below zero, or none: a cap of nothing is none a system can hold.</summary>

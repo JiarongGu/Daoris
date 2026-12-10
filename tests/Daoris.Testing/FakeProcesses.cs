@@ -196,7 +196,6 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         public Stream Error { get; }
         public Task<Exit> Exited => exited.Task;
 
-        /// <summary>Counted by its meter and each group's.</summary>
         void Use(long bytes, TimeSpan processor, int alive)
         {
             lock (accounting)

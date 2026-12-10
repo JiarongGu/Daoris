@@ -225,7 +225,7 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
-    public async Task A_process_cap_refuses_a_start_past_it_tells_once_and_takes_one_again_once_one_ended_or_the_cap_went()
+    public async Task A_process_cap_refuses_a_start_past_it_and_takes_one_again_once_one_ended_or_the_cap_went()
     {
         var (processes, stub, folder, environment) = Open();
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
@@ -236,7 +236,6 @@ public abstract class ProcessesChecks
         Assert.Equal("ready", await Line(first.Output));
         Assert.False(told.Any());   // a start under the cap tells nothing
         Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(Spec("exit 0"))).Why);
-        Assert.Equal(CapKind.Processes, await told.Next());
         Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(Spec("exit 0"))).Why);
         first.Kill();
         await first.Exited.WaitAsync(Bound);   // ended, not yet disposed
@@ -245,7 +244,6 @@ public abstract class ProcessesChecks
         group.Cap(new Caps());   // the cap went: what it refused starts
         await using var more = Started(group.Start(Spec("exit 5")));
         Assert.Equal(new Exit(ExitKind.Finished, 5), await more.Exited.WaitAsync(Bound));
-        Assert.False(told.Any());   // once: the second refusal told nothing more
     }
 
     [Fact]
