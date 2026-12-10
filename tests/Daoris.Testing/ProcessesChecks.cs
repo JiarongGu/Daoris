@@ -358,6 +358,7 @@ public abstract class ProcessesChecks
         await using var tree = Start("echo; exit 3");
         await Send(tree.Input, "a\nb\n");
         tree.Input.Close();
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => tree.Input.WriteAsync(new byte[1]).AsTask());
         Assert.Equal(new string?[] { "a", "b" }, new[] { await Line(tree.Output), await Line(tree.Output) });
         Assert.Null(await Line(tree.Output));
         Assert.Equal(new Exit(ExitKind.Finished, 3), await tree.Exited.WaitAsync(Bound));
