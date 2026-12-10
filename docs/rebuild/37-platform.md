@@ -25,8 +25,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
   file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
-  semantics, so a reader holding the old file keeps it (a plain replace is refused there), and every handle shares
-  reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
+  semantics, so a reader holding the old file keeps it (a plain replace is refused there), and every reader's handle
+  shares reading, writing and deleting. A writer's own temp is safe from another writer's clean-up because that clean-up
   deletes a temp only when it can open it exclusively. Windows gets every path verbatim (`\\?\`), so no trailing dot
   or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused, as a name holding `:` is (a stream of another file there). A delete
   removes each entry by a handle opened on itself, with POSIX semantics; a tree goes as Rust's remove_dir_all takes one
@@ -180,8 +180,8 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - A temp left of `Report.txt` is cleared by the next write of `Report.txt`, not of `report.txt`.
 - The plain replace that a volume without POSIX renames gets (one answering invalid parameter, not supported or invalid
   function, as Git for Windows falls back on), the plain delete such a volume gets (an entry's read-only flag cleared
-  first: FAT has no hard links, but a share that lacks the flag may, and there a file hard-linked into a tree loses its
-  read-only flag), and the refusal of a folder Daoris may not read, have no test here: none can be made on this
+  first, but refused for a file with another name, which may be outside the tree, so no file's flag changes), and the
+  refusal of a folder Daoris may not read, have no test here: none can be made on this
   machine's volumes.
 - A tree's own path is the caller's, as Rust's remove_dir_all trusts its own: a folder above the tree replaced by a link
   redirects the delete, and a folder the walk has opened, moved out of the tree meanwhile, is emptied where it went (of
