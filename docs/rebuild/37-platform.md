@@ -88,11 +88,14 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   the system promises to tell, armed again by reading the violation), the ceiling and the process cap its hard limits,
   the share its hard rate, of the machine or of the rate around it.
 - **Load** (`ILoad`, `MachineLoad`, `DiskSpace`, `Usage`): a fresh reading per call, so nothing samples in the
-  background and the asker derives a rate from two readings (`Usage.Processors`, `MachineLoad.Busy`): the machine's
+  background and the asker derives a rate from two readings (`MachineLoad.Busy`; a tree's or group's processors' worth is its
+  processor time between two readings over the time its own clock saw pass): the machine's
   memory, its processor time and the busy part of it, and its processors; a folder's volume, all of it and what Daoris
   may still write; a tree's and a group's memory now and at peak (committed memory), processor time and processes
   alive, each counting what already ended in it (`Measure`), and what it had used once it ended. On Windows a reading
-  is a job's own accounting, a group's its job's, which counts its nested groups' too.
+  is a job's own accounting, a group's its job's, which counts its nested groups' too. A reading and a cap's notice carry
+  no moment, the platform keeping no clock: time is the kernel's, and the asker knows when it asked by its own. A folder
+  not there is refused as every place is, a `FileFault` of kind `NotFound`.
 - **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D417): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
   nothing. A watch tells a path to look at again (`Touched`: made, changed, deleted, or either end of a rename), a folder
