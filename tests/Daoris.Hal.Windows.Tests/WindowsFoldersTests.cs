@@ -11,7 +11,7 @@ public sealed class WindowsFoldersTests
     [Fact]
     public void A_set_home_holds_them_all_and_none_set_puts_them_where_windows_keeps_an_applications_files()
     {
-        Assert.Equal(Folders.Under(Paths.FromSystem(@"D:\x")), WindowsFolders.For(@"D:\x"));
+        Assert.Equal(Folders.Under(FilePath.Parse("D:/x")), WindowsFolders.For(@"D:\x"));
 
         var folders = WindowsFolders.For(null);
         var roaming = Paths.FromSystem(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));

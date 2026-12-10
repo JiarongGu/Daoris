@@ -24,6 +24,7 @@ public sealed class FilePathTests
     [InlineData("C:/a/../b")]
     [InlineData("/./x")]
     [InlineData("//server")]
+    [InlineData("//./pipe/x")]   // a device, not a share
     [InlineData("C:/a\0b")]
     public void What_names_no_absolute_place_is_refused(string printed) =>
         Assert.Throws<ArgumentException>(() => FilePath.Parse(printed));
@@ -63,7 +64,7 @@ public sealed class FilePathTests
         Assert.True(path.IsUnder(FilePath.Parse("C:/a")) && path.IsUnder(path));
         Assert.False(FilePath.Parse("C:/ab").IsUnder(FilePath.Parse("C:/a")));
         Assert.False(FilePath.Parse("//s/sh/x").IsUnder(FilePath.Parse("/")));
-        Assert.Equal("b/c", path.RelativeTo(FilePath.Parse("C:/a")));
+        Assert.Equal(("b/c", ""), (path.RelativeTo(FilePath.Parse("C:/a")), path.RelativeTo(path)));
         Assert.Throws<ArgumentException>(() => path.RelativeTo(FilePath.Parse("C:/x")));
     }
 }
