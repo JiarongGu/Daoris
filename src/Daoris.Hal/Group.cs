@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Daoris.Hal;
 
 /// <summary>A group over the place the system gives it (<see cref="IGroupPlace"/>), each group inside it over a place inside
@@ -102,14 +104,25 @@ public sealed class Group : IGroup
         return new(ending);
     }
 
+    /// <summary>Each program killed, though another's kill failed, those killed waited for, then its places released; the
+    /// first kill that failed is what the disposal tells.</summary>
     async Task End(ITree[] running)
     {
+        Exception? failed = null;
+        var killed = new List<ITree>();
+        foreach (var tree in running)
+            try
+            {
+                tree.Kill();
+                killed.Add(tree);
+            }
+            catch (Exception e) { failed ??= e; }
         try
         {
-            foreach (var tree in running) tree.Kill();
-            foreach (var tree in running) await tree.Exited;
+            foreach (var tree in killed) await tree.Exited;
         }
-        finally { await Release(); }   // its places go though a kill failed, which the disposal then tells
+        finally { await Release(); }
+        if (failed is not null) ExceptionDispatchInfo.Throw(failed);
     }
 
     async Task Release()

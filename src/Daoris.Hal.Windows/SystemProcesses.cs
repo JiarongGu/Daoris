@@ -232,6 +232,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             lock (Shares)
             {
                 var was = given;
+                CapKind[] wasArmed;
+                lock (armed) wasArmed = [.. armed];
                 given = caps;   // before the limits: a notice handled meanwhile is weighed against the caps it may be of
                 try { Limit(was, caps); }
                 catch
@@ -239,6 +241,11 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                     given = was;   // refused: the caps believed are those before, and the system's put back where it lets them be
                     try { Limit(caps, was); }
                     catch { unsure = true; }
+                    lock (armed)   // as armed as before: a cap already told is not told again for the same value
+                    {
+                        armed.Clear();
+                        armed.UnionWith(wasArmed);
+                    }
                     throw;
                 }
                 unsure = false;

@@ -111,8 +111,8 @@ public sealed class Watching : IWatch
             lock (gate)
             {
                 if (ended) return;
-                if (refused is null) mark();
-                else fault = refused;
+                mark();
+                fault ??= refused;   // a fault of the watch's own stays the one told
                 ready.TrySetResult();
             }
         }

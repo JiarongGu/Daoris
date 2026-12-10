@@ -274,7 +274,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (handle.IsInvalid)
         {
             var (error, status) = (Marshal.GetLastPInvokeError(), RtlGetLastNtStatus());
-            return error is NotFound or PathNotFound || status == DeletePending ? null : throw Failure(path, error);
+            return error is NotFound or PathNotFound || error == AccessDenied && status == DeletePending ? null : throw Failure(path, error);
         }
         if (!GetFileInformationByHandleEx(handle, FileIdInfo, out var info, (uint)Marshal.SizeOf<FileId>())) throw Failure(path, Marshal.GetLastPInvokeError());
         return (info.VolumeSerialNumber, info.Low, info.High);
@@ -284,6 +284,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     [DllImport("ntdll.dll")]
     static extern int RtlGetLastNtStatus();   // the status behind the last error, read at once after the call that set it
+
+    /// <summary>The status call bound once, before any open: bound at its first call, its library's search would set the
+    /// thread's status in place of the open's.</summary>
+    static SystemFiles() => RtlGetLastNtStatus();
 
     [StructLayout(LayoutKind.Sequential)]
     struct FileId
