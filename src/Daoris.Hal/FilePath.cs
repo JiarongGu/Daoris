@@ -1,8 +1,8 @@
 namespace Daoris.Hal;
 
 /// <summary>An absolute place in one spelling on every system: '/' between names, under a root that is a drive (`C:/`), a
-/// share (`//server/share/`) or `/`. One place is one value, compared ordinally; a name differing only in case is another
-/// value, and the files' true name says whether two are one file. Each system reads and writes its own spelling through
+/// share (`//server/share/`) or `/`. One printed form is one value, compared ordinally; a name differing only in case is
+/// another value, though on a system whose names fold case the two may be one file. Each system reads and writes its own spelling through
 /// its <see cref="IPaths"/>.</summary>
 public readonly record struct FilePath
 {
@@ -49,6 +49,7 @@ public readonly record struct FilePath
         {
             var parts = s[2..].Split('/', 3);
             if (parts.Length < 2 || parts[0].Length == 0 || parts[1].Length == 0) throw Refused(text, "a share needs a server and a name");
+            if (parts[0] is "." or "?") throw Refused(text, "it names a device, not a share");
             (root, rest) = ($"//{parts[0]}/{parts[1]}/", parts.Length == 3 ? parts[2] : "");
         }
         else if (s.StartsWith('/')) (root, rest) = ("/", s[1..]);

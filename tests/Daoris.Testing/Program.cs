@@ -10,6 +10,8 @@ using Daoris.Testing;
 var held = new List<nint>();   // memory committed, kept to the end
 var environment = Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
     .ToDictionary(e => (string)e.Key, e => (string?)e.Value ?? "", StringComparer.OrdinalIgnoreCase);
+// The stub runs on Windows only (its steps call kernel32); its folder is read as WindowsPaths reads a plain one, which this
+// project, referencing the contract alone, cannot call.
 return await Behaviour.Run(new ProgramIo(args, environment, FilePath.Parse(Directory.GetCurrentDirectory().Replace('\\', '/')),
     Console.OpenStandardInput(), Console.OpenStandardOutput(), Console.OpenStandardError(),
     TakeStopSignal: handler => Console.CancelKeyPress += (_, e) =>

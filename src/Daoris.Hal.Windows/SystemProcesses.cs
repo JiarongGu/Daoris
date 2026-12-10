@@ -44,7 +44,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     StartResult Start(StartSpec spec, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around, bool capped)
     {
         string folder;
-        try { folder = WindowsPaths.Plain(spec.WorkingFolder); }
+        try { folder = WindowsPaths.Readable(spec.WorkingFolder); }
         catch (ArgumentException e) { return new StartResult.NotStarted(StartFailure.NoWorkingFolder, e.Message); }
         if (FolderProblem(folder, spec.WorkingFolder) is { } notStarted) return notStarted;
         if (spec.Unrepresentable() is { } why) return new StartResult.NotStarted(StartFailure.Unrepresentable, why);
