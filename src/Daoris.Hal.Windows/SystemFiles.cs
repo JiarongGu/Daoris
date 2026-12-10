@@ -25,7 +25,12 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     static readonly WindowsPaths Paths = new();
 
-    static string Native(FilePath path) => WindowsPaths.Verbatim(path);
+    /// <summary>The path as Windows spells it; a name Windows cannot hold (a colon, a root of another system) is a BadName.</summary>
+    static string Native(FilePath path)
+    {
+        try { return WindowsPaths.Verbatim(path); }
+        catch (ArgumentException e) { throw new FileFault(FileFaultKind.BadName, path, e.Message, e); }
+    }
 
     public async ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
     {
@@ -84,9 +89,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
                 var error = await Patiently(() => Rename(handle, target), refused => Passing(refused, path, target), ct);
                 if (error != 0) throw Failure(path, error);
             }
-            catch
+            catch (Exception e)
             {
                 Remove(handle, temp);
+                if (Refusal(e)) throw Fault(path, e);   // a full volume is met here, writing the temp
                 throw;
             }
         }
@@ -109,7 +115,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     {
         var native = Native(folder);
         if (Attributes(folder, native) is not { } a || !a.HasFlag(FileAttributes.Directory)) throw NotThere(folder);
-        using var infos = new DirectoryInfo(native).EnumerateFileSystemInfos().GetEnumerator();
+        IEnumerator<FileSystemInfo> opened;
+        try { opened = new DirectoryInfo(native).EnumerateFileSystemInfos().GetEnumerator(); }   // the folder opens here
+        catch (Exception e) when (Refusal(e)) { throw Fault(folder, e); }
+        using var infos = opened;
         while (true)
         {
             Entry entry;
@@ -147,7 +156,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         {
             if (to.IsUnder(from)) throw new FileFault(FileFaultKind.Other, from, $"'{from}' cannot move into itself");   // the system tells it a denial
             try { Directory.Move(source, target); }
-            catch (Exception e) when (Refusal(e)) { throw Fault(from, e); }
+            catch (Exception e) when (Refusal(e)) { throw Fault((e.HResult & 0xFFFF) is PathNotFound or 80 or 183 ? to : from, e); }   // the source was there
             return ValueTask.CompletedTask;
         }
         if (Attributes(to, target) is { } there && there.HasFlag(FileAttributes.Directory)) throw Taken(to);

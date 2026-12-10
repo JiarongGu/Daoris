@@ -608,8 +608,8 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     public async Task A_path_under_the_root_slash_is_no_place_on_windows()
     {
         var files = new SystemFiles();
-        await Assert.ThrowsAsync<ArgumentException>(() => files.ReadAsync(FilePath.Parse("/work/a.txt")).AsTask());
-        await Assert.ThrowsAsync<ArgumentException>(() => files.DeleteAsync(FilePath.Parse("/work"), tree: true).AsTask());
+        await FilesChecks.Refused(FileFaultKind.BadName, async () => await files.ReadAsync(FilePath.Parse("/work/a.txt")));
+        await FilesChecks.Refused(FileFaultKind.BadName, () => files.DeleteAsync(FilePath.Parse("/work"), tree: true));
     }
 
     [Fact]

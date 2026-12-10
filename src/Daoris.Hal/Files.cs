@@ -26,10 +26,12 @@ public sealed class FileFault(FileFaultKind kind, FilePath path, string message,
 /// a file is read, written or moved over; a folder that still holds entries, deleted without `tree`). Denied, the system will
 /// not open it to Daoris (a read-only file to write or delete, an access list), or a hold that outlasted what the
 /// implementation absorbs and shows as a denial. Busy, another program holds it past what the implementation absorbs:
-/// trying again at once is pointless, and the act is safe to send again unchanged (a whole write leaves the old content and
-/// no temp of its own; a tree delete may be part done and goes on where it stopped), whether and when being the caller's.
-/// NoSpace, the volume is full. BadName, a name the system cannot hold. Other, the rest (another volume for a move, a
-/// folder moved into itself), with the system's message.</summary>
+/// trying again at once is pointless, and the act is safe to send again unchanged (a whole write leaves the old content,
+/// and a temp of its own it could not remove is swept by the next whole write of the file; a tree delete may be part done
+/// and goes on where it stopped), whether and when being the caller's. NoSpace, the volume is full. BadName, a name the
+/// system cannot hold. Other, the rest (another volume for a move, a folder moved into itself), with the system's message.
+/// A caller's own mistake (a watch's bound below one) stays an argument exception, and a stream <see cref="OpenRead"/>
+/// gave fails later as streams do.</summary>
 public interface IFiles
 {
     /// <summary>The whole content; none where nothing is. A folder is refused.</summary>

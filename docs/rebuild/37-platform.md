@@ -45,8 +45,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   a single read-only file is refused at once. A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
   Every refusal is a `FileFault` of one kind (`NotFound`, `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`: said
-  in `IFiles`'s summary), the place refused and the system's error inside; Windows reads the kind from the error (or from
-  the low word of a .NET exception's `HResult`). The contract promises no wait and the platform decides no time: what a
+  in `IFiles`'s summary), the place refused and, where the system gave one, its error inside; Windows reads the kind from
+  the error (or from the low word of a .NET exception's `HResult`), and a name it cannot spell is a `BadName`. The contract promises no wait and the platform decides no time: what a
   caller does with `Busy` (give its message back to the kernel with a time) is the caller's (D417).
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams.
