@@ -79,6 +79,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public async Task A_bare_name_is_found_on_the_path_given_and_never_in_the_working_folder()
     {
         var processes = new SystemProcesses();
+        Assert.Equal(Least["SystemRoot"], processes.RequiredEnvironment["SystemRoot"]);
         var onPath = new Dictionary<string, string>(Least) { ["PATH"] = AppContext.BaseDirectory };
         var found = processes.Start(new StartSpec("Daoris.Testing", ["exit 5"], onPath, Paths.FromSystem(scratch.Path)));
         await using (var tree = Assert.IsType<StartResult.Started>(found).Tree) Assert.Equal(new Exit(ExitKind.Finished, 5), await tree.Exited.WaitAsync(Bound));
