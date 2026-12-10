@@ -232,12 +232,19 @@ public sealed class MicrokernelTests
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "write@1");
         await root.SendAsync(Verb(Kinds.AddressBind, new { name = "window", holder = Boxes.Of(owner), observes = new { kind = "write@*" } }));
-        var (seatC, bytes) = (kernel.Attach(c), new Probe());
-        await kernel.Attach(a).SendAsync(new Message("write@1", Boxes.Of(c), "task-1") { Request = true, Deadline = clock.Now.AddHours(1) }, bytes);
+        var (seatA, seatC, bytes, again) = (kernel.Attach(a), kernel.Attach(c), new Probe(), new Probe());
+        await seatA.SendAsync(new Message("write@1", Boxes.Of(c), "task-1") { Request = true, Deadline = clock.Now.AddHours(1) }, bytes);
         var got = await seatC.Inbox.ReadAsync(Patience.Token);
         Assert.Same(bytes, got.Attachment);
-        Assert.Null((await root.Inbox.ReadAsync(Patience.Token)).Attachment);   // an observer's copy carries none
-        await seatC.Begin(got);
+        var seen = await root.Inbox.ReadAsync(Patience.Token);
+        Assert.Equal(("window", null), (seen.Reader, seen.Attachment));
+        await seatC.GiveBack(got);
+        got = await seatC.Inbox.ReadAsync(Patience.Token);
+        Assert.Same(bytes, got.Attachment);
+        Assert.Equal(Verdict.Delivered, (await seatC.Begin(got)).Verdict);
+        var note = new Message("write@1", Boxes.Of(c), "task-2") { Key = "k" };
+        Assert.Equal((await seatA.SendAsync(note)).Seq, (await seatA.SendAsync(note with { To = "window" }, again)).Seq);
+        Assert.True(again.Disposed);   // a resend is the first send, and brings nothing to it
         await kernel.DisposeAsync();
         Assert.False(bytes.Disposed);
     }
@@ -249,26 +256,34 @@ public sealed class MicrokernelTests
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
         var root = kernel.Attach(kernel.Member("owner"));
         var c = await Start(root);
-        var (lost, late, left) = (new Probe(), new Probe(), new Probe());
-        await root.SendAsync(new Message("write@1", "nowhere", "task-1"), lost);
+        var seatC = kernel.Attach(c);
+        var (lost, late, left) = (new Probe(throws: true), new Probe(), new Probe());
+        await root.SendAsync(new Message("write@1", "nowhere", "task-1"), lost).WaitAsync(Patience.Token);
         Assert.True(lost.Disposed);
         var deadline = clock.Now.AddSeconds(30);
-        await root.SendAsync(new Message("write@1", Boxes.Of(c), "task-2") { Request = true, Deadline = deadline }, late);
+        await root.SendAsync(new Message("write@1", Boxes.Of(c), "task-2") { Request = true, Deadline = deadline }, late).WaitAsync(Patience.Token);
         await root.SendAsync(new Message("write@1", Boxes.Of(c), "task-3"), left);
         await clock.UntilWaiting(deadline, Patience.Token);
         clock.Now = deadline;
-        await late.Gone.WaitAsync(Patience.Token);
-        Assert.False(left.Disposed);   // still owed to its reader
+        await late.Gone.WaitAsync(Patience.Token);   // handed to its reader, never taken
+        await seatC.Inbox.ReadAsync(Patience.Token);
+        Assert.Equal(Verdict.Denied, (await seatC.Begin(await seatC.Inbox.ReadAsync(Patience.Token))).Verdict);   // a note is never taken
+        Assert.False(left.Disposed);
         await kernel.DisposeAsync();
         Assert.True(left.Disposed);
     }
 
-    sealed class Probe : IDisposable
+    sealed class Probe(bool throws = false) : IDisposable
     {
         readonly TaskCompletionSource gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task Gone => gone.Task;
         public bool Disposed => gone.Task.IsCompleted;
-        public void Dispose() => gone.TrySetResult();
+
+        public void Dispose()
+        {
+            gone.TrySetResult();
+            if (throws) throw new IOException("the disk is full");
+        }
     }
 
     /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would.</summary>
