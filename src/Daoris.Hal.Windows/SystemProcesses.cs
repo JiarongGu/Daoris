@@ -15,22 +15,17 @@ namespace Daoris.Hal.Windows;
 /// handle; the job is ended then, so what it started is ended with it. Daoris's ends of the pipes are asynchronous named pipes open to
 /// this user. `System.Diagnostics.Process` starts no process in a job and lists no handles, hence the system's calls.
 /// A start elsewhere in the host that inherits every handle (`Process.Start`) during one of these starts can still take
-/// a pipe end: Daoris starts its programs here only. A stop waits on the clock given. Its polite signal is Ctrl+Break to
-/// the tree's own console, sent by the helper the composing host names: itself started again with <see cref="Breaker.Verb"/>
-/// (as Chromium starts its helpers), the verb and the tree's ids after the helper's own arguments, which only start the host
-/// (a `dotnet` host's assembly), so its entry reads the verb first. With no helper the signal is
-/// skipped, and a stop's kill comes at its grace. A group's place is a job of its own, nested in its outer group's and
+/// a pipe end: Daoris starts its programs here only. Its polite signal is Ctrl+Break to the tree's own console, sent once
+/// by the helper the composing host names: itself started again with <see cref="Breaker.Verb"/> (as Chromium starts its
+/// helpers), the verb and the root's id after the helper's own arguments, which only start the host (a `dotnet` host's
+/// assembly), so its entry reads the verb first. With no helper the signal is skipped. A group's place is a job of its own, nested in its outer group's and
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
 /// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
 /// notification limit (the one the system promises to tell), a ceiling and a process cap its hard limits, a processor
 /// share its hard rate (<see cref="JobRates"/>); the groups' jobs' notices come to one completion port, read by one thread.</summary>
-public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null) : IProcesses
+public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
 {
-    static readonly TimeSpan HelperBound = TimeSpan.FromSeconds(5);
-    readonly TimeProvider time = time;
     readonly StartSpec? helper = helper;
-
-    public SystemProcesses() : this(TimeProvider.System) { }
 
     /// <summary>A job of its own that no kill ends, each program in it in its own as well: a kill ends a tree's job, never one
     /// a start goes into next (a job ending, or one above it, takes no new process until it has ended).</summary>
@@ -43,12 +38,10 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         ["SystemRoot"] = Path.GetDirectoryName(Environment.SystemDirectory)!,
     }.AsReadOnly();
 
-    public StartResult Start(StartSpec spec) => Start(spec, lent: null, around: [], capped: false);
+    public StartResult Start(StartSpec spec) => Start(spec, around: [], capped: false);
 
-    /// <summary>A start in the jobs around it, outermost first, that may also lend the program one handle of Daoris's,
-    /// inherited beside its three pipe ends: the stop signal's helper is lent the tree's job, to ask of each process it
-    /// finds whether it is the tree's.</summary>
-    StartResult Start(StartSpec spec, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around, bool capped)
+    /// <summary>A start in the jobs around it, outermost first.</summary>
+    StartResult Start(StartSpec spec, IReadOnlyList<SafeFileHandle> around, bool capped)
     {
         string folder;
         try { folder = WindowsPaths.Readable(spec.WorkingFolder); }
@@ -59,7 +52,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             return new StartResult.NotStarted(StartFailure.NotFound, $"'{spec.Program}' is not on the path given, nor a file");
         return CommandLines.For(file, spec.Arguments, spec.Environment, folder, Environment.SystemDirectory) switch
         {
-            CommandLines.Plan.Run run => Launch(file, run, folder, this, lent, around, capped),
+            CommandLines.Plan.Run run => Launch(file, run, folder, this, around, capped),
             CommandLines.Plan.Refused refused => new StartResult.NotStarted(refused.Why, refused.Detail),
             _ => throw new InvalidOperationException("a plan is a run or a refusal"),
         };
@@ -73,7 +66,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         catch (IOException e) { return new(StartFailure.NoWorkingFolder, $"'{given}': {e.Message}"); }   // a share out of reach, say
     }
 
-    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, SafeHandle? lent, IReadOnlyList<SafeFileHandle> around, bool capped)
+    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, IReadOnlyList<SafeFileHandle> around, bool capped)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
@@ -89,7 +82,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             var (output, childOutput) = Pair(PipeDirection.In, owned);
             var (error, childError) = Pair(PipeDirection.In, owned);
 
-            IntPtr[] inherited = [childInput.DangerousGetHandle(), childOutput.DangerousGetHandle(), childError.DangerousGetHandle(), .. lent is null ? [] : new[] { lent.DangerousGetHandle() }];
+            IntPtr[] inherited = [childInput.DangerousGetHandle(), childOutput.DangerousGetHandle(), childError.DangerousGetHandle()];
             foreach (var end in inherited)
                 if (!SetHandleInformation(end, InheritFlag, InheritFlag)) throw new Win32Exception();
             handles = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
@@ -127,7 +120,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             CloseHandle(made.Thread);
             var process = new SafeProcessHandle(made.Process, true);
             foreach (var mine in new IDisposable[] { job, input, output, error }) owned.Remove(mine);   // the tree's now; the child ends stay to go
-            return new StartResult.Started(new SystemTree(made.ProcessId, process, job, new PipeInput(input), output, error, owner));
+            return new StartResult.Started(new SystemTree(made.ProcessId, process, job, input, output, error, owner));
         }
         catch (Exception e) when (e is Win32Exception or IOException or TimeoutException or UnauthorizedAccessException)
         {
@@ -220,7 +213,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
 
         IReadOnlyList<SafeFileHandle> Chain() => around is null ? [job] : [.. around.Chain(), job];
 
-        public StartResult Start(StartSpec spec) => owner.Start(spec, lent: null, Chain(), Capped());
+        public StartResult Start(StartSpec spec) => owner.Start(spec, Chain(), Capped());
 
         /// <summary>Whether a process cap holds it, its own or one around it.</summary>
         bool Capped() => given.Processes is not null || around?.Capped() == true;
@@ -369,7 +362,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     }
 
     /// <summary>A started program and its job. When the program ends, its job is ended with whatever it left running, and its
-    /// end is told with its code, not waiting to see the last of them gone. A kill ends the job, unless the program has already ended.</summary>
+    /// end is told with its code, not waiting to see the last of them gone. A kill ends the job, unless the program has already ended.
+    /// The ask's helper is a tree held by this one: ended with the root's end, disposed before the root's handle is closed.</summary>
     sealed class SystemTree : ITree
     {
         readonly object gate = new();
@@ -379,16 +373,14 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         readonly ProcessWait signal;
         readonly RegisteredWaitHandle wait;
         readonly SystemProcesses owner;
-        readonly PipeInput input;
-        bool disposed, killed, asked, inputEnded, signalled;   // killed: by Daoris, not the tree's end with its root
+        bool over, disposed, killed, asked;   // killed: by Daoris, not the tree's end with its root; over: the root has ended
+        ITree? helper;
         Usage? last;   // what it had used, read as it was disposed
-        Task signalling = Task.CompletedTask;
-        Task<Exit>? stopping;
         Task? disposing;   // one disposal, which a second awaits
 
-        public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, PipeInput input, Stream output, Stream error, SystemProcesses owner)
+        public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, Stream input, Stream output, Stream error, SystemProcesses owner)
         {
-            (Id, this.process, this.job, Input, this.input, Output, Error, this.owner) = (id, process, job, input, input, output, error, owner);
+            (Id, this.process, this.job, Input, Output, Error, this.owner) = (id, process, job, input, output, error, owner);
             Exited = ended.Task;
             signal = new ProcessWait(process);
             wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => RootEnded(), null, Timeout.Infinite, executeOnlyOnce: true);
@@ -406,16 +398,18 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         }
 
         // The end, told as the root's wait fires, its kind from what Daoris did, fixed in the hold of the gate that reads the
-        // code (a stop asked after the program ended by itself does not make it stopped): killed when it killed and the program
+        // code (an ask after the program ended by itself does not make it stopped): killed when it killed and the program
         // carries its code (the system keeps a code a program set first, so a kill landing as the program ends by itself leaves
-        // the program's own); stopped when it was asked; else finished.
+        // the program's own); stopped when the ask was sent; else finished.
         void RootEnded()
         {
             Exit end;
             lock (gate)
             {
                 var code = GetExitCodeProcess(process, out var exit) ? unchecked((int)exit) : -1;
+                over = true;
                 TerminateJobObject(job, KillCode);   // the tree ends with its root
+                helper?.Kill();
                 end = new(killed && code == unchecked((int)KillCode) ? ExitKind.Killed : asked ? ExitKind.Stopped : ExitKind.Finished, code);
             }
             ended.TrySetResult(end);
@@ -432,92 +426,16 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         public void RequestStop()
         {
             lock (gate)
-                if (!inputEnded) EndInput();
-                else Signal();
-        }
-
-        public Task<Exit> StopAsync(TimeSpan grace)
-        {
-            lock (gate) return stopping ??= Stopping.Within(new(Exited, EndInput, Signal, Kill), grace, owner.time);
-        }
-
-        void EndInput()
-        {
-            lock (gate)
             {
-                if (disposed || inputEnded || Exited.IsCompleted) return;
-                (inputEnded, asked) = (true, true);
-            }
-            input.End();
-        }
-
-        /// <summary>Ctrl+Break by the helper, once, under a deadline counted from the ask.</summary>
-        void Signal()
-        {
-            lock (gate)
-            {
-                if (disposed || signalled || Exited.IsCompleted) return;
-                (signalled, asked) = (true, true);
-                var at = owner.time.GetTimestamp();
-                signalling = Task.Run(() => Send(at));
-            }
-        }
-
-        /// <summary>A courtesy: a helper missing, refused, failing or overrunning changes nothing, and a stop's kill comes at its
-        /// grace.</summary>
-        async Task Send(long asked)
-        {
-            ITree? sender = null;
-            SafeFileHandle? lent = null;
-            try
-            {
-                uint[] members;
-                lock (gate)
+                if (over || disposed || asked || owner.helper is not { } spec) return;
+                try
                 {
-                    if (disposed || Exited.IsCompleted || owner.helper is not { } helper) return;
-                    members = Members();
-                    lent = Lend();
+                    var start = owner.Start(spec with { Arguments = [.. spec.Arguments, Breaker.Verb, Id.ToString(System.Globalization.CultureInfo.InvariantCulture)] }, around: [], capped: false);
+                    if (start is not StartResult.Started { Tree: var started }) return;
+                    (asked, helper) = (true, started);
                 }
-                var given = (long)lent.DangerousGetHandle();
-                var spec = owner.helper with { Arguments = [.. owner.helper.Arguments, Breaker.Verb, given.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    .. members.Select(pid => pid.ToString(System.Globalization.CultureInfo.InvariantCulture))] };
-                var start = owner.Start(spec, lent, around: [], capped: false);
-                lent.Dispose();   // the helper holds its own now
-                if (start is not StartResult.Started { Tree: var started }) return;
-                sender = started;
-                var left = HelperBound - owner.time.GetElapsedTime(asked);
-                if (left > TimeSpan.Zero) await sender.Exited.WaitAsync(left, owner.time);
+                catch (Exception) { }   // a courtesy: it never throws
             }
-            catch (Exception) { }
-            finally
-            {
-                lent?.Dispose();
-                if (sender is not null) await sender.DisposeAsync();   // one overrunning ends here
-            }
-        }
-
-        /// <summary>The tree's job, for the helper to ask of a process: a handle that can only query it, made to be inherited.</summary>
-        SafeFileHandle Lend()
-        {
-            var self = GetCurrentProcess();
-            return DuplicateHandle(self, job, self, out var lent, JobQuery, inherit: true, 0) ? lent : throw new Win32Exception();
-        }
-
-        /// <summary>The tree's process ids, the root first, as the job holds them now: the consoles the helper tries.</summary>
-        uint[] Members()
-        {
-            const int most = 1024;
-            var size = 2 * sizeof(uint) + IntPtr.Size * most;
-            var buffer = Marshal.AllocHGlobal(size);
-            try
-            {
-                var ids = new List<uint> { (uint)Id };
-                if (QueryInformationJobObject(job, ProcessIdListInformation, buffer, (uint)size, out _))
-                    for (var i = 0; i < Math.Min(Marshal.ReadInt32(buffer, sizeof(uint)), most); i++)
-                        if ((uint)Marshal.ReadIntPtr(buffer, 2 * sizeof(uint) + i * IntPtr.Size) is var pid && pid != Id) ids.Add(pid);
-                return [.. ids];
-            }
-            finally { Marshal.FreeHGlobal(buffer); }
         }
 
         public ValueTask DisposeAsync()
@@ -530,15 +448,15 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         {
             Kill();
             await Exited;
-            Task sending;
+            ITree? sending;
             lock (gate)
             {
                 disposed = true;
-                sending = signalling;
+                sending = helper;
             }
             try
             {
-                await sending;   // a helper on its way, under its own deadline
+                if (sending is not null) await sending.DisposeAsync();   // before the root's handle goes: its id is the root's only while held
             }
             finally
             {
@@ -551,54 +469,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 try { lock (gate) last = Measuring(job); }   // once Daoris let go of what ended (see the contract's Measure)
                 finally { job.Dispose(); }   // released though its reading failed, which the disposal then tells
             }
-        }
-    }
-
-    /// <summary>The program's input as the caller writes it: once the input ends, a write left waiting and a write after are
-    /// refused as a broken pipe's are, with an <see cref="IOException"/>, not as a disposed stream's.</summary>
-    sealed class PipeInput(Stream pipe) : Stream
-    {
-        volatile bool ended;
-
-        public void End()
-        {
-            ended = true;
-            pipe.Dispose();
-        }
-
-        public override bool CanRead => false;
-        public override bool CanSeek => false;
-        public override bool CanWrite => true;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-
-        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default)
-        {
-            if (ended) throw Ended();
-            try { await pipe.WriteAsync(buffer, ct); }
-            catch (Exception e) when (ended && e is ObjectDisposedException or OperationCanceledException or IOException) { throw Ended(); }
-        }
-
-        public override async Task FlushAsync(CancellationToken ct)
-        {
-            if (ended) return;
-            try { await pipe.FlushAsync(ct); }
-            catch (Exception e) when (ended && e is ObjectDisposedException or OperationCanceledException or IOException) { }
-        }
-
-        static IOException Ended() => new("the input has ended");
-
-        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
-        public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count, default).GetAwaiter().GetResult();
-        public override void Flush() => FlushAsync(default).GetAwaiter().GetResult();
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) End();
-            base.Dispose(disposing);
         }
     }
 
@@ -648,9 +518,9 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     const int HandleListAttribute = 0x00020002, JobListAttribute = 0x0002000D, UseStdHandles = 0x00000100;
     const uint ExtendedStartupInfoPresent = 0x00080000, UnicodeEnvironment = 0x00000400, NoWindow = 0x08000000, InheritFlag = 1;
     const uint FileReadAttributes = 0x0080, FileWriteAttributes = 0x0100;
-    const int AccountingInformation = 1, ProcessIdListInformation = 3, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
+    const int AccountingInformation = 1, AssociateCompletionPortInformation = 7, ExtendedLimitInformation = 9, Buffer = 1 << 16;
     const int NotificationLimitInformation = 12, LimitViolationInformation = 13, CpuRateControlInformation = 15, MemoryUsageInformation = 28;
-    const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcess = 0x8, JobMemory = 0x200, JobQuery = 0x0004;
+    const uint KillOnJobClose = 0x2000, DieOnUnhandledException = 0x400, ActiveProcess = 0x8, JobMemory = 0x200;
     const uint ActiveProcessLimitReached = 3, JobMemoryLimitReached = 10, NotificationLimitReached = 11;   // a job's notices
     const uint RateEnable = 0x1, RateHardCap = 0x4;
     const uint KillCode = 0xDA0510FF;   // the code a kill gives: no program's own
@@ -764,12 +634,6 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool CloseHandle(IntPtr handle);
-
-    [DllImport("kernel32.dll")]
-    static extern IntPtr GetCurrentProcess();
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool DuplicateHandle(IntPtr sourceProcess, SafeFileHandle source, IntPtr targetProcess, out SafeFileHandle target, uint access, bool inherit, uint options);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern SafeFileHandle CreateJobObjectW(IntPtr attributes, string? name);

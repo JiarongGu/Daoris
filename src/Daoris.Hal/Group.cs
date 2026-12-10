@@ -95,12 +95,6 @@ public sealed class Group : IGroup
         foreach (var tree in Running()) tree.Kill();
     }
 
-    public Task StopAsync(TimeSpan grace)
-    {
-        Stopping.Checked(grace);   // refused as a tree refuses it, though none runs
-        return Task.WhenAll(Running().Select(tree => tree.StopAsync(grace)));   // asked together: one deadline
-    }
-
     public ValueTask DisposeAsync()
     {
         lock (gate) ending ??= Task.Run(() => End(Running()));   // once it is set no start joins; the kills run outside the lock

@@ -74,20 +74,24 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   terminated, so what it started ends with it (the end does not wait to see the last one gone, and a reading of the job's
   count right after is not promised); a
   kill gives a code of Daoris's own, so a kill that lands as a program ends by itself still tells its own end; how a
-  tree ended is told from what Daoris did (killed, asked to stop) as libuv, .NET and Go record it. A start
+  tree ended is told from what Daoris did (killed, the ask sent) as libuv, .NET and Go record it. A start
   that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
-  memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. A stop is staged,
-  one way for every implementation (`Stopping`, as Orca, Kubernetes and systemd stage theirs): the input ends, since
-  the agent tools end cleanly there and a signal with it would cut them short; a quarter of the grace later, at most a
-  second, the polite signal; at the grace, the kill. Each step is taken once, a second stop joins the first, and once
-  the input ends a write to it is refused. On Windows the signal is Ctrl+Break to every process on the tree's own
-  hidden console (group 0, no process group of its own, which would turn Ctrl+C off for the tree), sent once and only
-  when the system says every process on that console is in the tree's job, the helper being lent a handle that can only
-  ask: Daoris signals nothing it did not start, as the helper finds the console, and a child started meanwhile is still
-  the tree's. Attaching to a console is
-  process-wide, so a helper sends it: the composing host started again with the helper's verb (as Chromium starts its
-  helpers), one at a time, a courtesy that never delays the kill. A group's stop asks all its trees together under one
-  grace. Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
+  memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping is two acts the caller times
+  (D417): `RequestStop` asks, once, and `Kill` kills; the platform holds no ladder, grace or clock of its own (Orca's
+  stop, the input closed, a wait, `taskkill`, is the caller's timing). The ask never throws, ends no input (the caller
+  disposes `Input`, which a program reads as its end) and changes nothing after the end, where no helper is named or where
+  it cannot be sent. A tree is told stopped only when the ask was sent and it ended without Daoris's kill, its code
+  carried (a program that finished as the ask came is told stopped with its code); killed as before; else finished, as a
+  program that ends at its input's end. On Windows the ask is Ctrl+Break to group 0 of the tree's own hidden console
+  (no process group of its own, which would turn Ctrl+C off for the tree and miss a child with its own group). Attaching
+  to a console is process-wide, so a helper sends it: the composing host started again with the helper's verb and the
+  root's id (as Chromium starts its helpers), which frees its console, attaches to the root's, takes a handler that
+  returns TRUE for the event (a null handler ignores only Ctrl+C) and sends it; it exits 0 sent, non-zero otherwise. The
+  helper is a tree held by the program's: ended in the tree's one end path, the root's natural end included, and disposed
+  before the root's handle is closed, the root's id being its own only while that handle is held, so a slow helper never
+  attaches to a reused id's console. Design 56's spike measured the signal; Fable, given that evidence, withdrew its
+  process group and helper executable (a custom build target for twenty lines). A group's disposal kills every tree.
+  Scripts run through a small table of runners per system (on Windows a batch file through `cmd.exe` with its
   own quoting, refusing an argument it cannot carry). A group holds its programs to the caps a layer above gives it
   (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until it is set to another value
   (`Reached`; a handler is told apart, and one that throws ends nothing), and
@@ -110,8 +114,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   `GetActiveProcessorCount` over every group, and a folder's volume `GetDiskFreeSpaceExW` by the path as written (a
   share's name read only with the separator after it); a tree's reading is a job's own accounting, a group's its job's,
   which counts its nested groups' too. A reading and a cap's notice carry no moment, the platform stamping none: time is
-  the kernel's, and the asker knows when it asked by its own (only the stop's ladder still waits on a clock, until the
-  stop slice). A folder not there is refused as every place is, a `FileFault` of kind `NotFound`.
+  the kernel's, and the asker knows when it asked by its own (nothing in the platform waits on a clock). A folder not there is refused as every place is, a `FileFault` of kind `NotFound`.
 - **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D417): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
   nothing. A watch tells a path to look at again (`Touched`: made, changed, deleted, or either end of a rename), a folder
@@ -148,8 +151,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    ends each program in it and in its inner groups, and it starts on at once; disposing waits for them and refuses
    later starts. A host killed as a crash, or ending while four threads start programs loose and in groups, leaves
    nothing running (the test assembly's own entry is the host).
-4. Stopping (built): staged as above, after a reading of how mature systems stop (design 56's `references.md`) and
-   Fable's answer on it; a crashing program ends at once rather than waiting on an error dialog.
+4. Stopping (built; slice 8, D417: the ask and the kill, no ladder): as above, after a reading of how mature systems stop
+   (design 56's `references.md`) and Fable's answers on it; a crashing program ends at once rather than waiting on an error dialog.
 5. Load (built): the machine's, a volume's, a tree's and a group's readings, each group a job of its own (design 56's
    `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps (built): as above, after
    Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
@@ -209,18 +212,16 @@ Known limits of a watch:
 
 Known limits of the processes, from slice 2's reviews:
 - A start elsewhere in the host that inherits every handle (`Process.Start`) during one of Daoris's starts can take a
-  new program's pipe end and hold its output open after it ended, or the stop's helper's handle to a tree's job and keep
-  that tree past a crash of the host until the program that start made ends or lets the handle go. Daoris starts its programs through the platform only.
+  new program's pipe end and hold its output open after it ended. Daoris starts its programs through the platform only.
 - A program that starts a child with CREATE_BREAKAWAY_FROM_JOB fails: no job grants breakaway, so nothing leaves its tree.
 - The environment is exactly the one given: Windows adds no SystemRoot (libuv and Go do), without which a program
   cannot reach the network; `RequiredEnvironment` offers it, and the layer that builds an environment adds it.
-- The stop's signal reaches the programs on a console only the tree shares: one detached, or on a console of its own
-  or another's, gets only the kill at the grace, as does a tree with more than 1,024 processes on its console. A program
-  that joins the tree's console between the helper's look and its signal gets the signal too, and may end: it goes to
-  the whole console, the tree having no process group of its own (a group would miss what the tree starts in groups of
-  its own). The helper's five-second bound, counted from the ask, cannot cut its start short, so a start that stalls (a
-  lookup on a network path out of reach) holds the signal, and a tree's disposal, until the start returns; the kill
-  still comes at the grace.
+- The ask reaches what is on the tree's console: a member that left it (node `detached`, DETACHED_PROCESS,
+  CREATE_NEW_CONSOLE, FreeConsole) never hears it, and only the kill ends it. A process that attached itself to a tree's
+  hidden console gets its events, having chosen to. A helper that fails reads as a program ignoring the ask, with no trace
+  until the record's readers (layer 2). A composing host routes the verb on its entry's first line, before any lock, log,
+  settings or window. The helper's end before the root's handle closes, a hung helper ended at the program's end, and no
+  helper named are code, with no check of their own.
 - A program that ends by itself with Daoris's kill code just as Daoris kills its tree is told killed.
 - A tree's end is its program's own: what it started is being ended then, not yet gone, so a reading at the end, and the
   reading a disposal keeps, may still count a descendant being ended and its memory; a group's process cap may count it

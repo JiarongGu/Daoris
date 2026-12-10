@@ -38,7 +38,7 @@ public abstract record StartResult
 
 public enum ExitKind { Finished, Stopped, Killed }
 
-/// <summary>How a program ended: on its own, with its code; stopped, after it was asked to stop and before any kill, with
+/// <summary>How a program ended: on its own, with its code; stopped, after the ask to stop was sent and with no kill, with
 /// its code (a program that ended as the ask came is told stopped too); or killed (the code is the system's).</summary>
 public sealed record Exit(ExitKind Kind, int Code);
 
@@ -98,10 +98,6 @@ public interface IGroup : IProcesses, IAsyncDisposable
     /// refused at the ceiling; a start refused at the process cap (a start of Daoris's is refused as
     /// <see cref="StartFailure.AtCap"/> besides). Windows does not promise its notices of the last two.</summary>
     event Action<CapReached>? Reached;
-
-    /// <summary>Stops every program in it and in its groups together, each as <see cref="ITree.StopAsync"/> does, under one
-    /// grace; the group starts on at once.</summary>
-    Task StopAsync(TimeSpan grace);
 }
 
 /// <summary>A started program and everything it starts. Its streams are bytes, written and read as they come: a program
@@ -132,14 +128,9 @@ public interface ITree : IAsyncDisposable
     /// still running, then releases it; disposing again, or killing after, changes nothing.</summary>
     void Kill();
 
-    /// <summary>Asks the tree to stop, by the next polite step not yet taken, and returns at once: first its input ends,
-    /// and a write left waiting on it or made after is refused; asked again, the system's polite signal, which the
-    /// programs of the tree able to take it may take to end cleanly. The signal is a courtesy, sent only where it reaches
-    /// nothing outside the tree: one that cannot be sent changes nothing else. After the end it changes nothing.</summary>
+    /// <summary>Sends the system's polite signal once to what is on the tree's console, which the programs able to take it
+    /// may take to end cleanly, and returns; it never throws. The input stays open (the caller ends it by disposing
+    /// <see cref="Input"/>), and how long to wait before <see cref="Kill"/> is the caller's. After the end, asked again, or
+    /// where the signal cannot be sent, it changes nothing.</summary>
     void RequestStop();
-
-    /// <summary>Stops the tree within the grace, as <see cref="Stopping"/> does: the input ends; a while after, the polite
-    /// signal if it still runs; at the grace, the kill. No grace kills at once. A stop under way is joined, its grace
-    /// standing.</summary>
-    Task<Exit> StopAsync(TimeSpan grace);
 }
