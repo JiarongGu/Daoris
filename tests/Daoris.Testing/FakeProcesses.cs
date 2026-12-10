@@ -44,13 +44,8 @@ public sealed class FakeProcesses(IFiles files, TimeProvider? time = null) : IPr
         return new StartResult.Started(new FakeTree(Interlocked.Increment(ref lastId), program, taken, clock, around, accounting));
     }
 
-    /// <summary>A path of its own for a registered program, none for any other.</summary>
-    public FilePath? Find(string program, IReadOnlyDictionary<string, string> environment, FilePath workingFolder)
-    {
-        lock (programs) return programs.ContainsKey(program) ? FilePath.Parse("C:/memory/programs") / program : null;
-    }
-
-    public IReadOnlyDictionary<string, string> RequiredEnvironment { get; } = new Dictionary<string, string>();
+    /// <summary>None unless a test sets what its system would need, so a layer above can test that it adds it.</summary>
+    public IReadOnlyDictionary<string, string> RequiredEnvironment { get; set; } = new Dictionary<string, string>();
 
     public IGroup OpenGroup() => new Group(new FakePlace(this, null), this);
 

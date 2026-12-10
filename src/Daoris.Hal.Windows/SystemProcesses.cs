@@ -36,15 +36,14 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
     /// a start goes into next (a job ending, or one above it, takes no new process until it has ended).</summary>
     public IGroup OpenGroup() => new Group(new JobPlace(this, null), this);
 
-    /// <summary>`SystemRoot`, as this process has it, where it has one.</summary>
-    public IReadOnlyDictionary<string, string> RequiredEnvironment { get; } =
-        Environment.GetEnvironmentVariable("SystemRoot") is { } root ? new Dictionary<string, string> { ["SystemRoot"] = root } : [];
+    /// <summary>`SystemRoot`: the Windows folder, read from the system (this process's own environment may lack it), its
+    /// name read in any case as Windows reads it.</summary>
+    public IReadOnlyDictionary<string, string> RequiredEnvironment => Required;
 
-    public FilePath? Find(string program, IReadOnlyDictionary<string, string> environment, FilePath workingFolder)
+    static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        try { return ProgramSearch.Find(program, environment, WindowsPaths.Readable(workingFolder), File.Exists) is { } file ? new WindowsPaths().FromSystem(file) : null; }
-        catch (ArgumentException) { return null; }   // a folder that is no place here: a start is refused before it looks
-    }
+        ["SystemRoot"] = Path.GetDirectoryName(Environment.SystemDirectory)!,
+    }.AsReadOnly();
 
     public StartResult Start(StartSpec spec) => Start(spec, lent: null, around: [], capped: false);
 

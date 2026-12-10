@@ -58,10 +58,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   new process until it has ended: a program is made in each job around it, outermost first, its tree's last.
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
   extension is one of PATHEXT, with each of PATHEXT); the environment is exactly the one given; it inherits exactly its
-  three pipe ends. `Find` gives the file a start of a program, with an environment and a working folder, would run (the
-  start's own search, so a rule on a program's path judges what really runs), none where a start would be refused as not
-  found; `RequiredEnvironment` is what the system needs in every program's environment (on Windows `SystemRoot`, as this
-  process has it), offered to the layer that builds an environment and never added to a start; a group answers both as
+  three pipe ends. `RequiredEnvironment` is what the system needs in every program's environment (on Windows `SystemRoot`,
+  the Windows folder), offered to the layer that builds an environment and never added to a start; a group answers it as
   the processes it was opened from. Its streams are bytes on asynchronous named pipes open to this user, each holding 64 KiB (with none,
   a program writing one stream while Daoris reads the other waits for ever). Its end is the program's own process's, told by a wait on its handle with its code; as it ends, its job is
   terminated, so what it started ends with it (the end does not wait to see the last one gone, and a reading of the job's

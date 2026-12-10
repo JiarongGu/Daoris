@@ -16,21 +16,17 @@ public sealed class Group : IGroup
     readonly HashSet<Group> inside = [];
     readonly IGroupPlace place;
     readonly Group? around;
-    readonly IProcesses? origin;
+    readonly IProcesses origin;
     Task? ending;
     Usage? last;
     bool released;
 
-    /// <summary>A group on a place, answering <see cref="Find"/> and <see cref="RequiredEnvironment"/> as the processes it was
-    /// opened from; with none, nothing is found and nothing is required.</summary>
-    public Group(IGroupPlace place, IProcesses? origin = null) : this(place, null, origin) { }
+    /// <summary>A group on a place, answering <see cref="RequiredEnvironment"/> as the processes it was opened from.</summary>
+    public Group(IGroupPlace place, IProcesses origin) : this(place, null, origin) { }
 
-    Group(IGroupPlace place, Group? around, IProcesses? origin) => (this.place, this.around, this.origin) = (place, around, origin);
+    Group(IGroupPlace place, Group? around, IProcesses origin) => (this.place, this.around, this.origin) = (place, around, origin);
 
-    public FilePath? Find(string program, IReadOnlyDictionary<string, string> environment, FilePath workingFolder) =>
-        origin?.Find(program, environment, workingFolder);
-
-    public IReadOnlyDictionary<string, string> RequiredEnvironment => origin?.RequiredEnvironment ?? new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> RequiredEnvironment => origin.RequiredEnvironment;
 
     public StartResult Start(StartSpec spec) => StartIn(place, spec);
 
