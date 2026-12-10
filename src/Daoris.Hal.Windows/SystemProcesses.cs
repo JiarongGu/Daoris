@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -15,10 +16,9 @@ namespace Daoris.Hal.Windows;
 /// handle; the job is ended then, so what it started is ended with it. Daoris's ends of the pipes are asynchronous named pipes open to
 /// this user. `System.Diagnostics.Process` starts no process in a job and lists no handles, hence the system's calls.
 /// A start elsewhere in the host that inherits every handle (`Process.Start`) during one of these starts can still take
-/// a pipe end: Daoris starts its programs here only. Its polite signal is Ctrl+Break to the tree's own console, sent once
-/// by the helper the composing host names: itself started again with <see cref="Breaker.Verb"/> (as Chromium starts its
-/// helpers), the verb and the root's id after the helper's own arguments, which only start the host (a `dotnet` host's
-/// assembly), so its entry reads the verb first. With no helper the signal is skipped. A group's place is a job of its own, nested in its outer group's and
+/// a pipe end: Daoris starts its programs here only. The ask is sent by <see cref="Breaker"/> in the helper the
+/// composing host names, its own file by full path (the start runs under the tree's lock), or skipped where it names
+/// none. A group's place is a job of its own, nested in its outer group's and
 /// never ended: a program is made in each job around it, listed outermost first, its tree's last. A reading is the job's
 /// own accounting, which keeps what its ended processes used. A group's caps are its job's limits: a memory notice its
 /// notification limit (the one the system promises to tell), a ceiling and a process cap its hard limits, a processor
@@ -362,8 +362,7 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
     }
 
     /// <summary>A started program and its job. When the program ends, its job is ended with whatever it left running, and its
-    /// end is told with its code, not waiting to see the last of them gone. A kill ends the job, unless the program has already ended.
-    /// The ask's helper is a tree held by this one: ended with the root's end, disposed before the root's handle is closed.</summary>
+    /// end is told with its code, not waiting to see the last of them gone. A kill ends the job, unless the program has already ended.</summary>
     sealed class SystemTree : ITree
     {
         readonly object gate = new();
@@ -400,7 +399,7 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
         // The end, told as the root's wait fires, its kind from what Daoris did, fixed in the hold of the gate that reads the
         // code (an ask after the program ended by itself does not make it stopped): killed when it killed and the program
         // carries its code (the system keeps a code a program set first, so a kill landing as the program ends by itself leaves
-        // the program's own); stopped when the ask was sent; else finished.
+        // the program's own); stopped once the ask's helper started; else finished.
         void RootEnded()
         {
             Exit end;
@@ -427,16 +426,19 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
         {
             lock (gate)
             {
-                if (over || disposed || asked || owner.helper is not { } spec) return;
+                if (over || disposed || killed || asked || owner.helper is not { } spec) return;
+                if (signal.WaitOne(0)) return;   // the root ended, its end not yet told
                 try
                 {
-                    var start = owner.Start(spec with { Arguments = [.. spec.Arguments, Breaker.Verb, Id.ToString(System.Globalization.CultureInfo.InvariantCulture)] }, around: [], capped: false);
-                    if (start is not StartResult.Started { Tree: var started }) return;
-                    (asked, helper) = (true, started);
+                    string[] ask = [Breaker.Verb, Text(Id), Text(Environment.ProcessId)];
+                    var start = owner.Start(spec with { Arguments = [.. spec.Arguments, .. ask] }, around: [], capped: false);
+                    if (start is StartResult.Started { Tree: var started }) (asked, helper) = (true, started);
                 }
                 catch (Exception) { }   // a courtesy: it never throws
             }
         }
+
+        static string Text(int id) => id.ToString(CultureInfo.InvariantCulture);
 
         public ValueTask DisposeAsync()
         {
@@ -458,6 +460,7 @@ public sealed class SystemProcesses(StartSpec? helper = null) : IProcesses
             {
                 if (sending is not null) await sending.DisposeAsync();   // before the root's handle goes: its id is the root's only while held
             }
+            catch (Exception) { }   // the helper's last reading failing is no failure of this tree
             finally
             {
                 wait.Unregister(null);

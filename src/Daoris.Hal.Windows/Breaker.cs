@@ -2,12 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>The stop signal's helper. Attaching to a console is process-wide, so Daoris never does it itself: the host
-/// composing the platform starts itself again with <see cref="Verb"/> and the root's process id, and routes those arguments
-/// here (<see cref="Asked"/>, <see cref="Run"/>) on its entry's first line, as Chromium starts its helpers. The helper
-/// attaches to that process's console and sends Ctrl+Break to every process on it (group 0: the tree's own hidden console
-/// holds the tree, and no process group of its own is needed), surviving its own event. Its code: 0 sent; 1 not asked
-/// rightly; 2 the system refused.</summary>
+/// <summary>The ask's helper: the composing host started again with <see cref="Verb"/> (37-platform.md).</summary>
 public static class Breaker
 {
     public const string Verb = "daoris-hal-break";
@@ -15,15 +10,24 @@ public static class Breaker
     const uint CtrlBreak = 1;
     static readonly HandlerRoutine Survive = _ => true;   // kept alive: the system calls it on a thread of its own
 
-    /// <summary>Whether the host's entry was started as the helper: what it reads begins with the verb, the helper's own
-    /// arguments only starting the host (a `dotnet` host's assembly).</summary>
+    /// <summary>Whether the host was started as the helper; its entry asks on its first line.</summary>
     public static bool Asked(IReadOnlyList<string> args) => args is [Verb, ..];
 
+    /// <summary>Ctrl+Break to every process on the root's console, unless the host itself is on it.</summary>
     public static int Run(IReadOnlyList<string> args)
     {
-        if (args is not [Verb, var id] || !uint.TryParse(id, out var pid)) return Misused;
+        if (args is not [Verb, var root, var host] || !uint.TryParse(root, out var pid)) return Misused;
+        if (!uint.TryParse(host, out var daoris)) return Misused;
         FreeConsole();
-        return AttachConsole(pid) && SetConsoleCtrlHandler(Survive, true) && GenerateConsoleCtrlEvent(CtrlBreak, 0) ? Sent : Refused;
+        if (!AttachConsole(pid) || OnConsole(daoris)) return Refused;
+        return SetConsoleCtrlHandler(Survive, true) && GenerateConsoleCtrlEvent(CtrlBreak, 0) ? Sent : Refused;
+    }
+
+    static bool OnConsole(uint pid)
+    {
+        var on = new uint[1024];
+        var count = GetConsoleProcessList(on, (uint)on.Length);
+        return count == 0 || count > on.Length || on.AsSpan(0, (int)count).Contains(pid);
     }
 
     delegate bool HandlerRoutine(uint kind);
@@ -33,6 +37,9 @@ public static class Breaker
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool AttachConsole(uint pid);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern uint GetConsoleProcessList([Out] uint[] list, uint count);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool SetConsoleCtrlHandler(HandlerRoutine handler, bool add);

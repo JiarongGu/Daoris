@@ -10,8 +10,7 @@ public delegate Task<int> FakeProgram(ProgramIo io, CancellationToken killed);
 /// registered with its logic, run on the pool over in-memory pipes; a working folder must be a folder of the files given.
 /// What a program commits and the processor time it says it used are counted, by its tree and by each group around it;
 /// a group's caps hold as a system's do, but for a processor share, which is kept and given back and holds nothing back.
-/// Held to the system's rules by
-/// <see cref="ProcessesChecks"/>.</summary>
+/// Held to the system's rules by <see cref="ProcessesChecks"/>.</summary>
 public sealed class FakeProcesses(IFiles files) : IProcesses
 {
     readonly Dictionary<string, FakeProgram> programs = [];
@@ -134,10 +133,9 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         readonly CancellationTokenSource killed = new();
         readonly List<Action> handlers = [];   // the program's own, for the signal it took
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        readonly InputStream inputStream;
         readonly Meter[] meters;   // its own, then each group's around it
         readonly object accounting;
-        readonly object gate = new();   // every step of a stop or a kill, and the end, one at a time
+        readonly object gate = new();   // the ask, a kill and the end, one at a time
         enum End { None, Killed, Itself, BySignal }
         End end;   // what ended it first, decided once: as the system keeps a code set first
         bool asked, takes;
@@ -150,7 +148,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
             (Id, this.accounting) = (id, accounting);
             meters = [new Meter(), .. around];
             Use(0, TimeSpan.Zero, 1);
-            Input = inputStream = new InputStream(input.Writer, exited.Task);
+            Input = new InputStream(input.Writer, exited.Task);
             Output = output.Reader.AsStream();
             Error = error.Reader.AsStream();
             var io = new ProgramIo(spec.Arguments, spec.Environment, spec.WorkingFolder, input.Reader.AsStream(),
@@ -238,13 +236,14 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
 
         public void RequestStop()
         {
+            bool taken;
             lock (gate)
             {
                 if (asked || end != End.None) return;
-                asked = true;
-                if (!takes) end = End.BySignal;   // as the system's default handler ends a program
+                (asked, taken) = (true, takes);
+                if (!taken) end = End.BySignal;   // as the system's default handler ends a program
             }
-            if (!takes) EndProgram();
+            if (!taken) EndProgram();
             else
             {
                 Action[] taking;
@@ -315,8 +314,8 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         }
     }
 
-    /// <summary>The program's input as the caller writes it: refused, as a broken pipe is, once the program ended or its input
-    /// ended, a write then waiting included.</summary>
+    /// <summary>The program's input as the caller writes it: refused as a broken pipe once the program ended, a write
+    /// then waiting included; after the caller disposed it, as a disposed stream.</summary>
     sealed class InputStream(PipeWriter writer, Task ended) : Stream
     {
         readonly object gate = new();
@@ -348,7 +347,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         {
             lock (gate)
             {
-                if (closed) throw new IOException("the input has ended");
+                ObjectDisposedException.ThrowIf(closed, this);
                 if (ended.IsCompleted) throw new IOException("the program has ended");
                 writing = true;
             }

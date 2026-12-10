@@ -20,9 +20,9 @@ public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDiction
 /// signal taken: at each, `break` printed and the program ended with n), `onbreak ignore` (`break` printed, and on),
 /// `crash` (an exception nothing catches), `alloc n` (n MiB committed and kept to its end, or `refused` printed when the
 /// system refuses it), `busy n` (n ms of a processor's time used). As a real program only:
-/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path` (the file held open, unshared,
-/// then `holding` and the process id printed, and a hang), `nowait` (its input pipe set to no-wait and back, as some runtimes do: `ok` or the
-/// system's error).</summary>
+/// `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path`
+/// (the file held open, unshared, then `holding` and the process id printed, and a hang), `nowait` (its input pipe set
+/// to no-wait and back, as some runtimes do: `ok` or the system's error).</summary>
 public static class Behaviour
 {
     static readonly UTF8Encoding Utf8 = new(false);

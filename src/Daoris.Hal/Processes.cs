@@ -38,8 +38,9 @@ public abstract record StartResult
 
 public enum ExitKind { Finished, Stopped, Killed }
 
-/// <summary>How a program ended: on its own, with its code; stopped, after the ask to stop was sent and with no kill, with
-/// its code (a program that ended as the ask came is told stopped too); or killed (the code is the system's).</summary>
+/// <summary>How a program ended: on its own, with its code; stopped, after an ask went out and with no kill, with its
+/// code (after, not by it: a program that finished as the ask came is told stopped too); or killed (the code is the
+/// system's).</summary>
 public sealed record Exit(ExitKind Kind, int Code);
 
 /// <summary>The system's part of a group, which <see cref="Group"/> stands on: where its programs start (each in every place
@@ -128,9 +129,9 @@ public interface ITree : IAsyncDisposable
     /// still running, then releases it; disposing again, or killing after, changes nothing.</summary>
     void Kill();
 
-    /// <summary>Sends the system's polite signal once to what is on the tree's console, which the programs able to take it
-    /// may take to end cleanly, and returns; it never throws. The input stays open (the caller ends it by disposing
-    /// <see cref="Input"/>), and how long to wait before <see cref="Kill"/> is the caller's. After the end, asked again, or
-    /// where the signal cannot be sent, it changes nothing.</summary>
+    /// <summary>Sends the system's polite signal to the tree once, which the programs able to take it may take to end
+    /// cleanly, and returns; it never throws. The input stays open (the caller ends it by disposing
+    /// <see cref="Input"/>), and how long to wait before <see cref="Kill"/> is the caller's. After the end or a kill,
+    /// asked again, or where no ask can go out, it changes nothing.</summary>
     void RequestStop();
 }

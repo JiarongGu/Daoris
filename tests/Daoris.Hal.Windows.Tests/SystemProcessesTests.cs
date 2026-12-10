@@ -234,7 +234,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         await using var tree = Start("onbreak ignore; spawn onbreak ignore|print child ready|hang; hang");
         Assert.Equal("child ready", await Line(tree.Output));
-        tree.RequestStop();   // to every process on the tree's console
+        tree.RequestStop();
         Assert.Equal(new string?[] { "break", "break" }, new[] { await Line(tree.Output), await Line(tree.Output) });
         tree.Kill();
         Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(Bound)).Kind);
