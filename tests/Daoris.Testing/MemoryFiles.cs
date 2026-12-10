@@ -48,7 +48,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             var folder = path.Parent ?? throw new IOException($"'{path}' is a root");
             if (!IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
             if (nodes.TryGetValue(path, out var there) && there.IsFolder) throw new IOException($"'{path}' is a folder");
-            foreach (var stale in Children(folder).Where(c => TempNames.IsTempOf(c.Name, path.Name)).ToList()) nodes.Remove(stale);
+            ClearTemps(path);
             nodes[path] = new Node(content.ToArray(), time.GetUtcNow());
             Tell(path);
         }
@@ -60,17 +60,23 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         ct.ThrowIfCancellationRequested();
         lock (gate)
         {
-            if (nodes.TryGetValue(path, out var there) && !there.IsFolder) return ValueTask.FromResult(false);
-            WriteWholeAsync(path, content, ct).GetAwaiter().GetResult();
+            if (nodes.TryGetValue(path, out var there) && !there.IsFolder)
+            {
+                ClearTemps(path);
+                return ValueTask.FromResult(false);
+            }
+            WriteWholeAsync(path, content, ct).GetAwaiter().GetResult();   // a folder there refused as a whole write refuses it
             return ValueTask.FromResult(true);
         }
     }
 
     public async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         SemaphoreSlim turn;
         lock (gate)
         {
+            if (IsFolder(path)) throw new IOException($"'{path}' is a folder");
             if (path.Parent is { } folder && !IsFolder(folder)) throw new DirectoryNotFoundException($"'{folder}' is not a folder");
             if (!turns.TryGetValue(path, out turn!)) turns[path] = turn = new SemaphoreSlim(1, 1);
         }
@@ -211,6 +217,13 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     {
         while (path.Parent is { } up) path = up;
         return path;
+    }
+
+    /// <summary>What a dead writer left of the file: its temps beside it.</summary>
+    void ClearTemps(FilePath path)
+    {
+        if (path.Parent is { } folder)
+            foreach (var stale in Children(folder).Where(c => TempNames.IsTempOf(c.Name, path.Name)).ToList()) nodes.Remove(stale);
     }
 
     bool IsFolder(FilePath path) => path.IsRoot || nodes.TryGetValue(path, out var node) && node.IsFolder;

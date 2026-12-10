@@ -222,7 +222,7 @@ public abstract class KeeperChecks
         var made = await Key(room.Replace(found));
         Assert.Equal(spoiled, await room.Files.ReadAsync(left));
         Assert.Equal(spoiled, await room.Files.ReadAsync(own));
-        Assert.Equal([left.Text, own.Text], made.SetAside);
+        Assert.Equal([own.Text, left.Text], made.SetAside);   // in ordinal order
     }
 
     [Fact]

@@ -89,8 +89,10 @@ public interface IKeeper
     /// only while the keeper's last look still finds them refused (that look is the decision: a key that opens again an
     /// instant after goes aside as the owner chose, whole); no copy set aside is overwritten, and nothing is deleted;
     /// keepers replacing at once make one new key. Where the key is no longer the one found (another replaced it, it opens
-    /// again, it changed), nothing changes and the answer is what is there now. A replace cut short (a cancel, a crash)
-    /// leaves the refused keyring in place, perhaps its copy aside, which the next replace takes as it is.</summary>
+    /// again, it changed), nothing changes and the answer is what is there now. A replace cut short before its new
+    /// keyring lands (a cancel, a crash) leaves the refused one in place, perhaps a copy aside, and the next replace writes
+    /// its own; once the new keyring lands the replace is done, and a code that did not reach the owner then is met as any
+    /// such code is (<see cref="Kept.Key.RecoveryCodeId"/>).</summary>
     ValueTask<Kept> ReplaceAsync(string found, CancellationToken ct = default);
 }
 

@@ -29,7 +29,8 @@ public interface IFiles
 
     /// <summary>A turn at the place, among every program of this user on this machine: held until it is let go or its
     /// holder ends, so no turn outlives its holder. Another's turn is waited out a while (about a second), then refused (an
-    /// <see cref="IOException"/>). Its folder must exist; the place is the turn's alone, and nothing else is kept there.</summary>
+    /// <see cref="IOException"/>), as a folder at the place is. Its folder must exist; the place is the turn's alone, and
+    /// nothing else is kept there.</summary>
     ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default);
 
     /// <summary>What is at the place; none where nothing is.</summary>

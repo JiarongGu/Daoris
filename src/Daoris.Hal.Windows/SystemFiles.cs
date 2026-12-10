@@ -139,7 +139,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     /// turn is waited out as a whole write waits out a hold, then refused.</summary>
     public async ValueTask<IDisposable> HoldAsync(FilePath path, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var native = Native(path);
+        if (AttributesOf(native) is { } there && there.HasFlag(FileAttributes.Directory)) throw new IOException($"'{path}' is a folder");
         SafeFileHandle? handle = null;
         var refused = await Patiently(() =>
         {

@@ -24,16 +24,16 @@ public interface ISystemSlot
 /// refused and left as it is: a refusal is no proof of loss (a domain user off the network opens it again once the domain
 /// is in reach; design 56's `fable-seal-2.md`). A change of the keyring (the first making, the system slot made again
 /// after a recovery, a new code, starting over) takes its turn at `keyring.lock` (<see cref="IFiles.HoldAsync"/>), so no
-/// two changes cross; reading takes no turn, as a whole write shows a reader the old file or the new. Starting over copies
-/// exactly the bytes it read and found refused, whole, to `keyring.{their hash}.aside` (a suffix where that name holds
-/// other bytes; a copy of those very bytes there already, left by a replace cut short, is taken as it is), then writes the
-/// new keyring in their place: the keyring is the refused one or the new one at every moment, and every answer names what
-/// was set aside until the owner removes it (design 56's `fable-keeper-3.md`). The key last opened is trusted while the
-/// file holds the bytes it came from, so an ask is one small read and a listing of the folder, with no call to the
-/// system.</summary>
+/// two changes cross; reading takes no turn, as a whole write shows a reader the old file or the new. Starting over writes
+/// a copy of exactly the bytes it read and found refused to `keyring.{their hash}.aside`, or with a suffix where anything
+/// holds that name, then writes the new keyring in their place: the keyring is the refused one or the new one at every
+/// moment, the copy is always one this replace wrote (never an entry there taken for one: a link may show the keyring
+/// itself), and every answer names what was set aside until the owner removes it (design 56's `fable-keeper-3.md`). The
+/// key last opened is trusted while the file holds the bytes it came from, so an ask is one small read and a listing of
+/// the folder, with no call to the system.</summary>
 public sealed class Keeper(IFiles files, FilePath folder, ISystemSlot system) : IKeeper
 {
-    const int Hashed = 16;
+    const int Hashed = 16, Names = 100;
     static readonly Regex SetAsideName = new(@"^keyring\.[0-9a-f]{32}(\.[1-9][0-9]*)?\.aside$", RegexOptions.CultureInvariant);
 
     Known? known;
@@ -51,7 +51,6 @@ public sealed class Keeper(IFiles files, FilePath folder, ISystemSlot system) : 
 
     public async ValueTask<Kept> KeyAsync(CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
         try
         {
             if (await files.ReadAsync(Ring, ct) is { } held) return (await Open(held)).Answer;
@@ -76,7 +75,7 @@ public sealed class Keeper(IFiles files, FilePath folder, ISystemSlot system) : 
             try
             {
                 // Where the system cannot make its way again now, the key opens for this keeper's life all the same.
-                if (Protected(key, out _) is not { } blob) return await Keep(held, ring, key, null);
+                if (Protected(key, out _) is not { } blob) return await Keep(Of(held, key), ring, null);
                 return await Write(ring.With(new KeySlot(SlotKind.System, blob)), key, null, ct);
             }
             finally { CryptographicOperations.ZeroMemory(key); }
@@ -132,7 +131,7 @@ public sealed class Keeper(IFiles files, FilePath folder, ISystemSlot system) : 
         try
         {
             var bytes = made.Ring.ToBytes();
-            if (await files.CreateWholeAsync(Ring, bytes, ct)) return await Keep(bytes, made.Ring, made.Key, made.Code);
+            if (await files.CreateWholeAsync(Ring, bytes, ct)) return await Keep(Of(bytes, made.Key), made.Ring, made.Code);
             return await files.ReadAsync(Ring, ct) is { } there ? (await Open(there)).Answer   // one put there by hand meanwhile
                 : new Kept.Unavailable($"'{Ring}' came and went as it was made");
         }
@@ -154,7 +153,11 @@ public sealed class Keeper(IFiles files, FilePath folder, ISystemSlot system) : 
             {
                 try
                 {
-                    if (opened.Length == Sealing.KeySize && new SealKey(opened).Id == ring.KeyId) return new(await Keep(held, ring, opened, null), ring, known!.Raw);
+                    if (opened.Length == Sealing.KeySize && new SealKey(opened).Id == ring.KeyId)
+                    {
+                        var now = Of(held, opened);   // its own, as another ask on this keeper may change what is known meanwhile
+                        return new(await Keep(now, ring, null), ring, now.Raw);
+                    }
                 }
                 finally { CryptographicOperations.ZeroMemory(opened); }
                 (damaged, why) = (true, "its system slot opens to another key");
@@ -174,15 +177,17 @@ public sealed class Keeper(IFiles files, FilePath folder, ISystemSlot system) : 
         return same;
     }
 
-    /// <summary>The refused bytes copied whole beside the keyring, to the first name that is free or holds them already.</summary>
+    /// <summary>The refused bytes written whole beside the keyring, at the first name where nothing is: anything at a name,
+    /// of any kind, is passed over, the create that lands only where nothing is deciding (a link pointing nowhere is no
+    /// entry to a look, yet takes the name).</summary>
     async Task CopyAside(byte[] held, string found, CancellationToken ct)
     {
-        for (var n = 0; ; n++)
+        for (var n = 0; n < Names; n++)
         {
             var name = folder / (n == 0 ? $"keyring.{found}.aside" : $"keyring.{found}.{n}.aside");
-            if (await files.CreateWholeAsync(name, held, ct)) return;
-            if (await files.ReadAsync(name, ct) is { } there && there.AsSpan().SequenceEqual(held)) return;   // a replace cut short made it
+            if (await files.StatAsync(name) is null && await files.CreateWholeAsync(name, held, ct)) return;
         }
+        throw new IOException($"'{folder}' holds no free name for a copy of '{Ring}' among {Names}");
     }
 
     /// <summary>The keyring changed, written whole in the old one's place, its key known from then on.</summary>
@@ -190,15 +195,17 @@ public sealed class Keeper(IFiles files, FilePath folder, ISystemSlot system) : 
     {
         var bytes = ring.ToBytes();
         await files.WriteWholeAsync(Ring, bytes, ct);
-        return await Keep(bytes, ring, raw, code);
+        return await Keep(Of(bytes, raw), ring, code);
     }
 
-    /// <summary>The key of the keyring the file holds as <paramref name="held"/>, known from now on, and the answer that gives it.</summary>
-    async Task<Kept> Keep(byte[] held, Keyring ring, byte[] raw, string? code)
+    /// <summary>The key, its own copy of the raw bytes, and the keyring's bytes it came from.</summary>
+    static Known Of(byte[] held, byte[] raw) => new(held, [.. raw], new SealKey(raw));
+
+    /// <summary>The key known from now on, and the answer that gives it.</summary>
+    async Task<Kept> Keep(Known now, Keyring ring, string? code)
     {
-        var key = new SealKey(raw);
-        known = new(held, [.. raw], key);
-        return new Kept.Key(key, await Aside()) { RecoveryCodeId = CodeId(ring), NewRecoveryCode = code };
+        known = now;
+        return new Kept.Key(now.Key, await Aside()) { RecoveryCodeId = CodeId(ring), NewRecoveryCode = code };
     }
 
     /// <summary>A new key, its keyring of a system slot (opened again to the same key) and a recovery slot, and the code; or
