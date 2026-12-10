@@ -133,4 +133,14 @@ public sealed class WatchingTests
         var changes = watch.Changes().GetAsyncEnumerator();
         await Assert.ThrowsAsync<IOException>(() => changes.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
     }
+
+    [Fact]
+    public async Task A_watch_failing_keeps_its_own_fault_though_the_system_will_not_let_go()
+    {
+        var watch = new Watching(most: 3, skip: null);
+        watch.Hold(new Refusing());
+        watch.Fail(new InvalidOperationException("the watch's own fault"));
+        var changes = watch.Changes().GetAsyncEnumerator();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => changes.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
+    }
 }

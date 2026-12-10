@@ -383,6 +383,8 @@ public abstract class FilesChecks
         Assert.True(await answered.Task.WaitAsync(Bound));
     }
 
+    /// <summary>Against a watch told it is gone under the files' own hold while its disposal holds the watch and wants the
+    /// files: the two would wait on each other for ever.</summary>
     [Fact]
     public async Task A_watch_disposed_while_its_folder_is_deleted_ends_and_the_delete_returns()
     {
