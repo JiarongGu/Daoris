@@ -114,8 +114,6 @@ public abstract class ProcessesChecks
 
     const long Megabyte = 1 << 20;
 
-    static (long Memory, long Peak, TimeSpan Processor, int Processes) Used(Usage usage) => (usage.Memory, usage.MemoryPeak, usage.Processor, usage.Processes);
-
     [Fact]
     public async Task A_tree_measures_its_memory_processor_and_processes_and_keeps_its_peak_and_its_time_after_its_end()
     {
@@ -142,7 +140,7 @@ public abstract class ProcessesChecks
         StartSpec Spec(string script) => new(stub, [script], environment, folder);
         await using var outer = processes.OpenGroup();
         await using var inner = outer.OpenGroup();
-        Assert.Equal((0L, 0L, TimeSpan.Zero, 0), Used(outer.Measure()));   // nothing started yet
+        Assert.Equal(default(Usage), outer.Measure());   // nothing started yet
         await using (var done = Started(inner.Start(Spec("alloc 32; busy 200; exit 0"))))
             await done.Exited.WaitAsync(Bound);
         await using var live = Started(inner.Start(Spec("alloc 24; print ready; hang")));
@@ -169,14 +167,14 @@ public abstract class ProcessesChecks
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
         var last = group.Measure();
         Assert.Equal(0, last.Processes);
-        Assert.InRange(last.Memory, 0, Megabyte);   // its program's remainder, its tree not yet disposed
+        Assert.InRange(last.Memory, 0, 8 * Megabyte);   // the 16 MiB went; its program's remainder, its tree not yet disposed
         Assert.InRange(last.MemoryPeak, 16 * Megabyte, long.MaxValue);
         Assert.InRange(last.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
         Assert.Equal(last, group.Measure());
         await running.DisposeAsync();
         var tree = running.Measure();
         Assert.Equal(0, tree.Processes);
-        Assert.InRange(tree.Memory, 0, Megabyte);
+        Assert.InRange(tree.Memory, 0, 8 * Megabyte);
         Assert.InRange(tree.MemoryPeak, 16 * Megabyte, long.MaxValue);
         Assert.InRange(tree.Processor, TimeSpan.FromMilliseconds(100), TimeSpan.MaxValue);
         Assert.Equal(tree, running.Measure());

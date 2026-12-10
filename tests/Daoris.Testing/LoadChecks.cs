@@ -19,7 +19,7 @@ public abstract class LoadChecks
         Assert.InRange(first.Processors, 1, int.MaxValue);
         Assert.InRange(first.ProcessorBusy, TimeSpan.Zero, first.ProcessorTime);
         Assert.InRange(second.ProcessorTime, first.ProcessorTime, TimeSpan.MaxValue);
-        Assert.InRange(second.ProcessorBusy, first.ProcessorBusy, second.ProcessorBusy + (second.ProcessorTime - first.ProcessorTime));
+        Assert.InRange(second.ProcessorBusy, first.ProcessorBusy, first.ProcessorBusy + (second.ProcessorTime - first.ProcessorTime));
     }
 
     [Fact]
