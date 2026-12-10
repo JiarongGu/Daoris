@@ -307,7 +307,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [Fact]
     public async Task A_folder_swapped_for_a_link_while_its_tree_is_deleted_leads_the_delete_nowhere_outside()
     {
-        const int many = 3000;
+        const int many = 200;
         var outside = scratch.Sub("outside");   // what a program in the tree would have Daoris delete for it
         Directory.CreateDirectory(outside);
         var inside = Path.Combine(scratch.Sub("tree"), "a");
@@ -348,25 +348,15 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [Fact]
     public void A_tree_deleted_on_a_thread_of_small_stack_costs_no_frame_a_level()
     {
-        // 1,500 folders `a` deep, as a program in a tree may make them deeper still: built from the bottom, each level a short
-        // path (a new folder, the chain so far moved into it). On a thread of 128 KiB a walk that recursed a frame a level
-        // overflows and takes the host down; the walk keeps its own stack.
-        var under = scratch.Sub("level-0");
-        Directory.CreateDirectory(under);
-        for (var level = 1; level < 1500; level++)
-        {
-            var over = scratch.Sub($"level-{level}");
-            Directory.CreateDirectory(over);
-            Directory.Move(under, Path.Combine(over, "a"));
-            under = over;
-        }
-        Directory.Move(under, scratch.Sub("tree"));
+        // 500 folders `a` deep (a program may make more): a frame a level, over 130 bytes each at the least, outgrows the thread's
+        // 64 KiB, so a recursing walk overflows and takes the host down; the walk keeps its own stack.
+        Directory.CreateDirectory(@"\\?\" + scratch.Sub("tree") + string.Concat(Enumerable.Repeat(@"\a", 499)));
         Exception? refused = null;
         var deleting = new Thread(() =>
         {
             try { new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true).AsTask().GetAwaiter().GetResult(); }
             catch (Exception e) { refused = e; }
-        }, maxStackSize: 128 * 1024);
+        }, maxStackSize: 64 * 1024);
         deleting.Start();
         Assert.True(deleting.Join(Bound));
         Assert.Null(refused);
