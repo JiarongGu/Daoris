@@ -1,19 +1,18 @@
 namespace Daoris.Hal.Windows;
 
-/// <summary>A plain path goes through .NET's `Path.GetFullPath`; a verbatim one (`\\?\`, `\\?\UNC\`) is read as written.</summary>
 public sealed class WindowsPaths : IPaths
 {
     public FilePath FromSystem(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (text.Contains('\0')) return FilePath.Parse(text);   // a NUL ends the string Windows reads
+        if (text.Contains('\0')) return FilePath.Parse(text);   // Parse refuses it: a NUL ends the string Windows reads
         var s = text.Replace('\\', '/');
         var verbatim = s.StartsWith("//?/", StringComparison.Ordinal);
         if (s.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) s = "//" + s[8..];
         else if (verbatim) s = s[4..];
         var rootEnd = RootEnd(s);
         if (rootEnd == 0) throw new ArgumentException($"'{text}' names no absolute place: it is on whatever drive is current", nameof(text));
-        if (rootEnd < 0) return FilePath.Parse(s);
+        if (rootEnd < 0) return FilePath.Parse(s);   // Parse refuses it
         var names = new List<string>();
         foreach (var name in s[rootEnd..].Split('/'))
         {
@@ -39,7 +38,6 @@ public sealed class WindowsPaths : IPaths
         return share < 0 ? s.Length : share;
     }
 
-    /// <summary>Refuses a name ending in a dot or a space, which a program reads without it.</summary>
     internal static string Readable(FilePath path)
     {
         for (FilePath? at = path; at is { IsRoot: false } place; at = place.Parent)

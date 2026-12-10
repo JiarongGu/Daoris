@@ -14,7 +14,7 @@ public sealed class SystemLoad : ILoad
         return new((long)memory.TotalPhysical, (long)memory.AvailablePhysical, busy, all, Processors());
     }
 
-    /// <summary>Every group, whatever limits this process has.</summary>
+    /// <summary>Not `Environment.ProcessorCount`, which this process's own limits shrink.</summary>
     internal static int Processors() => (int)GetActiveProcessorCount(AllProcessorGroups);
 
     internal static (TimeSpan Busy, TimeSpan All) Times(long idle, long kernel, long user) => (TimeSpan.FromTicks(kernel - idle + user), TimeSpan.FromTicks(kernel + user));

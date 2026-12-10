@@ -14,12 +14,12 @@ public sealed class FileFault(FileFaultKind kind, FilePath path, string message,
     public FilePath Path { get; } = path;
 }
 
-/// <summary>A read never blocks a write or a move, and a whole write lands as one step; no wait is promised. Every refusal is a
-/// <see cref="FileFault"/> (a cancel stays an <see cref="OperationCanceledException"/>), and a stream <see cref="OpenRead"/> gave fails later as streams do. Its kind:
+/// <summary>A read never blocks a write or a move, and a whole write lands as one step; no wait is promised. A refusal is
+/// a <see cref="FileFault"/> of a kind below; a cancel stays an <see cref="OperationCanceledException"/>.
 /// NotFound: the place, or a folder on the way, is not there.
 /// Taken: the place holds what the act cannot take (a folder where a file is wanted; a folder with entries, deleted without `tree`).
 /// Denied: the system will not open it to Daoris, or a hold outlasted what the implementation absorbs.
-/// Busy: another program holds it past what is absorbed; the act is safe to send again unchanged, whether and when being the caller's.
+/// Busy: another program holds it past what is absorbed; the act is safe to send again unchanged, though not at once.
 /// NoSpace: the volume is full.
 /// BadName: a name the system cannot hold.
 /// Other: the rest (another volume for a move, a folder moved into itself).</summary>
@@ -30,9 +30,11 @@ public interface IFiles
 
     Stream OpenRead(FilePath path);
 
-    /// <summary>Its folder must exist and a folder at the place is refused; a cancel changes nothing until the content is in place.</summary>
+    /// <summary>Its folder must exist and a folder at the place is refused. A cancel before the content is in place
+    /// changes nothing; after it, the write is done.</summary>
     ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default);
 
+    /// <summary>None where nothing is.</summary>
     ValueTask<Entry?> StatAsync(FilePath path);
 
     /// <summary>Each entry once, in no set order, not what its folders hold; a folder not there is refused.</summary>
@@ -41,18 +43,19 @@ public interface IFiles
     /// <summary>Makes any parent it lacks; one already there is left as it is.</summary>
     ValueTask CreateFolderAsync(FilePath folder);
 
-    /// <summary>One step on one volume, over a file at the target or into a free one; refused: another volume, a folder at a file's target, a folder into itself.</summary>
+    /// <summary>One step on one volume: a file over any file at the target, a folder only to a free one. Refused: another
+    /// volume, a folder at a file's target, a folder into itself.</summary>
     ValueTask MoveAsync(FilePath from, FilePath to);
 
     /// <summary>Removes a file, or a folder: one that holds anything only as a <paramref name="tree"/>, which takes all of it,
     /// read-only entries too. Nothing there is nothing to do.</summary>
     ValueTask DeleteAsync(FilePath path, bool tree = false);
 
-    /// <summary>`most` changes may wait untaken before they become one rescan; refused: a folder not there as not found, a file as taken, `most` below one as <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>At most <paramref name="most"/> changes wait untaken, more are told as one rescan; a file is refused as taken.</summary>
     IWatch Watch(FilePath folder, int most);
 }
 
-/// <summary>`.{file}.{32 hex digits}.tmp` beside the file; nothing else matches, not `.a.txt.old.tmp` nor another file's temp.</summary>
+/// <summary>Nothing but a whole write's temp matches: not `.a.txt.old.tmp`, nor another file's temp.</summary>
 public static class TempNames
 {
     const int Random = 32;

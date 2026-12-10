@@ -16,16 +16,18 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   same way: `Daoris.Hal.Tests` (the path value, the folders, the stand-ins held to each contract) runs on every landing
   in a few seconds; `Daoris.Hal.Windows.Tests` (the rules' tables and the contract's checks on the real system) runs
   when the branch changes what it builds from (`onChange`), and goes as deep as it needs.
-- .NET's own libraries first; a system call only where they lack one, and the reason beside it.
+- .NET's own libraries first; a system call only where they lack one, its reason in this note.
 
 ## The parts
 - **Files** (`IFiles`, `FilePath`, `IPaths`, `Entry`). A path above the platform is one value in one printed form (`/`
   between names, a root of `C:/`, `//server/share/` or `/`; a NUL, which a system's call reads as the end, and a name
-  `.` or `..` refused; a `\` is a character of a name), compared ordinally (D417; names differing in case are two values, though one file where a system folds case; the drive letter is made upper case, repeated and trailing `/` dropped). Each system reads and writes its own
-  spelling at its own door (`IPaths`: `FromSystem`, `ToSystem`); Windows' (`WindowsPaths`) reads a plain path as Windows
-  reads it (either separator, `.` and `..` resolved, a name's trailing dots and spaces trimmed) and a verbatim one as
-  written, and refuses a path on whatever drive is current; written for a program, a name a program would read as
-  another place is refused.
+  `.` or `..` refused; a `\` is a character of a name), compared ordinally (D417; names differing in case are two
+  values, though one file where a system folds case; the drive letter is made upper case, repeated and trailing `/`
+  dropped). Each system reads and writes its own spelling at its own door (`IPaths`: `FromSystem`, `ToSystem`);
+  Windows' (`WindowsPaths`) reads a plain path as Windows reads it (either separator, `.` and `..` resolved, a name's
+  trailing dots and spaces trimmed) and a verbatim one with only its `.` and `..` resolved, and refuses a path on
+  whatever drive is current or climbing above its root; written for a program, a name a program would read as another
+  place is refused.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
   file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
@@ -47,16 +49,16 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   Every refusal is a `FileFault` of one kind (`NotFound`, `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`: said
   in `IFiles`'s summary), the place refused and, where the system gave one, its error inside; Windows reads the kind from
   the error (or from the low word of a .NET exception's `HResult`), and a name it cannot spell is a `BadName`. The contract promises no wait and the platform decides no time: what a
-  caller does with `Busy` (give its message back to the kernel with a time) is the caller's (D417); a `Busy` act is safe to send
-  again unchanged (a whole write leaves the old content, a tree delete goes on where it stopped), and a stream `OpenRead`
-  gave fails later as streams do. Windows absorbs what another program's hold refuses for a moment (a scanner or an indexer
-  holds what was just written without sharing its deletion, for up to about a second) in a whole write's rename and a
-  delete: ten waits doubling from 1 ms to 512 ms, never past the caller's cancel, then a sharing hold is told `Busy` and a
-  denial `Denied`.
+  caller does with `Busy` (give its message back to the kernel with a time) is the caller's (D417); a `Busy` act is
+  safe to send again unchanged, though not at once (a whole write leaves the old content, a tree delete goes on where it
+  stopped), and a stream `OpenRead` gave fails later as streams do. Windows absorbs what another program's hold refuses
+  for a moment (a scanner or an indexer holds what was just written without sharing its deletion, for up to about a
+  second) in a whole write's rename and a delete: ten waits doubling from 1 ms to 512 ms, never past the caller's
+  cancel, then a sharing hold is told `Busy` and a denial `Denied`.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
-  under one home (`DAORIS_HOME`). Sealed values live in state, which never roams: a sealed value opens for this user, and on
-  another machine only where the user's profile roams. On Windows config is in the roaming application data and the rest in
-  the local one, each in a folder of its own.
+  under one home (`DAORIS_HOME`). Sealed values live in state, which never roams: a sealed value opens for this user,
+  and on another machine only where the user's profile roams. On Windows config is in the roaming application data and
+  the rest in the local one, each in a folder of its own.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
   kill-on-close job named at its creation, held by Daoris alone, and dies with its root or with Daoris. A group
   (`IGroup`, `Group`) is programs that share a fate: it stands on a place the system gives it (`IGroupPlace`), inside
@@ -89,7 +91,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   own quoting, refusing an argument it cannot carry). A group holds its programs to the caps a layer above gives it
   (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until it is set to another value
   (`Reached`; a handler is told apart, and one that throws ends nothing), and
-  none ends anything (owner 12-09: a memory cap tells and slows, "其实直接杀死显得不合理"): a memory notice tells and
+  none ends anything (owner 12-09: a memory cap tells and slows, "鍏跺疄鐩存帴鏉�姝绘樉寰椾笉鍚堢悊"): a memory notice tells and
   holds nothing back; a memory ceiling refuses an allocation past it, given only where asked for; a processor share holds
   its programs to so many processors' worth; a process cap refuses a start past it (`StartFailure.AtCap`). Slowing a group
   that passed its notice is the layer above's act, through its share, which tells the notice nothing again. A group
@@ -102,13 +104,14 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   processor time between two readings over the time its own clock saw pass): the machine's
   memory, its processor time and the busy part of it, and its processors; a folder's volume, all of it and what Daoris
   may still write; a tree's and a group's memory now and at peak (committed memory), processor time and processes
-  alive, each counting what already ended in it (`Measure`), and what it had used once it ended. On Windows the machine's reading is `GlobalMemoryStatusEx` and `GetSystemTimes` (kernel time holds idle time, so busy is kernel
-  and user less idle; above 64 processors, the reading thread's primary group), its processors `GetActiveProcessorCount` over
-  every group, and a folder's volume `GetDiskFreeSpaceExW` by the path as written (a share's name read only with the separator
-  after it), a tree's reading is a job's own accounting, a group's its job's, which counts its nested groups' too. A reading and a cap's notice carry
-  no moment, the platform stamping none: time is the kernel's, and the asker knows when it asked by its own (only the
-  stop's ladder still waits on a clock, until the stop slice). A folder
-  not there is refused as every place is, a `FileFault` of kind `NotFound`.
+  alive, the peak and the processor time counting what already ended in it (`Measure`), and what it had used once it
+  ended. On Windows the machine's reading is `GlobalMemoryStatusEx` and `GetSystemTimes` (kernel time holds idle time,
+  so busy is kernel and user less idle; above 64 processors, the reading thread's primary group), its processors
+  `GetActiveProcessorCount` over every group, and a folder's volume `GetDiskFreeSpaceExW` by the path as written (a
+  share's name read only with the separator after it); a tree's reading is a job's own accounting, a group's its job's,
+  which counts its nested groups' too. A reading and a cap's notice carry no moment, the platform stamping none: time is
+  the kernel's, and the asker knows when it asked by its own (only the stop's ladder still waits on a clock, until the
+  stop slice). A folder not there is refused as every place is, a `FileFault` of kind `NotFound`.
 - **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D417): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
   nothing. A watch tells a path to look at again (`Touched`: made, changed, deleted, or either end of a rename), a folder
@@ -116,16 +119,18 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   untaken, then the watched folder itself, and what changes after it is told again once the reader has taken it), or its
   end (`Ended`: the folder gone, not found, or its reads refused while it is there; the channel completes after it),
   through a channel with one reader. A whole write's temp is passed over; nothing is folded or timed, and the platform
-  keeps no identity of the folder. On Windows one `FileSystemWatcher` on the folder as given, its whole tree, its buffer the most the system takes (64 KiB, the
-  network's limit); the system's overflow is a loss, and the system follows a watched folder renamed or moved away by its
-  handle, so paths go on being told under the name given. Disposing lets go of what the system holds and completes the channel (spike-6, design 56's
-  `fable-watch.md`, then design 57).
+  keeps no identity of the folder. On Windows one `FileSystemWatcher` on the folder as given, its whole tree, its
+  buffer the most the system takes (64 KiB, the network's limit); the system's overflow is a loss, and the system
+  follows a watched folder renamed or moved away by its handle, so paths go on being told under the name given.
+  Disposing lets go of what the system holds and completes the channel (spike-6, design 56's `fable-watch.md`, then
+  design 57).
 - **Sealing** (`ISeal`, `Opened`): one small interface over each system's own protection, per value (D417): seal these
   bytes, and on opening the value, "not here" (the system will not open it now and may later: the vault asks the owner for
   the value again) or "damaged" (it will never open). A sealed value is an envelope, byte 0 the format (1), byte 1 the
   mechanism (1 = this user's DPAPI), then the system's blob; a value this build cannot read (too short, another format, a
   mechanism this system does not have) is damaged. A refused sealing is a `CryptographicException` with the system's message,
-  and never the plain bytes. On Windows (`SystemSeal`) the blob is DPAPI's for this user, its prompt forbidden, no entropy (it would sit beside the blob and protect nothing), called directly as `ProtectedData` is a package of its own;
+  and never the plain bytes. On Windows (`SystemSeal`) the blob is DPAPI's for this user, its prompt forbidden, no
+  entropy (it would sit beside the blob and protect nothing), called directly as `ProtectedData` is a package of its own;
   ERROR_INVALID_DATA and ERROR_INVALID_PARAMETER, what a cut or altered blob gave (design 56's `spike-7`), are damaged, every
   other refusal (another user's or machine's blob, a reset password) not here. A keyring, a recovery code and any key of
   Daoris's own are the vault's above. The stand-in (`MemorySeal`) keeps what it seals in memory under an envelope of the same
@@ -240,8 +245,8 @@ Known limits of the processes, from slice 2's reviews:
   lists only as reserved; were a later Windows to refuse it, a reading would fail rather than guess.
 - A start holds its group and each group around it: starts under one outermost group run one at a time, and a group's
   kill and disposal wait for a start in progress in it or inside it.
-- Daoris ends what it started, and only that (owner 12-09: what an agent deliberately puts outside Daoris "就不在daoris
-  的周期内 这个得让使用者自己去决定怎么关闭"): what a program has a service of the system start for it (a scheduled
+- Daoris ends what it started, and only that (owner 12-09: what an agent deliberately puts outside Daoris "灏变笉鍦╠aoris
+  鐨勫懆鏈熷唴 杩欎釜寰楄浣跨敤鑰呰嚜宸卞幓鍐冲畾鎬庝箞鍏抽棴"): what a program has a service of the system start for it (a scheduled
   task, a service, a COM server) is in none of Daoris's jobs, and the other programs on a console a tree's program joins
   are none of Daoris's to signal; their owner decides how they end.
 - Another program of this user connecting to a new pipe in the instant before Daoris does makes that start fail; it

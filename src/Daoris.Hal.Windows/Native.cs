@@ -11,7 +11,7 @@ static class Native
     public const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, SharingViolation = 32,
         NotSupported = 50, InvalidParameter = 87, NotAFolder = 267;
 
-    /// <summary>STATUS_DELETE_PENDING: a deleted entry whose name waits for another handle to close, told as a denial.</summary>
+    /// <summary>STATUS_DELETE_PENDING: a deleted entry whose name waits for another handle to close; its DOS error is a denial.</summary>
     public const int DeletePending = unchecked((int)0xC0000056);
 
     public const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file

@@ -176,7 +176,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (error != 0) throw Failure(path, error);
     }
 
-    /// <summary>The buffer is the most the system takes (64 KiB, the network's limit); a watched folder moved away is followed by its handle, its paths told under the name given.</summary>
+    /// <summary>64 KiB is the most the system takes over a network; a watched folder moved away is followed by its handle.</summary>
     public IWatch Watch(FilePath folder, int most)
     {
         var watch = new Watching(folder, most);
@@ -258,7 +258,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     static Entry Of(FilePath path, FileSystemInfo info) =>
         info is FileInfo file ? new(path, EntryKind.File, file.Length, file.LastWriteTimeUtc) : new(path, EntryKind.Folder, 0, info.LastWriteTimeUtc);
 
-    /// <summary>POSIX semantics where the volume has them, else a plain rename by the same handle; zero, or the system's error.</summary>
+    /// <summary>Plain where the volume lacks POSIX semantics; zero, or the system's error.</summary>
     static int Rename(SafeFileHandle handle, string target)
     {
         var error = SetInfo(handle, FileRenameInfoEx, ReplaceIfExists | PosixSemantics, target);
@@ -286,7 +286,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return error;
     }
 
-    /// <summary>A sharing violation, or a denial of a file neither read-only nor a folder (a mapped image, a scanner's handle).</summary>
+    /// <summary>A denial of a writable file is a mapped image's or a scanner's hold, which passes.</summary>
     static bool Passing(int error, FilePath path, string target) => error switch
     {
         SharingViolation => true,
@@ -301,7 +301,8 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return true;
     }
 
-    // FILE_RENAME_INFO: the flags (a BOOLEAN in the first byte for FileRenameInfo), padded to the handle's alignment, the root handle (none), the name's length in bytes, the name and its zero.
+    // FILE_RENAME_INFO: the flags (a DWORD, or for FileRenameInfo the BOOLEAN ReplaceIfExists in its first byte), padded to
+    // the handle's alignment; the root handle (none); the name's length in bytes; the name and its terminating zero.
     static int SetInfo(SafeFileHandle handle, int infoClass, int flags, string target)
     {
         var rootAt = IntPtr.Size;
