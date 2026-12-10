@@ -4,11 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>The seal on Windows: the value in a blob the system's data protection seals for this user (DPAPI), its prompt
-/// forbidden, behind the envelope's two bytes. ERROR_INVALID_DATA and ERROR_INVALID_PARAMETER, what a cut or altered blob gave
-/// (design 56's spike-7), say it is damaged; every other refusal (another user's blob, another machine's, a reset password's:
-/// NTE_BAD_KEY_STATE) may open yet. It is called directly, as .NET's shared framework has no call for it (`ProtectedData` is a
-/// package of its own), with no entropy, which would sit beside the blob and protect nothing.</summary>
+/// <summary>Called directly, as .NET's shared framework has no call for DPAPI (`ProtectedData` is a package); no entropy, which would sit beside the blob and protect nothing.</summary>
 public sealed class SystemSeal : ISeal
 {
     const int InvalidData = 13, UiForbidden = 0x1;
@@ -28,7 +24,6 @@ public sealed class SystemSeal : ISeal
         return error is InvalidData or Native.InvalidParameter ? new Opened.Damaged(why) : new Opened.NotHere(why);
     }
 
-    /// <summary>The data sealed or opened for this user, or none with the system's error.</summary>
     static byte[]? Crypt(byte[] data, bool protect, out string why, out int error)
     {
         (why, error) = ("", 0);
@@ -54,7 +49,7 @@ public sealed class SystemSeal : ISeal
         finally { Marshal.FreeHGlobal(Cleared(input)); }
     }
 
-    /// <summary>The buffer's memory, its bytes zeroed first: one side of each call holds the plain key.</summary>
+    /// <summary>Zeroed first: one side of each call holds the plain key.</summary>
     static IntPtr Cleared(Blob blob)
     {
         Marshal.Copy(new byte[blob.Size], 0, blob.Data, blob.Size);

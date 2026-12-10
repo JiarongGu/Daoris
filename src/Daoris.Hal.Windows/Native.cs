@@ -4,26 +4,20 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>The system's calls, codes and flags more than one part of the Windows implementation takes, declared once, and
-/// the one way a refusal of the system's becomes what the files contract throws. A call one part alone takes stays beside
-/// that part.</summary>
 static class Native
 {
-    /// <summary>What every handle of Daoris's own shares with others unless it says otherwise: reading, writing, deleting.</summary>
     public const FileShare Everything = FileShare.ReadWrite | FileShare.Delete;
 
     public const int InvalidFunction = 1, NotFound = 2, PathNotFound = 3, AccessDenied = 5, SharingViolation = 32,
         NotSupported = 50, InvalidParameter = 87, NotAFolder = 267;
 
-    /// <summary>STATUS_DELETE_PENDING: an entry deleted whose name waits for another handle to close, told as a denial.</summary>
+    /// <summary>STATUS_DELETE_PENDING: a deleted entry whose name waits for another handle to close, told as a denial.</summary>
     public const int DeletePending = unchecked((int)0xC0000056);
 
     public const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, DeleteAccess = 0x00010000;   // DELETE lets a handle rename or remove its own file
     public const uint BackupSemantics = 0x02000000;   // opens a folder as well as a file
     public const uint OpenReparsePoint = 0x00200000;   // opens a link itself, not what it points to
 
-    /// <summary>The files contract's fault for the system's refusal of the place: the error's kind, the system's error (or the
-    /// .NET exception that told it) inside.</summary>
     public static FileFault Failure(FilePath path, int error, Exception? inner = null)
     {
         inner ??= new Win32Exception(error);
@@ -40,13 +34,12 @@ static class Native
         return new FileFault(kind, path, $"'{path}' {what}", inner);
     }
 
-    /// <summary>The fault of a refusal .NET told as an exception: its HResult's low word is the system's error.</summary>
+    /// <summary>The HResult's low word is the system's error.</summary>
     public static FileFault Fault(FilePath path, Exception e) => Failure(path, e.HResult & 0xFFFF, e);
 
-    /// <summary>Whether .NET told a file refusal that is not yet a fault.</summary>
     public static bool Refusal(Exception e) => e is (IOException or UnauthorizedAccessException) and not FileFault;
 
-    /// <summary>What is at the place, keeping every error but absence (`File.Exists` would read a denied lookup as absent).</summary>
+    /// <summary>Keeps every error but absence (`File.Exists` would read a denied lookup as absent).</summary>
     public static FileAttributes? AttributesOf(string native)
     {
         try { return File.GetAttributes(native); }

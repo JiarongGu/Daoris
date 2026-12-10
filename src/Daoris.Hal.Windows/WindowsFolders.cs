@@ -1,7 +1,5 @@
 namespace Daoris.Hal.Windows;
 
-/// <summary>Where Windows keeps an application's files: Config in the roaming application data, the rest in the local one,
-/// each in a folder of its own; or all under the home the owner set.</summary>
 public static class WindowsFolders
 {
     static readonly WindowsPaths Paths = new();

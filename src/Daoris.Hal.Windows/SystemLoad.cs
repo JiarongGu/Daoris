@@ -3,11 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>The load contract on Windows: the machine's memory (`GlobalMemoryStatusEx`), its processor time and the busy part of
-/// it (`GetSystemTimes`: kernel time holds idle time, so busy is kernel and user less idle; above 64 processors, those of
-/// the reading thread's primary group), its processors in every group (`GetActiveProcessorCount`, whatever limits
-/// Daoris's own process has), and a folder's volume by the path as written (`GetDiskFreeSpaceExW`, as this user has it).
-/// Read at each call.</summary>
+/// <summary>`GetSystemTimes` kernel time holds idle time, and above 64 processors it counts the reading thread's primary group.</summary>
 public sealed class SystemLoad : ILoad
 {
     public MachineLoad Machine()
@@ -18,19 +14,18 @@ public sealed class SystemLoad : ILoad
         return new((long)memory.TotalPhysical, (long)memory.AvailablePhysical, busy, all, Processors());
     }
 
-    /// <summary>The machine's processors in every group, whatever limits this process has.</summary>
+    /// <summary>Every group, whatever limits this process has.</summary>
     internal static int Processors() => (int)GetActiveProcessorCount(AllProcessorGroups);
 
-    /// <summary>The busy and the whole processor time from the system's times, in 100 ns ticks: its kernel time holds its idle time.</summary>
     internal static (TimeSpan Busy, TimeSpan All) Times(long idle, long kernel, long user) => (TimeSpan.FromTicks(kernel - idle + user), TimeSpan.FromTicks(kernel + user));
 
     public DiskSpace Disk(FilePath folder)
     {
-        var path = SystemFiles.Native(folder);   // through the files' door: a trailing dot or space kept, a name Windows cannot hold a BadName
+        var path = SystemFiles.Native(folder);
         if (!path.EndsWith('\\')) path += '\\';   // a share's name is read only with the separator after it
         if (GetDiskFreeSpaceExW(path, out var free, out var total, out _)) return new((long)total, (long)free);
         var error = Marshal.GetLastPInvokeError();
-        throw Native.Failure(folder, error == Native.NotAFolder ? Native.PathNotFound : error, new Win32Exception(error));   // the system's own error inside
+        throw Native.Failure(folder, error == Native.NotAFolder ? Native.PathNotFound : error, new Win32Exception(error));
     }
 
     const ushort AllProcessorGroups = 0xFFFF;

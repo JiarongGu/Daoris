@@ -5,23 +5,13 @@ using static Daoris.Hal.Windows.Native;
 
 namespace Daoris.Hal.Windows;
 
-/// <summary>The files contract over .NET's own file calls, with the system's where .NET has none: a rename by handle with
-/// POSIX semantics, so a reader holding the old file never blocks a whole write or a move. Every path goes to the system in
-/// its verbatim form (`\\?\`), so what the path value says
-/// is what the system reads: no trailing dot or space trimmed, no length limit. Every reader's open shares reading,
-/// writing and deleting, so no reader of Daoris's blocks a writer. A watch is .NET's `FileSystemWatcher` (<see cref="Watch"/>).</summary>
 public sealed class SystemFiles(TimeProvider time) : IFiles
 {
-    /// <summary>This implementation's absorb, measured, not a term of the contract (which promises no wait): the waits of an
-    /// act another program's hold refuses for a moment (a scanner or an indexer looking at what was just written holds a file
-    /// without sharing its deletion, for up to about a second): a whole write's rename, a delete. Ten, doubling from 1 ms to
-    /// 512 ms, about a second in all, never past the caller's cancel, then the refusal is told: a sharing hold as busy, a
-    /// denial as denied.</summary>
+    /// <summary>A scanner or an indexer can hold what was just written without sharing its deletion, for up to about a second.</summary>
     static readonly TimeSpan[] HeldWaits = [.. Enumerable.Range(0, 10).Select(i => TimeSpan.FromMilliseconds(1 << i))];
 
     public SystemFiles() : this(TimeProvider.System) { }
 
-    /// <summary>The path as Windows spells it; a name Windows cannot hold (a colon, a root of another system) is a BadName.</summary>
     internal static string Native(FilePath path)
     {
         try { return WindowsPaths.Verbatim(path); }
@@ -70,8 +60,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
         catch (Exception e) when (Refusal(e)) { throw Fault(path, e); }
 
-        // One handle writes the temp, flushes it to the disk and renames itself over the file. It shares reading, so a reader
-        // may open the file the moment it lands, and deleting, so the next writer's rename may replace it before it closes.
+        // One handle writes, flushes and renames itself over the file; sharing read and delete lets readers and the next writer in.
         var temp = folder + @"\" + TempNames.For(path.Name);
         var handle = CreateFileW(temp, GenericWrite | DeleteAccess, FileShare.Read | FileShare.Delete, IntPtr.Zero, FileMode.CreateNew, 0, IntPtr.Zero);
         if (handle.IsInvalid) throw Failure(path, Marshal.GetLastPInvokeError());
@@ -130,7 +119,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     static FileFault NotThere(FilePath path) => new(FileFaultKind.NotFound, path, $"'{path}' is not a folder");
 
-    /// <summary>What is at the place (<see cref="AttributesOf"/>), a refusal of the look told as a fault.</summary>
     static FileAttributes? Attributes(FilePath path, string native)
     {
         try { return AttributesOf(native); }
@@ -188,11 +176,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (error != 0) throw Failure(path, error);
     }
 
-    /// <summary>One <see cref="FileSystemWatcher"/> (the system's `ReadDirectoryChangesW`, as design 56's spike-6 measured it)
-    /// on the folder as given, its whole tree, its buffer the most the system takes (64 KiB, the network's limit): a change is
-    /// told by its path as the caller wrote the folder, a folder made or renamed in as a rescan of it, the system's overflow as
-    /// a loss, and any other error as the end, where the folder is gone as not found. The system follows a watched folder
-    /// renamed or moved away by its handle, so paths go on being told under the name it was given.</summary>
+    /// <summary>The buffer is the most the system takes (64 KiB, the network's limit); a watched folder moved away is followed by its handle, its paths told under the name given.</summary>
     public IWatch Watch(FilePath folder, int most)
     {
         var watch = new Watching(folder, most);
@@ -274,15 +258,13 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     static Entry Of(FilePath path, FileSystemInfo info) =>
         info is FileInfo file ? new(path, EntryKind.File, file.Length, file.LastWriteTimeUtc) : new(path, EntryKind.Folder, 0, info.LastWriteTimeUtc);
 
-    /// <summary>Renames the handle's file over the target: with POSIX semantics where the volume has them (a reader holding
-    /// the target keeps the old file), else a plain rename by the same handle. Zero, or the system's error.</summary>
+    /// <summary>POSIX semantics where the volume has them, else a plain rename by the same handle; zero, or the system's error.</summary>
     static int Rename(SafeFileHandle handle, string target)
     {
         var error = SetInfo(handle, FileRenameInfoEx, ReplaceIfExists | PosixSemantics, target);
         return error is InvalidParameter or NotSupported or InvalidFunction ? SetInfo(handle, FileRenameInfo, ReplaceIfExists, target) : error;
     }
 
-    /// <summary>A temp that did not land goes: by its handle, or by its name where the system refused that.</summary>
     static void Remove(SafeFileHandle handle, string temp)
     {
         if (Discard(handle)) return;
@@ -290,8 +272,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         try { File.Delete(temp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>The act tried again after each of <see cref="HeldWaits"/> while what refuses it may be another program's
-    /// passing hold; a cancel that comes as a wait ends still changes nothing. Zero, or the system's last error.</summary>
+    /// <summary>A cancel that comes as a wait ends still changes nothing; zero, or the system's last error.</summary>
     async Task<int> Patiently(Func<int> attempt, Func<int, bool> passing, CancellationToken ct)
     {
         var error = attempt();
@@ -305,8 +286,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return error;
     }
 
-    /// <summary>Whether a refused rename may be another program's passing hold: a sharing violation, or a denial of a file
-    /// that is neither read-only nor a folder (a mapped image, a scanner's handle). The others are refused at once.</summary>
+    /// <summary>A sharing violation, or a denial of a file neither read-only nor a folder (a mapped image, a scanner's handle).</summary>
     static bool Passing(int error, FilePath path, string target) => error switch
     {
         SharingViolation => true,
@@ -314,7 +294,6 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         _ => false,
     };
 
-    /// <summary>Marks the handle's file to go when the handle closes, and closes it; false where the system refused.</summary>
     static bool Discard(SafeFileHandle handle)
     {
         if (Unlinking.Delete(handle) != 0) return false;
@@ -322,8 +301,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return true;
     }
 
-    // FILE_RENAME_INFO: the flags (a DWORD, or for FileRenameInfo the BOOLEAN ReplaceIfExists in its first byte), padded to
-    // the handle's alignment; the root handle (none); the name's length in bytes; the name and its terminating zero.
+    // FILE_RENAME_INFO: the flags (a BOOLEAN in the first byte for FileRenameInfo), padded to the handle's alignment, the root handle (none), the name's length in bytes, the name and its zero.
     static int SetInfo(SafeFileHandle handle, int infoClass, int flags, string target)
     {
         var rootAt = IntPtr.Size;

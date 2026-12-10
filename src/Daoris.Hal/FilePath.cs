@@ -1,9 +1,6 @@
 namespace Daoris.Hal;
 
-/// <summary>An absolute place in one spelling on every system: '/' between names, under a root that is a drive (`C:/`), a
-/// share (`//server/share/`) or `/`. One printed form is one value, compared ordinally; a name differing only in case is
-/// another value, though on a system whose names fold case the two may be one file. Each system reads and writes its own spelling through
-/// its <see cref="IPaths"/>.</summary>
+/// <summary>One printed form is one value, compared ordinally: names differing in case are two values, though one file where a system folds case.</summary>
 public readonly record struct FilePath
 {
     readonly int rootLength;
@@ -17,7 +14,6 @@ public readonly record struct FilePath
     /// <summary>The last name; empty at a root.</summary>
     public string Name => IsRoot ? "" : Text[(Text.LastIndexOf('/') + 1)..];
 
-    /// <summary>The folder holding it; none for a root.</summary>
     public FilePath? Parent
     {
         get
@@ -28,11 +24,7 @@ public readonly record struct FilePath
         }
     }
 
-    /// <summary>Parses the printed form: '/' between names, under a root `X:/` (the letter made upper case),
-    /// `//server/share/` or `/`; repeated and trailing '/' dropped. What names no absolute place (relative, a bare drive, a
-    /// share with no name) is refused, as is a name `.` or `..` and a NUL, which a system's call reads as the path's end:
-    /// another place. A backslash is a character of a name: a system that reads it as a separator refuses it at its door,
-    /// so `C:\a` is a drive with no root.</summary>
+    /// <summary>Refuses what names no absolute place, a name `.` or `..` and a NUL; a backslash is a character of a name, so `C:\a` is a drive with no root.</summary>
     public static FilePath Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -58,8 +50,7 @@ public readonly record struct FilePath
         return new FilePath(root + Names(text, rest), root.Length);
     }
 
-    /// <summary>The place a relative path names inside this folder, '/' between names under the rules of <see cref="Parse"/>;
-    /// a rooted path, a NUL or nothing is refused.</summary>
+    /// <summary>Refuses a rooted path, a NUL or nothing, and names by the rules of <see cref="Parse"/>.</summary>
     public static FilePath operator /(FilePath folder, string relative)
     {
         if (relative.Contains('\0')) throw Refused(relative, "it holds a NUL");
@@ -76,12 +67,12 @@ public readonly record struct FilePath
         return string.Join('/', names);
     }
 
-    /// <summary>Whether this is the folder itself or inside it; never across roots (the root `/` holds no share).</summary>
+    /// <summary>The folder itself counts as under it; never across roots.</summary>
     public bool IsUnder(FilePath folder) =>
         rootLength == folder.rootLength
         && (Text == folder.Text || Text.StartsWith(folder.Text, StringComparison.Ordinal) && (folder.IsRoot || Text[folder.Text.Length] == '/'));
 
-    /// <summary>This place's names below the folder, '/' between them; empty for the folder itself.</summary>
+    /// <summary>Empty for the folder itself.</summary>
     public string RelativeTo(FilePath folder)
     {
         if (!IsUnder(folder)) throw new ArgumentException($"'{Text}' is not under '{folder.Text}'", nameof(folder));

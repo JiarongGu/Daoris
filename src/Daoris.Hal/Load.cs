@@ -1,32 +1,24 @@
 namespace Daoris.Hal;
 
-/// <summary>What a tree or a group has used, read at once (<see cref="ITree.Measure"/>, <see cref="IGroup.Measure"/>): its
-/// memory now and at its peak, as committed memory (what the system has promised its processes as their own, not what
-/// they share), the processor time it has had, and its processes alive (on Windows a program's console host among them),
-/// each counting what already ended in it. The reading carries no moment: a rate is the asker's, from two readings and
-/// its own clock.</summary>
+/// <summary>Memory is committed memory (promised to its processes, not shared); each counts what already ended in it; no moment is carried.</summary>
 public readonly record struct Usage(long Memory, long MemoryPeak, TimeSpan Processor, int Processes);
 
-/// <summary>The machine, read at once: its memory, all of it and what is free to give (what a program can be given without
-/// the system writing another's pages out), its processor time and how much of it was busy, both counted from its start
-/// over every processor, and how many processors it has. It carries no moment: the asker knows when it asked.</summary>
+/// <summary>Processor times count from the system's start over every processor; MemoryAvailable is what can be given without paging another's out.</summary>
 public readonly record struct MachineLoad(long MemoryTotal, long MemoryAvailable, TimeSpan ProcessorBusy, TimeSpan ProcessorTime, int Processors)
 {
-    /// <summary>The share of all its processor time the machine was busy between two readings, from 0 to 1; none when no
-    /// processor time passed from the first to the second.</summary>
+    /// <summary>From 0 to 1; 0 when no processor time passed between the readings.</summary>
     public static double Busy(MachineLoad earlier, MachineLoad later) =>
         later.ProcessorTime > earlier.ProcessorTime ? Math.Clamp((later.ProcessorBusy - earlier.ProcessorBusy) / (later.ProcessorTime - earlier.ProcessorTime), 0, 1) : 0;
 }
 
-/// <summary>A volume's space as Daoris's user has it: all of it (less than the volume's under a per-user quota), and what
-/// Daoris may still write there.</summary>
+/// <summary>Total is less than the volume's under a per-user quota; Free is what Daoris may still write.</summary>
 public readonly record struct DiskSpace(long Total, long Free);
 
-/// <summary>The machine's load, read fresh at each call: nothing is sampled in the background, and nothing is kept.</summary>
+/// <summary>Read fresh at each call: nothing is sampled in the background or kept.</summary>
 public interface ILoad
 {
     MachineLoad Machine();
 
-    /// <summary>The space of the volume holding the folder; a folder not there is a <see cref="FileFault"/> (<see cref="FileFaultKind.NotFound"/>), as every refusal of a place is.</summary>
+    /// <summary>A folder not there is a <see cref="FileFault"/> of kind <see cref="FileFaultKind.NotFound"/>.</summary>
     DiskSpace Disk(FilePath folder);
 }
