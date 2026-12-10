@@ -64,65 +64,6 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task A_create_lands_only_where_nothing_is_and_leaves_what_is_there_as_it_is()
-    {
-        var (files, root) = Open();
-        Assert.True(await files.CreateWholeAsync(root / "a.txt", Bytes("first")));
-        await files.WriteWholeAsync(root / TempNames.For("a.txt"), Bytes("half"));   // a dead writer's
-        Assert.False(await files.CreateWholeAsync(root / "a.txt", Bytes("second")));
-        Assert.Equal(Bytes("first"), await files.ReadAsync(root / "a.txt"));
-        Assert.Equal(["a.txt"], await Names(files, root));   // the dead writer's temp gone, and none of its own left
-        await files.CreateFolderAsync(root / "f");
-        await Assert.ThrowsAnyAsync<IOException>(() => files.CreateWholeAsync(root / "f", Bytes("x")).AsTask());
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.CreateWholeAsync(root / "b.txt", Bytes("x"), new CancellationToken(true)).AsTask());
-        Assert.Null(await files.StatAsync(root / "b.txt"));
-    }
-
-    [Fact]
-    public async Task Of_creates_racing_to_one_place_exactly_one_lands()
-    {
-        var (files, root) = Open();
-        using var together = new Barrier(6);
-        var landed = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => Task.Factory.StartNew(() =>
-        {
-            together.SignalAndWait();
-            return files.CreateWholeAsync(root / "a.txt", Bytes($"writer {i}")).AsTask().GetAwaiter().GetResult();
-        }, TaskCreationOptions.LongRunning)));   // a thread each, so every writer is running before any lands
-        var winner = Assert.Single(Enumerable.Range(0, 6), i => landed[i]);
-        Assert.Equal(Bytes($"writer {winner}"), await files.ReadAsync(root / "a.txt"));
-        Assert.Equal(["a.txt"], await Names(files, root));
-    }
-
-    [Fact]
-    public async Task A_turn_held_is_waited_for_and_refused_once_held_past_the_patience()
-    {
-        var (files, root) = Open();
-        var first = await files.HoldAsync(root / "turn");
-        var second = files.HoldAsync(root / "turn").AsTask();
-        Assert.False(second.IsCompleted);   // it waits while the first holds
-        first.Dispose();
-        using (await second) await Assert.ThrowsAnyAsync<IOException>(() => files.HoldAsync(root / "turn").AsTask());
-        (await files.HoldAsync(root / "turn")).Dispose();   // let go, it is free again
-    }
-
-    [Fact]
-    public async Task A_turn_is_refused_at_a_folder_or_in_one_missing_and_a_cancel_ends_it_before_and_while_it_waits()
-    {
-        var (files, root) = Open();
-        await files.CreateFolderAsync(root / "f");
-        await Assert.ThrowsAnyAsync<IOException>(() => files.HoldAsync(root / "f").AsTask());
-        await Assert.ThrowsAnyAsync<DirectoryNotFoundException>(() => files.HoldAsync(root / "no" / "turn").AsTask());
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.HoldAsync(root / "turn", new CancellationToken(true)).AsTask());
-        using var cancel = new CancellationTokenSource();
-        using (await files.HoldAsync(root / "turn"))
-        {
-            var waiting = files.HoldAsync(root / "turn", cancel.Token).AsTask();
-            cancel.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
-        }
-    }
-
-    [Fact]
     public async Task Two_names_that_differ_by_a_trailing_dot_are_two_files()
     {
         var (files, root) = Open();

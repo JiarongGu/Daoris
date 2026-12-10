@@ -28,6 +28,23 @@ public sealed class MemoryFilesTests : FilesChecks
     }
 }
 
+/// <summary>The seal stand-in the layers above test on, held to the seal contract.</summary>
+public sealed class MemorySealTests : SealChecks
+{
+    protected override ISeal Open() => new MemorySeal();
+
+    [Fact]
+    public void While_it_is_not_here_a_value_it_made_is_not_here_and_opens_again_once_it_is()
+    {
+        var seal = new MemorySeal();
+        var sealedValue = seal.Seal([1, 2]);
+        seal.Here = false;
+        Assert.IsType<Opened.NotHere>(seal.Open(sealedValue));
+        seal.Here = true;
+        Assert.Equal(new byte[] { 1, 2 }, Assert.IsType<Opened.Value>(seal.Open(sealedValue)).Plain);
+    }
+}
+
 /// <summary>The processes stand-in the layers above test on, held to the processes contract.</summary>
 public sealed class FakeProcessesTests : ProcessesChecks
 {
