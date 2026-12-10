@@ -514,6 +514,13 @@ public static partial class Core
         }
     }
 
+    /// <summary>A request ends without its answer: closed, and told to whoever took it, so an act in progress stops for no one.</summary>
+    static void Abandon(State s, Changes x, OpenRequest r, string kind, DateTimeOffset now)
+    {
+        Close(s, x, r.Seq);
+        if (r.Taken) Emit(s, x, new Message(kind, r.Holder, r.Subject) { Cause = r.Seq }, now);
+    }
+
     // ---- time ----
 
     static Sent? Tick(State s, Changes x, DateTimeOffset now)
@@ -541,7 +548,7 @@ public static partial class Core
             }
             else
             {
-                Close(s, x, r.Seq);
+                Abandon(s, x, r, Kinds.TimedOut, now);
                 if (r.Asker is { } asker) Emit(s, x, new Message(Kinds.TimedOut, Boxes.Of(asker), r.Subject) { Cause = r.Seq }, now);
             }
         }

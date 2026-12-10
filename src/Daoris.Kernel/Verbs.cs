@@ -55,7 +55,7 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A principal ends, and with it its helpers, the requests it holds (their askers told), the requests it asked, what it left waiting; its
+    /// <summary>A principal ends, and with it its helpers, the requests it holds (their askers told), the requests it asked (their takers told), what it left waiting; its
     /// parent is told.</summary>
     static void End(State s, Changes x, long id, string reason, DateTimeOffset now)
     {
@@ -71,6 +71,7 @@ public static partial class Core
                 Drop(s, x, waiting, "unanswered", now, $"{r.Holder} ended");
                 Notify(s, x, Kinds.Ended, waiting, now);
             }
+            else if (r.Holder != box) Abandon(s, x, r, Kinds.Ended, now);
             else
             {
                 Close(s, x, r.Seq);
@@ -168,7 +169,7 @@ public static partial class Core
     static (long?, string?) Cancel(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "seq") is not { } seq) return (null, "cancel names a seq");
-        if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null) Close(s, x, seq);
+        if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null) Abandon(s, x, r, Kinds.Ended, now);
         else if (s.Held.TryGetValue(seq, out var held) && held.From == from) Drop(s, x, held, "cancelled", now, "its sender took it back");
         else if (s.Timers.TryGetValue(seq, out var timer) && timer.From == from)
         {
