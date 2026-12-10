@@ -376,4 +376,27 @@ public sealed class CoreTests
         Assert.Empty(b.S.Requests);
         Assert.Equal(Verdict.Denied, b.Send(c, Verb(Kinds.Cancel, new { seq = held.Seq })).Verdict);
     }
+
+    [Fact]
+    public void A_taken_request_ended_without_its_answer_is_told_to_its_taker()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "*"));
+        long Ask(bool take)
+        {
+            var seq = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
+            if (take) b.Step(new Command.Begin(c, Boxes.Of(c), seq));
+            return seq;
+        }
+        string? Told(long seq) => b.All.Messages.SingleOrDefault(m => m.Message.To == Boxes.Of(c) && m.Message.Cause == seq)?.Message.Kind;
+
+        var (untaken, late) = (Ask(take: false), Ask(take: true));
+        b.Pass(TimeSpan.FromMinutes(5));
+        var withdrawn = Ask(take: true);
+        b.Send(a, Verb(Kinds.Cancel, new { seq = withdrawn }));
+        var orphaned = Ask(take: true);
+        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = a }));
+        Assert.Equal([null, Kinds.TimedOut, Kinds.Ended, Kinds.Ended], new[] { untaken, late, withdrawn, orphaned }.Select(Told));
+    }
 }
