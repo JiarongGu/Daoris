@@ -239,7 +239,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         {
             using var holder = Held("a.bin");
             var files = new SystemFiles(new AtOnce(_ => throw new InvalidOperationException("a read-only file was waited on")));
-            await Assert.ThrowsAsync<FileFault>(() => files.DeleteAsync(root / "a.bin").AsTask());   // busy or denied as the system tells it, not waited on
+            await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(root / "a.bin"));   // the hold told at once, not waited on
         }
         finally
         {
@@ -496,7 +496,7 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     public async Task A_name_holding_a_colon_is_refused_as_another_file_s_stream()
     {
         var root = Paths.FromSystem(scratch.Path);
-        await Assert.ThrowsAsync<ArgumentException>(() => new SystemFiles().WriteWholeAsync(root / "file:stream", new byte[] { 1 }).AsTask());
+        await FilesChecks.Refused(FileFaultKind.BadName, () => new SystemFiles().WriteWholeAsync(root / "file:stream", new byte[] { 1 }));
         Assert.False(File.Exists(scratch.Sub("file")));
     }
 

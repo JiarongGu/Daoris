@@ -78,13 +78,15 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task Writing_or_moving_a_file_over_a_folder_is_refused()
+    public async Task Writing_or_moving_over_a_folder_is_refused_naming_the_folder()
     {
         var (files, root) = Open();
         await files.CreateFolderAsync(root / "f");
+        await files.CreateFolderAsync(root / "g");
         await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
         await Refused(FileFaultKind.Taken, () => files.WriteWholeAsync(root / "f", Bytes("x")));
         await Refused(FileFaultKind.Taken, () => files.MoveAsync(root / "a.txt", root / "f"));
+        Assert.Equal(root / "f", (await Assert.ThrowsAsync<FileFault>(() => files.MoveAsync(root / "g", root / "f").AsTask())).Path);
         Assert.Equal(EntryKind.Folder, (await files.StatAsync(root / "f"))!.Value.Kind);
     }
 
