@@ -198,6 +198,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
         readonly List<JobPlace> inside = [];
         readonly HashSet<CapKind> armed = [];
         Caps given = new();   // the caps as last set
+        bool unsure;   // a refused change the system could not be put back from: every limit is written next time
         bool rated;           // a rate of its own is set on the job
         volatile bool released;
 
@@ -235,9 +236,12 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 try { Limit(was, caps); }
                 catch
                 {
-                    given = was;   // refused: a cap asked again is asked of the system again, never believed held
+                    given = was;   // refused: the caps believed are those before, and the system's put back where it lets them be
+                    try { Limit(caps, was); }
+                    catch { unsure = true; }
                     throw;
                 }
+                unsure = false;
                 var machine = SystemLoad.Processors();
                 var of = around?.Effective(machine);
                 Share(of, machine);
@@ -245,7 +249,8 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
             }
         }
 
-        /// <summary>The system's limits and notice for the caps, those before being <paramref name="was"/>.</summary>
+        /// <summary>The system's limits and notice for the caps, those before being <paramref name="was"/>: each written where
+        /// it changed, or every one while unsure of what the system holds.</summary>
         void Limit(Caps was, Caps caps)
         {
             lock (armed)
@@ -254,7 +259,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 Arm(CapKind.MemoryCeiling, was.MemoryCeiling, caps.MemoryCeiling);
                 Arm(CapKind.Processes, was.Processes, caps.Processes);
             }
-            if (caps.MemoryCeiling != was.MemoryCeiling || caps.Processes != was.Processes)
+            if (unsure || caps.MemoryCeiling != was.MemoryCeiling || caps.Processes != was.Processes)
             {
                 var limits = new ExtendedLimits
                 {
@@ -263,7 +268,7 @@ public sealed class SystemProcesses(TimeProvider time, StartSpec? helper = null)
                 };
                 if (!Set(job, ExtendedLimitInformation, limits)) throw new Win32Exception();
             }
-            if (caps.MemoryNotice != was.MemoryNotice)
+            if (unsure || caps.MemoryNotice != was.MemoryNotice)
             {
                 var notice = new NotificationLimits { JobMemoryLimit = (ulong)(caps.MemoryNotice ?? 0), LimitFlags = caps.MemoryNotice is null ? 0 : JobMemory };
                 if (!Set(job, NotificationLimitInformation, notice)) throw new Win32Exception();

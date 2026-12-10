@@ -15,8 +15,9 @@ public interface IWatch : IAsyncDisposable
 {
     /// <summary>Its batches, each as soon as something is pending after the last was taken, never on a timer: a reader that
     /// takes them as they come sees each change, one that takes them slowly sees them folded. One reader: a second reading,
-    /// of this sequence or another, is refused. A skip that throws, or a read the system refuses while the folder is still
-    /// there, ends the reading with its fault: the reader watches again.</summary>
+    /// of this sequence or another, is refused. A skip that throws, a read or a look at the folder the system refuses while
+    /// it is still there, or a hold the system will not let go of, ends the reading with its fault: the reader watches
+    /// again.</summary>
     IAsyncEnumerable<WatchBatch> Changes();
 }
 
@@ -104,11 +105,14 @@ public sealed class Watching : IWatch
                 stopping = true;
                 (letGo, held) = (held, null);
             }
-            letGo?.Dispose();
+            Exception? refused = null;
+            try { letGo?.Dispose(); }
+            catch (Exception e) { refused = e; }   // what the system would not let go of: the reader's fault, never the caller's
             lock (gate)
             {
                 if (ended) return;
-                mark();
+                if (refused is null) mark();
+                else fault = refused;
                 ready.TrySetResult();
             }
         }

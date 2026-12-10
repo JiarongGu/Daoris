@@ -104,13 +104,21 @@ public sealed class Group : IGroup
 
     async Task End(ITree[] running)
     {
-        foreach (var tree in running) tree.Kill();
-        foreach (var tree in running) await tree.Exited;
+        try
+        {
+            foreach (var tree in running) tree.Kill();
+            foreach (var tree in running) await tree.Exited;
+        }
+        finally { await Release(); }   // its places go though a kill failed, which the disposal then tells
+    }
+
+    async Task Release()
+    {
         Group[] inner;
         lock (gate) inner = [.. inside];
         foreach (var group in inner)   // their places, nested in this one's, go first
             try { await group.DisposeAsync(); }
-            catch (Exception) { }   // its last reading's failure, told to whoever ends it
+            catch (Exception) { }   // its own failure, told to whoever ends it
         try
         {
             lock (gate)

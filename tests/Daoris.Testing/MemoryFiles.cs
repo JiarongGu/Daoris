@@ -215,6 +215,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         foreach (var (folder, watch) in watches)
             if (folder.IsUnder(place)) told.Add(watch.Leave);
             else if (place.IsUnder(folder)) told.Add(() => watch.Changed(place));
+        watches.RemoveAll(w => w.Folder.IsUnder(place));   // gone now: a folder made again in its place is not its own
     }
 
     static void Tell(List<Action> told)

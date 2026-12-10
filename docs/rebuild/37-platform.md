@@ -197,8 +197,9 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
   whole write flushes the folder after its rename, best-effort, as atomicwrites and Orca do.
 
 Known limits of a watch:
-- A watched folder blocks renaming every folder above it (spike-6, case W5): whoever moves a worktree's parent ends its
-  watches first.
+- On Windows a watched folder blocks renaming every folder above it (spike-6, case W5): whoever moves a worktree's parent
+  ends its watches first. The stand-in does not imitate it, the contract promising no such refusal: a layer above that
+  must meet it tests on Windows.
 - A watch costs a handle and 64 KiB of the system's memory that is never paged, and one more handle for the folder names
   beside it; a folder at a volume's root has no such names to watch, and cannot be renamed anyway.
 - A system overflow and a bound passed are told alike, as lost; the reader looks at everything either way. A read the

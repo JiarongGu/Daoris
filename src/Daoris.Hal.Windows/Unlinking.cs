@@ -17,7 +17,8 @@ static class Unlinking
     /// folder opened only to list it, which a program working in it shares, and deleted at the end by its own handle opened
     /// again with the delete right, so one held so is emptied and tells the hold, and one whose access list refuses its
     /// delete is emptied too. Zero once the tree is gone, else the first refusal that tells why (a hold, a denial), before
-    /// the folders it left not empty; an entry gone meanwhile is gone.</summary>
+    /// the folders it left not empty; an entry gone meanwhile is gone; a root that is no folder now, on the handle that
+    /// opened it, is <see cref="Changed"/> and stays.</summary>
     public static int Pass(string tree)
     {
         var cause = 0;
@@ -26,6 +27,7 @@ static class Unlinking
         using (root)
         {
             if (root.IsInvalid) Note(Marshal.GetLastPInvokeError());
+            else if (Kind(root, out _) is { } kind && !kind.Attributes.HasFlag(FileAttributes.Directory)) return Changed;
             else Visit(root);
             while (walking.TryPeek(out var level))
             {
@@ -85,13 +87,14 @@ static class Unlinking
     public const int Changed = -1;
 
     /// <summary>One entry, by a handle opened on itself (a link as the link), only where the handle opened the kind the
-    /// delete saw (a folder, or not), else <see cref="Changed"/>; its read-only flag ignored only when asked.</summary>
+    /// delete saw (a folder, or not), else <see cref="Changed"/> (a system that will not tell the kind deletes it as
+    /// before); its read-only flag ignored only when asked.</summary>
     public static int Entry(string entry, bool ignoreReadOnly, bool folder)
     {
         using var handle = CreateFileW(entry, Leaf, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);
         if (handle.IsInvalid) return Marshal.GetLastPInvokeError() is var refused and not (NotFound or PathNotFound) ? refused : 0;
-        if (Kind(handle, out var error) is not { } kind) return error;
-        return kind.Attributes.HasFlag(FileAttributes.Directory) != folder ? Changed : Unlink(handle, ignoreReadOnly);
+        if (Kind(handle, out _) is { } kind && kind.Attributes.HasFlag(FileAttributes.Directory) != folder) return Changed;
+        return Unlink(handle, ignoreReadOnly);
     }
 
     /// <summary>Marks the handle's entry to go, by the disposition class and flags given; zero, or the system's error.</summary>

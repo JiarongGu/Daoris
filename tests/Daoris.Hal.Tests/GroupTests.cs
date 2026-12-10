@@ -45,14 +45,14 @@ public sealed class GroupTests
         }
     }
 
-    /// <summary>A tree that has ended, whose kill throws, as a stand-in program's cancellation callback may.</summary>
+    /// <summary>A tree still running whose kill throws, as a stand-in program's cancellation callback may.</summary>
     sealed class ThrowingKill : ITree
     {
         public int Id => 1;
         public Stream Input => Stream.Null;
         public Stream Output => Stream.Null;
         public Stream Error => Stream.Null;
-        public Task<Exit> Exited { get; } = Task.FromResult(new Exit(ExitKind.Killed, 1));
+        public Task<Exit> Exited { get; } = new TaskCompletionSource<Exit>().Task;
         public Usage Measure() => default;
         public void Kill() => throw new InvalidOperationException("the program's kill failed");
         public void RequestStop() { }

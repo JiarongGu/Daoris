@@ -177,8 +177,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     /// (`FILE_ID_INFO`: the volume and a file id unique on it, ReFS's too): a name beside it renamed or deleted, or a read of
     /// its tree refused, ends the watch as gone only when the path no longer names that folder, so a rename of its case
     /// alone, or a namesake in a folder that tells case apart, leaves it. The names beside it are watched first, so no
-    /// rename falls before the tree is out, and the path is looked at once both are. A read refused while the folder is still
-    /// there ends the watch with the refusal, for its reader to watch again: .NET's watcher stops at one. Paths are told as
+    /// rename falls before the tree is out, and the path is looked at once both are. A read, or a look at the path, refused
+    /// while the folder is still there ends the watch with the refusal, for its reader to watch again: .NET's watcher stops
+    /// at one. A folder deleted whose name waits for another program's handle is gone. Paths are told as
     /// the caller wrote the folder.</summary>
     public IWatch Watch(FilePath folder, int most, Func<FilePath, bool>? skip = null)
     {
@@ -264,21 +265,25 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
     }
 
-    /// <summary>The folder's volume and file id: what it is, whatever its name; none where the path names nothing. A look
-    /// the system refuses is told as the refusal, never as a folder gone.</summary>
-    static (ulong Volume, ulong Low, ulong High)? Identity(FilePath path)
+    /// <summary>The folder's volume and file id: what it is, whatever its name; none where the path names nothing, or a
+    /// folder deleted whose name waits only for another program's handle to close (STATUS_DELETE_PENDING, which the system
+    /// tells as a denial). Any other look the system refuses is told as the refusal, never as a folder gone.</summary>
+    internal static (ulong Volume, ulong Low, ulong High)? Identity(FilePath path)
     {
         using var handle = CreateFileW(Native(path), 0x80, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);   // FILE_READ_ATTRIBUTES
         if (handle.IsInvalid)
         {
-            var error = Marshal.GetLastPInvokeError();
-            return error is NotFound or PathNotFound ? null : throw Failure(path, error);
+            var (error, status) = (Marshal.GetLastPInvokeError(), RtlGetLastNtStatus());
+            return error is NotFound or PathNotFound || status == DeletePending ? null : throw Failure(path, error);
         }
         if (!GetFileInformationByHandleEx(handle, FileIdInfo, out var info, (uint)Marshal.SizeOf<FileId>())) throw Failure(path, Marshal.GetLastPInvokeError());
         return (info.VolumeSerialNumber, info.Low, info.High);
     }
 
-    const int FileIdInfo = 18;
+    const int FileIdInfo = 18, DeletePending = unchecked((int)0xC0000056);
+
+    [DllImport("ntdll.dll")]
+    static extern int RtlGetLastNtStatus();   // the status behind the last error, read at once after the call that set it
 
     [StructLayout(LayoutKind.Sequential)]
     struct FileId

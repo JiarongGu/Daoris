@@ -79,7 +79,7 @@ public interface IGroup : IProcesses, IAsyncDisposable
     void Kill();
 
     /// <summary>What every program in it and in its groups has used, read now, those that ended included; once it has ended,
-    /// what they had used at its end.</summary>
+    /// what they had used at its end, or, where that reading failed, an <see cref="InvalidOperationException"/>.</summary>
     Usage Measure();
 
     /// <summary>Holds every program in it and in its groups to these caps from now on, in place of those before, and arms the
