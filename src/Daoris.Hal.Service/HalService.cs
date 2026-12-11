@@ -56,10 +56,7 @@ public sealed class HalService
                 await Answer(d.Message, asker, (FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
             else if (await seat.Take(d).ConfigureAwait(false) is { } taken)
                 using (taken.Attachment)
-                {
-                    var said = await Act(m, taken.Attachment, taken.Ended).ConfigureAwait(false);
-                    if (!taken.Ended.IsCancellationRequested) await Answer(d.Message, asker, said).ConfigureAwait(false);   // an ended request hears no answer
-                }
+                    await Answer(d.Message, asker, await Act(m, taken.Attachment, taken.Ended).ConfigureAwait(false)).ConfigureAwait(false);
         }
         (await seat.Done(d).ConfigureAwait(false))?.Dispose();
     }
