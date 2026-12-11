@@ -7,8 +7,8 @@ reopen it — and a decision that was *considered and rejected* is recorded too,
 someone reverses it later and rediscovers the problem.
 
 **Each decision is its own file, `docs/decisions/D<n>.md`**, the number unpadded, so the path is the
-citation: D19 is `docs/decisions/D19.md`. A citation of this page with a number, written while the
-decisions were one file here, means that number's file. A file holds its entry, its `## D<n> — …` heading
+citation: D19 is `docs/decisions/D19.md`. A number cited before the renumbering of 2026-12-12 is an old
+number, which history keeps, not a file's. A file holds its entry, its `## D<n> — …` heading
 first, and the notes that amend it, each appended at its end after a blank line, dated and headed by the
 work that made it; an amendment written elsewhere leaves a pointer there instead.
 
