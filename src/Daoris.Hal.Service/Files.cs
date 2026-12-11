@@ -38,7 +38,7 @@ sealed class Files(IFiles files)
                     break;
                 case HalProtocol.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
                 case HalProtocol.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
-                case HalProtocol.Delete: await files.DeleteAsync(path, (m.Attrs[HalProtocol.Tree] as Value.Text)?.V == "true", ended).ConfigureAwait(false); break;
+                case HalProtocol.Delete: await files.DeleteAsync(path, (m.Attrs[HalProtocol.Recursive] as Value.Text)?.V == "true", ended).ConfigureAwait(false); break;
                 default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return new(null, "");

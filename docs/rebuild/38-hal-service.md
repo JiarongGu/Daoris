@@ -81,8 +81,8 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   stand-ins and the kernel on an in-memory record with the fake clock. Two units hold the split: `hal-protocol` (the
   kernel) and `hal-service` (the kernel, the platform, the protocol), the tests under the service.
 - **The acts.** Each is a request to `hal` with a deadline: `file.stat@1`, `file.write@1`, `file.folder@1`,
-  `file.move@1`, `file.delete@1` (a file or an empty folder; with `tree`, a folder and all it holds). The subject and the
-  attribute `path` are the path in its one printed form; a move adds `target`, a tree delete `tree` as the text `true`
+  `file.move@1`, `file.delete@1` (a file or an empty folder; with `recursive`, a folder and all it holds). The subject and the
+  attribute `path` are the path in its one printed form; a move adds `target`, a tree delete `recursive` as the text `true`
   (absent is false; `msg.to` is the address). The gate reads them, and the service
   acts on them alone, never on a body: it refuses `BadName` a path in another form or a subject other than the path,
   and answers `Other` an act not sent to `hal` (the principal's own box is no way around the rules on `hal`).

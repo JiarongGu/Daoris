@@ -127,7 +127,7 @@ public sealed class HalServiceTests
         var write = rig.Hal.WriteWholeAsync("/a/x.txt", Content("x"), rig.Until);
         var writing = await held.Next();
         var deadline = rig.Clock.Now.AddSeconds(30);
-        var delete = rig.Hal.DeleteAsync("/a", deadline, tree: true);
+        var delete = rig.Hal.DeleteAsync("/a", deadline, recursive: true);
         Assert.True((await rig.Hal.StatAsync("/b", rig.Until)).Done);   // read after the delete, on another path: done beside the write
         writing.LetGo();
         Assert.True((await write.WaitAsync(Patience.Token)).Done);

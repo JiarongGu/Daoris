@@ -22,8 +22,8 @@ public sealed class HalClient(Seat seat)
     public Task<CallResult> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
         Plain(File(HalProtocol.Move, path, (HalProtocol.Target, Value.Of(target))), deadline, notBefore, null, cancel);
 
-    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool tree = false, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Delete, path, (HalProtocol.Tree, tree ? Value.Of("true") : null)), deadline, notBefore, null, cancel);
+    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
+        Plain(File(HalProtocol.Delete, path, (HalProtocol.Recursive, recursive ? Value.Of("true") : null)), deadline, notBefore, null, cancel);
 
     /// <summary>A group in the group named, or in the machine's place, held to the caps given; a cap it reaches is told to `tell`, or the caller's box.</summary>
     public Task<CallResult<GroupOpened>> OpenGroupAsync(DateTimeOffset deadline, string? within = null, long? owner = null, GroupCaps? caps = null,

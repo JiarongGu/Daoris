@@ -7,7 +7,7 @@ namespace Daoris.Hal.Protocol;
 
 /// <summary>Hal's address and its kinds (`38-hal-service.md`): each act a request to `hal` whose subject is the name it acts on, answered by a reply,
 /// `hal.done@1` or `hal.fault@1` (its `fault` the platform's kind). A file act's subject and attribute `path` are the path in its one printed form (a move
-/// adds `target`, a tree delete `tree` as the text `true`; `msg.to` is the address); a group's or a program's act names its group or tree and the owner
+/// adds `target`, a tree delete `recursive` as the text `true`; `msg.to` is the address); a group's or a program's act names its group or tree and the owner
 /// of it, and its events (`proc.ended@1`, `group.reached@1`) are Hal's own messages.</summary>
 public static class HalProtocol
 {
@@ -16,8 +16,8 @@ public static class HalProtocol
     public const string OpenGroup = "group.open@1", CapGroup = "group.cap@1", StopGroup = "group.stop@1", KillGroup = "group.kill@1", EndGroup = "group.end@1",
         Start = "proc.start@1", StopTree = "proc.stop@1", KillTree = "proc.kill@1", Environment = "proc.environment@1";
     public const string Done = "hal.done@1", Fault = "hal.fault@1", ProcEnded = "proc.ended@1", GroupReached = "group.reached@1";
-    public const string Path = "path", Target = "target", Tree = "tree", FaultKind = "fault";
-    public const string In = "in", Owner = "owner", Tell = "tell", Group = "group", Program = "program", Args = "args", Cwd = "cwd", Env = "env",
+    public const string Path = "path", Target = "target", Recursive = "recursive", FaultKind = "fault";
+    public const string In = "in", Owner = "owner", Tell = "tell", Group = "group", Tree = "tree", Program = "program", Args = "args", Cwd = "cwd", Env = "env",
         MemoryNotice = "memory_notice", Processors = "processors", Processes = "processes", End = "end", Code = "code", For = "for", Cap = "cap";
 
     /// <summary>The observer address whoever opens the service binds to `hal`, to learn which principal ended: the kernel's word to its parent's box.</summary>
