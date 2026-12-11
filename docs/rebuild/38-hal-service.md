@@ -110,8 +110,8 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   bounds a whole write, its content's copy included, and a delete), acts, answers, then settles it.
 - **The calls** (`HalClient`) are each one call of the caller's own seat (`Seat.CallAsync`, slice 4) and return its
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
-  said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply, which only the act's holder may send,
-  so no other principal can end a call, and a caller needs no loop; a call's token takes the act back. A reply it
+  said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply to its call,
+  so a caller needs no loop; a call's token takes the act back. A reply it
   cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart ends
   `Interrupted` as its run's kernel stops; what its act came to reaches the caller's next seat as a plain message
   (`kernel.interrupted` for an act taken, the reply of one not yet taken, carried out in the new run while its deadline holds;
