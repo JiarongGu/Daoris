@@ -373,6 +373,7 @@ public sealed class CoreTests
         var held = b.Send(a, Note(c));
         b.Send(a, Verb(Kinds.Cancel, new { seq = held.Seq }));
         Assert.Equal("cancelled", b.Outcome(held.Seq));
+        Assert.Equal(held.Seq, b.To(Boxes.Of(a), Kinds.Ended).Single().Message.Cause);   // its sender told, as a call learns its end
         Assert.Empty(b.S.Requests);
         Assert.Equal(Verdict.Denied, b.Send(c, Verb(Kinds.Cancel, new { seq = held.Seq })).Verdict);
     }
@@ -386,11 +387,12 @@ public sealed class CoreTests
         var denied = b.Send(a, Note(c) with { NotBefore = b.Now.AddMinutes(1) }).Seq;
         var lost = b.Send(a, new Message("ping@1", Boxes.Of(d), "t") { NotBefore = b.Now.AddMinutes(1) }).Seq;
         var held = b.Send(a, new Message("hold@1", Boxes.Of(d), "t")).Seq;
-        b.Register(b.Owner, "closed", Rule(Effect.Deny, "note@1"));
+        var unread = b.Send(a, new Message("hold@1", Boxes.Of(c), "t")).Seq;   // judged again, it asks a holder no one reads
+        b.Register(b.Owner, "closed", Rule(Effect.Deny, "note@1"), Rule(Effect.Ask, "hold@1", Boxes.Of(c)) with { Holder = "nobody" });
         b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = d }));
-        b.Send(b.Owner, Answer(b.To(b.OwnerBox, Kinds.Ask).Single().Seq, "once"));
+        foreach (var ask in b.To(b.OwnerBox, Kinds.Ask).ToList()) b.Send(b.Owner, Answer(ask.Seq, "once"));
         b.Pass(TimeSpan.FromMinutes(1));
-        Assert.All(new[] { denied, lost, held }, seq => Assert.Single(b.To(Boxes.Of(a), Kinds.Refused), m => m.Message.Cause == seq));
+        Assert.All(new[] { denied, lost, held, unread }, seq => Assert.Single(b.To(Boxes.Of(a), Kinds.Refused), m => m.Message.Cause == seq));
     }
 
     [Fact]
@@ -416,8 +418,8 @@ public sealed class CoreTests
         b.Send(a, Verb(Kinds.Cancel, new { seq = ownWithdrawn }));   // an asker that took its own request is its taker too
         var orphaned = Ask(taker, c);
         b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = a }));
-        var (timedOut, ended) = ($"{asker} {Kinds.TimedOut}", $"{taker} {Kinds.Ended}");
-        Assert.Equal([timedOut, $"{taker} {Kinds.TimedOut}, {timedOut}", $"{timedOut}, {timedOut}", timedOut, ended, $"{asker} {Kinds.Ended}", ended],
-            new[] { untaken, late, own, caught, withdrawn, ownWithdrawn, orphaned }.Select(Told));
+        var (timedOut, ended, told) = ($"{asker} {Kinds.TimedOut}", $"{taker} {Kinds.Ended}", $"{asker} {Kinds.Ended}");
+        Assert.Equal([timedOut, $"{taker} {Kinds.TimedOut}, {timedOut}", $"{timedOut}, {timedOut}", timedOut, $"{ended}, {told}", $"{told}, {told}", ended],
+            new[] { untaken, late, own, caught, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a cancel is told to its sender too
     }
 }

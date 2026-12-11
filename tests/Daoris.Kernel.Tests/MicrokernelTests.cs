@@ -205,11 +205,17 @@ public sealed class MicrokernelTests
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "token@1");
         await root.SendAsync(Verb(Kinds.AddressBind, new { name = "window", holder = Boxes.Of(owner), observes = new { kind = "token@*" } }));
-        var seatC = kernel.Attach(c);
-        await kernel.Attach(a).SendAsync(new Message("token@1", Boxes.Of(c), "s") { Body = "sk-xyz", Access = ImmutableArray.Create(Boxes.Of(c)) });
+        var (seatA, seatC) = (kernel.Attach(a), kernel.Attach(c));
+        await seatA.SendAsync(new Message("token@1", Boxes.Of(c), "s") { Body = "sk-xyz", Access = ImmutableArray.Create(Boxes.Of(c)) });
         Assert.Equal("sk-xyz", (await seatC.Inbox.ReadAsync(Patience.Token)).Message.Message.Body);
         var seen = await root.Inbox.ReadAsync(Patience.Token);
         Assert.Equal(("window", ""), (seen.Reader, seen.Message.Message.Body));   // the observer gets the envelope, never the body
+
+        var call = seatA.CallAsync(new Message("token@1", Boxes.Of(c), "s2") { Request = true, Deadline = clock.Now.AddHours(1) });
+        var asked = (await seatC.Inbox.ReadAsync(Patience.Token)).Message;
+        await seatC.SendAsync(new Message("token@1", Boxes.Of(a), "s2") { ReplyTo = asked.Seq, Body = "sk-abc", Access = ImmutableArray.Create(Boxes.Of(c)) });
+        var reply = (await call.WaitAsync(Patience.Token)).Reply!;
+        Assert.Equal(("token@1", ""), (reply.Message.Kind, reply.Message.Body));   // a reply its caller's access does not name: the envelope only
     }
 
     [Fact]
@@ -323,12 +329,15 @@ public sealed class MicrokernelTests
         await reader.SendAsync(Reply((await reader.Inbox.ReadAsync(Patience.Token)).Message));
         var orphaned = caller.CallAsync(Act(ending));
         await root.SendAsync(Verb(Kinds.PrincipalEnd, new { principal = ending }));
+        var leaving = kernel.Attach(await Start(root));
+        var cut = leaving.CallAsync(Act(reader.Principal, "task-5"));   // its own principal ends while it waits
+        await root.SendAsync(Verb(Kinds.PrincipalEnd, new { principal = leaving.Principal }));
         var deadline = clock.Now.AddSeconds(30);
         var late = caller.CallAsync(Act(reader.Principal, "task-4") with { Deadline = deadline });
         await clock.UntilWaiting(deadline, Patience.Token);
         clock.Now = deadline;
-        var words = (await Task.WhenAll(held, released, orphaned, late).WaitAsync(Patience.Token)).Select(r => (r.Word, r.Reply is null));
-        Assert.Equal([(Kinds.Refused, true), (null, false), (Kinds.Ended, true), (Kinds.TimedOut, true)], words);
+        var words = (await Task.WhenAll(held, released, orphaned, cut, late).WaitAsync(Patience.Token)).Select(r => (r.Word, r.Reply is null));
+        Assert.Equal([(Kinds.Refused, true), (null, false), (Kinds.Ended, true), (Kinds.Interrupted, true), (Kinds.TimedOut, true)], words);
         var about = await caller.Inbox.ReadAsync(Patience.Token);
         Assert.Equal(("done@1", (long?)act.Seq), (about.Message.Message.Kind, about.Message.Message.Cause));
         Assert.False(caller.Inbox.TryRead(out _));
@@ -390,6 +399,19 @@ public sealed class MicrokernelTests
         stop.Cancel();
         Assert.Equal(Kinds.Ended, (await withdrawn.WaitAsync(Patience.Token)).Word);
         await Fired(taken!.Ended);
+
+        var sent = caller.CallAsync(Act(reader.Principal, "task-4"));
+        var cut = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
+        await caller.SendAsync(Verb(Kinds.Cancel, new { seq = cut!.Request.Seq }));   // a cancel not the token's: the record's notice ends the call
+        await Fired(cut.Ended);
+        Assert.Equal(Kinds.Ended, (await sent.WaitAsync(Patience.Token)).Word);
+
+        using var own = new CancellationTokenSource();
+        var mine = reader.CallAsync(Act(reader.Principal, "task-5"), cancel: own.Token);   // its own box: two notices, the take served first
+        var self = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
+        own.Cancel();
+        await Fired(self!.Ended);
+        Assert.Equal(Kinds.Ended, (await mine.WaitAsync(Patience.Token)).Word);
 
         using var after = new CancellationTokenSource();
         var answered = caller.CallAsync(Act(reader.Principal, "task-3"), cancel: after.Token);
