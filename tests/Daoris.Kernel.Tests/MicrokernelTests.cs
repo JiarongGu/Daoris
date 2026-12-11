@@ -314,7 +314,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_maker_holding_only_its_own_seat_receives_its_childs_seat_with_its_id_and_a_create_the_gate_refuses_hands_none()
+    public async Task A_maker_holding_only_its_own_seat_receives_its_childs_seat_with_its_id_and_a_create_the_gate_refuses_or_a_resend_hands_none()
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
@@ -337,9 +337,18 @@ public sealed class MicrokernelTests
         Assert.Equal(told.Seq, (await child.Inbox.ReadAsync(Patience.Token)).Message.Seq);   // and it reads the child's box
 
         var refused = await child.SendAsync(Verb(Kinds.PrincipalCreate, new { seat = true }));
-        Assert.Equal((Verdict.Denied, (Seat?)null), (refused.Verdict, refused.Seat));
-        Assert.Null((await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { name = "owner", seat = true }))).Seat);   // a live name the maker did not make: its id, no seat
-        Assert.Null((await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { }))).Seat);   // a create that asks for none
+        Assert.Equal((Verdict.Denied, (long?)null, (Seat?)null), (refused.Verdict, refused.Made, refused.Seat));
+        var owner = await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { name = "owner", seat = true }));
+        Assert.Equal((Verdict.Delivered, (long?)root.Principal, (Seat?)null), (owner.Verdict, owner.Made, owner.Seat));   // a live name the maker did not make: its id, no seat
+        var bare = await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { }) with { Key = "bare" });
+        Assert.Equal((Verdict.Delivered, made.Made + 1, (Seat?)null), (bare.Verdict, bare.Made, bare.Seat));   // a create that asks for none
+        var seated = await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { seat = true }) with { Key = "seated" });
+        Assert.Equal(seated.Made, seated.Seat?.Principal);
+        foreach (var (key, first) in new[] { ("bare", bare), ("seated", seated) })   // a resend is the first send, and hands no seat whatever it asks
+        {
+            var resent = await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { seat = true }) with { Key = key });
+            Assert.Equal((Verdict.Delivered, first.Made, (Seat?)null), (resent.Verdict, resent.Made, resent.Seat));
+        }
     }
 
     [Fact]
@@ -354,8 +363,11 @@ public sealed class MicrokernelTests
         var made = (await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { seat = true }))).Seat!;
         await maker.SendAsync(Reply(act), made);
         var given = Assert.IsType<Seat>((await call.WaitAsync(Patience.Token)).Attachment);
+        Assert.Same(made, given);   // the very seat its maker received
         var spoke = await given.SendAsync(new Message("done@1", Boxes.Of(maker.Principal), "task-1"));
         Assert.Equal((made.Principal, Verdict.Delivered), (store.Get(spoke.Seq)!.From!.Value, spoke.Verdict));   // its reader speaks as the child
+        var told = await root.SendAsync(new Message("done@1", Boxes.Of(made.Principal), "task-1"));
+        Assert.Equal(told.Seq, (await given.Inbox.ReadAsync(Patience.Token)).Message.Seq);   // and reads the child's box
 
         var lost = (await maker.SendAsync(Verb(Kinds.PrincipalCreate, new { seat = true }))).Seat!;
         var deadline = clock.Now.AddSeconds(30);
