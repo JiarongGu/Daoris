@@ -267,8 +267,9 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   it once. An act asked and not yet taken is handed to the new service and carried out once, in the new run, while its
   deadline holds: its attachment is gone, so a write answers `Other`, and a start does start, its reply a plain message
   at its caller's next seat, the streams that seat's once it settles the reply. The kernel's queue is durable on
-  purpose. The table is memory only: an act naming an old tree or group answers `NotFound`, a lease still held refuses
-  `Ended`, and names are seqs, so no new thing takes an old one.
+  purpose. The table is memory only: an act naming an old tree or group answers `NotFound`, and names are seqs, so no new
+  thing takes an old one. A lease still held refuses `Ended`, ended by the old run's drain as by a stop: the stop case
+  checks that, not the restart's.
 - **A record that refuses.** A batch the record refuses is undone and its senders told; the kernel's own tick then waits
   no less than the retry span `Microkernel.Open` requires of its opener (no default: configuration will seed it) until a
   batch is written, so an overdue timer is tried once a span, while a seat's send is still tried at once (D20's note).
