@@ -36,7 +36,7 @@ export function table(root: string): string {
     "",
     "- **live:** a current document cites it (named; a harvest sheet does not count);",
     "- **superseded:** a later decision replaced it whole, and its file says so under its title (`**Superseded by Dn.**`);",
-    "- **history:** no current document relies on it; most describe the product before the rebuild (D379).",
+    "- **history:** no current document relies on it; most describe the product before the rebuild (D4).",
     "",
     `${count("live")} live, ${count("superseded")} superseded, ${count("history")} history.`,
     "",
