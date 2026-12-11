@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using static Daoris.Hal.Service.Attributes;
@@ -45,9 +46,10 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths)
                 case HalProtocol.Start: return Start(m, seq, asker, taken.Attachment as ProgramEnvironment);
                 case HalProtocol.StopTree: Named<ITree>(m, HalProtocol.Tree).RequestStop(); break;
                 case HalProtocol.KillTree: Named<ITree>(m, HalProtocol.Tree).Kill(); break;
-                default:
+                case HalProtocol.Environment:
                     Subject(m, null);
                     return new(null, HalProtocol.ToBody(processes.RequiredEnvironment));
+                default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return new(null, "");
         }
