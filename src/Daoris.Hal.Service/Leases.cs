@@ -84,11 +84,17 @@ sealed class Leases(IFiles files, Table table)
             if (tell) await Tell(how, why).ConfigureAwait(false);
         }
 
-        public Task Answered(bool delivered)
+        public async Task Answered(bool delivered)
         {
             (LeaseOrWatchEnd How, string? Why)? over;
-            lock (gate) (this.delivered, over) = (delivered, end);
-            return !delivered ? table.Forget(Name) : over is { } e ? Tell(e.How, e.Why) : Task.CompletedTask;
+            Task? closing;
+            lock (gate) (this.delivered, over, closing) = (delivered, end, ending);
+            if (!delivered) await table.Forget(Name).ConfigureAwait(false);
+            else if (over is { } e)
+            {
+                await closing!.ConfigureAwait(false);   // told after its release, as an end after the answer is
+                await Tell(e.How, e.Why).ConfigureAwait(false);
+            }
         }
 
         /// <summary>The table's: its holder's principal ended, or Daoris stops.</summary>
