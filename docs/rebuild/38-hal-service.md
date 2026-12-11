@@ -39,17 +39,19 @@ kernel's verbs).
   project, since a test project references only what its unit may.
 
 ## The cost
-Measured by a test (section 9). An act answered, a stat or a whole write, is six rows (the ask and its decision, the
-take, the answer and its decision, the request's end) in four commits (the ask, the take, the answer, the call's
-settling of it). A start and its end, a lease's life and a watch's life are each eight rows in six commits: the act's,
-then the event, its decision and its reader's settling. A principal's end is four rows (the verb, the kernel's notice,
-and their decisions) in two commits, Hal's reading of the notice the second. A file's content and a program's bytes are
-never among them, though a start's environment is, in its act. A row is about 107 bytes on disk, measured once on a
-file over 1,000 stats of short paths; a longer path makes the rows that name it longer. A busy agent-hour (18,000
-reads, each an act answered as a stat is, 1,800 writes, 180 starts) is 120,240 rows, about 13 MB, in at most 80,280
-commits, fewer as acts run at once: a mix of 100 stats, 10 writes and a start, eight at once, took 51 to 60 commits
-where one at a time takes 446. Five busy sessions write about 65 MB an hour before retention. The record's period
-segments and the retention service (record readers, this layer) bound it.
+The rows and commits of each act are a test's (section 9). An act answered, a stat or a whole write, is six rows (the
+ask and its decision, the take, the answer and its decision, the request's end) in four commits (the ask, the take, the
+answer, the call's settling of it). A start and its end, a lease's life and a watch's life are each eight rows in six
+commits: the act's, then the event, its decision and its reader's settling. A principal's end is four rows (the verb,
+the kernel's notice, and their decisions) in two commits up to Hal's settling of the notice; its parent's reading of it
+is one more. A file's content and a program's bytes are never among them, though a start's environment is, in its act.
+Two numbers were measured once, on 2026-12-12, and no test pins them. A row is about 107 bytes on disk: a temporary
+case ran 1,000 stats of short paths through the service on a file, and the file's length once the record closed, over
+the rows written, gave it; a longer path makes the rows that name it longer. A mix of 100 stats, 10 writes and a start,
+eight at once, took 51 to 60 commits in six runs of the counts test, where one at a time takes 446; how many share a
+commit is the scheduling's. A busy agent-hour (18,000 reads, each an act answered as a stat is, 1,800 writes, 180
+starts) is then 120,240 rows, about 13 MB, in at most 80,280 commits. Five busy sessions write about 65 MB an hour before
+retention. The record's period segments and the retention service (record readers, this layer) bound it.
 
 ## Slices
 1. The kernel tells a taker its request ended without its answer.
@@ -268,9 +270,9 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   no less than the retry span `Microkernel.Open` requires of its opener (no default: configuration will seed it) until a
   batch is written, so an overdue timer is tried once a span, while a seat's send is still tried at once (D20's note).
 - **The rows measured** (the cost, above): one test runs each act alone through a record that counts the rows and the
-  commits it writes, then the mix. The mix's rows are the sum of its acts' (nothing grows with a session), its commits
-  fewer (group commit), and afterwards the record holds no open request, nothing owed and nothing waiting: what the
-  kernel reads at its open does not grow with a session either. The bytes a row were measured once, on a file.
+  commits it writes, then the mix. The mix's rows are the sum of its acts' (nothing grows with a session); its commits
+  are not asserted. Afterwards the three queues the kernel reads back at its open are empty: no open request, no row
+  owed, no message waiting. The bytes a row and the mix's commits were measured once, as the cost says.
 - **Left out:** telling the owner the record is failing (the surface's), time per act (the machine's), listing what was
   cut (the record readers'), retention and segments, opening leases and watches again (their holders'), and refusing in a
   new run a start asked in the last.
