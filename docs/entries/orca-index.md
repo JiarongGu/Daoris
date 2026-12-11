@@ -59,7 +59,7 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   through a gate that admits a tree kill per site and a ladder that proves the exit. Daoris: to take (a stub or adapter
   can still outlive its parent after a test or a crash): read these before fixing ours; a job object per child is the C#
   counterpart.
-- **One hardened spawn.** `src/packages/process-host/` (the gate is `process-tree-kill-gate` in it, imported by the Codex
+- **One spawn path.** `src/packages/process-host/` (the gate is `process-tree-kill-gate` in it, imported by the Codex
   file above; its own file not read), `src/main/provider-process/provider-process-spawn.ts`,
   `src/main/provider-process/provider-stderr-tail.ts`. Daoris: partly taken (Agents spawn through one place); not
   verified that nothing else spawns directly.
@@ -214,7 +214,7 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   Daoris: to take (the scheduler holds the machine, with a tray); timed work dies on sleep.
 - **MCP servers: one list, chosen per agent and place.** `src/renderer/src/components/settings/mcp-servers/McpServersPane.tsx`,
   `src/renderer/src/components/settings/mcp-servers/McpServerWorkspacesGroup.tsx`. Daoris: to take as columns of the cast
-  table (the roles and reach page); secrets stay confidential.
+  table (the roles and reach page).
 - **Per-agent command, args and env overrides.** `src/renderer/src/components/settings/agents/launch/AgentCatalogRow.tsx`.
   Daoris: later, in `daoris.json` per workspace, not a window row.
 - **Notification categories, suppress while focused.** `src/renderer/src/components/settings/notifications/NotificationsPane.tsx`.

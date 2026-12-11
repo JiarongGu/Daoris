@@ -14,7 +14,7 @@ again as layer 1 from a purpose brief. The slices below record what was built.
 | Ring | Units | May reference |
 |---|---|---|
 | core | Kernel (nouns, the act, ports, the bus, folds, pure decisions); Access; Work; Sessions; Syscalls (slice 7) | the kernel, and the core below it |
-| OS | Drivers; Hal (processes and jobs now; files of the record, the pipe, DPAPI in slice 5) | the kernel |
+| OS | Drivers; Hal (processes and jobs now; files of the record and the pipe in slice 5) | the kernel |
 | shell | Views, Page, Desktop; the Host (the one composition) | the kernel; any |
 | programs | Copies, Delivery, Map, Plugins (frozen: only the moves the core slices make) | the kernel and the programs they build on |
 

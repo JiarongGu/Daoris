@@ -25,7 +25,7 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 
 public sealed class FileStore            // one JSON document per file, written whole
 {
-    public FileStore(string root, bool spares = true);    // without spares (secrets'), no previous file is kept or read
+    public FileStore(string root, bool spares = true);    // without spares, no previous file is kept or read
     public T? Read<T>(string name);                       // the file, else its spare, else null
     public void Write<T>(string name, T value);           // temp + flush + rename; the previous file kept as the spare
     public IDisposable Lock(string name, TimeSpan wait);  // an exclusive lock file; throws naming the holder past `wait`
@@ -142,17 +142,13 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 - **Gemini CLI** (`gemini-cli`): everything of it is in `src/Daoris.Drivers/Providers/Gemini/` (adapter, ACP dialect, key check, takeover);
   nothing outside names it but the registration line in `AgentAdapter` and the catalogues. The npm package `@google/gemini-cli` pinned at
   0.72.1 (`AgentAdapter.Pin`: an update takes it, another version named is refused before anything installs), run under Node as
-  `gemini --acp`. **Its key**: pasted on the provider's row (a confidential field; the row's one Sign in is the form's send) with the model
+  `gemini --acp`. **Its key**: pasted on the provider's row (the row's one Sign in is the form's send) with the model
   to check it with, or again on a keyed account's card (the card's form: a key given replaces the account's, left empty the one it has is
-  checked again); `Accounts.GiveKey` seals it in Daoris's own store (`Kernel/SecretStore`: one document a key through a `FileStore` that
-  keeps no spare, so a replaced key never survives on disk nor is read back, in a folder beside the accounts' records under no home,
-  holding only the bytes the kernel's `IProtection` port sealed; the Host wired Windows's DPAPI for the current user, a call now the platform's
-  Windows seal (`SystemSeal`, D417), which the Host wires again once it is rebuilt, and with none wired it keeps nothing and says so; a file it cannot read is passed over with a
+  checked again); `Accounts.GiveKey` keeps it in Daoris's own store (`Kernel/SecretStore`: one document a key through a `FileStore` that
+  keeps no spare, in a folder beside the accounts' records under no home; a file it cannot read is passed over with a
   fault traced and tried again at its next use, only what was read kept), the model among the records; a second gift replaces the first,
-  *Remove* deletes it. DPAPI stops a plain read of the file, not a process of the same user, which can ask Windows to open it as Daoris
-  does: the boundary against that is design 46's gate on reads of Daoris's home. Only the transport reads the key (`TransportStart.Key`), into ACP
-  `authenticate` `_meta["api-key"]`; never an environment, a file, an argument, a log, a row or a fact. Gemini keeps it there in memory
-  alone: 0.72.1's `authenticate` (`acpRpcDispatcher.ts`) holds it in the dispatcher and passes it to `refreshAuth`, which saves nothing,
+  *Remove* deletes it. Only the transport reads the key (`TransportStart.Key`), into ACP `authenticate` `_meta["api-key"]`. Gemini keeps
+  it there in memory alone: 0.72.1's `authenticate` (`acpRpcDispatcher.ts`) holds it in the dispatcher and passes it to `refreshAuth`, which saves nothing,
   and writes only `security.auth.selectedType` to the home's settings; `saveApiKey` (the system keychain's `gemini-cli-api-key`) is called
   by its interactive dialog alone (`AppContainer.tsx`). A run of a keyed kind with no key held never starts its agent and signs the account out: Gemini would read that keychain
   instead (`contentGenerator.ts` createContentGeneratorConfig, `apiKey || GEMINI_API_KEY || loadApiKey()`). The sign-in checks key and model
@@ -164,16 +160,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   its session's setup threw: `acpRpcDispatcher.ts`, `acpSessionManager.ts` newSession) is read one way (`AcpTransport.SignsOut`, for a run's
   opening and a sign-in alike): a sign-out only where its words refuse the key ("API key not valid", "Gemini API key is missing or not
   configured"); any other is a failed start in its words; and with a key given the transport never falls to another sign-in of the agent's
-  (Google's own login). **The seal's first form** (design 46), one `Seal` a run, over the values the store holds as it starts and since (a
-  key removed while it runs stays masked), searched for in an agent's text as Daoris writes what it keeps or shows, never by editing what
-  the agent asks: the stream of its words in `RunCore` (the end that may begin a value is held until it is found whole, and handed on at
-  a message's end, the turn's, the run's or a cancel's, a value's first eight characters or more left unfinished masked; a value split
-  across two messages is not a case it covers), its error stream's lines as they arrive, before the tail is cut (another stream of the same
-  seal), and the words the transport puts together (`TransportStart.Clean`: a last message, a refusal's words, a sign-in's words the fleet logs). An
-  ask whose request, serialized whole (its title, its arguments, a property's name; a value looked for as the writer escapes it), holds a value is refused by the transport before the gate
-  or the run's mode answers it ("this request carries a key Daoris holds"): no stage rewrites the act the gate decides on (design 46), and
-  no agent needs its key in a command or a path. Every occurrence of every value is masked as one, so a short value inside a longer one
-  unmasks none of it. An echo the agent encodes (base64 and the like) is not found: that is design 46's slice 6.
+  (Google's own login).
   **Takeover**: home `GEMINI_CLI_HOME` (the account's folder); folder untrusted (`GEMINI_CLI_TRUST_WORKSPACE=false`); `--approval-mode
   default`; an ask-all admin policy (refusing `save_memory`) by `--admin-policy` from the fleet's run area (`AgentFleetOptions.Scratch`,
   the Host's `agents/launch`; a launch without one is refused), never the home or the copy; `--allowed-mcp-server-names daoris`;
@@ -285,8 +272,7 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
 - **Launch environment**, in order: inherited variables cleared; every other agent's credential and home dropped; every
   variable named for an agent or its maker dropped by its prefix (`CLAUDE`, `ANTHROPIC`, `CODEX`, `OPENAI`, `DEEPSEEK`, `GEMINI`)
   and the keys a maker names apart from its plain settings (Google's `GOOGLE_API_KEY`, `GOOGLE_GENAI_API_KEY`,
-  `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_ACCESS_TOKEN`): so an owner's own Gemini key reaches no agent's shell, and a session never
-  bills pay-per-use; the variables that move where the launched agent sends its credential (`AgentAdapter.AuthVariables`); every `DAORIS_` variable stripped; the account's home
+  `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_ACCESS_TOKEN`): so a session never bills pay-per-use; the variables that move where the launched agent sends its credential (`AgentAdapter.AuthVariables`); every `DAORIS_` variable stripped; the account's home
   variable; the pin and update switches; `ENABLE_TOOL_SEARCH=false`; the agent's own program from its install
   (Claude: `CLAUDE_CODE_EXECUTABLE` and the program of its usage command; Codex: the program of its usage command); and for a run given who commits (`StartRequest.CommitAs`, a builder's: Copies' `CommitIdentity` of its copy) `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, so a commit in the agent's own shell is by the repository, never the machine's global identity (it limits nothing). Homes are created before the start.
 - **Accounts** keep the latest facts in `agents/accounts/accounts.json` through `FileStore`.
@@ -330,10 +316,9 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   A read that gets nothing carries a `UsageFailure` and its attempted source where there is a probe.
   `UsageFailureKind` holds the outcomes something produces today: a dead sign-in, one that needs a refresh, a limit, an
   unstartable CLI, an empty answer and unknown. A provider slice adds its transport, server and parse kinds with their first producer. Its `agents.read.*` words give the local reason in English and Chinese, including the
-  account's wait, a backoff with the last failure, an exit code and redacted error line, and the read timeout.
+  account's wait, a backoff with the last failure, an exit code and error line, and the read timeout.
   `UsageRead.Why` supplies those same words to the card's refusal, the `<id>/read-failed` row and the host log.
-  `IAgents.WhyNoUsage` gives the last failure. `Redaction.Line` masks userinfo, token-shaped strings and machine paths
-  in an exit's error line, up to 200 characters.
+  `IAgents.WhyNoUsage` gives the last failure.
   The rows use the five-hour and weekly titles for those periods and say other durations in days, hours, minutes or seconds.
   Claude's per-model window titles keep their provider wording.
   A window past its reset reads free since then (a `window` row reading "Free", reset {at}, share 0, from `AccountJudge.Lapsed`),

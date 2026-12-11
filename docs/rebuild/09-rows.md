@@ -63,15 +63,11 @@ public interface IRowSource
   it does not show (the plan an Apply row applies, the digest switching a plugin on grants). The Kernel's ceiling (2,090 /
   1,400, `tools/units.json`) is the measured lines since it holds this feed, which eight units' sources each repeated before.
 - **Acts are the only buttons.** A press names a verb the row offered; anything else is refused with its words.
-- **No machine path, credential or account secret in any field.** A shared host may relay rows; a row is safe to show
-  anyone root shows the window to. A folder is root’s to open, so a row names the slot or the repository and offers the act `open-folder`, which the
+- **No machine path in any field.** A folder is root’s to open, so a row names the slot or the repository and offers the act `open-folder`, which the
   desktop answers by opening the folder it reads from its own records. The one exception is what root decides on: the evidence under their card (Work's
   `evidence` row) shows what an agent asked to run as it wrote it, decoded but never prettier than the truth (the tool, a shell's command or the script of a shell argv, then each other argument as `name: value`, never the agent's JSON escapes; a control, format, line- or paragraph-separator character and anything beyond ASCII in a command reads `{XXXX}`, and its caption counts its lines: Lines' `Patterns.Readable`), whole up to 64 Ki characters, with only the line's copy rewritten to a path relative to it
-  and the user's home to `~` (`CopyPaths.Scrubbed`, in Copies: the one rewrite, which a gate's output, the red that relays it to the builder and a builder's `say` share); any other path it names stands. Rows never leave the desktop (a shared host exchanges records, not rows), and
-  no token reaches that evidence: a plugin's token is behind its wall, given through its own row and kept in its data folder, and Daoris writes no
-  part of a plugin row's press payload into a row (D390). A field marked confidential is never shown back.
-- **A form says how it is drawn.** `FormSpec` carries what the page needs, never the page reading a row's kind: `Confidential` masks the field, and
-  `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
+  and the user's home to `~` (`CopyPaths.Scrubbed`, in Copies: the one rewrite, which a gate's output, the red that relays it to the builder and a builder's `say` share); any other path it names stands. Rows never leave the desktop (a shared host exchanges records, not rows).
+- **A form says how it is drawn.** `FormSpec` carries what the page needs, never the page reading a row's kind: `Titled` draws the row's title over the field where the title is the one name of what it is for (a plugin's own form rows set it).
   `Fields` gives a composer any additional named inputs in order. Each has its label, and a pick names its choices as child row IDs.
   An accepted press may carry a `Notice` with the words of its outcome.
 - **An act says how it is drawn.** An act with a `Menu` is an item of one menu button so labelled, which the row's acts of the same menu (by its key)

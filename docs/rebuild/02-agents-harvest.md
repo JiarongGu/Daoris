@@ -24,7 +24,7 @@ Paths: A = docs/areas/agents-and-harnesses.md (rule no.), P = src/Daoris.Desktop
 - Windows: set CreateNoWindow (else a console flashes per spawn); redirected streams UTF-8 explicitly (default is the console code page, GBK, which mangled Chinese text). T/Shell.cs:100-115
 - Windows: an npm-installed agent starts as node plus its script (never via the .cmd shim); a bare PATH name starts only as .exe. T/Shell.cs:65-72, A:42
 - Tools' PATH goes first so the session's git is the driver's git. T/Shell.cs:130
-- An account home is a fresh folder named `acct-` plus 8 hex; API keys sealed (DPAPI) and handed only in the tool variable. A:26
+- An account home is a fresh folder named `acct-` plus 8 hex. A:26
 - Agent processes are tracked with a record beside the session marker (pid, start time, session); a stray past 5 minutes is ended with its tree. Never touch a process without a record. A:50
 - A process end must end the whole tree; a failure between spawn and wait must still reap it. SessionProcesses.cs:346
 - Connectors: one plan per workspace; Claude native writes `.mcp.json` under the home (`--mcp-config`); a server that cannot start is not handed. A:13

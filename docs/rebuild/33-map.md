@@ -70,8 +70,8 @@ repository's line at its declared name (`main` where none is declared).
 - **Triggers** are the Host's start, registration, a session's end in Work, `daoris map refresh [repository]`, and the
   repository's *Refresh* button. One batch runs at a time and at most one waits behind it. The waiting batch merges
   requests by repository or reads the whole workspace when a trigger asks for it. The refresh runs in the desktop process.
-- A repository that cannot be read (its folder gone, no main line, git refusing) is recorded in its coverage with the reason, scrubbed of machine
-  paths, and every other repository is read all the same; `map refresh` lists it as not read. A background failure is shown, never dropped.
+- A repository that cannot be read (its folder gone, no main line, git refusing) is recorded in its coverage with the reason, and every other
+  repository is read all the same; `map refresh` lists it as not read. A background failure is shown, never dropped.
 - The kept state is one snapshot per repository in the home's `map` folder and in memory. It holds the halves each file gave,
   the readers' versions, the repository's map options, and the kinds used to read it. Refresh rebuilds snapshots that lack the map
   options. Older builds over a rebuilt snapshot are unsupported.

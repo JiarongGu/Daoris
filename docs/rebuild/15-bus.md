@@ -89,18 +89,17 @@ names the surface's digest.
   its durable cursor; a delivery is a wake, never evidence.
 - **Rows.** A switched-on plugin's `rows` entries are asked `rows.read@1` (answerer `plugin:<id>`, subject `plugin/<id>`, a minute), and the `rows` its answer
   carries are served through Views (Settings, Plugins, `13-window.md`, bounded and refused whole past the bounds); a row may be a form root fills
-  (`form { verb, label, field, prompt, confidential }`); a press on one is a `rows.press@1` request asked as the presser, with the row's own
-  id and the verb, its payload in the frame to the plugin alone, never in a fact, the journal, a log or a row (D390).
+  (`form { verb, label, field, prompt }`); a press on one is a `rows.press@1` request asked as the presser, with the row's own
+  id and the verb, its payload in the frame to the plugin (D390).
 - **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes (`plugins/daoris-<host>/`
   at the repository's root, each a unit of its own, TypeScript run by the toolchain's Node, D388); the event
   relay ends; the in-app browser waits for a desktop browser window.
 
 What root settled for plugins:
 
-- A plugin's sign-in comes from slice S (D388, D390), in one of two ways: a token root gives the plugin's own settings row, through
-  a confidential field, which the plugin keeps in its own data folder; or a host CLI's own login (`gh`, `az`) that the manifest declares
-  and root grants, which gives the plugin's process the user's profile environment. Never to an agent: a token is behind the
-  plugin's wall, and a sign-in refused by its host is said on that plugin's row.
+- A plugin's sign-in comes from slice S (D388, D390), in one of two ways: a token root gives the plugin's own settings row, which
+  the plugin keeps in its own data folder; or a host CLI's own login (`gh`, `az`) that the manifest declares and root grants, which
+  gives the plugin's process the user's profile environment. A sign-in refused by its host is said on that plugin's row.
 - Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
   capability extends the plugin framework, never a special case in the core.
 - Daoris's own plugins are named `daoris-<name>` (`daoris-azure-devops`: the whole host integration, not only pull requests).
@@ -169,27 +168,21 @@ correlation, drawn as story rows.
      nothing was done is performed again only at each recheck; an abandoned state (refused) ends the wait in the supervisor's decision,
      whose yes sends the builder back and whose no stops the run with the route's words, the route is not asked again, the run's row
      needs root with the route's words, and its recheck still reads the line, so a change merged by hand lands it and withdraws the
-     question; the call carries the push remote's address with its user-info, query and fragment left out, and Copies refuses, saying
-     why, a repository with none, one that is a path on this machine (a `git` block, nothing pushed or performed) or one that keeps an
-     `@`; every red Delivery writes reaches the builder (a gate's on the merge result, a landing conflict's, a decision's yes), Lines
+     question; the call carries the push remote's address, and Copies refuses, saying why, a repository with none or one that is a
+     path on this machine (a `git` block, nothing pushed or performed); every red Delivery writes reaches the builder (a gate's on the merge result, a landing conflict's, a decision's yes), Lines
      reading the run's `Red` facts alone; the stub answers a state apart from a perform under the same key.
-   - **S, the sign-in** (built, D390, which supersedes D389's secret store). Access, never a kind of data: no code branches on what a
-     resource is (a token, an account number, an image). A token is a resource behind its plugin's wall: the plugin serves its own
-     settings row through `rows.read@1`, a row of its answer may be a form (`form { verb, label, field, prompt, confidential }`, its
-     words as written), and root gives it there. The press reaches the plugin as `rows.press@1` with its payload whole, whatever it
-     holds, in the frame to the plugin alone: the frame names the row and the verb, and Daoris writes no part of a payload into a
-     fact, the journal, a log or a row. The plugin keeps what it was given in its own data folder, which only its process is pointed to
-     and whose path no agent or row is handed. `FormSpec.Confidential` is a property of any field: drawn masked (the browser's own eye
-     shows it to root typing), starting empty (never its `Initial`) and emptied however the send ends. Or `cli: ["gh"]` (or `az`),
-     in the digest, is the access root grants a plugin to the user's profile environment, where that CLI finds root’s own
-     login (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME`), and nothing else of the Host's. An agent's
-     environment is the Host's (`LaunchEnvironment`), which holds no plugin's token. D389's store file (`secrets/secrets.bin`) is no
-     longer read: a home that has one starts without it, and the file stays where it is. Copies' refusals carry git's words as git gave
-     them; the address handed to a route keeps P1's normalisation (no user-info). Proofs: what root gives a plugin's own form,
-     marked confidential, reaches that plugin as given and is in no file under the home but its data folder, and in no row, log or
-     journal; a `cli` grant changes the digest, its row names it, and it gives the profile where none withholds it. Next (slice T and
-     the configuration wall): which windows each agent is given (served tools, a plugin's tools, MCP servers), set by root;
-     whatever sits behind a window, a token included, the agent never sees. Nothing here builds an access table or a store beyond that.
+   - **S, the sign-in** (built, D390, which supersedes D389's store). Access, never a kind of data: no code branches on what a
+     resource is (a token, an account number, an image). The plugin serves its own settings row through `rows.read@1`, a row of
+     its answer may be a form (`form { verb, label, field, prompt }`, its words as written), and root gives it there. The press
+     reaches the plugin as `rows.press@1` with its payload whole, whatever it holds, in the frame to the plugin: the frame names the
+     row and the verb. The plugin keeps what it was given in its own data folder, which only its process is pointed to. Or
+     `cli: ["gh"]` (or `az`), in the digest, is the access root grants a plugin to the user's profile environment, where that CLI
+     finds root’s own login (`USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `HOME`), and nothing else of the
+     Host's. D389's store file (`secrets/secrets.bin`) is no longer read: a home that has one starts without it, and the file stays
+     where it is. Copies' refusals carry git's words as git gave them. Proofs: what root gives a plugin's own form reaches that
+     plugin as given; a `cli` grant changes the digest, its row names it, and it gives the profile where none withholds it. Next
+     (slice T and the configuration wall): which windows each agent is given (served tools, a plugin's tools, MCP servers), set by
+     root. Nothing here builds an access table or a store beyond that.
      Not built: a sign-in its host refused said on the plugin's row (P2, with the first plugin that meets one).
    - **P2, `plugins/daoris-github`**: TypeScript run by the toolchain's Node, no build step and no packages; wire 1, perform (find or
      open the pull request from the pushed branch, keyed by `<run>/<commit>`) and state under the key; its token given through its own settings row and

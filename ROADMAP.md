@@ -99,8 +99,7 @@ than an agent's own harness. Its pieces, on the layers above:
   answers grow (allow, or a role reviews it), the strictest part deciding, anything not understood going to the owner.
   Its grammar left the kernel and waits in the reference area for layer 2.
 - **Daoris's own tools**: the windows a role gets when it is limited to what Daoris provides (its served tools, plugins'
-  tools); what is missing is added as a plugin. A secret or a host lives behind a plugin's wall and is never handed to
-  an agent.
+  tools); what is missing is added as a plugin.
 - **The assistant**: an owner-like actor with its own permissions, configured by the owner; among its jobs, tidying the
   rules the answers grow.
 - **Tight mode, opt-in per role**: the agent runs in a container (Docker): a small image holding only the agent; the

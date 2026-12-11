@@ -163,7 +163,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built, D417): as above, a path, a folder or an end
    through a channel, the folding batch, the folder's identity and the true name gone.
 
-Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, byte-range locks,
+Left out until a layer above needs it: a pseudo-terminal, networking, byte-range locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
 
 Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
