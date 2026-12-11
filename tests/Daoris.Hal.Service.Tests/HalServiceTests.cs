@@ -298,6 +298,30 @@ public sealed class HalServiceTests
         Assert.Equal(Fault.TimedOut, (await start.WaitAsync(Patience.Token)).Fault);
         loose.LetGo();
         Assert.Equal(ExitKind.Killed, (await (await loose.Next()).Exited.WaitAsync(Patience.Token)).Kind);
+        Assert.True((await rig.Hal.StatAsync("/work", rig.Until)).Done);   // read once the start's turn has finished
+        var record = rig.Record();
+        var tree = record.FindIndex(m => m.Kind == HalProtocol.Start) + 1;   // a tree in no group is named by its start
+        Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Cause == tree);
+        Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync($"{tree}", rig.CallerId, rig.Until)).Fault);
+    }
+
+    [Fact]
+    public async Task An_act_taken_before_hals_seat_leaves_is_still_answered()
+    {
+        var held = new Held(new MemoryFiles());
+        Loose loose = null!;
+        await using var rig = await Rig.Open(held, many: 2, around: processes => loose = new Loose(processes, hold: true));
+        var write = rig.Hal.WriteWholeAsync("/a.txt", Content("x"), rig.Until);
+        var start = rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until);
+        var writing = await held.Next();
+        await loose.Began.WaitAsync(Patience.Token);
+        await rig.HalSeat.DisposeAsync();
+        var fired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using (writing.Token.Register(() => fired.TrySetResult())) await fired.Task.WaitAsync(Patience.Token);   // the seat left: each take's token fired, each request still open
+        writing.LetGo();
+        loose.LetGo();
+        using var streams = (await start.WaitAsync(Patience.Token)).Value!.Streams!;
+        Assert.True((await write.WaitAsync(Patience.Token)).Fault is null or < Fault.Refused);   // the service's answer: a whole write is cut by its token
     }
 
     [Fact]
