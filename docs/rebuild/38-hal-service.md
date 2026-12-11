@@ -1,0 +1,106 @@
+# 38: the Hal service (D418)
+
+Layer 2 of `ROADMAP.md` begins with the joint between the kernel and the platform: how every layer above reaches the
+machine, through Hal as a service on the bus. Designed in design 58 from a purpose brief by two designers of
+different families, the stronger asked once more with the evidence it lacked (the platform's tree walk, the guards,
+the kernel's verbs).
+
+## Its shape
+- **One holder.** A principal `hal`, made by the surface, holds the platform and reads one address, `hal`: the Hal
+  service. Every other layer asks from its own seat, so the gate judges the asker's whole chain before the service
+  sees anything, and the service acts only from the fields the gate read.
+- **Three rules.** An agent's act is always asked, one request each, reads included, so a guard can deny one path
+  inside a repository. A change is always asked: write, folder, move, delete, start, stop, kill, seal, open. A
+  service's own looks (configuration's own files, its store) go through a lease, judged and recorded once at its open,
+  its uses not recorded, ended with the service or a rule's change.
+- **Bytes are not acts.** A file's large content, a program's three streams, a sealed or opened value travel as an
+  attachment: a live object the kernel hands only to the judged receiver, never writes, and disposes if its message
+  ends before that receiver takes it.
+  Small reads come back inline. A program's start is the judged act; its bytes flow at their own pace.
+- **Events** are messages from the service to the address the ask named: a program's end, a cap reached, a lease's end. A
+  watch's flood stays the platform's channel through a lease, a rescan its recovery.
+- **Time is the kernel's.** Busy is an answer, "not before T", and the caller sends again as a timer. A request's
+  cancel or deadline reaches the act through the kernel telling its taker; the service turns that into the platform's
+  cancel.
+- **Secrets** live only in attachments. The record holds labels, environment names, who asked and the outcome.
+- **A restart** tells a taken act interrupted and never hands it out again; the caller settles it by looking (a
+  write's hash, a move's two ends). A start is never started again by the joint: the runtime decides. Leases and
+  attachments are gone.
+
+## Projects
+- `Daoris.Hal.Protocol`, Hal's protocol (the message kinds, the calls, the lease keeper), references the kernel only;
+  callers reference it and nothing else of Hal, as callers of `fuchsia.io`, Minix's `vfsif.h` or an AIDL interface
+  depend on the definition alone.
+- `Daoris.Hal.Service`, the Hal service, references the kernel, the platform's contract and the protocol; only the
+  surface composes it, so only it is handed the platform.
+- `Daoris.Hal` itself stays the platform's contract, knowing no kernel (D416); the service's tests are their own
+  project, since a test project references only what its unit may.
+
+## The cost
+Every agent act is about six rows (the ask and its decision, the take, the answer and its decision, the request's
+end), never content. A busy agent-hour (about 18,000 reads, 1,800 writes, 180 starts) is about 120,000 rows, some tens
+of MB; five sessions write a few hundred MB a day before retention. The record's period segments and the retention service (record readers, this
+layer) bound it.
+
+## Slices
+1. The kernel tells a taker its request ended without its answer.
+2. The kernel's attachments.
+3. The Hal service and its protocol: a stat, a whole write, a move, a delete, faults, busy as "not before".
+4. The kernel's call: a request sent and its answer, or the kernel's word on it, awaited and matched in the kernel's
+   loop (seL4's `Call`, Zircon's `zx_channel_call`); a take hands its reader the request's cancel and its attachment.
+5. The platform's delete takes a cancel token; the tree delete goes through the service, which reads many acts at
+   once, in order per path, how many a setting.
+6. Groups and starts, streams as attachments, the end and cap events.
+7. Sealing, and a secret given to a program.
+8. Service leases, and the watch.
+9. Restart checks, and the row budget measured.
+
+## 1. A taker told
+A request taken and then ended without its answer (at its deadline, by its asker's cancel, or with its asker's end)
+is told to the box that took it, the notice's cause the request: `kernel.timed_out` at the deadline, `kernel.ended`
+when its asker took it back or ended. Before, a long act (a tree delete, a start) ran on for no one. The box's present
+reader holds the request, as it does to answer it, so an address bound again tells its new reader. A box no one live
+reads (a sink) is told nothing, nor one the asker reads itself: it took the request back, is ending, or hears the
+deadline as the asker. A request not yet taken has no taker to tell; its reader's take is refused.
+
+## 2. Attachments
+A seat sends a message with an attachment beside it (`Seat.SendAsync(message, attachment)`): a live object, a stream
+or a value the record must never hold, which the kernel keeps in memory only. It goes with the delivery to the reader
+the message was sent to, where that reader gets the body, and to no observer; an address bound again hands it, with
+what waits there, to its new reader. It is that reader's once the kernel accepts its take of the request or its
+settling of the message; a message given back before that is handed over again with it. Only a send that writes a
+message keeps one (a resend with a key already used brings none). The kernel disposes one whose message ends first
+(refused, reaching no reader, a request ended untaken, its reader's principal ended) and every one it holds when it
+stops, and goes on when one fails as it closes; a restart has none, so a reader handed a message without the
+attachment its kind needs refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): the right
+travels, never the bytes.
+
+## 3. The Hal service and its protocol
+- **Projects.** `src/Daoris.Hal.Protocol` references the kernel only; `src/Daoris.Hal.Service` references the kernel,
+  the platform's contract and the protocol; `tests/Daoris.Hal.Service.Tests` runs the service over the platform's
+  stand-ins and the kernel on an in-memory record with the fake clock. Two units hold the split: `hal-protocol` (the
+  kernel) and `hal-service` (the kernel, the platform, the protocol), the tests under the service.
+- **The acts.** Each is a request to `hal` with a deadline: `file.stat@1`, `file.write@1`, `file.folder@1`,
+  `file.move@1`, `file.delete@1` (a file or an empty folder; a tree is slice 5). The subject and the attribute `path` are
+  the path in its one printed form; a move adds `target` (`msg.to` is the address). The gate reads them, and the service
+  acts on them alone, never on a body: it refuses `BadName` a path in another form or a subject other than the path,
+  and answers `Other` an act not sent to `hal` (the principal's own box is no way around the rules on `hal`).
+  A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
+- **The answers.** The service replies to the asker: `hal.done@1` (a stat's entry in the body, its kind, length and
+  time; an empty body where nothing is), or `hal.fault@1` with the attribute `fault` (the platform's kind: NotFound,
+  Taken, Denied, Busy, NoSpace, BadName, Other) and a one-line reason as its text. A kind the service does not know is
+  answered `Other`. One delivery's failure is its own; the service goes on.
+- **Busy** is that fault: the caller sends the act again as a timer (`NotBefore`) at the time it chooses; the service and
+  the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
+  sender as refused (the kernel's rule for any timer, and for a held message released into no address).
+- **The service** reads `hal`'s seat in order: it takes a request, acts, answers, then settles it; one act at a time
+  until slice 5 reads many. Its notices (a taken act ended first) wait for slice 5, the first long act.
+- **The calls** (`HalClient`) go from the caller's own seat and return each call's outcome: done (with a
+  stat's entry), the service's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended). A
+  call is known by its send's seq: the service's answer is its reply (`ReplyTo`, which only the act's holder may send, so
+  no other principal can end a call), a notice of the kernel's names it as its cause. The kernel answers a send before
+  it hands out what the send caused, so a message about a call not known yet waits for the sends in flight. A reply
+  it cannot read (another kind, a body that does not parse) ends its call `Other`. The
+  caller's own loop hands each delivery to `HalClient.TakeAsync`, which takes and settles the answers and notices
+  about its calls and leaves the rest to the caller (until slice 4 gives the kernel the call). A call cut by a restart is told interrupted to the next run's
+  seat, not this call. Paths cross as text: the protocol does not reference the platform.

@@ -9,7 +9,7 @@ Daoris is an operating system for coding agents, built from the inside out. This
 - **1, the platform (Hal, an abstraction and one implementation per system):** processes, files, the machine's load,
   sealing values, and the wall clock.
 - **2, system services:**
-  - the machine's seat: the one holder of the platform, which every other layer asks (`38-machine.md`);
+  - the Hal service: the one holder of the platform, which every other layer asks (`38-hal-service.md`);
   - configuration: who each principal is, and the charter the surface opens the kernel with;
   - outside rules: a repository's or a plugin's, within their scope;
   - guards: catch an agent's own slip;
@@ -43,7 +43,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - cancel.
 - **Waiting** (`Core.cs`): a request ends once, by its reply, at its deadline, or when its holder ends. A taken request
   that ends at its deadline, by its asker's cancel or with its asker's end is told to the box that took it, so an act
-  no one waits for can stop (`38-machine.md`). A held message
+  no one waits for can stop (`38-hal-service.md`). A held message
   remembers what its holders approved and is asked only what is new. A timer is judged again when it fires; one
   refused then, or finding no address, is told to its sender as refused, as is a held message released into no address.
   A notice is written only to a box someone live reads.
@@ -52,7 +52,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   it, and a restart interrupts a taken act instead of running it again. A sender may attach a live object to a message
   (`Attachments.cs`; a stream, a value the record must never hold): kept in memory only, handed to the reader the message was sent to
   and to no observer, that reader's once it takes or settles the message, and disposed when its message ends first or
-  the kernel stops (`38-machine.md`).
+  the kernel stops (`38-hal-service.md`).
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them.
 
