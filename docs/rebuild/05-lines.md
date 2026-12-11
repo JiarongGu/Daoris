@@ -8,7 +8,7 @@ of Daoris's own tools' one test (every part served them, each call a row, a plac
 the review's (a part that reports a read-only mode may not write). Tests at most 1.23
 of production. The tests rose again by the measured 94 of the flow the second M2 run found and its review (root’s stop of a run, an ask that changes
 nothing, a part once its line is Done, a stopped line's tidy), three tests that each hold a whole line; and by the measured 17 of the second M2 run's words and their review (the access line's mode in words with the agent's id under it, a card's evidence decoded but hiding nothing, a shell argv shown as its script, a moved gate's relay worded).
-Builders read this note and `05-lines-harvest.md`.
+Builders read this note and `05-lines-harvest.md`. The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
 
 ## What stays from the old rules (the harvest has the sources)
 
@@ -106,7 +106,7 @@ public sealed class SessionManager : IDisposable   // the unit itself: there is 
   (`06-work.md`, D11): there is no second ruler, no kind a command is classed into. Rules that allow every part pass it at
   once, with nobody asked, counted by its tool on the session's Decisions pane; a part a rule gives a role puts it to that role's
   holder; a part no rule matches, or an ask that could not be lowered, is root’s, on a card that offers a rule a part, its
-  pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run. What it asks to run is shown decoded (`Patterns.Readable`, `09-rows.md`), and in a holder's prompt it stands between two fence lines made fresh for the ask, named as the agent's words, so none of it can pose as Daoris's own line.
+  pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run. What it asks to run is shown decoded (`Patterns.Readable`, `09-rows.md`), and in a holder's prompt it stands between two fence lines made fresh for the ask, named as the agent's words.
 - **Daoris's own tools** (`OwnTools`, root 2026-12-02: "when a class of shell commands turns out to be common, make it an MCP tool"). Every builder
   part is served six beside `ask`, `ask_part`, `say` and `done`, on its own connection, so each passes the permission door unasked as a tool the run serves (D11): they
   put back, as windows that cannot be bent, the shell seeds D11 took out. Each is typed (Agents' `Field`: text, a flag, a number, a list; optional where it
@@ -114,8 +114,7 @@ public sealed class SessionManager : IDisposable   // the unit itself: there is 
   row shows first, a description written for the model (what it does; use it instead of the shell; its limits), and refusals and failures as the tool's
   error in a sentence the model can act on (`No check named "x". Declared checks: a, b.`, `"../a" is not a place inside this copy …`).
   - `git_status`, `git_diff { staged?, paths? }`, `git_log { count? (≤ 50, 20 if left out), paths? }`: Copies' git, in-process on the held copy (`ICopies`
-    `StatusAsync`, `DiffAsync`, `LogAsync`), opened only where the library can be trusted with it (as a commit is), so no `--no-index` fallback, `--output`,
-    external diff or pager exists to be asked for; a path is read by the ruler's own place classifier (`Patterns.Inside`, the one that places a rule's
+    `StatusAsync`, `DiffAsync`, `LogAsync`); a path is read by the ruler's own place classifier (`Patterns.Inside`, the one that places a rule's
     `{repo}` token), and one that names no place in the copy (beyond it, `..`, a wildcard, or a path with a part named `.git`, `.claude`, `.codex` or
     `.mcp.json` at any depth) refuses the call with nothing run. Paths reach git taken literally (no pathspec magic).
   - `run_check { name, timeout? }`: a gate the repository declares in its `daoris.json` at the main checkout's committed head (as a landing runs it, never the
@@ -126,25 +125,7 @@ public sealed class SessionManager : IDisposable   // the unit itself: there is 
     hook, the message as written, by the repository's own identity else Daoris's, never the machine's global one (Copies' `CommitIdentity`); an empty change, a copy off its branch, an open operation or a link is refused. The
     next turn's end submits it as any commit.
   - `run_script { path, timeout? }`: Copies' `ScriptAsync`, a `.ts`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs` file of the copy, run through the kernel's one bounded
-    run with `--permission`, `--allow-fs-read` set to the copy and `--allow-fs-write` to each entry at its top but the places the ruler guards
-    (`CopyPaths.Guarded`: `.git`, which would point the git tools at another repository, and `.claude`, `.codex`, `.mcp.json`, where the agent's asks could
-    be switched off; Node has no denial, so a script makes no new entry at the copy's top, and a guarded name deeper inside an entry it may write, which no
-    harness and no git of the copy reads, is not denied), nothing else allowed, and an environment of exactly PATH and SystemRoot (no `NODE_OPTIONS`).
-    Measured on Node 26.13.1 under that alone: a read or write beyond the copy, a child process, a worker, an addon, the inspector, a symbolic link made,
-    `process.binding`, `process.report.writeReport`, `v8.writeHeapSnapshot`, `process.loadEnvFile` and `process.chdir` beyond the copy, `module.register`,
-    UDP, a named pipe and the network (`net`, `fetch`, `dns`, which Node 26 closes unless `--allow-net` is given; none is) all fail with
-    `ERR_ACCESS_DENIED` (an addon `ERR_DLOPEN_DISABLED`). A review found three ways out of that model, and `run_script` passes the door unasked only with
-    all three closed:
-    1. `node:sqlite` opens and writes a database anywhere, `vacuum into` included: `--no-experimental-sqlite` switches it off.
-    2. `process.kill` and `os.setPriority` reach any process of the user (and `process.abort`, `process.execve`, `v8.setFlagsFromString` and
-       `module.registerHooks` stay open): a preload (`--import=data:…`) replaces them, `process._kill` and `process.dlopen` with refusals and syncs the
-       builtins' named exports (`syncBuiltinESMExports`). What it leaves open, measured: `trace_events` (written to the working directory, which cannot
-       leave the copy), reading the environment it was given, `eval`, and type stripping.
-    3. The Node is not whatever comes first on a later PATH: Copies resolves it once (the toolchain keeps no Node of its own, so PATH's first, as the agents'
-       programs find it), and the preload refuses one older than `LeastNode` (26) from `process.versions.node`, with no second start.
-    Node calls its model a seat belt for trusted code, not a sandbox against malicious code, and so does this note: Node checks a path as named, so a
-    junction or link already in the copy that leads out would carry a read or a write past it, and no script runs while one stands anywhere in the copy (an
-    ignored folder too); a hard link to a file beyond it is not seen. The hard wall is the Docker tight mode.
+    run.
   - A part whose agent reports a mode that must not write (read-only) may read with the git tools and is refused `commit`, `run_script` and `run_check` at
     the call, with nothing run: the tools are fixed when the part opens, before its agent says the mode it runs in.
   - Bounds, as Claude Code's: `timeout` in milliseconds, 120,000 if left out, at most 600,000 (the tree ended at it); output whole up to 30,000 characters,

@@ -121,13 +121,12 @@ Change:
 ## 5. Not planned for
 
 - **The first real run will break things the stub hides**: permission storms, long turns, a real limit in the middle
-  of a turn, an agent that commits nothing. Budget a hardening slice after M1.5, sized by what it finds.
+  of a turn, an agent that commits nothing. Budget a slice after M1.5 to fix what it finds, sized by it.
 - **Setting up a repository** (the declaration, gates, casting, the risk record) has no design and no owner. It is the
   first thing the owner does at M2.
 - **The home's shape is now a contract.** After M2 the "no compatibility" rule (D2) meets real records: say when it
   ends.
 - **Updating a running host** with a line in the middle of a turn: restart recovery is proved for a crash, not a swap.
-- **Security of the pipe and the owner's key**: what proves a press is the owner's is stated, not built.
 - **Machine limits** for heavy runs are a fixed lease count again; the measured reserve went with the old admission.
 - **Speed is itself a risk**: 17 hours of design decisions made by one steward, unseen by the owner. Show the owner
   M1.5 working before building the page.

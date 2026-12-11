@@ -17,7 +17,7 @@ that made the work. Even the same model in a fresh session reaches its own concl
 - **The session that made a run's work is the asking session**: a run, a line and a session have one id, and Delivery's asker, a line's builder and its supervisor are
   all minted with it, so `Questions.AnswerAsync` compares the answerer's session with the asker's and no list of makers is kept.
 - **Where it applies**: where an answer is accepted (`Questions.AnswerAsync`). A holder is started as its own session, so choosing one needs no exclusion.
-- **An asker is the actor its caller minted**: `AskAsync` takes it as given and no impersonation check stands in code (every caller is in-process); no forged asker reaches an answer, since an answer is bound by `Separation` and the holder's session. A decision code could not
+- **An asker is the actor its caller minted**: `AskAsync` takes it as given. A decision code could not
   make (root's card) has no holder chosen, and is root’s at its exit.
 
 ## What is gone
