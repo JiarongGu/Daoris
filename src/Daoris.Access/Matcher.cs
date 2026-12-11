@@ -2,7 +2,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Access;
 
-/// <summary>The pattern grammar of a `run` rule and its matching, over an act's argv and nothing else (D412): token by token as Codex's prefix rules do, the program by its name (`GIT.exe` is `git`) unless it is
+/// <summary>The pattern grammar of a `run` rule and its matching, over an act's argv and nothing else: token by token as Codex's prefix rules do, the program by its name (`GIT.exe` is `git`) unless it is
 /// given as a path, which only a rule naming that path matches; any other token as written; `{repo}/&lt;glob&gt;` a place inside the work area; a last `*` any remaining tokens, none of which may match a `!&lt;glob&gt;`
 /// written in the pattern (a glob's `*` any letters). A bare `*` matches no argv: the rule names the delegation, not a command. A glob that overruns its bound throws
 /// <see cref="System.Text.RegularExpressions.RegexMatchTimeoutException"/>, which the gate reads as matching only where its rule is stricter than allow. Suggestions for a card are written in the same grammar.</summary>

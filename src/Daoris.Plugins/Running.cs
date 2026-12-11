@@ -11,7 +11,7 @@ namespace Daoris.Plugins;
 /// to it. It is started when something is due to it and ended when idle; its end, a crash among them, ends what it had open `Broken`. Its wire is
 /// bounded: a plugin that lets its queue fill or a write overrun, writes a line past its bound, or sends too much in a second is ended `Broken`, and
 /// nothing it does holds the Host. What root gives one of its rows (a press's payload) is in the frame delivered to it alone, never in a fact, the
-/// journal or a log (D390).</summary>
+/// journal or a log.</summary>
 public sealed partial class Plugins
 {
     /// <summary>A request's answerer when a plugin answers it: `plugin:&lt;id&gt;`.</summary>

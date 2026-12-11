@@ -12,7 +12,7 @@ production. Builders read this note and `06-work-harvest.md`.
 
 ## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
 - **One gate for every yes** (D394, D396; the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
-  and puts what it says to a role or root. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the kernel's `Act` (D412)
+  and puts what it says to a role or root. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the kernel's `Act`
   `land` or `ask.part` at a place (machine, group, repository), made in a role (the builder's); the rules that match decide,
   the strictest effect winning: `allow` (passes), `ask(resolver)` (a role answers, never from a session that made the work, or root) or `deny` (refused, nobody asked); no rule
   matching is root’s, as is an act the closed list does not name and an unreadable policy. A rule names a role or `*` for any act. A rule's paths (globs from the repository; a
@@ -96,7 +96,7 @@ its inquiry as its own session and must be the one bound to the question.
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
   naming who wrote it and the old and the new rule) and whether the policy could be read (`policy.unreadable`, `policy.restored`); the decisions are one `decided` fact each but a plain allow of a `run`, in `decided.jsonl`, a log of their own (a landing's once for its run, candidate and rule, at the act's start, where Delivery first acts on it).
 - **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
-  Codex's rules are, on argv: Lines reads the ask (`Patterns`, lowering by the kernel's `Shell`) into the act's argv, Access keeps the rules, matches the act and decides (D412). A shell tool's text (Claude's `Bash` and
+  Codex's rules are, on argv: Lines reads the ask (`Patterns`, lowering by the kernel's `Shell`) into the act's argv, Access keeps the rules, matches the act and decides. A shell tool's text (Claude's `Bash` and
   `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as
   `rawInput {command, cwd}` with the command a string, read in the machine's shell, PowerShell on Windows) lowers to its simple
   commands, each an argv, only when it is all Codex's literal subset, which a small recogniser per shell reads with no parser:

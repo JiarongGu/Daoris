@@ -1,4 +1,4 @@
-# Acts: the act is data, matching is Access's (design 46, slice 1; D412)
+# Acts: the act is data, matching is Access's (design 46, slice 1)
 
 Purpose: what a session asks the gate to judge was a `Call` whose command parts were predicates captured over the asker's
 copy. A decision made of closures cannot be recorded, shared with the dispatcher that will route acts, or tested by a

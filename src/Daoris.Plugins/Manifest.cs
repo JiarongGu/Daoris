@@ -17,7 +17,7 @@ public sealed class PluginRefusedException(string message, Daoris.Kernel.Rows.Wo
 /// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`). Surface is what root grants: the command and each section's
 /// entries (`routes/land`), each with its declaration; a grant names the surface's digest, so a changed surface needs a new grant and a new version alone
 /// does not. Daoris knows no plugin by name: what one offers is what its manifest declares. The access it asks of root is in its surface too: `cli`, each
-/// a host CLI whose own login it uses through the user's profile environment (D390).</summary>
+/// a host CLI whose own login it uses through the user's profile environment.</summary>
 public sealed partial record Manifest(string Id, string Version, int Wire, IReadOnlyList<string> Command, IReadOnlyDictionary<string, string> Surface)
 {
     public const string File = "plugin.json";

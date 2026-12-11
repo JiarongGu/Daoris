@@ -12,12 +12,12 @@ below.
 
 ## The model
 
-Since D396 (`21-gate.md`) the words are `Gate`, `Rule`, `Call` (since D412 the kernel's `Act`, `34-acts.md`) and the effects allow, ask(resolver) and deny; the section "After D396" at
+Since D396 (`21-gate.md`) the words are `Gate`, `Rule`, `Call` (later the kernel's `Act`, `34-acts.md`) and the effects allow, ask(resolver) and deny; the section "After D396" at
 the end wins over the lines below where they differ.
 
 ```
 Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)
-Act(Kind, Role?, Actor, Place, Session?) { Command?, Paths? }   // what is being decided: the kernel's (D412), once Access's Call
+Act(Kind, Role?, Actor, Place, Session?) { Command?, Paths? }   // what is being decided: the kernel's, once Access's Call
 Decision(Effect, Resolver?, Rule?, Reason)                // what the evaluation says
 enum Effect { Allow, Ask, Deny }                          // an ask names a role or root; deny is the strictest
 ```
@@ -163,7 +163,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 - **PEP, the policy enforcement points: the callers.** Work keeps the asking (a review or root decision becomes a question, as before) and `IWork.Access` hands the one
   decision point on; Delivery asks through its port (`IReviews.Resolver`, which Work answers); Lines asks for a harness ask and a quest's publishing; Host's verbs
   write. None of them evaluates for itself.
-- **PIP, the policy information points: the attribute providers.** Since D412 (`34-acts.md`) Sessions' `Patterns` reads a harness ask into the act's argv (lowered by
+- **PIP, the policy information points: the attribute providers.** Since `34-acts.md`, Sessions' `Patterns` reads a harness ask into the act's argv (lowered by
   the kernel's `Shell`), Sessions' `CopyArea` fills the work-area port the `{repo}/` places are read through, and a landing supplies the paths it changes; Access matches the act
   and reads no repository.
 - **PAP, the policy administration points: the writers.** Settings (drawn by Work's `SettingRows`, so the window's rows stay where they are) and the console's
@@ -209,7 +209,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
    statement, and its made, by and uses start afresh.
 10. **Request's shape.** `Request(Principal?, Actor, Action: string, Parts: predicates?, Resource, Paths?)`:
     - a Daoris act carries its action name;
-    - a harness ask carries the action `permission.ask` and the lowered parts' predicates (since D412 the act's argv, which Access matches: `34-acts.md`).
+    - a harness ask carries the action `permission.ask` and the lowered parts' predicates (later the act's argv, which Access matches: `34-acts.md`).
 11. **The per-kind row in Settings** shows that kind's decision at the machine with the statement that gave it,
     `daoris:*` included. Choosing writes or replaces the machine statement for `daoris:<kind>` without paths; clear removes
     it, and `daoris:*` applies again.
@@ -220,7 +220,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
     (27-207) and Lines Support.cs (80-81).
 
 ## After D396 (`21-gate.md`); these lines win over those above
-1. **Words.** `Pdp` is `Gate`, `Statement` is `Rule`, Access's `Request` is `Call` (since D412 the kernel's `Act`, which Access matches), `Evaluate` is `Decide` (writes the fact) and `Explain` (writes none).
+1. **Words.** `Pdp` is `Gate`, `Statement` is `Rule`, Access's `Request` is `Call` (later the kernel's `Act`, which Access matches), `Evaluate` is `Decide` (writes the fact) and `Explain` (writes none).
 2. **Acts.** `land`, `ask.part` and `run` (a command or a tool, with a `Pattern`), and `*` for every act with no pattern. The ten acts nothing enforced, the `daoris:` prefix, the
    two forms and `Pathed` are gone: paths belong to `land`, a pattern to `run`. "Two forms, never crossing" holds as a rule of `run` meeting only commands.
 3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.

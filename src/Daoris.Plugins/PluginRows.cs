@@ -80,7 +80,7 @@ sealed class PluginRows(Plugins plugins, TimeProvider clock) : IRowSource
 /// or Failed (idle where it names none): what waits on root, and root's colour, are the core's. A row may instead be a form (`form { verb, label, field,
 /// prompt, confidential }`): one field root fills under the row's title (`Titled`), its words as written, `confidential` (true or false, or the answer is refused) drawing it masked and never shown back. An answer is bounded: at
 /// most 50 rows, 3 acts a row and 200 characters a title. A press on an act or a form's send, at the version the presser read, returns to the plugin with what it
-/// carried (its payload, whatever it is), which this unit relays and never keeps, logs or journals (D390).</summary>
+/// carried (its payload, whatever it is), which this unit relays and never keeps, logs or journals.</summary>
 sealed class ServedRows(Plugins plugins, Func<string?, Words> describe, TimeProvider clock) : IRowSource
 {
     const int MostRows = 50, MostActs = 3, MostTitle = 200;

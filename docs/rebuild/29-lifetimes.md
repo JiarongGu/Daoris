@@ -74,7 +74,7 @@ removes it from the file at the next rule write. An exit takes no policy lock an
 `Gate.With(call, candidates)`: the same walk over the alive rules with the candidate rules added (a candidate replaces
 a rule of its key), written nowhere. It is exact for the call at hand and analyses no pattern.
 
-One caller: `Work.ActAsync`, where the act is at hand (D412: the act, its command as argv; it was the call's predicates). When the decision is an
+One caller: `Work.ActAsync`, where the act is at hand (the act, its command as argv; it was the call's predicates). When the decision is an
 ask and the ask has suggestions, it asks `With` for the suggested allows at the call's place. Decided allow: the
 suggestion stands as today. Decided anything else: the suggestion carries the deciding rule (`Suggestion.Beneath`),
 and the card offers *Yes, once* and *No* and names that rule in Settings' own words (`RuleWords`). A rule-writing verb
