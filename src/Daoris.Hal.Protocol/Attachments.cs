@@ -15,3 +15,44 @@ public sealed class ProgramStreams(Stream input, Stream output, Stream error, Ac
         if (Interlocked.Exchange(ref released, 1) == 0) release();
     }
 }
+
+/// <summary>A service's lease on a folder, beside a `lease.open@1` reply: judged and recorded at its open alone, each use the caller's own call into the
+/// platform. A use names a path under the folder (empty: the folder itself); one that leaves it is BadName. A use refused throws <see cref="HalFault"/>:
+/// Denied for a change on a lease that only looks, Ended once the lease ended, else the platform's kind. Disposing it lets the lease go.</summary>
+public interface ILease : IDisposable
+{
+    /// <summary>Its open's seq, as its end names it.</summary>
+    string Name { get; }
+
+    /// <summary>None where nothing is.</summary>
+    ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default);
+
+    ValueTask<FileEntry?> StatAsync(string path);
+
+    /// <summary>What the folder named holds, each path under the lease's folder.</summary>
+    ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "");
+
+    ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default);
+
+    ValueTask CreateFolderAsync(string path = "");
+}
+
+/// <summary>A folder's changes as the platform tells them, beside a `watch.open@1` reply: one reader, and past the open's `most` waiting untaken, one
+/// rescan of the folder. Disposing it lets the watch go, and its changes end.</summary>
+public sealed class FolderWatch(string name, IAsyncEnumerable<FolderChange> changes, Action release) : IAsyncEnumerable<FolderChange>, IDisposable
+{
+    int released;
+
+    /// <summary>Its open's seq, as its end names it.</summary>
+    public string Name => name;
+
+    public IAsyncEnumerator<FolderChange> GetAsyncEnumerator(CancellationToken ct = default) => changes.GetAsyncEnumerator(ct);
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref released, 1) == 0) release();
+    }
+}
+
+/// <summary>A path to look at again, or a folder to look at whole (a rescan).</summary>
+public readonly record struct FolderChange(string Path, bool Rescan);

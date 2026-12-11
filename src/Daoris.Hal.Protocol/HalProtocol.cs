@@ -7,16 +7,19 @@ namespace Daoris.Hal.Protocol;
 
 /// <summary>Hal's address and its kinds (`38-hal-service.md`): each act a request to `hal` whose subject is the name it acts on, answered by a reply,
 /// `hal.done@1` or `hal.fault@1` (its `fault` the platform's kind). A file act's subject and attribute `path` are its path (a move adds `target`, a tree
-/// delete `recursive` as the text `true`; `msg.to` is the address); a group's or a program's act names its group or tree, and its events (`proc.ended@1`,
-/// `group.reached@1`) are Hal's own messages.</summary>
+/// delete `recursive` and a write lease `write` as the text `true`; `msg.to` is the address); a group's or a program's act names its group or tree; and
+/// its events (`proc.ended@1`, `group.reached@1`, `lease.ended@1`, `watch.ended@1`) are Hal's own messages.</summary>
 public static class HalProtocol
 {
     public const string Address = "hal";
     public const string Stat = "file.stat@1", Write = "file.write@1", Folder = "file.folder@1", Move = "file.move@1", Delete = "file.delete@1";
     public const string OpenGroup = "group.open@1", CapGroup = "group.cap@1", StopGroup = "group.stop@1", KillGroup = "group.kill@1", EndGroup = "group.end@1",
         Start = "proc.start@1", StopTree = "proc.stop@1", KillTree = "proc.kill@1", Environment = "proc.environment@1";
-    public const string Done = "hal.done@1", Fault = "hal.fault@1", ProcEnded = "proc.ended@1", GroupReached = "group.reached@1";
-    public const string Path = "path", Target = "target", Recursive = "recursive", FaultKind = "fault";
+    public const string OpenLease = "lease.open@1", OpenWatch = "watch.open@1";
+    public const string Done = "hal.done@1", Fault = "hal.fault@1", ProcEnded = "proc.ended@1", GroupReached = "group.reached@1",
+        LeaseEnded = "lease.ended@1", WatchEnded = "watch.ended@1";
+    public const string Path = "path", Target = "target", Recursive = "recursive", FaultKind = "fault", Writes = "write", Most = "most", Lease = "lease",
+        Watch = "watch";
     public const string In = "in", Tell = "tell", Group = "group", Tree = "tree", Program = "program", Args = "args", Cwd = "cwd", Env = "env",
         MemoryNotice = "memory_notice", Processors = "processors", Processes = "processes", End = "end", Code = "code", For = "for", Cap = "cap";
 
@@ -27,6 +30,7 @@ public static class HalProtocol
     public static readonly FrozenSet<string> FileActs = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
     public static readonly FrozenSet<string> ProgramActs =
         new[] { OpenGroup, CapGroup, StopGroup, KillGroup, EndGroup, Start, StopTree, KillTree, Environment }.ToFrozenSet(StringComparer.Ordinal);
+    public static readonly FrozenSet<string> LeaseActs = new[] { OpenLease, OpenWatch }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>A done's body, as the service writes it and the client reads it.</summary>
     public static string ToBody<T>(T value) => JsonSerializer.Serialize(value, JsonSerializerOptions.Web);
@@ -42,6 +46,15 @@ public enum Fault
     NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, NotRunnable, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System,
     Refused, TimedOut, Ended, Interrupted,
 }
+
+/// <summary>A lease's use refused, with the fault a call would answer.</summary>
+public sealed class HalFault(Fault fault, string message) : Exception(message)
+{
+    public Fault Fault { get; } = fault;
+}
+
+/// <summary>How a lease or a watch ended, as its event's `end` says: its holder let it go, its holder's principal ended, or the platform ended it.</summary>
+public enum LeaseEnd { LetGo, HolderEnded, Failed }
 
 /// <summary>What a call came to: done, or a fault and why.</summary>
 public record CallResult(Fault? Fault, string Reason = "")

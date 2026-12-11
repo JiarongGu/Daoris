@@ -10,15 +10,17 @@ kernel's verbs).
   service. Every other layer asks from its own seat, so the gate judges the asker's whole chain before the service
   sees anything; the service carries the act out, checking only that what it names is valid.
 - **Three rules.** An agent's act is always asked, one request each, reads included, so the gate judges each path, one
-  inside a repository too. A change is always asked: write, folder, move, delete, start, stop, kill. A service's own
-  looks (configuration's own files, its store) go through a lease, judged and recorded once at its open, its uses not
-  recorded, ended with the service or a rule's change.
+  inside a repository too. A change is always asked: write, folder, move, delete, start, stop, kill, save a service's
+  whole writes and folders under its write lease. A service's own looks and writes (configuration's own files, its
+  store) go through a lease, judged and recorded once at its open, its uses not recorded, ended by its holder, its
+  holder's end or Daoris's stop (section 8).
 - **Bytes are not acts.** A file's large content and a program's three streams travel as an attachment: a live object
   the kernel hands to the receiver the message was sent to, never writes, and disposes if its message ends before that
   receiver takes it.
   Small reads come back inline. A program's start is the judged act; its bytes flow at their own pace.
-- **Events** are messages from the service to the address the ask named: a program's end, a cap reached, a lease's end. A
-  watch's flood stays the platform's channel through a lease, a rescan its recovery.
+- **Events** are messages from the service to the address the ask named: a program's end, a cap reached, a lease's or a
+  watch's end. A watch is its own act, not a lease's use: its flood stays the platform's channel, handed beside its
+  reply, a rescan its recovery.
 - **Time is the kernel's.** Busy is an answer, "not before T", and the caller sends again as a timer. A request's
   cancel or deadline reaches the act through the kernel telling its taker; the service turns that into the platform's
   cancel.
@@ -27,7 +29,7 @@ kernel's verbs).
   attachments are gone.
 
 ## Projects
-- `Daoris.Hal.Protocol`, Hal's protocol (the message kinds and the calls; slice 8 adds the lease keeper), references the kernel only;
+- `Daoris.Hal.Protocol`, Hal's protocol (the message kinds, the calls, and what a reply brings beside it), references the kernel only;
   callers reference it and nothing else of Hal, as callers of `fuchsia.io`, Minix's `vfsif.h` or an AIDL interface
   depend on the definition alone.
 - `Daoris.Hal.Service`, the Hal service, references the kernel, the platform's contract and the protocol; only the
@@ -51,7 +53,7 @@ layer) bound it.
    at once, in order per path, how many its opener's to give (configuration will seed it).
 6. Groups and starts, streams as attachments, the end and cap events, and each end reaching the programs.
 7. Removed 2026-12-12 with what the system layers held beyond permissions (D24's note).
-8. Service leases, and the watch.
+8. A service's own leases, and the watch, each its own act, handed beside its reply and reached by each end.
 9. Restart checks, and the row budget measured.
 
 ## 1. A taker told
@@ -128,7 +130,7 @@ request is taken as its act starts: one that ended while it waited is refused it
 is the platform's own walk (D24's second rejection), which reads the take's token before each entry, so a request's
 end stops it between entries, the tree perhaps part gone. An act waiting on an earlier one holds its place: acts queued
 behind a long one on their path can fill every place, and the rest wait. One act's failure is its own; when the inbox
-ends, the service waits for the acts in flight, then ends the programs it holds (section 6).
+ends, the service waits for the acts in flight, then ends all it holds (sections 6 and 8).
 
 ## 6. Groups and programs
 - **Names.** A group's name is its opening request's seq (`5120`), a group opened in it `5120/5133`, a tree started there
@@ -174,8 +176,8 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   The protocol references the kernel only, so the service hands the streams what releases the tree. A caller's seat
   that leaves before the reply leaves the streams, with the reply, to its principal's next seat; the principal's end ends
   the program.
-- **The table.** The service holds one, name to the group or tree and the principal that opened or started it, safe
-  under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the watch of it. A tree leaves at its end, its event
+- **The table.** The service holds one, name to the group, tree, lease or watch (section 8) and the principal that
+  opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the watch of it. A tree leaves at its end, its event
   sent; a group at its end.
 - **Each end reaches the programs.**
   - A principal ends: the kernel writes `kernel.ended` (attribute `principal`) to its parent's box. Whoever opens the
@@ -194,10 +196,47 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
     (`IFiles.WriteWholeAsync`, `37-platform.md`), and a cut tree delete may have removed part of the tree, sending it
     again deleting what is there then. The kernel refuses that answer where the request truly ended; a start is not
     cancelled, and a start whose request ended has its reply refused and its streams dropped by the kernel.
-  - Daoris stops: once the inbox ends, the service waits for its acts, then drains its table, disposing every group and
-    tree in it once, nested ones included (so a tree in a group is disposed, not only killed by its group), and tells no
+  - Daoris stops: once the inbox ends, the service waits for its acts, then drains its table, disposing all in it once,
+    nested groups and trees included (so a tree in a group is disposed, not only killed by its group), and tells no
     end.
 - **The platform** gains a group's ask to stop (`IGroup.RequestStop`, over the trees `Group` already holds); a start
   gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D23): the
   service holds no clock and no number, stopping is `proc.stop@1`, then the caller's own `proc.kill@1`, and the
   principal's end is the backstop.
+
+## 8. A service's own leases, and the watch
+A service reads and writes its own files (configuration's, its store's) too often to ask each, and hears a folder's
+changes as they come. Two acts, each judged and recorded once, hand their asker a live object beside the reply, as a
+start hands streams; Hal holds each in section 6's table under its opener, so each end there reaches it.
+- **The acts**, each a request to `hal` with a deadline, its subject and `path` the folder, and `tell`; an attribute of
+  another kind than the act reads is refused `BadName`:
+  - `lease.open@1`: `write` the text `true` (absent: the lease only looks; another `BadName`). The folder need not be
+    there: a first run makes it through the lease; a file there is `Taken`. Done: `{lease}`, its name the open's seq,
+    and beside the reply the lease (`ILease`).
+  - `watch.open@1`: `most`, a whole number, one or more: how many changes may wait untaken before one rescan. Done:
+    `{watch}`, its name the open's seq, and beside the reply the watch (`FolderWatch`). A folder not there is
+    `NotFound`, a file `Taken`.
+- **The uses.** A lease reads, looks at and lists, and under `write` writes whole files and makes folders, each at a path
+  relative to its folder (empty: the folder) joined by the platform's path, which refuses a rooted path and `..`: no
+  use names a place outside. A use is its holder's own call into the platform: no seat, no row, no clock, beside the
+  service's ordered acts and not in their order, the platform's promises holding there (a whole write lands as one
+  step). A use refused throws `HalFault` with the fault a call answers: `BadName` for a path that leaves the folder,
+  `Denied` for a change on a lease that only looks, `Ended` once the lease ended, else the platform's kind. Moves and
+  deletes stay asked acts.
+- **The watch** is the platform's channel mapped as its holder reads it (a path to look at again, or a rescan of the
+  folder): one reader, no pump and no second buffer, so `most` stays the one bound, and no change is a row.
+- **Events**, Hal's own messages to the open's `tell` (absent: the opener's box), their cause the open: `lease.ended@1`
+  and `watch.ended@1`, with `lease` or `watch` (the name), `path`, `for` (the opener) and `end` (`LetGo`, `HolderEnded`,
+  `Failed`), for `Failed` the platform's reason as text. One refused is a row all the same: about eight rows a lease's
+  life, its open and its end.
+- **Each end reaches them.**
+  - Its holder lets go: disposing the lease or the watch ends it, told `LetGo`.
+  - Its holder's principal ends: the table's sweep ends what that principal opened, told `HolderEnded`.
+  - The platform ends a watch (its folder gone): the reader meets the end, its changes finish, told `Failed`.
+  - Daoris stops: the table's drain ends them all and tells no end.
+  - An ended lease refuses every later use, while a use in flight finishes; an ended watch's changes finish.
+  - As a start: held before the answer, its end told only once the open's reply was delivered, so the record holds the
+    done before the end; one whose reply reached no one is forgotten untold.
+- **Left out:** ending another's lease by name (when configuration changes a rule), expiry and renewal, streamed content,
+  moves and deletes under a lease, links in a leased folder that lead out, and anything across a restart (a holder opens
+  again).

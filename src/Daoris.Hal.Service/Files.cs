@@ -31,7 +31,7 @@ sealed class Files(IFiles files)
             switch (m.Kind)
             {
                 case HalProtocol.Stat:
-                    return new(null, await files.StatAsync(path).ConfigureAwait(false) is { } e ? HalProtocol.ToBody(new FileEntry(e.Kind == EntryKind.Folder, e.Length, e.Modified)) : "");
+                    return new(null, await files.StatAsync(path).ConfigureAwait(false) is { } e ? HalProtocol.ToBody(Of(e)) : "");
                 case HalProtocol.Write:
                     var content = taken.Attachment as Stream ?? throw new FileFault(FileFaultKind.Other, path, "a write's content is its attachment, a stream");
                     await files.WriteWholeAsync(path, await Whole(content, ended).ConfigureAwait(false), ended).ConfigureAwait(false);
@@ -50,6 +50,9 @@ sealed class Files(IFiles files)
         }
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
     }
+
+    /// <summary>An entry as the protocol carries it.</summary>
+    public static FileEntry Of(Entry e) => new(e.Kind == EntryKind.Folder, e.Length, e.Modified);
 
     static (FilePath Path, FilePath? Target) Places(Message m) =>
         (PathOf(m, HalProtocol.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.Target) : null);

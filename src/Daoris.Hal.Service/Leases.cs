@@ -1,0 +1,153 @@
+using System.Runtime.CompilerServices;
+using Daoris.Hal.Protocol;
+using Daoris.Kernel;
+using static Daoris.Hal.Service.Attributes;
+
+namespace Daoris.Hal.Service;
+
+/// <summary>A service's own leases and watches (`38-hal-service.md`, section 8): each open judged and recorded once, what it opens handed beside the reply
+/// and held in the table under its opener; a lease's uses are its holder's own calls into the platform and a watch's changes the platform's channel, never
+/// asked or recorded.</summary>
+sealed class Leases(IFiles files, Table table)
+{
+    public async Task<Reply> Act(Taken taken, long asker)
+    {
+        var (m, seq) = (taken.Request.Message, taken.Request.Seq);
+        try
+        {
+            var (path, name, lease) = (PathOf(m, HalProtocol.Path), $"{seq}", m.Kind == HalProtocol.OpenLease);
+            var named = lease ? HalProtocol.Lease : HalProtocol.Watch;
+            var ended = new Message(lease ? HalProtocol.LeaseEnded : HalProtocol.WatchEnded, Text(m, HalProtocol.Tell) ?? Boxes.Of(asker), name)
+            {
+                Cause = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.Path, path.Text).With(HalProtocol.For, asker),
+            };
+            var kept = lease ? await Lease(m, path, ended).ConfigureAwait(false) : Watch(m, path, ended);
+            table.Hold(name, asker, kept);
+            return new(null, HalProtocol.ToBody(new Dictionary<string, string> { [named] = name }), kept.Hand(), kept.Answered);
+        }
+        catch (FileFault f) { return Reply.Failed(f.Kind, f.Message); }
+        catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
+        catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
+    }
+
+    /// <summary>The folder need not be there: a first run makes it through the lease.</summary>
+    async Task<Kept> Lease(Message m, FilePath folder, Message ended)
+    {
+        var write = Text(m, HalProtocol.Writes) switch { null => false, "true" => true, _ => throw new ArgumentException("write is the text `true`, or absent") };
+        if (await files.StatAsync(folder).ConfigureAwait(false) is { Kind: EntryKind.File }) throw new FileFault(FileFaultKind.Taken, folder, $"'{folder}' is a file");
+        return new Leased(files, folder, write, table, ended);
+    }
+
+    Kept Watch(Message m, FilePath folder, Message ended)
+    {
+        var most = Whole(m, HalProtocol.Most, int.MaxValue) is { } n && n >= 1 ? (int)n : throw new ArgumentException("most is a whole number, one or more");
+        return new Watched(files.Watch(folder, most), table, ended);
+    }
+
+    /// <summary>A lease or a watch as the table holds it. It ends once, leaving the table, and its end is told only once its open's reply was delivered, so
+    /// the record holds the done before the end; one whose reply reached no one is forgotten untold.</summary>
+    abstract class Kept(Table table, Message ended) : IAsyncDisposable
+    {
+        readonly object gate = new();
+        (LeaseEnd How, string? Why)? end;
+        bool? delivered;
+
+        public string Name => ended.Subject;
+
+        protected bool Over
+        {
+            get { lock (gate) return end is not null; }
+        }
+
+        /// <summary>What goes beside the open's reply, its holder's to dispose.</summary>
+        public abstract IDisposable Hand();
+
+        public async Task End(LeaseEnd how, string? why = null)
+        {
+            bool tell;
+            lock (gate)
+            {
+                if (end is not null) return;
+                (end, tell) = ((how, why), delivered == true);
+            }
+            table.Leave(Name);
+            try { await Close().ConfigureAwait(false); }
+            catch (Exception) { }   // a watch's failed release is its own
+            if (tell) await Tell(how, why).ConfigureAwait(false);
+        }
+
+        public Task Answered(bool delivered)
+        {
+            (LeaseEnd How, string? Why)? over;
+            lock (gate) (this.delivered, over) = (delivered, end);
+            return !delivered ? table.Forget(Name) : over is { } e ? Tell(e.How, e.Why) : Task.CompletedTask;
+        }
+
+        /// <summary>The table's: its holder's principal ended, or Daoris stops.</summary>
+        ValueTask IAsyncDisposable.DisposeAsync() => new(End(LeaseEnd.HolderEnded));
+
+        protected virtual ValueTask Close() => ValueTask.CompletedTask;
+
+        Task Tell(LeaseEnd how, string? why) => table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.End, how.ToString()), Text = why });
+    }
+
+    /// <summary>A lease's uses, each on a path under its folder; a use in flight as it ends finishes.</summary>
+    sealed class Leased(IFiles files, FilePath folder, bool write, Table table, Message ended) : Kept(table, ended), ILease
+    {
+        public override IDisposable Hand() => this;
+
+        public ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default) => Use(path, false, at => files.ReadAsync(at, ct));
+
+        public ValueTask<FileEntry?> StatAsync(string path) =>
+            Use<FileEntry?>(path, false, async at => await files.StatAsync(at).ConfigureAwait(false) is { } e ? Files.Of(e) : null);
+
+        public async ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "") =>
+            await Use(path, false, async at => (await files.ListAsync(at).ToListAsync().ConfigureAwait(false)).Select(e => (e.Path.RelativeTo(folder), Files.Of(e))).ToList())
+                .ConfigureAwait(false);
+
+        public ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>
+            Use(path, true, at => files.WriteWholeAsync(at, content, ct));
+
+        public ValueTask CreateFolderAsync(string path = "") => Use(path, true, files.CreateFolderAsync);
+
+        public void Dispose() => _ = End(LeaseEnd.LetGo);
+
+        async ValueTask Use(string path, bool changes, Func<FilePath, ValueTask> act) =>
+            await Use(path, changes, async at =>
+            {
+                await act(at).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+
+        async ValueTask<T> Use<T>(string path, bool changes, Func<FilePath, ValueTask<T>> act)
+        {
+            if (Over) throw new HalFault(Fault.Ended, $"the lease {Name} ended");
+            if (changes && !write) throw new HalFault(Fault.Denied, $"the lease {Name} only looks");
+            try { return await act(path.Length == 0 ? folder : folder / path).ConfigureAwait(false); }
+            catch (ArgumentException e) { throw new HalFault(Fault.BadName, e.Message); }
+            catch (FileFault f) { throw new HalFault(Enum.Parse<Fault>(f.Kind.ToString()), f.Message); }
+        }
+    }
+
+    /// <summary>A watch: the platform's channel mapped as its holder reads it, no pump, so `most` stays the one bound. The reader that meets the platform's
+    /// end ends it, told Failed with the platform's reason.</summary>
+    sealed class Watched(IWatch watch, Table table, Message ended) : Kept(table, ended)
+    {
+        public override IDisposable Hand() => new FolderWatch(Name, Changes(), () => _ = End(LeaseEnd.LetGo));
+
+        async IAsyncEnumerable<FolderChange> Changes([EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await foreach (var change in watch.Changes.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                if (change is Change.Ended { Why: var why })
+                {
+                    await End(LeaseEnd.Failed, why.Message).ConfigureAwait(false);
+                    yield break;
+                }
+                yield return change is Change.Touched t ? new(t.Path.Text, false) : new(((Change.Rescan)change).Folder.Text, true);
+            }
+        }
+
+        protected override ValueTask Close() => watch.DisposeAsync();
+    }
+}

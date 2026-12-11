@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
@@ -6,24 +5,15 @@ using static Daoris.Hal.Service.Attributes;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The groups the Hal service opened and the programs it started, by name, and the acts on them (`38-hal-service.md`, section 6). Each is held
-/// under its opener or starter, whose end ends it.</summary>
-sealed class Programs(Seat seat, IProcesses processes)
+/// <summary>The groups the Hal service opened and the programs it started, and the acts on them (`38-hal-service.md`, section 6). Each is held in the
+/// table under its opener or starter, whose end ends it.</summary>
+sealed class Programs(Table table, IProcesses processes)
 {
-    readonly ConcurrentDictionary<string, Held> table = new(StringComparer.Ordinal);
-    volatile bool stopping;
-
-    sealed record Held(long Owner, IAsyncDisposable Thing);
-
     public static bool Within(string name, string around) => name == around || name.StartsWith(around + "/", StringComparison.Ordinal);
 
     public static object[] Reach(Message m) =>
         m.Attrs[m.Kind switch { HalProtocol.OpenGroup => HalProtocol.In, HalProtocol.StopTree or HalProtocol.KillTree => HalProtocol.Tree, _ => HalProtocol.Group }]
             is Value.Text name ? [name.V] : [];
-
-    /// <summary>The principal the kernel says ended (a row it wrote, of kind `kernel.ended`, carrying `principal`), or none.</summary>
-    public static long? EndOf(Stored row) =>
-        row.From is null && row.Message.Kind == Kinds.Ended && row.Message.Attrs["principal"] is Value.Number id ? (long)id.V : null;
 
     public async Task<Reply> Act(Taken taken, long asker)
     {
@@ -40,7 +30,7 @@ sealed class Programs(Seat seat, IProcesses processes)
                 case HalProtocol.KillGroup: Named<IGroup>(m, HalProtocol.Group).Kill(); break;
                 case HalProtocol.EndGroup:
                     var ending = Named<IGroup>(m, HalProtocol.Group);
-                    table.TryRemove(Text(m, HalProtocol.Group)!, out _);
+                    table.Leave(Text(m, HalProtocol.Group)!);
                     await ending.DisposeAsync().ConfigureAwait(false);
                     break;
                 case HalProtocol.Start: return Start(m, seq, asker);
@@ -63,19 +53,19 @@ sealed class Programs(Seat seat, IProcesses processes)
         var (caps, tell) = (CapsOf(m), Text(m, HalProtocol.Tell) ?? Boxes.Of(asker));
         var group = Place(within).OpenGroup();
         var name = within is null ? $"{seq}" : $"{within}/{seq}";
-        group.Reached += reached => _ = Say(new Message(HalProtocol.GroupReached, tell, name)
+        group.Reached += reached => _ = table.Say(new Message(HalProtocol.GroupReached, tell, name)
         {
             Cause = seq, Attrs = Attrs.None.With(HalProtocol.Group, name).With(HalProtocol.Cap, reached.Kind.ToString()).With(HalProtocol.For, asker),
         });
         try
         {
             var held = group.Cap(caps);
-            table[name] = new Held(asker, group);
-            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), After: delivered => delivered ? Task.CompletedTask : Forget(name));
+            table.Hold(name, asker, group);
+            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), After: delivered => delivered ? Task.CompletedTask : table.Forget(name));
         }
         catch (Exception)
         {
-            await Quietly(group).ConfigureAwait(false);
+            await Table.Quietly(group).ConfigureAwait(false);
             throw;
         }
     }
@@ -92,11 +82,11 @@ sealed class Programs(Seat seat, IProcesses processes)
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
         var name = group is null ? $"{seq}" : $"{group}/{seq}";
-        table[name] = new Held(asker, tree);
-        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Quietly(tree)),
+        table.Hold(name, asker, tree);
+        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Table.Quietly(tree)),
             delivered =>
             {
-                if (!delivered) return Forget(name);
+                if (!delivered) return table.Forget(name);
                 _ = Watch(name, tree, new Message(HalProtocol.ProcEnded, tell, name)
                 {
                     Cause = seq, Attrs = Attrs.None.With(HalProtocol.Tree, name).With(HalProtocol.Program, program).With(HalProtocol.For, asker),
@@ -109,55 +99,14 @@ sealed class Programs(Seat seat, IProcesses processes)
     async Task Watch(string name, ITree tree, Message ended)
     {
         var exit = await tree.Exited.ConfigureAwait(false);
-        table.TryRemove(name, out _);
-        await Say(ended with { Attrs = ended.Attrs.With(HalProtocol.End, exit.Kind.ToString()).With(HalProtocol.Code, exit.Code) }).ConfigureAwait(false);
-    }
-
-    /// <summary>An event, Hal's own message, judged and kept by the record (one refused is a row as well); none once Daoris stops.</summary>
-    async Task Say(Message m)
-    {
-        if (stopping) return;
-        try { await seat.SendAsync(m).ConfigureAwait(false); }
-        catch (Exception) { }   // the kernel stopped
-    }
-
-    /// <summary>A principal ended: its groups and trees leave the table as the row is read, and are disposed off the reader, each tree's end told; then
-    /// the kernel's row is settled.</summary>
-    public async Task Ended(long owner, Func<Task> settle)
-    {
-        var theirs = Leave((_, held) => held.Owner == owner);
-        await Task.Yield();
-        await Task.WhenAll(theirs.Select(Quietly)).ConfigureAwait(false);
-        try { await settle().ConfigureAwait(false); }
-        catch (Exception) { }   // the kernel stopped
-    }
-
-    /// <summary>Daoris stops: every group and tree the table holds, nested ones included, leaves it and is disposed once, and no end is told.</summary>
-    public Task Stop()
-    {
-        stopping = true;
-        return Task.WhenAll(Leave((_, _) => true).Select(Quietly));
-    }
-
-    Task Forget(string name) => table.TryRemove(name, out var held) ? Quietly(held.Thing) : Task.CompletedTask;
-
-    IAsyncDisposable[] Leave(Func<string, Held, bool> which) =>
-        [.. table.Where(p => which(p.Key, p.Value) && table.TryRemove(p.Key, out _)).Select(p => p.Value.Thing)];
-
-    static async Task Quietly(IAsyncDisposable thing)
-    {
-        try { await thing.DisposeAsync().ConfigureAwait(false); }
-        catch (Exception) { }   // a group's failed kill is its own; the rest go on
+        table.Leave(name);
+        await table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.End, exit.Kind.ToString()).With(HalProtocol.Code, exit.Code) }).ConfigureAwait(false);
     }
 
     /// <summary>The group an act opens or starts in, or the machine's place.</summary>
-    IProcesses Place(string? group) => group is null ? processes : Find<IGroup>(group);
+    IProcesses Place(string? group) => group is null ? processes : table.Find<IGroup>(group);
 
-    T Named<T>(Message m, string attribute) where T : class => Find<T>(Text(m, attribute) ?? throw new ArgumentException($"the act names no {attribute}"));
-
-    /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
-    T Find<T>(string name) where T : class =>
-        table.TryGetValue(name, out var held) && held.Thing is T thing ? thing : throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
+    T Named<T>(Message m, string attribute) where T : class => table.Find<T>(Text(m, attribute) ?? throw new ArgumentException($"the act names no {attribute}"));
 
     /// <summary>A start's environment, its `env` each `NAME=value` split at its first `=`, as a process's environment block is.</summary>
     static Dictionary<string, string> Variables(Message m) => Texts(m, HalProtocol.Env)
@@ -171,7 +120,4 @@ sealed class Programs(Seat seat, IProcesses processes)
     }
 
     static GroupCaps Answered(Caps held) => new(held.MemoryNotice, held.Processors, held.Processes);
-
-    static long? Whole(Message m, string name, long most) =>
-        Number(m, name) is not { } n ? null : n == Math.Floor(n) && Math.Abs(n) < most ? (long)n : throw new ArgumentException($"{name} is a whole number");
 }

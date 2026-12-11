@@ -76,6 +76,18 @@ public sealed class HalClient(Seat seat)
         Call<IReadOnlyDictionary<string, string>>(Act(HalProtocol.Environment, HalProtocol.Address, []), deadline, null, null, cancel,
             HalProtocol.FromBody<Dictionary<string, string>>);
 
+    /// <summary>A service's own lease on the folder, which need not be there yet: its open is judged and recorded, its uses never; with `write` it writes
+    /// whole files and makes folders under it. Done: the lease, the caller's to dispose. Its end is told to `tell`, or the caller's box.</summary>
+    public Task<CallResult<ILease>> OpenLeaseAsync(string folder, DateTimeOffset deadline, bool write = false, string? tell = null, CancellationToken cancel = default) =>
+        Beside<ILease, ILease>(File(HalProtocol.OpenLease, folder, (HalProtocol.Writes, write ? Value.Of("true") : null), (HalProtocol.Tell, Of(tell))),
+            deadline, null, cancel, (_, lease) => lease);
+
+    /// <summary>The folder's changes, at most `most` waiting untaken before one rescan. Done: the watch, the caller's to dispose. Its end is told to `tell`,
+    /// or the caller's box.</summary>
+    public Task<CallResult<FolderWatch>> WatchAsync(string folder, int most, DateTimeOffset deadline, string? tell = null, CancellationToken cancel = default) =>
+        Beside<FolderWatch, FolderWatch>(File(HalProtocol.OpenWatch, folder, (HalProtocol.Most, Value.Of(most)), (HalProtocol.Tell, Of(tell))),
+            deadline, null, cancel, (_, watch) => watch);
+
     async Task<CallResult> Plain(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel) =>
         await Call<object>(act, deadline, notBefore, beside, cancel).ConfigureAwait(false);
 

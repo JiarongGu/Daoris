@@ -3,24 +3,26 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus: it reads the `hal` seat in order and carries out its acts (`38-hal-service.md`, sections 3, 5
-/// and 6).</summary>
+/// <summary>The one holder of the platform on the bus: it reads the `hal` seat in order and carries out its acts (`38-hal-service.md`, sections 3, 5,
+/// 6 and 8).</summary>
 public sealed class HalService
 {
     readonly Seat seat;
     readonly Files files;
+    readonly Table table;
     readonly Programs programs;
+    readonly Leases leases;
     readonly int many;
 
     /// <summary><paramref name="many"/>, how many acts it carries out at once, is its opener's to give; below one is refused.</summary>
     public HalService(Seat seat, IFiles files, IProcesses processes, int many)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
-        (this.seat, this.files, this.many) = (seat, new Files(files), many);
-        programs = new Programs(seat, processes);
+        (this.seat, this.files, this.many, table) = (seat, new Files(files), many, new Table(seat));
+        (programs, leases) = (new Programs(table, processes), new Leases(files, table));
     }
 
-    /// <summary>Runs until the seat's inbox ends and the acts in flight have finished, then ends every group and program it holds, telling no end.</summary>
+    /// <summary>Runs until the seat's inbox ends and the acts in flight have finished, then ends all it holds, telling no end.</summary>
     public async Task RunAsync()
     {
         using var free = new SemaphoreSlim(many);
@@ -29,9 +31,9 @@ public sealed class HalService
         await foreach (var d in seat.Inbox.ReadAllAsync().ConfigureAwait(false))
         {
             flight.RemoveAll(a => a.Finished.IsCompleted);
-            if (Programs.EndOf(d.Message) is { } owner)
+            if (Table.EndOf(d.Message) is { } owner)
             {
-                flight.Add(([], programs.Ended(owner, () => Settle(d))));   // at once, taking no place
+                flight.Add(([], table.Ended(owner, () => Settle(d))));   // at once, taking no place
                 continue;
             }
             var reach = Reach(d.Message.Message);
@@ -40,7 +42,7 @@ public sealed class HalService
             await free.WaitAsync().ConfigureAwait(false);
         }
         await Task.WhenAll(flight.Select(a => a.Finished)).ConfigureAwait(false);
-        await programs.Stop().ConfigureAwait(false);
+        await table.Stop().ConfigureAwait(false);
     }
 
     async Task Carry(Delivery d, Task[] earlier, SemaphoreSlim free)
@@ -63,6 +65,7 @@ public sealed class HalService
             Func<Taken, Task<Reply>>? act = m.To != HalProtocol.Address ? null
                 : HalProtocol.FileActs.Contains(m.Kind) ? files.Act
                 : HalProtocol.ProgramActs.Contains(m.Kind) ? taken => programs.Act(taken, asker)
+                : HalProtocol.LeaseActs.Contains(m.Kind) ? taken => leases.Act(taken, asker)
                 : null;
             if (act is null)
                 await Answer(d.Message, asker, Reply.Failed(FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
@@ -75,7 +78,8 @@ public sealed class HalService
 
     async Task Settle(Delivery d) => (await seat.Done(d).ConfigureAwait(false))?.Dispose();
 
-    /// <summary>The places an act reaches: its paths, or the name of the group or tree it reaches; none where it names none.</summary>
+    /// <summary>The places an act reaches: its paths (a lease's or a watch's its folder), or the name of the group or tree it reaches; none where it names
+    /// none.</summary>
     static object[] Reach(Message m) => HalProtocol.ProgramActs.Contains(m.Kind) ? Programs.Reach(m) : Files.Reach(m);
 
     /// <summary>Two places overlap where one is the other or under it, a path a path's, a name a name's (`5120/5133` under `5120`); a path and a name never.</summary>
