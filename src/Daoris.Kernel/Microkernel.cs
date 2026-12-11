@@ -45,11 +45,12 @@ public sealed class Microkernel : IAsyncDisposable
 
     /// <summary>Opens the kernel on its record with the opener's charter: what it held is read back, the run's start written (its note, the charter's members
     /// made or revived, the acts it stopped under interrupted, the unnamed principals of the last run ended), and the loop started. <paramref name="retry"/>,
-    /// how long its tick waits after a batch the record refused, is the opener's to give; zero or less is refused. The store stays its opener's to dispose,
-    /// after the kernel.</summary>
+    /// how long its tick waits after a batch the record refused, is the opener's to give; zero or less, or more than the clock's timer holds, is refused. The
+    /// store stays its opener's to dispose, after the kernel.</summary>
     public static Microkernel Open(IStore store, TimeProvider clock, Charter charter, TimeSpan retry)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(retry, TimeSpan.Zero);
+        using (clock.CreateTimer(static _ => { }, null, retry, Timeout.InfiniteTimeSpan)) { }   // the timer's own limit, asked of the timer
         var state = State.From(store.Load());
         store.Commit(Core.Open(state, charter, clock.GetUtcNow()));
         return new Microkernel(store, clock, charter, retry, state);
