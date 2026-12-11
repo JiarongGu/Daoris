@@ -12,10 +12,6 @@ sealed class Table(Seat seat)
 
     sealed record Held(long Owner, IAsyncDisposable Thing);
 
-    /// <summary>The principal the kernel says ended (a row it wrote, of kind `kernel.ended`, carrying `principal`), or none.</summary>
-    public static long? EndOf(Stored row) =>
-        row.From is null && row.Message.Kind == Kinds.Ended && row.Message.Attrs["principal"] is Value.Number id ? (long)id.V : null;
-
     public void Hold(string name, long owner, IAsyncDisposable thing) => held[name] = new Held(owner, thing);
 
     /// <summary>A group or tree by its name: one unknown is NotFound.</summary>

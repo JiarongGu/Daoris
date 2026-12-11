@@ -31,7 +31,7 @@ public sealed class HalService
         await foreach (var d in seat.Inbox.ReadAllAsync().ConfigureAwait(false))
         {
             flight.RemoveAll(a => a.Finished.IsCompleted);
-            if (Table.EndOf(d.Message) is { } owner)
+            if (EndOf(d.Message) is { } owner)
             {
                 flight.Add(([], table.Ended(owner, () => Settle(d))));   // at once, taking no place
                 continue;
@@ -77,6 +77,10 @@ public sealed class HalService
     }
 
     async Task Settle(Delivery d) => (await seat.Done(d).ConfigureAwait(false))?.Dispose();
+
+    /// <summary>The principal the kernel says ended (a row it wrote, of kind `kernel.ended`, carrying `principal`), or none.</summary>
+    static long? EndOf(Stored row) =>
+        row.From is null && row.Message.Kind == Kinds.Ended && row.Message.Attrs["principal"] is Value.Number id ? (long)id.V : null;
 
     /// <summary>The places an act reaches: its paths (a lease's or a watch's its folder), or the name of the group or tree it reaches; none where it names
     /// none.</summary>
