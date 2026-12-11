@@ -20,8 +20,9 @@ from a purpose brief by two designers of different families, the stronger asked 
 ## The settings
 - **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
   `settings/rooms/<name>.json`, each with a machine-written `<name>.grants.json` beside it, which holds only its roles'
-  door cells, each `"allow"`. Plain JSON with a `version`; another version, a key the shape does not hold or a value of
-  the wrong kind is refused with one sentence naming the file, the key's path and what was expected.
+  door cells, each `"allow"` (a scope whose name ends `.grants` is refused). Plain JSON with a `version`; another
+  version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
+  value of the wrong kind with one sentence naming the file, the key's path and what was expected.
 - **Shape**, the same at every scope: `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
   {...}, "queues": {...} }`. A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
@@ -37,7 +38,8 @@ from a purpose brief by two designers of different families, the stronger asked 
   then the role's block; later wins by key; `false` removes, a narrower entry restores. Each resolved key keeps its
   origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never silent. The
   defaults: `harness: full`, every declared door `"allow"`, nothing in `env`. A narrower declaration of a door replaces
-  a wider one whole; a cell of a door no file of the place declares is not in the profile.
+  a wider one whole, its origin kept as the door's `declared.<door>`; a cell of a door no file of the place declares is
+  not in the profile.
 - **Who changes them.** The owner and the owner's assistant (the owner's child, allowed by a rule the owner sets) send
   `config.write@1` (a scope, its whole text, the text's hash it replaces), or edit a file by hand: the watch sees it,
   and a file that does not parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes

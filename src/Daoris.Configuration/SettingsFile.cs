@@ -25,11 +25,12 @@ public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, C
 public sealed record Scope
 {
     readonly string at;
-    Scope(string at) => this.at = at;
-    public static readonly Scope Machine = new("machine");
-    public static Scope Workspace(string name) => new("workspaces/" + name);
-    public static Scope Repository(string name) => new("repositories/" + name);
-    public static Scope Room(string name) => new("rooms/" + name);
+    Scope(string folder, string name) => at = name.EndsWith(".grants", StringComparison.OrdinalIgnoreCase)
+        ? throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected") : folder + name;
+    public static readonly Scope Machine = new("", "machine");
+    public static Scope Workspace(string name) => new("workspaces/", name);
+    public static Scope Repository(string name) => new("repositories/", name);
+    public static Scope Room(string name) => new("rooms/", name);
 
     /// <summary>The file's name under Daoris's home: the scope's settings, or the grants beside them.</summary>
     public string File(bool grants) => $"settings/{at}{(grants ? ".grants" : "")}.json";
@@ -47,7 +48,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     {
         var reader = new Reader(scope.File(grants), grants);
         JsonDocument json;
-        try { json = JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false }); }
+        try { json = JsonDocument.Parse(text); }
         catch (JsonException e) { throw reader.Refused($"it does not parse at line {e.LineNumber + 1}", "JSON"); }
         using (json) return reader.File(json.RootElement, scope);
     }
@@ -63,9 +64,9 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
         public SettingsFile File(JsonElement root, Scope scope)
         {
-            var top = Fields(root, "", grants ? ["version", "roles"] : ["version", "defaults", "roles", "doors", "queues"]);
-            var version = Shown(top.GetValueOrDefault("version"));
+            var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
+            var top = Fields(root, "", grants ? ["version", "roles"] : ["version", "defaults", "roles", "doors", "queues"]);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
                 Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", (e, at) => Text(e, at, "a role's name")));
         }
@@ -88,14 +89,17 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
                 One(Kinds, keys.GetValueOrDefault("is"), Join(at, "is")));
         }
 
-        /// <summary>An object's keys, none where it is absent; where keys are named, any other is refused.</summary>
+        /// <summary>An object's keys, none where it is absent; a key held twice is refused, and where keys are named, any other.</summary>
         Dictionary<string, JsonElement> Fields(JsonElement e, string at, string[]? keys = null)
         {
             if (e.ValueKind == JsonValueKind.Undefined) return [];
-            if (e.ValueKind != JsonValueKind.Object) throw Refused($"{(at == "" ? "it" : at)} is {Shown(e)}", "an object");
+            if (e.ValueKind != JsonValueKind.Object) throw Refused($"{at} is {Shown(e)}", "an object");
             var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
             foreach (var p in e.EnumerateObject())
-                fields[p.Name] = keys is null || keys.Contains(p.Name) ? p.Value : throw Refused($"it holds {Join(at, p.Name)}", Listed(keys));
+            {
+                if (keys is not null && !keys.Contains(p.Name)) throw Refused($"it holds {Join(at, p.Name)}", Listed(keys));
+                if (!fields.TryAdd(p.Name, p.Value)) throw Refused($"it holds {Join(at, p.Name)} twice", "each key once");
+            }
             return fields;
         }
 

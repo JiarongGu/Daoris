@@ -25,7 +25,8 @@ public sealed record Origin(string File, string Path);
 public sealed record Door(string Address, string Kind, DoorIs Is, Cell Cell);
 
 /// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
-/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`); a key with none is Daoris's default.</summary>
+/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`), a key with none being Daoris's default, and each door's declaration under
+/// `declared.&lt;door&gt;`.</summary>
 public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env, Cast Cast,
     ImmutableSortedDictionary<string, Origin> Origins)
 {
@@ -48,7 +49,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
         var (harness, cast, declared, cells, env, origins) = (Harness.Full, new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
-        foreach (var (name, declaration) in chain.SelectMany(f => f.Doors)) declared[name] = declaration;
+        foreach (var file in chain)
+            foreach (var (name, declaration) in file.Doors) (declared[name], origins[$"declared.{name}"]) = (declaration, new(file.Name, $"doors.{name}"));
         foreach (var (file, at, block) in chain.SelectMany(f => Blocks(f, role)))
         {
             void Set(string key) => origins[key] = new(file.Name, $"{at}.{key}");
