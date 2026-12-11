@@ -24,7 +24,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 ## The kernel
 - **Principals** (`Identity.cs`) have an id, a name, a parent and attributes. A new principal is its starter's child,
   at most 32 levels deep. A named one lasts across runs; an unnamed one lives one run. The opener attaches a
-  principal's seat by its id (`Microkernel.Attach`).
+  principal's seat by its id (`Microkernel.Attach`). A principal's seats are lent its messages in the order they
+  joined, so its second seat reads only once its first leaves.
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped
   from the seat. A note to `record` reports what already happened and is decided by no rule. The kernel's own kinds
   start with `kernel.`; each open first writes its own note, `kernel.opened`, so the record says where each run began.
