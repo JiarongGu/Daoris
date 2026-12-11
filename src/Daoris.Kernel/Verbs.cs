@@ -75,7 +75,7 @@ public static partial class Core
             else
             {
                 Close(s, x, r.Seq);
-                if (r.Asker is { } asker && asker != id) Emit(s, x, new Message(Kinds.Ended, Boxes.Of(asker), r.Subject) { Cause = r.Seq }, now);
+                TellAsker(s, x, Kinds.Ended, r, now);   // never itself: it is ended already
             }
         }
         foreach (var held in s.Held.Values.Where(h => h.From == id).ToList()) Drop(s, x, held, "cancelled", now, "its sender ended");

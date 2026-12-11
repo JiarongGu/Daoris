@@ -204,7 +204,7 @@ public static partial class Core
         if (m.Kind is null || m.To is null || m.Subject is null || m.Body is null || m.Attrs is null)
             return "a message has a kind, an address, a subject, a body and attributes";
         if (m.Kind.Length == 0 || m.To.Length == 0 || m.Subject.Length == 0) return "a message has a kind, an address and a subject";
-        if (m.Attrs.All.Any(a => !Readable(a.Value))) return "an attribute is a text, a finite number or a list of texts";
+        if (m.Attrs.All.Any(a => !WellFormed(a.Value))) return "an attribute is a text, a finite number or a list of texts";
         if (Glob.Wild(m.Kind) || Glob.Wild(m.To)) return "a kind or an address is a name, never a glob";
         if (m.Request && (m.Deadline is not { } d || d <= now)) return "a request carries a deadline still to come";
         if (m.Request && m.NotBefore >= m.Deadline) return "a request comes due before its deadline";
@@ -220,7 +220,7 @@ public static partial class Core
         return null;
     }
 
-    static bool Readable(Value? v) => v switch
+    static bool WellFormed(Value? v) => v switch
     {
         Value.Text t => t.V is not null,
         Value.Number n => double.IsFinite(n.V),
@@ -340,10 +340,18 @@ public static partial class Core
     static Sent Emit(State s, Changes x, Message m, DateTimeOffset now, Asked? ask = null) =>
         Route(s, x, Record(s, x, null, m, now), [], now, "allowed", ask);
 
-    static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, Attrs? attrs = null)
+    /// <summary>A notice of the kernel's about a message (its Cause), written only to a box someone live reads.</summary>
+    static void Tell(State s, Changes x, string kind, string? box, string subject, long cause, DateTimeOffset now, Attrs? attrs = null)
     {
-        if (about.From is { } from) Emit(s, x, new Message(kind, Boxes.Of(from), about.Message.Subject) { Cause = about.Seq, Attrs = attrs ?? Attrs.None }, now);
+        if (box is not null && Readable(s, box)) Emit(s, x, new Message(kind, box, subject) { Cause = cause, Attrs = attrs ?? Attrs.None }, now);
     }
+
+    static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, Attrs? attrs = null) =>
+        Tell(s, x, kind, BoxOf(about.From), about.Message.Subject, about.Seq, now, attrs);
+
+    static void TellAsker(State s, Changes x, string kind, OpenRequest r, DateTimeOffset now) => Tell(s, x, kind, BoxOf(r.Asker), r.Subject, r.Seq, now);
+
+    static string? BoxOf(long? principal) => principal is { } id ? Boxes.Of(id) : null;
 
     static Sent Fact(Changes x, long seq, DateTimeOffset now, string outcome, Verdict verdict, ImmutableArray<long> by = default, string? reason = null,
         string? holders = null, long? made = null)
@@ -524,8 +532,7 @@ public static partial class Core
     static void Abandon(State s, Changes x, OpenRequest r, string kind, DateTimeOffset now)
     {
         Close(s, x, r.Seq);
-        if (r.Taken && Readable(s, r.Holder) && !(r.Asker is { } asker && s.Reads(asker, r.Holder)))
-            Emit(s, x, new Message(kind, r.Holder, r.Subject) { Cause = r.Seq }, now);
+        if (r.Taken && !(r.Asker is { } asker && s.Reads(asker, r.Holder))) Tell(s, x, kind, r.Holder, r.Subject, r.Seq, now);
     }
 
     // ---- time ----
@@ -557,7 +564,7 @@ public static partial class Core
             else
             {
                 Abandon(s, x, r, Kinds.TimedOut, now);
-                if (r.Asker is { } asker) Emit(s, x, new Message(Kinds.TimedOut, Boxes.Of(asker), r.Subject) { Cause = r.Seq }, now);
+                TellAsker(s, x, Kinds.TimedOut, r, now);
             }
         }
         foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Withdraw(s, x, c.Id, now);
@@ -610,6 +617,6 @@ public static partial class Core
     {
         Close(s, x, r.Seq);
         Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: "the kernel stopped while it was being carried out");
-        if (r.Asker is { } asker && s.Live(asker)) Emit(s, x, new Message(Kinds.Interrupted, Boxes.Of(asker), r.Subject) { Cause = r.Seq }, now);
+        TellAsker(s, x, Kinds.Interrupted, r, now);
     }
 }
