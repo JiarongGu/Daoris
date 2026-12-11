@@ -336,14 +336,11 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open(around: processes => loose = new Loose(processes));
         var hal = rig.Hal;
         var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
-        using var inGroup = (await hal.StartAsync(Stub, ["print ready; hang"], "/work", NoVariables, rig.Until, group: group, owner: rig.CallerId)).Value!.Streams!;
+        using var inGroup = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, owner: rig.CallerId)).Value!.Streams!;
         using var alone = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!.Streams!;
-        var output = new StreamReader(inGroup.Output);
-        Assert.Equal("ready", await output.ReadLineAsync(Patience.Token));
-        var groupEnds = output.ReadLineAsync(Patience.Token).AsTask();
+        ITree[] trees = [await loose.Next(), await loose.Next()];
         await rig.StopHal();
-        Assert.Null(await groupEnds);
-        Assert.Equal(ExitKind.Killed, (await (await loose.Next()).Exited.WaitAsync(Patience.Token)).Kind);
+        Assert.All(await Task.WhenAll(trees.Select(t => t.Exited)).WaitAsync(Patience.Token), exit => Assert.Equal(ExitKind.Killed, exit.Kind));
     }
 
     [Fact]
@@ -531,8 +528,8 @@ public sealed class HalServiceTests
         public void LetGo() => go.SetResult();
     }
 
-    /// <summary>The processes, handing the test each tree started in no group; with `hold`, such a start waits as it begins until the test lets it go,
-    /// and one <see cref="EndsFirst"/> picks returns once its program has ended.</summary>
+    /// <summary>The processes, handing the test each tree started, in a group or in none; with `hold`, a start in no group waits as it begins until the
+    /// test lets it go, and one <see cref="EndsFirst"/> picks returns once its program has ended.</summary>
     sealed class Loose(IProcesses inner, bool hold = false) : IProcesses
     {
         readonly Channel<ITree> trees = Channel.CreateUnbounded<ITree>();
@@ -561,7 +558,32 @@ public sealed class HalServiceTests
 
         public IReadOnlyDictionary<string, string> RequiredEnvironment => inner.RequiredEnvironment;
 
-        public IGroup OpenGroup() => inner.OpenGroup();
+        public IGroup OpenGroup() => new Handing(inner.OpenGroup(), trees.Writer);
+
+        /// <summary>A group as it is, handing the test each tree started in it and in its groups.</summary>
+        sealed class Handing(IGroup group, ChannelWriter<ITree> trees) : IGroup
+        {
+            public StartResult Start(StartSpec spec)
+            {
+                var started = group.Start(spec);
+                if (started is StartResult.Started { Tree: var tree }) trees.TryWrite(tree);
+                return started;
+            }
+
+            public IReadOnlyDictionary<string, string> RequiredEnvironment => group.RequiredEnvironment;
+            public IGroup OpenGroup() => new Handing(group.OpenGroup(), trees);
+            public void RequestStop() => group.RequestStop();
+            public void Kill() => group.Kill();
+            public Usage Measure() => group.Measure();
+            public Caps Cap(Caps caps) => group.Cap(caps);
+            public ValueTask DisposeAsync() => group.DisposeAsync();
+
+            public event Action<CapReached>? Reached
+            {
+                add => group.Reached += value;
+                remove => group.Reached -= value;
+            }
+        }
     }
 
     /// <summary>The seal stand-in, counting what it opens.</summary>
