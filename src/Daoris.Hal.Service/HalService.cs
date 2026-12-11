@@ -99,6 +99,7 @@ public sealed class HalService
             return new(null, "");
         }
         catch (FileFault f) { return Reply.Failed(f.Kind, f.Message); }
+        catch (OperationCanceledException) when (ended.IsCancellationRequested) { return Reply.Failed(FileFaultKind.Busy, $"{m.Kind} was cut before it finished: safe to send again"); }
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
     }
 
