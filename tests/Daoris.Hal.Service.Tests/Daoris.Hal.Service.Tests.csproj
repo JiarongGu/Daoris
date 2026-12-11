@@ -19,7 +19,7 @@
     <ProjectReference Include="..\..\src\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal\Daoris.Hal.csproj" />
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
-    <ProjectReference Include="..\..\src\Daoris.Machine\Daoris.Machine.csproj" />
-    <ProjectReference Include="..\..\src\Daoris.Machine.Port\Daoris.Machine.Port.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
   </ItemGroup>
 </Project>

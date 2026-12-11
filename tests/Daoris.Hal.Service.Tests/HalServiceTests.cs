@@ -4,35 +4,35 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Daoris.Hal;
 using Daoris.Kernel;
-using Daoris.Machine.Port;
+using Daoris.Hal.Protocol;
 using Daoris.Testing;
 using Xunit;
 
-namespace Daoris.Machine.Tests;
+namespace Daoris.Hal.Service.Tests;
 
-public sealed class MachineTests
+public sealed class HalServiceTests
 {
     static MemoryStream Content(string text) => new(Encoding.UTF8.GetBytes(text));
 
     [Fact]
-    public async Task A_service_writes_stats_moves_and_deletes_a_file_through_the_machine_and_no_row_holds_its_content()
+    public async Task A_caller_writes_stats_moves_and_deletes_a_file_through_hal_and_no_row_holds_its_content()
     {
         await using var rig = await Rig.Open();
-        var (machine, content) = (rig.Machine, $"content-{Guid.NewGuid():N}");
+        var (hal, content) = (rig.Hal, $"content-{Guid.NewGuid():N}");
 
-        Assert.True((await machine.CreateFolderAsync("/work", rig.Until)).Done);
-        Assert.True((await machine.WriteWholeAsync("/work/a.txt", Content(content), rig.Until)).Done);
-        var written = (await machine.StatAsync("/work/a.txt", rig.Until)).Entry!;
+        Assert.True((await hal.CreateFolderAsync("/work", rig.Until)).Done);
+        Assert.True((await hal.WriteWholeAsync("/work/a.txt", Content(content), rig.Until)).Done);
+        var written = (await hal.StatAsync("/work/a.txt", rig.Until)).Entry!;
         Assert.Equal((false, (long)Encoding.UTF8.GetByteCount(content)), (written.Folder, written.Length));
-        Assert.True((await machine.MoveAsync("/work/a.txt", "/work/b.txt", rig.Until)).Done);
+        Assert.True((await hal.MoveAsync("/work/a.txt", "/work/b.txt", rig.Until)).Done);
         Assert.Equal(content, Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse("/work/b.txt")))!));
-        Assert.True((await machine.DeleteAsync("/work/b.txt", rig.Until)).Done);
-        var gone = await machine.StatAsync("/work/b.txt", rig.Until);
+        Assert.True((await hal.DeleteAsync("/work/b.txt", rig.Until)).Done);
+        var gone = await hal.StatAsync("/work/b.txt", rig.Until);
         Assert.True(gone.Done);
         Assert.Null(gone.Entry);
 
         var record = rig.Record();
-        Assert.Contains(record, m => m.Kind == MachineKinds.Write);
+        Assert.Contains(record, m => m.Kind == HalProtocol.Write);
         Assert.All(record, m => Assert.DoesNotContain(content, m.Body + m.Text + m.Attrs.ToJson()));
     }
 
@@ -41,12 +41,12 @@ public sealed class MachineTests
         Assert.Equal(Enum.GetNames<FileFaultKind>(), Enum.GetNames<Fault>().Take(Enum.GetNames<FileFaultKind>().Length));
 
     [Fact]
-    public async Task A_done_that_is_not_the_ports_reply_ends_no_call()
+    public async Task A_done_that_is_not_the_services_reply_ends_no_call()
     {
         await using var rig = await Rig.Open(serve: false);
-        var call = rig.Machine.StatAsync("/a.txt", rig.Until);
-        var act = (await rig.Port.Inbox.ReadAsync(Patience.Token)).Message.Message;
-        await rig.Forge(new Message(MachineKinds.Done, rig.ServiceBox, act.Subject) { Attrs = act.Attrs });   // the owner may send anything, but no reply
+        var call = rig.Hal.StatAsync("/a.txt", rig.Until);
+        var act = (await rig.HalSeat.Inbox.ReadAsync(Patience.Token)).Message.Message;
+        await rig.Forge(new Message(HalProtocol.Done, rig.CallerBox, act.Subject) { Attrs = act.Attrs });   // the owner may send anything, but no reply
         var other = rig.Other();
         Assert.Same(other, await Task.WhenAny(other, call));
     }
@@ -55,11 +55,11 @@ public sealed class MachineTests
     public async Task A_reply_the_client_cannot_read_ends_its_call_as_other()
     {
         await using var rig = await Rig.Open(serve: false);
-        var calls = new[] { rig.Machine.StatAsync("/a.txt", rig.Until), rig.Machine.StatAsync("/b.txt", rig.Until) };
-        foreach (var (kind, body) in new[] { (MachineKinds.Done, "not json"), ("machine.odd@1", "") })
+        var calls = new[] { rig.Hal.StatAsync("/a.txt", rig.Until), rig.Hal.StatAsync("/b.txt", rig.Until) };
+        foreach (var (kind, body) in new[] { (HalProtocol.Done, "not json"), ("hal.odd@1", "") })
         {
-            var act = (await rig.Port.Inbox.ReadAsync(Patience.Token)).Message;
-            await rig.Port.SendAsync(new Message(kind, rig.ServiceBox, act.Message.Subject) { ReplyTo = act.Seq, Body = body });
+            var act = (await rig.HalSeat.Inbox.ReadAsync(Patience.Token)).Message;
+            await rig.HalSeat.SendAsync(new Message(kind, rig.CallerBox, act.Message.Subject) { ReplyTo = act.Seq, Body = body });
         }
         Assert.All(await Task.WhenAll(calls).WaitAsync(Patience.Token), r => Assert.Equal(Fault.Other, r.Fault));
     }
@@ -71,19 +71,19 @@ public sealed class MachineTests
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work"));
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
         static Condition Guard(string kind, string name) =>
-            new(0, Effect.Deny, new Match(kind, MachineKinds.Address, [new Test($"msg.{name}", Op.Eq, Value.Of("/work/.env"))]));
-        await rig.Policy("guard", Guard(MachineKinds.Write, "path"), Guard(MachineKinds.Move, "target"));
-        await rig.Policy("aside", new Condition(0, Effect.Allow, new Match("file.*", Boxes.Of(rig.MachineId), [])));
-        var write = new Message(MachineKinds.Write, MachineKinds.Address, "/work/.env") { Attrs = Attrs.None.With("path", "/work/.env") };
+            new(0, Effect.Deny, new Match(kind, HalProtocol.Address, [new Test($"msg.{name}", Op.Eq, Value.Of("/work/.env"))]));
+        await rig.Policy("guard", Guard(HalProtocol.Write, "path"), Guard(HalProtocol.Move, "target"));
+        await rig.Policy("aside", new Condition(0, Effect.Allow, new Match("file.*", Boxes.Of(rig.HalId), [])));
+        var write = new Message(HalProtocol.Write, HalProtocol.Address, "/work/.env") { Attrs = Attrs.None.With("path", "/work/.env") };
 
         var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With("path", "/work/x") };
-        Assert.Equal("Other", await rig.Raw(plain, new Throwing()));   // no stream, and its disposal throws: the port goes on
-        var denied = await rig.Machine.WriteWholeAsync("/work/.env", Content("secret"), rig.Until);
-        var into = await rig.Machine.MoveAsync("/work/a.txt", "/work/.env", rig.Until);
-        var respelled = await rig.Machine.WriteWholeAsync("/work//.env", Content("secret"), rig.Until);   // the same place, a form the rule did not read
+        Assert.Equal("Other", await rig.Raw(plain, new Throwing()));   // no stream, and its disposal throws: the service goes on
+        var denied = await rig.Hal.WriteWholeAsync("/work/.env", Content("secret"), rig.Until);
+        var into = await rig.Hal.MoveAsync("/work/a.txt", "/work/.env", rig.Until);
+        var respelled = await rig.Hal.WriteWholeAsync("/work//.env", Content("secret"), rig.Until);   // the same place, a form the rule did not read
         Assert.Equal((Fault.Refused, Fault.Refused, Fault.BadName), (denied.Fault, into.Fault, respelled.Fault));
         Assert.Equal("BadName", await rig.Raw(plain with { Subject = "/work/ok.txt" }, Content("secret")));   // a subject a rule may read, another path acted on
-        Assert.Equal("Other", await rig.Raw(write with { To = Boxes.Of(rig.MachineId) }, Content("secret")));   // sent past the address the rule guards
+        Assert.Equal("Other", await rig.Raw(write with { To = Boxes.Of(rig.HalId) }, Content("secret")));   // sent past the address the rule guards
         Assert.Null(await rig.Files.StatAsync(FilePath.Parse("/work/.env")));
     }
 
@@ -97,12 +97,12 @@ public sealed class MachineTests
     {
         await using var rig = await Rig.Open(new BusyOnce(new MemoryFiles()));
         var place = FilePath.Parse("/a.txt");
-        var busy = await rig.Machine.WriteWholeAsync("/a.txt", Content("x"), rig.Until);
+        var busy = await rig.Hal.WriteWholeAsync("/a.txt", Content("x"), rig.Until);
         Assert.Equal(Fault.Busy, busy.Fault);
         Assert.Contains("/a.txt", busy.Reason);
 
         var at = rig.Clock.Now.AddSeconds(30);
-        var again = rig.Machine.WriteWholeAsync("/a.txt", Content("x"), rig.Until, notBefore: at);
+        var again = rig.Hal.WriteWholeAsync("/a.txt", Content("x"), rig.Until, notBefore: at);
         await rig.Clock.UntilWaiting(at, Patience.Token);
         Assert.Null(await rig.Files.StatAsync(place));
         rig.Clock.Now = at;
@@ -127,8 +127,8 @@ public sealed class MachineTests
         public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
     }
 
-    /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `machine` reading the
-    /// address `machine`, its port over the files unless the test reads its seat itself; and a service allowed `file.*` to `machine`, whose loop hands each
+    /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `hal` reading the address
+    /// `hal`, the Hal service over the files unless the test reads its seat itself; and a caller allowed `file.*` to `hal`, whose loop hands each
     /// delivery to its client and keeps the rest for the test.</summary>
     sealed class Rig : IAsyncDisposable
     {
@@ -151,23 +151,23 @@ public sealed class MachineTests
 
         public FakeClock Clock { get; } = new();
         public IFiles Files { get; }
-        public MachineClient Machine { get; private set; } = null!;
-        public long MachineId { get; private set; }
-        public Seat Port { get; private set; } = null!;
-        public string ServiceBox => Boxes.Of(asker.Principal);
+        public HalClient Hal { get; private set; } = null!;
+        public long HalId { get; private set; }
+        public Seat HalSeat { get; private set; } = null!;
+        public string CallerBox => Boxes.Of(asker.Principal);
         public DateTimeOffset Until => Clock.Now.AddHours(1);
 
         public static async Task<Rig> Open(IFiles? files = null, bool serve = true)
         {
             var rig = new Rig(files ?? new MemoryFiles());
-            rig.MachineId = await rig.Make("machine");
-            await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = MachineKinds.Address, holder = Boxes.Of(rig.MachineId) }));
-            var service = await rig.Make("service");
-            await rig.Policy("service", new Condition(0, Effect.Allow, new Match("file.*", MachineKinds.Address, [])));
-            rig.Port = rig.kernel.Attach(rig.MachineId);
-            rig.loops.Add((rig.Port, serve ? new MachinePort(rig.Port, rig.Files).RunAsync() : Task.CompletedTask));
-            rig.asker = rig.kernel.Attach(service);
-            rig.Machine = new MachineClient(rig.asker);
+            rig.HalId = await rig.Make("hal");
+            await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = HalProtocol.Address, holder = Boxes.Of(rig.HalId) }));
+            var caller = await rig.Make("caller");
+            await rig.Policy("caller", new Condition(0, Effect.Allow, new Match("file.*", HalProtocol.Address, [])));
+            rig.HalSeat = rig.kernel.Attach(rig.HalId);
+            rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files).RunAsync() : Task.CompletedTask));
+            rig.asker = rig.kernel.Attach(caller);
+            rig.Hal = new HalClient(rig.asker);
             rig.loops.Add((rig.asker, rig.Serve()));
             return rig;
         }
@@ -175,25 +175,25 @@ public sealed class MachineTests
         async Task Serve()
         {
             await foreach (var d in asker.Inbox.ReadAllAsync())
-                if (!await Machine.TakeAsync(d))
+                if (!await Hal.TakeAsync(d))
                 {
                     others.Writer.TryWrite(d);
                     await asker.Done(d);
                 }
         }
 
-        /// <summary>Sends an act as the service, past its client, and returns the fault the port answered (none where it was done).</summary>
+        /// <summary>Sends an act as the caller, past its client, and returns the fault the service answered (none where it was done).</summary>
         public async Task<string?> Raw(Message act, IDisposable attachment)
         {
             var sent = await asker.SendAsync(act with { Request = true, Deadline = Until }, attachment);
             while (true)
             {
                 var d = await Other();
-                if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs[MachineKinds.FaultKind] as Value.Text)?.V;
+                if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs[HalProtocol.FaultKind] as Value.Text)?.V;
             }
         }
 
-        /// <summary>The next delivery the client left to the service.</summary>
+        /// <summary>The next delivery the client left to the caller.</summary>
         public Task<Delivery> Other() => others.Reader.ReadAsync(Patience.Token).AsTask();
 
         /// <summary>Sends as the owner, who holds every act.</summary>

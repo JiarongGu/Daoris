@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- The machine's client (design 58, docs/rebuild/38-machine.md): the acts' kinds and the calls a service makes from its
-       own seat. It references the kernel only; the platform is the port's. -->
-  <Import Project="..\Rebuild.props" />
-  <ItemGroup>
-    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
-  </ItemGroup>
-</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Hal service (design 58, docs/rebuild/38-hal-service.md): the one holder of the platform on the bus. It references
+       the kernel, the platform's contract and Hal's protocol; only the surface composes it. -->
+  <Import Project="..\Rebuild.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
+  </ItemGroup>
+</Project>

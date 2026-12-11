@@ -1,13 +1,14 @@
 using System.Diagnostics;
 using Daoris.Hal;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
-namespace Daoris.Machine.Port;
+namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus (design 58). It reads the `machine` seat in order, one act at a time: a request of a known kind
-/// sent to `machine` it takes, acts on from the subject and attributes the gate read, answers to its asker and settles; any other request it answers
+/// <summary>The one holder of the platform on the bus (design 58). It reads the `hal` seat in order, one act at a time: a request of a known kind
+/// sent to `hal` it takes, acts on from the subject and attributes the gate read, answers to its asker and settles; any other request it answers
 /// Other; anything else it settles.</summary>
-public sealed class MachinePort(Seat seat, IFiles files)
+public sealed class HalService(Seat seat, IFiles files)
 {
     /// <summary>Runs until the seat's inbox ends.</summary>
     public async Task RunAsync()
@@ -23,8 +24,8 @@ public sealed class MachinePort(Seat seat, IFiles files)
         var m = d.Message.Message;
         if (m.Request && d.Message.From is { } asker)
         {
-            if (m.To != MachineKinds.Address || !MachineKinds.Acts.Contains(m.Kind))
-                await Answer(d.Message, asker, (FileFaultKind.Other, $"the machine does {m.Kind} only when it is sent to {MachineKinds.Address}")).ConfigureAwait(false);
+            if (m.To != HalProtocol.Address || !HalProtocol.Acts.Contains(m.Kind))
+                await Answer(d.Message, asker, (FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
             else if ((await seat.Begin(d).ConfigureAwait(false)).Verdict == Verdict.Delivered)
                 await Answer(d.Message, asker, await Act(m, attachment).ConfigureAwait(false)).ConfigureAwait(false);
         }
@@ -35,23 +36,23 @@ public sealed class MachinePort(Seat seat, IFiles files)
     {
         FilePath path;
         FilePath? target;
-        try { (path, target) = (PathOf(m, MachineKinds.Path), m.Kind == MachineKinds.Move ? PathOf(m, MachineKinds.Target) : null); }
+        try { (path, target) = (PathOf(m, HalProtocol.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.Target) : null); }
         catch (ArgumentException e) { return (FileFaultKind.BadName, e.Message); }
         if (m.Subject != path.Text) return (FileFaultKind.BadName, $"the subject '{m.Subject}' is not the path '{path}'");
         try
         {
             switch (m.Kind)
             {
-                case MachineKinds.Stat:
+                case HalProtocol.Stat:
                     return (null, await files.StatAsync(path).ConfigureAwait(false) is { } e ? new FileEntry(e.Kind == EntryKind.Folder, e.Length, e.Modified).ToJson() : "");
-                case MachineKinds.Write:
+                case HalProtocol.Write:
                     var content = attachment as Stream ?? throw new FileFault(FileFaultKind.Other, path, "a write's content is its attachment, a stream");
                     await files.WriteWholeAsync(path, await Whole(content).ConfigureAwait(false)).ConfigureAwait(false);
                     break;
-                case MachineKinds.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
-                case MachineKinds.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
-                case MachineKinds.Delete: await files.DeleteAsync(path).ConfigureAwait(false); break;
-                default: throw new UnreachableException($"{m.Kind} passed the port's kinds");
+                case HalProtocol.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
+                case HalProtocol.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
+                case HalProtocol.Delete: await files.DeleteAsync(path).ConfigureAwait(false); break;
+                default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return (null, "");
         }
@@ -75,9 +76,9 @@ public sealed class MachinePort(Seat seat, IFiles files)
     }
 
     Task<Sent> Answer(Stored request, long asker, (FileFaultKind? Fault, string Said) answer) => seat.SendAsync(answer.Fault is { } fault
-        ? new Message(MachineKinds.Fault, Boxes.Of(asker), request.Message.Subject)
+        ? new Message(HalProtocol.Fault, Boxes.Of(asker), request.Message.Subject)
         {
-            ReplyTo = request.Seq, Attrs = Attrs.None.With(MachineKinds.FaultKind, fault.ToString()), Text = answer.Said.ReplaceLineEndings(" "),
+            ReplyTo = request.Seq, Attrs = Attrs.None.With(HalProtocol.FaultKind, fault.ToString()), Text = answer.Said.ReplaceLineEndings(" "),
         }
-        : new Message(MachineKinds.Done, Boxes.Of(asker), request.Message.Subject) { ReplyTo = request.Seq, Body = answer.Said });
+        : new Message(HalProtocol.Done, Boxes.Of(asker), request.Message.Subject) { ReplyTo = request.Seq, Body = answer.Said });
 }

@@ -7,8 +7,8 @@
     <Project Path="tests/Daoris.Hal.Tests/Daoris.Hal.Tests.csproj" />
     <Project Path="tests/Daoris.Hal.Windows.Tests/Daoris.Hal.Windows.Tests.csproj" />
     <Project Path="tests/Daoris.Testing/Daoris.Testing.csproj" />
-    <Project Path="src/Daoris.Machine/Daoris.Machine.csproj" />
-    <Project Path="src/Daoris.Machine.Port/Daoris.Machine.Port.csproj" />
+    <Project Path="src/Daoris.Hal.Protocol/Daoris.Hal.Protocol.csproj" />
+    <Project Path="src/Daoris.Hal.Service/Daoris.Hal.Service.csproj" />
     <Project Path="tests/Daoris.Hal.Service.Tests/Daoris.Hal.Service.Tests.csproj" />
     <Project Path="src/Daoris.Doctrine/Daoris.Doctrine.csproj" />
     <Project Path="tests/Daoris.Doctrine.Tests/Daoris.Doctrine.Tests.csproj" />

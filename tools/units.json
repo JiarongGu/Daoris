@@ -15,8 +15,8 @@
     "access",
     "work",
     "sessions",
-    "machine",
-    "machine-port"
+    "hal-protocol",
+    "hal-service"
   ],
   "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census). Sessions joined in 1b, once its tests ran the stub agent in memory (docs/rebuild/35-core-and-hal.md).",
   "units": [
@@ -69,12 +69,12 @@
       }
     },
     {
-      "id": "machine",
+      "id": "hal-protocol",
       "references": [
         "kernel"
       ],
       "paths": [
-        "src/Daoris.Machine/"
+        "src/Daoris.Hal.Protocol/"
       ],
       "tests": [],
       "ceiling": {
@@ -84,14 +84,14 @@
       }
     },
     {
-      "id": "machine-port",
+      "id": "hal-service",
       "references": [
         "kernel",
         "hal",
-        "machine"
+        "hal-protocol"
       ],
       "paths": [
-        "src/Daoris.Machine.Port/"
+        "src/Daoris.Hal.Service/"
       ],
       "tests": [
         "tests/Daoris.Hal.Service.Tests/"

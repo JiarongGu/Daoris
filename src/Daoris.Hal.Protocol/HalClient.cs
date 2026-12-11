@@ -1,33 +1,33 @@
 using System.Text.Json;
 using Daoris.Kernel;
 
-namespace Daoris.Machine;
+namespace Daoris.Hal.Protocol;
 
-/// <summary>A service's calls to the machine, sent from its own seat, each with its caller's deadline and, to send an act again after Busy, the time
-/// it is sent no earlier than. A call returns the port's answer, or what the kernel said first. The service's loop hands every delivery to
-/// <see cref="TakeAsync"/>, which takes the answers and notices about its calls and leaves the rest to the service. A call is known by the seq its send
-/// was given: the port's reply names it (`ReplyTo`, which only the act's holder may send), a notice of the kernel's names it as its cause.</summary>
-public sealed class MachineClient(Seat seat)
+/// <summary>A caller's calls to the Hal service, sent from its own seat, each with its caller's deadline and, to send an act again after Busy, the time
+/// it is sent no earlier than. A call returns the service's answer, or what the kernel said first. The caller's loop hands every delivery to
+/// <see cref="TakeAsync"/>, which takes the answers and notices about its calls and leaves the rest to the caller. A call is known by the seq its send
+/// was given: the service's reply names it (`ReplyTo`, which only the act's holder may send), a notice of the kernel's names it as its cause.</summary>
+public sealed class HalClient(Seat seat)
 {
     readonly Lock gate = new();
     readonly Dictionary<long, TaskCompletionSource<CallResult>> calls = [];
     readonly HashSet<Task> sending = [];
 
     public Task<CallResult> StatAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
-        Call(MachineKinds.Stat, path, Attrs.None, deadline, notBefore);
+        Call(HalProtocol.Stat, path, Attrs.None, deadline, notBefore);
 
-    /// <summary>The content travels beside the act, never in the record: from the send on it is the port's, or the kernel's to dispose.</summary>
+    /// <summary>The content travels beside the act, never in the record: from the send on it is the Hal service's, or the kernel's to dispose.</summary>
     public Task<CallResult> WriteWholeAsync(string path, Stream content, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
-        Call(MachineKinds.Write, path, Attrs.None, deadline, notBefore, content);
+        Call(HalProtocol.Write, path, Attrs.None, deadline, notBefore, content);
 
     public Task<CallResult> CreateFolderAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
-        Call(MachineKinds.Folder, path, Attrs.None, deadline, notBefore);
+        Call(HalProtocol.Folder, path, Attrs.None, deadline, notBefore);
 
     public Task<CallResult> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
-        Call(MachineKinds.Move, path, Attrs.None.With(MachineKinds.Target, target), deadline, notBefore);
+        Call(HalProtocol.Move, path, Attrs.None.With(HalProtocol.Target, target), deadline, notBefore);
 
     public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null) =>
-        Call(MachineKinds.Delete, path, Attrs.None, deadline, notBefore);
+        Call(HalProtocol.Delete, path, Attrs.None, deadline, notBefore);
 
     /// <summary>Takes and settles an answer to one of its calls, or a notice of the kernel's about one; false for anything else. A call is known once its
     /// send is answered, and the kernel answers its senders before it hands out what they caused: what names a call not known yet waits for the sends in
@@ -46,9 +46,9 @@ public sealed class MachineClient(Seat seat)
 
     async Task<CallResult> Call(string kind, string path, Attrs attrs, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? content = null)
     {
-        var act = new Message(kind, MachineKinds.Address, path)
+        var act = new Message(kind, HalProtocol.Address, path)
         {
-            Attrs = attrs.With(MachineKinds.Path, path), Request = true, Deadline = deadline, NotBefore = notBefore,
+            Attrs = attrs.With(HalProtocol.Path, path), Request = true, Deadline = deadline, NotBefore = notBefore,
         };
         var waiting = new TaskCompletionSource<CallResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var known = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -86,13 +86,13 @@ public sealed class MachineClient(Seat seat)
         return true;
     }
 
-    /// <summary>The port's reply, its only answer: one the client cannot read ends the call as Other.</summary>
+    /// <summary>The service's reply, its only answer: one the client cannot read ends the call as Other.</summary>
     static CallResult Read(Message m)
     {
-        if (m.Kind == MachineKinds.Fault)
-            return new CallResult(Enum.GetValues<Fault>().FirstOrDefault(f => f <= Fault.Other && f.ToString() == (m.Attrs[MachineKinds.FaultKind] as Value.Text)?.V, Fault.Other),
+        if (m.Kind == HalProtocol.Fault)
+            return new CallResult(Enum.GetValues<Fault>().FirstOrDefault(f => f <= Fault.Other && f.ToString() == (m.Attrs[HalProtocol.FaultKind] as Value.Text)?.V, Fault.Other),
                 m.Text ?? "");
-        if (m.Kind != MachineKinds.Done) return new CallResult(Fault.Other, $"the machine answered {m.Kind}");
+        if (m.Kind != HalProtocol.Done) return new CallResult(Fault.Other, $"Hal answered {m.Kind}");
         try { return new CallResult(null, Entry: m.Body.Length > 0 ? FileEntry.FromJson(m.Body) : null); }
         catch (JsonException e) { return new CallResult(Fault.Other, e.Message); }
     }
