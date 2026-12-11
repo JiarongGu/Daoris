@@ -188,7 +188,7 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
   the program.
 - **The table.** The service holds one, name to the group, tree, lease or watch (section 8) and the principal that
   opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the wait for its exit. A tree leaves at its end, its event
-  sent; a group at its end.
+  sent; a group at its end; a lease or a watch once its end has released it.
 - **Each end reaches the programs.**
   - A principal ends: the kernel writes `kernel.ended` (attribute `principal`) to its parent's box. Whoever opens the
     service binds `hal` an observer address, `hal.ends` (`HalProtocol.Ends`: kind `kernel.ended`, to and subject
@@ -245,7 +245,7 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
   - Its holder's principal ends: the table's sweep ends what that principal opened, told `HolderEnded`.
   - The platform ends a watch (its folder gone): its end is told `Failed` once its one reader reads to it, since nothing
     reads for it, and its changes finish; one let go before that is told `LetGo`.
-  - Daoris stops: the table's drain ends them all and tells no end.
+  - Daoris stops: the table's drain ends them all, waits for one already ending until it is released, and tells no end.
   - An ended lease refuses every later use, while a use in flight finishes; an ended watch's changes finish.
   - As a start: held before the answer, its end told only once the open's reply was delivered, so the record holds the
     done before the end; one whose reply reached no one is forgotten untold.

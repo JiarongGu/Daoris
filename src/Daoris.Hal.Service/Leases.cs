@@ -44,12 +44,14 @@ sealed class Leases(IFiles files, Table table)
         return new Watched(files.Watch(folder, most), folder, table, ended);
     }
 
-    /// <summary>A lease or a watch as the table holds it. It ends once, leaving the table, and its end is told only once its open's reply was delivered, so
-    /// the record holds the done before the end; one whose reply reached no one is forgotten untold.</summary>
+    /// <summary>A lease or a watch as the table holds it. It ends once, leaving the table once released, a repeated end returning the first's task so the
+    /// stop waits for an end in progress; and its end is told only once its open's reply was delivered, so the record holds the done before the end; one
+    /// whose reply reached no one is forgotten untold.</summary>
     abstract class Kept(Table table, Message ended) : IAsyncDisposable
     {
         readonly object gate = new();
         (LeaseOrWatchEnd How, string? Why)? end;
+        Task? ending;
         bool? delivered;
 
         public string Name => ended.Subject;
@@ -62,17 +64,21 @@ sealed class Leases(IFiles files, Table table)
         /// <summary>What goes beside the open's reply, its holder's to dispose.</summary>
         public abstract IDisposable Hand();
 
-        public async Task End(LeaseOrWatchEnd how, string? why = null)
+        public Task End(LeaseOrWatchEnd how, string? why = null)
         {
-            bool tell;
             lock (gate)
             {
-                if (end is not null) return;
-                (end, tell) = ((how, why), delivered == true);
+                if (ending is null) (end, ending) = ((how, why), Ending(how, why, delivered == true));
+                return ending;
             }
-            table.Leave(Name);
+        }
+
+        async Task Ending(LeaseOrWatchEnd how, string? why, bool tell)
+        {
+            await Task.Yield();   // off the lock
             try { await Close().ConfigureAwait(false); }
             catch (Exception) { }   // a watch's failed release is its own
+            table.Leave(Name);
             if (tell) await Tell(how, why).ConfigureAwait(false);
         }
 
