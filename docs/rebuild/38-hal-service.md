@@ -28,7 +28,7 @@ the kernel's verbs).
   attachments are gone.
 
 ## Projects
-- `Daoris.Hal.Protocol`, Hal's protocol (the message kinds, the calls, the lease keeper), references the kernel only;
+- `Daoris.Hal.Protocol`, Hal's protocol (the message kinds and the calls; slice 8 adds the lease keeper), references the kernel only;
   callers reference it and nothing else of Hal, as callers of `fuchsia.io`, Minix's `vfsif.h` or an AIDL interface
   depend on the definition alone.
 - `Daoris.Hal.Service`, the Hal service, references the kernel, the platform's contract and the protocol; only the
