@@ -376,6 +376,12 @@ public sealed class CoreTests
         Assert.Equal(held.Seq, b.To(Boxes.Of(a), Kinds.Ended).Single().Message.Cause);   // its sender told, as a call learns its end
         Assert.Empty(b.S.Requests);
         Assert.Equal(Verdict.Denied, b.Send(c, Verb(Kinds.Cancel, new { seq = held.Seq })).Verdict);
+        var later = b.S.LastSeq + 2;   // a timer due with the one taking it back, and stepped after it
+        b.Send(a, Verb(Kinds.Cancel, new { seq = later }) with { NotBefore = b.Now.AddMinutes(1) });
+        Assert.Equal(later, b.Send(a, Verb(Kinds.Cancel, new { seq = held.Seq }) with { NotBefore = b.Now.AddMinutes(1) }).Seq);
+        b.Pass(TimeSpan.FromMinutes(1));
+        Assert.Equal("cancelled", b.Outcome(later));
+        Assert.Single(b.To(Boxes.Of(a), Kinds.Ended), m => m.Message.Cause == later);
     }
 
     [Fact]
