@@ -221,10 +221,10 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
 - **The acts**, each a request to `hal` with a deadline, its subject and `path` the folder, and `tell`; an attribute of
   another kind than the act reads is refused `BadName`:
   - `lease.open@1`: `write` the text `true` (absent: the lease only looks; another `BadName`). The folder need not be
-    there: a first run makes it through the lease; a file there is `Taken`. Done: `{lease}`, its name the open's seq,
-    and beside the reply the lease (`ILease`).
+    there: a first run makes it through the lease; a file there is `Taken`. Done: an empty body (its name is the open's
+    seq, which the reply's `ReplyTo` carries), and beside the reply the lease (`ILease`).
   - `watch.open@1`: `most`, a whole number, one or more: how many changes may wait untaken before one rescan. Done:
-    `{watch}`, its name the open's seq, and beside the reply the watch (`FolderWatch`). A folder not there is
+    an empty body, its name the open's seq as a lease's, and beside the reply the watch (`FolderWatch`). A folder not there is
     `NotFound`, a file `Taken`.
 - **The uses.** A lease reads, looks at and lists, and under `write` writes whole files and makes folders, each at a path
   relative to its folder (empty: the folder) joined by the platform's path, which refuses a rooted path and `..`: no

@@ -23,7 +23,7 @@ sealed class Leases(IFiles files, Table table)
             };
             var kept = lease ? await Lease(m, path, ended).ConfigureAwait(false) : Watch(m, path, ended);
             table.Hold(name, asker, kept);
-            return new(null, HalProtocol.ToBody(new Dictionary<string, string> { [named] = name }), kept.Hand(), kept.Answered);
+            return new(null, "", kept.Hand(), kept.Answered);
         }
         catch (FileFault f) { return Reply.Failed(f.Kind, f.Message); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
