@@ -411,12 +411,13 @@ public sealed class CoreTests
 
         var (untaken, late, own, caught) = (Ask(taker), Ask(taker, c), Ask(asker, a), Ask("tool.edit"));
         b.Pass(TimeSpan.FromMinutes(5));
-        var withdrawn = Ask(taker, c);
+        var (withdrawn, ownWithdrawn) = (Ask(taker, c), Ask(asker, a));
         b.Send(a, Verb(Kinds.Cancel, new { seq = withdrawn }));
+        b.Send(a, Verb(Kinds.Cancel, new { seq = ownWithdrawn }));   // an asker that took its own request is its taker too
         var orphaned = Ask(taker, c);
         b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = a }));
         var (timedOut, ended) = ($"{asker} {Kinds.TimedOut}", $"{taker} {Kinds.Ended}");
-        Assert.Equal([timedOut, $"{taker} {Kinds.TimedOut}, {timedOut}", timedOut, timedOut, ended, ended],
-            new[] { untaken, late, own, caught, withdrawn, orphaned }.Select(Told));
+        Assert.Equal([timedOut, $"{taker} {Kinds.TimedOut}, {timedOut}", $"{timedOut}, {timedOut}", timedOut, ended, $"{asker} {Kinds.Ended}", ended],
+            new[] { untaken, late, own, caught, withdrawn, ownWithdrawn, orphaned }.Select(Told));
     }
 }

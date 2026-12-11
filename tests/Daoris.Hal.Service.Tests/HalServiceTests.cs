@@ -14,7 +14,7 @@ public sealed class HalServiceTests
     static MemoryStream Content(string text) => new(Encoding.UTF8.GetBytes(text));
 
     [Fact]
-    public async Task A_caller_writes_stats_moves_and_deletes_a_file_through_hal_and_no_row_holds_its_content()
+    public async Task A_caller_with_no_inbox_loop_writes_stats_moves_and_deletes_a_file_through_hal_and_no_row_holds_its_content()
     {
         await using var rig = await Rig.Open();
         var (hal, content) = (rig.Hal, $"content-{Guid.NewGuid():N}");
@@ -33,6 +33,7 @@ public sealed class HalServiceTests
         var record = rig.Record();
         Assert.Contains(record, m => m.Kind == HalProtocol.Write);
         Assert.All(record, m => Assert.DoesNotContain(content, m.Body + m.Text + m.Attrs.ToJson()));
+        Assert.False(rig.CallerInbox.TryRead(out _));   // the kernel answered each call
     }
 
     [Fact]
@@ -127,8 +128,8 @@ public sealed class HalServiceTests
     }
 
     /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `hal` reading the address
-    /// `hal`, the Hal service over the files unless the test reads its seat itself; and a caller allowed `file.*` to `hal`, whose loop hands each
-    /// delivery to its client and keeps the rest for the test.</summary>
+    /// `hal`, the Hal service over the files unless the test reads its seat itself; and a caller allowed `file.*` to `hal`, which reads no inbox: the
+    /// kernel answers its calls.</summary>
     sealed class Rig : IAsyncDisposable
     {
         static readonly Charter Charter = new([new("owner")],
@@ -138,7 +139,6 @@ public sealed class HalServiceTests
         readonly Microkernel kernel;
         readonly Seat owner;
         readonly List<(Seat Seat, Task Loop)> loops = [];
-        readonly Channel<Delivery> others = Channel.CreateUnbounded<Delivery>();
         Seat asker = null!;
 
         Rig(IFiles files)
@@ -154,6 +154,7 @@ public sealed class HalServiceTests
         public long HalId { get; private set; }
         public Seat HalSeat { get; private set; } = null!;
         public string CallerBox => Boxes.Of(asker.Principal);
+        public ChannelReader<Delivery> CallerInbox => asker.Inbox;
         public DateTimeOffset Until => Clock.Now.AddHours(1);
 
         public static async Task<Rig> Open(IFiles? files = null, bool serve = true)
@@ -167,18 +168,8 @@ public sealed class HalServiceTests
             rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files).RunAsync() : Task.CompletedTask));
             rig.asker = rig.kernel.Attach(caller);
             rig.Hal = new HalClient(rig.asker);
-            rig.loops.Add((rig.asker, rig.Serve()));
+            rig.loops.Add((rig.asker, Task.CompletedTask));
             return rig;
-        }
-
-        async Task Serve()
-        {
-            await foreach (var d in asker.Inbox.ReadAllAsync())
-                if (!await Hal.TakeAsync(d))
-                {
-                    others.Writer.TryWrite(d);
-                    await asker.Done(d);
-                }
         }
 
         /// <summary>Sends an act as the caller, past its client, and returns the fault the service answered (none where it was done).</summary>
@@ -188,12 +179,13 @@ public sealed class HalServiceTests
             while (true)
             {
                 var d = await Other();
+                await asker.Done(d);
                 if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs[HalProtocol.FaultKind] as Value.Text)?.V;
             }
         }
 
-        /// <summary>The next delivery the client left to the caller.</summary>
-        public Task<Delivery> Other() => others.Reader.ReadAsync(Patience.Token).AsTask();
+        /// <summary>The next delivery in the caller's inbox: what no call of its client awaits.</summary>
+        public Task<Delivery> Other() => asker.Inbox.ReadAsync(Patience.Token).AsTask();
 
         /// <summary>Sends as the owner, who holds every act.</summary>
         public Task<Sent> Forge(Message m) => owner.SendAsync(m);
