@@ -140,11 +140,10 @@ public sealed class HalServiceTests
         var deadline = rig.Clock.Now.AddSeconds(30);
         var delete = rig.Hal.DeleteAsync("/a", deadline, tree: true);
         Assert.True((await rig.Hal.StatAsync("/b", rig.Until)).Done);   // read after the delete, on another path: done beside the write
-        Assert.False(held.Started.TryRead(out _));
         writing.LetGo();
         Assert.True((await write.WaitAsync(Patience.Token)).Done);
         var deleting = await held.Next();
-        Assert.Equal(("/a", true), (deleting.Path.Text, deleting.Tree));
+        Assert.Equal(("/a", true, false), (deleting.Path.Text, deleting.Tree, deleting.Beside));
         await rig.Clock.UntilWaiting(deadline, Patience.Token);
         rig.Clock.Now = deadline;
         Assert.Equal(Fault.TimedOut, (await delete.WaitAsync(Patience.Token)).Fault);
@@ -185,24 +184,32 @@ public sealed class HalServiceTests
 
         public override async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
         {
-            await Holding(new(path, false, ct));
+            await Holding(path, false, ct);
             await base.WriteWholeAsync(path, content, ct);
         }
 
         public override async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default)
         {
-            await Holding(new(path, tree, ct));
+            await Holding(path, tree, ct);
             await base.DeleteAsync(path, tree, ct);
         }
 
-        Task Holding(Hold hold)
+        int open;
+
+        async Task Holding(FilePath path, bool tree, CancellationToken ct)
         {
-            started.Writer.TryWrite(hold);
-            return hold.Gone.WaitAsync(hold.Token);
+            var hold = new Hold(path, tree, ct, Interlocked.Increment(ref open) > 1);
+            try
+            {
+                started.Writer.TryWrite(hold);
+                await hold.Gone.WaitAsync(ct);
+            }
+            finally { Interlocked.Decrement(ref open); }
         }
     }
 
-    sealed record Hold(FilePath Path, bool Tree, CancellationToken Token)
+    /// <summary>An act held as it starts, and whether another was held then.</summary>
+    sealed record Hold(FilePath Path, bool Tree, CancellationToken Token, bool Beside)
     {
         readonly TaskCompletionSource go = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
