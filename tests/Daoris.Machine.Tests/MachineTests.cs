@@ -52,6 +52,19 @@ public sealed class MachineTests
     }
 
     [Fact]
+    public async Task A_reply_the_client_cannot_read_ends_its_call_as_other()
+    {
+        await using var rig = await Rig.Open(serve: false);
+        var calls = new[] { rig.Machine.StatAsync("/a.txt", rig.Until), rig.Machine.StatAsync("/b.txt", rig.Until) };
+        foreach (var (kind, body) in new[] { (MachineKinds.Done, "not json"), ("machine.odd@1", "") })
+        {
+            var act = (await rig.Port.Inbox.ReadAsync(Patience.Token)).Message;
+            await rig.Port.SendAsync(new Message(kind, rig.ServiceBox, act.Message.Subject) { ReplyTo = act.Seq, Body = body });
+        }
+        Assert.All(await Task.WhenAll(calls).WaitAsync(Patience.Token), r => Assert.Equal(Fault.Other, r.Fault));
+    }
+
+    [Fact]
     public async Task An_act_the_gate_denies_never_reaches_the_platform()
     {
         await using var rig = await Rig.Open();

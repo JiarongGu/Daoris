@@ -260,6 +260,9 @@ public sealed class MicrokernelTests
         var (lost, late, left) = (new Probe(throws: true), new Probe(), new Probe());
         await root.SendAsync(new Message("write@1", "nowhere", "task-1"), lost).WaitAsync(Patience.Token);
         Assert.True(lost.Disposed);
+        var shapeless = new Probe();
+        Assert.Equal(Verdict.Denied, (await root.SendAsync(new Message("write@1", null!, "task-0"), shapeless).WaitAsync(Patience.Token)).Verdict);
+        Assert.True(shapeless.Disposed);
         var deadline = clock.Now.AddSeconds(30);
         await root.SendAsync(new Message("write@1", Boxes.Of(c), "task-2") { Request = true, Deadline = deadline }, late).WaitAsync(Patience.Token);
         await root.SendAsync(new Message("write@1", Boxes.Of(c), "task-3"), left);
