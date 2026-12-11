@@ -37,12 +37,18 @@ public sealed class MachineTests
     }
 
     [Fact]
-    public async Task A_fault_comes_back_as_the_platforms_kind()
+    public void The_client_reads_the_platforms_faults_by_their_names() =>
+        Assert.Equal(Enum.GetNames<FileFaultKind>(), Enum.GetNames<Fault>().Take(Enum.GetNames<FileFaultKind>().Length));
+
+    [Fact]
+    public async Task A_done_that_is_not_the_ports_reply_ends_no_call()
     {
-        await using var rig = await Rig.Open();
-        var moved = await rig.Machine.MoveAsync("/missing.txt", "/moved.txt", rig.Until);
-        Assert.Equal(Fault.NotFound, moved.Fault);
-        Assert.Contains("/missing.txt", moved.Reason);
+        await using var rig = await Rig.Open(serve: false);
+        var call = rig.Machine.StatAsync("/a.txt", rig.Until);
+        var act = (await rig.Port.Inbox.ReadAsync(Patience.Token)).Message.Message;
+        await rig.Forge(new Message(MachineKinds.Done, rig.ServiceBox, act.Subject) { Attrs = act.Attrs });   // the owner may send anything, but no reply
+        var other = rig.Other();
+        Assert.Same(other, await Task.WhenAny(other, call));
     }
 
     [Fact]
@@ -78,7 +84,9 @@ public sealed class MachineTests
     {
         await using var rig = await Rig.Open(new BusyOnce(new MemoryFiles()));
         var place = FilePath.Parse("/a.txt");
-        Assert.Equal(Fault.Busy, (await rig.Machine.WriteWholeAsync("/a.txt", Content("x"), rig.Until)).Fault);
+        var busy = await rig.Machine.WriteWholeAsync("/a.txt", Content("x"), rig.Until);
+        Assert.Equal(Fault.Busy, busy.Fault);
+        Assert.Contains("/a.txt", busy.Reason);
 
         var at = rig.Clock.Now.AddSeconds(30);
         var again = rig.Machine.WriteWholeAsync("/a.txt", Content("x"), rig.Until, notBefore: at);
@@ -107,7 +115,8 @@ public sealed class MachineTests
     }
 
     /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `machine` reading the
-    /// address `machine`, its port over the files; and a service allowed `file.*` to `machine`, whose loop hands each delivery to its client.</summary>
+    /// address `machine`, its port over the files unless the test reads its seat itself; and a service allowed `file.*` to `machine`, whose loop hands each
+    /// delivery to its client and keeps the rest for the test.</summary>
     sealed class Rig : IAsyncDisposable
     {
         static readonly Charter Charter = new([new("owner")],
@@ -131,17 +140,19 @@ public sealed class MachineTests
         public IFiles Files { get; }
         public Machine Machine { get; private set; } = null!;
         public long MachineId { get; private set; }
+        public Seat Port { get; private set; } = null!;
+        public string ServiceBox => Boxes.Of(asker.Principal);
         public DateTimeOffset Until => Clock.Now.AddHours(1);
 
-        public static async Task<Rig> Open(IFiles? files = null)
+        public static async Task<Rig> Open(IFiles? files = null, bool serve = true)
         {
             var rig = new Rig(files ?? new MemoryFiles());
             rig.MachineId = await rig.Make("machine");
             await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = MachineKinds.Address, holder = Boxes.Of(rig.MachineId) }));
             var service = await rig.Make("service");
             await rig.Policy("service", new Condition(0, Effect.Allow, new Match("file.*", MachineKinds.Address, [])));
-            var port = rig.kernel.Attach(rig.MachineId);
-            rig.loops.Add((port, new MachinePort(port, rig.Files).RunAsync()));
+            rig.Port = rig.kernel.Attach(rig.MachineId);
+            rig.loops.Add((rig.Port, serve ? new MachinePort(rig.Port, rig.Files).RunAsync() : Task.CompletedTask));
             rig.asker = rig.kernel.Attach(service);
             rig.Machine = new Machine(rig.asker);
             rig.loops.Add((rig.asker, rig.Serve()));
@@ -164,10 +175,16 @@ public sealed class MachineTests
             var sent = await asker.SendAsync(act with { Request = true, Deadline = Until }, attachment);
             while (true)
             {
-                var d = await others.Reader.ReadAsync(Patience.Token);
+                var d = await Other();
                 if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs["fault"] as Value.Text)?.V;
             }
         }
+
+        /// <summary>The next delivery the client left to the service.</summary>
+        public Task<Delivery> Other() => others.Reader.ReadAsync(Patience.Token).AsTask();
+
+        /// <summary>Sends as the owner, who holds every act.</summary>
+        public Task<Sent> Forge(Message m) => owner.SendAsync(m);
 
         async Task<long> Make(string name) => (await Verb(Kinds.PrincipalCreate, JsonSerializer.Serialize(new { name }))).Made!.Value;
 
