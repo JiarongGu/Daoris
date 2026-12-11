@@ -78,7 +78,7 @@ public sealed class Microkernel : IAsyncDisposable
 
     internal async Task<Answer> Call(Seat seat, Message message, IDisposable? attachment, CancellationToken cancel)
     {
-        var call = new Waits.Caller(seat, message.Request);
+        var call = new Waits.Caller(seat, message.Request && message.To != Kinds.Kernel);   // a verb opens no request
         var sent = (await Run(new Command.Send(seat.Principal, message), attachment, call, null).ConfigureAwait(false)).Sent!;
         using (call.Done.Task.IsCompleted ? default : cancel.Register(() => Withdraw(seat, sent.Seq, message.Subject)))
             return await call.Done.Task.ConfigureAwait(false);
@@ -147,7 +147,7 @@ public sealed class Microkernel : IAsyncDisposable
                     var last = state.LastSeq;
                     var outcome = Core.Step(state, d.Command, now);
                     changes.Add(outcome.Changes);
-                    stepped.Add((d, outcome, d is { Caller: not null, Command: Command.Send s } ? Waits.AtOnce(s.Message, outcome.Sent!, last, state) : null));
+                    stepped.Add((d, outcome, d is { Caller: { } c, Command: Command.Send } ? Waits.AtOnce(c.Request, outcome.Sent!, last, state) : null));
                     attachments.Stepped(d.Command, d.Attachment, outcome, last);
                 }
                 if (!changes.Empty) store.Commit(changes);
@@ -155,12 +155,11 @@ public sealed class Microkernel : IAsyncDisposable
             catch (Exception e)
             {
                 attachments.Forget();
-                var resettle = false;
                 foreach (var d in batch.OfType<Work.Do>())
                 {
                     Attachments.Drop(d.Attachment);
                     d.Done?.TrySetException(e);
-                    resettle |= waits.Forget(d.Command, d.Settles);
+                    waits.Forget(d.Command, d.Settles);
                 }
                 try
                 {
@@ -172,8 +171,7 @@ public sealed class Microkernel : IAsyncDisposable
                     Stop(lost);
                     return;
                 }
-                if (resettle) timer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);   // the loop's own settling, handed out again at once
-                else Arm(now);
+                Arm(now);
                 continue;
             }
             var theirs = attachments.Committed(state);
@@ -183,12 +181,9 @@ public sealed class Microkernel : IAsyncDisposable
                     case Command.Ack a: lent.Remove((a.Reader, a.Seq)); break;
                     case Command.Nack n: lent.Remove((n.Reader, n.Seq)); break;
                 }
-            foreach (var (d, outcome, atOnce) in stepped)
-            {
-                var given = waits.Committed(d.Command, outcome, theirs, seats, d.Caller, atOnce, d.Taker, d.Settles);   // every command's, the loop's own too
-                d.Done?.TrySetResult(new Stepped(outcome.Sent, given));
-            }
-            waits.Ended(changes);
+            var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, seats, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
+            waits.Ended(changes);   // before any sender hears: an end it asked for has ended its principal's waits
+            for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(stepped[i].Outcome.Sent, given[i]));
             try
             {
                 Dispatch(now);

@@ -41,7 +41,7 @@ public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long
 public sealed record Delivery(string Reader, Stored Message, int Attempt);
 
 /// <summary>What a call came to: its send's seq, and the reply with what its sender attached, or else the kernel's word (a notice's kind; none where a
-/// message that is no request went at once) and why where the kernel said. A call on a message that asks nothing and goes later (a timer) answers at once,
+/// message that is no request went at once) and why where the kernel said. A call on a message that asks nothing and is scheduled for later (a timer) answers at once,
 /// and a later refusal of it reaches the inbox.</summary>
 public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment);
 

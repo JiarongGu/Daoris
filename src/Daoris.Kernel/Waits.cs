@@ -2,12 +2,9 @@ using System.Collections.Frozen;
 
 namespace Daoris.Kernel;
 
-/// <summary>The kernel's waits (design 59), in memory only: a seat's call awaiting its send's answer, a reader's take of a request, and the rows about them
-/// the loop settles itself. A call is registered at its send's step and a take at its accepted start, before anything is handed out; a row about one (a
-/// reply, or a notice of the kernel's naming it) is matched where rows are handed out, never handed to a reader, and ends its wait once the loop's settling
-/// of it is in the record. Calls and takes are the run's: a seat leaving, its principal ending or the kernel stopping ends its calls interrupted and fires its
-/// takes' tokens. One the loop steps through a batch with, as <see cref="Attachments"/>; the state is the loop's, given at each call, since a batch not
-/// written replaces it.</summary>
+/// <summary>The kernel's waits, in memory only (note 36 says how they behave): the seats' calls, the readers' takes, and the rows about them the loop
+/// settles itself. The loop steps through a batch with it, as with <see cref="Attachments"/>; the state is given at each call, since a batch not written
+/// replaces it.</summary>
 sealed class Waits
 {
     static readonly FrozenSet<string> Notices = new[] { Kinds.Refused, Kinds.TimedOut, Kinds.Ended, Kinds.Released }.ToFrozenSet(StringComparer.Ordinal);
@@ -27,14 +24,17 @@ sealed class Waits
 
     /// <summary>A call's send, right after its step: nothing yet where something about it is still to come (an open request, a held message, a request
     /// not yet due), else its answer at once: refused (denied, no address, or a resend of a key already used), or gone where it asks nothing.</summary>
-    public static Answer? AtOnce(Message m, Sent sent, long last, State state) =>
+    public static Answer? AtOnce(bool request, Sent sent, long last, State state) =>
         sent.Verdict is Verdict.Denied or Verdict.NoAddress ? new Answer(sent.Seq, null, Kinds.Refused, sent.Reason, null)
         : sent.Seq <= last ? new Answer(sent.Seq, null, Kinds.Refused, "a resend of a key already used is no call", null)
-        : state.Requests.ContainsKey(sent.Seq) || state.Held.ContainsKey(sent.Seq) || m.Request && state.Timers.ContainsKey(sent.Seq) ? null
+        : state.Requests.ContainsKey(sent.Seq) || state.Held.ContainsKey(sent.Seq) || request && state.Timers.ContainsKey(sent.Seq) ? null
         : new Answer(sent.Seq, null, null, null, null);
 
-    /// <summary>A command of a batch not written: whether it was the loop's settling of a row, which is still owed, matched and settled again.</summary>
-    public bool Forget(Command command, Match? settles) => settles is not null && command is Command.Ack a && settling.Remove((a.Reader, a.Seq));
+    /// <summary>A command of a batch not written: the loop's settling of a row, which is still owed, matched and settled again.</summary>
+    public void Forget(Command command, Match? settles)
+    {
+        if (settles is not null && command is Command.Ack a) settling.Remove((a.Reader, a.Seq));
+    }
 
     /// <summary>A command whose batch is in the record: the waits it makes or ends. Returns what its sender is given: what an accepted take or settling made
     /// the reader's, none where the loop settled a row about a wait (a reply's attachment is its caller's then).</summary>

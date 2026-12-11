@@ -45,8 +45,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   that ends at its deadline, by its asker's cancel or with its asker's end is told to the box that took it, so an act
   no one waits for can stop (`38-hal-service.md`). A held message
   remembers what its holders approved and is asked only what is new. A timer is judged again when it fires; one
-  refused then, or finding no address, is told to its sender as refused, as is a held message released into no address.
-  A notice is written only to a box someone live reads.
+  refused then, or finding no address, is told to its sender as refused, as is a held message released into no address
+  or judged again into an ask no one reads. A sender that takes back what it left waiting (a request, a held message, a
+  timer) is told it ended. A notice is written only to a box someone live reads.
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
   reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Take`) before acting on
   it, and a restart interrupts a taken act instead of running it again. A sender may attach a live object to a message
@@ -59,8 +60,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   step and matches, where it hands rows out, what is about it in a box its caller reads: a reply (only the request's
   holder may send one) or a notice naming it as its cause. The loop settles such a row itself and completes the call
   once that settling is in the record, the reply's attachment then the caller's: nothing of a call reaches the
-  caller's inbox, so a caller needs no loop. A call on a message that asks nothing and goes later (a timer) answers at
-  once, and a later refusal of it reaches the inbox. A take hands its reader a token that the notice of its request's end
+  caller's inbox, so a caller needs no loop. A call on a message that asks nothing (a verb to `kernel` asks nothing,
+  whatever its flag) and is scheduled for later (a timer) answers at once, and a later refusal of it reaches the inbox. A take hands its reader a token that the notice of its request's end
   fires (its deadline, its asker's cancel or end), a notice the loop settles too. A call's cancel sends its
   principal's own `kernel.cancel`, judged like any message: carried out, the call ends `kernel.ended`; a reply already
   written wins. Calls and takes are the run's: a seat leaving, its principal ending or the kernel stopping ends its
