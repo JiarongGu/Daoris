@@ -44,7 +44,7 @@ sealed class Files(IFiles files)
             return new(null, "");
         }
         catch (FileFault f) { return Reply.Failed(f.Kind, f.Message); }
-        catch (OperationCanceledException) when (ended.IsCancellationRequested)
+        catch (OperationCanceledException) when (ended.IsCancellationRequested && m.Kind is HalProtocol.Write or HalProtocol.Delete)
         {
             return Reply.Failed(FileFaultKind.Busy, $"{m.Kind} was cut before it finished; sending it again finishes it");
         }
