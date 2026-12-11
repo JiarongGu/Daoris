@@ -1,5 +1,7 @@
 # Decisions
 
+Renumbered 2026-12-12 from the old numbers (history keeps them).
+
 Numbered, dated, with the reasoning. A decision recorded here is not re-litigated without a reason to
 reopen it — and a decision that was *considered and rejected* is recorded too, because without the reason
 someone reverses it later and rediscovers the problem.
