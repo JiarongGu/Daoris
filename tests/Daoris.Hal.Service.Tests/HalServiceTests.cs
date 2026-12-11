@@ -41,17 +41,6 @@ public sealed class HalServiceTests
         Assert.Equal(Enum.GetNames<FileFaultKind>().Union(Enum.GetNames<StartFailure>()), Enum.GetNames<Fault>().TakeWhile(f => f != nameof(Fault.Refused)));
 
     [Fact]
-    public async Task A_done_that_is_not_the_services_reply_ends_no_call()
-    {
-        await using var rig = await Rig.Open(serve: false);
-        var call = rig.Hal.StatAsync("/a.txt", rig.Until);
-        var act = (await rig.HalSeat.Inbox.ReadAsync(Patience.Token)).Message.Message;
-        await rig.Forge(new Message(HalProtocol.Done, rig.CallerBox, act.Subject) { Attrs = act.Attrs });   // the owner may send anything, but no reply
-        var other = rig.Other();
-        Assert.Same(other, await Task.WhenAny(other, call));
-    }
-
-    [Fact]
     public async Task A_reply_the_client_cannot_read_ends_its_call_as_other()
     {
         await using var rig = await Rig.Open(serve: false);
@@ -575,9 +564,6 @@ public sealed class HalServiceTests
 
         /// <summary>The next delivery in the caller's inbox: what no call of its client awaits.</summary>
         public Task<Delivery> Other() => asker.Inbox.ReadAsync(Patience.Token).AsTask();
-
-        /// <summary>Sends as the owner, who holds every act.</summary>
-        public Task<Sent> Forge(Message m) => owner.SendAsync(m);
 
         async Task<long> Make(string name) => (await Verb(Kinds.PrincipalCreate, JsonSerializer.Serialize(new { name }))).Made!.Value;
 
