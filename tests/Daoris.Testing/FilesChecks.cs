@@ -175,7 +175,7 @@ public abstract class FilesChecks
     }
 
     [Fact]
-    public async Task Delete_ends_a_file_passes_over_what_is_absent_and_takes_a_folder_that_holds_anything_only_as_a_tree()
+    public async Task Delete_ends_a_file_passes_over_what_is_absent_and_takes_a_folder_that_holds_anything_only_as_a_tree_its_cancel_thrown()
     {
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
@@ -185,6 +185,7 @@ public abstract class FilesChecks
         await files.DeleteAsync(root / "never");
         await Refused(FileFaultKind.Taken, () => files.DeleteAsync(root / "f"));
         Assert.Equal(["f"], await Names(files, root));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.DeleteAsync(root / "f", tree: true, new CancellationToken(true)).AsTask());
         await files.DeleteAsync(root / "f", tree: true);
         Assert.Empty(await Names(files, root));
     }

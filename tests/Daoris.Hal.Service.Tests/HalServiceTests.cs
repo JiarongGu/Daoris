@@ -110,26 +110,111 @@ public sealed class HalServiceTests
         Assert.NotNull(await rig.Files.StatAsync(place));
     }
 
-    /// <summary>The files, refusing the first whole write as held by another program.</summary>
-    sealed class BusyOnce(IFiles inner) : IFiles
+    [Fact]
+    public async Task Acts_on_other_paths_run_side_by_side_up_to_the_number_given_and_the_next_is_read_once_one_ends()
     {
-        int busy = 1;
+        var held = new Held(new MemoryFiles());
+        await using var rig = await Rig.Open(held, many: 2);
+        var writes = new[] { "/a.txt", "/b.txt", "/c.txt" }.Select(p => rig.Hal.WriteWholeAsync(p, Content(p), rig.Until)).ToList();
+        var (one, two) = (await held.Next(), await held.Next());
+        Assert.Equal(["/a.txt", "/b.txt"], new[] { one.Path.Text, two.Path.Text }.Order(StringComparer.Ordinal));
+        Assert.True(await rig.HalSeat.Inbox.WaitToReadAsync(Patience.Token));
+        Assert.True(rig.HalSeat.Inbox.TryPeek(out var third));
+        Assert.Equal("/c.txt", third.Message.Message.Subject);   // unread while two acts are in flight
+        Assert.False(held.Started.TryRead(out _));
+        one.LetGo();
+        var last = await held.Next();
+        Assert.Equal("/c.txt", last.Path.Text);
+        two.LetGo();
+        last.LetGo();
+        Assert.All(await Task.WhenAll(writes).WaitAsync(Patience.Token), r => Assert.True(r.Done));
+    }
 
-        public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>
-            Interlocked.Exchange(ref busy, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' is held by another program") : inner.WriteWholeAsync(path, content, ct);
+    [Fact]
+    public async Task Acts_on_a_path_and_a_folder_above_it_run_in_the_order_read_and_a_request_s_end_stops_a_tree_delete()
+    {
+        var held = new Held(new MemoryFiles());
+        await using var rig = await Rig.Open(held, many: 3);
+        Assert.True((await rig.Hal.CreateFolderAsync("/a", rig.Until)).Done);
+        var write = rig.Hal.WriteWholeAsync("/a/x.txt", Content("x"), rig.Until);
+        var writing = await held.Next();
+        var deadline = rig.Clock.Now.AddSeconds(30);
+        var delete = rig.Hal.DeleteAsync("/a", deadline, tree: true);
+        Assert.True((await rig.Hal.StatAsync("/b", rig.Until)).Done);   // read after the delete, on another path: done beside the write
+        Assert.False(held.Started.TryRead(out _));
+        writing.LetGo();
+        Assert.True((await write.WaitAsync(Patience.Token)).Done);
+        var deleting = await held.Next();
+        Assert.Equal(("/a", true), (deleting.Path.Text, deleting.Tree));
+        await rig.Clock.UntilWaiting(deadline, Patience.Token);
+        rig.Clock.Now = deadline;
+        Assert.Equal(Fault.TimedOut, (await delete.WaitAsync(Patience.Token)).Fault);
+        Assert.True(deleting.Token.IsCancellationRequested);
+    }
+
+    /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
+    class Through(IFiles inner) : IFiles
+    {
+        public virtual ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
+        public virtual ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default) => inner.DeleteAsync(path, tree, ct);
         public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) => inner.ReadAsync(path, ct);
         public Stream OpenRead(FilePath path) => inner.OpenRead(path);
         public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
         public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
         public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
         public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
-        public ValueTask DeleteAsync(FilePath path, bool tree = false) => inner.DeleteAsync(path, tree);
         public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
     }
 
+    /// <summary>The files, refusing the first whole write as held by another program.</summary>
+    sealed class BusyOnce(IFiles inner) : Through(inner)
+    {
+        int busy = 1;
+
+        public override ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>
+            Interlocked.Exchange(ref busy, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' is held by another program") : base.WriteWholeAsync(path, content, ct);
+    }
+
+    /// <summary>The files, holding each whole write and delete as it starts until the test lets it go or its token fires.</summary>
+    sealed class Held(IFiles inner) : Through(inner)
+    {
+        readonly Channel<Hold> started = Channel.CreateUnbounded<Hold>();
+
+        public ChannelReader<Hold> Started => started.Reader;
+
+        public Task<Hold> Next() => started.Reader.ReadAsync(Patience.Token).AsTask();
+
+        public override async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
+        {
+            await Holding(new(path, false, ct));
+            await base.WriteWholeAsync(path, content, ct);
+        }
+
+        public override async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default)
+        {
+            await Holding(new(path, tree, ct));
+            await base.DeleteAsync(path, tree, ct);
+        }
+
+        Task Holding(Hold hold)
+        {
+            started.Writer.TryWrite(hold);
+            return hold.Gone.WaitAsync(hold.Token);
+        }
+    }
+
+    sealed record Hold(FilePath Path, bool Tree, CancellationToken Token)
+    {
+        readonly TaskCompletionSource go = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Gone => go.Task;
+
+        public void LetGo() => go.SetResult();
+    }
+
     /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `hal` reading the address
-    /// `hal`, the Hal service over the files unless the test reads its seat itself; and a caller allowed `file.*` to `hal`, which reads no inbox: the
-    /// kernel answers its calls.</summary>
+    /// `hal`, the Hal service over the files carrying out `many` acts at once unless the test reads its seat itself; and a caller allowed `file.*` to
+    /// `hal`, which reads no inbox: the kernel answers its calls.</summary>
     sealed class Rig : IAsyncDisposable
     {
         static readonly Charter Charter = new([new("owner")],
@@ -157,7 +242,7 @@ public sealed class HalServiceTests
         public ChannelReader<Delivery> CallerInbox => asker.Inbox;
         public DateTimeOffset Until => Clock.Now.AddHours(1);
 
-        public static async Task<Rig> Open(IFiles? files = null, bool serve = true)
+        public static async Task<Rig> Open(IFiles? files = null, bool serve = true, int many = 1)
         {
             var rig = new Rig(files ?? new MemoryFiles());
             rig.HalId = await rig.Make("hal");
@@ -165,7 +250,7 @@ public sealed class HalServiceTests
             var caller = await rig.Make("caller");
             await rig.Policy("caller", new Condition(0, Effect.Allow, new Match("file.*", HalProtocol.Address, [])));
             rig.HalSeat = rig.kernel.Attach(rig.HalId);
-            rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files).RunAsync() : Task.CompletedTask));
+            rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files, many).RunAsync() : Task.CompletedTask));
             rig.asker = rig.kernel.Attach(caller);
             rig.Hal = new HalClient(rig.asker);
             rig.loops.Add((rig.asker, Task.CompletedTask));
