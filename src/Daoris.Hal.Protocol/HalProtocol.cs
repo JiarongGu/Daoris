@@ -18,10 +18,15 @@ public static class HalProtocol
     public const string OpenLease = "lease.open@1", OpenWatch = "watch.open@1";
     public const string Done = "hal.done@1", Fault = "hal.fault@1", ProcEnded = "proc.ended@1", GroupReached = "group.reached@1",
         LeaseEnded = "lease.ended@1", WatchEnded = "watch.ended@1";
-    public const string Path = "path", Target = "target", Recursive = "recursive", FaultKind = "fault", Writes = "write", Most = "most", Lease = "lease",
-        Watch = "watch";
-    public const string In = "in", Tell = "tell", Group = "group", Tree = "tree", Program = "program", Args = "args", Cwd = "cwd", Env = "env",
-        MemoryNotice = "memory_notice", Processors = "processors", Processes = "processes", End = "end", Code = "code", For = "for", Cap = "cap";
+
+    /// <summary>The attributes' names, each as it is written, apart from the kinds so a rule cannot take one for the other.</summary>
+    public static class Attrs
+    {
+        public const string Path = "path", Target = "target", Recursive = "recursive", Fault = "fault", Write = "write", Most = "most", Lease = "lease",
+            Watch = "watch";
+        public const string In = "in", Tell = "tell", Group = "group", Tree = "tree", Program = "program", Args = "args", Cwd = "cwd", Env = "env",
+            MemoryNotice = "memory_notice", Processors = "processors", Processes = "processes", End = "end", Code = "code", For = "for", Cap = "cap";
+    }
 
     /// <summary>The observer address whoever opens the service binds to `hal`, to learn which principal ended: the kernel's word to its parent's box.</summary>
     public const string Ends = "hal.ends";
