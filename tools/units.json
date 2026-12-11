@@ -16,7 +16,8 @@
     "work",
     "sessions",
     "hal-protocol",
-    "hal-service"
+    "hal-service",
+    "configuration"
   ],
   "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census). Sessions joined in 1b, once its tests ran the stub agent in memory (docs/rebuild/35-core-and-hal.md).",
   "units": [
@@ -100,6 +101,21 @@
         "production": 562,
         "tests": 872,
         "ratio": 1.6
+      }
+    },
+    {
+      "id": "configuration",
+      "references": [],
+      "paths": [
+        "src/Daoris.Configuration/"
+      ],
+      "tests": [
+        "tests/Daoris.Configuration.Tests/"
+      ],
+      "ceiling": {
+        "production": 201,
+        "tests": 130,
+        "ratio": 0.65
       }
     },
     {
