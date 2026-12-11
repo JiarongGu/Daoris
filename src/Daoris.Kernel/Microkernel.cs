@@ -93,7 +93,7 @@ public sealed class Microkernel : IAsyncDisposable
     internal async Task<Taken?> Take(Seat seat, Delivery d)
     {
         var take = new Waits.Taker(seat, d.Reader);
-        var stepped = await Run(new Command.Begin(seat.Principal, d.Reader, d.Message.Seq), null, null, take).ConfigureAwait(false);
+        var stepped = await Run(new Command.Take(seat.Principal, d.Reader, d.Message.Seq), null, null, take).ConfigureAwait(false);
         return stepped.Sent!.Verdict == Verdict.Delivered ? new Taken(d.Message, stepped.Given, take.Ended) : null;
     }
 

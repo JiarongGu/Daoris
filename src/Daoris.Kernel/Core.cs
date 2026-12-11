@@ -10,7 +10,7 @@ public abstract record Command
     public sealed record Send(long From, Message Message) : Command;
     public sealed record Ack(long Principal, string Reader, long Seq) : Command;
     public sealed record Nack(long Principal, string Reader, long Seq, DateTimeOffset? At = null) : Command;
-    public sealed record Begin(long Principal, string Reader, long Seq) : Command;
+    public sealed record Take(long Principal, string Reader, long Seq) : Command;
     public sealed record Tick : Command;
 }
 
@@ -113,7 +113,7 @@ public static partial class Core
             Command.Send send => Send(s, x, send.From, send.Message, now),
             Command.Ack ack => Settle(s, x, ack.Principal, ack.Reader, ack.Seq, now, done: true),
             Command.Nack nack => Settle(s, x, nack.Principal, nack.Reader, nack.Seq, now, done: false, nack.At),
-            Command.Begin take => Begin(s, x, take.Principal, take.Reader, take.Seq, now),
+            Command.Take take => Take(s, x, take.Principal, take.Reader, take.Seq, now),
             _ => Tick(s, x, now),
         };
         return new(x, sent);
@@ -597,7 +597,7 @@ public static partial class Core
 
     /// <summary>A reader takes a request it was handed: the act's start is recorded before the reader acts (the seat waits for that commit), and a taken act is
     /// never handed out again.</summary>
-    static Sent Begin(State s, Changes x, long principal, string reader, long seq, DateTimeOffset now)
+    static Sent Take(State s, Changes x, long principal, string reader, long seq, DateTimeOffset now)
     {
         if (!s.Requests.TryGetValue(seq, out var open) || open.Deadline <= now) return new Sent(seq, Verdict.Denied, "only an open request is taken");
         if (open.Holds is not null) return new Sent(seq, Verdict.Denied, "an ask is answered, never taken");

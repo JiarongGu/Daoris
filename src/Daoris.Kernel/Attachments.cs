@@ -19,7 +19,7 @@ sealed class Attachments
             case Command.Send s when item is not null:
                 given.Add((item, s.Message, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.NoAddress) } sent && sent.Seq > last ? sent.Seq : null));
                 break;
-            case Command.Begin b when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((b.Principal, b.Reader, b.Seq)); break;
+            case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((t.Principal, t.Reader, t.Seq)); break;
             case Command.Ack a when outcome.Changes.Done.Contains((a.Reader, a.Seq)): settled.Add((a.Principal, a.Reader, a.Seq)); break;
         }
     }

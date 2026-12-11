@@ -47,9 +47,9 @@ sealed class Waits
             case Command.Send { Message.ReplyTo: { } to } send when outcome.Changes.Closed.Contains(to) && takes.Remove(to, out var answered):
                 if (answered.Seat.Principal != send.From) answered.Fire();   // only its reader's own answer ends a take without firing it
                 break;
-            case Command.Begin b when outcome.Sent?.Verdict == Verdict.Delivered && taker is { } take:
-                theirs.Remove((b.Reader, b.Seq), out given);
-                takes[b.Seq] = take;
+            case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered && taker is { } take:
+                theirs.Remove((t.Reader, t.Seq), out given);
+                takes[t.Seq] = take;
                 if (!seats.Contains(take.Seat)) Interrupt(s => s == take.Seat, "its seat left");
                 break;
             case Command.Ack a:

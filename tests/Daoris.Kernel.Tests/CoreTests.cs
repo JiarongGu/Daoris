@@ -275,7 +275,7 @@ public sealed class CoreTests
         b.Policy(Rule(Effect.Allow, "*"));
         var taken = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddHours(1) });
         var waiting = b.Send(a, Note(c, "task-2") with { Request = true, Deadline = b.Now.AddHours(1) });
-        b.Step(new Command.Begin(c, Boxes.Of(c), taken.Seq));
+        b.Step(new Command.Take(c, Boxes.Of(c), taken.Seq));
         Assert.Equal("started", b.Outcome(taken.Seq));
         b.All.Add(Core.Open(b.S, Bench.Charter, b.Now));   // the kernel stopped and opened again
         Assert.Equal("interrupted", b.Outcome(taken.Seq));
@@ -412,7 +412,7 @@ public sealed class CoreTests
         long Ask(string to, long? by = null)
         {
             var seq = b.Send(a, new Message("note@1", to, "task-1") { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
-            if (by is { } p) b.Step(new Command.Begin(p, to, seq));
+            if (by is { } p) b.Step(new Command.Take(p, to, seq));
             return seq;
         }
         string Told(long seq) => string.Join(", ", b.All.Messages.Where(m => m.Message.Cause == seq).Select(m => $"{m.Message.To} {m.Message.Kind}"));
