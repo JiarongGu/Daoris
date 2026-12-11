@@ -321,7 +321,9 @@ public sealed class HalServiceTests
         writing.LetGo();
         loose.LetGo();
         using var streams = (await start.WaitAsync(Patience.Token)).Value!.Streams!;
-        Assert.True((await write.WaitAsync(Patience.Token)).Fault is null or < Fault.Refused);   // the service's answer: a whole write is cut by its token
+        var cut = await write.WaitAsync(Patience.Token);   // the service's answer: a whole write its token cut is safe to send again
+        Assert.Equal(Fault.Busy, cut.Fault);
+        Assert.Contains("safe to send again", cut.Reason);
     }
 
     [Fact]
