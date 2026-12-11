@@ -7,7 +7,8 @@ namespace Daoris.Kernel;
 /// core through each, writes the batch in one transaction and only then answers the senders and hands out what is owed: no record, no delivery. A batch that
 /// cannot be written is undone by reading the record again, and each of its senders is told. Delivery is from the record, at least once, in order: a reader is handed
 /// each message owed to it once, settles it (done, or given back with the time to hand it over again), and how it orders its own work is its own. One timer,
-/// set to what falls due next and never further than a minute, ticks the core. What a sender attaches to a message is the <see cref="Attachments"/>', and
+/// set to what falls due next and never further than a minute, ticks the core; after a batch the record refused, no sooner than the retry span its opener
+/// gave, until a batch is written (a seat's send is still tried at once). What a sender attaches to a message is the <see cref="Attachments"/>', and
 /// a seat's call and a reader's take are the <see cref="Waits"/>' (design 59): what is about one is settled by the loop itself, never handed to a reader.</summary>
 public sealed class Microkernel : IAsyncDisposable
 {
@@ -17,6 +18,7 @@ public sealed class Microkernel : IAsyncDisposable
     readonly IStore store;
     readonly TimeProvider clock;
     readonly Charter charter;
+    readonly TimeSpan retry;
     readonly FrozenDictionary<string, long> members;
     readonly Channel<Work> inbox = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
     readonly List<Seat> seats = [];
@@ -26,27 +28,31 @@ public sealed class Microkernel : IAsyncDisposable
     readonly ITimer timer;
     readonly Task loop;
     State state;
+    bool refused;
     volatile Exception? fault;
 
-    Microkernel(IStore store, TimeProvider clock, Charter charter, State state)
+    Microkernel(IStore store, TimeProvider clock, Charter charter, TimeSpan retry, State state)
     {
         this.store = store;
         this.clock = clock;
         this.charter = charter;
+        this.retry = retry;
         this.state = state;
         members = charter.Members.ToFrozenDictionary(m => m.Name, m => state.Principals.Values.Single(a => a.Name == m.Name).Id, StringComparer.Ordinal);
         timer = clock.CreateTimer(_ => inbox.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         loop = Task.Run(RunAsync);
     }
 
-    /// <summary>Opens the kernel on its record with the opener's charter: what it held is read back, the run's start written (the charter's members made or
-    /// revived, the unnamed principals of the last run ended), and the loop started. The store stays its opener's to dispose, after the kernel.</summary>
-    public static Microkernel Open(IStore store, TimeProvider clock, Charter charter)
+    /// <summary>Opens the kernel on its record with the opener's charter: what it held is read back, the run's start written (its note, the charter's members
+    /// made or revived, the acts it stopped under interrupted, the unnamed principals of the last run ended), and the loop started. <paramref name="retry"/>,
+    /// how long its tick waits after a batch the record refused, is the opener's to give; zero or less is refused. The store stays its opener's to dispose,
+    /// after the kernel.</summary>
+    public static Microkernel Open(IStore store, TimeProvider clock, Charter charter, TimeSpan retry)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(retry, TimeSpan.Zero);
         var state = State.From(store.Load());
-        var start = Core.Open(state, charter, clock.GetUtcNow());
-        if (!start.Empty) store.Commit(start);
-        return new Microkernel(store, clock, charter, state);
+        store.Commit(Core.Open(state, charter, clock.GetUtcNow()));
+        return new Microkernel(store, clock, charter, retry, state);
     }
 
     /// <summary>The id of a charter member, for the opener to attach its seat.</summary>
@@ -150,10 +156,15 @@ public sealed class Microkernel : IAsyncDisposable
                     stepped.Add((d, outcome, d is { Caller: { } c, Command: Command.Send } ? Waits.AtOnce(c.Request, outcome.Sent!, last, state) : null));
                     attachments.Stepped(d.Command, d.Attachment, outcome, last);
                 }
-                if (!changes.Empty) store.Commit(changes);
+                if (!changes.Empty)
+                {
+                    store.Commit(changes);
+                    refused = false;
+                }
             }
             catch (Exception e)
             {
+                refused = true;
                 attachments.Forget();
                 foreach (var d in batch.OfType<Work.Do>())
                 {
@@ -231,7 +242,8 @@ public sealed class Microkernel : IAsyncDisposable
     void Arm(DateTimeOffset now)
     {
         var wait = state.NextDue(now) is { } due ? due - now : Nap;
-        timer.Change(wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait, Timeout.InfiniteTimeSpan);
+        wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait;
+        timer.Change(refused && wait < retry ? retry : wait, Timeout.InfiniteTimeSpan);
     }
 
     public async ValueTask DisposeAsync()

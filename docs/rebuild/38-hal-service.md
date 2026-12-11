@@ -24,9 +24,10 @@ kernel's verbs).
 - **Time is the kernel's.** Busy is an answer, "not before T", and the caller sends again as a timer. A request's
   cancel or deadline reaches the act through the kernel telling its taker; the service turns that into the platform's
   cancel.
-- **A restart** tells a taken act interrupted and never hands it out again; the caller settles it by looking (a
-  write's hash, a move's two ends). A start is never started again by the joint: the runtime decides. Leases and
-  attachments are gone.
+- **A restart** begins with the kernel's note `kernel.opened` in the record. It tells a taken act interrupted and
+  never hands it out again; the caller settles it by looking (a write's hash, a move's two ends). A start is never
+  started again by the joint: the runtime decides. An act asked and not yet taken is carried out in the new run, its
+  attachment gone. Groups, trees, leases, watches and attachments are gone (section 9).
 
 ## Projects
 - `Daoris.Hal.Protocol`, Hal's protocol (the message kinds, the calls, and what a reply brings beside it), references the kernel only;
@@ -38,10 +39,17 @@ kernel's verbs).
   project, since a test project references only what its unit may.
 
 ## The cost
-Every agent act is about six rows (the ask and its decision, the take, the answer and its decision, the request's
-end): a file's content and a program's bytes are never among them, though a start's environment is, in its act. A busy agent-hour (about 18,000 reads, 1,800 writes, 180 starts) is about 120,000 rows, some tens
-of MB; five sessions write a few hundred MB a day before retention. The record's period segments and the retention service (record readers, this
-layer) bound it.
+Measured by a test (section 9). An act answered, a stat or a whole write, is six rows (the ask and its decision, the
+take, the answer and its decision, the request's end) in four commits (the ask, the take, the answer, the call's
+settling of it). A start and its end, a lease's life and a watch's life are each eight rows in six commits: the act's,
+then the event, its decision and its reader's settling. A principal's end is four rows (the verb, the kernel's notice,
+and their decisions) in two commits, Hal's reading of the notice the second. A file's content and a program's bytes are
+never among them, though a start's environment is, in its act. A row is about 107 bytes on disk, measured once on a
+file over 1,000 stats of short paths; a longer path makes the rows that name it longer. A busy agent-hour (18,000
+reads, each an act answered as a stat is, 1,800 writes, 180 starts) is 120,240 rows, about 13 MB, in at most 80,280
+commits, fewer as acts run at once: a mix of 100 stats, 10 writes and a start, eight at once, took 51 to 60 commits
+where one at a time takes 446. Five busy sessions write about 65 MB an hour before retention. The record's period
+segments and the retention service (record readers, this layer) bound it.
 
 ## Slices
 1. The kernel tells a taker its request ended without its answer.
@@ -54,7 +62,7 @@ layer) bound it.
 6. Groups and starts, streams as attachments, the end and cap events, and each end reaching the programs.
 7. Removed 2026-12-12 with what the system layers held beyond permissions (D24's note).
 8. A service's own leases, and the watch, each its own act, handed beside its reply and reached by each end.
-9. Restart checks, and the row budget measured.
+9. Restart checks, and the row budget measured (built: the service's last slice).
 
 ## 1. A taker told
 A request taken and then ended without its answer (at its deadline, by its asker's cancel, or with its asker's end)
@@ -115,8 +123,8 @@ answer ends it without firing. A caller's cancel steps the caller's own `kernel.
 must allow (the charter's or configuration's to give), or the call keeps to its deadline; carried out, the call ends
 `kernel.ended` and the taker's token fires, so an asker that took its own request has its act stopped too (slice 1's
 exception for a box the asker reads is gone). The record gains nothing: a crash before the settling leaves the reply
-owed to the next run's seat as a plain message, as `kernel.interrupted` is. The cost is one more group commit before
-a caller resumes, measured with the row budget (slice 9).
+owed to the next run's seat as a plain message, as `kernel.interrupted` is. The cost is one more commit before a
+caller resumes, the fourth of an act's four (section 9).
 
 ## 5. Many acts at once
 The service carries out at most a number of acts at once that its opener gives (configuration will seed it; below one
@@ -228,8 +236,8 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
   reader, no pump and no second buffer, so `most` stays the one bound, and no change is a row.
 - **Events**, Hal's own messages to the open's `tell` (absent: the opener's box), their cause the open: `lease.ended@1`
   and `watch.ended@1`, with `lease` or `watch` (the name), `path`, `for` (the opener) and `end` (`LetGo`, `HolderEnded`,
-  `Failed`), for `Failed` the platform's reason as text. One refused is a row all the same: about eight rows a lease's
-  life, its open and its end.
+  `Failed`), for `Failed` the platform's reason as text. One refused is a row all the same: eight rows a lease's life,
+  its open and its end (section 9).
 - **Each end reaches them.**
   - Its holder lets go: disposing the lease or the watch ends it, told `LetGo`.
   - Its holder's principal ends: the table's sweep ends what that principal opened, told `HolderEnded`.
@@ -242,3 +250,27 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
 - **Left out:** ending another's lease by name (when configuration changes a rule), expiry and renewal, streamed content,
   moves and deletes under a lease, links in a leased folder that lead out, and anything across a restart (a holder opens
   again).
+
+## 9. The restart, and the rows measured
+A stop and a crash leave the same record, and the next open reads it back; what was missing was where each run began.
+- **Where a run began.** The kernel's open first writes its own note, `kernel.opened`, to `record` (no sender, decided
+  by no rule, read by observers). A reader then needs one rule: a start, lease or watch answered done before the latest
+  `kernel.opened`, with no end whose cause it is, was cut. Hal writes no ends at its open and no marker of its own (D20's
+  note).
+- **The restart as it is**, checked at the service. An act taken and not answered is closed at the open, recorded
+  `interrupted`, its asker told `kernel.interrupted` at its next seat; it is never handed out again, so the platform saw
+  it once. An act asked and not yet taken is handed to the new service and carried out once, in the new run, while its
+  deadline holds: its attachment is gone, so a write answers `Other`, and a start does start, its reply a plain message
+  at its caller's next seat, whose settling holds the streams. The kernel's queue is durable on purpose. The table is
+  memory only: an old tree or group answers `NotFound`, a lease still held refuses `Ended`, and names are seqs, so no
+  new thing takes an old one.
+- **A record that refuses.** A batch the record refuses is undone and its senders told; the kernel's own tick then waits
+  no less than the retry span `Microkernel.Open` requires of its opener (no default: configuration will seed it) until a
+  batch is written, so an overdue timer is tried once a span, while a seat's send is still tried at once (D20's note).
+- **The rows measured** (the cost, above): one test runs each act alone through a record that counts the rows and the
+  commits it writes, then the mix. The mix's rows are the sum of its acts' (nothing grows with a session), its commits
+  fewer (group commit), and afterwards the record holds no open request, nothing owed and nothing waiting: what the
+  kernel reads at its open does not grow with a session either. The bytes a row were measured once, on a file.
+- **Left out:** telling the owner the record is failing (the surface's), time per act (the machine's), listing what was
+  cut (the record readers'), retention and segments, opening leases and watches again (their holders'), and refusing in a
+  new run a start asked in the last.

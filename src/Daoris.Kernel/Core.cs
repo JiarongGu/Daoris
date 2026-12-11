@@ -119,11 +119,13 @@ public static partial class Core
         return new(x, sent);
     }
 
-    /// <summary>The changes a run starts with: the charter's members made or revived; every act that was being carried out when the kernel stopped interrupted
-    /// (never run again: whoever carried it out reconciles); then every unnamed principal of the last run ended (it lived one run).</summary>
+    /// <summary>The changes a run starts with: the kernel's note (<see cref="Kinds.Opened"/>), so the record says where each run began; the charter's
+    /// members made or revived; every act that was being carried out when the kernel stopped interrupted (never run again: whoever carried it out
+    /// reconciles); then every unnamed principal of the last run ended (it lived one run).</summary>
     public static Changes Open(State s, Charter charter, DateTimeOffset now)
     {
         var x = new Changes();
+        Note(s, x, Record(s, x, null, new Message(Kinds.Opened, Kinds.Record, Kinds.Kernel), now), now);
         foreach (var m in charter.Members)
         {
             var attrs = m.Attrs ?? Attrs.None;
@@ -183,12 +185,7 @@ public static partial class Core
     static Sent Admit(State s, Changes x, Stored st, DateTimeOffset now)
     {
         if (st.Message.ReplyTo is { } to) return Reply(s, x, st, to, now);
-        if (st.Message.To == Kinds.Record)
-        {
-            // a note reports what already happened: written, read by observers, decided by no rule
-            Observe(s, x, st, null);
-            return Fact(x, st.Seq, now, "noted", Verdict.Delivered);
-        }
+        if (st.Message.To == Kinds.Record) return Note(s, x, st, now);
         var d = Judge(s, st, now);
         return d.Judged switch
         {
@@ -196,6 +193,13 @@ public static partial class Core
             Judged.Asked => Hold(s, x, st, d, now),
             _ => Pass(s, x, st, d.By, now, "allowed"),
         };
+    }
+
+    /// <summary>A note reports what already happened: written, read by observers, decided by no rule.</summary>
+    static Sent Note(State s, Changes x, Stored st, DateTimeOffset now)
+    {
+        Observe(s, x, st, null);
+        return Fact(x, st.Seq, now, "noted", Verdict.Delivered);
     }
 
     /// <summary>What makes a sent message unsendable whatever the rules say.</summary>

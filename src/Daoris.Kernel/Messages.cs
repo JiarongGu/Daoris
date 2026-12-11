@@ -57,6 +57,8 @@ public static class Kinds
     public const string Answer = "kernel.answer";
     public const string Ask = "kernel.ask", Released = "kernel.released", Refused = "kernel.refused", TimedOut = "kernel.timed_out",
         Ended = "kernel.ended", Interrupted = "kernel.interrupted";
+    /// <summary>The kernel's note to `record`, the first thing each open writes: where a run began.</summary>
+    public const string Opened = "kernel.opened";
 
     public static readonly IReadOnlySet<string> Verbs = new HashSet<string>(StringComparer.Ordinal)
         { PrincipalCreate, PrincipalEnd, PrincipalAttrs, ConditionRegister, ConditionRetire, AddressBind, Cancel };

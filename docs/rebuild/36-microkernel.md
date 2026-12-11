@@ -27,7 +27,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   whoever made it.
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped
   from the seat. A note to `record` reports what already happened and is decided by no rule. The kernel's own kinds
-  start with `kernel.`.
+  start with `kernel.`; each open first writes its own note, `kernel.opened`, so the record says where each run began.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
   - a deny anywhere wins;
   - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
@@ -64,7 +64,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   written wins. Calls and takes are the run's: a seat leaving, its principal ending or the kernel stopping ends its
   calls interrupted and fires its takes' tokens, and after a restart a reply reaches the seat as a plain message.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
-  append-only, and the kernel's state sits beside them.
+  append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told; the
+  kernel's own tick then waits no less than the retry span its opener gives (configuration will seed it) until a batch
+  is written, while a seat's send is still tried at once.
 
 ## Tests
 All of them run in memory with a fake clock, except two cases on a file, for durability. The core is tested on a table
