@@ -66,7 +66,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told; the
   kernel's own tick then waits no less than the retry span its opener gives (configuration will seed it) until a batch
-  is written, while a seat's send is still tried at once.
+  is written, while a seat's send is still tried at once. A batch that writes nothing does not end that wait, so while
+  the record refuses, a message given back is handed over again no sooner than the span either.
 
 ## Tests
 All of them run in memory with a fake clock, except two cases on a file, for durability. The core is tested on a table
