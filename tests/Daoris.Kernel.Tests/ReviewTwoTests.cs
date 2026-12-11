@@ -168,11 +168,16 @@ public sealed class ReviewTwoTests
     public void Names_and_boxes_are_exact_and_an_ask_goes_only_to_a_reader()
     {
         var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
+        var (a, c) = (b.Start(), b.Start(name: "c"));
         b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "other@1") with { Holder = "edits" });
         Assert.Equal(Verdict.NoAddress, b.Send(a, new Message("note@1", $"principal/0{c}", "t")).Verdict);
         b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "edits", holder = Boxes.Of(a), sink = true }));
         Assert.Equal(Verdict.Denied, b.Send(a, new Message("other@1", Boxes.Of(c), "t")).Verdict);   // a sink reads nothing, so it answers nothing
+        b.Send(b.Owner, Verb(Kinds.PrincipalEnd, new { principal = c }));
+        var back = b.Send(a, Verb(Kinds.PrincipalCreate, new { name = "c" }));
+        Assert.Equal(Verdict.Delivered, back.Verdict);
+        Assert.Equal(c, back.Made);
+        Assert.Equal(a, b.S.Principals[c].Parent);
     }
 
     [Fact]
