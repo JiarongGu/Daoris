@@ -47,9 +47,15 @@ from a purpose brief by two designers of different families, the stronger asked 
   profile, registers its rule set if no session carries that profile yet, creates an unnamed principal (one per
   attempt; it lives one run), sets `kind=agent`, `role`, `place`, `session`, `provider` (from the cast) and `profile`,
   binds the queues the role serves, and replies with what is given (harness mode, doors, environment, cast) and the
-  two hashes; the new principal's seat rides beside the reply. A reply delivered to no one disposes the seat and ends
-  the principal.
-- **Release.** `config.session.release@1` ends the principal it made; its bindings and its profile end with it.
+  two hashes; the new principal's seat rides beside the reply (`seat` in the create, note 36). A reply the kernel
+  refuses (its request ended first: the runtime's call cancelled, its deadline past, its asker ended) reaches no one,
+  and the kernel disposes the seat; configuration, its send refused, ends the principal. A reply delivered and dropped
+  before the runtime takes it (its principal ends first) has its seat disposed with no word to configuration, so the
+  principal lives without a seat for its one run: slice 4's to settle.
+- **Release.** `config.session.release@1` ends the principal it made, and its profile with it (a set no live session
+  carries is retired). The kernel's end leaves the queues bound to the ended principal's box, and the kernel has no
+  unbind: what is sent to them waits there until configuration binds each to the next session serving the role,
+  which reads what waited.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
   is handed (cast, env). A given change registers no rule.
 
@@ -57,7 +63,8 @@ from a purpose brief by two designers of different families, the stronger asked 
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `principal.profile` at
   the session's own level: a door `"allow"` an allow on its address and kind, `"ask"` an ask held by `config.asks`,
   `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
-  retired; each start retires the sets the last run left.
+  retired. Configuration keeps the sets it registered (their origins) in its own folder, so each start retires those
+  the last run left.
 - **The charter is fixed**, built from no file: every act allowed to the members `owner`, `config` and `hal` (tested by
   `principal.name`, since members' attributes reset at each open), the denies that keep agents off settings, the
   kernel's verbs and Hal's acts under configuration's folder, and the fallback `config.asks`. The kernel's retry span

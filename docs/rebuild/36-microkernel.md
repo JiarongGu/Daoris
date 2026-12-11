@@ -30,7 +30,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   resend of a create's key (the first send's answer, as an attachment rides only beside a send that wrote its
   message), nor for a create sent as a call or carried out later (held, or a timer). A create asks because a seat joins at once and is
   lent what is owed to its principal: an unasked one would take a child's messages from the seat its opener attaches
-  (`Microkernel.Attach`, the opener's).
+  (`Microkernel.Attach`, the opener's). A principal's seats are lent its messages in the order they joined, so its
+  second seat reads only once its first leaves: a seat asked for and not wanted is disposed.
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped
   from the seat. A note to `record` reports what already happened and is decided by no rule. The kernel's own kinds
   start with `kernel.`; each open first writes its own note, `kernel.opened`, so the record says where each run began.
