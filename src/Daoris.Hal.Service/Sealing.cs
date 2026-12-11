@@ -12,6 +12,7 @@ namespace Daoris.Hal.Service;
 sealed class Sealing(ISeal seal)
 {
     const int Length = sizeof(int);
+    static readonly UTF8Encoding Strict = new(false, true);
 
     /// <summary>A seal or an open reaches no place: it runs beside every other act.</summary>
     public static object[] Reach(Message m) => [];
@@ -21,7 +22,7 @@ sealed class Sealing(ISeal seal)
         var m = taken.Request.Message;
         try
         {
-            var label = Text(m, HalProtocol.Label) is { Length: > 0 } named ? named : throw new ArgumentException("the act names no label");
+            var label = Text(m, HalProtocol.Label) ?? throw new ArgumentException("the act names no label");
             if (m.Subject != label) throw new ArgumentException($"the subject '{m.Subject}' is not the label '{label}'");
             if (taken.Attachment is not Confidential given) return Reply.Failed(FileFaultKind.Other, $"{m.Kind}'s value is its attachment, a Confidential");
             return new(null, "", m.Kind switch
@@ -40,6 +41,7 @@ sealed class Sealing(ISeal seal)
     /// that fault, each naming the label.</summary>
     public Confidential Open(string label, ReadOnlySpan<byte> envelope, Fault another)
     {
+        var name = Named(label);
         var frame = seal.Open(envelope) switch
         {
             Opened.Value v => v.Plain,
@@ -51,7 +53,7 @@ sealed class Sealing(ISeal seal)
         {
             var named = frame.Length < Length ? -1 : BinaryPrimitives.ReadInt32LittleEndian(frame);
             if (named < 0 || named > frame.Length - Length) throw new SealFault(Fault.Damaged, $"'{label}' is not a value Hal sealed");
-            if (!frame.AsSpan(Length, named).SequenceEqual(Encoding.UTF8.GetBytes(label))) throw new SealFault(another, $"the value was not sealed as '{label}'");
+            if (!frame.AsSpan(Length, named).SequenceEqual(name)) throw new SealFault(another, $"the value was not sealed as '{label}'");
             return new Confidential(frame[(Length + named)..]);
         }
         finally { CryptographicOperations.ZeroMemory(frame); }
@@ -60,7 +62,7 @@ sealed class Sealing(ISeal seal)
     /// <summary>Seals a frame of the label's length, the label and the value, zeroed once the platform has sealed it.</summary>
     byte[] Seal(string label, ReadOnlySpan<byte> value)
     {
-        var name = Encoding.UTF8.GetBytes(label);
+        var name = Named(label);
         var frame = new byte[Length + name.Length + value.Length];
         BinaryPrimitives.WriteInt32LittleEndian(frame, name.Length);
         name.CopyTo(frame, Length);
@@ -68,6 +70,9 @@ sealed class Sealing(ISeal seal)
         try { return seal.Seal(frame); }
         finally { CryptographicOperations.ZeroMemory(frame); }
     }
+
+    /// <summary>A label as its frame holds it: refused where it is empty, or is not text (a lone surrogate), so one name never stands for two.</summary>
+    static byte[] Named(string label) => label.Length > 0 ? Strict.GetBytes(label) : throw new ArgumentException("a label is a text, not empty");
 }
 
 /// <summary>A value that does not open as its act names it: the fault it answers, and why.</summary>

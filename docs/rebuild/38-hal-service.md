@@ -220,7 +220,9 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
 
 ## 7. Sealing, and a secret given to a program
 - **The acts**, each a request to `hal` with a deadline whose subject and `label` are the value's name (a text, not
-  empty; a rule globs it, `msg.label Glob vault/*`), refused `BadName` where it has none or the subject differs:
+  empty; a rule globs it, `msg.label Glob vault/*`), refused `BadName` where it has none or the subject differs. A label
+  that is empty, or no text a strict UTF-8 encoder takes, is refused `BadName` before the platform is called, by the
+  seal, the open and a start alike, so one frame's label never stands for two:
   - `seal.seal@1`: the plain bytes beside the act. Done: an empty body, and beside the reply the envelope.
   - `seal.open@1`: the envelope beside the act. Done: an empty body, and beside the reply the plain bytes.
   Each travels as a `Confidential`, bytes zeroed at its disposal, the one type for plain and sealed alike, naming no kind
