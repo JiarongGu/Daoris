@@ -92,12 +92,11 @@ Declared in `daoris.json`; look here before searching.
   then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
   `.claude/skills/` and `daoris.lock` are written by it, never by hand.
 - Land with `node tools/land.ts <branch> --push` from the main checkout, after the two reviews; nothing else lands on main.
-- Each unit has a production and test ceiling in `tools/units.json`, and a ratio of its tests to its production (tests
-  grow with the code, never faster). They are signals, never a stop: the census prints a unit past one `OVER` and lands
-  it. The numbers prompt rule 5's question, they are not a target: a slice that passes one sets it at the measured
-  numbers in a commit of its own that says which job grew and why no existing piece could do it, never beside the code,
-  and never by joining lines, trimming comments or cutting working code to fit. Every three landed slices and at a
-  layer's end, a look-back reads what grew, and the cleanup it finds comes before the next slice.
+- Each unit has a production and test ceiling in `tools/units.json`, and a ratio of tests to production (tests grow
+  with the code, never faster). They prompt rule 5's question and stop nothing (the census prints `OVER`); a
+  look-back reads them every three slices and at a layer's end. A slice that passes one sets it at the measured
+  numbers in a commit of its own naming the job that grew and why no existing piece could do it, never by joining
+  lines, trimming comments or cutting working code to fit.
 - `local/` (ignored) holds private context and session scratch, and the private-name list `daoris check` reads;
   `_fixtures/` is the tests' and tools' scratch.
 
