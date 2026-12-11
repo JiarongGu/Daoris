@@ -94,7 +94,7 @@
         "src/Daoris.Machine.Port/"
       ],
       "tests": [
-        "tests/Daoris.Machine.Tests/"
+        "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
         "production": 83,

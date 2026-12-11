@@ -8,8 +8,8 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
-  <!-- The machine's seat in memory (design 58): the kernel on an in-memory record with the fake clock, the port over the
-       platform's stand-ins, and a service asking through the client. No system's code and no real process. -->
+  <!-- The Hal service in memory (design 58): the kernel on an in-memory record with the fake clock, the service over the
+       platform's stand-ins, and a caller asking through Hal's protocol. No system's code and no real process. -->
   <ItemGroup>
     <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
