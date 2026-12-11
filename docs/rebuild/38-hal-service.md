@@ -95,8 +95,8 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
   sender as refused (the kernel's rule for any timer, and for a held message released into no address).
 - **The service** reads `hal`'s seat in order and carries out several acts at once (section 5): it takes a request as
-  its act starts (the take hands it the act's attachment and the token its end fires, which bounds a whole write, its
-  content's copy included, and a delete), acts, answers, then settles it.
+  its act starts (the take hands it the act's attachment and a token that fires for each cause `Taken` names, which
+  bounds a whole write, its content's copy included, and a delete), acts, answers, then settles it.
 - **The calls** (`HalClient`) are each one call of the caller's own seat (`Seat.CallAsync`, slice 4) and return its
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
   said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply, which only the act's holder may send,
@@ -109,8 +109,8 @@ A seat's call is matched in the kernel's loop (design 59), as seL4's `Call`, Zir
 reply to a `rcvid` match theirs: registered at the send's step, before anything the send caused is handed out,
 matched where rows are handed out, and completed once the loop's own settling of the reply or notice is in the record
 (`36-microkernel.md`). A send refused at once (denied, no address, a key already used) completes at once. A take
-(`Seat.Take`, which replaced `Begin`) hands its reader the attachment and a token the request's end fires; the
-reader's own answer ends it without firing. A caller's cancel steps the caller's own `kernel.cancel`, which its rules
+(`Seat.Take`) hands its reader the attachment and a token that fires for each cause `Taken` names; the reader's own
+answer ends it without firing. A caller's cancel steps the caller's own `kernel.cancel`, which its rules
 must allow (the charter's or configuration's to give), or the call keeps to its deadline; carried out, the call ends
 `kernel.ended` and the taker's token fires, so an asker that took its own request has its act stopped too (slice 1's
 exception for a box the asker reads is gone). The record gains nothing: a crash before the settling leaves the reply
