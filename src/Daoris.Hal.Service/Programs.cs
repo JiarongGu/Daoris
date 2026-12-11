@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Text;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using static Daoris.Hal.Service.Attributes;
@@ -99,8 +98,7 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
         var (args, cwd, tell, place) = (Texts(m, HalProtocol.Args), PathOf(m, HalProtocol.Cwd), Text(m, HalProtocol.Tell) ?? Boxes.Of(asker), Place(m, group));
         var values = new Dictionary<string, string>(environment.Values, StringComparer.Ordinal);
         foreach (var (label, variable) in sealedIn)
-            using (var value = sealing.Open(label, environment.Sealed[variable].Bytes, Fault.BadName))
-                values[variable] = Encoding.UTF8.GetString(value.Bytes);
+            values[variable] = sealing.OpenText(label, environment.Sealed[variable].Bytes, Fault.BadName);
         var started = place.Start(new StartSpec(spelled, args, values, cwd));
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;

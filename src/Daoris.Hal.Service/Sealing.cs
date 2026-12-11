@@ -37,9 +37,17 @@ sealed class Sealing(ISeal seal)
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
     }
 
+    /// <summary>The value an envelope holds as text, its array zeroed; one that is not UTF-8 text is refused, its reason naming the label and none of it.</summary>
+    public string OpenText(string label, ReadOnlySpan<byte> envelope, Fault another)
+    {
+        using var value = Open(label, envelope, another);
+        try { return Strict.GetString(value.Bytes); }
+        catch (DecoderFallbackException) { throw new ArgumentException($"the value sealed as '{label}' is not UTF-8 text"); }
+    }
+
     /// <summary>The value an envelope holds, sealed under the label; one sealed under another answers <paramref name="another"/>, one not here or damaged
     /// that fault, each naming the label.</summary>
-    public Confidential Open(string label, ReadOnlySpan<byte> envelope, Fault another)
+    Confidential Open(string label, ReadOnlySpan<byte> envelope, Fault another)
     {
         var name = Named(label);
         var frame = seal.Open(envelope) switch

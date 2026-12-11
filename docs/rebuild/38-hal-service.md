@@ -243,8 +243,9 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   `env` the attachment holds sealed. Once every check of the start has passed, the program's spelling for the system
   among them, it opens each through its sealing piece: an envelope sealed under another label is
   `BadName` (the act is not what the gate read), one not here or damaged answers that fault naming the label, and in each
-  case nothing starts. It decodes each value from UTF-8 into the string the platform's start takes, zeroes the array it
-  opened into, and starts; the attachment's disposal at the act's end zeroes the envelopes. A fault reaches the asker of
+  case nothing starts. It decodes each value strictly from UTF-8 into the string the platform's start takes (a value
+  that is not UTF-8 text is refused `BadName`, its reason naming the label and never the decoder's, which quotes the
+  bytes), zeroes the array it opened into, and starts; the attachment's disposal at the act's end zeroes the envelopes. A fault reaches the asker of
   the open or the start; the starter tells the vault, which asks the owner. The vault, its hand-over and its store are its
   own service's, later in this layer.
 - **Rules on a secret.** The gate reads the sender's whole chain, `program`, `env`, `sealed` and `sealed.<label>`, on one
