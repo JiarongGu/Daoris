@@ -23,7 +23,8 @@ sealed class Files(IFiles files)
         var (m, ended) = (taken.Request.Message, taken.Ended);
         FilePath path;
         FilePath? target;
-        try { (path, target) = Places(m); }
+        bool recursive;
+        try { ((path, target), recursive) = (Places(m), m.Kind == HalProtocol.Delete && Text(m, HalProtocol.Recursive) == "true"); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
         if (m.Subject != path.Text) return Reply.Failed(FileFaultKind.BadName, $"the subject '{m.Subject}' is not the path '{path}'");
         try
@@ -38,7 +39,7 @@ sealed class Files(IFiles files)
                     break;
                 case HalProtocol.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
                 case HalProtocol.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
-                case HalProtocol.Delete: await files.DeleteAsync(path, (m.Attrs[HalProtocol.Recursive] as Value.Text)?.V == "true", ended).ConfigureAwait(false); break;
+                case HalProtocol.Delete: await files.DeleteAsync(path, recursive, ended).ConfigureAwait(false); break;
                 default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return new(null, "");
