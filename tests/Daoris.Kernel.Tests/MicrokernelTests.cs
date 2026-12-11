@@ -203,7 +203,13 @@ public sealed class MicrokernelTests
         store.Refuse = false;
         clock.Now = due + 2 * FakeClock.Retry;
         Assert.Equal(timer.Seq, (await seat.Inbox.ReadAsync(Patience.Token)).Message.Seq);
+        var soon = clock.Now + FakeClock.Retry / 5;   // inside the span: the batch written ended the wait
+        var next = await root.SendAsync(new Message("note@1", Boxes.Of(c), "task-3") { NotBefore = soon });
+        await clock.UntilWaiting(soon, Patience.Token);
+        clock.Now = soon;
+        Assert.Equal(next.Seq, (await seat.Inbox.ReadAsync(Patience.Token)).Message.Seq);
         Assert.Throws<ArgumentOutOfRangeException>(() => Microkernel.Open(inner, clock, Bench.Charter, TimeSpan.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Microkernel.Open(inner, TimeProvider.System, Bench.Charter, TimeSpan.MaxValue));   // past the system's timer
     }
 
     [Fact]

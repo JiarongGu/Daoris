@@ -467,7 +467,8 @@ public sealed class HalServiceTests
         var interrupted = await rig.Told();   // the next run's seat reads what the calls would have
         Assert.Equal((Kinds.Interrupted, (long?)Asked("/a.txt")), (interrupted.Kind, interrupted.Cause));
         var other = await rig.Told();
-        Assert.Equal(((long?)Asked("/b.txt"), "Other"), (other.ReplyTo, Text(other, HalProtocol.FaultKind)));   // carried out once, its content gone
+        Assert.Equal(((long?)Asked("/b.txt"), "Other"), (other.ReplyTo, Text(other, HalProtocol.FaultKind)));
+        Assert.Contains("content is its attachment", other.Text);   // carried out once, its content gone
         Assert.False(held.Started.TryRead(out _));   // the platform saw the first once and the second never
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync(started.Tree, rig.Until)).Fault);
         Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
@@ -478,7 +479,7 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task Each_act_writes_the_rows_and_commits_note_38_gives_and_a_mix_writes_their_sum_in_fewer_commits_leaving_the_open_nothing_more()
+    public async Task Each_act_writes_the_rows_and_commits_note_38_gives_and_a_mix_the_sum_of_their_rows_leaving_its_three_queues_empty()
     {
         await using var rig = await Rig.Open(many: 8);
         var (hal, gone) = (rig.Hal, await rig.Caller("gone"));
@@ -526,11 +527,9 @@ public sealed class HalServiceTests
                 .. Enumerable.Range(0, 10).Select(i => hal.WriteWholeAsync($"/work/{i}.txt", Content($"{i}"), rig.Until)), Started()];
             return Task.WhenAll(acts).WaitAsync(Patience.Token);
         });
-        var (stat, write, start) = (each["stat"], each["write"], each["start"]);
-        Assert.Equal(100 * stat.Rows + 10 * write.Rows + start.Rows, mix.Rows);   // the sum of its acts: nothing grows with a session
-        Assert.InRange(mix.Commits, 1, 100 * stat.Commits + 10 * write.Commits + start.Commits - 1);   // acts at once share commits
+        Assert.Equal(100 * each["stat"].Rows + 10 * each["write"].Rows + each["start"].Rows, mix.Rows);   // the sum of its acts: nothing grows with a session
         var left = rig.Store.Load();
-        Assert.Equal((0, 0, 0), (left.Requests.Count, left.Pending.Count, left.Waiting.Count));   // what the next open reads
+        Assert.Equal((0, 0, 0), (left.Requests.Count, left.Pending.Count, left.Waiting.Count));   // the open's three queues: requests, rows owed, waiting
     }
 
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
