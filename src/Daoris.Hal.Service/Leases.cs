@@ -41,7 +41,7 @@ sealed class Leases(IFiles files, Table table)
     Kept Watch(Message m, FilePath folder, Message ended)
     {
         var most = Whole(m, HalProtocol.Most, int.MaxValue) is { } n && n >= 1 ? (int)n : throw new ArgumentException("most is a whole number, one or more");
-        return new Watched(files.Watch(folder, most), table, ended);
+        return new Watched(files.Watch(folder, most), folder, table, ended);
     }
 
     /// <summary>A lease or a watch as the table holds it. It ends once, leaving the table, and its end is told only once its open's reply was delivered, so
@@ -129,9 +129,9 @@ sealed class Leases(IFiles files, Table table)
         }
     }
 
-    /// <summary>A watch: the platform's channel mapped as its holder reads it, no pump, so `most` stays the one bound. The reader that meets the platform's
-    /// end ends it, told Failed with the platform's reason.</summary>
-    sealed class Watched(IWatch watch, Table table, Message ended) : Kept(table, ended)
+    /// <summary>A watch: the platform's channel mapped as its holder reads it, no pump, so `most` stays the one bound, each path under the folder as a
+    /// lease's are. The reader that meets the platform's end ends it, told Failed with the platform's reason.</summary>
+    sealed class Watched(IWatch watch, FilePath folder, Table table, Message ended) : Kept(table, ended)
     {
         public override IDisposable Hand() => new FolderWatch(Name, Changes(), () => _ = End(LeaseEnd.LetGo));
 
@@ -144,7 +144,7 @@ sealed class Leases(IFiles files, Table table)
                     await End(LeaseEnd.Failed, why.Message).ConfigureAwait(false);
                     yield break;
                 }
-                yield return change is Change.Touched t ? new(t.Path.Text, false) : new(((Change.Rescan)change).Folder.Text, true);
+                yield return change is Change.Touched t ? new(t.Path.RelativeTo(folder), false) : new(((Change.Rescan)change).Folder.RelativeTo(folder), true);
             }
         }
 

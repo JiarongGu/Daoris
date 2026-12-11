@@ -54,5 +54,6 @@ public sealed class FolderWatch(string name, IAsyncEnumerable<FolderChange> chan
     }
 }
 
-/// <summary>A path to look at again, or a folder to look at whole (a rescan).</summary>
+/// <summary>A path to look at again, or a folder to look at whole (a rescan), relative to the watched folder as a lease's paths are (empty: the folder
+/// itself).</summary>
 public readonly record struct FolderChange(string Path, bool Rescan);

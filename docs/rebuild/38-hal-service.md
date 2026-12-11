@@ -223,8 +223,9 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
   step). A use refused throws `HalFault` with the fault a call answers: `BadName` for a path that leaves the folder,
   `Denied` for a change on a lease that only looks, `Ended` once the lease ended, else the platform's kind. Moves and
   deletes stay asked acts.
-- **The watch** is the platform's channel mapped as its holder reads it (a path to look at again, or a rescan of the
-  folder): one reader, no pump and no second buffer, so `most` stays the one bound, and no change is a row.
+- **The watch** is the platform's channel mapped as its holder reads it (a path to look at again, or a folder to look
+  at whole, a rescan, each relative to the watched folder as a lease's paths are, empty for the folder itself): one
+  reader, no pump and no second buffer, so `most` stays the one bound, and no change is a row.
 - **Events**, Hal's own messages to the open's `tell` (absent: the opener's box), their cause the open: `lease.ended@1`
   and `watch.ended@1`, with `lease` or `watch` (the name), `path`, `for` (the opener) and `end` (`LetGo`, `HolderEnded`,
   `Failed`), for `Failed` the platform's reason as text. One refused is a row all the same: about eight rows a lease's
