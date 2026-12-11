@@ -6,10 +6,9 @@ using static Daoris.Hal.Service.Attributes;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The groups the Hal service opened and the programs it started, by name, and the acts on them (`38-hal-service.md`, section 6). Each is its
-/// opener's or starter's, and an act on it names that owner; whose acts may reach whose things is the rules' to say, never the service's. A start's sealed
-/// values open through the sealing (section 7).</summary>
-sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sealing)
+/// <summary>The groups the Hal service opened and the programs it started, by name, and the acts on them (`38-hal-service.md`, section 6). Each is held
+/// under its opener or starter, whose end ends it.</summary>
+sealed class Programs(Seat seat, IProcesses processes)
 {
     readonly ConcurrentDictionary<string, Held> table = new(StringComparer.Ordinal);
     volatile bool stopping;
@@ -41,15 +40,13 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
                 case HalProtocol.KillGroup: Named<IGroup>(m, HalProtocol.Group).Kill(); break;
                 case HalProtocol.EndGroup:
                     var ending = Named<IGroup>(m, HalProtocol.Group);
-                    table.TryRemove(m.Subject, out _);
+                    table.TryRemove(Text(m, HalProtocol.Group)!, out _);
                     await ending.DisposeAsync().ConfigureAwait(false);
                     break;
-                case HalProtocol.Start: return Start(m, seq, asker, taken.Attachment as ProgramEnvironment);
+                case HalProtocol.Start: return Start(m, seq, asker);
                 case HalProtocol.StopTree: Named<ITree>(m, HalProtocol.Tree).RequestStop(); break;
                 case HalProtocol.KillTree: Named<ITree>(m, HalProtocol.Tree).Kill(); break;
-                case HalProtocol.Environment:
-                    Subject(m, null);
-                    return new(null, HalProtocol.ToBody(processes.RequiredEnvironment));
+                case HalProtocol.Environment: return new(null, HalProtocol.ToBody(processes.RequiredEnvironment));
                 default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return new(null, "");
@@ -57,16 +54,14 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
         catch (KeyNotFoundException e) { return Reply.Failed(FileFaultKind.NotFound, e.Message); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
         catch (ObjectDisposedException e) { return Reply.Failed(StartFailure.GroupEnded, e.Message); }
-        catch (SealFault f) { return Reply.Failed(f.Kind, f.Message); }
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
     }
 
     async Task<Reply> Open(Message m, long seq, long asker)
     {
         var within = Text(m, HalProtocol.In);
-        Subject(m, within);
         var (caps, tell) = (CapsOf(m), Text(m, HalProtocol.Tell) ?? Boxes.Of(asker));
-        var group = Place(m, within).OpenGroup();
+        var group = Place(within).OpenGroup();
         var name = within is null ? $"{seq}" : $"{within}/{seq}";
         group.Reached += reached => _ = Say(new Message(HalProtocol.GroupReached, tell, name)
         {
@@ -87,19 +82,13 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
 
     /// <summary>The tree is held before the answer, so a principal's end or the stop reaches it; its end is watched once the answer is delivered, so the
     /// record holds the start's done before its end, and a tree whose answer reached no one is forgotten, no end told.</summary>
-    Reply Start(Message m, long seq, long asker, ProgramEnvironment? given)
+    Reply Start(Message m, long seq, long asker)
     {
-        var program = PathOf(m, HalProtocol.Program);
-        Subject(m, program.Text);
-        var spelled = paths.ToSystem(program);
-        var environment = given ?? new ProgramEnvironment(new Dictionary<string, string>());
-        var sealedIn = SealedIn(m, environment);
+        var program = Text(m, HalProtocol.Program) ?? throw new ArgumentException("the act names no program");
         var group = Text(m, HalProtocol.Group);
-        var (args, cwd, tell, place) = (Texts(m, HalProtocol.Args), PathOf(m, HalProtocol.Cwd), Text(m, HalProtocol.Tell) ?? Boxes.Of(asker), Place(m, group));
-        var values = new Dictionary<string, string>(environment.Values, StringComparer.Ordinal);
-        foreach (var (label, variable) in sealedIn)
-            values[variable] = sealing.OpenText(label, environment.Sealed[variable].Bytes, Fault.BadName);
-        var started = place.Start(new StartSpec(spelled, args, values, cwd));
+        var (args, cwd, variables, tell, place) =
+            (Texts(m, HalProtocol.Args), PathOf(m, HalProtocol.Cwd), Variables(m), Text(m, HalProtocol.Tell) ?? Boxes.Of(asker), Place(group));
+        var started = place.Start(new StartSpec(program, args, variables, cwd));
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
         var name = group is null ? $"{seq}" : $"{group}/{seq}";
@@ -110,7 +99,7 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
                 if (!delivered) return Forget(name);
                 _ = Watch(name, tree, new Message(HalProtocol.ProcEnded, tell, name)
                 {
-                    Cause = seq, Attrs = Attrs.None.With(HalProtocol.Tree, name).With(HalProtocol.Program, program.Text).With(HalProtocol.For, asker),
+                    Cause = seq, Attrs = Attrs.None.With(HalProtocol.Tree, name).With(HalProtocol.Program, program).With(HalProtocol.For, asker),
                 });
                 return Task.CompletedTask;
             });
@@ -161,37 +150,19 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
         catch (Exception) { }   // a group's failed kill is its own; the rest go on
     }
 
-    /// <summary>The group an act opens or starts in, or the machine's place, where it names no owner.</summary>
-    IProcesses Place(Message m, string? group) =>
-        group is not null ? Owned<IGroup>(m, group)
-        : m.Attrs[HalProtocol.Owner] is null ? processes : throw new ArgumentException("an act in the machine's place names no owner");
+    /// <summary>The group an act opens or starts in, or the machine's place.</summary>
+    IProcesses Place(string? group) => group is null ? processes : Find<IGroup>(group);
 
-    T Named<T>(Message m, string attribute) where T : class => Owned<T>(m, Subject(m, Text(m, attribute) ?? throw new ArgumentException($"the act names no {attribute}")));
+    T Named<T>(Message m, string attribute) where T : class => Find<T>(Text(m, attribute) ?? throw new ArgumentException($"the act names no {attribute}"));
 
-    /// <summary>A group or tree by its name, the act's `owner` its owner: one unknown is NotFound, another's BadName.</summary>
-    T Owned<T>(Message m, string name) where T : class =>
-        !table.TryGetValue(name, out var held) || held.Thing is not T thing ? throw new KeyNotFoundException($"Hal holds no such thing as '{name}'")
-        : Number(m, HalProtocol.Owner) != held.Owner ? throw new ArgumentException($"'{name}' is not the owner's given") : thing;
+    /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
+    T Find<T>(string name) where T : class =>
+        table.TryGetValue(name, out var held) && held.Thing is T thing ? thing : throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
 
-    /// <summary>The subject an act carries, the name it acts on (the address where it acts in the machine's place), as a file act's carries its path.</summary>
-    static string Subject(Message m, string? name) =>
-        m.Subject == (name ?? HalProtocol.Address) ? m.Subject : throw new ArgumentException($"the subject '{m.Subject}' is not '{name ?? HalProtocol.Address}'");
-
-    /// <summary>Each sealed value's label and the variable it goes into, refused unless `env` names each variable of the environment once, none both plain
-    /// and sealed, `sealed` each label once, and the `sealed.&lt;label&gt;` attributes, no other, each the variable one envelope stands under.</summary>
-    static (string Label, string Variable)[] SealedIn(Message m, ProgramEnvironment given)
-    {
-        var (names, labels) = (Texts(m, HalProtocol.Env), Texts(m, HalProtocol.Sealed));
-        var variables = given.Values.Keys.Concat(given.Sealed.Keys).ToHashSet(StringComparer.Ordinal);
-        if (variables.Count != names.Length || names.Length != given.Values.Count + given.Sealed.Count || !variables.SetEquals(names))
-            throw new ArgumentException("the environment's names are not the act's env");
-        var pairs = labels.Select(label => (Label: label, Variable: Text(m, HalProtocol.SealedAs(label)) ?? "")).ToArray();
-        var named = m.Attrs.All.Select(a => a.Key).Where(name => name.StartsWith($"{HalProtocol.Sealed}.", StringComparison.Ordinal));
-        if (!named.ToHashSet(StringComparer.Ordinal).SetEquals(labels.Select(HalProtocol.SealedAs))
-            || pairs.Length != given.Sealed.Count || !given.Sealed.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(pairs.Select(p => p.Variable)))
-            throw new ArgumentException("the sealed values are not the act's sealed, each label once with the variable its envelope stands under");
-        return pairs;
-    }
+    /// <summary>A start's environment, its `env` each `NAME=value` split at its first `=`, as a process's environment block is.</summary>
+    static Dictionary<string, string> Variables(Message m) => Texts(m, HalProtocol.Env)
+        .Select(v => v.IndexOf('=') is var at and >= 0 ? (Name: v[..at], Value: v[(at + 1)..]) : throw new ArgumentException($"'{v}' is not NAME=value"))
+        .ToDictionary(v => v.Name, v => v.Value, StringComparer.Ordinal);
 
     static Caps CapsOf(Message m)
     {

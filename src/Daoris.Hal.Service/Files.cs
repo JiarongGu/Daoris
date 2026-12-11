@@ -5,7 +5,7 @@ using static Daoris.Hal.Service.Attributes;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The acts on the platform's files, each on the path the gate read (`38-hal-service.md`, section 3).</summary>
+/// <summary>The acts on the platform's files, each on the path its act names (`38-hal-service.md`, section 3).</summary>
 sealed class Files(IFiles files)
 {
     public static object[] Reach(Message m)
@@ -26,7 +26,6 @@ sealed class Files(IFiles files)
         bool recursive;
         try { ((path, target), recursive) = (Places(m), m.Kind == HalProtocol.Delete && Text(m, HalProtocol.Recursive) == "true"); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
-        if (m.Subject != path.Text) return Reply.Failed(FileFaultKind.BadName, $"the subject '{m.Subject}' is not the path '{path}'");
         try
         {
             switch (m.Kind)
