@@ -138,7 +138,7 @@ public sealed class MachineTests
 
         public FakeClock Clock { get; } = new();
         public IFiles Files { get; }
-        public Machine Machine { get; private set; } = null!;
+        public MachineClient Machine { get; private set; } = null!;
         public long MachineId { get; private set; }
         public Seat Port { get; private set; } = null!;
         public string ServiceBox => Boxes.Of(asker.Principal);
@@ -154,7 +154,7 @@ public sealed class MachineTests
             rig.Port = rig.kernel.Attach(rig.MachineId);
             rig.loops.Add((rig.Port, serve ? new MachinePort(rig.Port, rig.Files).RunAsync() : Task.CompletedTask));
             rig.asker = rig.kernel.Attach(service);
-            rig.Machine = new Machine(rig.asker);
+            rig.Machine = new MachineClient(rig.asker);
             rig.loops.Add((rig.asker, rig.Serve()));
             return rig;
         }
@@ -176,7 +176,7 @@ public sealed class MachineTests
             while (true)
             {
                 var d = await Other();
-                if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs["fault"] as Value.Text)?.V;
+                if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs[MachineKinds.FaultKind] as Value.Text)?.V;
             }
         }
 

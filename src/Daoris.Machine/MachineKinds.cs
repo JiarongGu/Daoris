@@ -4,13 +4,13 @@ using System.Text.Json;
 namespace Daoris.Machine;
 
 /// <summary>The machine's address and its kinds: each act a request to `machine` whose subject and attribute `path` are the path in its one printed form
-/// (a move adds `target`; `msg.to` is the address), named by its caller's `call`, answered `machine.done@1` or `machine.fault@1` with that `call`.</summary>
+/// (a move adds `target`; `msg.to` is the address), answered by a reply, `machine.done@1` or `machine.fault@1` (its `fault` the platform's kind).</summary>
 public static class MachineKinds
 {
     public const string Address = "machine";
     public const string Stat = "file.stat@1", Write = "file.write@1", Folder = "file.folder@1", Move = "file.move@1", Delete = "file.delete@1";
     public const string Done = "machine.done@1", Fault = "machine.fault@1";
-    public const string Path = "path", Target = "target", Call = "call";
+    public const string Path = "path", Target = "target", FaultKind = "fault";
 
     public static readonly FrozenSet<string> Acts = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
 }
@@ -20,7 +20,7 @@ public static class MachineKinds
 public enum Fault { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, Refused, TimedOut, Ended }
 
 /// <summary>What a call came to: done, with a stat's entry where there is one, or a fault and why.</summary>
-public sealed record Result(Fault? Fault, string Reason = "", FileEntry? Entry = null)
+public sealed record CallResult(Fault? Fault, string Reason = "", FileEntry? Entry = null)
 {
     public bool Done => Fault is null;
 }

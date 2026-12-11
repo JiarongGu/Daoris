@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Daoris.Hal;
 using Daoris.Kernel;
 
@@ -50,7 +51,7 @@ public sealed class MachinePort(Seat seat, IFiles files)
                 case MachineKinds.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
                 case MachineKinds.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
                 case MachineKinds.Delete: await files.DeleteAsync(path).ConfigureAwait(false); break;
-                default: return (FileFaultKind.Other, $"the machine does no {m.Kind}");
+                default: throw new UnreachableException($"{m.Kind} passed the port's kinds");
             }
             return (null, "");
         }
@@ -73,14 +74,10 @@ public sealed class MachinePort(Seat seat, IFiles files)
         return whole.GetBuffer().AsMemory(0, (int)whole.Length);
     }
 
-    Task<Sent> Answer(Stored request, long asker, (FileFaultKind? Fault, string Said) answer)
-    {
-        var call = request.Message.Attrs[MachineKinds.Call] is Value.Text named ? Attrs.None.With(MachineKinds.Call, named.V) : Attrs.None;
-        return seat.SendAsync(answer.Fault is { } fault
-            ? new Message(MachineKinds.Fault, Boxes.Of(asker), request.Message.Subject)
-            {
-                ReplyTo = request.Seq, Attrs = call.With("fault", fault.ToString()), Text = answer.Said.ReplaceLineEndings(" "),
-            }
-            : new Message(MachineKinds.Done, Boxes.Of(asker), request.Message.Subject) { ReplyTo = request.Seq, Attrs = call, Body = answer.Said });
-    }
+    Task<Sent> Answer(Stored request, long asker, (FileFaultKind? Fault, string Said) answer) => seat.SendAsync(answer.Fault is { } fault
+        ? new Message(MachineKinds.Fault, Boxes.Of(asker), request.Message.Subject)
+        {
+            ReplyTo = request.Seq, Attrs = Attrs.None.With(MachineKinds.FaultKind, fault.ToString()), Text = answer.Said.ReplaceLineEndings(" "),
+        }
+        : new Message(MachineKinds.Done, Boxes.Of(asker), request.Message.Subject) { ReplyTo = request.Seq, Body = answer.Said });
 }
