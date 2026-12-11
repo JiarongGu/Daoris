@@ -352,6 +352,20 @@ public sealed class HalServiceTests
         Assert.DoesNotContain(rig.Record(), m => m.Kind is HalProtocol.LeaseEnded or HalProtocol.WatchEnded);   // the stop tells no end
     }
 
+    [Fact]
+    public async Task A_stop_during_a_let_go_waits_for_its_release()
+    {
+        var held = new Held(new MemoryFiles());
+        await using var rig = await Rig.Open(held);
+        (await rig.Hal.WatchAsync("/work", 4, rig.Until)).Value!.Dispose();
+        var releasing = await held.Next();
+        var stopped = rig.StopHal();
+        await rig.Caller("after");   // a turn of the kernel's after Hal's seat left: a stop that waits for nothing has returned
+        Assert.False(stopped.IsCompleted);
+        releasing.LetGo();
+        await stopped;
+    }
+
     static async Task<Fault> Refusal(Func<Task> use) => (await Assert.ThrowsAsync<HalFault>(use)).Fault;
 
     /// <summary>Each end given is told once: the record holds one event of its kind naming it, read once a stat Hal reads after every earlier act has
@@ -543,7 +557,7 @@ public sealed class HalServiceTests
         public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
         public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
         public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
-        public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
+        public virtual IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
     }
 
     /// <summary>The files, refusing the first whole write as held by another program.</summary>
@@ -555,7 +569,7 @@ public sealed class HalServiceTests
             Interlocked.Exchange(ref busy, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' is held by another program") : base.WriteWholeAsync(path, content, ct);
     }
 
-    /// <summary>The files, holding each whole write and delete as it starts until the test lets it go or its token fires.</summary>
+    /// <summary>The files, holding each whole write, delete and watch's release as it starts until the test lets it go or its token fires.</summary>
     sealed class Held(IFiles inner) : Through(inner)
     {
         readonly Channel<Hold> started = Channel.CreateUnbounded<Hold>();
@@ -574,6 +588,19 @@ public sealed class HalServiceTests
         {
             await Holding(path, tree, ct);
             await base.DeleteAsync(path, tree, ct);
+        }
+
+        public override IWatch Watch(FilePath folder, int most) => new Releasing(base.Watch(folder, most), () => Holding(folder, false, CancellationToken.None));
+
+        sealed class Releasing(IWatch watch, Func<Task> hold) : IWatch
+        {
+            public ChannelReader<Change> Changes => watch.Changes;
+
+            public async ValueTask DisposeAsync()
+            {
+                await hold();
+                await watch.DisposeAsync();
+            }
         }
 
         int open;
