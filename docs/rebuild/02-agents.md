@@ -1,7 +1,7 @@
 # Wave 1, the pilot: unit 2 (Agents) with the kernel's first slice
 
 Agents runs another maker's agent as a process under one of root’s accounts, records what it says and what happens
-to it as facts, and says which tier ran.
+to it as facts, and says which tier ran. The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
 `tools/units.json` holds the current ceilings. The M1 pass began at 3,500 production and 2,800 test lines. The test
 ceiling grew by 10 lines for a served tool's typed fields (`Field` in `05-lines.md`, *Daoris's own tools*) and by 8
 for naming who commits in a builder's launch environment. The kernel slice counts toward the kernel's ceilings.

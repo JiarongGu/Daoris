@@ -4,7 +4,7 @@ The window shows, translates and sends presses; it judges nothing (`ROADMAP.md`,
 something to show ships a row source at its cut-over; the views service (unit 9) merges the sources into one stream; the
 page draws rows. This note fixes the shape every source and the page share. The types live in `Daoris.Kernel`
 (namespace `Daoris.Kernel.Rows`), since they carry no domain word; the page's TypeScript types are generated from them at
-build, so no parity test exists.
+build, so no parity test exists. The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
 
 ## Types
 

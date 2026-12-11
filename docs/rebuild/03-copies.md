@@ -3,7 +3,7 @@
 Purpose: give a piece of work a bounded working copy of its repository, keep what it leaves until it is safe to lose,
 take every git act the product makes, and say by content whether a change is on a line. Ceiling: Copies 9,000 / 7,000
 lines, the kernel's second slice inside the kernel's 8,000 / 6,000; tests at most 0.7 of production (root: only the
-tests that are needed). Builders read this note and `03-copies-harvest.md`; never the reference area.
+tests that are needed). Builders read this note and `03-copies-harvest.md`; never the reference area. The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
 
 ## Kernel, slice 2
 

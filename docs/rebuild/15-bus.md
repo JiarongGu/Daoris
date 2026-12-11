@@ -5,6 +5,7 @@ from outside the Host, and agents ask one another, every producer an actor the c
 designs (D356, D64 and its siblings, FOUNDATION1, the event hook and channel designs, the fabric events, co-working, the
 cross-agent brainstorm, the session lifecycle) by Fable and Sol; their answers and the old designs' table are kept in the
 steward's scratch. Budget about 2,000 production lines across the Kernel, a new `Daoris.Plugins` unit and the wiring.
+The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
 
 ## The bus (Kernel)
 

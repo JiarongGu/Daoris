@@ -37,7 +37,7 @@ kernel's verbs).
 
 ## The cost
 Every agent act is about six rows (the ask and its decision, the take, the answer and its decision, the request's
-end), never content. A busy agent-hour (about 18,000 reads, 1,800 writes, 180 starts) is about 120,000 rows, some tens
+end): a file's content and a program's bytes are never among them, though a start's environment is, in its act. A busy agent-hour (about 18,000 reads, 1,800 writes, 180 starts) is about 120,000 rows, some tens
 of MB; five sessions write a few hundred MB a day before retention. The record's period segments and the retention service (record readers, this
 layer) bound it.
 
@@ -148,7 +148,8 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
     `env` (a list of `NAME=value` texts, as a process's environment block, which the service splits at the first `=`),
-    `group` (absent: the machine's place) and `tell`. Done: `{tree, pid}`, and beside the reply the program's streams
+    `group` (absent: the machine's place) and `tell`. `program` crosses as written, in the system's spelling, while `cwd`,
+    as every path, is parsed to its printed form. Done: `{tree, pid}`, and beside the reply the program's streams
     (`ProgramStreams`).
   - `proc.stop@1` asks a program to stop, `proc.kill@1` ends it: `tree`. A tree that ended is forgotten: `NotFound`.
   - `proc.environment@1`: the platform's required environment in the body, which the caller copies into its starts: the
