@@ -161,9 +161,10 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   - A program is named by its path. The platform keeps its search on a PATH, which the service does not offer: a search
     over values the gate never read would add what it did not judge, and the record could not say what ran. How a caller
     finds a program is the gate's program identity, a later item of this layer, due before any layer lets agents start
-    programs under rules on names. On Windows a path with no extension is completed from PATHEXT, a value the gate does
-    not read, so a rule holds to the folder and the name unless it names the extension too; a start's fault may name the
-    file found, the path given with that extension.
+    programs under rules on names. On Windows PATHEXT, the caller's and a value the gate does not read, completes a path
+    whose extension is not one of PATHEXT (a path with none included), so a rule holds to the folder and the name's stem
+    whatever extension it names, until the gate's program identity; a start's fault may name the file found, the path
+    given with that extension.
   - `proc.stop@1` asks a program to stop, `proc.kill@1` ends it: `tree`, `owner`. A tree that ended is forgotten:
     `NotFound`.
   - `proc.environment@1`: the platform's required environment in the body, which the caller copies into its starts, since
@@ -176,8 +177,10 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
 - **Events**, Hal's own messages, so judged and kept by the record (one refused is a row all the same, and the service
   goes on):
   - `proc.ended@1` to the start's `tell` (absent: the asker's box): `tree`, `end` (`Finished`, `Stopped`, `Killed`),
-    `code`, `program`, `for` (the starter); its cause the start. Its tree is watched only once the start's reply was
-    delivered, so the record holds a start's done before its end, and a start whose reply reached no one tells no end.
+    `code`, `program`, `for` (the starter); its cause the start. Its tree is watched only once the kernel's verdict on the
+    start's reply is delivered, so the record holds a start's done before its end, and a start whose reply was refused
+    tells no end. A reply delivered in the batch that ends its caller has its streams dropped by the kernel: the tree
+    ends, and its end is told.
     It carries no key: one watch sends it once, and the kernel would keep a key for ever.
   - `group.reached@1` to the open's `tell` (absent: the asker's box): `group`, `cap` (`MemoryNotice`, `Processes`),
     `for`; its cause the open. It ends and slows nothing: slowing is the hearer's `group.cap@1`.
@@ -201,7 +204,8 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
     releases the tree. The tree is held before the answer, so a principal's end or the stop still reaches it; once the
     reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree is then
     watched, or forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
-    not delivered. Every act is bounded by its request's end: a whole write's copy of its content takes the token too.
+    not delivered. A whole write, its content's copy included, and a delete are bounded by the request's token; a start is
+    not cancelled, and a start whose request ended has its reply refused and its streams dropped by the kernel.
   - Daoris stops: once the inbox ends, the service waits for its acts, then drains its table, disposing every group and
     tree in it once, nested ones included (so a tree in a group is disposed, not only killed by its group), and tells no
     end.
