@@ -57,7 +57,9 @@ from a purpose brief by two designers of different families, the stronger asked 
   environment, cast) and the two hashes. The runtime, Daoris's own code, is given that principal's seat by the wiring,
   by its id (`Microkernel.Attach`), as `hal` is. A reply the kernel refuses (its request ended first: the runtime's
   call cancelled, its deadline past, its asker ended) reaches no one, and configuration, its send refused, ends the
-  principal.
+  principal. Which of two cases ends the principal is slice 4's to settle: the reply to a resend refused after an
+  earlier reply was taken (a resend reuses the attempt's principal, which the runtime then holds), and a reply
+  delivered but never taken (its principal has no one attached).
 - **Release.** `config.session.release@1` ends the principal it made, and its profile with it (a set no live session
   carries is retired). The kernel's end leaves the queues bound to the ended principal's box, and the kernel has no
   unbind: what is sent to them waits there until configuration binds each to the next session serving the role,
