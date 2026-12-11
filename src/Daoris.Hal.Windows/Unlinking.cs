@@ -6,10 +6,10 @@ namespace Daoris.Hal.Windows;
 
 static class Unlinking
 {
-    /// <summary>Zero once the tree is gone, else the first refusal that tells why; a root that is no folder now is <see cref="Changed"/> and stays.
-    /// A cancel is read before each entry.</summary>
+    /// <summary>Zero once the tree is gone, else the first refusal that tells why; a root that is no folder now is <see cref="Changed"/> and stays.</summary>
     public static int Pass(string tree, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();   // before the root, which a link as itself would lose at once
         var cause = 0;
         var walking = new Stack<(SafeFileHandle Folder, Queue<(string Name, FileAttributes Attributes)> Left)>();
         var root = CreateFileW(tree, Listing, Everything, IntPtr.Zero, FileMode.Open, OpenReparsePoint | BackupSemantics, IntPtr.Zero);

@@ -4,10 +4,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus (design 58). It reads the `hal` seat in order and carries out at most `many` acts at once, each
-/// once every earlier act on its path, above it or under it has finished: a request of a known kind sent to `hal` it takes as its act starts, acts on
-/// from the subject and attributes the gate read (handing the platform the take's token where it takes one), answers to its asker and settles; any other
-/// request it answers Other; anything else it settles. What a take or a settling gives it is its own to dispose.</summary>
+/// <summary>The one holder of the platform on the bus: it reads the `hal` seat in order and carries out its acts (`38-hal-service.md`, sections 3 and 5).</summary>
 public sealed class HalService
 {
     readonly Seat seat;
@@ -42,6 +39,7 @@ public sealed class HalService
     {
         try
         {
+            await Task.Yield();   // off the inbox's reader, even where a take is answered at once
             await Task.WhenAll(earlier).ConfigureAwait(false);
             await Serve(d).ConfigureAwait(false);
         }
@@ -58,7 +56,10 @@ public sealed class HalService
                 await Answer(d.Message, asker, (FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
             else if (await seat.Take(d).ConfigureAwait(false) is { } taken)
                 using (taken.Attachment)
-                    await Answer(d.Message, asker, await Act(m, taken.Attachment, taken.Ended).ConfigureAwait(false)).ConfigureAwait(false);
+                {
+                    var said = await Act(m, taken.Attachment, taken.Ended).ConfigureAwait(false);
+                    if (!taken.Ended.IsCancellationRequested) await Answer(d.Message, asker, said).ConfigureAwait(false);   // an ended request hears no answer
+                }
         }
         (await seat.Done(d).ConfigureAwait(false))?.Dispose();
     }
@@ -91,7 +92,6 @@ public sealed class HalService
         catch (Exception e) { return (FileFaultKind.Other, e.Message); }
     }
 
-    /// <summary>The path an act names, and a move's target.</summary>
     static (FilePath Path, FilePath? Target) Places(Message m) =>
         (PathOf(m, HalProtocol.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.Target) : null);
 
