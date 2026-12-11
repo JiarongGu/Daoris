@@ -233,7 +233,8 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
 - **Each end reaches them.**
   - Its holder lets go: disposing the lease or the watch ends it, told `LetGo`.
   - Its holder's principal ends: the table's sweep ends what that principal opened, told `HolderEnded`.
-  - The platform ends a watch (its folder gone): the reader meets the end, its changes finish, told `Failed`.
+  - The platform ends a watch (its folder gone): its end is told `Failed` once its one reader reads to it, since nothing
+    reads for it, and its changes finish; one let go before that is told `LetGo`.
   - Daoris stops: the table's drain ends them all and tells no end.
   - An ended lease refuses every later use, while a use in flight finishes; an ended watch's changes finish.
   - As a start: held before the answer, its end told only once the open's reply was delivered, so the record holds the

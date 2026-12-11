@@ -58,6 +58,6 @@ sealed class Table(Seat seat)
     public static async Task Quietly(IAsyncDisposable thing)
     {
         try { await thing.DisposeAsync().ConfigureAwait(false); }
-        catch (Exception) { }   // a group's failed kill is its own; the rest go on
+        catch (Exception) { }   // one failed disposal (a group's kill, a lease's or a watch's end) is its own; the rest go on
     }
 }

@@ -3,7 +3,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The readers of an act's attributes, which the file acts and the program acts both act on alone.</summary>
+/// <summary>The readers of an act's attributes, which the file, program and lease acts act on alone.</summary>
 static class Attributes
 {
     /// <summary>The path an attribute names, parsed: the act is carried out on the parsed form; one that does not parse is refused.</summary>
