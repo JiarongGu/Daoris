@@ -349,9 +349,19 @@ public sealed class HalServiceTests
         Assert.All(await Task.WhenAll(trees.Select(t => t.Exited)).WaitAsync(Patience.Token), exit => Assert.Equal(ExitKind.Killed, exit.Kind));
         Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
         Assert.Empty(await watch.ToListAsync(Patience.Token));
+        Assert.DoesNotContain(rig.Record(), m => m.Kind is HalProtocol.LeaseEnded or HalProtocol.WatchEnded);   // the stop tells no end
     }
 
     static async Task<Fault> Refusal(Func<Task> use) => (await Assert.ThrowsAsync<HalFault>(use)).Fault;
+
+    /// <summary>Each end given is told once: the record holds one event of its kind naming it, read once a stat Hal reads after every earlier act has
+    /// finished, their events sent (one place).</summary>
+    static async Task ToldOnce(Rig rig, params (string Kind, string Name)[] ends)
+    {
+        Assert.True((await rig.Hal.StatAsync("/", rig.Until)).Done);
+        var record = rig.Record();
+        foreach (var (kind, name) in ends) Assert.Single(record, m => m.Kind == kind && m.Subject == name);
+    }
 
     [Fact]
     public async Task A_lease_reads_lists_and_with_write_writes_many_files_and_the_record_gains_its_opens_rows_only()
@@ -381,9 +391,9 @@ public sealed class HalServiceTests
         await using var changes = watch.GetAsyncEnumerator(Patience.Token);
         async Task<FolderChange> Next() => await changes.MoveNextAsync() ? changes.Current : throw new InvalidOperationException("the watch ended");
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
-        Assert.Equal(new FolderChange("/work/a.txt", false), await Next());
+        Assert.Equal(new FolderChange("a.txt", false), await Next());   // under the watched folder, as a lease's paths are
         foreach (var name in new[] { "b", "c", "d" }) await rig.Files.WriteWholeAsync(FilePath.Parse($"/work/{name}.txt"), new byte[] { 1 });   // three untaken
-        Assert.Equal(new FolderChange("/work", true), await Next());
+        Assert.Equal(new FolderChange("", true), await Next());
         await rig.Files.DeleteAsync(FilePath.Parse("/work"), tree: true);
         Assert.False(await changes.MoveNextAsync());   // the reader meets the end
 
@@ -392,6 +402,7 @@ public sealed class HalServiceTests
             (ended.Kind, Text(ended, HalProtocol.Watch), Text(ended, HalProtocol.End), ended.Cause, Number(ended, HalProtocol.For)));
         Assert.Contains("/work", ended.Text);   // the platform's reason
         Assert.All(rig.Record(), m => Assert.DoesNotContain("/work/", m.Subject + m.Body + m.Text + m.Attrs.ToJson()));
+        await ToldOnce(rig, (HalProtocol.WatchEnded, watch.Name));
     }
 
     [Fact]
@@ -410,6 +421,7 @@ public sealed class HalServiceTests
             told.ToDictionary(m => (Text(m, HalProtocol.Lease) ?? Text(m, HalProtocol.Watch))!, m => (m.Kind, Text(m, HalProtocol.End), m.Cause)));
         Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
         Assert.Empty(await watch.ToListAsync(Patience.Token));
+        await ToldOnce(rig, (HalProtocol.LeaseEnded, lease.Name), (HalProtocol.WatchEnded, watch.Name));
     }
 
     [Fact]
@@ -432,6 +444,7 @@ public sealed class HalServiceTests
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
         await using var changes = theirWatch.GetAsyncEnumerator(Patience.Token);
         Assert.True(await changes.MoveNextAsync());
+        await ToldOnce(rig, (HalProtocol.LeaseEnded, lease.Name), (HalProtocol.WatchEnded, watch.Name));
     }
 
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
