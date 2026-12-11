@@ -189,7 +189,8 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
   the program.
 - **The table.** The service holds one, name to the group, tree, lease or watch (section 8) and the principal that
   opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the wait for its exit. A tree leaves at its end, its event
-  sent; a group at its end; a lease or a watch once its end has released it.
+  sent; a group at its end; a lease or a watch once its end has released it, or as a sweep (a principal's end, the stop) takes it
+  out, the sweep then awaiting that same release, so the stop still returns only after each release.
 - **Each end reaches the programs.**
   - A principal ends: the kernel writes `kernel.ended` (attribute `principal`) to its parent's box. Whoever opens the
     service binds `hal` an observer address, `hal.ends` (`HalProtocol.Ends`: kind `kernel.ended`, to and subject
