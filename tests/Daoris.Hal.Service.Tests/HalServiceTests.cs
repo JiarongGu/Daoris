@@ -118,7 +118,8 @@ public sealed class HalServiceTests
         var writes = new[] { "/a.txt", "/b.txt", "/c.txt" }.Select(p => rig.Hal.WriteWholeAsync(p, Content(p), rig.Until)).ToList();
         var (one, two) = (await held.Next(), await held.Next());
         Assert.Equal(["/a.txt", "/b.txt"], new[] { one.Path.Text, two.Path.Text }.Order(StringComparer.Ordinal));
-        Assert.True(await rig.HalSeat.Inbox.WaitToReadAsync(Patience.Token));
+        var unread = rig.HalSeat.Inbox.WaitToReadAsync(Patience.Token).AsTask();
+        Assert.Same(unread, await Task.WhenAny(unread, held.Started.WaitToReadAsync().AsTask()));
         Assert.True(rig.HalSeat.Inbox.TryPeek(out var third));
         Assert.Equal("/c.txt", third.Message.Message.Subject);   // unread while two acts are in flight
         Assert.False(held.Started.TryRead(out _));
