@@ -59,17 +59,22 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open();
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work"));
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
-        static Condition Guard(string kind, string name) =>
-            new(0, Effect.Deny, new Match(kind, HalProtocol.Address, [new Test($"msg.{name}", Op.Eq, Value.Of("/work/.env"))]));
-        await rig.Policy("guard", Guard(HalProtocol.Write, "path"), Guard(HalProtocol.Move, "target"));
+        static Condition Guard(string kind, string name, string value = "/work/.env") =>
+            new(0, Effect.Deny, new Match(kind, HalProtocol.Address, [new Test($"msg.{name}", Op.Eq, Value.Of(value))]));
+        await rig.Policy("guard", Guard(HalProtocol.Write, "path"), Guard(HalProtocol.Move, "target"), Guard(HalProtocol.OpenLease, "path"),
+            Guard(HalProtocol.OpenLease, "write", "true"), Guard(HalProtocol.OpenWatch, "path", "/work"));
         await rig.Policy("aside", new Condition(0, Effect.Allow, new Match("file.*", Boxes.Of(rig.HalId), [])));
         var write = new Message(HalProtocol.Write, HalProtocol.Address, "/work/.env") { Attrs = Attrs.None.With("path", "/work/.env") };
 
         var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With("path", "/work/x") };
         Assert.Equal("Other", await rig.Raw(plain, new Throwing()));   // no stream, and its disposal throws: the service goes on
-        var denied = await rig.Hal.WriteWholeAsync("/work/.env", Content("secret"), rig.Until);
-        var into = await rig.Hal.MoveAsync("/work/a.txt", "/work/.env", rig.Until);
-        Assert.Equal((Fault.Refused, Fault.Refused), (denied.Fault, into.Fault));
+        CallResult[] refused =
+        [
+            await rig.Hal.WriteWholeAsync("/work/.env", Content("secret"), rig.Until), await rig.Hal.MoveAsync("/work/a.txt", "/work/.env", rig.Until),
+            await rig.Hal.OpenLeaseAsync("/work/.env", rig.Until), await rig.Hal.OpenLeaseAsync("/work", rig.Until, write: true),
+            await rig.Hal.WatchAsync("/work", 1, rig.Until),   // each open the platform would have answered done: none is handed
+        ];
+        Assert.All(refused, r => Assert.Equal(Fault.Refused, r.Fault));
         Assert.Equal("Other", await rig.Raw(write with { To = Boxes.Of(rig.HalId) }, Content("secret")));   // sent past the address the rule guards
         var flagged = new Message(HalProtocol.Delete, HalProtocol.Address, "/work/a.txt") { Attrs = Attrs.None.With("path", "/work/a.txt").With(HalProtocol.Recursive, 1) };
         Assert.Equal("BadName", await rig.Raw(flagged, Content("")));   // a flag of another kind than a rule reads: nothing is deleted
@@ -329,7 +334,7 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task Once_the_inbox_ends_nothing_hal_started_runs()
+    public async Task Once_the_inbox_ends_nothing_hal_started_runs_no_watch_is_held_and_every_lease_refuses()
     {
         Loose loose = null!;
         await using var rig = await Rig.Open(around: processes => loose = new Loose(processes));
@@ -337,9 +342,96 @@ public sealed class HalServiceTests
         var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
         using var inGroup = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group)).Value!.Streams!;
         using var alone = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!.Streams!;
+        using var lease = (await hal.OpenLeaseAsync("/work", rig.Until)).Value!;
+        using var watch = (await hal.WatchAsync("/work", 4, rig.Until)).Value!;
         ITree[] trees = [await loose.Next(), await loose.Next()];
         await rig.StopHal();
         Assert.All(await Task.WhenAll(trees.Select(t => t.Exited)).WaitAsync(Patience.Token), exit => Assert.Equal(ExitKind.Killed, exit.Kind));
+        Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
+        Assert.Empty(await watch.ToListAsync(Patience.Token));
+    }
+
+    static async Task<Fault> Refusal(Func<Task> use) => (await Assert.ThrowsAsync<HalFault>(use)).Fault;
+
+    [Fact]
+    public async Task A_lease_reads_lists_and_with_write_writes_many_files_and_the_record_gains_its_opens_rows_only()
+    {
+        await using var rig = await Rig.Open();
+        using var lease = (await rig.Hal.OpenLeaseAsync("/store", rig.Until, write: true)).Value!;   // a first run: the folder is not there yet
+        await lease.CreateFolderAsync("sub");
+        foreach (var name in new[] { "a.txt", "sub/b.txt" }) await lease.WriteWholeAsync(name, Encoding.UTF8.GetBytes(name));
+        Assert.Equal("sub/b.txt", Encoding.UTF8.GetString((await lease.ReadAsync("sub/b.txt"))!));
+        Assert.Equal(["a.txt", "sub"], (await lease.ListAsync()).Select(e => e.Path).Order());
+        Assert.Equal(Fault.BadName, await Refusal(() => lease.ReadAsync("../x").AsTask()));
+        using var looks = (await rig.Hal.OpenLeaseAsync("/store", rig.Until)).Value!;
+        var a = (await looks.StatAsync("a.txt"))!;
+        Assert.Equal((false, 5L), (a.Folder, a.Length));
+        Assert.Equal(Fault.Denied, await Refusal(() => looks.WriteWholeAsync("c.txt", new byte[] { 1 }).AsTask()));
+
+        var record = rig.Record();
+        Assert.Equal(2, record.Count(m => m.Kind == HalProtocol.OpenLease));
+        Assert.All(record, m => Assert.DoesNotContain("/store/", m.Subject + m.Body + m.Text + m.Attrs.ToJson()));   // no use is a row
+    }
+
+    [Fact]
+    public async Task A_watchs_changes_reach_its_reader_with_no_row_each_past_most_as_one_rescan_and_its_folder_deleted_tells_failed()
+    {
+        await using var rig = await Rig.Open();
+        using var watch = (await rig.Hal.WatchAsync("/work", 2, rig.Until)).Value!;
+        await using var changes = watch.GetAsyncEnumerator(Patience.Token);
+        async Task<FolderChange> Next() => await changes.MoveNextAsync() ? changes.Current : throw new InvalidOperationException("the watch ended");
+        await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
+        Assert.Equal(new FolderChange("/work/a.txt", false), await Next());
+        foreach (var name in new[] { "b", "c", "d" }) await rig.Files.WriteWholeAsync(FilePath.Parse($"/work/{name}.txt"), new byte[] { 1 });   // three untaken
+        Assert.Equal(new FolderChange("/work", true), await Next());
+        await rig.Files.DeleteAsync(FilePath.Parse("/work"), tree: true);
+        Assert.False(await changes.MoveNextAsync());   // the reader meets the end
+
+        var ended = await rig.Told();
+        Assert.Equal((HalProtocol.WatchEnded, watch.Name, "Failed", long.Parse(watch.Name), (double?)rig.CallerId),
+            (ended.Kind, Text(ended, HalProtocol.Watch), Text(ended, HalProtocol.End), ended.Cause, Number(ended, HalProtocol.For)));
+        Assert.Contains("/work", ended.Text);   // the platform's reason
+        Assert.All(rig.Record(), m => Assert.DoesNotContain("/work/", m.Subject + m.Body + m.Text + m.Attrs.ToJson()));
+    }
+
+    [Fact]
+    public async Task Letting_go_tells_let_go_caused_by_the_open_then_the_lease_refuses_and_the_watchs_stream_completes()
+    {
+        await using var rig = await Rig.Open();
+        var lease = (await rig.Hal.OpenLeaseAsync("/work", rig.Until)).Value!;
+        var watch = (await rig.Hal.WatchAsync("/work", 4, rig.Until)).Value!;
+        lease.Dispose();
+        watch.Dispose();
+        Message[] told = [await rig.Told(), await rig.Told()];
+        Assert.Equal(new Dictionary<string, (string, string?, long?)>
+            {
+                [lease.Name] = (HalProtocol.LeaseEnded, "LetGo", long.Parse(lease.Name)), [watch.Name] = (HalProtocol.WatchEnded, "LetGo", long.Parse(watch.Name)),
+            },
+            told.ToDictionary(m => (Text(m, HalProtocol.Lease) ?? Text(m, HalProtocol.Watch))!, m => (m.Kind, Text(m, HalProtocol.End), m.Cause)));
+        Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
+        Assert.Empty(await watch.ToListAsync(Patience.Token));
+    }
+
+    [Fact]
+    public async Task A_principals_end_ends_its_lease_and_watch_told_holder_ended_and_anothers_go_on()
+    {
+        await using var rig = await Rig.Open();
+        var (a, b) = (await rig.Caller("a"), await rig.Caller("b"));
+        var lease = (await a.Hal.OpenLeaseAsync("/work", rig.Until, tell: rig.CallerBox)).Value!;
+        var watch = (await a.Hal.WatchAsync("/work", 4, rig.Until, tell: rig.CallerBox)).Value!;
+        using var theirs = (await b.Hal.OpenLeaseAsync("/work", rig.Until)).Value!;
+        using var theirWatch = (await b.Hal.WatchAsync("/work", 4, rig.Until)).Value!;
+        await rig.End(a.Id);
+        Message[] told = [await rig.Told(), await rig.Told()];
+        Assert.Equal(new (string, string?, double?)[] { (HalProtocol.LeaseEnded, "HolderEnded", a.Id), (HalProtocol.WatchEnded, "HolderEnded", a.Id) },
+            told.Select(m => (m.Kind, Text(m, HalProtocol.End), Number(m, HalProtocol.For))).Order());
+        Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
+        Assert.Empty(await watch.ToListAsync(Patience.Token));
+
+        Assert.NotNull(await theirs.StatAsync(""));
+        await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
+        await using var changes = theirWatch.GetAsyncEnumerator(Patience.Token);
+        Assert.True(await changes.MoveNextAsync());
     }
 
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
@@ -471,7 +563,7 @@ public sealed class HalServiceTests
     /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `hal` reading the address
     /// `hal` and observing principals' ends, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run in
     /// `/work`), carrying out `many` acts at once unless the test reads its seat itself, and allowed to tell its events anywhere; and a caller allowed the
-    /// file, group and program acts to `hal`, which reads no inbox: the kernel answers its calls, and what it reads there is what Hal told it.</summary>
+    /// file, group, program, lease and watch acts to `hal`, which reads no inbox: the kernel answers its calls, and what it reads there is what Hal told it.</summary>
     sealed class Rig : IAsyncDisposable
     {
         static readonly Charter Charter = new([new("owner")],
@@ -515,8 +607,8 @@ public sealed class HalServiceTests
                 name = HalProtocol.Ends, holder = Boxes.Of(rig.HalId), observes = new { kind = ends.Kind, to = ends.To, subject = ends.Subject },
             }));
             var caller = await rig.Make("caller");
-            await rig.Policy("caller", [.. new[] { "file.*", "group.*", "proc.*" }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, HalProtocol.Address, [])))]);
-            await rig.Policy("hal", [.. new[] { HalProtocol.ProcEnded, HalProtocol.GroupReached }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, "*", [])))]);
+            await rig.Policy("caller", [.. new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, HalProtocol.Address, [])))]);
+            await rig.Policy("hal", [.. new[] { HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, "*", [])))]);
             rig.HalSeat = rig.kernel.Attach(rig.HalId);
             rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files, around?.Invoke(processes) ?? processes, many).RunAsync() : Task.CompletedTask));
             rig.asker = rig.kernel.Attach(caller);
