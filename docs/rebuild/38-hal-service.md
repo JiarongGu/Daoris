@@ -230,10 +230,10 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   envelope the system will not open now answers `NotHere` (the platform's "not here", which may open later), one it never
   will `Damaged`, which the protocol's faults hold after a start's and before the kernel's words. These acts reach no
   place (section 5), so they run beside every other act.
-- **The label is sealed in.** The service seals a frame, the label's length (four bytes), the label in UTF-8, then the
-  value, and on opening compares the label with the act's: another label is `Damaged`. Without it `label` would be the
-  asker's claim, and a rule would judge a name with nothing behind it. The frame is the service's, the same on every
-  system; the platform's seal (`37-platform.md`, D417) binds no label of its own.
+- **The label is sealed in.** The service seals a frame, the label's length (four bytes, little-endian), the label in
+  UTF-8, then the value, and on opening compares the label with the act's: another label is `Damaged`. Without it
+  `label` would be the asker's claim, and a rule would judge a name with nothing behind it. The frame is the service's,
+  the same on every system; the platform's seal (`37-platform.md`, D417) binds no label of its own.
 - **How a secret reaches a program.** The owner types a value; the vault sends `seal.seal@1` and keeps the envelope. A
   starter asks the vault for label L, and the hand-over is a message carrying `label` with the envelope beside it, judged
   by the gate and handed to that receiver alone. The starter sends `proc.start@1` with `sealed`, the labels in its
@@ -245,9 +245,11 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   `BadName` (the act is not what the gate read), one not here or damaged answers that fault naming the label, and in each
   case nothing starts. It decodes each value strictly from UTF-8 into the string the platform's start takes (a value
   that is not UTF-8 text is refused `BadName`, its reason naming the label and never the decoder's, which quotes the
-  bytes), zeroes the array it opened into, and starts; the attachment's disposal at the act's end zeroes the envelopes. A fault reaches the asker of
-  the open or the start; the starter tells the vault, which asks the owner. The vault, its hand-over and its store are its
-  own service's, later in this layer.
+  bytes), zeroes the array it opened into, and starts; the attachment's disposal at the act's end zeroes the envelopes.
+  A fault reaches the asker of the open or the start; the starter tells the vault, which asks the owner. The vault, its
+  hand-over and its store are its own service's, later in this layer. A sealed value is for the program's own use, never
+  a variable the platform reads to find the program (on Windows `PATH` and `PATHEXT`): the gate's program identity, an
+  item of this layer, will name those variables.
 - **Rules on a secret.** The gate reads the sender's whole chain, `program`, `env`, `sealed` and `sealed.<label>`, on one
   message: "L only into P" is a deny where `msg.sealed Has L` and `msg.program Ne P`, "L only as X" a deny where
   `msg.sealed.L Exists` and `msg.sealed.L Ne X`, and "nothing sealed from this chain" a deny where `msg.sealed Exists`.
@@ -259,7 +261,8 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   is handed neither, attachments being live objects no prompt carries. A consumer inside Daoris (a driver calling a
   service itself) gets plain bytes by the vault's `seal.open@1` and its hand-over, and disposes them. The service disposes
   a seal's plain bytes at the act's end and zeroes the frame after the platform's call; an open's value beside the reply
-  is its last holder's to dispose, the kernel's where the reply reaches no one.
+  is its last holder's to dispose, the kernel's where the reply reaches no one. Where the caller's seat left before the
+  reply, the plain bytes are owed with it to its principal's next seat, in memory only, and zeroed when its principal ends.
 - **The record** holds the hand-over's label, a start's `sealed`, its `sealed.<label>`, `env`, `program`, sender and
   verdicts, and a fault's label; no byte, plain or sealed.
 - **The limit.** No holder keeps a plain value past its use, and a `Confidential` zeroes its bytes at disposal; but the
