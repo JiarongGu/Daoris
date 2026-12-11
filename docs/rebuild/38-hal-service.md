@@ -95,8 +95,8 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   `file.move@1`, `file.delete@1` (a file or an empty folder; with `recursive`, a folder and all it holds). The subject and the
   attribute `path` are the path; a move adds `target`, a tree delete `recursive` as the text `true` (absent is false;
   `msg.to` is the address). The gate reads them, and the service acts on the attributes alone, never on a body: it
-  parses each path and acts on the parsed form, refuses `BadName` one that does not parse or an attribute of another
-  kind, and answers `Other` an act not sent to `hal` (the principal's own box is no way around the rules on `hal`).
+  parses each path and acts on the parsed form, and refuses `BadName` one that does not parse or an attribute of
+  another kind.
   A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
 - **The answers.** The service replies to the asker: `hal.done@1` (a stat's entry in the body, its kind, length and
   time; an empty body where nothing is), or `hal.fault@1` with the attribute `fault` (the platform's kind: NotFound,

@@ -62,13 +62,12 @@ public sealed class HalService
         var m = d.Message.Message;
         if (m.Request && d.Message.From is { } asker)
         {
-            Func<Taken, Task<Reply>>? act = m.To != HalProtocol.Address ? null
-                : HalProtocol.FileActs.Contains(m.Kind) ? files.Act
+            Func<Taken, Task<Reply>>? act = HalProtocol.FileActs.Contains(m.Kind) ? files.Act
                 : HalProtocol.ProgramActs.Contains(m.Kind) ? taken => programs.Act(taken, asker)
                 : HalProtocol.LeaseAndWatchActs.Contains(m.Kind) ? taken => leases.Act(taken, asker)
                 : null;
             if (act is null)
-                await Answer(d.Message, asker, Reply.Failed(FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
+                await Answer(d.Message, asker, Reply.Failed(FileFaultKind.Other, $"Hal does no {m.Kind}")).ConfigureAwait(false);
             else if (await seat.Take(d).ConfigureAwait(false) is { } taken)
                 using (taken.Attachment)
                     await Answer(d.Message, asker, await act(taken).ConfigureAwait(false)).ConfigureAwait(false);

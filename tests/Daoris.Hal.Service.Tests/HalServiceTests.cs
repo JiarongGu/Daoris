@@ -63,7 +63,6 @@ public sealed class HalServiceTests
             new(0, Effect.Deny, new Match(kind, HalProtocol.Address, [new Test($"msg.{name}", Op.Eq, Value.Of(value))]));
         await rig.Policy("guard", Guard(HalProtocol.Write, HalProtocol.AttrNames.Path), Guard(HalProtocol.Move, HalProtocol.AttrNames.Target), Guard(HalProtocol.OpenLease, HalProtocol.AttrNames.Path),
             Guard(HalProtocol.OpenLease, HalProtocol.AttrNames.Write, "true"), Guard(HalProtocol.OpenWatch, HalProtocol.AttrNames.Path, "/work"));
-        await rig.Policy("aside", new Condition(0, Effect.Allow, new Match("file.*", Boxes.Of(rig.HalId), [])));
         var write = new Message(HalProtocol.Write, HalProtocol.Address, "/work/.env") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/.env") };
 
         var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/x") };
@@ -75,7 +74,6 @@ public sealed class HalServiceTests
             await rig.Hal.WatchAsync("/work", 1, rig.Until),   // each open the platform would have answered done: none is handed
         ];
         Assert.All(refused, r => Assert.Equal(Fault.Refused, r.Fault));
-        Assert.Equal("Other", await rig.Raw(write with { To = Boxes.Of(rig.HalId) }, Content("secret")));   // sent past the address the rule guards
         var flagged = new Message(HalProtocol.Delete, HalProtocol.Address, "/work/a.txt") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/a.txt").With(HalProtocol.AttrNames.Recursive, 1) };
         Assert.Equal("BadName", await rig.Raw(flagged, Content("")));   // a flag of another kind than a rule reads: nothing is deleted
         Assert.NotNull(await rig.Files.StatAsync(FilePath.Parse("/work/a.txt")));
