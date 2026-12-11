@@ -15,7 +15,7 @@ public static class Boxes
 /// <summary>Who acts: whoever sends through a seat, a durable row the kernel mints, with no logic of its own (only rules decide), and attributes the rules
 /// compare (what they mean is their setter's). A named one is the same principal across runs; an unnamed one lives one run of the kernel and is ended at the next
 /// open (rebuild 1's epoch rule). Every principal but the charter's was started by another, which is its parent.</summary>
-public sealed record Principal(long Id, long? Parent, long? StartedBy, string? Name, Attrs Attrs, DateTimeOffset Started, DateTimeOffset? Ended = null);
+public sealed record Principal(long Id, long? Parent, string? Name, Attrs Attrs, DateTimeOffset Started, DateTimeOffset? Ended = null);
 
 /// <summary>What the open hands the kernel (design 53, as seL4 hands its first task the initial capabilities): the principals it ensures by name (live after each
 /// open, revived if ended, never ended by a verb), its rules (firm: no rule change reaches them, and what they allow at a level no stored rule takes away),

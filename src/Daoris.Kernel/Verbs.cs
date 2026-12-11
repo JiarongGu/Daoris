@@ -38,10 +38,10 @@ public static partial class Core
         if (name is not null && s.Principals.Values.FirstOrDefault(a => a.Name == name) is { } same)
         {
             if (same.Ended is null) return (same.Id, null);
-            Put(s, x, same with { Parent = from, StartedBy = from, Attrs = attrs, Started = now, Ended = null });
+            Put(s, x, same with { Parent = from, Attrs = attrs, Started = now, Ended = null });
             return (same.Id, null);
         }
-        var principal = new Principal(++s.LastPrincipal, from, from, name, attrs, now);
+        var principal = new Principal(++s.LastPrincipal, from, name, attrs, now);
         Put(s, x, principal);
         return (principal.Id, null);
     }

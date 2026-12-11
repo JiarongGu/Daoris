@@ -105,7 +105,7 @@ public sealed class SqliteStore : IStore
         CREATE INDEX IF NOT EXISTS messages_at ON messages(at);
         CREATE INDEX IF NOT EXISTS decisions_seq ON decisions(seq);
         CREATE UNIQUE INDEX IF NOT EXISTS messages_key ON messages(sender, key) WHERE key IS NOT NULL;
-        CREATE TABLE IF NOT EXISTS principals (id INTEGER PRIMARY KEY, parent INTEGER, started_by INTEGER, name TEXT UNIQUE,
+        CREATE TABLE IF NOT EXISTS principals (id INTEGER PRIMARY KEY, parent INTEGER, name TEXT UNIQUE,
           attrs TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER);
         CREATE TABLE IF NOT EXISTS conditions (id INTEGER PRIMARY KEY, effect TEXT NOT NULL, holder TEXT, match TEXT NOT NULL,
           answers INTEGER, expires INTEGER, ask_for INTEGER, origin TEXT, set_by INTEGER, retired INTEGER);
@@ -123,8 +123,8 @@ public sealed class SqliteStore : IStore
             var last = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(seq), 0) FROM messages"));
             var lastPrincipal = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM principals"));
             var lastCondition = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM conditions"));
-            var principals = Rows("SELECT id, parent, started_by, name, attrs, started, ended FROM principals", r => new Principal(r.GetInt64(0),
-                N(r, 1), N(r, 2), S(r, 3), Attrs.FromJson(r.GetString(4)), Time(r.GetInt64(5)), T(r, 6)));
+            var principals = Rows("SELECT id, parent, name, attrs, started, ended FROM principals", r => new Principal(r.GetInt64(0),
+                N(r, 1), S(r, 2), Attrs.FromJson(r.GetString(3)), Time(r.GetInt64(4)), T(r, 5)));
             var conditions = Rows("SELECT id, effect, holder, match, answers, expires, ask_for, origin, set_by FROM conditions WHERE retired IS NULL",
                 r => new Condition(r.GetInt64(0), Enum.Parse<Effect>(r.GetString(1)), Rules.MatchFromJson(r.GetString(3)))
                 {
@@ -170,8 +170,8 @@ public sealed class SqliteStore : IStore
                     ("$at", Ms(d.At)), ("$outcome", d.Outcome), ("$by", JsonSerializer.Serialize(d.By.IsDefault ? [] : d.By.ToArray())), ("$holders", d.Holders),
                     ("$error", d.Error), ("$made", d.Made));
             foreach (var a in c.Principals)
-                Exec(tx, "INSERT OR REPLACE INTO principals(id, parent, started_by, name, attrs, started, ended) VALUES ($id,$parent,$by,$name,$attrs,$started,$ended)",
-                    ("$id", a.Id), ("$parent", a.Parent), ("$by", a.StartedBy), ("$name", a.Name), ("$attrs", a.Attrs.ToJson()),
+                Exec(tx, "INSERT OR REPLACE INTO principals(id, parent, name, attrs, started, ended) VALUES ($id,$parent,$name,$attrs,$started,$ended)",
+                    ("$id", a.Id), ("$parent", a.Parent), ("$name", a.Name), ("$attrs", a.Attrs.ToJson()),
                     ("$started", Ms(a.Started)), ("$ended", Ms(a.Ended)));
             foreach (var x in c.Conditions)
                 Exec(tx, "INSERT INTO conditions(id, effect, holder, match, answers, expires, ask_for, origin, set_by) VALUES ($id,$effect,$holder,$match,$answers,$expires,$ask,$origin,$by)",

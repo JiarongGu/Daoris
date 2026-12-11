@@ -130,9 +130,9 @@ public static partial class Core
         {
             var attrs = m.Attrs ?? Attrs.None;
             if (s.Principals.Values.FirstOrDefault(a => a.Name == m.Name) is not { } a)
-                Put(s, x, new Principal(++s.LastPrincipal, null, null, m.Name, attrs, now));
+                Put(s, x, new Principal(++s.LastPrincipal, null, m.Name, attrs, now));
             else if (a.Ended is not null || a.Parent is not null || !a.Attrs.Equals(attrs))
-                Put(s, x, a with { Parent = null, StartedBy = null, Attrs = attrs, Started = a.Ended is null ? a.Started : now, Ended = null });
+                Put(s, x, a with { Parent = null, Attrs = attrs, Started = a.Ended is null ? a.Started : now, Ended = null });
         }
         Apply(s, charter);
         foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now);

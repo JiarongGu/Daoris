@@ -46,7 +46,7 @@ public sealed class StoreTests
         var fresh = b.All.Messages[0] with { Seq = 9_999 };
         again.Messages.Add(fresh);                 // written first
         again.Messages.Add(b.All.Messages[0]);     // then refused: its seq is taken
-        again.Principals.Add(new Principal(99, b.Owner, b.Owner, null, Attrs.None, b.Now));
+        again.Principals.Add(new Principal(99, b.Owner, null, Attrs.None, b.Now));
         Assert.ThrowsAny<Exception>(() => store.Commit(again));
         Assert.Null(store.Get(9_999));
         Assert.DoesNotContain(99, State.From(store.Load()).Principals.Keys);

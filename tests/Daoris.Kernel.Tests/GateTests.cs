@@ -13,7 +13,7 @@ public sealed class GateTests
 
     static Test Id(long id) => new("principal.id", Op.Eq, Value.Of(id));
 
-    static Principal P(long id, params string[] roles) => new(id, null, null, null, Attrs.None.With("team", "core").With("roles", Value.List(roles)), Now);
+    static Principal P(long id, params string[] roles) => new(id, null, null, Attrs.None.With("team", "core").With("roles", Value.List(roles)), Now);
 
     static Request R(Attrs? attrs = null, params Principal[] chain) =>
         new([.. chain.Length == 0 ? [P(7)] : chain], "tool.shell@1", "shell", "task-1", attrs ?? Attrs.None, Now);
