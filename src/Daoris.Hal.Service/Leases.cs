@@ -70,14 +70,14 @@ sealed class Leases(IFiles files, Table table)
         {
             lock (gate)
             {
-                if (ending is null) (end, ending) = ((how, why), Ending(how, why, delivered == true));
+                var tell = delivered == true;
+                if (ending is null) (end, ending) = ((how, why), Task.Run(() => Ending(how, why, tell)));   // off the lock and off any caller's context
                 return ending;
             }
         }
 
         async Task Ending(LeaseOrWatchEnd how, string? why, bool tell)
         {
-            await Task.Yield();   // off the lock
             try { await Close().ConfigureAwait(false); }
             catch (Exception) { }   // a watch's failed release is its own
             table.Leave(Name);
