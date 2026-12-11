@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Daoris.Configuration;
 
-/// <summary>Where a session works: a workspace, and within it a repository or a room, each optional.</summary>
+/// <summary>Where a session works: a workspace, and within it a repository or a room, each optional; never both, which prepare refuses.</summary>
 public sealed record Place(string? Workspace = null, string? Repository = null, string? Room = null)
 {
     /// <summary>The scopes whose files apply here, widest first.</summary>
@@ -41,8 +41,9 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     static string Hash(object content) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content, Canonical)));
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
-    /// then the role's block; later wins by key, `false` removes and a later entry restores. Before all, the full harness, every declared door
-    /// `"allow"` and nothing in `env`. A cell of a door no file here declares is not in the profile.</summary>
+    /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
+    /// refused. Before all, the full harness, every declared door `"allow"` and nothing in `env`. A cell of a door no file here declares is not in
+    /// the profile.</summary>
     public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role)
     {
         var scopes = place.Scopes().ToList();

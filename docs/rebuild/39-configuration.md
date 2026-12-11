@@ -35,11 +35,12 @@ from a purpose brief by two designers of different families, the stronger asked 
   tools are not doors. Only the compiler writes the gate's fields. `queues` joins the shape with slice 9; until then a
   file holding it is refused.
 - **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
-  then the role's block; later wins by key; `false` removes, a narrower entry restores. Each resolved key keeps its
-  origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never silent. The
-  defaults: `harness: full`, every declared door `"allow"`, nothing in `env`. A narrower declaration of a door replaces
-  a wider one whole, its origin kept as the door's `declared.<door>`; a cell of a door no file of the place declares is
-  not in the profile.
+  then the role's block; later wins by key. A variable's `false` in `env` removes it and a narrower entry restores it; a
+  door's `false` stays in the profile, refused, for the compiler's deny, until a narrower cell says otherwise. Each
+  resolved key keeps its origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is
+  never silent. The defaults: `harness: full`, every declared door `"allow"`, nothing in `env`. A narrower declaration
+  of a door replaces a wider one whole, its origin kept as the door's `declared.<door>`; a cell of a door no file of the
+  place declares is not in the profile.
 - **Who changes them.** The owner and the owner's assistant (the owner's child, allowed by a rule the owner sets) send
   `config.write@1` (a scope, its whole text, the text's hash it replaces), or edit a file by hand: the watch sees it,
   and a file that does not parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes
@@ -47,16 +48,16 @@ from a purpose brief by two designers of different families, the stronger asked 
   bindings: the charter denies them.
 
 ## Sessions
-- **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id, its role and place
-  (workspace, repository or room), and a key, so a resend makes no second principal. Configuration resolves the
-  profile, registers its rule set if no session carries that profile yet, creates an unnamed principal (one per
-  attempt; it lives one run), sets `kind=agent`, `role`, `place`, `session`, `provider` (from the cast) and `profile`,
-  binds the queues the role serves, and replies with what is given (harness mode, doors, environment, cast) and the
-  two hashes; the new principal's seat rides beside the reply (`seat` in the create, note 36). A reply the kernel
-  refuses (its request ended first: the runtime's call cancelled, its deadline past, its asker ended) reaches no one,
-  and the kernel disposes the seat; configuration, its send refused, ends the principal. A reply delivered and dropped
-  before the runtime takes it (its principal ends first) has its seat disposed with no word to configuration, so the
-  principal lives without a seat for its one run: slice 4's to settle.
+- **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id, its role and place (a workspace,
+  and a repository or a room, never both: prepare refuses a place that names both), and a key, so a resend makes no
+  second principal. Configuration resolves the profile, registers its rule set if no session carries that profile yet,
+  creates an unnamed principal (one per attempt; it lives one run), sets `kind=agent`, `role`, `place`, `session`,
+  `provider` (from the cast) and `profile`, binds the queues the role serves, and replies with what is given (harness
+  mode, doors, environment, cast) and the two hashes; the new principal's seat rides beside the reply (`seat` in the
+  create, note 36). A reply the kernel refuses (its request ended first: the runtime's call cancelled, its deadline
+  past, its asker ended) reaches no one, and the kernel disposes the seat; configuration, its send refused, ends the
+  principal. A reply delivered and dropped before the runtime takes it (its principal ends first) has its seat disposed
+  with no word to configuration, so the principal lives without a seat for its one run: slice 4's to settle.
 - **Release.** `config.session.release@1` ends the principal it made, and its profile with it (a set no live session
   carries is retired). The kernel's end leaves the queues bound to the ended principal's box, and the kernel has no
   unbind: what is sent to them waits there until configuration binds each to the next session serving the role,
