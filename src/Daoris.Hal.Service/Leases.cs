@@ -46,7 +46,9 @@ sealed class Leases(IFiles files, Table table)
 
     /// <summary>A lease or a watch as the table holds it. It ends once, leaving the table once released, a repeated end returning the first's task so the
     /// stop waits for an end in progress; and its end is told only once its open's reply was delivered, so the record holds the done before the end; one
-    /// whose reply reached no one is forgotten untold.</summary>
+    /// whose reply reached no one is forgotten untold. A start keeps the same rule in its `Reply.After`, awaiting its tree's one source of an end, the
+    /// platform's `Exited`, once the reply is delivered; a lease's or a watch's end comes from many (its holder, its principal's end, the stop, the watch's
+    /// reader) at any time, so it is kept here beside the delivery and told by whichever of the two comes second.</summary>
     abstract class Kept(Table table, Message ended) : IAsyncDisposable
     {
         readonly object gate = new();
