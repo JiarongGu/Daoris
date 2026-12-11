@@ -26,8 +26,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   at most 32 levels deep. A named one lasts across runs; an unnamed one lives one run. A name is brought back only by
   whoever made it. Its maker receives its seat, as a fork hands its caller the child: a create that asks for it
   (`seat`) carries it in the send's answer (`Sent.Seat`), so a service holding only its own seat can hand a principal
-  it made to whoever will speak as it. None is handed for a live name another made (its id alone, as ever), nor for a
-  create sent as a call or carried out later (held, or a timer). A create asks because a seat joins at once and is
+  it made to whoever will speak as it. None is handed for a live name another made (its id alone, as ever), for a
+  resend of a create's key (the first send's answer, as an attachment rides only beside a send that wrote its
+  message), nor for a create sent as a call or carried out later (held, or a timer). A create asks because a seat joins at once and is
   lent what is owed to its principal: an unasked one would take a child's messages from the seat its opener attaches
   (`Microkernel.Attach`, the opener's).
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped

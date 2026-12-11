@@ -131,7 +131,7 @@ public sealed class Microkernel : IAsyncDisposable
             while (batch.Count < Batch && inbox.Reader.TryRead(out var w)) batch.Add(w);
             var now = clock.GetUtcNow();
             var changes = new Changes();
-            var stepped = new List<(Work.Do Do, Outcome Outcome, Answer? AtOnce)>();
+            var stepped = new List<(Work.Do Do, Outcome Outcome, Answer? AtOnce, long Last)>();
             foreach (var w in batch)   // seats come and go whatever becomes of the batch's commands
                 switch (w)
                 {
@@ -153,7 +153,7 @@ public sealed class Microkernel : IAsyncDisposable
                     var last = state.LastSeq;
                     var outcome = Core.Step(state, d.Command, now);
                     changes.Add(outcome.Changes);
-                    stepped.Add((d, outcome, d is { Caller: { } c, Command: Command.Send } ? Waits.AtOnce(c.Request, outcome.Sent!, last, state) : null));
+                    stepped.Add((d, outcome, d is { Caller: { } c, Command: Command.Send } ? Waits.AtOnce(c.Request, outcome.Sent!, last, state) : null, last));
                     attachments.Stepped(d.Command, d.Attachment, outcome, last);
                 }
                 if (!changes.Empty)
@@ -194,7 +194,7 @@ public sealed class Microkernel : IAsyncDisposable
                 }
             var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, seats, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
             waits.Ended(changes);   // before any sender hears: an end it asked for has ended its principal's waits
-            for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(Seated(stepped[i].Do, stepped[i].Outcome.Sent), given[i]));
+            for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(Seated(stepped[i].Do, stepped[i].Outcome.Sent, stepped[i].Last), given[i]));
             try
             {
                 Dispatch(now);
@@ -210,9 +210,9 @@ public sealed class Microkernel : IAsyncDisposable
 
     /// <summary>A send's answer, with the seat its create hands its sender (<see cref="Core.Seated"/>), joined before anything is handed out. A call's
     /// create hands none, as its answer names nothing made.</summary>
-    Sent? Seated(Work.Do d, Sent? sent)
+    Sent? Seated(Work.Do d, Sent? sent, long last)
     {
-        if (d is not { Caller: null, Done: not null, Command: Command.Send send } || Core.Seated(state, send, sent) is not { } made) return sent;
+        if (d is not { Caller: null, Done: not null, Command: Command.Send send } || Core.Seated(state, send, sent, last) is not { } made) return sent;
         var seat = new Seat(this, made);
         seats.Add(seat);
         return sent! with { Seat = seat };
