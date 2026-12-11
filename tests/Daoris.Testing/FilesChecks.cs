@@ -186,6 +186,7 @@ public abstract class FilesChecks
         await Refused(FileFaultKind.Taken, () => files.DeleteAsync(root / "f"));
         Assert.Equal(["f"], await Names(files, root));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.DeleteAsync(root / "f", tree: true, new CancellationToken(true)).AsTask());
+        Assert.Equal(["in.txt"], await Names(files, root / "f"));
         await files.DeleteAsync(root / "f", tree: true);
         Assert.Empty(await Names(files, root));
     }
