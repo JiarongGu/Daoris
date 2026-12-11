@@ -165,17 +165,26 @@ public static partial class Core
         return (null, null);
     }
 
-    /// <summary>A sender takes back what it left waiting: a request it asked, a message held by asks, a timer.</summary>
+    /// <summary>A sender takes back what it left waiting (a request it asked, a message held by asks, a timer) and is told it ended, which ends a call on it.</summary>
     static (long?, string?) Cancel(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "seq") is not { } seq) return (null, "cancel names a seq");
-        if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null) Abandon(s, x, r, Kinds.Ended, now);
-        else if (s.Held.TryGetValue(seq, out var held) && held.From == from) Drop(s, x, held, "cancelled", now, "its sender took it back");
+        if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null)
+        {
+            Abandon(s, x, r, Kinds.Ended, now);
+            TellAsker(s, x, Kinds.Ended, r, now);
+        }
+        else if (s.Held.TryGetValue(seq, out var held) && held.From == from)
+        {
+            Drop(s, x, held, "cancelled", now, "its sender took it back");
+            Notify(s, x, Kinds.Ended, held, now);
+        }
         else if (s.Timers.TryGetValue(seq, out var timer) && timer.From == from)
         {
             s.Timers.Remove(seq);
             s.Approved.Remove(seq);
             Fact(x, seq, now, "cancelled", Verdict.Denied, reason: "its sender took it back");
+            Notify(s, x, Kinds.Ended, timer, now);
         }
         else return (null, $"nothing of the sender's waits at {seq}");
         return (seq, null);

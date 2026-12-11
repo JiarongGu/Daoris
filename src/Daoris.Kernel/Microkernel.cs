@@ -88,10 +88,11 @@ public sealed class Microkernel : IAsyncDisposable
             return await call.Done.Task.ConfigureAwait(false);
     }
 
-    /// <summary>A caller's cancel: its principal's own `kernel.cancel`, judged like any message, and itself a call whose carrying out ends the call it names.</summary>
+    /// <summary>A caller's cancel: its principal's own `kernel.cancel`, judged like any message. It goes as a call, so nothing of it reaches the inbox, and
+    /// its answer is no one's: carried out, it is told to the caller as the end of the call it names, as any cancel is.</summary>
     void Withdraw(Seat seat, long seq, string subject) =>
         inbox.Writer.TryWrite(new Work.Do(new Command.Send(seat.Principal, new Message(Kinds.Cancel, Kinds.Kernel, subject) { Body = $$"""{"seq":{{seq}}}""" }),
-            null, Caller: new Caller(seat, false, seq)));
+            null, Caller: new Caller(seat, false)));
 
     internal async Task<Taken?> Take(Seat seat, Delivery d)
     {
@@ -114,7 +115,7 @@ public sealed class Microkernel : IAsyncDisposable
                 d.Done?.TrySetException(Stopped());
             }
         foreach (var seat in seats) seat.Close();
-        Interrupt(null, "the kernel stopped");
+        Interrupt(_ => true, "the kernel stopped");
         attachments.Close();
     }
 
@@ -139,13 +140,18 @@ public sealed class Microkernel : IAsyncDisposable
                         seats.Remove(l.Seat);
                         foreach (var key in lent.Where(p => p.Value == l.Seat).Select(p => p.Key).ToList()) lent.Remove(key);
                         l.Seat.Close();
-                        Interrupt(l.Seat, "its seat left");
+                        Interrupt(s => s == l.Seat, "its seat left");
                         break;
                 }
             try
             {
                 foreach (var d in batch.OfType<Work.Do>())
                 {
+                    if (d is { Settles.Take: false, Command: Command.Ack gone } && !calls.ContainsKey(d.Settles.Wait))
+                    {
+                        settling.Remove((gone.Reader, gone.Seq));   // its call ended first: the row stays owed, a plain message to the next seat
+                        continue;
+                    }
                     var last = state.LastSeq;
                     var outcome = Core.Step(state, d.Command, now);
                     changes.Add(outcome.Changes);
@@ -157,11 +163,12 @@ public sealed class Microkernel : IAsyncDisposable
             catch (Exception e)
             {
                 attachments.Forget();
+                var resettle = false;
                 foreach (var d in batch.OfType<Work.Do>())
                 {
                     Attachments.Drop(d.Attachment);
                     d.Done?.TrySetException(e);
-                    if (d is { Settles: not null, Command: Command.Ack a }) settling.Remove((a.Reader, a.Seq));   // still owed: matched and settled again
+                    if (d is { Settles: not null, Command: Command.Ack a }) resettle |= settling.Remove((a.Reader, a.Seq));   // still owed: matched and settled again
                 }
                 try
                 {
@@ -173,7 +180,8 @@ public sealed class Microkernel : IAsyncDisposable
                     Stop(lost);
                     return;
                 }
-                Arm(now);
+                if (resettle) timer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);   // the loop's own settling, handed out again at once
+                else Arm(now);
                 continue;
             }
             var theirs = attachments.Committed(state);
@@ -184,6 +192,8 @@ public sealed class Microkernel : IAsyncDisposable
                     case Command.Nack n: lent.Remove((n.Reader, n.Seq)); break;
                 }
             foreach (var (d, outcome, atOnce) in stepped) Committed(d, outcome, atOnce, theirs);
+            var ended = changes.Principals.Where(p => p.Ended is not null).Select(p => p.Id).ToHashSet();
+            if (ended.Count > 0) Interrupt(s => ended.Contains(s.Principal), "its principal ended");
             try
             {
                 Dispatch(now);
@@ -211,28 +221,29 @@ public sealed class Microkernel : IAsyncDisposable
         IDisposable? given = null;
         switch (d.Command)
         {
-            case Command.Send { Message.ReplyTo: { } to } when outcome.Changes.Closed.Contains(to):
-                takes.Remove(to);   // its reader's own answer ends a take without firing it
+            case Command.Send { Message.ReplyTo: { } to } send when outcome.Changes.Closed.Contains(to) && takes.Remove(to, out var answered):
+                if (answered.Seat.Principal != send.From) answered.Fire();   // only its reader's own answer ends a take without firing it
                 break;
             case Command.Begin b when outcome.Sent?.Verdict == Verdict.Delivered && d.Taker is { } take:
                 theirs.Remove((b.Reader, b.Seq), out given);
                 takes[b.Seq] = take;
-                if (!seats.Contains(take.Seat)) Interrupt(take.Seat, "its seat left");
+                if (!seats.Contains(take.Seat)) Interrupt(s => s == take.Seat, "its seat left");
                 break;
             case Command.Ack a:
-                theirs.Remove((a.Reader, a.Seq), out given);
+                var done = outcome.Changes.Done.Contains((a.Reader, a.Seq));
+                if (done) theirs.Remove((a.Reader, a.Seq), out given);
                 if (d.Settles is not { } about) break;
                 settling.Remove((a.Reader, a.Seq));
-                if (outcome.Changes.Done.Contains((a.Reader, a.Seq))) Settled(about, given);
+                if (done) Settled(about, given);
                 given = null;
                 break;
         }
         if (d.Caller is { } call)
-            if (atOnce is not null) Complete(call, atOnce);
+            if (atOnce is not null) call.Done.TrySetResult(atOnce);
             else
             {
                 calls[outcome.Sent!.Seq] = call;
-                if (!seats.Contains(call.Seat)) Interrupt(call.Seat, "its seat left");
+                if (!seats.Contains(call.Seat)) Interrupt(s => s == call.Seat, "its seat left");
             }
         d.Done?.TrySetResult(new Stepped(outcome.Sent, given));
     }
@@ -243,27 +254,21 @@ public sealed class Microkernel : IAsyncDisposable
     {
         if (about.Take && takes.TryGetValue(about.Wait, out var take) && take.Told == about.Row.Seq) takes.Remove(about.Wait);
         if (!about.Take && about.Ends && calls.Remove(about.Wait, out var call))
-            Complete(call, about.Row.From is null ? new Answer(about.Wait, null, about.Row.Message.Kind, null, null) : new Answer(about.Wait, about.Row, null, null, given));
+            call.Done.TrySetResult(about.Row.From is null ? new Answer(about.Wait, null, about.Row.Message.Kind, null, null)
+                : new Answer(about.Wait, about.Row, null, null, given));
         else Attachments.Drop(given);
     }
 
-    /// <summary>A call answered; where it took another call back and was carried out (at once, or released), that call ends too.</summary>
-    void Complete(Caller call, Answer answer)
+    /// <summary>The waits of the seats a predicate picks (one that left, those of a principal ended, every one where the kernel stopped): a call ends
+    /// interrupted, a take's token fires.</summary>
+    void Interrupt(Func<Seat, bool> whose, string reason)
     {
-        call.Done.TrySetResult(answer);
-        if (call.Withdraws is { } seq && answer.Word is null or Kinds.Released && calls.Remove(seq, out var withdrawn))
-            withdrawn.Done.TrySetResult(new Answer(seq, null, Kinds.Ended, "its caller took it back", null));
-    }
-
-    /// <summary>The waits of a seat that left, or every one where the kernel stopped: a call ends interrupted, a take's token fires.</summary>
-    void Interrupt(Seat? seat, string reason)
-    {
-        foreach (var (seq, call) in calls.Where(p => seat is null || p.Value.Seat == seat).ToList())
+        foreach (var (seq, call) in calls.Where(p => whose(p.Value.Seat)).ToList())
         {
             calls.Remove(seq);
             call.Done.TrySetResult(new Answer(seq, null, Kinds.Interrupted, reason, null));
         }
-        foreach (var (seq, take) in takes.Where(p => seat is null || p.Value.Seat == seat).ToList())
+        foreach (var (seq, take) in takes.Where(p => whose(p.Value.Seat)).ToList())
         {
             takes.Remove(seq);
             take.Fire();
@@ -271,7 +276,7 @@ public sealed class Microkernel : IAsyncDisposable
     }
 
     /// <summary>Hands each seat, for each box it reads, every message owed there that is not lent out, is ready, and is not being carried out. A confidential
-    /// body goes only to a reader its access names; any other reader gets the envelope. A row about a wait is lent to the loop, which settles it.</summary>
+    /// body goes only to a reader its access names; any other reader, or caller, gets the envelope. A row about a wait is lent to the loop, which settles it.</summary>
     void Dispatch(DateTimeOffset now)
     {
         foreach (var seat in seats)
@@ -290,13 +295,13 @@ public sealed class Microkernel : IAsyncDisposable
             foreach (var (reader, row) in due.OrderBy(d => d.Row.Seq))   // the record's order across every box the seat reads
             {
                 if (store.Get(row.Seq) is not { } st) continue;
+                if (!Whole(st.Message, reader, seat.Principal)) st = st with { Message = st.Message with { Body = "" } };
                 if (About(reader, st) is { } wait)
                 {
                     settling.Add((reader, row.Seq));
                     inbox.Writer.TryWrite(new Work.Do(new Command.Ack(seat.Principal, reader, row.Seq), null, Settles: wait));
                     continue;
                 }
-                if (!Whole(st.Message, reader, seat.Principal)) st = st with { Message = st.Message with { Body = "" } };
                 lent[(reader, row.Seq)] = seat;
                 seat.Hand(new Delivery(reader, st, row.Attempts + 1));
             }
@@ -339,15 +344,15 @@ public sealed class Microkernel : IAsyncDisposable
         await loop.ConfigureAwait(false);
         await timer.DisposeAsync().ConfigureAwait(false);
         foreach (var seat in seats) seat.Close();
-        Interrupt(null, "the kernel stopped");
+        Interrupt(_ => true, "the kernel stopped");
         attachments.Close();
     }
 
     /// <summary>What a command came to for its seat: the send's answer, and what a take or settling made the reader's.</summary>
     internal sealed record Stepped(Sent? Sent, IDisposable? Given);
 
-    /// <summary>A seat awaiting a send's answer; a cancel names the call it takes back.</summary>
-    sealed record Caller(Seat Seat, bool Request, long? Withdraws = null)
+    /// <summary>A seat awaiting a send's answer.</summary>
+    sealed record Caller(Seat Seat, bool Request)
     {
         public TaskCompletionSource<Answer> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

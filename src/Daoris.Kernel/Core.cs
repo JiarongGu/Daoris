@@ -486,7 +486,11 @@ public static partial class Core
         }
         if (Unapproved(s, st.Seq, d) is { Asks.Length: > 0 } fresh)
         {
-            Hold(s, x, st, fresh, now);
+            if (Hold(s, x, st, fresh, now).Verdict == Verdict.Denied)
+            {
+                s.Approved.Remove(st.Seq);
+                Notify(s, x, Kinds.Refused, st, now);
+            }
             return;
         }
         var sent = Pass(s, x, st, d.By, now, "released");
@@ -544,13 +548,13 @@ public static partial class Core
             s.Timers.Remove(t.Seq);
             var d = Judge(s, t, now);
             var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
-            if (d.Judged != Judged.Asked || fresh.Asks.Length == 0) s.Approved.Remove(t.Seq);
             var fired = d.Judged switch
             {
                 Judged.Denied => Fact(x, t.Seq, now, "denied", Verdict.Denied, d.By, reason: Why(d)),
                 Judged.Asked when fresh.Asks.Length > 0 => Hold(s, x, t, fresh, now),   // only what was not approved before
                 _ => Route(s, x, t, d.By, now, "fired"),
             };
+            if (fired.Verdict != Verdict.Held) s.Approved.Remove(t.Seq);
             if (fired.Verdict is Verdict.Denied or Verdict.NoAddress) Notify(s, x, Kinds.Refused, t, now);
         }
         foreach (var r in s.Requests.Values.Where(r => r.Deadline <= now).OrderBy(r => r.Seq).ToList())

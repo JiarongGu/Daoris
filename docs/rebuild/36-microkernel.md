@@ -59,11 +59,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   step and matches, where it hands rows out, what is about it in a box its caller reads: a reply (only the request's
   holder may send one) or a notice naming it as its cause. The loop settles such a row itself and completes the call
   once that settling is in the record, the reply's attachment then the caller's: nothing of a call reaches the
-  caller's inbox, so a caller needs no loop. A take hands its reader a token that the notice of its request's end
+  caller's inbox, so a caller needs no loop. A call on a message that asks nothing and goes later (a timer) answers at
+  once, and a later refusal of it reaches the inbox. A take hands its reader a token that the notice of its request's end
   fires (its deadline, its asker's cancel or end), a notice the loop settles too. A call's cancel sends its
   principal's own `kernel.cancel`, judged like any message: carried out, the call ends `kernel.ended`; a reply already
-  written wins. Calls and takes are the run's: a seat leaving or the kernel stopping ends its calls interrupted and
-  fires its takes' tokens, and after a restart a reply reaches the seat as a plain message.
+  written wins. Calls and takes are the run's: a seat leaving, its principal ending or the kernel stopping ends its
+  calls interrupted and fires its takes' tokens, and after a restart a reply reaches the seat as a plain message.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them.
 
