@@ -15,11 +15,11 @@ sealed class Leases(IFiles files, Table table)
         var (m, seq) = (taken.Request.Message, taken.Request.Seq);
         try
         {
-            var (path, name, lease) = (PathOf(m, HalProtocol.Attrs.Path), $"{seq}", m.Kind == HalProtocol.OpenLease);
-            var named = lease ? HalProtocol.Attrs.Lease : HalProtocol.Attrs.Watch;
-            var ended = new Message(lease ? HalProtocol.LeaseEnded : HalProtocol.WatchEnded, Text(m, HalProtocol.Attrs.Tell) ?? Boxes.Of(asker), name)
+            var (path, name, lease) = (PathOf(m, HalProtocol.AttrNames.Path), $"{seq}", m.Kind == HalProtocol.OpenLease);
+            var named = lease ? HalProtocol.AttrNames.Lease : HalProtocol.AttrNames.Watch;
+            var ended = new Message(lease ? HalProtocol.LeaseEnded : HalProtocol.WatchEnded, Text(m, HalProtocol.AttrNames.Tell) ?? Boxes.Of(asker), name)
             {
-                Cause = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.Attrs.Path, path.Text).With(HalProtocol.Attrs.For, asker),
+                Cause = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.AttrNames.Path, path.Text).With(HalProtocol.AttrNames.For, asker),
             };
             var kept = lease ? await Lease(m, path, ended).ConfigureAwait(false) : Watch(m, path, ended);
             table.Hold(name, asker, kept);
@@ -33,14 +33,14 @@ sealed class Leases(IFiles files, Table table)
     /// <summary>The folder need not be there: a first run makes it through the lease.</summary>
     async Task<Kept> Lease(Message m, FilePath folder, Message ended)
     {
-        var write = Text(m, HalProtocol.Attrs.Write) switch { null => false, "true" => true, _ => throw new ArgumentException("write is the text `true`, or absent") };
+        var write = Text(m, HalProtocol.AttrNames.Write) switch { null => false, "true" => true, _ => throw new ArgumentException("write is the text `true`, or absent") };
         if (await files.StatAsync(folder).ConfigureAwait(false) is { Kind: EntryKind.File }) throw new FileFault(FileFaultKind.Taken, folder, $"'{folder}' is a file");
         return new Leased(files, folder, write, table, ended);
     }
 
     Kept Watch(Message m, FilePath folder, Message ended)
     {
-        var most = Whole(m, HalProtocol.Attrs.Most, int.MaxValue) is { } n && n >= 1 ? (int)n : throw new ArgumentException("most is a whole number, one or more");
+        var most = Whole(m, HalProtocol.AttrNames.Most, int.MaxValue) is { } n && n >= 1 ? (int)n : throw new ArgumentException("most is a whole number, one or more");
         return new Watched(files.Watch(folder, most), folder, table, ended);
     }
 
@@ -102,7 +102,7 @@ sealed class Leases(IFiles files, Table table)
 
         protected virtual ValueTask Close() => ValueTask.CompletedTask;
 
-        Task Tell(LeaseOrWatchEnd how, string? why) => table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.Attrs.End, how.ToString()), Text = why });
+        Task Tell(LeaseOrWatchEnd how, string? why) => table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.AttrNames.End, how.ToString()), Text = why });
     }
 
     /// <summary>A lease's uses, each on a path under its folder; a use in flight as it ends finishes.</summary>

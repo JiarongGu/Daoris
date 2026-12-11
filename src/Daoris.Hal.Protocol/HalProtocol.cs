@@ -20,7 +20,7 @@ public static class HalProtocol
         LeaseEnded = "lease.ended@1", WatchEnded = "watch.ended@1";
 
     /// <summary>The attributes' names, each as it is written, apart from the kinds so a rule cannot take one for the other.</summary>
-    public static class Attrs
+    public static class AttrNames
     {
         public const string Path = "path", Target = "target", Recursive = "recursive", Fault = "fault", Write = "write", Most = "most", Lease = "lease",
             Watch = "watch";

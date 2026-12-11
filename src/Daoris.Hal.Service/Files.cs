@@ -24,7 +24,7 @@ sealed class Files(IFiles files)
         FilePath path;
         FilePath? target;
         bool recursive;
-        try { ((path, target), recursive) = (Places(m), m.Kind == HalProtocol.Delete && Text(m, HalProtocol.Attrs.Recursive) == "true"); }
+        try { ((path, target), recursive) = (Places(m), m.Kind == HalProtocol.Delete && Text(m, HalProtocol.AttrNames.Recursive) == "true"); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
         try
         {
@@ -55,7 +55,7 @@ sealed class Files(IFiles files)
     public static FileEntry Of(Entry e) => new(e.Kind == EntryKind.Folder, e.Length, e.Modified);
 
     static (FilePath Path, FilePath? Target) Places(Message m) =>
-        (PathOf(m, HalProtocol.Attrs.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.Attrs.Target) : null);
+        (PathOf(m, HalProtocol.AttrNames.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.AttrNames.Target) : null);
 
     static async Task<ReadOnlyMemory<byte>> Whole(Stream content, CancellationToken ended)
     {

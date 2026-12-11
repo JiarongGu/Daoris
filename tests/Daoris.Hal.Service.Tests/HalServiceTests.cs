@@ -61,12 +61,12 @@ public sealed class HalServiceTests
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
         static Condition Guard(string kind, string name, string value = "/work/.env") =>
             new(0, Effect.Deny, new Match(kind, HalProtocol.Address, [new Test($"msg.{name}", Op.Eq, Value.Of(value))]));
-        await rig.Policy("guard", Guard(HalProtocol.Write, HalProtocol.Attrs.Path), Guard(HalProtocol.Move, HalProtocol.Attrs.Target), Guard(HalProtocol.OpenLease, HalProtocol.Attrs.Path),
-            Guard(HalProtocol.OpenLease, HalProtocol.Attrs.Write, "true"), Guard(HalProtocol.OpenWatch, HalProtocol.Attrs.Path, "/work"));
+        await rig.Policy("guard", Guard(HalProtocol.Write, HalProtocol.AttrNames.Path), Guard(HalProtocol.Move, HalProtocol.AttrNames.Target), Guard(HalProtocol.OpenLease, HalProtocol.AttrNames.Path),
+            Guard(HalProtocol.OpenLease, HalProtocol.AttrNames.Write, "true"), Guard(HalProtocol.OpenWatch, HalProtocol.AttrNames.Path, "/work"));
         await rig.Policy("aside", new Condition(0, Effect.Allow, new Match("file.*", Boxes.Of(rig.HalId), [])));
-        var write = new Message(HalProtocol.Write, HalProtocol.Address, "/work/.env") { Attrs = Attrs.None.With(HalProtocol.Attrs.Path, "/work/.env") };
+        var write = new Message(HalProtocol.Write, HalProtocol.Address, "/work/.env") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/.env") };
 
-        var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With(HalProtocol.Attrs.Path, "/work/x") };
+        var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/x") };
         Assert.Equal("Other", await rig.Raw(plain, new Throwing()));   // no stream, and its disposal throws: the service goes on
         CallResult[] refused =
         [
@@ -76,7 +76,7 @@ public sealed class HalServiceTests
         ];
         Assert.All(refused, r => Assert.Equal(Fault.Refused, r.Fault));
         Assert.Equal("Other", await rig.Raw(write with { To = Boxes.Of(rig.HalId) }, Content("secret")));   // sent past the address the rule guards
-        var flagged = new Message(HalProtocol.Delete, HalProtocol.Address, "/work/a.txt") { Attrs = Attrs.None.With(HalProtocol.Attrs.Path, "/work/a.txt").With(HalProtocol.Attrs.Recursive, 1) };
+        var flagged = new Message(HalProtocol.Delete, HalProtocol.Address, "/work/a.txt") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/a.txt").With(HalProtocol.AttrNames.Recursive, 1) };
         Assert.Equal("BadName", await rig.Raw(flagged, Content("")));   // a flag of another kind than a rule reads: nothing is deleted
         Assert.NotNull(await rig.Files.StatAsync(FilePath.Parse("/work/a.txt")));
         Assert.Null(await rig.Files.StatAsync(FilePath.Parse("/work/.env")));
@@ -172,8 +172,8 @@ public sealed class HalServiceTests
         var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
         static Condition Deny(string name, Op op, string value) =>
             new(0, Effect.Deny, new Match(HalProtocol.Start, HalProtocol.Address, [new Test($"msg.{name}", op, Value.Of(value))]));
-        await rig.Policy("guard", Deny(HalProtocol.Attrs.Program, Op.Eq, "/tools/tool"), Deny(HalProtocol.Attrs.Cwd, Op.Eq, "/secret"), Deny(HalProtocol.Attrs.Env, Op.Has, "TOKEN=x"),
-            Deny(HalProtocol.Attrs.Group, Op.Eq, group));
+        await rig.Policy("guard", Deny(HalProtocol.AttrNames.Program, Op.Eq, "/tools/tool"), Deny(HalProtocol.AttrNames.Cwd, Op.Eq, "/secret"), Deny(HalProtocol.AttrNames.Env, Op.Has, "TOKEN=x"),
+            Deny(HalProtocol.AttrNames.Group, Op.Eq, group));
         CallResult[] refused =
         [
             await hal.StartAsync("/tools/tool", ["exit 0"], "/work", NoVariables, rig.Until),   // a program the platform would not find: refused, not NotFound
@@ -201,7 +201,7 @@ public sealed class HalServiceTests
 
         var record = rig.Record();   // each variable split at its first `=`: the value keeps its own, and a name holding one is never sent
         Assert.Equal((Fault.Unrepresentable, 2), (split.Fault, record.Count(m => m.Kind == HalProtocol.Start)));
-        Assert.Contains(record, m => m.Kind == HalProtocol.Start && m.Attrs[HalProtocol.Attrs.Env] is Value.Texts names && names.V.Contains($"DAORIS_VALUE={value}"));
+        Assert.Contains(record, m => m.Kind == HalProtocol.Start && m.Attrs[HalProtocol.AttrNames.Env] is Value.Texts names && names.V.Contains($"DAORIS_VALUE={value}"));
         Assert.All(record, m => Assert.DoesNotContain(line, m.Body + m.Text + m.Attrs.ToJson()));
     }
 
@@ -220,12 +220,12 @@ public sealed class HalServiceTests
 
         var told = new Dictionary<string, Message> { [finishes.Tree] = await rig.Told(listener.Seat) };
         for (var each = 0; each < 2; each++)
-            if (await rig.Told() is var m && Text(m, HalProtocol.Attrs.Tree) is { } tree) told[tree] = m;
-        Assert.Equal(("Finished", 3d), (Text(told[finishes.Tree], HalProtocol.Attrs.End), Number(told[finishes.Tree], HalProtocol.Attrs.Code)));
-        Assert.Equal(("Stopped", 7d), (Text(told[stopped.Tree], HalProtocol.Attrs.End), Number(told[stopped.Tree], HalProtocol.Attrs.Code)));
-        Assert.Equal("Killed", Text(told[killed.Tree], HalProtocol.Attrs.End));
+            if (await rig.Told() is var m && Text(m, HalProtocol.AttrNames.Tree) is { } tree) told[tree] = m;
+        Assert.Equal(("Finished", 3d), (Text(told[finishes.Tree], HalProtocol.AttrNames.End), Number(told[finishes.Tree], HalProtocol.AttrNames.Code)));
+        Assert.Equal(("Stopped", 7d), (Text(told[stopped.Tree], HalProtocol.AttrNames.End), Number(told[stopped.Tree], HalProtocol.AttrNames.Code)));
+        Assert.Equal("Killed", Text(told[killed.Tree], HalProtocol.AttrNames.End));
         Assert.All(told, t => Assert.Equal((HalProtocol.ProcEnded, long.Parse(t.Key), rig.CallerId, Stub),
-            (t.Value.Kind, t.Value.Cause, (long)Number(t.Value, HalProtocol.Attrs.For)!, Text(t.Value, HalProtocol.Attrs.Program))));   // a tree in no group is named by its start
+            (t.Value.Kind, t.Value.Cause, (long)Number(t.Value, HalProtocol.AttrNames.For)!, Text(t.Value, HalProtocol.AttrNames.Program))));   // a tree in no group is named by its start
         var record = rig.Record();
         int At(string kind, Func<Message, long?> about, string tree) => record.FindIndex(m => m.Kind == kind && about(m) == long.Parse(tree));
         Assert.All(told.Keys, tree => Assert.InRange(At(HalProtocol.Done, m => m.ReplyTo, tree), 0, At(HalProtocol.ProcEnded, m => m.Cause, tree) - 1));
@@ -243,7 +243,7 @@ public sealed class HalServiceTests
         Assert.Equal(Fault.AtCap, second.Fault);
         var reached = await rig.Told();
         Assert.Equal((HalProtocol.GroupReached, opened.Group, "Processes", long.Parse(opened.Group)),
-            (reached.Kind, Text(reached, HalProtocol.Attrs.Group), Text(reached, HalProtocol.Attrs.Cap), reached.Cause));
+            (reached.Kind, Text(reached, HalProtocol.AttrNames.Group), Text(reached, HalProtocol.AttrNames.Cap), reached.Cause));
         await Echoes(first, "still");
     }
 
@@ -258,7 +258,7 @@ public sealed class HalServiceTests
         Assert.StartsWith($"{inner}/", program.Tree);
         Assert.True((await hal.KillGroupAsync(outer, rig.Until)).Done);
         var ended = await rig.Told();
-        Assert.Equal((program.Tree, "Killed"), (Text(ended, HalProtocol.Attrs.Tree), Text(ended, HalProtocol.Attrs.End)));
+        Assert.Equal((program.Tree, "Killed"), (Text(ended, HalProtocol.AttrNames.Tree), Text(ended, HalProtocol.AttrNames.End)));
         Assert.True((await hal.EndGroupAsync(outer, rig.Until)).Done);
         Assert.Equal(Fault.GroupEnded, (await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: inner)).Fault);
     }
@@ -276,8 +276,8 @@ public sealed class HalServiceTests
         await rig.End(a.Id);
         Message[] ended = [await rig.Told(), await rig.Told(), await rig.Told()];
         Assert.Equal(new Dictionary<string, double?> { [alone.Tree] = a.Id, [inGroup.Tree] = a.Id, [theirs.Tree] = b.Id },
-            ended.ToDictionary(m => Text(m, HalProtocol.Attrs.Tree)!, m => Number(m, HalProtocol.Attrs.For)));   // another's program in its group too
-        Assert.All(ended, m => Assert.Equal("Killed", Text(m, HalProtocol.Attrs.End)));
+            ended.ToDictionary(m => Text(m, HalProtocol.AttrNames.Tree)!, m => Number(m, HalProtocol.AttrNames.For)));   // another's program in its group too
+        Assert.All(ended, m => Assert.Equal("Killed", Text(m, HalProtocol.AttrNames.End)));
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillGroupAsync(group, rig.Until)).Fault);   // its group left with it
         await Echoes(other, "still");
     }
@@ -330,7 +330,7 @@ public sealed class HalServiceTests
         var started = (await rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!;
         started.Streams!.Dispose();
         var ended = await rig.Told();
-        Assert.Equal((HalProtocol.ProcEnded, started.Tree, "Killed"), (ended.Kind, Text(ended, HalProtocol.Attrs.Tree), Text(ended, HalProtocol.Attrs.End)));
+        Assert.Equal((HalProtocol.ProcEnded, started.Tree, "Killed"), (ended.Kind, Text(ended, HalProtocol.AttrNames.Tree), Text(ended, HalProtocol.AttrNames.End)));
     }
 
     [Fact]
@@ -413,7 +413,7 @@ public sealed class HalServiceTests
 
         var ended = await rig.Told();
         Assert.Equal((HalProtocol.WatchEnded, watch.Name, "Failed", long.Parse(watch.Name), (double?)rig.CallerId),
-            (ended.Kind, Text(ended, HalProtocol.Attrs.Watch), Text(ended, HalProtocol.Attrs.End), ended.Cause, Number(ended, HalProtocol.Attrs.For)));
+            (ended.Kind, Text(ended, HalProtocol.AttrNames.Watch), Text(ended, HalProtocol.AttrNames.End), ended.Cause, Number(ended, HalProtocol.AttrNames.For)));
         Assert.Contains("/work", ended.Text);   // the platform's reason
         Assert.All(rig.Record(), m => Assert.DoesNotContain("/work/", m.Subject + m.Body + m.Text + m.Attrs.ToJson()));
         await ToldOnce(rig, (HalProtocol.WatchEnded, watch.Name));
@@ -432,7 +432,7 @@ public sealed class HalServiceTests
             {
                 [lease.Name] = (HalProtocol.LeaseEnded, "LetGo", long.Parse(lease.Name)), [watch.Name] = (HalProtocol.WatchEnded, "LetGo", long.Parse(watch.Name)),
             },
-            told.ToDictionary(m => (Text(m, HalProtocol.Attrs.Lease) ?? Text(m, HalProtocol.Attrs.Watch))!, m => (m.Kind, Text(m, HalProtocol.Attrs.End), m.Cause)));
+            told.ToDictionary(m => (Text(m, HalProtocol.AttrNames.Lease) ?? Text(m, HalProtocol.AttrNames.Watch))!, m => (m.Kind, Text(m, HalProtocol.AttrNames.End), m.Cause)));
         Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
         Assert.Empty(await watch.ToListAsync(Patience.Token));
         await ToldOnce(rig, (HalProtocol.LeaseEnded, lease.Name), (HalProtocol.WatchEnded, watch.Name));
@@ -450,7 +450,7 @@ public sealed class HalServiceTests
         await rig.End(a.Id);
         Message[] told = [await rig.Told(), await rig.Told()];
         Assert.Equal(new (string, string?, double?)[] { (HalProtocol.LeaseEnded, "HolderEnded", a.Id), (HalProtocol.WatchEnded, "HolderEnded", a.Id) },
-            told.Select(m => (m.Kind, Text(m, HalProtocol.Attrs.End), Number(m, HalProtocol.Attrs.For))).Order());
+            told.Select(m => (m.Kind, Text(m, HalProtocol.AttrNames.End), Number(m, HalProtocol.AttrNames.For))).Order());
         Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
         Assert.Empty(await watch.ToListAsync(Patience.Token));
 
@@ -480,7 +480,7 @@ public sealed class HalServiceTests
         var interrupted = await rig.Told();   // the next run's seat reads what the calls would have
         Assert.Equal((Kinds.Interrupted, (long?)Asked("/a.txt")), (interrupted.Kind, interrupted.Cause));
         var other = await rig.Told();
-        Assert.Equal(((long?)Asked("/b.txt"), "Other"), (other.ReplyTo, Text(other, HalProtocol.Attrs.Fault)));
+        Assert.Equal(((long?)Asked("/b.txt"), "Other"), (other.ReplyTo, Text(other, HalProtocol.AttrNames.Fault)));
         Assert.Contains("content is its attachment", other.Text);   // carried out once, its content gone
         Assert.False(held.Started.TryRead(out _));   // the platform saw the first once and the second never
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync(started.Tree, rig.Until)).Fault);
@@ -794,7 +794,7 @@ public sealed class HalServiceTests
             {
                 var d = await Other();
                 await asker.Done(d);
-                if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs[HalProtocol.Attrs.Fault] as Value.Text)?.V;
+                if (d.Message.Message.ReplyTo == sent.Seq) return (d.Message.Message.Attrs[HalProtocol.AttrNames.Fault] as Value.Text)?.V;
             }
         }
 

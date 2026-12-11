@@ -19,32 +19,32 @@ public sealed class HalClient(Seat seat)
         Plain(File(HalProtocol.Folder, path), deadline, notBefore, null, cancel);
 
     public Task<CallResult> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Move, path, (HalProtocol.Attrs.Target, Value.Of(target))), deadline, notBefore, null, cancel);
+        Plain(File(HalProtocol.Move, path, (HalProtocol.AttrNames.Target, Value.Of(target))), deadline, notBefore, null, cancel);
 
     public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Delete, path, (HalProtocol.Attrs.Recursive, recursive ? Value.Of("true") : null)), deadline, notBefore, null, cancel);
+        Plain(File(HalProtocol.Delete, path, (HalProtocol.AttrNames.Recursive, recursive ? Value.Of("true") : null)), deadline, notBefore, null, cancel);
 
     /// <summary>A group in the group named, or in the machine's place, held to the caps given; a cap it reaches is told to `tell`, or the caller's box.</summary>
     public Task<CallResult<GroupOpened>> OpenGroupAsync(DateTimeOffset deadline, string? within = null, GroupCaps? caps = null, string? tell = null,
         CancellationToken cancel = default) =>
-        Call(Act(HalProtocol.OpenGroup, within ?? HalProtocol.Address, [(HalProtocol.Attrs.In, Of(within)), (HalProtocol.Attrs.Tell, Of(tell)), .. Capped(caps ?? new())]),
+        Call(Act(HalProtocol.OpenGroup, within ?? HalProtocol.Address, [(HalProtocol.AttrNames.In, Of(within)), (HalProtocol.AttrNames.Tell, Of(tell)), .. Capped(caps ?? new())]),
             deadline, null, null, cancel, HalProtocol.FromBody<GroupOpened>);
 
     /// <summary>The group's caps from now on, the whole set in place of the last.</summary>
     public Task<CallResult<GroupCaps>> CapGroupAsync(string group, GroupCaps caps, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Call(On(HalProtocol.CapGroup, HalProtocol.Attrs.Group, group, Capped(caps)), deadline, null, null, cancel, HalProtocol.FromBody<GroupCaps>);
+        Call(On(HalProtocol.CapGroup, HalProtocol.AttrNames.Group, group, Capped(caps)), deadline, null, null, cancel, HalProtocol.FromBody<GroupCaps>);
 
     /// <summary>Asks every program in the group and in its groups to stop.</summary>
     public Task<CallResult> StopGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Plain(On(HalProtocol.StopGroup, HalProtocol.Attrs.Group, group), deadline, null, null, cancel);
+        Plain(On(HalProtocol.StopGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
 
     /// <summary>Ends every program in the group and in its groups; the group goes on.</summary>
     public Task<CallResult> KillGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Plain(On(HalProtocol.KillGroup, HalProtocol.Attrs.Group, group), deadline, null, null, cancel);
+        Plain(On(HalProtocol.KillGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
 
     /// <summary>Ends the group, its groups and every program in them, answered once all have ended.</summary>
     public Task<CallResult> EndGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Plain(On(HalProtocol.EndGroup, HalProtocol.Attrs.Group, group), deadline, null, null, cancel);
+        Plain(On(HalProtocol.EndGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
 
     /// <summary>Starts the program, as the platform takes it (a bare name found on the environment's PATH, or a path in the system's spelling), in the
     /// group named, or in the machine's place. Its environment travels in the act as its arguments do, each variable as `NAME=value`. Done: the tree's
@@ -56,9 +56,9 @@ public sealed class HalClient(Seat seat)
         if (environment.Keys.FirstOrDefault(name => name.Contains('=')) is { } split)
             return Task.FromResult(new CallResult<ProgramStarted>(Fault.Unrepresentable, $"the variable name '{split}' holds '=' and cannot be carried"));
         var act = Act(HalProtocol.Start, program, [
-            (HalProtocol.Attrs.Program, Value.Of(program)), (HalProtocol.Attrs.Args, Value.List(args)), (HalProtocol.Attrs.Cwd, Value.Of(cwd)),
-            (HalProtocol.Attrs.Env, Value.List(environment.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}"))),
-            (HalProtocol.Attrs.Group, Of(group)), (HalProtocol.Attrs.Tell, Of(tell)),
+            (HalProtocol.AttrNames.Program, Value.Of(program)), (HalProtocol.AttrNames.Args, Value.List(args)), (HalProtocol.AttrNames.Cwd, Value.Of(cwd)),
+            (HalProtocol.AttrNames.Env, Value.List(environment.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}"))),
+            (HalProtocol.AttrNames.Group, Of(group)), (HalProtocol.AttrNames.Tell, Of(tell)),
         ]);
         return Beside<ProgramStarted, ProgramStreams>(act, deadline, notBefore, cancel,
             (body, streams) => HalProtocol.FromBody<ProgramStarted>(body) is { } started ? started with { Streams = streams } : null);
@@ -66,10 +66,10 @@ public sealed class HalClient(Seat seat)
 
     /// <summary>Asks the program and all it started to stop; killing it after, at the grace it chooses, is the caller's.</summary>
     public Task<CallResult> StopAsync(string tree, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Plain(On(HalProtocol.StopTree, HalProtocol.Attrs.Tree, tree), deadline, null, null, cancel);
+        Plain(On(HalProtocol.StopTree, HalProtocol.AttrNames.Tree, tree), deadline, null, null, cancel);
 
     public Task<CallResult> KillAsync(string tree, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Plain(On(HalProtocol.KillTree, HalProtocol.Attrs.Tree, tree), deadline, null, null, cancel);
+        Plain(On(HalProtocol.KillTree, HalProtocol.AttrNames.Tree, tree), deadline, null, null, cancel);
 
     /// <summary>What the platform needs in every program's environment, for the caller to copy into its starts: the service adds nothing the gate did not read.</summary>
     public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(DateTimeOffset deadline, CancellationToken cancel = default) =>
@@ -79,13 +79,13 @@ public sealed class HalClient(Seat seat)
     /// <summary>A service's own lease on the folder, which need not be there yet: its open is judged and recorded, its uses never; with `write` it writes
     /// whole files and makes folders under it. Done: the lease, the caller's to dispose. Its end is told to `tell`, or the caller's box.</summary>
     public Task<CallResult<ILease>> OpenLeaseAsync(string folder, DateTimeOffset deadline, bool write = false, string? tell = null, CancellationToken cancel = default) =>
-        Beside<ILease, ILease>(File(HalProtocol.OpenLease, folder, (HalProtocol.Attrs.Write, write ? Value.Of("true") : null), (HalProtocol.Attrs.Tell, Of(tell))),
+        Beside<ILease, ILease>(File(HalProtocol.OpenLease, folder, (HalProtocol.AttrNames.Write, write ? Value.Of("true") : null), (HalProtocol.AttrNames.Tell, Of(tell))),
             deadline, null, cancel, (_, lease) => lease);
 
     /// <summary>The folder's changes, at most `most` waiting untaken before one rescan. Done: the watch, the caller's to dispose. Its end is told to `tell`,
     /// or the caller's box.</summary>
     public Task<CallResult<FolderWatch>> WatchAsync(string folder, int most, DateTimeOffset deadline, string? tell = null, CancellationToken cancel = default) =>
-        Beside<FolderWatch, FolderWatch>(File(HalProtocol.OpenWatch, folder, (HalProtocol.Attrs.Most, Value.Of(most)), (HalProtocol.Attrs.Tell, Of(tell))),
+        Beside<FolderWatch, FolderWatch>(File(HalProtocol.OpenWatch, folder, (HalProtocol.AttrNames.Most, Value.Of(most)), (HalProtocol.AttrNames.Tell, Of(tell))),
             deadline, null, cancel, (_, watch) => watch);
 
     async Task<CallResult> Plain(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel) =>
@@ -114,7 +114,7 @@ public sealed class HalClient(Seat seat)
     Task<Answer> Ask(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel) =>
         seat.CallAsync(act with { Request = true, Deadline = deadline, NotBefore = notBefore }, beside, cancel);
 
-    static Message File(string kind, string path, params (string Name, Value? Value)[] more) => Act(kind, path, [(HalProtocol.Attrs.Path, Value.Of(path)), .. more]);
+    static Message File(string kind, string path, params (string Name, Value? Value)[] more) => Act(kind, path, [(HalProtocol.AttrNames.Path, Value.Of(path)), .. more]);
 
     static Message On(string kind, string named, string name, IEnumerable<(string Name, Value? Value)>? more = null) =>
         Act(kind, name, [(named, Value.Of(name)), .. more ?? []]);
@@ -126,7 +126,7 @@ public sealed class HalClient(Seat seat)
     };
 
     static (string, Value?)[] Capped(GroupCaps caps) =>
-        [(HalProtocol.Attrs.MemoryNotice, Of(caps.MemoryNotice)), (HalProtocol.Attrs.Processors, Of(caps.Processors)), (HalProtocol.Attrs.Processes, Of(caps.Processes))];
+        [(HalProtocol.AttrNames.MemoryNotice, Of(caps.MemoryNotice)), (HalProtocol.AttrNames.Processors, Of(caps.Processors)), (HalProtocol.AttrNames.Processes, Of(caps.Processes))];
 
     static Value? Of(string? text) => text is null ? null : Value.Of(text);
 
@@ -141,7 +141,7 @@ public sealed class HalClient(Seat seat)
                 Kinds.Refused => Fault.Refused, Kinds.TimedOut => Fault.TimedOut, Kinds.Interrupted => Fault.Interrupted, _ => Fault.Ended,
             }, answer.Reason ?? answer.Word ?? "");
         if (m.Kind == HalProtocol.Fault)
-            return new(Enum.GetValues<Fault>().FirstOrDefault(f => f < Fault.Refused && f.ToString() == (m.Attrs[HalProtocol.Attrs.Fault] as Value.Text)?.V, Fault.Other),
+            return new(Enum.GetValues<Fault>().FirstOrDefault(f => f < Fault.Refused && f.ToString() == (m.Attrs[HalProtocol.AttrNames.Fault] as Value.Text)?.V, Fault.Other),
                 m.Text ?? "");
         if (m.Kind != HalProtocol.Done) return new(Fault.Other, $"Hal answered {m.Kind}");
         try { return new(null, Value: body?.Invoke(m.Body)); }

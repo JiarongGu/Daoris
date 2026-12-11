@@ -104,7 +104,7 @@ public sealed class HalService
             delivered = (await seat.SendAsync(reply.Fault is { } fault
                 ? new Message(HalProtocol.Fault, to, request.Message.Subject)
                 {
-                    ReplyTo = request.Seq, Attrs = Attrs.None.With(HalProtocol.Attrs.Fault, fault), Text = reply.Said.ReplaceLineEndings(" "),
+                    ReplyTo = request.Seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Fault, fault), Text = reply.Said.ReplaceLineEndings(" "),
                 }
                 : new Message(HalProtocol.Done, to, request.Message.Subject) { ReplyTo = request.Seq, Body = reply.Said }, reply.Beside).ConfigureAwait(false))
                 .Verdict == Verdict.Delivered;
