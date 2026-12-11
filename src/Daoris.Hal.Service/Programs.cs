@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using static Daoris.Hal.Service.Attributes;
@@ -7,8 +8,9 @@ using static Daoris.Hal.Service.Attributes;
 namespace Daoris.Hal.Service;
 
 /// <summary>The groups the Hal service opened and the programs it started, by name, and the acts on them (`38-hal-service.md`, section 6). Each is its
-/// opener's or starter's, and an act on it names that owner; whose acts may reach whose things is the rules' to say, never the service's.</summary>
-sealed class Programs(Seat seat, IProcesses processes, IPaths paths)
+/// opener's or starter's, and an act on it names that owner; whose acts may reach whose things is the rules' to say, never the service's. A start's sealed
+/// values open through the sealing (section 7).</summary>
+sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sealing)
 {
     readonly ConcurrentDictionary<string, Held> table = new(StringComparer.Ordinal);
     volatile bool stopping;
@@ -56,6 +58,7 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths)
         catch (KeyNotFoundException e) { return Reply.Failed(FileFaultKind.NotFound, e.Message); }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
         catch (ObjectDisposedException e) { return Reply.Failed(StartFailure.GroupEnded, e.Message); }
+        catch (SealFault f) { return Reply.Failed(f.Kind, f.Message); }
         catch (Exception e) { return Reply.Failed(FileFaultKind.Other, e.Message); }
     }
 
@@ -89,13 +92,15 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths)
     {
         var program = PathOf(m, HalProtocol.Program);
         Subject(m, program.Text);
-        var (names, values) = (Texts(m, HalProtocol.Env), given?.Values ?? new Dictionary<string, string>());
-        if (names.Length != values.Count || !values.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(names))
-            throw new ArgumentException("the environment's names are not the act's env");
+        var environment = given ?? new ProgramEnvironment(new Dictionary<string, string>());
+        var sealedIn = SealedIn(m, environment);
         var group = Text(m, HalProtocol.Group);
-        var spec = new StartSpec(paths.ToSystem(program), Texts(m, HalProtocol.Args), values, PathOf(m, HalProtocol.Cwd));
-        var tell = Text(m, HalProtocol.Tell) ?? Boxes.Of(asker);
-        var started = Place(m, group).Start(spec);
+        var (args, cwd, tell, place) = (Texts(m, HalProtocol.Args), PathOf(m, HalProtocol.Cwd), Text(m, HalProtocol.Tell) ?? Boxes.Of(asker), Place(m, group));
+        var values = new Dictionary<string, string>(environment.Values, StringComparer.Ordinal);
+        foreach (var (label, variable) in sealedIn)
+            using (var value = sealing.Open(label, environment.Sealed[variable].Bytes, Fault.BadName))
+                values[variable] = Encoding.UTF8.GetString(value.Bytes);
+        var started = place.Start(new StartSpec(paths.ToSystem(program), args, values, cwd));
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
         var name = group is null ? $"{seq}" : $"{group}/{seq}";
@@ -172,6 +177,22 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths)
     /// <summary>The subject an act carries, the name it acts on (the address where it acts in the machine's place), as a file act's carries its path.</summary>
     static string Subject(Message m, string? name) =>
         m.Subject == (name ?? HalProtocol.Address) ? m.Subject : throw new ArgumentException($"the subject '{m.Subject}' is not '{name ?? HalProtocol.Address}'");
+
+    /// <summary>Each sealed value's label and the variable it goes into, refused unless `env` names each variable of the environment once, none both plain
+    /// and sealed, `sealed` each label once, and the `sealed.&lt;label&gt;` attributes, no other, each the variable one envelope stands under.</summary>
+    static (string Label, string Variable)[] SealedIn(Message m, ProgramEnvironment given)
+    {
+        var (names, labels) = (Texts(m, HalProtocol.Env), Texts(m, HalProtocol.Sealed));
+        var variables = given.Values.Keys.Concat(given.Sealed.Keys).ToHashSet(StringComparer.Ordinal);
+        if (variables.Count != names.Length || names.Length != given.Values.Count + given.Sealed.Count || !variables.SetEquals(names))
+            throw new ArgumentException("the environment's names are not the act's env");
+        var pairs = labels.Select(label => (Label: label, Variable: Text(m, HalProtocol.SealedAs(label)) ?? "")).ToArray();
+        var named = m.Attrs.All.Select(a => a.Key).Where(name => name.StartsWith($"{HalProtocol.Sealed}.", StringComparison.Ordinal));
+        if (labels.Distinct(StringComparer.Ordinal).Count() != labels.Length || !named.ToHashSet(StringComparer.Ordinal).SetEquals(labels.Select(HalProtocol.SealedAs))
+            || pairs.Length != given.Sealed.Count || !given.Sealed.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(pairs.Select(p => p.Variable)))
+            throw new ArgumentException("the sealed values are not the act's sealed, each label once with the variable its envelope stands under");
+        return pairs;
+    }
 
     static Caps CapsOf(Message m)
     {

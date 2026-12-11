@@ -49,23 +49,35 @@ public sealed class HalClient(Seat seat)
         Plain(On(HalProtocol.EndGroup, HalProtocol.Group, group, owner), deadline, null, null, cancel);
 
     /// <summary>Starts the program at a path (in its one printed form, as `cwd`) in the group named, or in the machine's place: Hal searches for none. Its
-    /// environment travels beside the act, never in the record, the act naming its variables. Done: the tree's name, the process id and the program's
-    /// streams, the caller's to dispose, which lets the program go. Its end is told to `tell`, or the caller's box.</summary>
-    public async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> environment,
-        DateTimeOffset deadline, string? group = null, long? owner = null, string? tell = null, DateTimeOffset? notBefore = null, CancellationToken cancel = default)
+    /// environment travels beside the act, never in the record, the act naming its variables; a sealed variable's envelope travels there too, from the send
+    /// on the Hal service's or the kernel's to dispose, the act naming its label and the variable it goes into. Done: the tree's name, the process id and the
+    /// program's streams, the caller's to dispose, which lets the program go. Its end is told to `tell`, or the caller's box.</summary>
+    public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> environment,
+        DateTimeOffset deadline, string? group = null, long? owner = null, string? tell = null, DateTimeOffset? notBefore = null,
+        IReadOnlyDictionary<string, (string Label, Confidential Envelope)>? sealedVariables = null, CancellationToken cancel = default)
     {
-        var given = new ProgramEnvironment(environment);
+        var sealedAs = (sealedVariables ?? new Dictionary<string, (string, Confidential)>()).OrderBy(v => v.Key, StringComparer.Ordinal).ToList();
+        var given = new ProgramEnvironment(environment, sealedAs.ToDictionary(v => v.Key, v => v.Value.Envelope));
         var act = Act(HalProtocol.Start, program, [
             (HalProtocol.Program, Value.Of(program)), (HalProtocol.Args, Value.List(args)), (HalProtocol.Cwd, Value.Of(cwd)),
-            (HalProtocol.Env, Value.List(given.Values.Keys.Order(StringComparer.Ordinal))), (HalProtocol.Group, Of(group)), (HalProtocol.Owner, Of(owner)),
-            (HalProtocol.Tell, Of(tell)),
+            (HalProtocol.Env, Value.List(given.Values.Keys.Concat(given.Sealed.Keys).Order(StringComparer.Ordinal))),
+            (HalProtocol.Sealed, sealedAs.Count > 0 ? Value.List(sealedAs.Select(v => v.Value.Label)) : null),
+            .. sealedAs.Select(v => (HalProtocol.SealedAs(v.Value.Label), (Value?)Value.Of(v.Key))),
+            (HalProtocol.Group, Of(group)), (HalProtocol.Owner, Of(owner)), (HalProtocol.Tell, Of(tell)),
         ]);
-        var answer = await Ask(act, deadline, notBefore, given, cancel).ConfigureAwait(false);
-        var result = Read(answer, HalProtocol.FromBody<ProgramStarted>);
-        if (result.Value is { } started && answer.Attachment is ProgramStreams streams) return result with { Value = started with { Streams = streams } };
-        answer.Attachment?.Dispose();
-        return result.Done ? new(Fault.Other, "the start's reply carries no streams") : result;
+        return Beside<ProgramStarted, ProgramStreams>(act, deadline, notBefore, given, cancel,
+            (body, streams) => HalProtocol.FromBody<ProgramStarted>(body) is { } started ? started with { Streams = streams } : null);
     }
+
+    /// <summary>Seals the value under its label, the label sealed in with it. The value travels beside the act, from the send on the Hal service's or the
+    /// kernel's to dispose. Done: the envelope, the caller's to dispose.</summary>
+    public Task<CallResult<Confidential>> SealAsync(string label, Confidential plain, DateTimeOffset deadline, CancellationToken cancel = default) =>
+        Beside<Confidential, Confidential>(Labelled(HalProtocol.Seal, label), deadline, null, plain, cancel, (_, envelope) => envelope);
+
+    /// <summary>Opens an envelope sealed under the label (one sealed under another is Damaged); it travels as a seal's value does. Done: the value, the
+    /// caller's to dispose.</summary>
+    public Task<CallResult<Confidential>> OpenAsync(string label, Confidential envelope, DateTimeOffset deadline, CancellationToken cancel = default) =>
+        Beside<Confidential, Confidential>(Labelled(HalProtocol.Open, label), deadline, null, envelope, cancel, (_, value) => value);
 
     /// <summary>Asks the program and all it started to stop; killing it after, at the grace it chooses, is the caller's.</summary>
     public Task<CallResult> StopAsync(string tree, long owner, DateTimeOffset deadline, CancellationToken cancel = default) =>
@@ -90,10 +102,24 @@ public sealed class HalClient(Seat seat)
         return Read(answer, body);
     }
 
+    /// <summary>A call whose done brings what came beside its reply, read with its body; a done bringing none ends the call as Other, and what came beside
+    /// any other answer is disposed.</summary>
+    async Task<CallResult<T>> Beside<T, TBeside>(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable given, CancellationToken cancel,
+        Func<string, TBeside, T?> read) where T : class where TBeside : class, IDisposable
+    {
+        var answer = await Ask(act, deadline, notBefore, given, cancel).ConfigureAwait(false);
+        var result = Read(answer, body => answer.Attachment is TBeside beside ? read(body, beside) : null);
+        if (result.Value is not null) return result;
+        answer.Attachment?.Dispose();
+        return result.Done ? new(Fault.Other, $"the reply carries no {typeof(TBeside).Name} beside it") : result;
+    }
+
     Task<Answer> Ask(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel) =>
         seat.CallAsync(act with { Request = true, Deadline = deadline, NotBefore = notBefore }, beside, cancel);
 
     static Message File(string kind, string path, params (string Name, Value? Value)[] more) => Act(kind, path, [(HalProtocol.Path, Value.Of(path)), .. more]);
+
+    static Message Labelled(string kind, string label) => Act(kind, label, [(HalProtocol.Label, Value.Of(label))]);
 
     static Message On(string kind, string named, string name, long owner, IEnumerable<(string Name, Value? Value)>? more = null) =>
         Act(kind, name, [(named, Value.Of(name)), (HalProtocol.Owner, Value.Of(owner)), .. more ?? []]);

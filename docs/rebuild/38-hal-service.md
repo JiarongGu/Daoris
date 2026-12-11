@@ -51,7 +51,7 @@ layer) bound it.
 5. The platform's delete takes a cancel token; the tree delete goes through the service, which carries out many acts
    at once, in order per path, how many its opener's to give (configuration will seed it).
 6. Groups and starts, streams as attachments, the end and cap events, and each end reaching the programs.
-7. Sealing, and a secret given to a program.
+7. Sealing and opening under a label sealed in with the value, and a secret given to a program as its envelope.
 8. Service leases, and the watch.
 9. Restart checks, and the row budget measured.
 
@@ -89,7 +89,7 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
 - **The answers.** The service replies to the asker: `hal.done@1` (a stat's entry in the body, its kind, length and
   time; an empty body where nothing is), or `hal.fault@1` with the attribute `fault` (the platform's kind: NotFound,
-  Taken, Denied, Busy, NoSpace, BadName, Other; a start's besides, section 6) and a one-line reason as its text. A kind
+  Taken, Denied, Busy, NoSpace, BadName, Other; a start's and a sealed value's besides, sections 6 and 7) and a one-line reason as its text. A kind
   the service does not know is answered `Other`. One delivery's failure is its own; the service goes on.
 - **Busy** is that fault: the caller sends the act again as a timer (`NotBefore`) at the time it chooses; the service and
   the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
@@ -98,7 +98,7 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   its act starts (the take hands it the act's attachment and a token that fires for each cause `Taken` names, which
   bounds a whole write, its content's copy included, and a delete), acts, answers, then settles it.
 - **The calls** (`HalClient`) are each one call of the caller's own seat (`Seat.CallAsync`, slice 4) and return its
-  outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
+  outcome: done (with what the answer carries: a stat's entry, or sections 6's and 7's), the service's fault, or what the kernel
   said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply, which only the act's holder may send,
   so no other principal can end a call, and a caller needs no loop; a call's token takes the act back. A reply it
   cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart is told
@@ -155,8 +155,9 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   - `proc.start@1`: its subject and `program` the program's path in its one printed form, read as `cwd` is (a bare
     name, or a name relative to the working folder, is refused `BadName`) and handed to the platform in the system's
     spelling (`IPaths.ToSystem`); `args` (a list of texts), `cwd` (a path in its one printed form, as a file act's), `env`
-    (the variables' names, a list), `group` and `owner` (absent: the machine's place), `tell`. The values are the act's
-    attachment (`ProgramEnvironment`, a frozen copy), never recorded; names other than `env`'s are refused `BadName`.
+    (the variables' names, a list), `group` and `owner` (absent: the machine's place), `tell`, and a secret's `sealed`
+    (section 7). The values are the act's attachment (`ProgramEnvironment`, a frozen copy), never recorded, a sealed
+    value's envelope among them; names other than `env`'s are refused `BadName`.
     Done: `{tree, pid}`, and beside the reply the program's streams (`ProgramStreams`).
   - A program is named by its path. The platform keeps its search on a PATH, which the service does not offer: a search
     over values the gate never read would add what it did not judge, and the record could not say what ran. How a caller
@@ -170,7 +171,7 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   - `proc.environment@1`: the platform's required environment in the body, which the caller copies into its starts, since
     the service adds nothing the gate did not read.
   - A start the platform refuses answers its kind (`NotRunnable`, `NoWorkingFolder`, `Unrepresentable`, `GroupEnded`,
-    `AtCap`, `System`), which the protocol's faults hold after the files' seven and before the kernel's words, the client
+    `AtCap`, `System`), which the protocol's faults hold after the files' seven and before a sealed value's two and the kernel's words, the client
     reading each by its name; `AtCap` is sent again by its caller as a timer, as `Busy` is. An unknown name is `NotFound`.
     A group that ended with the group around it keeps its name until its own end or its owner's, and an open or a start
     in it answers `GroupEnded`.
@@ -216,3 +217,49 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D417): the
   service holds no clock and no number, stopping is `proc.stop@1`, then the caller's own `proc.kill@1`, and the
   principal's end is the backstop.
+
+## 7. Sealing, and a secret given to a program
+- **The acts**, each a request to `hal` with a deadline whose subject and `label` are the value's name (a text, not
+  empty; a rule globs it, `msg.label Glob vault/*`), refused `BadName` where it has none or the subject differs:
+  - `seal.seal@1`: the plain bytes beside the act. Done: an empty body, and beside the reply the envelope.
+  - `seal.open@1`: the envelope beside the act. Done: an empty body, and beside the reply the plain bytes.
+  Each travels as a `Confidential`, bytes zeroed at its disposal, the one type for plain and sealed alike, naming no kind
+  of data. An act without one answers `Other`, as does a sealing the system refused (its message, never the bytes); an
+  envelope the system will not open now answers `NotHere` (the platform's "not here", which may open later), one it never
+  will `Damaged`, which the protocol's faults hold after a start's and before the kernel's words. These acts reach no
+  place (section 5), so they run beside every other act.
+- **The label is sealed in.** The service seals a frame, the label's length (four bytes), the label in UTF-8, then the
+  value, and on opening compares the label with the act's: another label is `Damaged`. Without it `label` would be the
+  asker's claim, and a rule would judge a name with nothing behind it. The frame is the service's, the same on every
+  system; the platform's seal (`37-platform.md`, D417) binds no label of its own.
+- **How a secret reaches a program.** The owner types a value; the vault sends `seal.seal@1` and keeps the envelope. A
+  starter asks the vault for label L, and the hand-over is a message carrying `label` with the envelope beside it, judged
+  by the gate and handed to that receiver alone. The starter sends `proc.start@1` with `sealed`, the labels in its
+  variables' order, and per label `sealed.<label>`, the variable it goes into; `env` still names every variable, and the
+  environment attachment holds the envelope under its variable (`ProgramEnvironment.Sealed`). The service refuses
+  `BadName` unless the `sealed.<label>` attributes are exactly `sealed`'s labels, each once, each naming a variable of
+  `env` the attachment holds sealed. It opens each through its sealing piece: an envelope sealed under another label is
+  `BadName` (the act is not what the gate read), one not here or damaged answers that fault naming the label, and in each
+  case nothing starts. It decodes each value from UTF-8 into the string the platform's start takes, zeroes the array it
+  opened into, and starts; the attachment's disposal at the act's end zeroes the envelopes. A fault reaches the asker of
+  the open or the start; the starter tells the vault, which asks the owner. The vault, its hand-over and its store are its
+  own service's, later in this layer.
+- **Rules on a secret.** The gate reads the sender's whole chain, `program`, `env`, `sealed` and `sealed.<label>`, on one
+  message: "L only into P" is a deny where `msg.sealed Has L` and `msg.program Ne P`, "L only as X" a deny where
+  `msg.sealed.L Exists` and `msg.sealed.L Ne X`, and "nothing sealed from this chain" a deny where `msg.sealed Exists`.
+  An allow on a list never bounds what else the list holds, so limits on a secret are written as denies per label, as
+  they are for `env`.
+- **Who holds what.** A plain value: the vault while the owner's typing is sealed, then only `hal`, inside one open or one
+  start. The starter holds the envelope between the hand-over and its start, as sensitive as the value to a program of
+  this user, but useless through Hal: its own `seal.open@1` is the rules' to deny, and no label but L opens it. An agent
+  is handed neither, attachments being live objects no prompt carries. A consumer inside Daoris (a driver calling a
+  service itself) gets plain bytes by the vault's `seal.open@1` and its hand-over, and disposes them. The service disposes
+  a seal's plain bytes at the act's end and zeroes the frame after the platform's call; an open's value beside the reply
+  is its last holder's to dispose, the kernel's where the reply reaches no one.
+- **The record** holds the hand-over's label, a start's `sealed`, its `sealed.<label>`, `env`, `program`, sender and
+  verdicts, and a fault's label; no byte, plain or sealed.
+- **The limit.** No holder keeps a plain value past its use, and a `Confidential` zeroes its bytes at disposal; but the
+  string a start decodes is .NET's, which cannot be cleared, so a plain value may stay in this process's memory until it is
+  collected, and is in the program's environment as long as it runs, where this user's programs can read it, as they can
+  open a value sealed for this user (`37-platform.md`'s limits). Zeroing the block the platform hands the system would
+  guard against no one the seal guards against, so the platform gains nothing.

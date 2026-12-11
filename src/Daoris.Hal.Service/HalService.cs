@@ -3,20 +3,23 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus: it reads the `hal` seat in order and carries out its acts (`38-hal-service.md`, sections 3, 5 and 6).</summary>
+/// <summary>The one holder of the platform on the bus: it reads the `hal` seat in order and carries out its acts (`38-hal-service.md`, sections 3, 5, 6
+/// and 7).</summary>
 public sealed class HalService
 {
     readonly Seat seat;
     readonly Files files;
     readonly Programs programs;
+    readonly Sealing sealing;
     readonly int many;
 
     /// <summary><paramref name="many"/>, how many acts it carries out at once, is its opener's to give; below one is refused. A program is named by its
     /// path, handed to the processes in <paramref name="paths"/>' spelling.</summary>
-    public HalService(Seat seat, IFiles files, IProcesses processes, IPaths paths, int many)
+    public HalService(Seat seat, IFiles files, IProcesses processes, IPaths paths, ISeal seal, int many)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
-        (this.seat, this.files, this.many, programs) = (seat, new Files(files), many, new Programs(seat, processes, paths));
+        (this.seat, this.files, this.many, sealing) = (seat, new Files(files), many, new Sealing(seal));
+        programs = new Programs(seat, processes, paths, sealing);
     }
 
     /// <summary>Runs until the seat's inbox ends and the acts in flight have finished, then ends every group and program it holds, telling no end.</summary>
@@ -59,13 +62,16 @@ public sealed class HalService
         var m = d.Message.Message;
         if (m.Request && d.Message.From is { } asker)
         {
-            var onFiles = HalProtocol.FileActs.Contains(m.Kind);
-            if (m.To != HalProtocol.Address || !onFiles && !HalProtocol.ProgramActs.Contains(m.Kind))
+            Func<Taken, Task<Reply>>? act = m.To != HalProtocol.Address ? null
+                : HalProtocol.FileActs.Contains(m.Kind) ? files.Act
+                : HalProtocol.ProgramActs.Contains(m.Kind) ? taken => programs.Act(taken, asker)
+                : HalProtocol.SealActs.Contains(m.Kind) ? taken => Task.FromResult(sealing.Act(taken))
+                : null;
+            if (act is null)
                 await Answer(d.Message, asker, Reply.Failed(FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
             else if (await seat.Take(d).ConfigureAwait(false) is { } taken)
                 using (taken.Attachment)
-                    await Answer(d.Message, asker, await (onFiles ? files.Act(taken) : programs.Act(taken, asker)).ConfigureAwait(false))
-                        .ConfigureAwait(false);
+                    await Answer(d.Message, asker, await act(taken).ConfigureAwait(false)).ConfigureAwait(false);
         }
         await Settle(d).ConfigureAwait(false);
     }
@@ -73,7 +79,8 @@ public sealed class HalService
     async Task Settle(Delivery d) => (await seat.Done(d).ConfigureAwait(false))?.Dispose();
 
     /// <summary>The places an act reaches: its paths, or the name of the group or tree it reaches; none where it names none.</summary>
-    static object[] Reach(Message m) => HalProtocol.ProgramActs.Contains(m.Kind) ? Programs.Reach(m) : Files.Reach(m);
+    static object[] Reach(Message m) =>
+        HalProtocol.ProgramActs.Contains(m.Kind) ? Programs.Reach(m) : HalProtocol.SealActs.Contains(m.Kind) ? Sealing.Reach(m) : Files.Reach(m);
 
     /// <summary>Two places overlap where one is the other or under it, a path a path's, a name a name's (`5120/5133` under `5120`); a path and a name never.</summary>
     static bool Overlap(object a, object b) => (a, b) switch
