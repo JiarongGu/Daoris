@@ -43,10 +43,9 @@ public sealed class Microkernel : IAsyncDisposable
         loop = Task.Run(RunAsync);
     }
 
-    /// <summary>Opens the kernel on its record with the opener's charter: what it held is read back, the run's start written (its note, the charter's members
-    /// made or revived, the acts it stopped under interrupted, the unnamed principals of the last run ended), and the loop started. <paramref name="retry"/>,
-    /// how long its tick waits after a batch the record refused, is the opener's to give; zero or less, or more than the clock's timer holds, is refused. The
-    /// store stays its opener's to dispose, after the kernel.</summary>
+    /// <summary>Opens the kernel on its record with the opener's charter: what it held is read back, the run's start written (<see cref="Core.Open"/>), and
+    /// the loop started. <paramref name="retry"/> is the opener's back-off (note 36, the record); zero or less, or more than the clock's timer holds, is
+    /// refused. The store stays its opener's to dispose, after the kernel.</summary>
     public static Microkernel Open(IStore store, TimeProvider clock, Charter charter, TimeSpan retry)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(retry, TimeSpan.Zero);
