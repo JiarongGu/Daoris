@@ -545,7 +545,7 @@ public static partial class Core
     {
         foreach (var t in s.Timers.Values.Where(t => t.Message.NotBefore <= now).OrderBy(t => t.Seq).ToList())
         {
-            if (!s.Timers.Remove(t.Seq)) continue;   // taken back by one due before it
+            if (!s.Timers.Remove(t.Seq)) continue;   // taken back, or its sender ended, by one due before it
             var d = Judge(s, t, now);
             var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
             var fired = d.Judged switch
