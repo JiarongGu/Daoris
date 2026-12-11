@@ -19,8 +19,9 @@ from a purpose brief by two designers of different families, the stronger asked 
 
 ## The settings
 - **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
-  `settings/rooms/<name>.json`, each with a machine-written `<name>.grants.json` beside it. Plain JSON with a `version`;
-  another version is refused with a sentence saying which.
+  `settings/rooms/<name>.json`, each with a machine-written `<name>.grants.json` beside it, which holds only its roles'
+  door cells, each `"allow"`. Plain JSON with a `version`; another version, a key the shape does not hold or a value of
+  the wrong kind is refused with one sentence naming the file, the key's path and what was expected.
 - **Shape**, the same at every scope: `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
   {...}, "queues": {...} }`. A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
@@ -28,13 +29,15 @@ from a purpose brief by two designers of different families, the stronger asked 
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast`: `provider`, `model`, `effort`: who plays the role.
-  A door is declared once (`"doors"` at a scope's top): a public bus entry by address and kind, and what it is (a
-  tool, an MCP server, a plugin's interface). A harness's own tools are not doors. Only the compiler writes the gate's
-  fields.
+  A door is declared once (`"doors"` at a scope's top, each `{ "address", "kind", "is": "tool" | "mcp" | "plugin" }`):
+  a public bus entry by address and kind, and what it is (a tool, an MCP server, a plugin's interface). A harness's own
+  tools are not doors. Only the compiler writes the gate's fields. `queues` names each queue's address with the role
+  that serves it.
 - **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
   then the role's block; later wins by key; `false` removes, a narrower entry restores. Each resolved key keeps its
-  origin (a file and a line), so a loosening is never silent. The defaults: `harness: full`, every declared door
-  `"allow"`, nothing in `env`.
+  origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never silent. The
+  defaults: `harness: full`, every declared door `"allow"`, nothing in `env`. A narrower declaration of a door replaces
+  a wider one whole; a cell of a door no file of the place declares is not in the profile.
 - **Who changes them.** The owner and the owner's assistant (the owner's child, allowed by a rule the owner sets) send
   `config.write@1` (a scope, its whole text, the text's hash it replaces), or edit a file by hand: the watch sees it,
   and a file that does not parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes
@@ -94,14 +97,16 @@ attribute set name the profile and the revision, so the record says which settin
 changed; a rejection, an ask, its answer and its grant are linked by what each follows from.
 
 ## Projects
-`Daoris.Configuration` (the pure pieces and the service; references the kernel and Hal's protocol) and its tests. Its
-message kinds move into a protocol project when a caller outside it comes (the runtime, layer 3), as Hal's did.
+`Daoris.Configuration` (the pure pieces, which reference nothing, and the service, which references the kernel and
+Hal's protocol) and its tests. Its message kinds move into a protocol project when a caller outside it comes (the
+runtime, layer 3), as Hal's did.
 
 ## Slices
 1. The kernel: a principal's maker receives its seat, and a seat may ride beside a message (D25). Built 2026-12-12:
    a create asks for its seat (`seat`) and its answer carries it (`Sent.Seat`, `36-microkernel.md`).
 2. The settings (pure): the shape, the merge, a profile with origins and its two hashes, a version refused with a
-   sentence.
+   sentence. Built 2026-12-12: `SettingsFile.Read` (a text, its scope and whether it is grants) and `Profile.Resolve`
+   (the files, a place and a role) in `Daoris.Configuration`, each hash a SHA-256 over the resolved content.
 3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, `config.asks`
    bound and every ask answered no with a sentence.
 4. Prepare and release: the principal per attempt, its attributes, the open profile's rule set, the seat beside the

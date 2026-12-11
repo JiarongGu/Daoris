@@ -1,0 +1,78 @@
+using System.Collections.Immutable;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Daoris.Configuration;
+
+/// <summary>Where a session works: a workspace, and within it a repository or a room, each optional.</summary>
+public sealed record Place(string? Workspace = null, string? Repository = null, string? Room = null)
+{
+    /// <summary>The scopes whose files apply here, widest first.</summary>
+    public IEnumerable<Scope> Scopes()
+    {
+        yield return Scope.Machine;
+        if (Workspace is not null) yield return Scope.Workspace(Workspace);
+        if (Repository is not null) yield return Scope.Repository(Repository);
+        if (Room is not null) yield return Scope.Room(Room);
+    }
+}
+
+/// <summary>Where a resolved key was set: the file's name and the key's path in it.</summary>
+public sealed record Origin(string File, string Path);
+
+/// <summary>A declared door and its cell.</summary>
+public sealed record Door(string Address, string Kind, DoorIs Is, Cell Cell);
+
+/// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
+/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`); a key with none is Daoris's default.</summary>
+public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env, Cast Cast,
+    ImmutableSortedDictionary<string, Origin> Origins)
+{
+    static readonly JsonSerializerOptions Canonical = new() { Converters = { new JsonStringEnumConverter() } };
+
+    /// <summary>Over what the gate reads: the harness and the doors.</summary>
+    public string ProfileHash => Hash(new { Harness, Doors });
+
+    /// <summary>Over what a harness is handed: the cast and the environment.</summary>
+    public string GivenHash => Hash(new { Cast, Env });
+
+    static string Hash(object content) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content, Canonical)));
+
+    /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
+    /// then the role's block; later wins by key, `false` removes and a later entry restores. Before all, the full harness, every declared door
+    /// `"allow"` and nothing in `env`. A cell of a door no file here declares is not in the profile.</summary>
+    public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role)
+    {
+        var scopes = place.Scopes().ToList();
+        var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
+        var (harness, cast, declared, cells, env, origins) = (Harness.Full, new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
+            new Dictionary<string, string>(), new Dictionary<string, Origin>());
+        foreach (var (name, declaration) in chain.SelectMany(f => f.Doors)) declared[name] = declaration;
+        foreach (var (file, at, block) in chain.SelectMany(f => Blocks(f, role)))
+        {
+            void Set(string key) => origins[key] = new(file.Name, $"{at}.{key}");
+            if (block.Harness is { } h) { harness = h; Set("harness"); }
+            foreach (var (door, cell) in block.Doors) { cells[door] = cell; Set($"doors.{door}"); }
+            foreach (var (name, value) in block.Env)
+            {
+                if (value is null) { env.Remove(name); origins.Remove($"env.{name}"); }
+                else { env[name] = value; Set($"env.{name}"); }
+            }
+            if (block.Cast.Provider is { } provider) { cast = cast with { Provider = provider }; Set("cast.provider"); }
+            if (block.Cast.Model is { } model) { cast = cast with { Model = model }; Set("cast.model"); }
+            if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
+        }
+        var doors = declared.ToImmutableSortedDictionary(d => d.Key, d => new Door(d.Value.Address, d.Value.Kind, d.Value.Is, cells.GetValueOrDefault(d.Key, Cell.Allow)),
+            StringComparer.Ordinal);
+        return new(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast,
+            origins.Where(o => !o.Key.StartsWith("doors.", StringComparison.Ordinal) || doors.ContainsKey(o.Key["doors.".Length..]))
+                .ToImmutableSortedDictionary(StringComparer.Ordinal));
+    }
+
+    static IEnumerable<(SettingsFile File, string At, Block Block)> Blocks(SettingsFile file, string role)
+    {
+        yield return (file, "defaults", file.Defaults);
+        if (file.Roles.TryGetValue(role, out var mine)) yield return (file, $"roles.{role}", mine);
+    }
+}

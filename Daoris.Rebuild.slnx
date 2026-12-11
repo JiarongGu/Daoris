@@ -10,6 +10,8 @@
     <Project Path="src/Daoris.Hal.Protocol/Daoris.Hal.Protocol.csproj" />
     <Project Path="src/Daoris.Hal.Service/Daoris.Hal.Service.csproj" />
     <Project Path="tests/Daoris.Hal.Service.Tests/Daoris.Hal.Service.Tests.csproj" />
+    <Project Path="src/Daoris.Configuration/Daoris.Configuration.csproj" />
+    <Project Path="tests/Daoris.Configuration.Tests/Daoris.Configuration.Tests.csproj" />
     <Project Path="src/Daoris.Doctrine/Daoris.Doctrine.csproj" />
     <Project Path="tests/Daoris.Doctrine.Tests/Daoris.Doctrine.Tests.csproj" />
   </Folder>
