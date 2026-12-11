@@ -71,7 +71,8 @@ public interface IProcesses
     IGroup OpenGroup();
 }
 
-/// <summary>Programs that share a fate, a group inside it sharing its fate as well. Killing the group ends every program
+/// <summary>Programs that share a fate, a group inside it sharing its fate as well. Asking it to stop asks every program
+/// started in it and in its groups, as <see cref="ITree.RequestStop"/> asks one. Killing the group ends every program
 /// started in it and in its groups, as killed, and nothing else; the group starts on at once. Disposing it ends what runs
 /// in it and waits for each program's own end; a start after, in it or in a group inside it, is refused as
 /// <see cref="StartFailure.GroupEnded"/>. As every program, none outlives the process that started it; what a program
@@ -79,6 +80,8 @@ public interface IProcesses
 /// implementation's.</summary>
 public interface IGroup : IProcesses, IAsyncDisposable
 {
+    void RequestStop();
+
     void Kill();
 
     /// <summary>What every program in it and in its groups has used, read now, those that ended included; once it has ended,

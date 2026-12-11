@@ -70,7 +70,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
   kill-on-close job named at its creation, held by Daoris alone, and dies with its root or with Daoris. A group
   (`IGroup`, `Group`) is programs that share a fate: it stands on a place the system gives it (`IGroupPlace`), inside
-  its outer group's, so each group knows and counts every program started inside it; its kill ends each of them, and its end ends each group inside it. On
+  its outer group's, so each group knows and counts every program started inside it; its ask to stop asks each of them
+  (`IGroup.RequestStop`, design 58's slice 6), its kill ends each of them, and its end ends each group inside it. On
   Windows its place is a job of its own nested in its outer group's and never ended, since a job that is ending takes no
   new process until it has ended: a program is made in each job around it, outermost first, its tree's last.
   The program is found on the given PATH, never in the working folder (a name taken as written, and, unless its
@@ -85,7 +86,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   tree ended is told from what Daoris did (killed, the ask sent) as libuv, .NET and Go record it. A start
   that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
   memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping is two
-  acts the caller times (D417): `RequestStop` asks, once, and `Kill` kills; the platform holds no ladder, grace or clock
+  acts the caller times (D417): `RequestStop` asks, once (a group's asks each program in it and in its groups), and
+  `Kill` kills; the platform holds no ladder, grace or clock
   of its own (Orca's stop, the input closed, a wait, `taskkill`, is the caller's timing). The ask never throws, ends no
   input (the caller disposes `Input`, which a program reads as its end; a write after is refused as a disposed stream's)
   and changes nothing after the end or a kill, or where no helper is named. A tree is told stopped when it ended after an

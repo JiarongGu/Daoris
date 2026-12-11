@@ -3,7 +3,8 @@ using System.Runtime.ExceptionServices;
 namespace Daoris.Hal;
 
 /// <summary>A group over the place the system gives it (<see cref="IGroupPlace"/>), each group inside it over a place inside
-/// that one, so every program started in a group is known to each group around it and counted by each. Its kill ends each
+/// that one, so every program started in a group is known to each group around it and counted by each. Its ask to stop asks
+/// each of its programs as <see cref="ITree.RequestStop"/> does. Its kill ends each
 /// of its programs as <see cref="ITree.Kill"/> does, and what it starts after goes on at once: the system's place is
 /// never ended. Each system and the stand-in open their groups as this one.
 /// A start holds the group it starts in and each group around it, so starts under one outermost group run one at a time,
@@ -88,6 +89,11 @@ public sealed class Group : IGroup
     {
         add => place.Reached += value;
         remove => place.Reached -= value;
+    }
+
+    public void RequestStop()
+    {
+        foreach (var tree in Running()) tree.RequestStop();
     }
 
     public void Kill()
