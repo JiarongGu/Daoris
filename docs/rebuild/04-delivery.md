@@ -17,7 +17,7 @@ revert is new work, never an un-landing.
 | Prove | each requirement: the declared checks (a command, or a reading by a role's seat), and the review the policy asks for (root, or a role) | every requirement `pass` for this candidate |
 | Land | code | `Landed(witness)`: Copies' proof says the candidate is on the line |
 
-The act begins at the session's first commit (D399, `27-session.md`): `LandAsync` writes `Land(repo, line)` and `Submitted(candidate)`. The session takes its copy
+The act begins at the session's first commit (`27-session.md`): `LandAsync` writes `Land(repo, line)` and `Submitted(candidate)`. The session takes its copy
 before and returns it at its own exit; Delivery takes and returns none, so there is no Build step (the session is building) and no Return. A red, a refusal or a
 timeout in Prove ends the act for that candidate (Red), as does a red of the checks on the merge result or a conflict at Land that its tries and the decision
 did not settle; the session's next commit is the next candidate, judged in the same log. The ends are `Landed` (Done), Red and `Stopped`; nothing else is a step.
@@ -47,10 +47,10 @@ public interface IDelivery
 main checkout's committed head (as a landing runs it, never the copy's own `daoris.json`), run by the one check runner in the path the session passes (its copy) with its declared
 command, once the scheduler admits it (`30-scheduler.md`), ended at the caller's timeout, which covers the run alone (its wait has the check's own bound and the answer says how long it waited); it writes no fact, keeps no
 log (a run's row shows a check's newest log as its output) and decides nothing about the run. A check runs through the kernel's one bounded run
-(`RunAsync` over the process port, D413), as a builder's script does. An undeclared name is
+(`RunAsync` over the process port), as a builder's script does. An undeclared name is
 refused naming the declared ones.
 
-A run is acted on when something wakes it (D387): a submitted candidate (a bus timer due at once), a review's end (the request Work opened for its
+A run is acted on when something wakes it: a submitted candidate (a bus timer due at once), a review's end (the request Work opened for its
 question, ended by the answer or its deadline), a bus timer (a broken answer's retry; a block code may get past later, looked at again after 1, 4 and 16
 minutes, then every 16), a stop, and the start, whose `LookAsync` judges each open run once. One act per run at a time; a wake while it
 acts acts once more after it. An act runs for the unit's life whoever woke it (a caller's token ends only its own wait), and a
@@ -88,7 +88,7 @@ in the middle is anchored at the root, a trailing `/` names a folder and matches
 backslash, a negation, a character class) is refused there with its words. At a merge they take the line's copy: they never conflict, neither the landing
 proof nor the proof of the merge result sees them differ, and a generated file the candidate adds that the line lacks is dropped.
 
-- **Checks** (D398): one list, two forms. Exactly one of `run` and `role` is set on each, or the declaration is refused (`DeclarationRefused`). A file in the old form (`gates`,
+- **Checks**: one list, two forms. Exactly one of `run` and `role` is set on each, or the declaration is refused (`DeclarationRefused`). A file in the old form (`gates`,
   `delivery.readers`) is refused with a sentence naming `daoris apply` and the set-up: a run there is blocked and lands nothing, and either of the two rewrites the file once. A `run` check runs as a process in the run's copy (through the kernel's process port, Hal's held processes), each admitted by the scheduler from what the machine reads (every command check asks; `heavy` is no longer read) and each with its deadline, which begins at the grant and is stretched, at most three times, where the check was granted short of idle processors. A verdict is keyed by the candidate's tree and the check's name, so a
   candidate with the same tree reuses it. A red's findings are the last lines of its output, kept in the run's folder, each line as a row may show it (the copy's root relative, the home `~`:
   `CopyPaths.Scrubbed`, its roots read once a check). A red on a check the candidate's own `daoris.json` declares otherwise says so (`Red.Moved`), on the candidate as on
@@ -98,13 +98,13 @@ proof nor the proof of the merge result sees them differ, and a generated file t
   `RED` and the rest are findings. A review of the change (the reader, or the role or root the policy asks) is keyed by the candidate's change, a clean replay keeps it; which requirement is a review is an attribute set where the requirements are made (`Need.Review`: a `role` check, or the one the policy adds), never read from its name.
 - **Root**: a requirement only when the policy (Access, asked through unit 6) classes the landing (`land` at the repository's place, with
   the change's paths) as `root`; it is asked through unit 6. The condition lives in the home's policy (`policy.json`, Access), never in this
-  tracked file, so a branch cannot loosen it (D392). The starting rule puts a landing that changes (or renames away)
+  tracked file, so a branch cannot loosen it. The starting rule puts a landing that changes (or renames away)
   `daoris.json` or `daoris.lock` to root, because the next landing runs on the declaration read from the line's head; root may
   change or delete it, and adds what else they want guarded (checks run in the candidate's own copy, as a CI runs a pull request's code, and the reading
   takes `AGENTS.md` from the line, so a check's script or the brief is theirs to name). A record with no such row asks root for nothing.
 
 Five outcomes, each with its next party: `Pass` → the next requirement; `Red` → the act ends for that candidate, with the findings (unit 5 tells the
-builder); `Refused` and `TimedOut` → root's card at once (D398: no other answerer is tried; yes passes the check, no (the card's, or the console's refusal) is a red, and a timeout stops the run); `Broken` → asked again
+builder); `Refused` and `TimedOut` → root's card at once (no other answerer is tried; yes passes the check, no (the card's, or the console's refusal) is a red, and a timeout stops the run); `Broken` → asked again
 after 1, 4 and 16 minutes, then root's. Every check is one bus request of kind `check` that Delivery opens and ends, its subject `<repo>/<name>@<tree or change>`; a review is one Work opens and ends, its question behind. After a restart, a check still open is ended `Broken` (one the bus ended at its term counts so too), and a reply written before the kill is read again with nothing more written: there is no receipt. A review is about one candidate (its subject the run and the commit): a new candidate's is its own, and the run ends the requests of the one it superseded (and of a run that ended) as withdrawn, which withdraws a review's question where it is still unanswered, so an answer
 about one candidate never passes the next and none is left open.
 
@@ -137,7 +137,7 @@ A repository may land through a plugin's route instead (`delivery.route`, `<plug
 At each act the line is first brought up to `origin`'s (`FetchLineAsync`, fast-forward only, so a pull request merged on its host reaches the line here;
 a line that diverged is never moved and is a `git` block that says so), then Copies' proof is read; then the run's branch is pushed where `push` is
 declared and the route is asked through `IRoutes` to perform under the key `<run>/<commit>`, told the push remote's address that Copies reads with its
-user-info left out (`RemoteAsync`; none, or a path on this machine, is a `git` block that says so, nothing pushed or performed; D388): a `Routed` fact
+user-info left out (`RemoteAsync`; none, or a path on this machine, is a `git` block that says so, nothing pushed or performed): a `Routed` fact
 records the perform as intended before it is sent, and again with the bus request that carries it, each with the line's tip it was asked at. The run waits on `route`: each request's end wakes
 it, and until Copies finds the candidate on the line its recheck looks again (1, 4, 16 minutes, then every 16, once a round however many blocks the
 round writes). A pass (the perform's, or a state's that it stands open or merged) is told, and each recheck asks the key's state (`route.state@1`)

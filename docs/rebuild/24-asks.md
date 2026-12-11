@@ -25,7 +25,7 @@ Purpose: a line asks others in two ways today. A builder's permission ask and it
   The request row's "next" is always root. A question's first walk (the role, then the supervisor of its repository, group and machine) is the casting's
   reading and stays. A `say`'s deadline is a day past its vacancy's exit, as it was.
 - **Kept.** The permission card (once, this session, 1 hour, 1 day, always at repository or machine, no), a role holder's answer under
-  the separation rule, the deadline, a supervisor's answer to a `say`, and the gate's decided record (D396).
+  the separation rule, the deadline, a supervisor's answer to a `say`, and the gate's decided record.
 
 ## Not done here, and why
 

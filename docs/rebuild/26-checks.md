@@ -1,4 +1,4 @@
-# Checks: a run waits on requests, and a check is one (kernel route, slice 5; D398)
+# Checks: a run waits on requests, and a check is one (kernel route, slice 5)
 
 Read at 1ef1197; nothing built or run. Purpose: a declared check and a reading are both checks of a result. Each is one
 bus `Request` of kind `check`, bound to what it judged, and its `Reply` is the verdict. The file, the code and the window
@@ -118,7 +118,7 @@ A repository with a declaration and no doctrine is rewritten by the set-up: its 
   is not serving (replacing `DeliveryProve.cs:57-61`), and it is asked again. A reply written before the kill is read
   with nothing more written.
 - **Separation, in one place.** Delivery's one function that ends a check request ends it as given: a declared check is answered by Delivery's job actor, and a
-  reader is minted as its own session, as a holder is (`Work/HolderRunner.cs:87`), so it is never the run's own (a run, a line and a session have one id; a Delivery test holds it), and no guard stands after the mint. No list of makers is kept (D399 made the run's id the session's). Root's answer and a role's review keep Work's check at
+  reader is minted as its own session, as a holder is (`Work/HolderRunner.cs:87`), so it is never the run's own (a run, a line and a session have one id; a Delivery test holds it), and no guard stands after the mint. No list of makers is kept (the run's id is the session's). Root's answer and a role's review keep Work's check at
   `Questions.AnswerAsync`.
 
 ## Size (a signal, not a gate)
@@ -158,7 +158,7 @@ A review's question is keyed by the candidate and what is asked of it (`run/comm
 10. `daoris apply` rewrites the old form once, keeps every other key, names the file in `--plan`, and stops on both keys.
 11. The set-up offers the checks and the reading, warns on a vacant reader, and shows no family.
 
-## Rejected (for D398)
+## Rejected
 
 - **The check's payload in the kernel's `Request`.** Retired by the trial: a field only one kind reads.
 - **The reading through Work's question and holder runner.** A holder reads words in the main checkout and answers yes

@@ -131,7 +131,7 @@ public class RealAgentTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(used.Windows, w => w.Length == WindowUse.Week);
     }
 
-    /// <summary>Flip 6 (D404): ends a run as parking does (a finish at the settle), resumes its conversation on the same account and asks what it was told. A measurement:
+    /// <summary>Flip 6: ends a run as parking does (a finish at the settle), resumes its conversation on the same account and asks what it was told. A measurement:
     /// the cache share of the resumed turn is reported, never asserted; that the resumed agent holds its last turn is.</summary>
     async Task Flip6(AgentId agent, string home, string name, int defaultN)
     {

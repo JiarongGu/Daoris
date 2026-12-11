@@ -1,4 +1,4 @@
-# The core and Hal: design 52's route, slice by slice (D413)
+# The core and Hal: design 52's route, slice by slice
 
 Purpose: the owner, 12-08: the core pulled out on its own, the onion as agreed. The kernel held the system layer beside
 the core (processes, Win32 job objects, machine readings, program resolution), so every OS unit's test started real
@@ -6,7 +6,7 @@ processes, and nothing stopped platform code coming back. Design 52 re-cuts the 
 already passes, the platform code in one system layer (Hal) that only the Host composes, and the boundary held by the
 build. This note carries the route a slice at a time, the newest first.
 
-## The route (decided 12-08; D413)
+## The route (decided 12-08)
 
 Since D415 (2026-12-09) this route is history: the order of the work is `ROADMAP.md`'s layers, and Hal is designed
 again as layer 1 from a purpose brief. The slices below record what was built.

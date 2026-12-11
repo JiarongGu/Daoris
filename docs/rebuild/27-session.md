@@ -1,4 +1,4 @@
-# Session: the session is the task (kernel route, slice 6; D399)
+# Session: the session is the task (kernel route, slice 6)
 
 Read at 34e9130; nothing built or run. Purpose: one piece of work is one record with one id. Today it is an ask, a
 quest, a line and a run, whose ids are one string spelled three ways: a line's id is its quest's (`Lines/Lines.cs:127`,
@@ -206,7 +206,7 @@ Only the words this slice makes false; slice 11 redraws the places.
   commit is judged in the same log. The session returns its copy at its exit and retakes it after a restart, and
   Delivery never returns one. `run_check` runs in the path the session passes.
 
-## 8. Rejected (for D399)
+## 8. Rejected
 
 - **Every session a bus request, its exit the reply.** A session root opened has no asker waiting and no honest term;
   the part's week, reopened at each timeout (`Work.cs:146`), would become every session's.

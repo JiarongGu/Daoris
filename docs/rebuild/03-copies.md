@@ -47,7 +47,7 @@ public interface ICopies
 ```
 
 Delivery's land acts (merge into a line, push) are added here in wave 3 as new members: Copies stays the only caller of
-git. So is the address a route's plugin is told (`RemoteAsync`, D388): `origin`'s push URL, read in-process; a repository with none, or one whose
+git. So is the address a route's plugin is told (`RemoteAsync`): `origin`'s push URL, read in-process; a repository with none, or one whose
 remote is a path on this machine, is refused with why. And so is a route's look at its line (`FetchLineAsync`): `origin`'s line fetched by the network git and the
 line here fast-forwarded to it, its checkout following as a merge's does; a line level or ahead is left, and one that diverged is never moved but
 refused with why. A repository with no `origin` has nothing to fetch.

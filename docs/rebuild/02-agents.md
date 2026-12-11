@@ -10,9 +10,9 @@ Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leav
 ## Projects
 
 - `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock (the processes' real side
-  is in `src/Daoris.Hal/` since D413).
+  is in `src/Daoris.Hal/`).
 - `src/Daoris.Drivers/` and `tests/Daoris.Drivers.Tests/`; the stub agent, a small agent speaking ACP that the tests drive, is
-  `StubAgent` in `tests/Daoris.Testing/` (D413, 1b): one logic that project's executable runs as a process and an in-memory process
+  `StubAgent` in `tests/Daoris.Testing/` (1b): one logic that project's executable runs as a process and an in-memory process
   runs in the test's own; it counts as Agents test lines.
 - `Daoris.Rebuild.slnx` at the root holds them. `net10.0`, nullable on, warnings as errors, no package beyond the SDK
   and the test framework the old tests use (xunit).
@@ -37,7 +37,7 @@ public sealed record ProcessSpec(string Program, IReadOnlyList<string> Arguments
     public int MaxLine { get; init; } = int.MaxValue;   // a longer line ends that stream's read with an InvalidDataException
 }
 
-// The process port (D413, docs/rebuild/35-core-and-hal.md); the Host composes Hal's HeldProcesses, which records pid, start time and
+// The process port (docs/rebuild/35-core-and-hal.md); the Host composes Hal's HeldProcesses, which records pid, start time and
 // owner beside each process for the toolchain's live programs.
 public interface IProcesses
 {
@@ -427,7 +427,7 @@ Slice 2 as built (`AgentFleet : IAgents`, `AcpTransport`, the stub agent, now `S
   the old `HeldChild`), so neither it nor a child it makes is ever outside the job, and a host that ends mid-start leaves nothing (one made
   first and joined after was left suspended in no job by a host that ended between the two); its three streams are the host's own pipes.
   Elsewhere there is no job and the process starts as the platform starts it.
-- The Daoris assistant (`Assistant`, window slice 8, `13-window.md`, D393) is root’s conversation with one agent cast as the `assistant` role: the tools it is
+- The Daoris assistant (`Assistant`, window slice 8, `13-window.md`) is root’s conversation with one agent cast as the `assistant` role: the tools it is
   served act when called and answer in text, its harness runs in the mode its row says (`Modes.Of`, which a line's builder uses too), and its permission asks are her line's asks (`Asking.PermitAsync`, the one ruler); it also judges *Get started*.
 - `StartRequest.Mode` is Own (the default), Ask, Full or Read, each but Own set as the agent's own mode
   (above); a start in a mode the agent has not is refused with its reason. What a mode's asks come to is, for an ACP agent, the adapter's (`AgentAdapter.Ran`): Claude's `auto`

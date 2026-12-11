@@ -118,7 +118,7 @@ public interface IWork
     /// <summary>The session exits: landed (<paramref name="landed"/>, `line@tip`, which no other session's exit holds), or given up (<paramref name="reason"/>), or with neither: nothing
     /// to land, by <paramref name="by"/>. The same exit again is one; a different one is refused (`closed`). It ends the part's request.</summary>
     Task ExitAsync(SessionId session, string? landed, string? reason, Actor by, CancellationToken ct);
-    /// <summary>The policy decision point (D394) that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
+    /// <summary>The policy decision point that the enforcement points evaluate against and root's writes go through: this unit asks what it decides, and never decides.</summary>
     Daoris.Access.Gate Access { get; }
     /// <summary>To a role's holder, vacant when none holds it or its holder failed, or to root; the final exit when nobody can answer. Asked as <paramref name="asker"/>,
     /// the minted actor of whoever asks (a session's, a part's), recorded on the question; an actor this home never minted asks nothing. Each question opens one bus

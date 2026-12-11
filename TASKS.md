@@ -24,7 +24,7 @@ it is rewritten into its layer when that layer is built (`ROADMAP.md`).
 | 4 | Drivers (was Agents) | Cut over 2026-12-01: contract, tables, accounts, the ACP door, the stub, runs, usage, resume and the account rows landed (1,550 production / 1,618 test lines against 7,000 / 5,000); the old Agents tree and its tests are deleted | `02-agents.md` |
 | 5 | Copies | Cut over 2026-12-01: local git in-process (LibGit2Sharp), the git program for the network, the proof of landing, slots with save, restore, link-safe removal, one keeper per repository, the copy rows (1,140 / 521) | `03-copies.md` |
 | 5 | Delivery | M1 landed 2026-12-01: Build, Prove (gates and a reader of another family, in Prove's own clean copy, five outcomes), Land (one at a time per line, proved by content, pushed after the proof), Return; the run rows (1,029 / 718). Open: a release route, a hosted pull request route | `04-delivery.md` |
-| 5 | Map, Plugins | In the tree (D407, D387) | `33-map.md` |
+| 5 | Map, Plugins | In the tree | `33-map.md` |
 | 6 | Host | M1.5 reached 2026-12-01: one process over a home (looks, recovery, a lock), the owner's seat and an anonymous pipe, actors minted by the core (D380), the agents' toolchain verbs, machine accounts; a real ask on this repository landed through it | `08-host.md`, `11-actors.md`, `10-real.md` |
 | 6 | Window | Slice 1 landed 2026-12-01 on Shenora (D383, D384): the desktop app runs the Host's units in process, Views is its IPC module and the owner's seat, Home draws the waiting, moving and finished rows with the decision card in React atomic layers; a real press in the window answered a question as the owner. Slice 2 landed the same day: Sessions (a line's panel with its run, the checks and the reader), Asks (the composer) and the Studio (accounts with the machine's sign-in, repositories by the folder dialog) | `13-window.md` |
 | 6 | Shell and install | Not started | |
@@ -44,7 +44,7 @@ it is rewritten into its layer when that layer is built (`ROADMAP.md`).
   holder runner, a session's pump): a kernel task group gives each one an owner, a cancel, a deadline and a logged fault, and a
   census of the forgotten ones only falls. In passing, where a slice touches that code.
 - **TOOLSCS1** (tools): the land tool, the check runner and the censuses move to C#, so TypeScript only draws the window and
-  runs Daoris's own plugins (D388). In passing, after the window's first slice.
+  runs Daoris's own plugins. In passing, after the window's first slice.
 - **STOPTITLE1** (work, lines): a quest whose line the owner stopped stays `Off` and its title still blocks a new ask with the
   same words ("one title is one quest" holds for open quests only); stopping a line closes its quest with the stop's reason.
   Found at M1.5.

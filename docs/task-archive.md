@@ -5,7 +5,7 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
-- **The checks bus (2026-12-03, delivery, work, kernel; D398, `docs/rebuild/26-checks.md`):** every check is one bus request of kind `check` bound to its tree or change, `Requested` is the run's one record of it, `IReviews` replaces `IAnswerers` (the class is `Work.Reviews`) with Work opening and ending the request of a question, a check not given is root's at once, separation holds where a check ends, an open check is ended broken at the start, a superseded candidate's requests are withdrawn, and the receipts are gone. A no on a check is red, mapped once in `Work.AnswerAsync`; a review the bus times out stays timed out.
+- **The checks bus (2026-12-03, delivery, work, kernel, `docs/rebuild/26-checks.md`):** every check is one bus request of kind `check` bound to its tree or change, `Requested` is the run's one record of it, `IReviews` replaces `IAnswerers` (the class is `Work.Reviews`) with Work opening and ending the request of a question, a check not given is root's at once, separation holds where a check ends, an open check is ended broken at the start, a superseded candidate's requests are withdrawn, and the receipts are gone. A no on a check is red, mapped once in `Work.AnswerAsync`; a review the bus times out stays timed out.
 
 - **The window's second slice: Sessions, Asks and the Studio (2026-12-01, views, page, host, agents, lines):** a line's panel shows
   its header, its delivery run with the checks and the reader of another family (state, findings, the tier that ran) and its story
@@ -13,7 +13,7 @@ Rows finished before the rebuild (D379) are in the reference area's copy of this
   uses the machine's sign-in, signs it in (one verdict, a second sign-in in flight refused) and adds a repository through
   Shenora's folder dialog. Each press runs the Host's own verb as the owner. The place first called Company is the Studio.
 
-- **The window's first slice, on Shenora (2026-12-01, views, desktop, page, host; D382, D383, D384):** the desktop is a Shenora
+- **The window's first slice, on Shenora (2026-12-01, views, desktop, page, host, D383, D384):** the desktop is a Shenora
   app that runs the Host's units in process; Views is its IPC module and the owner's seat (the page pinned to its own origin),
   Home draws the waiting, moving and finished rows with the decision card in React atomic layers held by a layer check, and the
   headless host opens a console seat only with `--seat console`. The owner pressed Yes in the real window and the question was
@@ -59,4 +59,4 @@ Rows finished before the rebuild (D379) are in the reference area's copy of this
 - **The history truncated (2026-12-01, records; D379):** the root is the first tree with no old code; the 21,000-odd
   commits, branches and tags before it are in an archive bundle outside the repository, and the remote holds only `main`.
 
-- **Lines, the panel and intake hear a question by its request (2026-12-03, lines, work; D399, CHECKSLINES1):** every question opens its `review` request, and every asker waits on that request's reply; Lines' `Requested` and a `say`'s call carry the request id, as Delivery's does. `IWork.AnsweredAsync` and `TakeAnswerAsync`, the taken receipt, `Question.Reviewed` and the question's deadline timer were deleted. Work 2,353 / 2,205, Lines 2,958 / 2,695 lines.
+- **Lines, the panel and intake hear a question by its request (2026-12-03, lines, work, CHECKSLINES1):** every question opens its `review` request, and every asker waits on that request's reply; Lines' `Requested` and a `say`'s call carry the request id, as Delivery's does. `IWork.AnsweredAsync` and `TakeAnswerAsync`, the taken receipt, `Question.Reviewed` and the question's deadline timer were deleted. Work 2,353 / 2,205, Lines 2,958 / 2,695 lines.

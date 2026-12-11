@@ -4,7 +4,7 @@ using Daoris.Kernel.Rows;
 
 namespace Daoris.Work;
 
-/// <summary>What this unit says of the policy it asks (the enforcement point's side, D394): the words of an effect in a row and a card, where a root's "always" may hold, and a
+/// <summary>What this unit says of the policy it asks (the enforcement point's side): the words of an effect in a row and a card, where a root's "always" may hold, and a
 /// refusal of the gate in this unit's words. The rules, their evaluation and their writes are <see cref="Gate"/>'s.</summary>
 static class Policy
 {

@@ -1,4 +1,4 @@
-# One policy, in IAM's words (D394)
+# One policy, in IAM's words
 
 Root, 2026-12-03: what Daoris built is attribute-based access control (ABAC), in the shape of AWS IAM. Root is
 root. A role is an attribute of a request, never an identity with logic of its own. Use IAM's nouns in the code. Today
@@ -12,7 +12,7 @@ below.
 
 ## The model
 
-Since D396 (`21-gate.md`) the words are `Gate`, `Rule`, `Call` (later the kernel's `Act`, `34-acts.md`) and the effects allow, ask(resolver) and deny; the section "After D396" at
+Since `21-gate.md` the words are `Gate`, `Rule`, `Call` (later the kernel's `Act`, `34-acts.md`) and the effects allow, ask(resolver) and deny; the section "After `21-gate.md`" at
 the end wins over the lines below where they differ.
 
 ```
@@ -35,7 +35,7 @@ A request carries one action, or, for a compound command, one per lowered part.
 **Resource** is the place: `machine`, a group, or a repository's `machine/<group>/<name>`. A statement covers its place and
 every place under it.
 
-**Paths** is the one condition. It holds globs that must match one of the request's paths, as D392's rows do today,
+**Paths** is the one condition. It holds globs that must match one of the request's paths, as the landing rows do today,
 including the glob timeout that applies only on a statement stricter than Allow.
 
 **Effect** is one of:
@@ -66,7 +66,7 @@ What changes from today, on purpose:
 - `* daoris:* machine Allow`: Daoris's own acts pass unless a stricter statement says otherwise (today's "no row is
   none").
 - `* daoris:quest.publish machine Review supervisor`.
-- `* daoris:line.land machine Root`, Paths `daoris.json`, `daoris.lock` (D392).
+- `* daoris:line.land machine Root`, Paths `daoris.json`, `daoris.lock`.
 - The builder's sixteen allows at machine, as `Seeds` holds them today: the file tools in the copy and the nine served
   tools.
 
@@ -189,7 +189,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
 2. **Unknown acts.** Evaluate checks the closed `Actions` list first. An unknown act is root’s, with the `unknown`
    marker that `Work.cs:136` reads, before any statement (so `daoris:*` Allow cannot pass it).
 3. **What strictest-wins drops, said in full.** It loses three loosenings: narrowest place, exact kind over `*`, and a
-   paths statement over a pathless one (D392's walk, reversed). "Root for every landing except `docs/**`" can no longer
+   paths statement over a pathless one. "Root for every landing except `docs/**`" can no longer
    be written. Exceptions come later as an "except" condition if root asks; no second precedence rule. Settings shows,
    on a statement another overrides, which one does (`Decision.Statement`).
 4. **Overruns, one rule.** A Paths glob or a harness pattern that overruns its time matches only where the statement is
@@ -214,17 +214,17 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
     `daoris:*` included. Choosing writes or replaces the machine statement for `daoris:<kind>` without paths; clear removes
     it, and `daoris:*` applies again.
 12. **`Decision` keeps feeding `Question.Named`** (Work.cs:138), as `Verdict` does.
-13. **Same-commit records.** D354 point 6 is superseded by D394. Rewrite 06-work.md (26-33, 69-70, 111-166, 182-183) and
+13. **Same-commit records.** Rewrite 06-work.md (26-33, 69-70, 111-166, 182-183) and
     08-host.md:49, and fix the usage strings at HostApp.cs:14 and Verbs.cs:57. The `policy` fact log, the `work.policy.*`
     words and the digest, stale and proposal refusal words go. Rewrite JudgeTests, PortTests (76-96), SettingsTests
     (27-207) and Lines Support.cs (80-81).
 
-## After D396 (`21-gate.md`); these lines win over those above
+## After `21-gate.md`; these lines win over those above
 1. **Words.** `Pdp` is `Gate`, `Statement` is `Rule`, Access's `Request` is `Call` (later the kernel's `Act`, which Access matches), `Evaluate` is `Decide` (writes the fact) and `Explain` (writes none).
 2. **Acts.** `land`, `ask.part` and `run` (a command or a tool, with a `Pattern`), and `*` for every act with no pattern. The ten acts nothing enforced, the `daoris:` prefix, the
    two forms and `Pathed` are gone: paths belong to `land`, a pattern to `run`. "Two forms, never crossing" holds as a rule of `run` meeting only commands.
 3. **Roles.** A rule names a role for any act; the `*`-only restriction on Daoris acts is gone, and a call carries its role.
-4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of root, deny. A deny, which D394 rejected for want of an asker, refuses with
+4. **Effects.** `allow`, `ask(resolver)`, `deny`; strictest wins: allow, ask of a role, ask of root, deny. A deny, rejected before for want of an asker, refuses with
    no question and never refuses root, who is not evaluated.
 5. **Ledger.** One `decided` fact per decision but a plain allow of a `run`, in `decided.jsonl`, a log of its own; `rules.jsonl` holds the rule changes. The file is `{ revision, rules }`; a file of any other shape (the old `statements` among them) is unreadable until it is mended by hand.
 6. **Size.** Access's ceilings are the measured ones, set in `tools/units.json`.

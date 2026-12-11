@@ -10,7 +10,7 @@ namespace Daoris.Work;
 /// <summary>The settings this unit owns, as rows the window draws and presses (kind `setting`): one row per Daoris act (`policy/&lt;act&gt;`, its effect at the machine as the pick, the
 /// rule that decides it as the detail) and the casting's two numbers (`times/vacancyHours`, `times/turnMinutes`, each with its source and *Clear*). A press on an act's row
 /// writes or replaces the machine rule of that act without paths (*Clear* removes it, and the starting rule applies again), and a landing's files are a rule of their own; root's press
-/// writes at once, and the policy checks the channel of every write (D394). The rules stand in one list (`rule/&lt;hash&gt;`), each its action (a harness pattern in a field root
+/// writes at once, and the policy checks the channel of every write. The rules stand in one list (`rule/&lt;hash&gt;`), each its action (a harness pattern in a field root
 /// saves), its effect and place, who made it and when, its uses and a held *Remove*. Each builder's casting row offers its harness mode (`mode/&lt;place&gt;/builder`: own, full or ask), the
 /// pick written to that row. Nothing here evaluates an act but to say which rule decides it.</summary>
 sealed class SettingRows

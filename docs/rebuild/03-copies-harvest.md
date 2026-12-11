@@ -54,7 +54,7 @@
 ## Proof that a change is on a line
 - Never by commit ids alone: ancestry, then a squash whose tree is the branch's, then every changed file reading the same on the line, then replay by patch id (`git log --cherry-mark --right-only`). R:git-and-remotes.md:500-504; FL LANDSYNC3 line 7359
 - Merge-tree proof (D371 final): landed iff merging the line into the save leaves the line's tree unchanged; a whitespace-only or merge-resolution change reads NOT landed; conflict = unknown with the paths (content may have landed under an earlier line). driving.md:271-277
-- Answers landed, unlanded or unknown with evidence; unknown never counts as landed anywhere (a hold, a refusal, a kept save): LANDEDUNKNOWN1. D371 note; D354 note; driving.md:276
+- Answers landed, unlanded or unknown with evidence; unknown never counts as landed anywhere (a hold, a refusal, a kept save): LANDEDUNKNOWN1. D371 note; driving.md:276
 - A proof is a port chosen by the repository's declared landing kind (local merge-tree today; hosted PR merged state, release, pin move later). Only code marks landed, never an agent's word. D371 note 2026-11-28
 - A squash of two sessions' work matches neither tree form (its tree holds the other's work, shared files differ): needed a third form, merging the branch adds nothing; ask it only if the line moved since the merge base (45 vs 39 git-start ceiling broke a test). FL SQUASHSEEN1 line 3473, SQUASHSEEN1b line 3442
 - Replayed (cherry-picked) landings gave commits new ids: sessions were told to rebase onto work already there; the walk judges beyond the cut by patch ids. FL REVIEWLANDED1 line 3351, LANDSYNC3 line 7359

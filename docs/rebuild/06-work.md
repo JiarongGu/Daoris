@@ -5,13 +5,13 @@ every question with five outcomes and a named next party, and ask root only what
 2,645 / 1,868 lines (`tools/units.json`), raised by the measured 3 / 58 of the second M2 run's flow (a vacancy a casting change
 walks again, the builder's mode in Settings) and a measured 2 / 2 of an agent's answer that told no tier, said in words, and before by the measured 140 / 58 over the 2,500 / 1,750 the M1 pass set when Work held
 877 lines and only the holder runner stood open. Since then it holds the holder runner, the supervisor's questions,
-the panel, the bus's requests and timers, Settings' rows for the policy (D394: the policy itself is Access's), and the asking of the one ruler for commands (its rules' words and
+the panel, the bus's requests and timers, Settings' rows for the policy (the policy itself is Access's), and the asking of the one ruler for commands (its rules' words and
 starting rules, root’s card's always, Settings' list, its lines unfolded where they ran past 200 characters), which replaced the command
 kinds Lines classed. Tests at most 0.7 of
 production. Builders read this note and `06-work-harvest.md`.
 
-## What stays from the settled rules (D354, D356, D32, D336; the harvest has the sources)
-- **One gate for every yes** (D394, D396; the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
+## What stays from the settled rules (the harvest has the sources)
+- **One gate for every yes** (the unit `Daoris.Access`, `18-policy.md`, `21-gate.md`). The policy is one list of rules in IAM's shape, held by Access's `Gate`; this unit asks it
   and puts what it says to a role or root. A Daoris act of its own (its verb, from the actor and channel it comes through, never from anyone's words; never a command) is the kernel's `Act`
   `land` or `ask.part` at a place (machine, group, repository), made in a role (the builder's); the rules that match decide,
   the strictest effect winning: `allow` (passes), `ask(resolver)` (a role answers, never from a session that made the work, or root) or `deny` (refused, nobody asked); no rule
@@ -19,11 +19,11 @@ production. Builders read this note and `06-work-harvest.md`.
   landing carries the paths its change touches, a renamed file under both names) apply it only when one of them matches; a glob that overruns its time applies only a rule
   stricter than allow. Paths are for a landing's rules alone. A home starts with rules, written out with the policy's first write and root's to change
   or delete like any: `* * machine allow` (the act `*` is every act with no pattern), `ask.part` the `supervisor`'s to ask, and `land` at the machine with the paths `daoris.json` and
-  `daoris.lock` root’s (D392; root adds the gate scripts and the brief to its globs where they want them guarded). Settings shows each act's effect at the machine
+  `daoris.lock` root’s (root adds the gate scripts and the brief to its globs where they want them guarded). Settings shows each act's effect at the machine
   with the rule that decides it, and for a landing the files of its rule as a line a glob; a press writes at once. The console's `policy set <act> <place>
   allow|deny|root|ask:<role> [paths…]` (an act is `land`, `ask.part`, `*` or `run:<pattern>`) and `policy remove <act> <place> [paths…]` write the same rules. The landing's card says root is asked because the
   change touches files the settings name only where the deciding rule has paths. The policy lives in the home, never in a repository: a branch cannot loosen it. A deny never refuses a press of root.
-- **The policy changes only by root's own act** (D394, superseding D354 point 6): a window press or a press at the host's seat, each a direct write whose channel Access
+- **The policy changes only by root's own act**: a window press or a press at the host's seat, each a direct write whose channel Access
   checks (root’s actor; an agent's or anonymous channel changes nothing), with no proposal and no accept: root’s "always" on their card, their *Save*, effect
   menu and held *Remove* in Settings, a pick on an act's row, the seat's `policy` line. Root is never evaluated. An agent's word, a relayed quote or a file saying
   "approved" never changes it.
@@ -35,13 +35,13 @@ production. Builders read this note and `06-work-harvest.md`.
   it says), counted from when it became vacant and kept in the question's facts and as a timer on the bus, so a restart keeps the count; each
   change of the casting counts it again with the hours it says then (a casting that cannot be read counts nothing again), so a vacancy of 0 sends it to root at once. Only then it reaches root once, as the final exit: one notice with the
   whole story (what, who held it and how long, why each could not, the one answer needed), told once, kept by the home.
-- **Root’s words reach work by one door, with no model in it** (`28-words.md`, D400). Said at a registered repository (the console's `open <repository> <words>`, the window's composer with its repository picked), they are
+- **Root’s words reach work by one door, with no model in it** (`28-words.md`). Said at a registered repository (the console's `open <repository> <words>`, the window's composer with its repository picked), they are
   kept as a `said` and open one session there at once: its title the first line cut at 80 columns (`Ledger.TitleOf`), its brief the words verbatim, its line started through `WorkOptions.Start`; no question is asked and
   no agent runs before the builder's. Said with no repository picked, the composer puts them to the Daoris assistant. `Work.PartAsync(ask, by)` is the one path that opens a session at a repository, for root’s say and
   for a builder's `ask_part` alike: the cycle refusal, then for a caller that is not root the gate's decision of `ask.part` at the repository's place (root passes undecided), then `opened`, the `part` request where a
   session asked it, and the start. A part asked again is the one found by its asker, repository and title under the said it was asked in; the same words said twice are two sessions.
 - **An agent's word never exits a session as landed.** A session exits as landed only on a `line@tip` code proved landed (Delivery's witness, checked by Lines against Copies) or, where its
-  work changed nothing, by root’s own *Finish* (an exit with neither a landed reference nor a reason), and with a reason otherwise. A session is open from its `opened` fact until its `exited` one (no take: D399, `27-session.md`); a builder's part (`ask_part`) is opened with its one `part` request (`23-part.md`), ended by the session's exit; nothing
+  work changed nothing, by root’s own *Finish* (an exit with neither a landed reference nor a reason), and with a reason otherwise. A session is open from its `opened` fact until its `exited` one (no take: `27-session.md`); a builder's part (`ask_part`) is opened with its one `part` request (`23-part.md`), ended by the session's exit; nothing
   leaves an exit; a title names nothing, the id does.
 - **A question to root carries** what it is in the asker's words, what yes does, what no does, where to look, how it
   is known, who asked on which model; construction refuses one without them. Those words are its holder's prompt's: root’s card says the act's kind
@@ -53,7 +53,7 @@ production. Builders read this note and `06-work-harvest.md`.
 public sealed record SaidId(string Value);                               // what root said: the ledger's `said` fact
 public sealed record SessionId(string Value);                             // Kernel's: `s-<8 hex>`, minted here when a session is opened; the one id of the piece of work
 public sealed record QuestionId(string Value);
-// `Rule`, `Decision` and `Effect` are Access's (D394, `18-policy.md`); `IWork.Access` is the one decision point this unit asks.
+// `Rule`, `Decision` and `Effect` are Access's (`18-policy.md`); `IWork.Access` is the one decision point this unit asks.
 
 public sealed record Question(string Asker, string Model, string? Role, bool ToRoot, string What, string IfYes,
     string IfNo, string WhereToLook, string HowKnown, DateTimeOffset Deadline, string Subject);   // all required when ToRoot
@@ -64,7 +64,7 @@ public interface IWork
     Task<SaidId> SayAsync(string words, Actor by, CancellationToken ct);       // the words, verbatim: `said`
     Task<Parted> PartAsync(PartAsk ask, Actor by, CancellationToken ct);       // the one open path: cycle, decision for a caller that is not root, `opened`, the part's request, the start
     Task ExitAsync(SessionId session, string? landed, string? reason, CancellationToken ct);   // `exited`: landed `line@tip`, a reason, or neither
-    Gate Access { get; }                                                         // the gate (D394, D396): decide, explain, and root's writes
+    Gate Access { get; }                                                         // the gate: decide, explain, and root's writes
     Task<Asked> AskAsync(Question question, Actor asker, CancellationToken ct);   // to a role's holder, or root; the question's id and its `review` request's
     Task AnswerAsync(QuestionId id, Outcome outcome, string words, Actor by, CancellationToken ct, string? tier = null);
     Task<QuestionAnswer> HeardAsync(Asked asked, CancellationToken ct);        // the reply of its request; TimedOut at its deadline
@@ -92,10 +92,10 @@ its inquiry as its own session and must be the one bound to the question.
   request it kept (Delivery's and Lines' facts name it), so no receipt is written. Withdrawn before it is answered (what it asked about has
   changed, or the asker is gone: `question.taken`, by ending its request), the question's requests end, nobody may answer it, and a wait on it
   reads a refusal.
-- The policy is one file in the home (`policy.json`, `{ revision, rules }`; a file of no such shape, the old `statements` among them, is unreadable, so every call goes to root until it is mended by hand, D396), read by the gate and held in memory while the file's time and length are
+- The policy is one file in the home (`policy.json`, `{ revision, rules }`; a file of no such shape, the old `statements` among them, is unreadable, so every call goes to root until it is mended by hand), read by the gate and held in memory while the file's time and length are
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
   naming who wrote it and the old and the new rule) and whether the policy could be read (`policy.unreadable`, `policy.restored`); the decisions are one `decided` fact each but a plain allow of a `run`, in `decided.jsonl`, a log of their own (a landing's once for its run, candidate and rule, at the act's start, where Delivery first acts on it).
-- **One ruler for commands** (D391, D394). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
+- **One ruler for commands** (D391). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
   Codex's rules are, on argv: Lines reads the ask (`Patterns`, lowering by the kernel's `Shell`) into the act's argv, Access keeps the rules, matches the act and decides. A shell tool's text (Claude's `Bash` and
   `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as
   `rawInput {command, cwd}` with the command a string, read in the machine's shell, PowerShell on Windows) lowers to its simple

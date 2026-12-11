@@ -46,7 +46,7 @@ sealed class Units : IDisposable
     public readonly Actors Actors;
     /// <summary>A repository's set-up: its plan and Apply's repository steps, with the doctrine command shipped beside the host.</summary>
     public readonly Setup Setup;
-    /// <summary>The units' facts routed, and the due times of their requests and timers (D387); the host runs its waiter.</summary>
+    /// <summary>The units' facts routed, and the due times of their requests and timers; the host runs its waiter.</summary>
     public readonly Bus Bus;
     /// <summary>The home's plugins: their install, grants and switches, the processes of those that speak, and the routes Delivery lands through.</summary>
     public readonly PluginsUnit Plugins;

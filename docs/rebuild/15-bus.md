@@ -1,8 +1,8 @@
-# The bus, plugins and agents' talk (D387)
+# The bus, plugins and agents' talk
 
 Purpose: one mechanism by which a fact wakes the work it makes due, an obligation always ends, a plugin extends the product
 from outside the Host, and agents ask one another, every producer an actor the core minted (D380). Designed from the old
-designs (D356, D64 and its siblings, FOUNDATION1, the event hook and channel designs, the fabric events, co-working, the
+designs (D64 and its siblings, FOUNDATION1, the event hook and channel designs, the fabric events, co-working, the
 cross-agent brainstorm, the session lifecycle) by Fable and Sol; their answers and the old designs' table are kept in the
 steward's scratch. Budget about 2,000 production lines across the Kernel, a new `Daoris.Plugins` unit and the wiring.
 The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
@@ -93,12 +93,12 @@ names the surface's digest.
   (`form { verb, label, field, prompt }`); a press on one is a `rows.press@1` request asked as the presser, with the row's own
   id and the verb, its payload in the frame to the plugin.
 - **Read and granted, served later:** `agents`, `servers` and `tools`. The two pull-request plugins become routes (`plugins/daoris-<host>/`
-  at the repository's root, each a unit of its own, TypeScript run by the toolchain's Node, D388); the event
+  at the repository's root, each a unit of its own, TypeScript run by the toolchain's Node); the event
   relay ends; the in-app browser waits for a desktop browser window.
 
 What root settled for plugins:
 
-- A plugin's sign-in comes from slice S (D388), in one of two ways: a token root gives the plugin's own settings row, which
+- A plugin's sign-in comes from slice S, in one of two ways: a token root gives the plugin's own settings row, which
   the plugin keeps in its own data folder; or a host CLI's own login (`gh`, `az`) that the manifest declares and root grants, which
   gives the plugin's process the user's profile environment. A sign-in refused by its host is said on that plugin's row.
 - Daoris holds no knowledge of any particular plugin: everything a plugin offers is contributed through its manifest, and a missing
@@ -160,7 +160,7 @@ correlation, drawn as story rows.
    twice; the seat shows what a plugin declares and switches it on only with the digest shown, its row only as it was read; a relative
    command starts the program of its app folder, never one it wrote into its data; an install follows no link and keeps the installed
    app until the new copy is whole; the unit's own folder names are no plugin's id. Then the pull-request route for real, in four
-   slices (D388):
+   slices:
    - **P1, the core's side** (Delivery, Copies, Kernel). Proofs: a run whose perform passed and whose line does not hold the
      candidate asks `route.state@1` under the same key at each recheck, once a round after 1, 4 and 16 minutes, then every 16, and
      open, merged (a hint: only Copies' proof lands it), broken (a sign-in refused among them) and timed out all leave it waiting; a pull

@@ -3,7 +3,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Drivers;
 
-/// <summary>What the transports that speak JSON-RPC lines to the agent's process share (D380, D387): starting it under the run's lease, the tools the run serves, the turn that is
+/// <summary>What the transports that speak JSON-RPC lines to the agent's process share (D380): starting it under the run's lease, the tools the run serves, the turn that is
 /// settled once however it ends, what an exit or an error reply says, and an ask handed to the gate. The ACP transport and the Codex transport are the two; each adds its protocol's own
 /// open, turn and answers.</summary>
 internal abstract class ProcessTransport : ITransport

@@ -1,4 +1,4 @@
-# The gate's words and its ledger (D396)
+# The gate's words and its ledger
 
 Slice 1 of the kernel route: Daoris is run as an operating system. A session is a process, one gate decides every outward act
 IAM-style, and root is root. This slice gives Access the route's words and the gate its ledger. It touches only Access, Work's settings and
@@ -8,7 +8,7 @@ Root is the seat's actor: the window, or a headless host's console seat; no othe
 
 ## The words
 
-| Today (D394) | Now |
+| Today | Now |
 |---|---|
 | `Pdp` | `Gate` |
 | `Statement(Principal, Action, Resource, Paths?, Effect, Reviewer?, ...)` | `Rule(Role, Act, Pattern?, Place, Paths?, Effect, Resolver?, Made, By, Used?, Uses)` |
@@ -20,7 +20,7 @@ Root is the seat's actor: the window, or a headless host's console seat; no othe
 
 ## Acts: only those with an enforcement point
 
-Searched by name across `src/`, each of the twelve of D394's closed list: ten have no enforcement point (`work.done`,
+Searched by name across `src/`, each of the twelve of the closed list: ten have no enforcement point (`work.done`,
 `work.accept`, `task.approve`, `work.recover`, `release.start`, `publish.outside`, `spend.money`, `direction.set`,
 `check.narrow`, `command.change`); their rules were settable and nothing obeyed them. They go with their catalogue words.
 What stays:
@@ -73,7 +73,7 @@ An agent's act is decided under its question's asker, a subject of its own that 
 ## Storage
 
 `policy.json` is `{ revision, rules }`; a rule may carry `until` (an instant) and `session` (an allow's end, `29-lifetimes.md`: both absent on an always, so a policy written before them reads as always).
-The gate reads every rule list through one filter (`Alive`: not past its `until`, its session open, and every session's or the call's own), checks the end at the act and sweeps dead rules at the next rule write; no timer runs. There is no reader of the old file (D396, compatible-builds), and it is never read as the starting
+The gate reads every rule list through one filter (`Alive`: not past its `until`, its session open, and every session's or the call's own), checks the end at the act and sweeps dead rules at the next rule write; no timer runs. There is no reader of the old file (compatible-builds), and it is never read as the starting
 rules, which would loosen what its root restricted: a file of `statements` is unreadable like any malformed one: every call goes to root, no write is taken, and the file is mended by hand. The rules' facts, in `rules.jsonl`, are `rule.made`, `rule.changed`, `rule.removed`, `rule.expired` (a rule whose time or session ended, swept at the next write),
 `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`.
 
@@ -85,7 +85,7 @@ the builder's sixteen `run` allows.
 ## What the gate decides
 
 Daoris's own acts (`land`, `ask.part`, and later `spend`) for every session, and commands only for roles
-cast `ask`. This is today's behaviour, kept as root’s answer to Q1 (D396).
+cast `ask`. This is today's behaviour, kept as root’s answer to Q1.
 
 ## Behaviours (one test each)
 

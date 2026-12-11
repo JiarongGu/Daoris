@@ -13,8 +13,8 @@ references Host.
 
 `DAORIS_HOME`, else `%LOCALAPPDATA%\Daoris`. A clean start (D379): nothing is read from the old install's home. Inside:
 `actors/` (the Kernel's record of every actor), `bus/` (the bus's journal, the due times of its requests and timers, and its subscribers'
-cursors, D387), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
-`lines/`), `repositories.json` (each registered repository: a name and its path), `policy.json` (Access's, D394) and `casting.json` (Work's), `host.log`
+cursors), `host.lock` (one host per home, held for its life, naming the holder), each unit's folder (`agents/`, `copies/`, `work/`, `delivery/`,
+`lines/`), `repositories.json` (each registered repository: a name and its path), `policy.json` (Access's) and `casting.json` (Work's), `host.log`
 (a line for each subject the bus stalled, each long-running task that ended with a fault, and each line npm printed) and `toolchain.json` with `toolchain/` (the agents'
 programs and their installs, Agents'; the tests point a kind at the stub by writing the record).
 `host.lock` holds `{ pid, pipe, since }` and stays readable to others while held.
@@ -25,7 +25,7 @@ programs and their installs, Agents'; the tests point a kind at the stub by writ
 Sessions over the home with Work's implementations of the kernel's ports, recovers (Copies reconciles its slots, Sessions
 reopens its lines and looks at each once, Delivery judges each open run once, and each session opened and not exited whose line never began, a
 start a host's end cut short, is started), runs the bus's waiter and Work's holder runner, and listens on a named pipe `daoris-<user>-<home hash>` (the user's name only keeps two homes' names apart;
-it limits nothing). There is no periodic look (D387): a fact, a holder's answer, an account's change or a bus timer wakes the run or the line it makes due. A
+it limits nothing). There is no periodic look: a fact, a holder's answer, an account's change or a bus timer wakes the run or the line it makes due. A
 subject whose subscriber throws, or runs past its bound, is stalled alone and shown as one `stalled` row (`rows stalled`) until the bus
 delivers it again. Each long-running task (the start's look at the runs, the pipe, the bus's waiter, the holder runner) is logged the moment
 it ends with a fault.
@@ -47,7 +47,7 @@ A write to `host.log` that fails is swallowed, counted and said on the error str
 | `say <line> "<words>"` / `stop <line> "<why>"` / `hand-over <line> <agent>` | Sessions' |
 | `map refresh [repository]` | the map (`33-map.md`) reads every registered repository (or the one named) again at its line's tip, only the files whose blob moved; what could not be read is said. Triggers are coalesced (one refresh at a time, at most one behind it) and also run at the host's start, when a repository is registered and at a session's end in Work; a repository that could not be read is listed as `not read: <name>: <why>` |
 | `rows [kind]` | every row source's current rows, printed as text (id, kind, state, waits on, since, deadline, title), children indented |
-| `policy set [--role r] <act> <place> allow, deny, root or ask:<role> [paths…]`, `policy remove …` | Root's direct write to the policy (Access, D394, D396) as root’s actor (the seat's), at once, each a `rule.*` fact; an act is `land`, `ask.part`, `*` or `run:<pattern>`, a harness pattern as one word |
+| `policy set [--role r] <act> <place> allow, deny, root or ask:<role> [paths…]`, `policy remove …` | Root's direct write to the policy (Access) as root’s actor (the seat's), at once, each a `rule.*` fact; an act is `land`, `ask.part`, `*` or `run:<pattern>`, a harness pattern as one word |
 
 `daoris-host <verb> …` run while a host serves is the anonymous client: it sends the press over the pipe, prints the answer, exits 0 on success and 1 on a refusal with its words.
 

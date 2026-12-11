@@ -13,7 +13,7 @@ public sealed class PluginRefusedException(string message, Daoris.Kernel.Rows.Wo
     public Daoris.Kernel.Rows.Words Reason { get; } = reason;
 }
 
-/// <summary>A plugin's `plugin.json` (D64, D387), read whole before anything runs: its id, its version, the wire it speaks, the command that starts it where
+/// <summary>A plugin's `plugin.json` (D64), read whole before anything runs: its id, its version, the wire it speaks, the command that starts it where
 /// it speaks, and its sections (`agents`, `servers`, `tools`, `routes`, `subscribes`, `rows`). Surface is what root grants: the command and each section's
 /// entries (`routes/land`), each with its declaration; a grant names the surface's digest, so a changed surface needs a new grant and a new version alone
 /// does not. Daoris knows no plugin by name: what one offers is what its manifest declares. The access it asks of root is in its surface too: `cli`, each

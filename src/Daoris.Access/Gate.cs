@@ -9,10 +9,10 @@ sealed record PolicyFile(int Revision, IReadOnlyList<Rule>? Rules);
 /// <summary>One decision as the ledger keeps it: who called (role, actor), the act, the place and paths, what was decided, by which resolver and rule, and why.</summary>
 public sealed record Decided(string? Role, string Actor, string Act, string Place, IReadOnlyList<string>? Paths, Effect Effect, string? Resolver, string Reason, string? Rule, string? Subject = null, string? Session = null, DateTimeOffset? Until = null);
 /// <summary>The log of the rules (`rules.jsonl`): `rule.made`, `rule.changed` and `rule.removed` with who wrote it, `rule.expired` (a rule whose time or session ended, swept at the next write: no `by`) and the old and the new rule (what tidying and Undo read),
-/// and `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`, a log of their own (D396).</summary>
+/// and `policy.unreadable` and `policy.restored`; the decisions are `decided` facts in `decided.jsonl`, a log of their own.</summary>
 sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string? By = null, int Revision = 0, Decided? Verdict = null);
 
-/// <summary>The gate (D394, D396; XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
+/// <summary>The gate (XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
 /// algorithm is strictest-wins (allow, then an ask of a role, then an ask of root, then deny; root where no rule matches); the ledger, one `decided` fact per decision but a
 /// plain allow of a `run`; and the held acts (D397: root holds every one, a role only by a rule; decided as any act is, D401) and the one write path (each write at once, a fact, bounded as D401 says: a tightening by a holder of `grant`, a loosening of a held act only where the writer holds it, of a pattern act by root alone). The policy is `policy.json` in the home, held in
 /// memory while the file is as it was read. Unreadable gives every act root, said once. A `run` rule's uses are counted in memory and written by the first use a minute or more past

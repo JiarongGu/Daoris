@@ -55,7 +55,7 @@ unless nothing is held.
 
 **A work's cost** is `Cost(Memory, Processors)` under the key `repository|kind|name` (a check's name, a session's
 role), kept in one small file in the home. Learned at each end from the job object the process already runs in
-(Hal's `HeldProcess.Usage`, D413): its peak memory, and its processor seconds over its wall seconds. The cost is the largest of
+(Hal's `HeldProcess.Usage`): its peak memory, and its processor seconds over its wall seconds. The cost is the largest of
 the last three, a tenth over (the old rule, reference `Review/Heavy/CheckAdmission.cs`, which needed two runs; one is
 enough here). Never run: the largest learned of its kind in the home; none: two priors in code, one session and one
 check, which the builder measures on this repository and which are read only until a key has run once. A copy's cost is
@@ -254,7 +254,7 @@ Landing (b) is built as section 6 says; where it departs:
   its request is opened for one turn, so in practice it is admitted at once, squeezed where the machine is busy. Each waits on its own row from `Scheduler.Wait` under its key:
   a reader's on its requirement row (`landing:role`), a holder's on its question row (the question's id; a holder at the machine counts under no repository).
 - **The place is held until the run ends** (`RunCore.End` in a `finally` of a cancel and a finish, and at a failure). A session teaches what it took (memory and processors) at a cancel or a finish (its normal
-  end is a cancel), never at a failure: since D404 a run lives one stretch of turns, so its processor time says what a busy turn takes. A session whose builder has nothing to do
+  end is a cancel), never at a failure: a run lives one stretch of turns, so its processor time says what a busy turn takes. A session whose builder has nothing to do
   ends its run at the turn's settle (it parks, `31-parking.md`), so no run rests between turns and none is watched for an exit: a say to an agent that exited reads the exit and
   ends the run. A cancelled run also clears its account's failure count, as a finished one does: it opened and nothing failed it.
   Rule 3 and fairness are judged per family: a session against the sessions held, a check or copy against the checks held. A session ask is judged against every session held, its own

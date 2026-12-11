@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Daoris.Access.Tests;
 
-/// <summary>The one gate (D394, D396): rules, one evaluation, one write path, one ledger.</summary>
+/// <summary>The one gate: rules, one evaluation, one write path, one ledger.</summary>
 public sealed class PolicyTests : IDisposable
 {
     static readonly CancellationToken Ct = CancellationToken.None;

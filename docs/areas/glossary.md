@@ -14,7 +14,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 |`Line` (a session)|`Session`, `StandingSession`, `SessionKind`, `SessionFact`, `SessionState`, `SessionRows`, `SessionDelivery`, `ISessionDeeds`, `SessionManager`|session, task|a session lasts across restarts and holds parts (conversations); it is not a login
 |`Rows.Act` (a row's button)|`RowAction`|menu action|it carries no arguments: a verb, its label, and what it opens or asks
 |`Shape.Line`|`Shape.Inline`|inline element|one row in a flow, not a block
-|the kernel's platform code (`Child`, `JobObject`, `HeldProcesses`, `ProgramResolution`, `WindowsMachine`)|`Daoris.Hal`, the contract, and `Daoris.Hal.Windows`, its implementation (D413, D416)|HAL, the system layer|it abstracts the system's processes, files, load and watching, not hardware; the Hal service references the contract and every other layer asks it through Hal's protocol (D418); only the surface composes an implementation
+|the kernel's platform code (`Child`, `JobObject`, `HeldProcesses`, `ProgramResolution`, `WindowsMachine`)|`Daoris.Hal`, the contract, and `Daoris.Hal.Windows`, its implementation (D416)|HAL, the system layer|it abstracts the system's processes, files, load and watching, not hardware; the Hal service references the contract and every other layer asks it through Hal's protocol (D418); only the surface composes an implementation
 |scheduler `Place`, `Ask`, private `Verdict`|`AdmissionLease`, `AdmissionRequest`, `AdmissionDecision`|scheduler admission|an exclusive key (a landing's) waits for its holder whatever the headroom; the rest is admitted on measured headroom, not a fixed quota
 |`AcpDoor`, `CodexDoor`, `ProcessDoor`, `IDoor`, `DoorStart`|`AcpTransport`, `CodexTransport`, `ProcessTransport`, `ITransport`, `TransportStart`|device transport|the connection a driver speaks over
 |Access `Verdict`|`Decided`|access decision|the stored property `PolicyFact.Verdict` keeps its key
@@ -41,7 +41,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
   call's `Outcome`.
 - **act**: what a principal asks to happen: a message the microkernel's gate decides; one with an effect is a request, whose start and end
   the kernel records (D414, `docs/rebuild/36-microkernel.md`).
-- **machine**: the machine's reading is the system layer's (`WindowsMachine`, D413); the "machine" place, `WorkOptions.Machine`.
+- **machine**: the machine's reading is the system layer's (`WindowsMachine`); the "machine" place, `WorkOptions.Machine`.
 - **usage**: `AccountUsage` is a provider's limits and spend; `Tokens`, `Spent` and the fact `Used` are clear.
 - **press**: the row's press and a button's act.
 - **principal**: whoever sends through a seat, in the microkernel (D414); a role or a kind is one of its attributes.

@@ -14,7 +14,7 @@ Builders read this note and `05-lines-harvest.md`.
 
 - A line is one quest's work; each part is one agent conversation, resumed only by the id kept from the wire; a part left
   is never resumed again, going back opens a new part. The old part ends before the new one opens. A builder with nothing to do holds no process: its part ends `Parked` at the
-  turn's settle, and a word opens a new part in the same conversation (`31-parking.md`, D404).
+  turn's settle, and a word opens a new part in the same conversation (`31-parking.md`).
 - One pure decision answers every trigger (a word kept, a turn's end, a limit, a red, a restart, a hand-over): resume,
   new part, wait (until when, why) or hold (why). It never walks accounts itself: it reads Agents' choice as handed. A walk
   happens once: the account judged is the account opened.
@@ -30,7 +30,7 @@ Builders read this note and `05-lines-harvest.md`.
   character weighs 3), oldest turns cut first, the cut said. Never handed: thoughts, tool output (but the last red's,
   bounded), a model's summary, an account's name. The first prompt fits 32,767 characters; past 30,000 the brief goes to a
   file the prompt names.
-- A line's look (at the start, and each time its timer on the bus wakes it, D387) never reads a tree, asks a check, makes a model call or
+- A line's look (at the start, and each time its timer on the bus wakes it) never reads a tree, asks a check, makes a model call or
   probes an account; decisions that must outlive a look live in the line's facts, and what is due at a time is a bus timer, kept across a
   restart.
 
@@ -67,7 +67,7 @@ public sealed class SessionManager : IDisposable   // the unit itself: there is 
   opens at a look or at its first word, asks other repositories' parts, exits with its Work session, takes the machine's admission, keeps every message, is told the place root looks at, and its delivery (none for a standing line). `Session`, `Asking` and
   `SessionManager` consult it and never branch on the kind; adding a difference adds a field. It is derived, never stored: `Started.Standing` is the one persisted mark (a restart skips a standing log), and the pure judges and rows
   that read a state (`SessionState.Owes`, the decider, the rows' acts and titles, the story's window) keep reading it.
-- **Standing lines.** A line with a conversation and no delivery (the assistant's, D405): `SessionManager.StandAsync(StandingSession)`. It has no repository, copy, landing or Work ledger
+- **Standing lines.** A line with a conversation and no delivery (the assistant's): `SessionManager.StandAsync(StandingSession)`. It has no repository, copy, landing or Work ledger
   session (D401 rejected a ledger session for her): it is named by the id its owner gives, which is its log's name (`sessions/<id>.jsonl`), and nothing but that log records it, so Work's ledger,
   `Restore` (which skips a standing log) and the exit (its kind never exits with a session) do not know it. Its owner gives, at every start, what the line does not store: its role (the seat that casts its
   agent, model and effort, the scheduler's role, the actor's scope), its working folder, the tools each part is served (as that part's actor; a builder's `ask`, `ask_part`, `say`, `done`
@@ -189,7 +189,7 @@ public sealed class SessionManager : IDisposable   // the unit itself: there is 
   parks an idle part before the next asks for its place. A landing seen while parked, or a session exited, opens nothing. A part opens only on a copy the line holds (one a restart freed
   is taken again), and words told to a part whose run ended at its open stay held for the next. Its row says it is parked and what it waits for (`lines.waits.landing`, `.part`, `.say`,
   `.parked`); a part between turns says `lines.waits.word`.
-- **End.** Once a session's exit is in the ledger, `SessionManager.EndOf` says how it ended for whoever asked for it (the assistant's hand-back, D405): landed (its line and full tip), finished with nothing to land, stopped by root, refused at its landing (Delivery's stop, in its own words), given up (another actor's stop, with its reason) or failed (its line never started), with the builder's last message as its closing words. Lines' own stop is told apart by its actor's kind and role (`Job`, `lines`), since its actor is minted again at each start; `EndingTests` holds landed, stopped, given up and refused (before and after a restart).
+- **End.** Once a session's exit is in the ledger, `SessionManager.EndOf` says how it ended for whoever asked for it (the assistant's hand-back): landed (its line and full tip), finished with nothing to land, stopped by root, refused at its landing (Delivery's stop, in its own words), given up (another actor's stop, with its reason) or failed (its line never started), with the builder's last message as its closing words. Lines' own stop is told apart by its actor's kind and role (`Job`, `lines`), since its actor is minted again at each start; `EndingTests` holds landed, stopped, given up and refused (before and after a restart).
 - **Restart.** At start, each open line whose part's process is gone is read from its facts: a part that was mid-turn, or whose ended turn was not yet decided, ends as lost (an idle one whose turn settled ends parked, and nothing is told until a word comes), the copy (its lease died
   with the host: Copies saved and freed it) is taken again from the line's branch once, at the line's resume and outside its gate (a part that needs it waits until the take ends), and returned by the line when it is over, and the
   conversation of a lost part resumes on its own account with a restart word when the account is ready, else a briefed part opens. A resume the agent

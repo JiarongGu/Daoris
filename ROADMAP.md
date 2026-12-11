@@ -4,7 +4,7 @@ Daoris runs a development company whose staff are agents (D193): the person owns
 its front desk, each repository is a department that owns its work, sessions are its staff, the fabric is how each
 department works, message levels keep its rhythm, the CLI and the connector are its network, knowledge is its growing
 know-how, and machines are its offices. The concept (written before the rebuild, in the reference area) maps each part to the
-mechanism that serves it. The desktop is where the owner sees and steers it (D45).
+mechanism that serves it. The desktop is where the owner sees and steers it.
 
 This file gives the forward sequence: the one order of the work. [TASKS.md](TASKS.md) holds open work and dependencies;
 [the archive](docs/task-archive.md) holds completion receipts. A design states a contract, not a
@@ -133,7 +133,7 @@ former phases, the retirement waves of 2026-11-30 and the unit waves of D379 are
 A pack needs a repository ready to adopt it. A new adapter needs measurements of its actual door.
 Account policy and session limits need usage evidence. A release needs the declared gates and
 rehearsals; adoption and publication remain the owner's call. Development is currently unpublished
-`0.0.x` (D105); the release workflow (rebuilt with the CI) owns version stamping.
+`0.0.x`; the release workflow (rebuilt with the CI) owns version stamping.
 
 The longer horizon was weighed before the rebuild in the future-directions review (reference area, `docs/archive/`).
 Its proposals require their own decisions before becoming work. Earlier milestones and the former

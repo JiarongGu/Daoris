@@ -8,7 +8,7 @@ namespace Daoris.Work;
 /// who wrote them and the tier that ran, and every bus request the round opened, in order.</summary>
 public sealed record PanelAnswer(Outcome Outcome, string Words, string? Said, string? By, string? Tier, IReadOnlyList<string> Requests);
 
-/// <summary>A brainstorm (D387): the asker's words to every `panel` row cast at its place, one holder an agent kind, each answering on its own in one
+/// <summary>A brainstorm: the asker's words to every `panel` row cast at its place, one holder an agent kind, each answering on its own in one
 /// round under one deadline (the casting's turn, never past two thirds of the time left to the asker's deadline) with a list of proposals; then the
 /// supervisor role's holder, given until the asker's deadline and the proposals that read, numbered P1..Pn across the lists in turn and named by no
 /// maker, groups, ranks and marks the hard to reverse unverified. A holder whose list does not read answers its question `Broken` in its own words; one

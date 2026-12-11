@@ -26,7 +26,7 @@ public sealed record PluginState(string Id, string Version, string Source, strin
 /// accepts by its digest.</summary>
 public sealed record PluginUpdate(bool Applied, string Version, string Digest, IReadOnlyList<string> Changes);
 
-/// <summary>A home's plugins (D387, `docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
+/// <summary>A home's plugins (`docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
 /// data folder of its own (`&lt;id&gt;/data`) an update never touches. Each act is held by the caller (`plugin.accept` adds, updates and accepts, `plugin.switch` switches; D397) and the unit records who acted; it is added off,
 /// its surface granted by the digest root saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
 /// ended when idle (`Running.cs`); its process's record is kept in `held` (by the process port the Host gives it there), and what it emits in `emitted`, the

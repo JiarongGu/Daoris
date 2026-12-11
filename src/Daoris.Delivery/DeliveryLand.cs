@@ -101,9 +101,9 @@ public sealed partial class Delivery
     /// <summary>How long a route's plugin has to answer that it performed the landing.</summary>
     static readonly TimeSpan RouteDeadline = TimeSpan.FromMinutes(5);
 
-    /// <summary>Lands through the route the declaration names (a plugin's, D387), under the key `&lt;landing&gt;/&lt;commit&gt;`, telling it the address of the
-    /// push remote (D388): the branch pushed where the declaration says push, the perform written as intended before it is sent (an outside effect,
-    /// D387.2), and `Landed` written only where Copies finds the candidate on the line, which each act first brings up to origin's (a merge on the host).
+    /// <summary>Lands through the route the declaration names (a plugin's), under the key `&lt;landing&gt;/&lt;commit&gt;`, telling it the address of the
+    /// push remote: the branch pushed where the declaration says push, the perform written as intended before it is sent (an outside effect),
+    /// and `Landed` written only where Copies finds the candidate on the line, which each act first brings up to origin's (a merge on the host).
     /// Until then the landing waits on `route`, woken by each request's end and its recheck. A pass (the perform's, or the state's that what was done stands
     /// open or merged) is told, and each recheck asks the key's state again: a merge it names is a hint, never the proof. A state refused (what was done
     /// was abandoned) ends the wait in the supervisor's decision, while the recheck still reads the line. A perform that did nothing (red) is told, then

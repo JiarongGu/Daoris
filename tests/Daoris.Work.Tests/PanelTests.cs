@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Work.Tests;
 
-/// <summary>A brainstorm (D387): the same words to each agent cast to the panel, one round, and the supervisor's synthesis of what they listed.</summary>
+/// <summary>A brainstorm: the same words to each agent cast to the panel, one round, and the supervisor's synthesis of what they listed.</summary>
 public class PanelTests
 {
     static string Cast(string role, string place, string agent, string extra = "") =>

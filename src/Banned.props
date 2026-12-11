@@ -1,5 +1,5 @@
 <Project>
-  <!-- The banned-API analyzer (design 52, D413): a project that imports this does not build where it calls a symbol BannedSymbols.txt names, one list for
+  <!-- The banned-API analyzer (design 52): a project that imports this does not build where it calls a symbol BannedSymbols.txt names, one list for
        every project that imports it. Imported by the microkernel (D414) and its tests, which start no process, touch no file and read no wall clock but
        through their ports; the units still to move onto the microkernel keep the import they had. The system layer (Hal), the Host and the programs
        start processes and import it not. -->

@@ -79,7 +79,7 @@ a harness ask of a role outside a session is decided at the repository whose roo
 (`Patterns.Read`'s `Places`, `Lines/RoleAsk.cs`), with `{repo}` that root; an ask naming no repository, or two, is
 decided at the machine. The card's *always* then offers that repository, its group or the machine, as a builder's does
 (`Work.cs`). This binds where her row's mode is `ask`. In `own`, the default, her harness decides and the gate hears
-nothing (D396, root’s first question there); the note does not change that default.
+nothing (root’s first question there); the note does not change that default.
 
 A rule at a repository's place governs her file tools; her shell commands are decided at the machine, because the paths a shell command names are not parsed (a known limit, not built).
 
@@ -99,8 +99,8 @@ and the brief. In order:
 5. the `part` request (`Work.cs`), whose reply is the outcome: the landed reference, nothing to land, or the
    reason given up.
 
-Three callers. `Verbs` for root's say: no `From` and no request, since nobody waits on it (D399 rejected a request
-with no asker). `Asking.PartAsync` for a builder: it keeps the unknown-repository refusal, its `Called` fact and the
+Three callers. `Verbs` for root's say: no `From` and no request, since nobody waits on it (a request
+with no asker was rejected). `Asking.PartAsync` for a builder: it keeps the unknown-repository refusal, its `Called` fact and the
 hearing of the reply (`Asking.cs`), and passes a callback so its `requested` and `replied` facts are
 written around the question as today. Her tool.
 
@@ -132,8 +132,7 @@ written around the question as today. Her tool.
 - **Her reply**: the tool answers at once, `asked part s-… of {repository}; it starts now`, or the refusal. The
   outcome arrives on the part's request, as any asker's does. She reads it at her next turn with `read_sessions`
   (new, read-only): the sessions whose `From` is her session (`PartsOf`), each with its request's reply, or its state
-  where the request is still open. A session's end wakes her (D405,
-  `17-assistant.md`): a note in her story starts her turn.
+  where the request is still open. A session's end wakes her (`17-assistant.md`): a note in her story starts her turn.
 
 ## 4. `configure`: asked for the first time, and never widening its holder
 
