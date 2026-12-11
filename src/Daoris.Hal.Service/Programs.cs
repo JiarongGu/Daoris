@@ -187,7 +187,7 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
             throw new ArgumentException("the environment's names are not the act's env");
         var pairs = labels.Select(label => (Label: label, Variable: Text(m, HalProtocol.SealedAs(label)) ?? "")).ToArray();
         var named = m.Attrs.All.Select(a => a.Key).Where(name => name.StartsWith($"{HalProtocol.Sealed}.", StringComparison.Ordinal));
-        if (labels.Distinct(StringComparer.Ordinal).Count() != labels.Length || !named.ToHashSet(StringComparer.Ordinal).SetEquals(labels.Select(HalProtocol.SealedAs))
+        if (!named.ToHashSet(StringComparer.Ordinal).SetEquals(labels.Select(HalProtocol.SealedAs))
             || pairs.Length != given.Sealed.Count || !given.Sealed.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(pairs.Select(p => p.Variable)))
             throw new ArgumentException("the sealed values are not the act's sealed, each label once with the variable its envelope stands under");
         return pairs;
