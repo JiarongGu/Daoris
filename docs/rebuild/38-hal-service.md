@@ -60,20 +60,20 @@ A request taken and then ended without its answer (at its deadline, by its asker
 is told to the box that took it, the notice's cause the request: `kernel.timed_out` at the deadline, `kernel.ended`
 when its asker took it back or ended. Before, a long act (a tree delete, a start) ran on for no one. The box's present
 reader holds the request, as it does to answer it, so an address bound again tells its new reader. A box no one live
-reads (a sink) is told nothing, nor one the asker reads itself: it took the request back, is ending, or hears the
-deadline as the asker. A request not yet taken has no taker to tell; its reader's take is refused.
+reads (a sink) is told nothing; one the asker reads itself is told as any other, its take a wait apart from its call
+(slice 4). A request not yet taken has no taker to tell; its reader's take is refused.
 
 ## 2. Attachments
 A seat sends a message with an attachment beside it (`Seat.SendAsync(message, attachment)`): a live object, a stream
-or a value the record must never hold, which the kernel keeps in memory only. It goes with the delivery to the reader
-the message was sent to, where that reader gets the body, and to no observer; an address bound again hands it, with
-what waits there, to its new reader. It is that reader's once the kernel accepts its take of the request or its
-settling of the message; a message given back before that is handed over again with it. Only a send that writes a
-message keeps one (a resend with a key already used brings none). The kernel disposes one whose message ends first
-(refused, reaching no reader, a request ended untaken, its reader's principal ended) and every one it holds when it
-stops, and goes on when one fails as it closes; a restart has none, so a reader handed a message without the
-attachment its kind needs refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): the right
-travels, never the bytes.
+or a value the record must never hold, which the kernel keeps in memory only. It never goes with a delivery: it is
+given to the reader the message was sent to, where that reader gets the body, and to no observer, when the kernel
+accepts that reader's take of the request (`Taken.Attachment`) or its settling of the message (what `Seat.Done`
+returns), and a reply's goes to its caller with the answer (slice 4). An address bound again leaves it, with what waits
+there, to its new reader; a take the record refused leaves it the kernel's. Only a send that writes a message keeps
+one (a resend with a key already used brings none). The kernel disposes one whose message ends first (refused,
+reaching no reader, a request ended untaken, its reader's principal ended) and every one it holds when it stops, and
+goes on when one fails as it closes; a restart has none, so a reader whose take brings none where its kind needs one
+refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): the right travels, never the bytes.
 
 ## 3. The Hal service and its protocol
 - **Projects.** `src/Daoris.Hal.Protocol` references the kernel only; `src/Daoris.Hal.Service` references the kernel,
@@ -93,14 +93,25 @@ travels, never the bytes.
 - **Busy** is that fault: the caller sends the act again as a timer (`NotBefore`) at the time it chooses; the service and
   the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
   sender as refused (the kernel's rule for any timer, and for a held message released into no address).
-- **The service** reads `hal`'s seat in order: it takes a request, acts, answers, then settles it; one act at a time
-  until slice 5 reads many. Its notices (a taken act ended first) wait for slice 5, the first long act.
-- **The calls** (`HalClient`) go from the caller's own seat and return each call's outcome: done (with a
-  stat's entry), the service's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended). A
-  call is known by its send's seq: the service's answer is its reply (`ReplyTo`, which only the act's holder may send, so
-  no other principal can end a call), a notice of the kernel's names it as its cause. The kernel answers a send before
-  it hands out what the send caused, so a message about a call not known yet waits for the sends in flight. A reply
-  it cannot read (another kind, a body that does not parse) ends its call `Other`. The
-  caller's own loop hands each delivery to `HalClient.TakeAsync`, which takes and settles the answers and notices
-  about its calls and leaves the rest to the caller (until slice 4 gives the kernel the call). A call cut by a restart is told interrupted to the next run's
-  seat, not this call. Paths cross as text: the protocol does not reference the platform.
+- **The service** reads `hal`'s seat in order: it takes a request (the take hands it the act's attachment and the
+  token its end fires, given to the platform where it takes one: a whole write), acts, answers, then settles it; one
+  act at a time until slice 5 reads many.
+- **The calls** (`HalClient`) are each one call of the caller's own seat (`Seat.CallAsync`, slice 4) and return its
+  outcome: done (with a stat's entry), the service's fault, or what the kernel said first (refused by the gate or an
+  ask, timed out, ended, interrupted). The kernel matches the service's reply, which only the act's holder may send,
+  so no other principal can end a call, and a caller needs no loop; a call's token takes the act back. A reply it
+  cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart is told
+  interrupted to the next run's seat, not this call. Paths cross as text: the protocol does not reference the platform.
+
+## 4. The kernel's call
+A seat's call is matched in the kernel's loop (design 59), as seL4's `Call`, Zircon's `zx_channel_call` and QNX's
+reply to a `rcvid` match theirs: registered at the send's step, before anything the send caused is handed out,
+matched where rows are handed out, and completed once the loop's own settling of the reply or notice is in the record
+(`36-microkernel.md`). A send refused at once (denied, no address, a key already used) completes at once. A take
+(`Seat.Take`, which replaced `Begin`) hands its reader the attachment and a token the request's end fires; the
+reader's own answer ends it without firing. A caller's cancel steps the caller's own `kernel.cancel`, which its rules
+must allow (the charter's or configuration's to give), or the call keeps to its deadline; carried out, the call ends
+`kernel.ended` and the taker's token fires, so an asker that took its own request has its act stopped too (slice 1's
+exception for a box the asker reads is gone). The record gains nothing: a crash before the settling leaves the reply
+owed to the next run's seat as a plain message, as `kernel.interrupted` is. The cost is one more group commit before
+a caller resumes, measured with the row budget (slice 9).

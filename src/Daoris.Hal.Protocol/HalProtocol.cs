@@ -16,8 +16,8 @@ public static class HalProtocol
 }
 
 /// <summary>The platform's seven kinds as the Hal service answered them, then what the kernel said first: the gate or an ask's holder refused the act, or there
-/// was no address; its deadline passed; it ended (taken back, or its holder ended).</summary>
-public enum Fault { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, Refused, TimedOut, Ended }
+/// was no address; its deadline passed; it ended (taken back, or its holder ended); it was interrupted (the kernel stopped, or the caller's seat left).</summary>
+public enum Fault { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, Refused, TimedOut, Ended, Interrupted }
 
 /// <summary>What a call came to: done, with a stat's entry where there is one, or a fault and why.</summary>
 public sealed record CallResult(Fault? Fault, string Reason = "", FileEntry? Entry = null)

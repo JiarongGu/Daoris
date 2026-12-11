@@ -5,8 +5,8 @@ using Daoris.Kernel;
 namespace Daoris.Hal.Service;
 
 /// <summary>The one holder of the platform on the bus (design 58). It reads the `hal` seat in order, one act at a time: a request of a known kind
-/// sent to `hal` it takes, acts on from the subject and attributes the gate read, answers to its asker and settles; any other request it answers
-/// Other; anything else it settles.</summary>
+/// sent to `hal` it takes, acts on from the subject and attributes the gate read (handing the platform the take's token where it takes one), answers
+/// to its asker and settles; any other request it answers Other; anything else it settles. What a take or a settling gives it is its own to dispose.</summary>
 public sealed class HalService(Seat seat, IFiles files)
 {
     /// <summary>Runs until the seat's inbox ends.</summary>
@@ -19,19 +19,19 @@ public sealed class HalService(Seat seat, IFiles files)
 
     async Task Serve(Delivery d)
     {
-        using var attachment = d.Attachment;
         var m = d.Message.Message;
         if (m.Request && d.Message.From is { } asker)
         {
             if (m.To != HalProtocol.Address || !HalProtocol.Acts.Contains(m.Kind))
                 await Answer(d.Message, asker, (FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
-            else if ((await seat.Begin(d).ConfigureAwait(false)).Verdict == Verdict.Delivered)
-                await Answer(d.Message, asker, await Act(m, attachment).ConfigureAwait(false)).ConfigureAwait(false);
+            else if (await seat.Take(d).ConfigureAwait(false) is { } taken)
+                using (taken.Attachment)
+                    await Answer(d.Message, asker, await Act(m, taken.Attachment, taken.Ended).ConfigureAwait(false)).ConfigureAwait(false);
         }
-        await seat.Done(d).ConfigureAwait(false);
+        (await seat.Done(d).ConfigureAwait(false))?.Dispose();
     }
 
-    async Task<(FileFaultKind? Fault, string Said)> Act(Message m, IDisposable? attachment)
+    async Task<(FileFaultKind? Fault, string Said)> Act(Message m, IDisposable? attachment, CancellationToken ended)
     {
         FilePath path;
         FilePath? target;
@@ -46,7 +46,7 @@ public sealed class HalService(Seat seat, IFiles files)
                     return (null, await files.StatAsync(path).ConfigureAwait(false) is { } e ? new FileEntry(e.Kind == EntryKind.Folder, e.Length, e.Modified).ToJson() : "");
                 case HalProtocol.Write:
                     var content = attachment as Stream ?? throw new FileFault(FileFaultKind.Other, path, "a write's content is its attachment, a stream");
-                    await files.WriteWholeAsync(path, await Whole(content).ConfigureAwait(false)).ConfigureAwait(false);
+                    await files.WriteWholeAsync(path, await Whole(content).ConfigureAwait(false), ended).ConfigureAwait(false);
                     break;
                 case HalProtocol.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
                 case HalProtocol.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;

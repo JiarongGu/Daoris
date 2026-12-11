@@ -48,11 +48,22 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   refused then, or finding no address, is told to its sender as refused, as is a held message released into no address.
   A notice is written only to a box someone live reads.
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
-  reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Begin`) before acting on
+  reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Take`) before acting on
   it, and a restart interrupts a taken act instead of running it again. A sender may attach a live object to a message
-  (`Attachments.cs`; a stream, a value the record must never hold): kept in memory only, handed to the reader the message was sent to
-  and to no observer, that reader's once it takes or settles the message, and disposed when its message ends first or
-  the kernel stops (`38-hal-service.md`).
+  (`Attachments.cs`; a stream, a value the record must never hold): kept in memory only and never handed with a
+  delivery, it is given to the reader the message was sent to, never an observer, when the kernel accepts that
+  reader's take (`Taken`) or settling (what `Seat.Done` returns), and disposed when its message ends first or the
+  kernel stops (`38-hal-service.md`).
+- **A call** (`Seat.CallAsync`) sends a message and awaits its reply or the kernel's word on it (refused, timed out,
+  ended, interrupted; released or refused for a held message that is no request). The loop registers it at the send's
+  step and matches, where it hands rows out, what is about it in a box its caller reads: a reply (only the request's
+  holder may send one) or a notice naming it as its cause. The loop settles such a row itself and completes the call
+  once that settling is in the record, the reply's attachment then the caller's: nothing of a call reaches the
+  caller's inbox, so a caller needs no loop. A take hands its reader a token that the notice of its request's end
+  fires (its deadline, its asker's cancel or end), a notice the loop settles too. A call's cancel sends its
+  principal's own `kernel.cancel`, judged like any message: carried out, the call ends `kernel.ended`; a reply already
+  written wins. Calls and takes are the run's: a seat leaving or the kernel stopping ends its calls interrupted and
+  fires its takes' tokens, and after a restart a reply reaches the seat as a plain message.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them.
 

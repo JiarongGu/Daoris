@@ -528,11 +528,11 @@ public static partial class Core
     }
 
     /// <summary>A request ends without its answer: closed, and told to the box that took it, so an act no one waits for can stop. A box no one live reads is
-    /// told nothing, nor one its asker reads, who knows already.</summary>
+    /// told nothing; one its asker reads is told as any other, its take a wait apart from its call.</summary>
     static void Abandon(State s, Changes x, OpenRequest r, string kind, DateTimeOffset now)
     {
         Close(s, x, r.Seq);
-        if (r.Taken && !(r.Asker is { } asker && s.Reads(asker, r.Holder))) Tell(s, x, kind, r.Holder, r.Subject, r.Seq, now);
+        if (r.Taken) Tell(s, x, kind, r.Holder, r.Subject, r.Seq, now);
     }
 
     // ---- time ----
