@@ -10,14 +10,14 @@ sealed class Attachments
     readonly List<(IDisposable Item, Message Message, long? Seq)> given = [];
     readonly List<(string Reader, long Seq)> settled = [];
 
-    /// <summary>A step of the batch: a send's attachment, kept only beside a message the send wrote (a resend with a key already used writes none); a take
-    /// or settling the core accepted.</summary>
+    /// <summary>A step of the batch: a send's attachment, kept only beside a message the send wrote (a resend with a key already used writes none) and the
+    /// gate let through (a refused message may not even have an address); a take or settling the core accepted.</summary>
     public void Stepped(Command command, IDisposable? item, Outcome outcome, long last)
     {
         switch (command)
         {
             case Command.Send s when item is not null:
-                given.Add((item, s.Message, outcome.Sent is { } sent && sent.Seq > last ? sent.Seq : null));
+                given.Add((item, s.Message, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.NoAddress) } sent && sent.Seq > last ? sent.Seq : null));
                 break;
             case Command.Begin b when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((b.Reader, b.Seq)); break;
             case Command.Ack a when outcome.Changes.Done.Contains((a.Reader, a.Seq)): settled.Add((a.Reader, a.Seq)); break;

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Daoris.Kernel;
 
 namespace Daoris.Machine;
@@ -66,35 +67,33 @@ public sealed class MachineClient(Seat seat)
         return await waiting.Task.ConfigureAwait(false);
     }
 
-    static long? About(Message m) => m.Kind switch
-    {
-        MachineKinds.Done or MachineKinds.Fault => m.ReplyTo,
-        Kinds.Refused or Kinds.TimedOut or Kinds.Ended or Kinds.Released => m.Cause,
-        _ => null,
-    };
+    static long? About(Message m) => m.ReplyTo ?? (m.Kind is Kinds.Refused or Kinds.TimedOut or Kinds.Ended or Kinds.Released ? m.Cause : null);
 
-    /// <summary>Whether the message is about a known call: one that ends it completes it; a release only settles.</summary>
+    /// <summary>Whether the message is about a known call: a reply or a notice that ends it completes it; a release only settles.</summary>
     bool Settle(long seq, Message m)
     {
-        var result = m.Kind switch
-        {
-            MachineKinds.Done or MachineKinds.Fault => Read(m),
-            Kinds.Refused => new CallResult(Fault.Refused, m.Kind),
-            Kinds.TimedOut => new CallResult(Fault.TimedOut, m.Kind),
-            Kinds.Ended => new CallResult(Fault.Ended, m.Kind),
-            _ => null,
-        };
+        TaskCompletionSource<CallResult>? waiting;
         lock (gate)
         {
-            if (result is null) return calls.ContainsKey(seq);
-            if (!calls.Remove(seq, out var waiting)) return false;
-            waiting.SetResult(result);
-            return true;
+            if (!calls.TryGetValue(seq, out waiting)) return false;
+            if (m.ReplyTo is null && m.Kind == Kinds.Released) return true;
+            calls.Remove(seq);
         }
+        waiting.SetResult(m.ReplyTo is not null ? Read(m) : new CallResult(m.Kind switch
+        {
+            Kinds.Refused => Fault.Refused, Kinds.TimedOut => Fault.TimedOut, _ => Fault.Ended,
+        }, m.Kind));
+        return true;
     }
 
-    static CallResult Read(Message m) => m.Kind == MachineKinds.Fault
-        ? new CallResult(Enum.GetValues<Fault>().FirstOrDefault(f => f <= Fault.Other && f.ToString() == (m.Attrs[MachineKinds.FaultKind] as Value.Text)?.V, Fault.Other),
-            m.Text ?? "")
-        : new CallResult(null, Entry: m.Body.Length > 0 ? FileEntry.FromJson(m.Body) : null);
+    /// <summary>The port's reply, its only answer: one the client cannot read ends the call as Other.</summary>
+    static CallResult Read(Message m)
+    {
+        if (m.Kind == MachineKinds.Fault)
+            return new CallResult(Enum.GetValues<Fault>().FirstOrDefault(f => f <= Fault.Other && f.ToString() == (m.Attrs[MachineKinds.FaultKind] as Value.Text)?.V, Fault.Other),
+                m.Text ?? "");
+        if (m.Kind != MachineKinds.Done) return new CallResult(Fault.Other, $"the machine answered {m.Kind}");
+        try { return new CallResult(null, Entry: m.Body.Length > 0 ? FileEntry.FromJson(m.Body) : null); }
+        catch (JsonException e) { return new CallResult(Fault.Other, e.Message); }
+    }
 }

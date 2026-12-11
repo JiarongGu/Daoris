@@ -93,7 +93,8 @@ travels, never the bytes.
   stat's entry), the port's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended). A
   call is known by its send's seq: the port's answer is its reply (`ReplyTo`, which only the act's holder may send, so
   no other principal can end a call), a notice of the kernel's names it as its cause. The kernel answers a send before
-  it hands out what the send caused, so a message about a call not known yet waits for the sends in flight. The
+  it hands out what the send caused, so a message about a call not known yet waits for the sends in flight. A reply
+  it cannot read (another kind, a body that does not parse) ends its call `Other`. The
   service's own loop hands each delivery to `MachineClient.TakeAsync`, which takes and settles the answers and notices
   about its calls and leaves the rest to the service. A call cut by a restart is told interrupted to the next run's
   seat, not this call. Paths cross as text: the client does not reference the platform.
