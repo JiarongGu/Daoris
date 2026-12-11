@@ -30,11 +30,7 @@ public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Mes
 public enum Verdict { Delivered, Scheduled, Held, Denied, NoAddress }
 
 /// <summary>What a send came to: its sequence, its verdict, why where it was not delivered, and what a kernel verb made (a principal's or a condition's id).</summary>
-public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null)
-{
-    /// <summary>The seat of the principal a create made, its sender's, where the create asked for it (`seat`); the loop's to hand, never the core's.</summary>
-    public Seat? Seat { get; init; }
-}
+public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 
 /// <summary>A message handed to a reader, and the how-many-th time it is handed to it.</summary>
 public sealed record Delivery(string Reader, Stored Message, int Attempt);

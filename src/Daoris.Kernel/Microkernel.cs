@@ -58,8 +58,7 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The id of a charter member, for the opener to attach its seat.</summary>
     public long Member(string name) => members[name];
 
-    /// <summary>A seat for the principal: what it sends is stamped as the principal's, and it reads the principal's boxes. Who gets which seat is the opener's to decide,
-    /// beyond the seat a create hands its maker (<see cref="Sent.Seat"/>); the kernel trusts the code that holds a seat, never what a message says.</summary>
+    /// <summary>A seat for the principal: what it sends is stamped as the principal's, and it reads the principal's boxes. Who gets which seat is the opener's to decide.</summary>
     public Seat Attach(long principal)
     {
         var seat = new Seat(this, principal);
@@ -131,7 +130,7 @@ public sealed class Microkernel : IAsyncDisposable
             while (batch.Count < Batch && inbox.Reader.TryRead(out var w)) batch.Add(w);
             var now = clock.GetUtcNow();
             var changes = new Changes();
-            var stepped = new List<(Work.Do Do, Outcome Outcome, Answer? AtOnce, long Last)>();
+            var stepped = new List<(Work.Do Do, Outcome Outcome, Answer? AtOnce)>();
             foreach (var w in batch)   // seats come and go whatever becomes of the batch's commands
                 switch (w)
                 {
@@ -153,7 +152,7 @@ public sealed class Microkernel : IAsyncDisposable
                     var last = state.LastSeq;
                     var outcome = Core.Step(state, d.Command, now);
                     changes.Add(outcome.Changes);
-                    stepped.Add((d, outcome, d is { Caller: { } c, Command: Command.Send } ? Waits.AtOnce(c.Request, outcome.Sent!, last, state) : null, last));
+                    stepped.Add((d, outcome, d is { Caller: { } c, Command: Command.Send } ? Waits.AtOnce(c.Request, outcome.Sent!, last, state) : null));
                     attachments.Stepped(d.Command, d.Attachment, outcome, last);
                 }
                 if (!changes.Empty)
@@ -194,7 +193,7 @@ public sealed class Microkernel : IAsyncDisposable
                 }
             var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, seats, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
             waits.Ended(changes);   // before any sender hears: an end it asked for has ended its principal's waits
-            for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(Seated(stepped[i].Do, stepped[i].Outcome.Sent, stepped[i].Last), given[i]));
+            for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(stepped[i].Outcome.Sent, given[i]));
             try
             {
                 Dispatch(now);
@@ -206,16 +205,6 @@ public sealed class Microkernel : IAsyncDisposable
             }
             Arm(clock.GetUtcNow());
         }
-    }
-
-    /// <summary>A send's answer, with the seat its create hands its sender (<see cref="Core.Seated"/>), joined before anything is handed out. A call's
-    /// create hands none, as its answer names nothing made.</summary>
-    Sent? Seated(Work.Do d, Sent? sent, long last)
-    {
-        if (d is not { Caller: null, Done: not null, Command: Command.Send send } || Core.Seated(state, send, sent, last) is not { } made) return sent;
-        var seat = new Seat(this, made);
-        seats.Add(seat);
-        return sent! with { Seat = seat };
     }
 
     /// <summary>Hands each seat, for each box it reads, every message owed there that is not lent out, is ready, and is not being carried out. A row about a
@@ -280,7 +269,7 @@ public sealed class Microkernel : IAsyncDisposable
 
 /// <summary>A principal's place on the bus: it sends as that principal, and reads the principal's boxes. A reader settles what it is handed: done with it,
 /// or given back. A call awaits its answer here, never in the inbox.</summary>
-public sealed class Seat : IAsyncDisposable, IDisposable
+public sealed class Seat : IAsyncDisposable
 {
     readonly Microkernel kernel;
     readonly Channel<Delivery> deliveries = Channel.CreateUnbounded<Delivery>(new UnboundedChannelOptions { SingleWriter = true });
@@ -315,12 +304,9 @@ public sealed class Seat : IAsyncDisposable, IDisposable
     internal void Hand(Delivery d) => deliveries.Writer.TryWrite(d);
     internal void Close() => deliveries.Writer.TryComplete();
 
-    /// <summary>Leaves: it reads nothing more, and its calls and takes end. As a message's attachment that no reader took, the kernel disposes it so.</summary>
-    public void Dispose() => kernel.Leave(this);
-
     public ValueTask DisposeAsync()
     {
-        Dispose();
+        kernel.Leave(this);
         return ValueTask.CompletedTask;
     }
 }

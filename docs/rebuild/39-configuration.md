@@ -48,16 +48,16 @@ from a purpose brief by two designers of different families, the stronger asked 
   bindings: the charter denies them.
 
 ## Sessions
-- **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id, its role and place (a workspace,
-  and a repository or a room, never both: prepare refuses a place that names both), and a key, so a resend makes no
-  second principal. Configuration resolves the profile, registers its rule set if no session carries that profile yet,
-  creates an unnamed principal (one per attempt; it lives one run), sets `kind=agent`, `role`, `place`, `session`,
-  `provider` (from the cast) and `profile`, binds the queues the role serves, and replies with what is given (harness
-  mode, doors, environment, cast) and the two hashes; the new principal's seat rides beside the reply (`seat` in the
-  create, note 36). A reply the kernel refuses (its request ended first: the runtime's call cancelled, its deadline
-  past, its asker ended) reaches no one, and the kernel disposes the seat; configuration, its send refused, ends the
-  principal. A reply delivered and dropped before the runtime takes it (its principal ends first) has its seat disposed
-  with no word to configuration, so the principal lives without a seat for its one run: slice 4's to settle.
+- **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id and its attempt, and its role and
+  place (a workspace, and a repository or a room, never both: prepare refuses a place that names both). A resend is
+  recognised by the session's id and attempt, and makes no second principal. Configuration resolves the profile,
+  registers its rule set if no session carries that profile yet, creates the session's principal (unnamed, one per
+  attempt; it lives one run), sets `kind=agent`, `role`, `place`, `session`, `provider` (from the cast) and `profile`,
+  binds the queues the role serves, and replies with the principal's id, what is given (harness mode, doors,
+  environment, cast) and the two hashes. The runtime, Daoris's own code, is given that principal's seat by the wiring,
+  by its id (`Microkernel.Attach`), as `hal` is. A reply the kernel refuses (its request ended first: the runtime's
+  call cancelled, its deadline past, its asker ended) reaches no one, and configuration, its send refused, ends the
+  principal.
 - **Release.** `config.session.release@1` ends the principal it made, and its profile with it (a set no live session
   carries is retired). The kernel's end leaves the queues bound to the ended principal's box, and the kernel has no
   unbind: what is sent to them waits there until configuration binds each to the next session serving the role,
@@ -105,15 +105,14 @@ Hal's protocol) and its tests. Its message kinds move into a protocol project wh
 runtime, layer 3), as Hal's did.
 
 ## Slices
-1. The kernel: a principal's maker receives its seat, and a seat may ride beside a message (D25). Built 2026-12-12:
-   a create asks for its seat (`seat`) and its answer carries it (`Sent.Seat`, `36-microkernel.md`).
+1. The kernel: nothing. A maker's seat was built and removed on 2026-12-12 (D25's note): the wiring attaches a
+   session's principal by id.
 2. The settings (pure): the shape, the merge, a profile with origins and its two hashes, a version refused with a
    sentence. Built 2026-12-12: `SettingsFile.Read` (a text, its scope and whether it is grants) and `Profile.Resolve`
    (the files, a place and a role) in `Daoris.Configuration`, each hash a SHA-256 over the resolved content.
 3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, `config.asks`
    bound and every ask answered no with a sentence.
-4. Prepare and release: the principal per attempt, its attributes, the open profile's rule set, the seat beside the
-   reply.
+4. Prepare and release: the principal per attempt, its attributes, the open profile's rule set, its id in the reply.
 5. Doors in full and restricted mode; a restricted session's ask refused.
 6. A change while running.
 7. Asks to the owner, and "always".

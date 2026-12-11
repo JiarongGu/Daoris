@@ -47,13 +47,6 @@ public static partial class Core
         return (principal.Id, null);
     }
 
-    /// <summary>The principal whose seat a send hands its sender: a create that asks for it (`seat`), written by this send (a resend of its key is the
-    /// first send, and hands none), answered with a live principal its sender made, never one another made (a charter member's name answers with that
-    /// member).</summary>
-    internal static long? Seated(State s, Command.Send send, Sent? sent, long last) =>
-        send.Message.Kind == Kinds.PrincipalCreate && sent?.Made is { } made && sent.Seq > last && s.Live(made) && s.Principals[made].StartedBy == send.From
-        && Body(send.Message) is { } b && Flag(b, "seat") ? made : null;
-
     static (long?, string?) Stop(State s, Changes x, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "principal") is not { } id || !s.Live(id)) return (null, "only a live principal ends");
