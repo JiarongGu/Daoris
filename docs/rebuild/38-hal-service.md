@@ -112,8 +112,9 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
   said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply, which only the act's holder may send,
   so no other principal can end a call, and a caller needs no loop; a call's token takes the act back. A reply it
-  cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart is told
-  interrupted to the next run's seat, not this call. Paths cross as text: the protocol does not reference the platform.
+  cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart ends
+  `Interrupted` as its run's kernel stops; what its act came to reaches the caller's next seat as a plain message
+  (`kernel.interrupted` for an act taken, the reply of one carried out in the new run; section 9). Paths cross as text: the protocol does not reference the platform.
 
 ## 4. The kernel's call
 A seat's call is matched in the kernel's loop (design 59), as seL4's `Call`, Zircon's `zx_channel_call` and QNX's
