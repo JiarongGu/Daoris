@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using static Daoris.Hal.Service.HalService;
@@ -8,12 +7,12 @@ namespace Daoris.Hal.Service;
 
 /// <summary>The groups the Hal service opened and the programs it started, by name, and the acts on them (`38-hal-service.md`, section 6). Each is its
 /// opener's or starter's, and an act on it names that owner; whose acts may reach whose things is the rules' to say, never the service's.</summary>
-sealed class Programs(Seat seat, IProcesses processes)
+sealed class Programs(Seat seat, IProcesses processes, IPaths paths)
 {
     readonly ConcurrentDictionary<string, Held> table = new(StringComparer.Ordinal);
     volatile bool stopping;
 
-    sealed record Held(long Owner, IAsyncDisposable Thing, string Tell, long Request, string Program = "");
+    sealed record Held(long Owner, IAsyncDisposable Thing);
 
     public static bool Within(string name, string around) => name == around || name.StartsWith(around + "/", StringComparison.Ordinal);
 
@@ -25,8 +24,7 @@ sealed class Programs(Seat seat, IProcesses processes)
     public static long? EndOf(Stored row) =>
         row.From is null && row.Message.Kind == Kinds.Ended && row.Message.Attrs["principal"] is Value.Number id ? (long)id.V : null;
 
-    /// <summary>An act on a group or a program; none where it is left unanswered, its request having ended before the program was handed over.</summary>
-    public async Task<Reply?> Act(Taken taken, long asker)
+    public async Task<Reply> Act(Taken taken, long asker)
     {
         var (m, seq) = (taken.Request.Message, taken.Request.Seq);
         try
@@ -44,7 +42,7 @@ sealed class Programs(Seat seat, IProcesses processes)
                     table.TryRemove(m.Subject, out _);
                     await ending.DisposeAsync().ConfigureAwait(false);
                     break;
-                case HalProtocol.Start: return await Start(m, seq, asker, taken.Attachment as ProgramEnvironment, taken.Ended).ConfigureAwait(false);
+                case HalProtocol.Start: return Start(m, seq, asker, taken.Attachment as ProgramEnvironment);
                 case HalProtocol.StopTree: Named<ITree>(m, HalProtocol.Tree).RequestStop(); break;
                 case HalProtocol.KillTree: Named<ITree>(m, HalProtocol.Tree).Kill(); break;
                 default:
@@ -73,8 +71,8 @@ sealed class Programs(Seat seat, IProcesses processes)
         try
         {
             var held = group.Cap(caps);
-            table[name] = new Held(asker, group, tell, seq);
-            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), Undelivered: () => Forget(name));
+            table[name] = new Held(asker, group);
+            return new(null, HalProtocol.ToBody(new GroupOpened(name, Answered(held))), After: delivered => delivered ? Task.CompletedTask : Forget(name));
         }
         catch (Exception)
         {
@@ -83,40 +81,41 @@ sealed class Programs(Seat seat, IProcesses processes)
         }
     }
 
-    async Task<Reply?> Start(Message m, long seq, long asker, ProgramEnvironment? given, CancellationToken ended)
+    /// <summary>The tree is held before the answer, so a principal's end or the stop reaches it; its end is watched once the answer is delivered, so the
+    /// record holds the start's done before its end, and a tree whose answer reached no one is forgotten, no end told.</summary>
+    Reply Start(Message m, long seq, long asker, ProgramEnvironment? given)
     {
-        var program = Text(m, HalProtocol.Program) ?? throw new ArgumentException("a start names its program");
-        Subject(m, program);
+        var program = PathOf(m, HalProtocol.Program);
+        Subject(m, program.Text);
         var (names, values) = (Texts(m, HalProtocol.Env), given?.Values ?? new Dictionary<string, string>());
         if (names.Length != values.Count || !values.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(names))
             throw new ArgumentException("the environment's names are not the act's env");
         var group = Text(m, HalProtocol.Group);
-        var spec = new StartSpec(program, Texts(m, HalProtocol.Args), values, PathOf(m, HalProtocol.Cwd));
+        var spec = new StartSpec(paths.ToSystem(program), Texts(m, HalProtocol.Args), values, PathOf(m, HalProtocol.Cwd));
         var tell = Text(m, HalProtocol.Tell) ?? Boxes.Of(asker);
         var started = Place(m, group).Start(spec);
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
-        if (ended.IsCancellationRequested)
-        {
-            await Quietly(tree).ConfigureAwait(false);
-            return null;
-        }
         var name = group is null ? $"{seq}" : $"{group}/{seq}";
-        var held = table[name] = new Held(asker, tree, tell, seq, program);
-        _ = Watch(name, held, tree);
-        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Quietly(tree)));
+        table[name] = new Held(asker, tree);
+        return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), new ProgramStreams(tree.Input, tree.Output, tree.Error, () => _ = Quietly(tree)),
+            delivered =>
+            {
+                if (!delivered) return Forget(name);
+                _ = Watch(name, tree, new Message(HalProtocol.ProcEnded, tell, name)
+                {
+                    Cause = seq, Attrs = Attrs.None.With(HalProtocol.Tree, name).With(HalProtocol.Program, program.Text).With(HalProtocol.For, asker),
+                });
+                return Task.CompletedTask;
+            });
     }
 
-    async Task Watch(string name, Held held, ITree tree)
+    /// <summary>A tree leaves at its end, which is told as the event given, with how it ended.</summary>
+    async Task Watch(string name, ITree tree, Message ended)
     {
         var exit = await tree.Exited.ConfigureAwait(false);
         table.TryRemove(name, out _);
-        await Say(new Message(HalProtocol.ProcEnded, held.Tell, name)
-        {
-            Cause = held.Request, Key = $"ended:{name}",
-            Attrs = Attrs.None.With(HalProtocol.Tree, name).With(HalProtocol.End, exit.Kind.ToString()).With(HalProtocol.Code, exit.Code)
-                .With(HalProtocol.Program, held.Program).With(HalProtocol.For, held.Owner),
-        }).ConfigureAwait(false);
+        await Say(ended with { Attrs = ended.Attrs.With(HalProtocol.End, exit.Kind.ToString()).With(HalProtocol.Code, exit.Code) }).ConfigureAwait(false);
     }
 
     /// <summary>An event, Hal's own message, judged and kept by the record (one refused is a row as well); none once Daoris stops.</summary>
@@ -127,10 +126,13 @@ sealed class Programs(Seat seat, IProcesses processes)
         catch (Exception) { }   // the kernel stopped
     }
 
-    /// <summary>A principal ended: its groups and trees leave at once and are disposed, each tree's end told; then the kernel's row is settled.</summary>
+    /// <summary>A principal ended: its groups and trees leave the table as the row is read, and are disposed off the reader, each tree's end told; then
+    /// the kernel's row is settled.</summary>
     public async Task Ended(long owner, Func<Task> settle)
     {
-        await Task.WhenAll(Leave((_, held) => held.Owner == owner).Select(Quietly)).ConfigureAwait(false);
+        var theirs = Leave((_, held) => held.Owner == owner);
+        await Task.Yield();
+        await Task.WhenAll(theirs.Select(Quietly)).ConfigureAwait(false);
         try { await settle().ConfigureAwait(false); }
         catch (Exception) { }   // the kernel stopped
     }
@@ -179,9 +181,4 @@ sealed class Programs(Seat seat, IProcesses processes)
 
     static long? Whole(Message m, string name, long most) =>
         Number(m, name) is not { } n ? null : n == Math.Floor(n) && Math.Abs(n) < most ? (long)n : throw new ArgumentException($"{name} is a whole number");
-
-    static double? Number(Message m, string name) => m.Attrs[name] switch { null => null, Value.Number n => n.V, _ => throw new ArgumentException($"{name} is a number") };
-
-    static ImmutableArray<string> Texts(Message m, string name) =>
-        m.Attrs[name] switch { null => [], Value.Texts l => l.V, _ => throw new ArgumentException($"{name} is a list of texts") };
 }

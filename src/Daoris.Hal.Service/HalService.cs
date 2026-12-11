@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
@@ -12,11 +13,12 @@ public sealed class HalService
     readonly Programs programs;
     readonly int many;
 
-    /// <summary><paramref name="many"/>, how many acts it carries out at once, is its opener's to give; below one is refused.</summary>
-    public HalService(Seat seat, IFiles files, IProcesses processes, int many)
+    /// <summary><paramref name="many"/>, how many acts it carries out at once, is its opener's to give; below one is refused. A program is named by its
+    /// path, handed to the processes in <paramref name="paths"/>' spelling.</summary>
+    public HalService(Seat seat, IFiles files, IProcesses processes, IPaths paths, int many)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
-        (this.seat, this.files, this.many, programs) = (seat, files, many, new Programs(seat, processes));
+        (this.seat, this.files, this.many, programs) = (seat, files, many, new Programs(seat, processes, paths));
     }
 
     /// <summary>Runs until the seat's inbox ends and the acts in flight have finished, then ends every group and program it holds, telling no end.</summary>
@@ -64,15 +66,15 @@ public sealed class HalService
                 await Answer(d.Message, asker, Reply.Failed(FileFaultKind.Other, $"Hal does {m.Kind} only when it is sent to {HalProtocol.Address}")).ConfigureAwait(false);
             else if (await seat.Take(d).ConfigureAwait(false) is { } taken)
                 using (taken.Attachment)
-                    if (await (onFiles ? Act(m, taken.Attachment, taken.Ended) : programs.Act(taken, asker)).ConfigureAwait(false) is { } reply)
-                        await Answer(d.Message, asker, reply).ConfigureAwait(false);
+                    await Answer(d.Message, asker, await (onFiles ? Act(m, taken.Attachment, taken.Ended) : programs.Act(taken, asker)).ConfigureAwait(false))
+                        .ConfigureAwait(false);
         }
         await Settle(d).ConfigureAwait(false);
     }
 
     async Task Settle(Delivery d) => (await seat.Done(d).ConfigureAwait(false))?.Dispose();
 
-    async Task<Reply?> Act(Message m, IDisposable? attachment, CancellationToken ended)
+    async Task<Reply> Act(Message m, IDisposable? attachment, CancellationToken ended)
     {
         FilePath path;
         FilePath? target;
@@ -87,7 +89,7 @@ public sealed class HalService
                     return new(null, await files.StatAsync(path).ConfigureAwait(false) is { } e ? HalProtocol.ToBody(new FileEntry(e.Kind == EntryKind.Folder, e.Length, e.Modified)) : "");
                 case HalProtocol.Write:
                     var content = attachment as Stream ?? throw new FileFault(FileFaultKind.Other, path, "a write's content is its attachment, a stream");
-                    await files.WriteWholeAsync(path, await Whole(content).ConfigureAwait(false), ended).ConfigureAwait(false);
+                    await files.WriteWholeAsync(path, await Whole(content, ended).ConfigureAwait(false), ended).ConfigureAwait(false);
                     break;
                 case HalProtocol.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
                 case HalProtocol.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
@@ -134,29 +136,43 @@ public sealed class HalService
     /// <summary>An attribute as the gate read it, none where absent; one of another kind is refused, the act not being what a rule read.</summary>
     internal static string? Text(Message m, string name) => m.Attrs[name] switch { null => null, Value.Text t => t.V, _ => throw new ArgumentException($"{name} is a text") };
 
-    static async Task<ReadOnlyMemory<byte>> Whole(Stream content)
+    internal static double? Number(Message m, string name) => m.Attrs[name] switch { null => null, Value.Number n => n.V, _ => throw new ArgumentException($"{name} is a number") };
+
+    internal static ImmutableArray<string> Texts(Message m, string name) =>
+        m.Attrs[name] switch { null => [], Value.Texts l => l.V, _ => throw new ArgumentException($"{name} is a list of texts") };
+
+    static async Task<ReadOnlyMemory<byte>> Whole(Stream content, CancellationToken ended)
     {
         var whole = new MemoryStream();
-        await content.CopyToAsync(whole).ConfigureAwait(false);
+        await content.CopyToAsync(whole, ended).ConfigureAwait(false);
         return whole.GetBuffer().AsMemory(0, (int)whole.Length);
     }
 
-    /// <summary>Replies to the asker; a reply the kernel does not deliver undoes what the act made, where the act says how.</summary>
+    /// <summary>Replies to the asker, then tells the act whether the reply was delivered; a send that throws is told as not delivered.</summary>
     async Task Answer(Stored request, long asker, Reply reply)
     {
         var to = Boxes.Of(asker);
-        var sent = await seat.SendAsync(reply.Fault is { } fault
-            ? new Message(HalProtocol.Fault, to, request.Message.Subject)
-            {
-                ReplyTo = request.Seq, Attrs = Attrs.None.With(HalProtocol.FaultKind, fault), Text = reply.Said.ReplaceLineEndings(" "),
-            }
-            : new Message(HalProtocol.Done, to, request.Message.Subject) { ReplyTo = request.Seq, Body = reply.Said }, reply.Beside).ConfigureAwait(false);
-        if (sent.Verdict != Verdict.Delivered && reply.Undelivered is { } undo) await undo().ConfigureAwait(false);
+        var delivered = false;
+        try
+        {
+            delivered = (await seat.SendAsync(reply.Fault is { } fault
+                ? new Message(HalProtocol.Fault, to, request.Message.Subject)
+                {
+                    ReplyTo = request.Seq, Attrs = Attrs.None.With(HalProtocol.FaultKind, fault), Text = reply.Said.ReplaceLineEndings(" "),
+                }
+                : new Message(HalProtocol.Done, to, request.Message.Subject) { ReplyTo = request.Seq, Body = reply.Said }, reply.Beside).ConfigureAwait(false))
+                .Verdict == Verdict.Delivered;
+        }
+        finally
+        {
+            if (reply.After is { } after) await after(delivered).ConfigureAwait(false);
+        }
     }
 }
 
-/// <summary>An act's answer: done, its body and what goes beside it, or a fault's kind and why; and what undoes the act where the reply is not delivered.</summary>
-sealed record Reply(string? Fault, string Said, IDisposable? Beside = null, Func<Task>? Undelivered = null)
+/// <summary>An act's answer: done, its body and what goes beside it, or a fault's kind and why; and what the act does once its reply was sent, given
+/// whether it was delivered.</summary>
+sealed record Reply(string? Fault, string Said, IDisposable? Beside = null, Func<bool, Task>? After = null)
 {
     public static Reply Failed(Enum kind, string why) => new(kind.ToString(), why);
 }

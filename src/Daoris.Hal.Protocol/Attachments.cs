@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Daoris.Hal.Protocol;
 
 /// <summary>A program's three streams, beside a start's reply and never in the record: bytes flow straight between its caller and the program. Disposing
@@ -17,10 +19,10 @@ public sealed class ProgramStreams(Stream input, Stream output, Stream error, Ac
 }
 
 /// <summary>A start's environment, beside the act and never in the record: the act's `env` names its variables, and that is what the gate reads. The values
-/// are copied as it is made, so the names the service compares are the names it starts with.</summary>
+/// are a frozen copy made with it, so the names the service compares are the names it starts with.</summary>
 public sealed class ProgramEnvironment(IReadOnlyDictionary<string, string> values) : IDisposable
 {
-    public IReadOnlyDictionary<string, string> Values { get; } = new Dictionary<string, string>(values, StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, string> Values { get; } = values.ToFrozenDictionary(StringComparer.Ordinal);
 
     public void Dispose() { }
 }

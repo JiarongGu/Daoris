@@ -95,8 +95,8 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
   sender as refused (the kernel's rule for any timer, and for a held message released into no address).
 - **The service** reads `hal`'s seat in order and carries out several acts at once (section 5): it takes a request as
-  its act starts (the take hands it the act's attachment and the token its end fires, given to the platform where it
-  takes one: a whole write and a delete), acts, answers, then settles it.
+  its act starts (the take hands it the act's attachment and the token its end fires, which bounds a whole write, its
+  content's copy included, and a delete), acts, answers, then settles it.
 - **The calls** (`HalClient`) are each one call of the caller's own seat (`Seat.CallAsync`, slice 4) and return its
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
   said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply, which only the act's holder may send,
@@ -138,22 +138,32 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   never overlaps a file's. An act reaches the thing it names; an open or a start reaches the group it is in, and one in no
   group reaches nothing.
 - **Owner.** Every act on a group or a tree carries `owner`, the principal that opened or started it (a number, as the
-  gate reads `msg.sender`); the service refuses `BadName` where it is false or absent, and where an act in the machine's
-  place names one. A new group's or tree's owner is its asker. "Only its own" is then a rule (`msg.owner Eq msg.sender`),
-  and the service decides nothing about whose.
+  gate reads `msg.sender`); the service refuses `BadName` where it is false or absent. An open with no `in` and a start
+  with no `group` act in the machine's place, which no one owns: one that names an `owner` is refused `BadName`. A new
+  group's or tree's owner is its asker. "Only its own" is then a rule (`msg.owner Eq msg.sender`), and the service
+  decides nothing about whose.
 - **The acts**, each a request to `hal` with a deadline whose subject is the name it acts on (`hal` where it acts in the
-  machine's place, a start's its program), refused `BadName` where it differs, as a file act's path; an attribute of
-  another kind than the act reads is refused `BadName` too, the act not being what a rule read:
+  machine's place, a start's its program's path), refused `BadName` where it differs, as a file act's path; an attribute
+  of another kind than the act reads is refused `BadName` too, the act not being what a rule read. `tell` lets Hal send
+  an act's events to the address the asker names, which a rule reading `msg.tell` on the ask limits:
   - `group.open@1`: `in` and `owner` (absent: the machine's place), `tell`, `memory_notice`, `processors`, `processes`,
     each absent unless given. Done: `{group, caps}`, the caps as the platform holds them.
   - `group.cap@1`: `group`, `owner` and the three caps, the whole set replacing the last; an invalid cap (at or below
     zero, a count that is no whole number) is `BadName`. Done: the caps as held.
   - `group.stop@1` asks every program in the group and in its groups to stop, `group.kill@1` ends them and the group goes
     on, `group.end@1` ends it and answers once all in it ended: each `group` and `owner`.
-  - `proc.start@1`: its subject and `program` the program as given, `args` (a list of texts), `cwd` (a path in its one
-    printed form, as a file act's), `env` (the variables' names, a list), `group` and `owner` (absent: the machine's
-    place), `tell`. The values are the act's attachment (`ProgramEnvironment`), never recorded; names other than `env`'s
-    are refused `BadName`. Done: `{tree, pid}`, and beside the reply the program's streams (`ProgramStreams`).
+  - `proc.start@1`: its subject and `program` the program's path in its one printed form, read as `cwd` is (a bare
+    name, or a name relative to the working folder, is refused `BadName`) and handed to the platform in the system's
+    spelling (`IPaths.ToSystem`); `args` (a list of texts), `cwd` (a path in its one printed form, as a file act's), `env`
+    (the variables' names, a list), `group` and `owner` (absent: the machine's place), `tell`. The values are the act's
+    attachment (`ProgramEnvironment`, a frozen copy), never recorded; names other than `env`'s are refused `BadName`.
+    Done: `{tree, pid}`, and beside the reply the program's streams (`ProgramStreams`).
+  - A program is named by its path. The platform keeps its search on a PATH, which the service does not offer: a search
+    over values the gate never read would add what it did not judge, and the record could not say what ran. How a caller
+    finds a program is the gate's program identity, a later item of this layer, due before any layer lets agents start
+    programs under rules on names. On Windows a path with no extension is completed from PATHEXT, a value the gate does
+    not read, so a rule holds to the folder and the name unless it names the extension too; a start's fault may name the
+    file found, the path given with that extension.
   - `proc.stop@1` asks a program to stop, `proc.kill@1` ends it: `tree`, `owner`. A tree that ended is forgotten:
     `NotFound`.
   - `proc.environment@1`: the platform's required environment in the body, which the caller copies into its starts, since
@@ -166,23 +176,32 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
 - **Events**, Hal's own messages, so judged and kept by the record (one refused is a row all the same, and the service
   goes on):
   - `proc.ended@1` to the start's `tell` (absent: the asker's box): `tree`, `end` (`Finished`, `Stopped`, `Killed`),
-    `code`, `program`, `for` (the starter); its cause the start, its key `ended:<tree>`.
+    `code`, `program`, `for` (the starter); its cause the start. Its tree is watched only once the start's reply was
+    delivered, so the record holds a start's done before its end, and a start whose reply reached no one tells no end.
+    It carries no key: one watch sends it once, and the kernel would keep a key for ever.
   - `group.reached@1` to the open's `tell` (absent: the asker's box): `group`, `cap` (`MemoryNotice`, `Processes`),
     `for`; its cause the open. It ends and slows nothing: slowing is the hearer's `group.cap@1`.
 - **Streams.** Bytes flow straight between the caller and the platform; the service copies none. Disposing the streams
   releases the tree, disposed once, which kills it where it still runs; an ended tree is kept until its caller lets go.
-  The protocol references the kernel only, so the service hands the streams what releases the tree.
-- **The table.** The service holds one, name to owner, group or tree, `tell` and its request, safe under many acts at
-  once. A tree leaves at its end, its event sent; a group at its end.
+  The protocol references the kernel only, so the service hands the streams what releases the tree. A caller's seat
+  that leaves before the reply leaves the streams, with the reply, to its principal's next seat; the principal's end ends
+  the program.
+- **The table.** The service holds one, name to the group or tree and its owner, safe under many acts at once; what only
+  a tree's end needs (its `tell`, its start, its program) goes with the watch of it. A tree leaves at its end, its event
+  sent; a group at its end.
 - **Each end reaches the programs.**
   - A principal ends: the kernel writes `kernel.ended` (attribute `principal`) to its parent's box. Whoever opens the
     service binds `hal` an observer address, `hal.ends` (`HalProtocol.Ends`: kind `kernel.ended`, to and subject
-    `principal/*`, so a request's end told to its asker passes by). The inbox's reader handles such a row itself, at once
-    and taking no place (only a row with no sender, of that kind, carrying `principal`): that owner's groups and trees
-    leave the table and are disposed, each tree's `proc.ended@1` (`Killed`) following, and the row is settled.
-  - A start's request ends before its hand-over: once the platform's start returns, a fired take token disposes the tree,
-    unanswered. A reply the kernel refuses has its attachment disposed by the kernel, which releases the tree; an open's
-    reply not delivered disposes its group.
+    `principal/*`), so the notice reaches Hal only where its subject is a principal's box, and a request's end told to
+    its asker passes by. The inbox's reader handles such a row itself once it reads it, taking no place (only a row with
+    no sender, of that kind, carrying `principal`): that owner's groups and trees leave the table as the row is read and
+    are disposed off the reader, each tree's `proc.ended@1` (`Killed`) following, and the row is settled.
+  - A start is always answered. The take's token fires also when Hal's own seat leaves with the request still open, so a
+    start does not read it; where the request truly ended, the kernel refuses the reply and disposes its streams, which
+    releases the tree. The tree is held before the answer, so a principal's end or the stop still reaches it; once the
+    reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree is then
+    watched, or forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
+    not delivered. Every act is bounded by its request's end: a whole write's copy of its content takes the token too.
   - Daoris stops: once the inbox ends, the service waits for its acts, then disposes every outermost group and loose
     tree, and tells no end.
 - **The platform** gains a group's ask to stop (`IGroup.RequestStop`, over the trees `Group` already holds); a start

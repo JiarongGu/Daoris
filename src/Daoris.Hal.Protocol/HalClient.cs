@@ -48,7 +48,8 @@ public sealed class HalClient(Seat seat)
     public Task<CallResult> EndGroupAsync(string group, long owner, DateTimeOffset deadline, CancellationToken cancel = default) =>
         Plain(On(HalProtocol.EndGroup, HalProtocol.Group, group, owner), deadline, null, null, cancel);
 
-    /// <summary>Starts a program in the group named, or in the machine's place. Its environment travels beside the act, never in the record, the act naming
+    /// <summary>Starts the program at a path (in its one printed form, as `cwd`) in the group named, or in the machine's place: Hal searches for none. Its
+    /// environment travels beside the act, never in the record, the act naming
     /// its variables. Done: the tree's name, the process id and the program's streams, the caller's to dispose, which lets the program go. Its end is told to
     /// `tell`, or the caller's box.</summary>
     public async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> environment,
