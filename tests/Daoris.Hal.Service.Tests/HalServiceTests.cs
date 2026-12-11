@@ -567,7 +567,8 @@ public sealed class HalServiceTests
             Interlocked.Exchange(ref busy, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' is held by another program") : base.WriteWholeAsync(path, content, ct);
     }
 
-    /// <summary>The files, holding each whole write, delete and watch's release as it starts until the test lets it go or its token fires.</summary>
+    /// <summary>The files, holding each whole write and delete as it starts until the test lets it go or its token fires, and each watch's release until
+    /// the test lets it go.</summary>
     sealed class Held(IFiles inner) : Through(inner)
     {
         readonly Channel<Hold> started = Channel.CreateUnbounded<Hold>();
