@@ -150,6 +150,8 @@ public sealed class HalServiceTests
         Assert.True(deleting.Token.IsCancellationRequested);
     }
 
+    const string Stub = "/tools/stub";   // the behaviour stub, as the stand-in holds it
+
     static readonly Dictionary<string, string> NoVariables = [];
 
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
@@ -175,14 +177,14 @@ public sealed class HalServiceTests
         var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
         static Condition Deny(string name, Op op, string value) =>
             new(0, Effect.Deny, new Match(HalProtocol.Start, HalProtocol.Address, [new Test($"msg.{name}", op, Value.Of(value))]));
-        await rig.Policy("guard", Deny(HalProtocol.Program, Op.Eq, "tool"), Deny(HalProtocol.Cwd, Op.Eq, "/secret"), Deny(HalProtocol.Env, Op.Has, "TOKEN"),
+        await rig.Policy("guard", Deny(HalProtocol.Program, Op.Eq, "/tools/tool"), Deny(HalProtocol.Cwd, Op.Eq, "/secret"), Deny(HalProtocol.Env, Op.Has, "TOKEN"),
             Deny(HalProtocol.Group, Op.Eq, group));
         CallResult[] refused =
         [
-            await hal.StartAsync("tool", ["exit 0"], "/work", NoVariables, rig.Until),   // a program the platform would not find: refused, not NotFound
-            await hal.StartAsync("stub", ["exit 0"], "/secret", NoVariables, rig.Until),
-            await hal.StartAsync("stub", ["exit 0"], "/work", new Dictionary<string, string> { ["TOKEN"] = "x" }, rig.Until),
-            await hal.StartAsync("stub", ["exit 0"], "/work", NoVariables, rig.Until, group: group, owner: rig.CallerId),
+            await hal.StartAsync("/tools/tool", ["exit 0"], "/work", NoVariables, rig.Until),   // a program the platform would not find: refused, not NotFound
+            await hal.StartAsync(Stub, ["exit 0"], "/secret", NoVariables, rig.Until),
+            await hal.StartAsync(Stub, ["exit 0"], "/work", new Dictionary<string, string> { ["TOKEN"] = "x" }, rig.Until),
+            await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: group, owner: rig.CallerId),
         ];
         Assert.All(refused, r => Assert.Equal(Fault.Refused, r.Fault));
     }
@@ -192,12 +194,12 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var (hal, line, secret) = (rig.Hal, $"line-{Guid.NewGuid():N}", $"secret-{Guid.NewGuid():N}");
-        using var echo = (await hal.StartAsync("stub", ["readline; exit 0"], "/work", NoVariables, rig.Until)).Value!.Streams!;
+        using var echo = (await hal.StartAsync(Stub, ["readline; exit 0"], "/work", NoVariables, rig.Until)).Value!.Streams!;
         await Echoes(echo, line);
 
         var required = (await hal.EnvironmentAsync(rig.Until)).Value!;   // the caller copies what the platform needs into its start
         var given = new Dictionary<string, string>(required) { ["DAORIS_SECRET"] = secret };
-        using var env = (await hal.StartAsync("stub", ["env SystemRoot; env DAORIS_SECRET; exit 0"], "/work", given, rig.Until)).Value!.Streams!;
+        using var env = (await hal.StartAsync(Stub, ["env SystemRoot; env DAORIS_SECRET; exit 0"], "/work", given, rig.Until)).Value!.Streams!;
         var output = new StreamReader(env.Output);
         Assert.Equal(new string?[] { required["SystemRoot"], secret }, new[] { await output.ReadLineAsync(Patience.Token), await output.ReadLineAsync(Patience.Token) });
 
@@ -207,26 +209,29 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task A_program_that_finishes_one_stopped_and_one_killed_are_each_told_at_tell_caused_by_its_start()
+    public async Task A_program_that_finishes_one_stopped_and_one_killed_are_each_told_at_tell_after_its_start_is_answered_and_caused_by_it()
     {
-        await using var rig = await Rig.Open();
-        var hal = rig.Hal;
-        async Task<ProgramStarted> Start(string script) => (await hal.StartAsync("stub", [script], "/work", NoVariables, rig.Until)).Value!;
-        var finishes = await Start("exit 3");
+        await using var rig = await Rig.Open(around: processes => new Loose(processes) { EndsFirst = spec => spec.Arguments[0] == "exit 3" });
+        var (hal, listener) = (rig.Hal, await rig.Caller("listener"));
+        async Task<ProgramStarted> Start(string script, string? tell = null) => (await hal.StartAsync(Stub, [script], "/work", NoVariables, rig.Until, tell: tell)).Value!;
+        var finishes = await Start("exit 3", Boxes.Of(listener.Id));   // it ended before its start was answered
         var stopped = await Start("onbreak 7; print ready; hang");
         var killed = await Start("hang");
         Assert.Equal("ready", await Line(stopped.Streams!.Output));   // it took the signal before the ask
         Assert.True((await hal.StopAsync(stopped.Tree, rig.CallerId, rig.Until)).Done);
         Assert.True((await hal.KillAsync(killed.Tree, rig.CallerId, rig.Until)).Done);
 
-        var told = new Dictionary<string, Message>();
-        for (var each = 0; each < 3; each++)
+        var told = new Dictionary<string, Message> { [finishes.Tree] = await rig.Told(listener.Seat) };
+        for (var each = 0; each < 2; each++)
             if (await rig.Told() is var m && Text(m, HalProtocol.Tree) is { } tree) told[tree] = m;
         Assert.Equal(("Finished", 3d), (Text(told[finishes.Tree], HalProtocol.End), Number(told[finishes.Tree], HalProtocol.Code)));
         Assert.Equal(("Stopped", 7d), (Text(told[stopped.Tree], HalProtocol.End), Number(told[stopped.Tree], HalProtocol.Code)));
         Assert.Equal("Killed", Text(told[killed.Tree], HalProtocol.End));
-        Assert.All(told, t => Assert.Equal((HalProtocol.ProcEnded, long.Parse(t.Key), rig.CallerId, "stub"),
+        Assert.All(told, t => Assert.Equal((HalProtocol.ProcEnded, long.Parse(t.Key), rig.CallerId, Stub),
             (t.Value.Kind, t.Value.Cause, (long)Number(t.Value, HalProtocol.For)!, Text(t.Value, HalProtocol.Program))));   // a tree in no group is named by its start
+        var record = rig.Record();
+        int At(string kind, Func<Message, long?> about, string tree) => record.FindIndex(m => m.Kind == kind && about(m) == long.Parse(tree));
+        Assert.All(told.Keys, tree => Assert.InRange(At(HalProtocol.Done, m => m.ReplyTo, tree), 0, At(HalProtocol.ProcEnded, m => m.Cause, tree) - 1));
     }
 
     [Fact]
@@ -236,8 +241,8 @@ public sealed class HalServiceTests
         var hal = rig.Hal;
         var opened = (await hal.OpenGroupAsync(rig.Until, caps: new GroupCaps(Processes: 1))).Value!;
         Assert.Equal(new GroupCaps(Processes: 1), opened.Caps);
-        using var first = (await hal.StartAsync("stub", ["echo"], "/work", NoVariables, rig.Until, group: opened.Group, owner: rig.CallerId)).Value!.Streams!;
-        var second = await hal.StartAsync("stub", ["exit 0"], "/work", NoVariables, rig.Until, group: opened.Group, owner: rig.CallerId);
+        using var first = (await hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until, group: opened.Group, owner: rig.CallerId)).Value!.Streams!;
+        var second = await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: opened.Group, owner: rig.CallerId);
         Assert.Equal(Fault.AtCap, second.Fault);
         var reached = await rig.Told();
         Assert.Equal((HalProtocol.GroupReached, opened.Group, "Processes", long.Parse(opened.Group)),
@@ -252,28 +257,30 @@ public sealed class HalServiceTests
         var (hal, me) = (rig.Hal, rig.CallerId);
         var outer = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
         var inner = (await hal.OpenGroupAsync(rig.Until, within: outer, owner: me)).Value!.Group;
-        var program = (await hal.StartAsync("stub", ["hang"], "/work", NoVariables, rig.Until, group: inner, owner: me)).Value!;
+        var program = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: inner, owner: me)).Value!;
         Assert.StartsWith($"{inner}/", program.Tree);
         Assert.True((await hal.KillGroupAsync(outer, me, rig.Until)).Done);
         var ended = await rig.Told();
         Assert.Equal((program.Tree, "Killed"), (Text(ended, HalProtocol.Tree), Text(ended, HalProtocol.End)));
         Assert.True((await hal.EndGroupAsync(outer, me, rig.Until)).Done);
-        Assert.Equal(Fault.GroupEnded, (await hal.StartAsync("stub", ["exit 0"], "/work", NoVariables, rig.Until, group: inner, owner: me)).Fault);
+        Assert.Equal(Fault.GroupEnded, (await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: inner, owner: me)).Fault);
     }
 
     [Fact]
-    public async Task A_principal_that_ends_ends_its_trees_and_groups_and_anothers_run_on()
+    public async Task A_principal_that_ends_ends_its_trees_and_groups_with_all_in_them_and_anothers_elsewhere_run_on()
     {
         await using var rig = await Rig.Open();
         var (a, b) = (await rig.Caller("a"), await rig.Caller("b"));
-        var alone = (await a.Hal.StartAsync("stub", ["hang"], "/work", NoVariables, rig.Until, tell: rig.CallerBox)).Value!;
+        var alone = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, tell: rig.CallerBox)).Value!;
         var group = (await a.Hal.OpenGroupAsync(rig.Until)).Value!.Group;
-        var inGroup = (await a.Hal.StartAsync("stub", ["hang"], "/work", NoVariables, rig.Until, group: group, owner: a.Id, tell: rig.CallerBox)).Value!;
-        using var other = (await b.Hal.StartAsync("stub", ["echo"], "/work", NoVariables, rig.Until)).Value!.Streams!;
+        var inGroup = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, owner: a.Id, tell: rig.CallerBox)).Value!;
+        var theirs = (await b.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, owner: a.Id, tell: rig.CallerBox)).Value!;
+        using var other = (await b.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!.Streams!;
         await rig.End(a.Id);
-        Message[] ended = [await rig.Told(), await rig.Told()];
-        Assert.Equal(new[] { alone.Tree, inGroup.Tree }.Order(), ended.Select(m => Text(m, HalProtocol.Tree)!).Order());
-        Assert.All(ended, m => Assert.Equal(("Killed", (double)a.Id), (Text(m, HalProtocol.End), Number(m, HalProtocol.For))));
+        Message[] ended = [await rig.Told(), await rig.Told(), await rig.Told()];
+        Assert.Equal(new Dictionary<string, double?> { [alone.Tree] = a.Id, [inGroup.Tree] = a.Id, [theirs.Tree] = b.Id },
+            ended.ToDictionary(m => Text(m, HalProtocol.Tree)!, m => Number(m, HalProtocol.For)));   // another's program in its group too
+        Assert.All(ended, m => Assert.Equal("Killed", Text(m, HalProtocol.End)));
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillGroupAsync(group, a.Id, rig.Until)).Fault);   // its group left with it
         await Echoes(other, "still");
     }
@@ -284,7 +291,7 @@ public sealed class HalServiceTests
         Loose loose = null!;
         await using var rig = await Rig.Open(around: processes => loose = new Loose(processes, hold: true));
         var deadline = rig.Clock.Now.AddSeconds(30);
-        var start = rig.Hal.StartAsync("stub", ["hang"], "/work", NoVariables, deadline);
+        var start = rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, deadline);
         await loose.Began.WaitAsync(Patience.Token);
         await rig.Clock.UntilWaiting(deadline, Patience.Token);
         rig.Clock.Now = deadline;
@@ -297,7 +304,7 @@ public sealed class HalServiceTests
     public async Task A_program_whose_streams_its_caller_lets_go_ends()
     {
         await using var rig = await Rig.Open();
-        var started = (await rig.Hal.StartAsync("stub", ["hang"], "/work", NoVariables, rig.Until)).Value!;
+        var started = (await rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!;
         started.Streams!.Dispose();
         var ended = await rig.Told();
         Assert.Equal((HalProtocol.ProcEnded, started.Tree, "Killed"), (ended.Kind, Text(ended, HalProtocol.Tree), Text(ended, HalProtocol.End)));
@@ -310,8 +317,8 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open(around: processes => loose = new Loose(processes));
         var hal = rig.Hal;
         var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
-        using var inGroup = (await hal.StartAsync("stub", ["print ready; hang"], "/work", NoVariables, rig.Until, group: group, owner: rig.CallerId)).Value!.Streams!;
-        using var alone = (await hal.StartAsync("stub", ["hang"], "/work", NoVariables, rig.Until)).Value!.Streams!;
+        using var inGroup = (await hal.StartAsync(Stub, ["print ready; hang"], "/work", NoVariables, rig.Until, group: group, owner: rig.CallerId)).Value!.Streams!;
+        using var alone = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!.Streams!;
         var output = new StreamReader(inGroup.Output);
         Assert.Equal("ready", await output.ReadLineAsync(Patience.Token));
         var groupEnds = output.ReadLineAsync(Patience.Token).AsTask();
@@ -321,20 +328,26 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task An_act_whose_owner_is_not_its_groups_or_trees_is_refused()
+    public async Task An_act_that_differs_from_what_the_gate_read_or_names_what_it_cannot_judge_is_refused()
     {
         await using var rig = await Rig.Open();
         var (hal, me, someone) = (rig.Hal, rig.CallerId, rig.HalId);
         var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
-        var program = (await hal.StartAsync("stub", ["hang"], "/work", NoVariables, rig.Until, group: group, owner: me)).Value!;
+        var program = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, owner: me)).Value!;
         using var streams = program.Streams!;
         CallResult[] refused =
         [
-            await hal.StartAsync("stub", ["exit 0"], "/work", NoVariables, rig.Until, group: group, owner: someone),
+            await hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, rig.Until, group: group, owner: someone),
             await hal.KillGroupAsync(group, someone, rig.Until),
             await hal.KillAsync(program.Tree, someone, rig.Until),
+            await hal.StartAsync("stub", ["exit 0"], "/work", NoVariables, rig.Until),   // found where, the gate cannot say
         ];
         Assert.All(refused, r => Assert.Equal(Fault.BadName, r.Fault));
+        var unnamed = new Message(HalProtocol.Start, HalProtocol.Address, Stub)
+        {
+            Attrs = Attrs.None.With(HalProtocol.Program, Stub).With(HalProtocol.Cwd, "/work").With(HalProtocol.Env, Value.List("A")),
+        };
+        Assert.Equal("BadName", await rig.Raw(unnamed, new ProgramEnvironment(new Dictionary<string, string> { ["A"] = "1", ["B"] = "2" })));
     }
 
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
@@ -405,11 +418,14 @@ public sealed class HalServiceTests
         public void LetGo() => go.SetResult();
     }
 
-    /// <summary>The processes, handing the test each tree started in no group; with `hold`, such a start waits as it begins until the test lets it go.</summary>
+    /// <summary>The processes, handing the test each tree started in no group; with `hold`, such a start waits as it begins until the test lets it go,
+    /// and one <see cref="EndsFirst"/> picks returns once its program has ended.</summary>
     sealed class Loose(IProcesses inner, bool hold = false) : IProcesses
     {
         readonly Channel<ITree> trees = Channel.CreateUnbounded<ITree>();
         readonly TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously), go = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Func<StartSpec, bool> EndsFirst { get; init; } = _ => false;
 
         public Task Began => began.Task;
 
@@ -422,7 +438,11 @@ public sealed class HalServiceTests
             began.TrySetResult();
             if (hold) go.Task.Wait(Patience.Token);
             var started = inner.Start(spec);
-            if (started is StartResult.Started { Tree: var tree }) trees.Writer.TryWrite(tree);
+            if (started is StartResult.Started { Tree: var tree })
+            {
+                trees.Writer.TryWrite(tree);
+                if (EndsFirst(spec)) tree.Exited.Wait(Patience.Token);
+            }
             return started;
         }
 
@@ -432,7 +452,7 @@ public sealed class HalServiceTests
     }
 
     /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `hal` reading the address
-    /// `hal` and observing principals' ends, the Hal service over the files and the processes stand-in (the stub registered as `stub`, run in `/work`)
+    /// `hal` and observing principals' ends, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run in `/work`)
     /// carrying out `many` acts at once unless the test reads its seat itself, and allowed to tell its events anywhere; and a caller allowed the file,
     /// group and program acts to `hal`, which reads no inbox: the kernel answers its calls, and what it reads there is what Hal told it.</summary>
     sealed class Rig : IAsyncDisposable
@@ -469,7 +489,7 @@ public sealed class HalServiceTests
             var rig = new Rig(files ?? new MemoryFiles());
             await rig.Files.CreateFolderAsync(FilePath.Parse("/work"));
             var processes = new FakeProcesses(rig.Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
-            processes.Register("stub", Behaviour.Run);
+            processes.Register(Stub, Behaviour.Run);
             rig.HalId = await rig.Make("hal");
             await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = HalProtocol.Address, holder = Boxes.Of(rig.HalId) }));
             var ends = HalProtocol.EndsWatch;
@@ -481,19 +501,19 @@ public sealed class HalServiceTests
             await rig.Policy("caller", [.. new[] { "file.*", "group.*", "proc.*" }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, HalProtocol.Address, [])))]);
             await rig.Policy("hal", [.. new[] { HalProtocol.ProcEnded, HalProtocol.GroupReached }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, "*", [])))]);
             rig.HalSeat = rig.kernel.Attach(rig.HalId);
-            rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files, around?.Invoke(processes) ?? processes, many).RunAsync() : Task.CompletedTask));
+            rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files, around?.Invoke(processes) ?? processes, new MemoryPaths(), many).RunAsync() : Task.CompletedTask));
             rig.asker = rig.kernel.Attach(caller);
             rig.Hal = new HalClient(rig.asker);
             rig.loops.Add((rig.asker, Task.CompletedTask));
             return rig;
         }
 
-        /// <summary>Another caller, allowed what the first is, reading no inbox.</summary>
-        public async Task<(long Id, HalClient Hal)> Caller(string name)
+        /// <summary>Another caller, allowed what the first is, reading no inbox but what it is told.</summary>
+        public async Task<(long Id, HalClient Hal, Seat Seat)> Caller(string name)
         {
             var seat = kernel.Attach(await Make(name));
             loops.Add((seat, Task.CompletedTask));
-            return (seat.Principal, new HalClient(seat));
+            return (seat.Principal, new HalClient(seat), seat);
         }
 
         /// <summary>The owner ends a principal, as the kernel's verb does.</summary>
@@ -506,11 +526,12 @@ public sealed class HalServiceTests
             await loops[0].Loop.WaitAsync(Patience.Token);
         }
 
-        /// <summary>The next message Hal told the caller, settled.</summary>
-        public async Task<Message> Told()
+        /// <summary>The next message Hal told the caller, or the seat given, settled.</summary>
+        public async Task<Message> Told(Seat? at = null)
         {
-            var d = await Other();
-            await asker.Done(d);
+            var seat = at ?? asker;
+            var d = await seat.Inbox.ReadAsync(Patience.Token);
+            await seat.Done(d);
             return d.Message.Message;
         }
 
