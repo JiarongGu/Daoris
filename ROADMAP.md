@@ -87,7 +87,6 @@ contract changes a third time after a layer outside was built on it, or when mai
 | The second system grows back | Ceilings and the test ratio as signals, read by the look-back every three slices and at each layer's end; what grew without a job is cut, or its note redrawn |
 | No product the owner can run while the layers are rebuilt | The owner keeps the last old build; each layer runs headless in its tests |
 | Siblings move meanwhile (the window kit, the memory service) | Fixed in their own repositories by their own rules; pinned versions here |
-| What proves an act is the owner's | The kernel stamps the sender from the seat a message came through, and the owner holds every act by the charter's firm rules (D20). The surface opens the owner's seat only at the window or the console that runs the host; any other caller of the command line is anonymous and reads rows (D5) |
 | Heavy runs bounded by a fixed count again | Admission from the machine's measured load (layer 2) |
 
 ## Later: Daoris as the container (the owner, 2026-12-02)
