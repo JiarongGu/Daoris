@@ -6,14 +6,12 @@ Daoris is an operating system for coding agents, built from the inside out. This
 ## The layers, and what each does
 - **0, the kernel:** principals, messages, addresses, the gate, requests and timers, delivery, an act's start and its
   interruption, and its own record.
-- **1, the platform (Hal, an abstraction and one implementation per system):** processes, files, the machine's load,
-  sealing values, and the wall clock.
+- **1, the platform (Hal, an abstraction and one implementation per system):** processes, files, the machine's load and
+  the wall clock.
 - **2, system services:**
   - the Hal service: the one holder of the platform, which every other layer asks (`38-hal-service.md`);
   - configuration: who each principal is, and the charter the surface opens the kernel with;
   - outside rules: a repository's or a plugin's, within their scope;
-  - guards: catch an agent's own slip;
-  - the vault: confidential values, outside the record;
   - record readers: search, history, resume, retention;
   - admission: how many sessions run, from measured load.
 - **3, the agent runtime:** one model of how an agent runs, and the driver interface.
@@ -28,8 +26,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   at most 32 levels deep. A named one lasts across runs; an unnamed one lives one run. A name is brought back only by
   whoever made it.
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped
-  from the seat. A message is confidential when its access lists its readers, and then it carries no text. A note to
-  `record` reports what already happened and is decided by no rule. The kernel's own kinds start with `kernel.`.
+  from the seat. A note to `record` reports what already happened and is decided by no rule. The kernel's own kinds
+  start with `kernel.`.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
   - a deny anywhere wins;
   - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
@@ -51,10 +49,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
   reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Take`) before acting on
   it, and a restart interrupts a taken act instead of running it again. A sender may attach a live object to a message
-  (`Attachments.cs`; a stream, a value the record must never hold): kept in memory only and never handed with a
-  delivery, it is given to the reader the message was sent to, never an observer, when the kernel accepts that
-  reader's take (`Taken`) or settling (what `Seat.Done` returns), and disposed when its message ends first or the
-  kernel stops (`38-hal-service.md`).
+  (`Attachments.cs`; a stream, say): kept in memory only and never handed with a delivery, it is given to the reader
+  the message was sent to, never an observer, when the kernel accepts that reader's take (`Taken`) or settling (what
+  `Seat.Done` returns), and disposed when its message ends first or the kernel stops (`38-hal-service.md`).
 - **A call** (`Seat.CallAsync`) sends a message and awaits its reply or the kernel's word on it (refused, timed out,
   ended, interrupted; released or refused for a held message that is no request). The loop registers it (`Waits.cs`) at the send's
   step and matches, where it hands rows out, what is about it in a box its caller reads: a reply (only the request's

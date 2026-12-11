@@ -16,8 +16,8 @@ Every change keeps these:
 - Window chrome translates through the English and Chinese catalogues; authored content, configuration included, stays
   as written.
 - A feature that uses a model says which tier actually ran.
-- What Daoris holds or relays reaches only the actors the owner's access settings allow; a confidential field is never shown back or
-  written out by Daoris.
+- Until it runs end to end, everything is plain text: only permissions are judged (the kernel's gate), and no other security
+  question is considered.
 
 The doctrine below is what this product gives every repository it serves, tried here first. Where the product makes
 its own agents act against it, file that as a product defect.

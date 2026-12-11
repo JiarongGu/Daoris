@@ -64,9 +64,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   second) in a whole write's rename and a delete: ten waits doubling from 1 ms to 512 ms, which the act's cancel stops,
   then a sharing hold is told `Busy` and a denial `Denied`.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
-  under one home (`DAORIS_HOME`). Sealed values live in state, which never roams: a sealed value opens for this user,
-  and on another machine only where the user's profile roams. On Windows config is in the roaming application data and
-  the rest in the local one, each in a folder of its own.
+  under one home (`DAORIS_HOME`). On Windows config is in the roaming application data and the rest in the local one,
+  each in a folder of its own.
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
   kill-on-close job named at its creation, held by Daoris alone, and dies with its root or with Daoris. A group
   (`IGroup`, `Group`) is programs that share a fate: it stands on a place the system gives it (`IGroupPlace`), inside
@@ -143,17 +142,6 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   follows a watched folder renamed or moved away by its handle, so paths go on being told under the name given.
   Disposing lets go of what the system holds and completes the channel (spike-6, design 56's `fable-watch.md`, then
   design 57).
-- **Sealing** (`ISeal`, `Opened`): one small interface over each system's own protection, per value (D417): seal these
-  bytes, and on opening the value, "not here" (the system will not open it now and may later: the vault asks the owner for
-  the value again) or "damaged" (it will never open). A sealed value is an envelope, byte 0 the format (1), byte 1 the
-  mechanism (1 = this user's DPAPI), then the system's blob; a value this build cannot read (too short, another format, a
-  mechanism this system does not have) is damaged. A refused sealing is a `CryptographicException` with the system's message,
-  and never the plain bytes. On Windows (`SystemSeal`) the blob is DPAPI's for this user, its prompt forbidden, no
-  entropy (it would sit beside the blob and protect nothing), called directly as `ProtectedData` is a package of its own;
-  ERROR_INVALID_DATA and ERROR_INVALID_PARAMETER, what a cut or altered blob gave (design 56's `spike-7`), are damaged, every
-  other refusal (another user's or machine's blob, a reset password) not here. A keyring, a recovery code and any key of
-  Daoris's own are the vault's above. The stand-in (`MemorySeal`) keeps what it seals in memory under an envelope of the same
-  shape, and answers not here while its `Here` is false; both run the same checks (`SealChecks`).
 - **Time**: .NET's `TimeProvider`, no interface of our own.
 
 ## Slices
@@ -174,8 +162,6 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
    nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built, D417): as above, a path, a folder or an end
    through a channel, the folding batch, the folder's identity and the true name gone.
-   7. Sealing (built, D417): the seal over each system's protection, per value; the keeper, the keyring and the recovery
-   code that slices 7, 7b and 7c built left with the files' turn and create, their only users.
 
 Left out until a layer above needs it: a pseudo-terminal, a lesser user or sandbox for agents, networking, byte-range locks,
 appends and access lists, per-process detail inside a tree, services and autostart, running through a shell.
@@ -291,14 +277,3 @@ Known limits of the processes, from slice 2's reviews:
 - A batch file runs through cmd.exe, which sets ComSpec and PROMPT for what it runs when they were not given, cannot
   stand in a shared (UNC) folder, and reads a script's name with its `%` expanded: such a folder or name is refused.
   Its `%*` hands each argument on unchanged to a program it starts; its own `%~1` sees quotes doubled.
-
-Known limits of sealing:
-- DPAPI may answer corrupted bytes as opened (Microsoft documents some blobs that way): the vault above verifies its
-  payload before it takes the value.
-- Any program of this user can open a value sealed for this user: the boundary DPAPI, the Keychain and the Secret Service
-  all have.
-- DPAPI's key for a user with a roaming profile travels with the profile: a sealed value copied to another of that user's
-  machines opens there.
-- Damaged is told only where DPAPI says the data is bad (ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER): a blob altered in
-  its header (the algorithm, the prompt flags, the master key's id) can be refused as a key not here, which the vault
-  meets by asking for the value again, as it does for damaged.
