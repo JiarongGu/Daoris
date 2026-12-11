@@ -19,7 +19,8 @@ Build the brief's slice from its note in `docs/rebuild/`, by the rules in `AGENT
   your maker's `Co-Authored-By` line.
 - **Merge main before the hand-back** and resolve conflicts in your own files. Never push or rewrite main.
 - **Never edit the records** (`TASKS.md`, `docs/task-archive.md`). Take only the decision number the brief reserves.
-- A unit over its ceiling in `tools/units.json` redraws its note; it does not grow past it.
+- A unit past its ceiling in `tools/units.json` is a signal, never a stop: say in the hand-back which job grew and why no
+  existing piece could do it; the steward moves the ceiling in a commit of its own.
 
 ## Cost
 

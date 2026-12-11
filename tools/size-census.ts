@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
-// ceiling.ratio, where set, caps the unit's tests against its production: tests may grow with the code, never faster (owner 12-05).
+// ceiling.ratio, where set, is the unit's tests against its production the look-back holds it to: tests grow with the code, never faster (owner 12-05).
 export type Unit = { id: string; references?: string[] | "any"; paths: string[]; tests: string[]; ceiling: { production: number; tests: number; ratio?: number } };
 export type CutOver = { unit: string; at: string; total: number };
 // onChange: the units whose test projects the checks' test step runs only when a branch changes them (tools/rebuild-checks.ts `selection`).
@@ -63,12 +63,13 @@ export function format(rows: Row[], total: number): string {
   return [...out, `total      ${total}`].join("\n");
 }
 
-// Returns the exit code; a successful cut-over is appended to tools/units.json.
+// Returns the exit code; a successful cut-over is appended to tools/units.json. A unit over its ceiling is printed OVER and stops
+// nothing: the ceilings are the look-back's signal (owner 12-07: no hard limits; look back after a while).
 export function run(root: string, cutOverUnit?: string, commit = ""): number {
   const config = loadConfig(root);
   const { rows, total } = census(root, config);
   console.log(format(rows, total));
-  let code = rows.some((r) => r.over) ? 1 : 0;
+  let code = 0;
   if (cutOverUnit) {
     const last = config.cutOvers.at(-1);
     if (last && total >= last.total) {

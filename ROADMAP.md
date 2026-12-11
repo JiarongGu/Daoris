@@ -74,8 +74,9 @@ the system itself, few and quick.
 ## Measures and stop rules
 
 Each layer records at its end its production and test lines against its ceilings, the old lines deleted, review
-findings, and defects found after it. Stop and redraw a layer's note when a slice would pass its ceiling or its test
-ratio, when a contract changes a third time after a layer outside was built on it, or when main stays red four hours.
+findings, and defects found after it. The ceilings and the test ratio stop nothing: every three landed slices and at a
+layer's end, a look-back reads what passed them and whether the note still holds. Stop and redraw a layer's note when a
+contract changes a third time after a layer outside was built on it, or when main stays red four hours.
 
 ## Risks
 
@@ -83,7 +84,7 @@ ratio, when a contract changes a third time after a layer outside was built on i
 |---|---|
 | New designs bend to old mechanisms | Designs from a purpose brief alone; the old code comes in at the comparison only |
 | Hard-won facts lost (provider words, Windows process and git quirks) | The comparison reads the old code, its tests and the fix log for each layer; the reference area |
-| The second system grows back | Ceilings and the test ratio; a note that cannot fit is redrawn, not granted more |
+| The second system grows back | Ceilings and the test ratio as signals, read by the look-back every three slices and at each layer's end; what grew without a job is cut, or its note redrawn |
 | No product the owner can run while the layers are rebuilt | The owner keeps the last old build; each layer runs headless in its tests |
 | Siblings move meanwhile (the window kit, the memory service) | Fixed in their own repositories by their own rules; pinned versions here |
 | What proves an act is the owner's | The kernel stamps the sender from the seat a message came through, and the owner holds every act by the charter's firm rules (D414). The surface opens the owner's seat only at the window or the console that runs the host; any other caller of the command line is anonymous and reads rows (D380) |

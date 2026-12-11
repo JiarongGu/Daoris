@@ -27,9 +27,10 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 
 Counts the lines of `.cs`, `.ts`, `.tsx` and `.mjs` files (every line, comments and blanks included) under each unit's
 paths, production and tests apart. Prints one row a unit (lines against ceiling) and the repository total over `src`,
-`tests` and `tools`. Exit 1 when a unit is over either ceiling, or its tests over `ceiling.ratio` times its production (a cap set at the
-measure, 12-05: tests may grow with the code, never faster). With `--cut-over <unit>` it also fails when the repository total is
-not below the last recorded cut-over's total, and on success appends the new cut-over to `tools/units.json`.
+`tests` and `tools`. A unit over either ceiling, or whose tests pass `ceiling.ratio` times its production (12-05: tests
+grow with the code, never faster), is printed `OVER` and stops nothing: the ceilings are the look-back's signal (12-07:
+no hard limits). With `--cut-over <unit>` it fails when the repository total is not below the last recorded cut-over's
+total, and on success appends the new cut-over to `tools/units.json`.
 
 ## `tools/sleeps-census.ts`
 
@@ -115,7 +116,7 @@ Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-
 ## Tests
 
 `tools/rebuild/*.test.ts` and `*.test.mjs` (the worktree helpers') with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
-fails; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
+is marked and passes; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
 one gone fails), land's refusals (a dirty main, a commit without the line, a
 conflict) on a scratch repository made under `_fixtures/`, the time account read from trx text, and the test step's
 selection (the changed paths in, the projects that run out). No test waits on time.

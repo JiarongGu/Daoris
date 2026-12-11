@@ -44,16 +44,18 @@ test("an untracked file never counts, whether source or build output, and the to
   assert.deepEqual([rows[0].production, rows[0].tests, total], [4, 2, 9]);
 });
 
-test("a unit over either ceiling fails", () => {
-  const files = { "src/A/a.cs": 11 };
-  assert.equal(run(tree(sized(), files)), 1);
-  assert.equal(run(tree(sized(), { "tests/A.Tests/t.cs": 6 })), 1);
+test("a unit over either ceiling is marked over and stops nothing", () => {
+  for (const files of [{ "src/A/a.cs": 11 }, { "tests/A.Tests/t.cs": 6 }]) {
+    const root = tree(sized(), files);
+    assert.equal(census(root).rows[0].over, true);
+    assert.equal(run(root), 0);
+  }
 });
 
-test("a unit whose tests outgrow its ratio to production fails though both stand under their ceilings", () => {
+test("a unit whose tests outgrow its ratio to production is marked over though both stand under their ceilings", () => {
   const capped = unit({ ceiling: { production: 10, tests: 10, ratio: 0.5 } });
-  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "tests/A.Tests/t.cs": 4 })), 0);   // 0.5: at the ratio
-  assert.equal(run(tree(sized(capped), { "src/A/a.cs": 8, "tests/A.Tests/t.cs": 5 })), 1);   // 0.625: over it
+  assert.equal(census(tree(sized(capped), { "src/A/a.cs": 8, "tests/A.Tests/t.cs": 4 })).rows[0].over, false);   // 0.5: at the ratio
+  assert.equal(census(tree(sized(capped), { "src/A/a.cs": 8, "tests/A.Tests/t.cs": 5 })).rows[0].over, true);   // 0.625: over it
 });
 
 test("a cut-over refuses a total that did not fall, and records one that did", () => {
