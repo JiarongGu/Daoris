@@ -36,12 +36,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   deletes a temp only when it can open it exclusively. The files give Windows every path verbatim (`\\?\`), so no
   trailing dot or space is trimmed and length is no limit; a path under the root `/` is no place there and is refused, as a name holding `:` is (a stream of another file there) or `\` (two names there). A delete
   removes each entry by a handle opened on itself, with POSIX semantics (its name goes at once though a reader that
-  shares deletion still holds it, so the folder above can go); a tree goes as Rust's remove_dir_all takes one
-  since CVE-2022-21658: each folder opened once, its entries listed by its handle and opened relative to it, never by a
-  path looked up again, so a folder swapped for a link mid-walk leads nowhere outside; what a folder holds first;
-  read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing it, so no file's
-  attributes change, not even one hard-linked from outside; a link (a junction, a symbolic link: a name surrogate) goes
-  alone, judged on its handle, while a reparse folder of another kind (a cloud placeholder) is walked. The walk keeps
+  shares deletion still holds it, so the folder above can go); a tree goes as Rust's remove_dir_all takes one: each
+  folder opened once, its entries listed by its handle and opened relative to it, never by a path looked up again;
+  what a folder holds first; read-only entries too (git keeps its objects so) by ignoring the flag rather than clearing
+  it, so no file's attributes change, not even one hard-linked from outside; a link (a junction, a symbolic link: a
+  name surrogate) goes alone and is never followed, known by its handle, while a reparse folder of another kind (a
+  cloud placeholder) is walked. The walk keeps
   its own stack, so no depth exhausts the host's, and opens a folder only to list it, deleting it at the end by its
   own handle opened again, as Rust's does: a folder a program works in is emptied and waits for it, and one whose access
   list refuses its delete is emptied too. The reopen is an open by an empty name relative to the handle, as
