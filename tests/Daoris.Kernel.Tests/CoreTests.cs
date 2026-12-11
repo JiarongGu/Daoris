@@ -277,7 +277,11 @@ public sealed class CoreTests
         var waiting = b.Send(a, Note(c, "task-2") with { Request = true, Deadline = b.Now.AddHours(1) });
         b.Step(new Command.Take(c, Boxes.Of(c), taken.Seq));
         Assert.Equal("started", b.Outcome(taken.Seq));
-        b.All.Add(Core.Open(b.S, Bench.Charter, b.Now));   // the kernel stopped and opened again
+        var open = Core.Open(b.S, Bench.Charter, b.Now);   // the kernel stopped and opened again
+        b.All.Add(open);
+        Assert.Equal([(Kinds.Opened, Kinds.Record, (long?)null), (Kinds.Interrupted, Boxes.Of(a), taken.Seq)],
+            open.Messages.Select(m => (m.Message.Kind, m.Message.To, m.Message.Cause)));   // where this run began, before what it interrupted
+        Assert.Equal(["noted", "noted"], b.All.Messages.Where(m => m.Message.Kind == Kinds.Opened).Select(m => b.Outcome(m.Seq)));   // every open's, by no rule
         Assert.Equal("interrupted", b.Outcome(taken.Seq));
         Assert.DoesNotContain(taken.Seq, b.Owed(Boxes.Of(c)));
         Assert.Contains(waiting.Seq, b.Owed(Boxes.Of(c)));   // never taken: nothing happened, so it is handed out again

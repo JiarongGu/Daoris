@@ -10,6 +10,9 @@ namespace Daoris.Kernel.Tests;
 /// One file, linked into each test project: the test projects reference no common project, and a file linked is what they already share (TestMachine).</summary>
 sealed class FakeClock : TimeProvider
 {
+    /// <summary>The retry span every test opens the kernel with: one value, so no test holds a number of its own.</summary>
+    public static readonly TimeSpan Retry = TimeSpan.FromSeconds(5);
+
     readonly object gate = new();
     readonly List<FakeTimer> timers = [];
     DateTimeOffset now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);

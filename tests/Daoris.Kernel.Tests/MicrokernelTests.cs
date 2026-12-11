@@ -41,7 +41,7 @@ public sealed class MicrokernelTests
     public async Task A_message_reaches_its_readers_seat_once_written_and_is_settled_there()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var root = kernel.Attach(kernel.Member("owner"));
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "note@1");
@@ -61,7 +61,7 @@ public sealed class MicrokernelTests
     public async Task A_reader_is_handed_everything_owed_in_order_and_what_it_gives_back_comes_again_when_it_said()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var root = kernel.Attach(kernel.Member("owner"));
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "note@1");
@@ -87,7 +87,7 @@ public sealed class MicrokernelTests
     public async Task An_ask_reaches_roots_seat_and_its_answer_releases_the_message()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var root = kernel.Attach(kernel.Member("owner"));
         var (a, c) = (await Start(root), await Start(root));
         var seatA = kernel.Attach(a);
@@ -110,7 +110,7 @@ public sealed class MicrokernelTests
             long seq, service;
             using (var store = new SqliteStore(path))
             {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
                 var root = kernel.Attach(kernel.Member("owner"));
                 service = await Start(root, "scheduler");
                 var seat = kernel.Attach(service);
@@ -119,7 +119,7 @@ public sealed class MicrokernelTests
             }
             using (var store = new SqliteStore(path))
             {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
                 var seat = kernel.Attach(service);
                 Assert.Equal(seq, (await seat.Inbox.ReadAsync(Patience.Token)).Message.Seq);
             }
@@ -139,7 +139,7 @@ public sealed class MicrokernelTests
             long seq, asker;
             using (var store = new SqliteStore(path))
             {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
                 var root = kernel.Attach(kernel.Member("owner"));
                 long doer;
                 (asker, doer) = (await Start(root, "asker"), await Start(root, "doer"));
@@ -155,7 +155,7 @@ public sealed class MicrokernelTests
             }
             using (var store = new SqliteStore(path))
             {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
                 var told = await kernel.Attach(asker).Inbox.ReadAsync(Patience.Token);
                 Assert.Equal((Kinds.Interrupted, (long?)seq), (told.Message.Message.Kind, told.Message.Message.Cause));
             }
@@ -171,7 +171,7 @@ public sealed class MicrokernelTests
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var root = kernel.Attach(kernel.Member("owner"));
         store.Refuse = true;
         await Assert.ThrowsAsync<IOException>(() => Start(root));
@@ -181,11 +181,37 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_tick_the_record_refuses_is_tried_once_each_retry_span_while_a_send_is_tried_at_once()
+    {
+        using var inner = new SqliteStore(":memory:");
+        var store = new Refusing(inner);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
+        var root = kernel.Attach(kernel.Member("owner"));
+        var c = await Start(root);
+        var seat = kernel.Attach(c);
+        var due = clock.Now.AddSeconds(30);
+        var timer = await root.SendAsync(new Message("note@1", Boxes.Of(c), "task-1") { NotBefore = due });
+        await clock.UntilWaiting(due, Patience.Token);
+        store.Refuse = true;
+        clock.Now = due;
+        await clock.UntilWaiting(due + FakeClock.Retry, Patience.Token);
+        Assert.Equal(1, store.Refused);
+        clock.Now = due + FakeClock.Retry;
+        await clock.UntilWaiting(due + 2 * FakeClock.Retry, Patience.Token);
+        Assert.Equal(2, store.Refused);   // one attempt each wait, the timer overdue all along
+        await Assert.ThrowsAsync<IOException>(() => root.SendAsync(new Message("note@1", Boxes.Of(c), "task-2")));   // no wait for a sender
+        store.Refuse = false;
+        clock.Now = due + 2 * FakeClock.Retry;
+        Assert.Equal(timer.Seq, (await seat.Inbox.ReadAsync(Patience.Token)).Message.Seq);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Microkernel.Open(inner, clock, Bench.Charter, TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task A_kernel_whose_record_cannot_be_read_back_stops_and_every_send_learns_it()
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var root = kernel.Attach(kernel.Member("owner"));
         store.Refuse = store.RefuseLoad = true;
         await Assert.ThrowsAsync<IOException>(() => Start(root).WaitAsync(Patience.Token));
@@ -199,7 +225,7 @@ public sealed class MicrokernelTests
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var root = kernel.Attach(kernel.Member("owner"));
         var c = await Start(root);
         kernel.Attach(c);
@@ -213,7 +239,7 @@ public sealed class MicrokernelTests
     public async Task A_seat_gets_what_it_reads_in_the_records_order_across_its_boxes()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var owner = kernel.Member("owner");
         var root = kernel.Attach(owner);
         var c = await Start(root);
@@ -230,7 +256,7 @@ public sealed class MicrokernelTests
     {
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var owner = kernel.Member("owner");
         var root = kernel.Attach(owner);
         var (a, c) = (await Start(root), await Start(root));
@@ -258,7 +284,7 @@ public sealed class MicrokernelTests
     public async Task An_attachment_whose_message_ends_before_its_reader_takes_it_is_disposed_once()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var root = kernel.Attach(kernel.Member("owner"));
         var c = await Start(root);
         var seatC = kernel.Attach(c);
@@ -285,7 +311,7 @@ public sealed class MicrokernelTests
     public async Task A_call_returns_its_own_reply_or_the_kernels_word_and_nothing_of_it_reaches_the_callers_inbox()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var (root, caller, reader) = await Callers(kernel);
         var (ending, other) = (await Start(root), kernel.Attach(await Start(root)));
         var call = caller.CallAsync(Act(reader.Principal));
@@ -328,7 +354,7 @@ public sealed class MicrokernelTests
     public async Task A_thousand_calls_to_an_echo_reader_each_return_their_own_answer()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var (_, caller, reader) = await Callers(kernel);
         var echo = Task.Run(async () =>
         {
@@ -350,7 +376,7 @@ public sealed class MicrokernelTests
     public async Task A_reader_holding_three_takes_answers_them_backwards_and_each_call_gets_its_own()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var (_, caller, reader) = await Callers(kernel);
         string[] subjects = ["one", "two", "three"];
         var calls = subjects.Select(s => caller.CallAsync(Act(reader.Principal, s))).ToList();
@@ -364,7 +390,7 @@ public sealed class MicrokernelTests
     public async Task A_take_ended_by_its_deadline_or_its_callers_cancel_fires_the_readers_token_and_a_reply_written_first_wins()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var (_, caller, reader) = await Callers(kernel);
         var deadline = clock.Now.AddSeconds(30);
         var late = reader.CallAsync(Act(reader.Principal) with { Deadline = deadline });   // its own box: the take and the call each told
@@ -420,14 +446,21 @@ public sealed class MicrokernelTests
         }
     }
 
-    /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would.</summary>
+    /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would, and counting the writes
+    /// it refused.</summary>
     sealed class Refusing(IStore inner) : IStore
     {
+        int refused;
         public bool Refuse, RefuseLoad, RefuseGet;
+        public int Refused => Volatile.Read(ref refused);
         public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
         public void Commit(Changes changes)
         {
-            if (Refuse) throw new IOException("the disk is full");
+            if (Refuse)
+            {
+                Interlocked.Increment(ref refused);
+                throw new IOException("the disk is full");
+            }
             inner.Commit(changes);
         }
         public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : inner.Get(seq);

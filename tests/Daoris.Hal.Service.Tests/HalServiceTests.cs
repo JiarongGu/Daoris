@@ -447,6 +447,92 @@ public sealed class HalServiceTests
         await ToldOnce(rig, (HalProtocol.LeaseEnded, lease.Name), (HalProtocol.WatchEnded, watch.Name));
     }
 
+    [Fact]
+    public async Task After_a_restart_a_taken_write_is_told_interrupted_an_untaken_one_runs_without_its_content_and_the_old_tree_and_lease_are_gone()
+    {
+        var held = new Held(new MemoryFiles());
+        await using var rig = await Rig.Open(held);
+        var started = (await rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!;
+        using var streams = started.Streams!;
+        var lease = (await rig.Hal.OpenLeaseAsync("/work", rig.Until)).Value!;
+        var first = rig.Hal.WriteWholeAsync("/a.txt", Content("a"), rig.Until);
+        Assert.Equal("/a.txt", (await held.Next()).Path.Text);   // taken: the platform holds it
+        var second = rig.Hal.WriteWholeAsync("/b.txt", Content("b"), rig.Until);
+        Assert.True(await rig.HalSeat.Inbox.WaitToReadAsync(Patience.Token));   // handed, untaken while the one place is held
+        await rig.Restart();
+        Assert.All(await Task.WhenAll(first, second).WaitAsync(Patience.Token), r => Assert.Equal(Fault.Interrupted, r.Fault));   // a call is its run's
+
+        var record = rig.Record();
+        long Asked(string path) => record.FindIndex(m => m.Kind == HalProtocol.Write && m.Subject == path) + 1;
+        var interrupted = await rig.Told();   // the next run's seat reads what the calls would have
+        Assert.Equal((Kinds.Interrupted, (long?)Asked("/a.txt")), (interrupted.Kind, interrupted.Cause));
+        var other = await rig.Told();
+        Assert.Equal(((long?)Asked("/b.txt"), "Other"), (other.ReplyTo, Text(other, HalProtocol.FaultKind)));   // carried out once, its content gone
+        Assert.False(held.Started.TryRead(out _));   // the platform saw the first once and the second never
+        Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync(started.Tree, rig.Until)).Fault);
+        Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
+        record = rig.Record();
+        var start = long.Parse(started.Tree);   // a tree in no group is named by its start
+        Assert.InRange(record.FindLastIndex(m => m.Kind == Kinds.Opened), record.FindIndex(m => m.ReplyTo == start) + 1, record.Count);
+        Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Cause == start);   // done before the run's start and never ended: cut
+    }
+
+    [Fact]
+    public async Task Each_act_writes_the_rows_and_commits_note_38_gives_and_a_mix_writes_their_sum_in_fewer_commits_leaving_the_open_nothing_more()
+    {
+        await using var rig = await Rig.Open(many: 8);
+        var (hal, gone) = (rig.Hal, await rig.Caller("gone"));
+        async Task<(int Rows, int Commits)> Cost(Func<Task> act)
+        {
+            var before = rig.Store.Count;
+            await act();
+            var after = rig.Store.Count;
+            return (after.Rows - before.Rows, after.Commits - before.Commits);
+        }
+        async Task Started()
+        {
+            using var program = (await hal.StartAsync(Stub, ["readline; exit 0"], "/work", NoVariables, rig.Until)).Value!.Streams!;
+            await Echoes(program, "last");
+            await rig.Told();   // its end
+        }
+        async Task LetGo(Func<Task<IDisposable>> open)
+        {
+            (await open()).Dispose();
+            await rig.Told();   // its end
+        }
+        var each = new Dictionary<string, (int Rows, int Commits)>
+        {
+            ["stat"] = await Cost(() => hal.StatAsync("/work", rig.Until)),
+            ["write"] = await Cost(() => hal.WriteWholeAsync("/work/a.txt", Content("a"), rig.Until)),
+            ["start"] = await Cost(Started),
+            ["lease"] = await Cost(() => LetGo(async () => (await hal.OpenLeaseAsync("/work", rig.Until)).Value!)),
+            ["watch"] = await Cost(() => LetGo(async () => (await hal.WatchAsync("/work", 1, rig.Until)).Value!)),
+            ["end"] = await Cost(async () =>
+            {
+                var read = rig.Store.Until(c => c.Done.Any(d => d.Reader == HalProtocol.Ends));
+                await rig.End(gone.Id);
+                await read;   // Hal read it
+            }),
+        };
+        await rig.Told(rig.Owner);   // its parent's too
+        Assert.Equal(new Dictionary<string, (int, int)>
+        {
+            ["stat"] = (6, 4), ["write"] = (6, 4), ["start"] = (8, 6), ["lease"] = (8, 6), ["watch"] = (8, 6), ["end"] = (4, 2),
+        }, each);
+
+        var mix = await Cost(() =>
+        {
+            Task[] acts = [.. Enumerable.Range(0, 100).Select(i => hal.StatAsync($"/work/{i}", rig.Until)),
+                .. Enumerable.Range(0, 10).Select(i => hal.WriteWholeAsync($"/work/{i}.txt", Content($"{i}"), rig.Until)), Started()];
+            return Task.WhenAll(acts).WaitAsync(Patience.Token);
+        });
+        var (stat, write, start) = (each["stat"], each["write"], each["start"]);
+        Assert.Equal(100 * stat.Rows + 10 * write.Rows + start.Rows, mix.Rows);   // the sum of its acts: nothing grows with a session
+        Assert.InRange(mix.Commits, 1, 100 * stat.Commits + 10 * write.Commits + start.Commits - 1);   // acts at once share commits
+        var left = rig.Store.Load();
+        Assert.Equal((0, 0, 0), (left.Requests.Count, left.Pending.Count, left.Waiting.Count));   // what the next open reads
+    }
+
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
     class Through(IFiles inner) : IFiles
     {
@@ -573,7 +659,8 @@ public sealed class HalServiceTests
         }
     }
 
-    /// <summary>The kernel on an in-memory record with the fake clock, its one member `owner` holding every act; the principal `hal` reading the address
+    /// <summary>The kernel on an in-memory record that counts what it writes, with the fake clock, its one member `owner` holding every act, opened again
+    /// on the same record by <see cref="Restart"/>; the principal `hal` reading the address
     /// `hal` and observing principals' ends, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run in
     /// `/work`), carrying out `many` acts at once unless the test reads its seat itself, and allowed to tell its events anywhere; and a caller allowed the
     /// file, group, program, lease and watch acts to `hal`, which reads no inbox: the kernel answers its calls, and what it reads there is what Hal told it.</summary>
@@ -582,21 +669,21 @@ public sealed class HalServiceTests
         static readonly Charter Charter = new([new("owner")],
             [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("principal.name", Op.Eq, Value.Of("owner"))]))]);
 
-        readonly SqliteStore store = new(":memory:");
-        readonly Microkernel kernel;
-        readonly Seat owner;
         readonly List<(Seat Seat, Task Loop)> loops = [];
+        Microkernel kernel;
         Seat asker = null!;
 
         Rig(IFiles files)
         {
             Files = files;
-            kernel = Microkernel.Open(store, Clock, Charter);
-            owner = kernel.Attach(kernel.Member("owner"));
+            kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry);
+            Owner = kernel.Attach(kernel.Member("owner"));
         }
 
         public FakeClock Clock { get; } = new();
+        public Counted Store { get; } = new(new SqliteStore(":memory:"));
         public IFiles Files { get; }
+        public Seat Owner { get; private set; }
         public HalClient Hal { get; private set; } = null!;
         public long HalId { get; private set; }
         public Seat HalSeat { get; private set; } = null!;
@@ -610,8 +697,6 @@ public sealed class HalServiceTests
         {
             var rig = new Rig(files ?? new MemoryFiles());
             await rig.Files.CreateFolderAsync(FilePath.Parse("/work"));
-            var processes = new FakeProcesses(rig.Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
-            processes.Register(Stub, Behaviour.Run);
             rig.HalId = await rig.Make("hal");
             await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = HalProtocol.Address, holder = Boxes.Of(rig.HalId) }));
             var ends = HalProtocol.EndsWatch;
@@ -622,12 +707,32 @@ public sealed class HalServiceTests
             var caller = await rig.Make("caller");
             await rig.Policy("caller", [.. new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, HalProtocol.Address, [])))]);
             await rig.Policy("hal", [.. new[] { HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, "*", [])))]);
-            rig.HalSeat = rig.kernel.Attach(rig.HalId);
-            rig.loops.Add((rig.HalSeat, serve ? new HalService(rig.HalSeat, rig.Files, around?.Invoke(processes) ?? processes, many).RunAsync() : Task.CompletedTask));
-            rig.asker = rig.kernel.Attach(caller);
-            rig.Hal = new HalClient(rig.asker);
-            rig.loops.Add((rig.asker, Task.CompletedTask));
+            rig.Serve(caller, serve, many, around);
             return rig;
+        }
+
+        /// <summary>Hal's seat and its service, over the files and a new processes stand-in, and the caller's seat.</summary>
+        void Serve(long caller, bool serve, int many, Func<IProcesses, IProcesses>? around)
+        {
+            var processes = new FakeProcesses(Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
+            processes.Register(Stub, Behaviour.Run);
+            HalSeat = kernel.Attach(HalId);
+            loops.Add((HalSeat, serve ? new HalService(HalSeat, Files, around?.Invoke(processes) ?? processes, many).RunAsync() : Task.CompletedTask));
+            asker = kernel.Attach(caller);
+            Hal = new HalClient(asker);
+            loops.Add((asker, Task.CompletedTask));
+        }
+
+        /// <summary>The kernel stops, leaving the record as a crash would, and opens again on it: a new Hal service over the same files, which outlive a
+        /// run, and the caller on its principal's next seat. What the old service held went with it.</summary>
+        public async Task Restart()
+        {
+            await kernel.DisposeAsync();
+            foreach (var (_, loop) in loops) await loop.WaitAsync(Patience.Token);
+            loops.Clear();
+            kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry);
+            Owner = kernel.Attach(kernel.Member("owner"));
+            Serve(CallerId, true, 1, null);
         }
 
         /// <summary>Another caller, allowed what the first is, reading no inbox but what it is told.</summary>
@@ -676,7 +781,7 @@ public sealed class HalServiceTests
 
         async Task<Sent> Verb(string kind, string body)
         {
-            var sent = await owner.SendAsync(new Message(kind, Kinds.Kernel, "kernel") { Body = body });
+            var sent = await Owner.SendAsync(new Message(kind, Kinds.Kernel, "kernel") { Body = body });
             Assert.Equal(Verdict.Delivered, sent.Verdict);
             return sent;
         }
@@ -687,7 +792,7 @@ public sealed class HalServiceTests
         }.ToJsonString());
 
         /// <summary>Every message the record holds, in its order.</summary>
-        public List<Message> Record() => [.. Enumerable.Range(1, (int)store.Load().LastSeq).Select(seq => store.Get(seq)!.Message)];
+        public List<Message> Record() => [.. Enumerable.Range(1, (int)Store.Load().LastSeq).Select(seq => Store.Get(seq)!.Message)];
 
         public async ValueTask DisposeAsync()
         {
@@ -697,7 +802,46 @@ public sealed class HalServiceTests
                 await loop.WaitAsync(Patience.Token);
             }
             await kernel.DisposeAsync();
-            store.Dispose();
+            Store.Dispose();
         }
+    }
+
+    /// <summary>The record, counting the rows (messages and decisions) and the commits it wrote, and telling a test once a commit it names is in.</summary>
+    sealed class Counted(IStore inner) : IStore
+    {
+        readonly Lock gate = new();
+        readonly List<(Func<Changes, bool> Which, TaskCompletionSource In)> awaited = [];
+        (int Rows, int Commits) count;
+
+        public (int Rows, int Commits) Count
+        {
+            get { lock (gate) return count; }
+        }
+
+        /// <summary>Until a commit from now on that <paramref name="which"/> picks is in.</summary>
+        public Task Until(Func<Changes, bool> which)
+        {
+            var commit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (gate) awaited.Add((which, commit));
+            return commit.Task.WaitAsync(Patience.Token);
+        }
+
+        public void Commit(Changes changes)
+        {
+            inner.Commit(changes);
+            lock (gate)
+            {
+                count = (count.Rows + changes.Messages.Count + changes.Decisions.Count, count.Commits + 1);
+                foreach (var waiting in awaited.Where(w => w.Which(changes)).ToList())
+                {
+                    awaited.Remove(waiting);
+                    waiting.In.SetResult();
+                }
+            }
+        }
+
+        public Loaded Load() => inner.Load();
+        public Stored? Get(long seq) => inner.Get(seq);
+        public void Dispose() => inner.Dispose();
     }
 }
