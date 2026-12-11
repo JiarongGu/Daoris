@@ -204,10 +204,11 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
     releases the tree. The tree is held before the answer, so a principal's end or the stop still reaches it; once the
     reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree is then
     watched, or forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
-    not delivered. A whole write, its content's copy included, and a delete are bounded by the request's token, and one
-    it cut answers `Busy`, cut before it finished and safe to send again (`37-platform.md`), which the kernel refuses
-    where the request truly ended; a start is not cancelled, and a start whose request ended has its reply refused and
-    its streams dropped by the kernel.
+    not delivered. A whole write, its content's copy included, and a delete are bounded by the take's token, and one it
+    cut answers `Busy`, cut before it finished, and sending it again finishes it: a cut whole write changes nothing
+    (`IFiles.WriteWholeAsync`, `37-platform.md`), and a cut tree delete may have removed part of the tree, sending it
+    again deleting what is there then. The kernel refuses that answer where the request truly ended; a start is not
+    cancelled, and a start whose request ended has its reply refused and its streams dropped by the kernel.
   - Daoris stops: once the inbox ends, the service waits for its acts, then drains its table, disposing every group and
     tree in it once, nested ones included (so a tree in a group is disposed, not only killed by its group), and tells no
     end.
