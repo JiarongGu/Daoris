@@ -38,7 +38,6 @@ public static partial class Core
         if (name is not null && s.Principals.Values.FirstOrDefault(a => a.Name == name) is { } same)
         {
             if (same.Ended is null) return (same.Id, null);
-            if (same.StartedBy != from) return (null, "a name is brought back only by whoever made it");
             Put(s, x, same with { Parent = from, StartedBy = from, Attrs = attrs, Started = now, Ended = null });
             return (same.Id, null);
         }
