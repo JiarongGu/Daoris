@@ -55,7 +55,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   reader's take (`Taken`) or settling (what `Seat.Done` returns), and disposed when its message ends first or the
   kernel stops (`38-hal-service.md`).
 - **A call** (`Seat.CallAsync`) sends a message and awaits its reply or the kernel's word on it (refused, timed out,
-  ended, interrupted; released or refused for a held message that is no request). The loop registers it at the send's
+  ended, interrupted; released or refused for a held message that is no request). The loop registers it (`Waits.cs`) at the send's
   step and matches, where it hands rows out, what is about it in a box its caller reads: a reply (only the request's
   holder may send one) or a notice naming it as its cause. The loop settles such a row itself and completes the call
   once that settling is in the record, the reply's attachment then the caller's: nothing of a call reaches the
