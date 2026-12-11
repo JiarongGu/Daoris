@@ -192,8 +192,10 @@ public sealed class HalServiceTests
         using var env = (await hal.StartAsync(Stub, ["env SystemRoot; env DAORIS_VALUE; exit 0"], "/work", given, rig.Until)).Value!.Streams!;
         var output = new StreamReader(env.Output);
         Assert.Equal(new string?[] { required["SystemRoot"], value }, new[] { await output.ReadLineAsync(Patience.Token), await output.ReadLineAsync(Patience.Token) });
+        var split = await hal.StartAsync(Stub, ["exit 0"], "/work", new Dictionary<string, string> { ["A=B"] = "c" }, rig.Until);
 
-        var record = rig.Record();   // each variable split at its first `=`: the value keeps its own
+        var record = rig.Record();   // each variable split at its first `=`: the value keeps its own, and a name holding one is never sent
+        Assert.Equal((Fault.Unrepresentable, 2), (split.Fault, record.Count(m => m.Kind == HalProtocol.Start)));
         Assert.Contains(record, m => m.Kind == HalProtocol.Start && m.Attrs[HalProtocol.Env] is Value.Texts names && names.V.Contains($"DAORIS_VALUE={value}"));
         Assert.All(record, m => Assert.DoesNotContain(line, m.Body + m.Text + m.Attrs.ToJson()));
     }

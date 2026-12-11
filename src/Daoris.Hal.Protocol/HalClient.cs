@@ -48,10 +48,13 @@ public sealed class HalClient(Seat seat)
 
     /// <summary>Starts the program, as the platform takes it (a bare name found on the environment's PATH, or a path in the system's spelling), in the
     /// group named, or in the machine's place. Its environment travels in the act as its arguments do, each variable as `NAME=value`. Done: the tree's
-    /// name, the process id and the program's streams, the caller's to dispose, which lets the program go. Its end is told to `tell`, or the caller's box.</summary>
+    /// name, the process id and the program's streams, the caller's to dispose, which lets the program go. Its end is told to `tell`, or the caller's box.
+    /// A variable whose name holds `=` would arrive as another variable: it is Unrepresentable, and nothing is sent.</summary>
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> environment,
         DateTimeOffset deadline, string? group = null, string? tell = null, DateTimeOffset? notBefore = null, CancellationToken cancel = default)
     {
+        if (environment.Keys.FirstOrDefault(name => name.Contains('=')) is { } split)
+            return Task.FromResult(new CallResult<ProgramStarted>(Fault.Unrepresentable, $"the variable name '{split}' holds '=' and cannot be carried"));
         var act = Act(HalProtocol.Start, program, [
             (HalProtocol.Program, Value.Of(program)), (HalProtocol.Args, Value.List(args)), (HalProtocol.Cwd, Value.Of(cwd)),
             (HalProtocol.Env, Value.List(environment.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}"))),
