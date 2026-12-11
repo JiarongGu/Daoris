@@ -268,6 +268,21 @@ public abstract class ProcessesChecks
     }
 
     [Fact]
+    public async Task A_groups_ask_to_stop_reaches_every_program_in_it_and_in_a_group_inside_it()
+    {
+        var (processes, stub, folder, environment) = Open();
+        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        await using var group = processes.OpenGroup();
+        await using var inner = group.OpenGroup();
+        await using var mine = Started(group.Start(Spec("onbreak 41; print ready; hang")));
+        await using var theirs = Started(inner.Start(Spec("onbreak 42; print ready; hang")));
+        Assert.Equal(new string?[] { "ready", "ready" }, new[] { await Line(mine.Output), await Line(theirs.Output) });   // each took the signal before the ask
+        group.RequestStop();
+        Assert.Equal(new Exit(ExitKind.Stopped, 41), await mine.Exited.WaitAsync(Bound));
+        Assert.Equal(new Exit(ExitKind.Stopped, 42), await theirs.Exited.WaitAsync(Bound));
+    }
+
+    [Fact]
     public async Task A_program_that_ignores_the_ask_runs_on_shows_one_break_and_ends_killed_when_the_caller_kills()
     {
         await using var tree = Start("onbreak ignore; print ready; hang");
