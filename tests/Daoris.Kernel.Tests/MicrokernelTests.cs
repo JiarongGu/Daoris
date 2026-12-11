@@ -322,6 +322,11 @@ public sealed class MicrokernelTests
 
         var refused = await caller.CallAsync(Act(reader.Principal) with { Deadline = clock.Now });
         Assert.Equal((Kinds.Refused, "a request carries a deadline still to come"), (refused.Word, refused.Reason));
+        var verb = await caller.CallAsync(Verb(Kinds.Cancel, new { seq = act.Seq }) with
+        {
+            Request = true, Deadline = clock.Now.AddHours(2), NotBefore = clock.Now.AddHours(1),
+        }).WaitAsync(Patience.Token);   // a verb opens no request: scheduled, it answers at once
+        Assert.Null(verb.Word);
         var held = caller.CallAsync(Act(reader.Principal, "task-2") with { Kind = "held@1" });
         await root.SendAsync(Answer((await root.Inbox.ReadAsync(Patience.Token)).Message.Seq, "refuse"));
         var released = caller.CallAsync(Act(reader.Principal, "task-3") with { Kind = "held@1" });
