@@ -112,12 +112,12 @@ public sealed class ReviewTwoTests
         b.Policy(Rule(Effect.Allow, "note@1"));
         b.Send(b.Owner, Verb(Kinds.AddressBind, new { name = "window", holder = b.OwnerBox, observes = new { kind = "*" } }));
         var act = b.Send(a, Request(c, b.Now.AddHours(1)));
-        Assert.Equal(Verdict.Denied, Take(b,b.Owner, "window", act.Seq).Verdict);   // the observer's copy is not the act
+        Assert.Equal(Verdict.Denied, Take(b, b.Owner, "window", act.Seq).Verdict);   // the observer's copy is not the act
         var ask = b.Send(a, Note(c, "t2") with { Kind = "other@1" });
         Assert.Equal(Verdict.Held, ask.Verdict);
         var put = b.To(b.OwnerBox, Kinds.Ask).Single();
-        Assert.Equal(Verdict.Denied, Take(b,b.Owner, b.OwnerBox, put.Seq).Verdict);   // an ask is answered, never taken
-        Assert.Equal(Verdict.Delivered, Take(b,c, Boxes.Of(c), act.Seq).Verdict);
+        Assert.Equal(Verdict.Denied, Take(b, b.Owner, b.OwnerBox, put.Seq).Verdict);   // an ask is answered, never taken
+        Assert.Equal(Verdict.Delivered, Take(b, c, Boxes.Of(c), act.Seq).Verdict);
     }
 
     static Sent Take(Bench b, long by, string reader, long seq)
@@ -157,7 +157,7 @@ public sealed class ReviewTwoTests
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "note@1"));
         var act = b.Send(a, Request(c, b.Now.AddMinutes(1)));
-        Take(b,c, Boxes.Of(c), act.Seq);
+        Take(b, c, Boxes.Of(c), act.Seq);
         b.Pass(TimeSpan.FromMinutes(1));
         Assert.DoesNotContain(act.Seq, b.Owed(Boxes.Of(c)));
     }

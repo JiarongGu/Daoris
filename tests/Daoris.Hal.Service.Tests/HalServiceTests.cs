@@ -73,6 +73,9 @@ public sealed class HalServiceTests
         Assert.Equal((Fault.Refused, Fault.Refused, Fault.BadName), (denied.Fault, into.Fault, respelled.Fault));
         Assert.Equal("BadName", await rig.Raw(plain with { Subject = "/work/ok.txt" }, Content("secret")));   // a subject a rule may read, another path acted on
         Assert.Equal("Other", await rig.Raw(write with { To = Boxes.Of(rig.HalId) }, Content("secret")));   // sent past the address the rule guards
+        var flagged = new Message(HalProtocol.Delete, HalProtocol.Address, "/work/a.txt") { Attrs = Attrs.None.With("path", "/work/a.txt").With(HalProtocol.Recursive, 1) };
+        Assert.Equal("BadName", await rig.Raw(flagged, Content("")));   // a flag of another kind than a rule reads: nothing is deleted
+        Assert.NotNull(await rig.Files.StatAsync(FilePath.Parse("/work/a.txt")));
         Assert.Null(await rig.Files.StatAsync(FilePath.Parse("/work/.env")));
     }
 
@@ -310,9 +313,9 @@ public sealed class HalServiceTests
         writing.LetGo();
         loose.LetGo();
         using var streams = (await start.WaitAsync(Patience.Token)).Value!.Streams!;
-        var cut = await write.WaitAsync(Patience.Token);   // the service's answer: a whole write its token cut is safe to send again
+        var cut = await write.WaitAsync(Patience.Token);
         Assert.Equal(Fault.Busy, cut.Fault);
-        Assert.Contains("safe to send again", cut.Reason);
+        Assert.Contains("sending it again finishes it", cut.Reason);
     }
 
     [Fact]
