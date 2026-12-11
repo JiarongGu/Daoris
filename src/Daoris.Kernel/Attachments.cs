@@ -1,6 +1,6 @@
 namespace Daoris.Kernel;
 
-/// <summary>What senders attach to their messages (a stream, a value the record must never hold), in memory only: kept beside a message its send wrote,
+/// <summary>What senders attach to their messages (a stream, a large content), in memory only: kept beside a message its send wrote,
 /// never handed with a delivery, given to the reader the message was sent to once the kernel accepts its take of the request or its settling of the message,
 /// disposed when its message ends before that, and every one disposed when the kernel stops. One the loop steps through a batch with, and changes only once
 /// the batch is in the record.</summary>
