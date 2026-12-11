@@ -39,13 +39,27 @@ public sealed class SettingsTests
             if (g.Key == (Scope.Machine, false)) parts.Add(Declares);
             return SettingsFile.Read(Text([.. parts]), g.Key.Scope, g.Key.Grants);
         });
-        var elsewhere = SettingsFile.Read(Text(Sets("defaults", "ask")), Scope.Workspace("v"));
+        var elsewhere = SettingsFile.Read(Text(""" "defaults": { "harness": "restricted" } """), Scope.Workspace("v"));
 
         var profile = Profile.Resolve([elsewhere, .. files.Reverse()], room ? new Place("w", Room: "r") : new Place("w", Repository: "r"), "builder");
 
         var last = layers[^1];
         Assert.Equal(new Origin(last.Scope.File(last.Grants), last.Block + ".doors.d"), profile.Origins["doors.d"]);
         Assert.Equal(last.Grants ? Cell.Allow : Cell.Ask, profile.Doors["d"].Cell);
+        Assert.Equal(Harness.Full, profile.Harness);
+    }
+
+    [Theory]
+    [InlineData(""" "doors": { "d": { "address": "mcp", "kind": "mcp.call@1", "is": "mcp" } } """, "d=mcp mcp.call@1 Mcp Allow",
+        "declared.d=settings/repositories/r.json doors.d")]
+    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=tools tool.run@1 Tool Allow", "declared.d=settings/machine.json doors.d")]
+    public void The_doors_are_the_declared_ones_each_as_its_narrowest_declaration_says_with_that_declarations_origin(string repository, string doors, string origins)
+    {
+        var profile = Profile.Resolve([SettingsFile.Read(Text(Declares), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
+            new Place("w", Repository: "r"), "builder");
+
+        Assert.Equal(doors, string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Address} {d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
+        Assert.Equal(origins, string.Join("; ", profile.Origins.Select(o => $"{o.Key}={o.Value.File} {o.Value.Path}")));
     }
 
     [Theory]
@@ -80,7 +94,7 @@ public sealed class SettingsTests
             profile.Doors);
         Assert.Empty(profile.Env);
         Assert.Equal(new Cast(), profile.Cast);
-        Assert.Empty(profile.Origins);
+        Assert.All(profile.Origins.Keys, key => Assert.StartsWith("declared.", key));
     }
 
     const string Base = """
@@ -117,7 +131,9 @@ public sealed class SettingsTests
     }
 
     [Theory]
-    [InlineData("""{ "version": 2 }""", false, "settings/workspaces/w.json is refused: version is 2, where 1 is expected")]
+    [InlineData("""{ "shell": "bash", "version": 2 }""", false, "settings/workspaces/w.json is refused: version is 2, where 1 is expected")]
+    [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
+        "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env or cast is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "doors": { "d": true } } } }""", false,
@@ -127,4 +143,9 @@ public sealed class SettingsTests
     [InlineData("{ \"version\": 1,\n  \"defaults\": }", false, "settings/workspaces/w.json is refused: it does not parse at line 2, where JSON is expected")]
     public void A_file_the_shape_does_not_hold_is_refused_with_one_sentence(string text, bool grants, string sentence) =>
         Assert.Equal(sentence, Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Workspace("w"), grants)).Message);
+
+    [Fact]
+    public void A_scope_named_as_a_grants_file_is_refused_with_one_sentence() =>
+        Assert.Equal("the name r.grants is refused: it is a grants file's, where a name not ending .grants is expected",
+            Assert.Throws<ArgumentException>(() => Scope.Repository("r.grants")).Message);
 }
