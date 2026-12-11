@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace Daoris.Kernel;
 
 /// <summary>Everything on the bus is a message (design 52): its kind (`name@version`), the address it goes to and the subject it is about; the attributes the gate
@@ -7,7 +5,7 @@ namespace Daoris.Kernel;
 public sealed record Message(string Kind, string To, string Subject)
 {
     public Attrs Attrs { get; init; } = Attrs.None;
-    /// <summary>What search may find; none where the message is confidential.</summary>
+    /// <summary>What search may find.</summary>
     public string? Text { get; init; }
     public string Body { get; init; } = "";
     /// <summary>The open request this answers: its holder alone may answer it, and once.</summary>
@@ -19,9 +17,6 @@ public sealed record Message(string Kind, string To, string Subject)
     public DateTimeOffset? Deadline { get; init; }
     /// <summary>A timer: delivered no earlier than this.</summary>
     public DateTimeOffset? NotBefore { get; init; }
-    /// <summary>Confidential: the readers (`principal/&lt;id&gt;` or an address) who may receive the body; none where any reader it reaches may.
-    /// The scheme is the envelope's, the same for every kind of value.</summary>
-    public ImmutableArray<string>? Access { get; init; }
     /// <summary>The sender's key for this send: a resend with the same key is the first send, not a second.</summary>
     public string? Key { get; init; }
 }

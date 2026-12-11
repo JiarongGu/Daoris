@@ -197,8 +197,8 @@ public sealed class Microkernel : IAsyncDisposable
         }
     }
 
-    /// <summary>Hands each seat, for each box it reads, every message owed there that is not lent out, is ready, and is not being carried out. A confidential
-    /// body goes only to a reader its access names; any other reader, or caller, gets the envelope. A row about a wait is lent to the loop, which settles it.</summary>
+    /// <summary>Hands each seat, for each box it reads, every message owed there that is not lent out, is ready, and is not being carried out. A row about a
+    /// wait is lent to the loop, which settles it.</summary>
     void Dispatch(DateTimeOffset now)
     {
         foreach (var seat in seats)
@@ -217,7 +217,6 @@ public sealed class Microkernel : IAsyncDisposable
             foreach (var (reader, row) in due.OrderBy(d => d.Row.Seq))   // the record's order across every box the seat reads
             {
                 if (store.Get(row.Seq) is not { } st) continue;
-                if (!Whole(st.Message, reader, seat.Principal)) st = st with { Message = st.Message with { Body = "" } };
                 if (waits.About(reader, st, state) is { } wait)
                 {
                     inbox.Writer.TryWrite(new Work.Do(new Command.Ack(seat.Principal, reader, row.Seq), null, Settles: wait));
@@ -228,10 +227,6 @@ public sealed class Microkernel : IAsyncDisposable
             }
         }
     }
-
-    /// <summary>Whether a reader gets a message's body: a confidential one only where its access names the box or the reader's principal.</summary>
-    internal static bool Whole(Message m, string reader, long principal) =>
-        m.Access is not { } access || access.Contains(reader) || access.Contains(Boxes.Of(principal));
 
     void Arm(DateTimeOffset now)
     {

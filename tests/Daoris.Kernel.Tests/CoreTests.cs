@@ -311,17 +311,6 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void A_confidential_message_offers_no_text_to_be_written_in_the_clear()
-    {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "*"));
-        var secret = Note(c) with { Body = "sk-xyz", Access = System.Collections.Immutable.ImmutableArray.Create(Boxes.Of(c)) };
-        Assert.Equal(Verdict.Denied, b.Send(a, secret with { Text = "the key is sk-xyz" }).Verdict);
-        Assert.Equal(Verdict.Delivered, b.Send(a, secret).Verdict);
-    }
-
-    [Fact]
     public void A_helper_chain_is_bounded_so_every_ancestor_is_judged()
     {
         var b = new Bench();

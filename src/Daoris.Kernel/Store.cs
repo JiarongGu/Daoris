@@ -91,7 +91,7 @@ public sealed class SqliteStore : IStore
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, sender INTEGER,
           recipient TEXT NOT NULL, subject TEXT NOT NULL, reply_to INTEGER, cause INTEGER, request INTEGER NOT NULL, deadline INTEGER, not_before INTEGER,
-          attrs TEXT NOT NULL, text TEXT, body TEXT NOT NULL, access TEXT, key TEXT);
+          attrs TEXT NOT NULL, text TEXT, body TEXT NOT NULL, key TEXT);
         CREATE TABLE IF NOT EXISTS decisions (id INTEGER PRIMARY KEY AUTOINCREMENT, seq INTEGER NOT NULL, at INTEGER NOT NULL, outcome TEXT NOT NULL,
           by TEXT NOT NULL, holders TEXT, error TEXT, made INTEGER);
         CREATE TRIGGER IF NOT EXISTS messages_kept BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'the record is append-only'); END;
@@ -160,11 +160,11 @@ public sealed class SqliteStore : IStore
         {
             using var tx = db.BeginTransaction(deferred: false);
             foreach (var m in c.Messages)
-                Exec(tx, $"INSERT INTO messages({Columns}) VALUES ($seq,$at,$kind,$sender,$to,$subject,$reply,$cause,$request,$deadline,$nb,$attrs,$text,$body,$access,$key)",
+                Exec(tx, $"INSERT INTO messages({Columns}) VALUES ($seq,$at,$kind,$sender,$to,$subject,$reply,$cause,$request,$deadline,$nb,$attrs,$text,$body,$key)",
                     ("$seq", m.Seq), ("$at", Ms(m.At)), ("$kind", m.Message.Kind), ("$sender", m.From), ("$to", m.Message.To), ("$subject", m.Message.Subject),
                     ("$reply", m.Message.ReplyTo), ("$cause", m.Message.Cause), ("$request", m.Message.Request ? 1 : 0), ("$deadline", Ms(m.Message.Deadline)),
                     ("$nb", Ms(m.Message.NotBefore)), ("$attrs", m.Message.Attrs.ToJson()), ("$text", m.Message.Text), ("$body", m.Message.Body),
-                    ("$access", m.Message.Access is { } a ? JsonSerializer.Serialize(a.ToArray()) : null), ("$key", m.Message.Key));
+                    ("$key", m.Message.Key));
             foreach (var d in c.Decisions)
                 Exec(tx, "INSERT INTO decisions(seq, at, outcome, by, holders, error, made) VALUES ($seq,$at,$outcome,$by,$holders,$error,$made)", ("$seq", d.Seq),
                     ("$at", Ms(d.At)), ("$outcome", d.Outcome), ("$by", JsonSerializer.Serialize(d.By.IsDefault ? [] : d.By.ToArray())), ("$holders", d.Holders),
@@ -209,13 +209,13 @@ public sealed class SqliteStore : IStore
         SqliteConnection.ClearAllPools();
     }
 
-    const string Columns = "seq, at, kind, sender, recipient, subject, reply_to, cause, request, deadline, not_before, attrs, text, body, access, key";
-    const string Prefixed = "m.seq, m.at, m.kind, m.sender, m.recipient, m.subject, m.reply_to, m.cause, m.request, m.deadline, m.not_before, m.attrs, m.text, m.body, m.access, m.key";
+    const string Columns = "seq, at, kind, sender, recipient, subject, reply_to, cause, request, deadline, not_before, attrs, text, body, key";
+    const string Prefixed = "m.seq, m.at, m.kind, m.sender, m.recipient, m.subject, m.reply_to, m.cause, m.request, m.deadline, m.not_before, m.attrs, m.text, m.body, m.key";
 
     static Stored ReadStored(SqliteDataReader r) => new(r.GetInt64(0), N(r, 3), Time(r.GetInt64(1)), new Message(r.GetString(2), r.GetString(4), r.GetString(5))
     {
         ReplyTo = N(r, 6), Cause = N(r, 7), Request = r.GetInt64(8) != 0, Deadline = T(r, 9), NotBefore = T(r, 10), Attrs = Attrs.FromJson(r.GetString(11)),
-        Text = S(r, 12), Body = r.GetString(13), Access = S(r, 14) is { } a ? ImmutableArray.Create(JsonSerializer.Deserialize<string[]>(a)!) : null, Key = S(r, 15),
+        Text = S(r, 12), Body = r.GetString(13), Key = S(r, 14),
     });
 
     void Run(string sql)

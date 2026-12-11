@@ -1,14 +1,14 @@
 namespace Daoris.Kernel;
 
 /// <summary>What senders attach to their messages (a stream, a value the record must never hold), in memory only: kept beside a message its send wrote,
-/// never handed with a delivery, given to the reader the message was sent to (where that reader gets the body) once the kernel accepts its take of the
-/// request or its settling of the message, disposed when its message ends before that, and every one disposed when the kernel stops. One the loop steps
-/// through a batch with, and changes only once the batch is in the record.</summary>
+/// never handed with a delivery, given to the reader the message was sent to once the kernel accepts its take of the request or its settling of the message,
+/// disposed when its message ends before that, and every one disposed when the kernel stops. One the loop steps through a batch with, and changes only once
+/// the batch is in the record.</summary>
 sealed class Attachments
 {
     readonly Dictionary<long, (Message Message, IDisposable Item)> kept = [];
     readonly List<(IDisposable Item, Message Message, long? Seq)> given = [];
-    readonly List<(long Principal, string Reader, long Seq)> settled = [];
+    readonly List<(string Reader, long Seq)> settled = [];
 
     /// <summary>A step of the batch: a send's attachment, kept only beside a message the send wrote (a resend with a key already used writes none) and the
     /// gate let through (a refused message may not even have an address); a take or settling the core accepted.</summary>
@@ -19,8 +19,8 @@ sealed class Attachments
             case Command.Send s when item is not null:
                 given.Add((item, s.Message, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.NoAddress) } sent && sent.Seq > last ? sent.Seq : null));
                 break;
-            case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((t.Principal, t.Reader, t.Seq)); break;
-            case Command.Ack a when outcome.Changes.Done.Contains((a.Reader, a.Seq)): settled.Add((a.Principal, a.Reader, a.Seq)); break;
+            case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((t.Reader, t.Seq)); break;
+            case Command.Ack a when outcome.Changes.Done.Contains((a.Reader, a.Seq)): settled.Add((a.Reader, a.Seq)); break;
         }
     }
 
@@ -32,10 +32,8 @@ sealed class Attachments
             if (seq is { } s) kept[s] = (m, item);
             else Drop(item);
         var theirs = new Dictionary<(string Reader, long Seq), IDisposable>();
-        foreach (var (principal, reader, seq) in settled)
-            if (kept.TryGetValue(seq, out var at) && at.Message.To == reader && kept.Remove(seq))
-                if (Microkernel.Whole(at.Message, reader, principal)) theirs[(reader, seq)] = at.Item;
-                else Drop(at.Item);
+        foreach (var (reader, seq) in settled)
+            if (kept.TryGetValue(seq, out var at) && at.Message.To == reader && kept.Remove(seq)) theirs[(reader, seq)] = at.Item;
         foreach (var (seq, at) in kept.Where(p => !state.Awaits(p.Key, p.Value.Message.To, p.Value.Message.Request)).ToList())
         {
             kept.Remove(seq);

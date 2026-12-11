@@ -166,7 +166,7 @@ public static partial class Core
         if (m.Key is { } key && s.Keys.TryGetValue((from, key), out var earlier)) return earlier;
         if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live principal");
         var wrong = Shape(m, now);
-        // what cannot be sent is written as its bare envelope only: nothing malformed or confidential reaches the record
+        // what cannot be sent is written as its bare envelope only: nothing malformed reaches the record
         var st = Record(s, x, from, wrong is null ? m : new Message(m.Kind ?? "", m.To ?? "", m.Subject ?? "") { Key = m.Key }, now);
         var sent = wrong is null ? Admit(s, x, st, now) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         if (m.Key is { } k) s.Keys[(from, k)] = sent;
@@ -209,9 +209,6 @@ public static partial class Core
         if (m.Request && (m.Deadline is not { } d || d <= now)) return "a request carries a deadline still to come";
         if (m.Request && m.NotBefore >= m.Deadline) return "a request comes due before its deadline";
         if (m.ReplyTo is not null && (m.Request || m.NotBefore is not null)) return "a reply ends its request and opens none";
-        if (m.To == Kinds.Kernel && m.Access is not null) return "a kernel verb is never confidential";
-        if (m.Access is { } a && (a.IsDefault || a.Length == 0 || a.Any(string.IsNullOrEmpty))) return "a confidential message names who may read it";
-        if (m.Access is not null && m.Text is not null) return "a confidential message offers no text: what it says reaches only its readers";
         if (m.To == Kinds.Record && (m.Request || m.ReplyTo is not null)) return "a note to the record asks nothing and answers nothing";
         if (m.Kind.StartsWith("kernel.", StringComparison.Ordinal)
             && !(m.To == Kinds.Kernel && (Kinds.Verbs.Contains(m.Kind) || m.Kind == Kinds.Answer && m.ReplyTo is not null)))
@@ -372,7 +369,7 @@ public static partial class Core
         var shown = new JsonObject
         {
             ["kind"] = m.Kind, ["to"] = m.To, ["subject"] = m.Subject, ["from"] = st.From, ["attrs"] = JsonNode.Parse(Facts(m).ToJson()),
-            ["body"] = m.Access is null ? m.Body : null,
+            ["body"] = m.Body,
         }.ToJsonString();
         foreach (var ask in d.Asks)
             Emit(s, x, new Message(Kinds.Ask, ask.Holder, m.Subject)

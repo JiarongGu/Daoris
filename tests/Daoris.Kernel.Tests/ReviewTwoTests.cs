@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using static Daoris.Kernel.Tests.Bench;
 using Xunit;
 
@@ -78,15 +77,6 @@ public sealed class ReviewTwoTests
         var other = Bench.Charter with { Rules = [.. Bench.Charter.Rules, reviewers with { Match = reviewers.Match with { To = "principal/*" } }] };
         b.All.Add(Core.Open(b.S, other, b.Now));
         Assert.Equal(Verdict.Held, b.Send(a, Note(a)).Verdict);   // a different ask in the same place is asked anew
-    }
-
-    [Fact]
-    public void A_kernel_verb_is_never_confidential()
-    {
-        var b = new Bench();
-        var a = b.Start();
-        b.Policy(Rule(Effect.Allow, "*"));
-        Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.PrincipalCreate, new { name = "x" }) with { Access = ImmutableArray.Create(Boxes.Of(a)) }).Verdict);
     }
 
     [Fact]
@@ -194,11 +184,9 @@ public sealed class ReviewTwoTests
         var a = b.Start();
         b.Policy(Rule(Effect.Allow, "*"));
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Attrs = Attrs.None.With("size", double.NaN) }).Verdict);
-        Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Body = "sk", Access = ImmutableArray.Create(Boxes.Of(a)), Text = "sk-xyz" }).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, new Message(Kinds.ConditionRegister, Kinds.Kernel, "kernel") { Body = """{"origin":"x","conditions":[42]}""" }).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.PrincipalAttrs, new { principal = a, attrs = new { tags = new[] { "x", null } } })).Verdict);
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);   // nothing malformed reaches the record
-        Assert.DoesNotContain(b.All.Messages, m => m.Message.Text == "sk-xyz");
     }
 }

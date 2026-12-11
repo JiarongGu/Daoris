@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using static Daoris.Kernel.Tests.Bench;
 using Xunit;
 
@@ -193,29 +192,6 @@ public sealed class MicrokernelTests
         store.Refuse = store.RefuseLoad = false;
         var stopped = await Assert.ThrowsAsync<InvalidOperationException>(() => Start(root).WaitAsync(Patience.Token));
         Assert.Contains("stopped", stopped.Message);
-    }
-
-    [Fact]
-    public async Task A_confidential_body_reaches_only_the_readers_it_names()
-    {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Bench.Charter);
-        var owner = kernel.Member("owner");
-        var root = kernel.Attach(owner);
-        var (a, c) = (await Start(root), await Start(root));
-        await Allow(root, "token@1");
-        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "window", holder = Boxes.Of(owner), observes = new { kind = "token@*" } }));
-        var (seatA, seatC) = (kernel.Attach(a), kernel.Attach(c));
-        await seatA.SendAsync(new Message("token@1", Boxes.Of(c), "s") { Body = "sk-xyz", Access = ImmutableArray.Create(Boxes.Of(c)) });
-        Assert.Equal("sk-xyz", (await seatC.Inbox.ReadAsync(Patience.Token)).Message.Message.Body);
-        var seen = await root.Inbox.ReadAsync(Patience.Token);
-        Assert.Equal(("window", ""), (seen.Reader, seen.Message.Message.Body));   // the observer gets the envelope, never the body
-
-        var call = seatA.CallAsync(new Message("token@1", Boxes.Of(c), "s2") { Request = true, Deadline = clock.Now.AddHours(1) });
-        var asked = (await seatC.Inbox.ReadAsync(Patience.Token)).Message;
-        await seatC.SendAsync(new Message("token@1", Boxes.Of(a), "s2") { ReplyTo = asked.Seq, Body = "sk-abc", Access = ImmutableArray.Create(Boxes.Of(c)) });
-        var reply = (await call.WaitAsync(Patience.Token)).Reply!;
-        Assert.Equal(("token@1", ""), (reply.Message.Kind, reply.Message.Body));   // a reply its caller's access does not name: the envelope only
     }
 
     [Fact]
