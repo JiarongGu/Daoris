@@ -238,7 +238,8 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
   variables' order, and per label `sealed.<label>`, the variable it goes into; `env` still names every variable, and the
   environment attachment holds the envelope under its variable (`ProgramEnvironment.Sealed`). The service refuses
   `BadName` unless the `sealed.<label>` attributes are exactly `sealed`'s labels, each once, each naming a variable of
-  `env` the attachment holds sealed. It opens each through its sealing piece: an envelope sealed under another label is
+  `env` the attachment holds sealed. Once every check of the start has passed, the program's spelling for the system
+  among them, it opens each through its sealing piece: an envelope sealed under another label is
   `BadName` (the act is not what the gate read), one not here or damaged answers that fault naming the label, and in each
   case nothing starts. It decodes each value from UTF-8 into the string the platform's start takes, zeroes the array it
   opened into, and starts; the attachment's disposal at the act's end zeroes the envelopes. A fault reaches the asker of

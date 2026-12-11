@@ -92,6 +92,7 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
     {
         var program = PathOf(m, HalProtocol.Program);
         Subject(m, program.Text);
+        var spelled = paths.ToSystem(program);
         var environment = given ?? new ProgramEnvironment(new Dictionary<string, string>());
         var sealedIn = SealedIn(m, environment);
         var group = Text(m, HalProtocol.Group);
@@ -100,7 +101,7 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths, Sealing sea
         foreach (var (label, variable) in sealedIn)
             using (var value = sealing.Open(label, environment.Sealed[variable].Bytes, Fault.BadName))
                 values[variable] = Encoding.UTF8.GetString(value.Bytes);
-        var started = place.Start(new StartSpec(paths.ToSystem(program), args, values, cwd));
+        var started = place.Start(new StartSpec(spelled, args, values, cwd));
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
         var name = group is null ? $"{seq}" : $"{group}/{seq}";
