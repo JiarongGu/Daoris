@@ -4,13 +4,14 @@ using System.Text.Json;
 namespace Daoris.Hal.Protocol;
 
 /// <summary>Hal's address and its kinds: each act a request to `hal` whose subject and attribute `path` are the path in its one printed form (a move
-/// adds `target`; `msg.to` is the address), answered by a reply, `hal.done@1` or `hal.fault@1` (its `fault` the platform's kind).</summary>
+/// adds `target`, a tree delete `tree` as the text `true`; `msg.to` is the address), answered by a reply, `hal.done@1` or `hal.fault@1` (its `fault`
+/// the platform's kind).</summary>
 public static class HalProtocol
 {
     public const string Address = "hal";
     public const string Stat = "file.stat@1", Write = "file.write@1", Folder = "file.folder@1", Move = "file.move@1", Delete = "file.delete@1";
     public const string Done = "hal.done@1", Fault = "hal.fault@1";
-    public const string Path = "path", Target = "target", FaultKind = "fault";
+    public const string Path = "path", Target = "target", Tree = "tree", FaultKind = "fault";
 
     public static readonly FrozenSet<string> Acts = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
 }

@@ -49,7 +49,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   it where a system answers invalid parameter (the entry is still opened as itself, so a link is never followed). An
   entry under the root whose delete is already pending answers as a hold (a sharing violation), as another's delete
   waiting on a holder is one, so out of patience it is told `Busy`, not `Denied`. It runs in whole passes while any of
-  the tree remains, as Orca's does; a single read-only file is refused at once.
+  the tree remains, as Orca's does; a single read-only file is refused at once. The walk reads its cancel token before
+  each entry and, cancelled, throws `OperationCanceledException`, the tree perhaps part gone, as the stand-in reads it at
+  its one step, so a caller can stop a long one.
   A move is one step on one volume, and one to
   another volume is refused, as Rust's and Go's renames refuse it (a copy is no one step); a link moves as itself.
   Every refusal is a `FileFault` of one kind (`NotFound`, `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`: said
@@ -59,9 +61,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   safe to send again unchanged, though not at once (a whole write leaves the old content, a tree delete goes on where it
   stopped), and a stream `OpenRead` gave fails later as streams do. Windows absorbs what another program's hold refuses
   for a moment (a scanner or an indexer holds what was just written without sharing its deletion, for up to about a
-  second) in a whole write's rename and a delete: ten waits doubling from 1 ms to 512 ms, which only a whole write's
-  cancel stops (`DeleteAsync` takes no token: its patience, about a second, is not cancelled), then a sharing hold is
-  told `Busy` and a denial `Denied`.
+  second) in a whole write's rename and a delete: ten waits doubling from 1 ms to 512 ms, which the act's cancel stops,
+  then a sharing hold is told `Busy` and a denial `Denied`.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). Sealed values live in state, which never roams: a sealed value opens for this user,
   and on another machine only where the user's profile roams. On Windows config is in the roaming application data and
@@ -180,8 +181,8 @@ appends and access lists, per-process detail inside a tree, services and autosta
 Known limits of the files, from slice 1's reviews, each with no path in the design as it stands:
 - A program outside Daoris that holds a file open without sharing deletes (a virus scanner, an indexer) or maps it as
   an image holds a whole write or a delete of it back: Windows' implementation absorbs it inside the one act, a wait of up
-  to about a second, measured (seen 12-09, twice in fifty runs; Git retries an unlink, Orca a tree delete), a delete's
-  not cancelled, then the refusal is `Busy` (a sharing hold) or `Denied`, a tree perhaps part gone. A denial that will not
+  to about a second, measured (seen 12-09, twice in fifty runs; Git retries an unlink, Orca a tree delete), then the
+  refusal is `Busy` (a sharing hold) or `Denied`, a tree perhaps part gone. A denial that will not
   pass but cannot be told from such a hold (an access list that lets Daoris make the temp and not replace the file)
   costs that second too; a whole write over a read-only file or a folder, and a delete of a read-only file, are refused
   at once.

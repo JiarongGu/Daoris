@@ -21,8 +21,8 @@ public sealed class HalClient(Seat seat)
     public Task<CallResult> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
         Call(HalProtocol.Move, path, Attrs.None.With(HalProtocol.Target, target), deadline, notBefore, null, cancel);
 
-    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Call(HalProtocol.Delete, path, Attrs.None, deadline, notBefore, null, cancel);
+    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool tree = false, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
+        Call(HalProtocol.Delete, path, tree ? Attrs.None.With(HalProtocol.Tree, "true") : Attrs.None, deadline, notBefore, null, cancel);
 
     async Task<CallResult> Call(string kind, string path, Attrs attrs, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? content, CancellationToken cancel)
     {

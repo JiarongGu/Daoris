@@ -4,17 +4,49 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus (design 58). It reads the `hal` seat in order, one act at a time: a request of a known kind
-/// sent to `hal` it takes, acts on from the subject and attributes the gate read (handing the platform the take's token where it takes one), answers
-/// to its asker and settles; any other request it answers Other; anything else it settles. What a take or a settling gives it is its own to dispose.</summary>
-public sealed class HalService(Seat seat, IFiles files)
+/// <summary>The one holder of the platform on the bus (design 58). It reads the `hal` seat in order and carries out at most `many` acts at once, each
+/// once every earlier act on its path, above it or under it has finished: a request of a known kind sent to `hal` it takes as its act starts, acts on
+/// from the subject and attributes the gate read (handing the platform the take's token where it takes one), answers to its asker and settles; any other
+/// request it answers Other; anything else it settles. What a take or a settling gives it is its own to dispose.</summary>
+public sealed class HalService
 {
-    /// <summary>Runs until the seat's inbox ends.</summary>
+    readonly Seat seat;
+    readonly IFiles files;
+    readonly int many;
+
+    /// <summary><paramref name="many"/>, how many acts it carries out at once, is its opener's to give; below one is refused.</summary>
+    public HalService(Seat seat, IFiles files, int many)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
+        (this.seat, this.files, this.many) = (seat, files, many);
+    }
+
+    /// <summary>Runs until the seat's inbox ends and the acts in flight have finished.</summary>
     public async Task RunAsync()
     {
+        using var free = new SemaphoreSlim(many);
+        var flight = new List<(FilePath[] Reach, Task Finished)>();
+        await free.WaitAsync().ConfigureAwait(false);
         await foreach (var d in seat.Inbox.ReadAllAsync().ConfigureAwait(false))
-            try { await Serve(d).ConfigureAwait(false); }
-            catch (Exception) { }   // one delivery's failure (a commit refused, an attachment failing as it closes) is its own; the next goes on
+        {
+            flight.RemoveAll(a => a.Finished.IsCompleted);
+            var reach = Reach(d.Message.Message);
+            Task[] earlier = [.. flight.Where(a => a.Reach.Any(p => reach.Any(q => p.IsUnder(q) || q.IsUnder(p)))).Select(a => a.Finished)];
+            flight.Add((reach, Carry(d, earlier, free)));
+            await free.WaitAsync().ConfigureAwait(false);
+        }
+        await Task.WhenAll(flight.Select(a => a.Finished)).ConfigureAwait(false);
+    }
+
+    async Task Carry(Delivery d, Task[] earlier, SemaphoreSlim free)
+    {
+        try
+        {
+            await Task.WhenAll(earlier).ConfigureAwait(false);
+            await Serve(d).ConfigureAwait(false);
+        }
+        catch (Exception) { }   // one act's failure (a commit refused, an attachment failing as it closes) is its own; the others go on
+        finally { free.Release(); }
     }
 
     async Task Serve(Delivery d)
@@ -35,7 +67,7 @@ public sealed class HalService(Seat seat, IFiles files)
     {
         FilePath path;
         FilePath? target;
-        try { (path, target) = (PathOf(m, HalProtocol.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.Target) : null); }
+        try { (path, target) = Places(m); }
         catch (ArgumentException e) { return (FileFaultKind.BadName, e.Message); }
         if (m.Subject != path.Text) return (FileFaultKind.BadName, $"the subject '{m.Subject}' is not the path '{path}'");
         try
@@ -50,13 +82,28 @@ public sealed class HalService(Seat seat, IFiles files)
                     break;
                 case HalProtocol.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
                 case HalProtocol.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
-                case HalProtocol.Delete: await files.DeleteAsync(path).ConfigureAwait(false); break;
+                case HalProtocol.Delete: await files.DeleteAsync(path, (m.Attrs[HalProtocol.Tree] as Value.Text)?.V == "true", ended).ConfigureAwait(false); break;
                 default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return (null, "");
         }
         catch (FileFault f) { return (f.Kind, f.Message); }
         catch (Exception e) { return (FileFaultKind.Other, e.Message); }
+    }
+
+    /// <summary>The path an act names, and a move's target.</summary>
+    static (FilePath Path, FilePath? Target) Places(Message m) =>
+        (PathOf(m, HalProtocol.Path), m.Kind == HalProtocol.Move ? PathOf(m, HalProtocol.Target) : null);
+
+    /// <summary>The places an act reaches; none where it names none, as it is then refused.</summary>
+    static FilePath[] Reach(Message m)
+    {
+        try
+        {
+            var (path, target) = Places(m);
+            return target is { } t ? [path, t] : [path];
+        }
+        catch (ArgumentException) { return []; }
     }
 
     /// <summary>The path an attribute names, refused unless it parses and is written in its one printed form: the form the gate read is the form acted on.</summary>

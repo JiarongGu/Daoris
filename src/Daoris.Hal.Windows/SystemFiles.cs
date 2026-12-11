@@ -154,9 +154,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>A passing hold is waited out as a whole write's is; a read-only file is refused at once; a tree goes in
-    /// whole passes, the last refusal told, the tree perhaps part gone.</summary>
-    public async ValueTask DeleteAsync(FilePath path, bool tree = false)
+    /// <summary>A passing hold is waited out as a whole write's is, and a cancel stops the wait; a read-only file is refused at once;
+    /// a tree goes in whole passes, the last refusal told, the tree perhaps part gone.</summary>
+    public async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default)
     {
         var native = Native(path);
         if (Attributes(path, native) is not { } first) return;
@@ -165,10 +165,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         {
             if (Attributes(path, native) is not { } now) return 0;   // gone meanwhile
             if (now.HasFlag(FileAttributes.Directory) != folder) return Unlinking.Changed;
-            return folder && tree ? Unlinking.Pass(native) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
+            return folder && tree ? Unlinking.Pass(native, ct) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
         }, code => code != Unlinking.Changed && (folder && tree
             ? Attributes(path, native) is not null
-            : code is SharingViolation or AccessDenied && Attributes(path, native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), default);
+            : code is SharingViolation or AccessDenied && Attributes(path, native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), ct);
         if (error == Unlinking.Changed) throw new FileFault(FileFaultKind.Taken, path, $"'{path}' turned into another kind of entry while it was deleted");
         if (error != 0) throw Failure(path, error);
     }

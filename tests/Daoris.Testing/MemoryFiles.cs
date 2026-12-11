@@ -123,12 +123,13 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask DeleteAsync(FilePath path, bool tree = false)
+    public ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default)
     {
         List<Action> told = [];
         lock (gate)
         {
             if (!nodes.TryGetValue(path, out var node)) return ValueTask.CompletedTask;
+            if (tree && node.IsFolder) ct.ThrowIfCancellationRequested();
             var inside = nodes.Keys.Where(k => k != path && k.IsUnder(path)).ToList();
             if (node.IsFolder && inside.Count > 0 && !tree) throw Taken(path, $"holds {inside.Count} entries");
             foreach (var place in inside) nodes.Remove(place);

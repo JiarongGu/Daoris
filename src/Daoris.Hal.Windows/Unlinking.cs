@@ -6,8 +6,9 @@ namespace Daoris.Hal.Windows;
 
 static class Unlinking
 {
-    /// <summary>Zero once the tree is gone, else the first refusal that tells why; a root that is no folder now is <see cref="Changed"/> and stays.</summary>
-    public static int Pass(string tree)
+    /// <summary>Zero once the tree is gone, else the first refusal that tells why; a root that is no folder now is <see cref="Changed"/> and stays.
+    /// A cancel is read before each entry.</summary>
+    public static int Pass(string tree, CancellationToken ct = default)
     {
         var cause = 0;
         var walking = new Stack<(SafeFileHandle Folder, Queue<(string Name, FileAttributes Attributes)> Left)>();
@@ -17,24 +18,32 @@ static class Unlinking
             if (root.IsInvalid) Note(Marshal.GetLastPInvokeError());
             else if (Kind(root, out _) is { } kind && !kind.Attributes.HasFlag(FileAttributes.Directory)) return Changed;
             else Visit(root);
-            while (walking.TryPeek(out var level))
+            try
             {
-                if (!level.Left.TryDequeue(out var next))
+                while (walking.TryPeek(out var level))
                 {
-                    walking.Pop();
-                    Finish(level.Folder);
-                    continue;
+                    ct.ThrowIfCancellationRequested();
+                    if (!level.Left.TryDequeue(out var next))
+                    {
+                        walking.Pop();
+                        Finish(level.Folder);
+                        continue;
+                    }
+                    var listed = next.Attributes.HasFlag(FileAttributes.Directory);
+                    var entry = Relative(level.Folder, next.Name, listed ? Listing : Leaf, out var error);
+                    if (error != 0)
+                    {
+                        entry.Dispose();
+                        Note(error);
+                    }
+                    else if (listed) Visit(entry);
+                    else   // one listed as a file is never walked, whatever it has become
+                        using (entry) Note(Unlink(entry, ignoreReadOnly: true));
                 }
-                var listed = next.Attributes.HasFlag(FileAttributes.Directory);
-                var entry = Relative(level.Folder, next.Name, listed ? Listing : Leaf, out var error);
-                if (error != 0)
-                {
-                    entry.Dispose();
-                    Note(error);
-                }
-                else if (listed) Visit(entry);
-                else   // one listed as a file is never walked, whatever it has become
-                    using (entry) Note(Unlink(entry, ignoreReadOnly: true));
+            }
+            finally
+            {
+                foreach (var (folder, _) in walking) folder.Dispose();
             }
         }
         // a link that points nowhere is still there

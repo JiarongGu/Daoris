@@ -48,8 +48,8 @@ layer) bound it.
 3. The Hal service and its protocol: a stat, a whole write, a move, a delete, faults, busy as "not before".
 4. The kernel's call: a request sent and its answer, or the kernel's word on it, awaited and matched in the kernel's
    loop (seL4's `Call`, Zircon's `zx_channel_call`); a take hands its reader the request's cancel and its attachment.
-5. The platform's delete takes a cancel token; the tree delete goes through the service, which reads many acts at
-   once, in order per path, how many a setting.
+5. The platform's delete takes a cancel token; the tree delete goes through the service, which carries out many acts
+   at once, in order per path, how many its opener's to give (configuration will seed it).
 6. Groups and starts, streams as attachments, the end and cap events.
 7. Sealing, and a secret given to a program.
 8. Service leases, and the watch.
@@ -81,8 +81,9 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
   stand-ins and the kernel on an in-memory record with the fake clock. Two units hold the split: `hal-protocol` (the
   kernel) and `hal-service` (the kernel, the platform, the protocol), the tests under the service.
 - **The acts.** Each is a request to `hal` with a deadline: `file.stat@1`, `file.write@1`, `file.folder@1`,
-  `file.move@1`, `file.delete@1` (a file or an empty folder; a tree is slice 5). The subject and the attribute `path` are
-  the path in its one printed form; a move adds `target` (`msg.to` is the address). The gate reads them, and the service
+  `file.move@1`, `file.delete@1` (a file or an empty folder; with `tree`, a folder and all it holds). The subject and the
+  attribute `path` are the path in its one printed form; a move adds `target`, a tree delete `tree` as the text `true`
+  (absent is false; `msg.to` is the address). The gate reads them, and the service
   acts on them alone, never on a body: it refuses `BadName` a path in another form or a subject other than the path,
   and answers `Other` an act not sent to `hal` (the principal's own box is no way around the rules on `hal`).
   A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
@@ -93,9 +94,9 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
 - **Busy** is that fault: the caller sends the act again as a timer (`NotBefore`) at the time it chooses; the service and
   the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
   sender as refused (the kernel's rule for any timer, and for a held message released into no address).
-- **The service** reads `hal`'s seat in order: it takes a request (the take hands it the act's attachment and the
-  token its end fires, given to the platform where it takes one: a whole write), acts, answers, then settles it; one
-  act at a time until slice 5 reads many.
+- **The service** reads `hal`'s seat in order and carries out several acts at once (section 5): it takes a request as
+  its act starts (the take hands it the act's attachment and the token its end fires, given to the platform where it
+  takes one: a whole write and a delete), acts, answers, then settles it.
 - **The calls** (`HalClient`) are each one call of the caller's own seat (`Seat.CallAsync`, slice 4) and return its
   outcome: done (with a stat's entry), the service's fault, or what the kernel said first (refused by the gate or an
   ask, timed out, ended, interrupted). The kernel matches the service's reply, which only the act's holder may send,
@@ -115,3 +116,16 @@ must allow (the charter's or configuration's to give), or the call keeps to its 
 exception for a box the asker reads is gone). The record gains nothing: a crash before the settling leaves the reply
 owed to the next run's seat as a plain message, as `kernel.interrupted` is. The cost is one more group commit before
 a caller resumes, measured with the row budget (slice 9).
+
+## 5. Many acts at once
+The service carries out at most a number of acts at once that its opener gives (configuration will seed it; below one
+is refused), as a server sets how many calls it serves (QNX's thread pool, Binder's 15 threads, Windows RPC's
+`MaxCalls`). It reads its inbox in order and waits for a free place before it reads on. Order is kept per place, as
+Binder keeps it per object and QNX per attribute structure: two acts overlap where a path of one is the other's or under
+it (a move's source and target both count, compared as the platform's path values; case aliases are a later guard's),
+and an act starts only once every earlier act it overlaps has finished, so acts on other paths run side by side. A
+request is taken as its act starts: one that ended while it waited is refused its take, and only settled. A tree delete
+is the platform's own walk (D418's second rejection), which reads the take's token before each entry, so a request's
+end stops it between entries, the tree perhaps part gone. An act waiting on an earlier one holds its place: acts queued
+behind a long one on their path can fill every place, and the rest wait. One act's failure is its own; when the inbox
+ends, the service waits for the acts in flight.
