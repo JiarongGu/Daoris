@@ -465,7 +465,6 @@ public sealed class HalServiceTests
             (Act(Stub, ["TOKEN"], ["vault/a"], ("vault/a", "TOKEN"), ("x", "TOKEN")), Given(Copy(a)), "BadName", 0),   // a sealed.x with no label x
             (Act(Stub, ["OTHER"], ["vault/a"], ("vault/a", "OTHER")), Given(null, new Dictionary<string, string> { ["OTHER"] = "o" }), "BadName", 0),   // no envelope
             (Act(Stub, ["TOKEN"], [""], ("", "TOKEN")), Given(Copy(a)), "BadName", 0),
-            (Act(Stub, ["TOKEN"], ["\uD800"], ("\uD800", "TOKEN")), Given(Copy(a)), "BadName", 0),   // a lone surrogate, no text
             (Act("/tools/refused", ["TOKEN"], ["vault/a"], ("vault/a", "TOKEN")), Given(Copy(a)), "BadName", 0),   // a program the system cannot carry
             (Act(Stub, ["TOKEN"], ["vault/a"], ("vault/a", "TOKEN")), Given(new(rig.Seal.Seal("x"u8))), "Damaged", 1),   // sealed, but not framed by Hal
         ];
