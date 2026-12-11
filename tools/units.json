@@ -78,7 +78,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 297,
+        "production": 298,
         "tests": 0,
         "ratio": 0
       }
@@ -97,8 +97,8 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 556,
-        "tests": 871,
+        "production": 562,
+        "tests": 872,
         "ratio": 1.6
       }
     },
