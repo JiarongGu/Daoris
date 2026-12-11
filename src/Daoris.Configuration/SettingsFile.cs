@@ -36,9 +36,9 @@ public sealed record Scope
     public string File(bool grants) => $"settings/{at}{(grants ? ".grants" : "")}.json";
 }
 
-/// <summary>One settings file, read; its queues are addresses, each with the role that serves it.</summary>
+/// <summary>One settings file, read.</summary>
 public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, ImmutableSortedDictionary<string, Block> Roles,
-    ImmutableSortedDictionary<string, Declaration> Doors, ImmutableSortedDictionary<string, string> Queues)
+    ImmutableSortedDictionary<string, Declaration> Doors)
 {
     public string Name => Scope.File(Grants);
 
@@ -66,9 +66,9 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         {
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
-            var top = Fields(root, "", grants ? ["version", "roles"] : ["version", "defaults", "roles", "doors", "queues"]);
+            var top = Fields(root, "", grants ? ["version", "roles"] : ["version", "defaults", "roles", "doors"]);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
-                Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", (e, at) => Text(e, at, "a role's name")));
+                Map(top.GetValueOrDefault("doors"), "doors", Declaration));
         }
 
         Block Block(JsonElement e, string at)

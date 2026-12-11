@@ -32,8 +32,8 @@ from a purpose brief by two designers of different families, the stronger asked 
   - `cast`: `provider`, `model`, `effort`: who plays the role.
   A door is declared once (`"doors"` at a scope's top, each `{ "address", "kind", "is": "tool" | "mcp" | "plugin" }`):
   a public bus entry by address and kind, and what it is (a tool, an MCP server, a plugin's interface). A harness's own
-  tools are not doors. Only the compiler writes the gate's fields. `queues` names each queue's address with the role
-  that serves it.
+  tools are not doors. Only the compiler writes the gate's fields. `queues` joins the shape with slice 9; until then a
+  file holding it is refused.
 - **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
   then the role's block; later wins by key; `false` removes, a narrower entry restores. Each resolved key keeps its
   origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never silent. The
