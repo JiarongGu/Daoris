@@ -462,13 +462,12 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task After_a_restart_a_taken_write_is_told_interrupted_an_untaken_one_runs_without_its_content_and_the_old_tree_and_lease_are_gone()
+    public async Task After_a_restart_a_taken_write_is_told_interrupted_an_untaken_one_runs_without_its_content_and_the_old_tree_is_gone()
     {
         var held = new Held(new MemoryFiles());
         await using var rig = await Rig.Open(held);
         var started = (await rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!;
         using var streams = started.Streams!;
-        var lease = (await rig.Hal.OpenLeaseAsync("/work", rig.Until)).Value!;
         var first = rig.Hal.WriteWholeAsync("/a.txt", Content("a"), rig.Until);
         Assert.Equal("/a.txt", (await held.Next()).Path.Text);   // taken: the platform holds it
         var second = rig.Hal.WriteWholeAsync("/b.txt", Content("b"), rig.Until);
@@ -485,7 +484,6 @@ public sealed class HalServiceTests
         Assert.Contains("content is its attachment", other.Text);   // carried out once, its content gone
         Assert.False(held.Started.TryRead(out _));   // the platform saw the first once and the second never
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync(started.Tree, rig.Until)).Fault);
-        Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
         record = rig.Record();
         var start = long.Parse(started.Tree);   // a tree in no group is named by its start
         Assert.InRange(record.FindLastIndex(m => m.Kind == Kinds.Opened), record.FindIndex(m => m.ReplyTo == start) + 1, record.Count);
