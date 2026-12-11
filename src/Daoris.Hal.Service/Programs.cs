@@ -137,11 +137,11 @@ sealed class Programs(Seat seat, IProcesses processes, IPaths paths)
         catch (Exception) { }   // the kernel stopped
     }
 
-    /// <summary>Daoris stops: every outermost group and loose tree is disposed, and no end is told.</summary>
+    /// <summary>Daoris stops: every group and tree the table holds, nested ones included, leaves it and is disposed once, and no end is told.</summary>
     public Task Stop()
     {
         stopping = true;
-        return Task.WhenAll(Leave((name, _) => !name.Contains('/')).Select(Quietly));
+        return Task.WhenAll(Leave((_, _) => true).Select(Quietly));
     }
 
     Task Forget(string name) => table.TryRemove(name, out var held) ? Quietly(held.Thing) : Task.CompletedTask;

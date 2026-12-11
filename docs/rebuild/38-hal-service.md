@@ -202,8 +202,9 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
     reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree is then
     watched, or forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
     not delivered. Every act is bounded by its request's end: a whole write's copy of its content takes the token too.
-  - Daoris stops: once the inbox ends, the service waits for its acts, then disposes every outermost group and loose
-    tree, and tells no end.
+  - Daoris stops: once the inbox ends, the service waits for its acts, then drains its table, disposing every group and
+    tree in it once, nested ones included (so a tree in a group is disposed, not only killed by its group), and tells no
+    end.
 - **The platform** gains a group's ask to stop (`IGroup.RequestStop`, over the trees `Group` already holds); a start
   gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D417): the
   service holds no clock and no number, stopping is `proc.stop@1`, then the caller's own `proc.kill@1`, and the
