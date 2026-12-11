@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 

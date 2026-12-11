@@ -2,9 +2,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
-using Daoris.Hal;
-using Daoris.Kernel;
 using Daoris.Hal.Protocol;
+using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
 

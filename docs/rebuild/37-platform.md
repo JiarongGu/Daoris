@@ -5,8 +5,8 @@ rule, provider, version control or kernel. Designed in design 56 from a purpose 
 families, then compared with the old Hal, Orca's process host and the platforms' own libraries.
 
 ## Its shape
-- `Daoris.Hal` is the contract, in words no system owns, and references nothing. The layers above (services, drivers,
-  programs) reference it.
+- `Daoris.Hal` is the contract, in words no system owns, and references nothing. The Hal service and the surface that
+  composes it reference it; every other layer asks the service through Hal's protocol (D418).
 - `Daoris.Hal.Windows` implements it on Windows and references only the contract; Linux and macOS will each add one
   project beside it and change nothing above. Only the surface composes an implementation (the census's `system`).
 - `Daoris.Testing` holds the stand-ins the layers above test on, and each contract's checks, written once: the
