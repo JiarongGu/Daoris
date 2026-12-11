@@ -87,7 +87,7 @@ sealed class Programs(Table table, IProcesses processes)
             delivered =>
             {
                 if (!delivered) return table.Forget(name);
-                _ = Watch(name, tree, new Message(HalProtocol.ProcEnded, tell, name)
+                _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, tell, name)
                 {
                     Cause = seq, Attrs = Attrs.None.With(HalProtocol.Tree, name).With(HalProtocol.Program, program).With(HalProtocol.For, asker),
                 });
@@ -96,7 +96,7 @@ sealed class Programs(Table table, IProcesses processes)
     }
 
     /// <summary>A tree leaves at its end, which is told as the event given, with how it ended.</summary>
-    async Task Watch(string name, ITree tree, Message ended)
+    async Task TellExit(string name, ITree tree, Message ended)
     {
         var exit = await tree.Exited.ConfigureAwait(false);
         table.Leave(name);

@@ -25,12 +25,12 @@ public static class HalProtocol
 
     /// <summary>The observer address whoever opens the service binds to `hal`, to learn which principal ended: the kernel's word to its parent's box.</summary>
     public const string Ends = "hal.ends";
-    public static readonly Watch EndsWatch = new(Kinds.Ended, "principal/*", "principal/*");
+    public static readonly Watch EndsObserves = new(Kinds.Ended, "principal/*", "principal/*");
 
     public static readonly FrozenSet<string> FileActs = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
     public static readonly FrozenSet<string> ProgramActs =
         new[] { OpenGroup, CapGroup, StopGroup, KillGroup, EndGroup, Start, StopTree, KillTree, Environment }.ToFrozenSet(StringComparer.Ordinal);
-    public static readonly FrozenSet<string> LeaseActs = new[] { OpenLease, OpenWatch }.ToFrozenSet(StringComparer.Ordinal);
+    public static readonly FrozenSet<string> LeaseAndWatchActs = new[] { OpenLease, OpenWatch }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>A done's body, as the service writes it and the client reads it.</summary>
     public static string ToBody<T>(T value) => JsonSerializer.Serialize(value, JsonSerializerOptions.Web);
@@ -54,7 +54,7 @@ public sealed class HalFault(Fault fault, string message) : Exception(message)
 }
 
 /// <summary>How a lease or a watch ended, as its event's `end` says: its holder let it go, its holder's principal ended, or the platform ended it.</summary>
-public enum LeaseEnd { LetGo, HolderEnded, Failed }
+public enum LeaseOrWatchEnd { LetGo, HolderEnded, Failed }
 
 /// <summary>What a call came to: done, or a fault and why.</summary>
 public record CallResult(Fault? Fault, string Reason = "")

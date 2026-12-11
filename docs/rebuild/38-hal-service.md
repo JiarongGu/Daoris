@@ -174,11 +174,11 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
 - **Events**, Hal's own messages, so judged and kept by the record (one refused is a row all the same, and the service
   goes on):
   - `proc.ended@1` to the start's `tell` (absent: the asker's box): `tree`, `end` (`Finished`, `Stopped`, `Killed`),
-    `code`, `program`, `for` (the starter); its cause the start. Its tree is watched only once the kernel's verdict on the
+    `code`, `program`, `for` (the starter); its cause the start. Its tree's exit is awaited only once the kernel's verdict on the
     start's reply is delivered, so the record holds a start's done before its end, and a start whose reply was refused
     tells no end. A reply delivered in the batch that ends its caller has its streams dropped by the kernel: the tree
     ends, and its end is told.
-    It carries no key: one watch sends it once, and the kernel would keep a key for ever.
+    It carries no key: one wait for the exit sends it once, and the kernel would keep a key for ever.
   - `group.reached@1` to the open's `tell` (absent: the asker's box): `group`, `cap` (`MemoryNotice`, `Processes`),
     `for`; its cause the open. It ends and slows nothing: slowing is the hearer's `group.cap@1`.
 - **Streams.** Bytes flow straight between the caller and the platform; the service copies none. Disposing the streams
@@ -187,7 +187,7 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
   that leaves before the reply leaves the streams, with the reply, to its principal's next seat; the principal's end ends
   the program.
 - **The table.** The service holds one, name to the group, tree, lease or watch (section 8) and the principal that
-  opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the watch of it. A tree leaves at its end, its event
+  opened or started it, safe under many acts at once; what only a tree's end needs (its `tell`, its start, its program) goes with the wait for its exit. A tree leaves at its end, its event
   sent; a group at its end.
 - **Each end reaches the programs.**
   - A principal ends: the kernel writes `kernel.ended` (attribute `principal`) to its parent's box. Whoever opens the
@@ -199,8 +199,8 @@ ends, the service waits for the acts in flight, then ends all it holds (sections
   - A start is always answered. The take's token fires also when Hal's own seat leaves with the request still open, so a
     start does not read it; where the request truly ended, the kernel refuses the reply and disposes its streams, which
     releases the tree. The tree is held before the answer, so a principal's end or the stop still reaches it; once the
-    reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree is then
-    watched, or forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
+    reply is sent, the act is told whether it was delivered (a send that throws counts as not): a start's tree's exit is then
+    awaited, or the tree forgotten (out of the table, disposed, no end told), and an open's group is forgotten where its reply was
     not delivered. A whole write, its content's copy included, and a delete are bounded by the take's token, and one it
     cut answers `Busy`, cut before it finished, and sending it again finishes it: a cut whole write changes nothing
     (`IFiles.WriteWholeAsync`, `37-platform.md`), and a cut tree delete may have removed part of the tree, sending it

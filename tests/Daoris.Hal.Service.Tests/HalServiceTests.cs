@@ -698,7 +698,7 @@ public sealed class HalServiceTests
             await rig.Files.CreateFolderAsync(FilePath.Parse("/work"));
             rig.HalId = await rig.Make("hal");
             await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = HalProtocol.Address, holder = Boxes.Of(rig.HalId) }));
-            var ends = HalProtocol.EndsWatch;
+            var ends = HalProtocol.EndsObserves;
             await rig.Verb(Kinds.AddressBind, JsonSerializer.Serialize(new
             {
                 name = HalProtocol.Ends, holder = Boxes.Of(rig.HalId), observes = new { kind = ends.Kind, to = ends.To, subject = ends.Subject },

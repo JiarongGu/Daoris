@@ -49,7 +49,7 @@ sealed class Leases(IFiles files, Table table)
     abstract class Kept(Table table, Message ended) : IAsyncDisposable
     {
         readonly object gate = new();
-        (LeaseEnd How, string? Why)? end;
+        (LeaseOrWatchEnd How, string? Why)? end;
         bool? delivered;
 
         public string Name => ended.Subject;
@@ -62,7 +62,7 @@ sealed class Leases(IFiles files, Table table)
         /// <summary>What goes beside the open's reply, its holder's to dispose.</summary>
         public abstract IDisposable Hand();
 
-        public async Task End(LeaseEnd how, string? why = null)
+        public async Task End(LeaseOrWatchEnd how, string? why = null)
         {
             bool tell;
             lock (gate)
@@ -78,17 +78,17 @@ sealed class Leases(IFiles files, Table table)
 
         public Task Answered(bool delivered)
         {
-            (LeaseEnd How, string? Why)? over;
+            (LeaseOrWatchEnd How, string? Why)? over;
             lock (gate) (this.delivered, over) = (delivered, end);
             return !delivered ? table.Forget(Name) : over is { } e ? Tell(e.How, e.Why) : Task.CompletedTask;
         }
 
         /// <summary>The table's: its holder's principal ended, or Daoris stops.</summary>
-        ValueTask IAsyncDisposable.DisposeAsync() => new(End(LeaseEnd.HolderEnded));
+        ValueTask IAsyncDisposable.DisposeAsync() => new(End(LeaseOrWatchEnd.HolderEnded));
 
         protected virtual ValueTask Close() => ValueTask.CompletedTask;
 
-        Task Tell(LeaseEnd how, string? why) => table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.End, how.ToString()), Text = why });
+        Task Tell(LeaseOrWatchEnd how, string? why) => table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.End, how.ToString()), Text = why });
     }
 
     /// <summary>A lease's uses, each on a path under its folder; a use in flight as it ends finishes.</summary>
@@ -110,7 +110,7 @@ sealed class Leases(IFiles files, Table table)
 
         public ValueTask CreateFolderAsync(string path = "") => Use(path, true, files.CreateFolderAsync);
 
-        public void Dispose() => _ = End(LeaseEnd.LetGo);
+        public void Dispose() => _ = End(LeaseOrWatchEnd.LetGo);
 
         async ValueTask Use(string path, bool changes, Func<FilePath, ValueTask> act) =>
             await Use(path, changes, async at =>
@@ -133,7 +133,7 @@ sealed class Leases(IFiles files, Table table)
     /// lease's are. The reader that meets the platform's end ends it, told Failed with the platform's reason.</summary>
     sealed class Watched(IWatch watch, FilePath folder, Table table, Message ended) : Kept(table, ended)
     {
-        public override IDisposable Hand() => new FolderWatch(Name, Changes(), () => _ = End(LeaseEnd.LetGo));
+        public override IDisposable Hand() => new FolderWatch(Name, Changes(), () => _ = End(LeaseOrWatchEnd.LetGo));
 
         async IAsyncEnumerable<FolderChange> Changes([EnumeratorCancellation] CancellationToken ct = default)
         {
@@ -141,7 +141,7 @@ sealed class Leases(IFiles files, Table table)
             {
                 if (change is Change.Ended { Why: var why })
                 {
-                    await End(LeaseEnd.Failed, why.Message).ConfigureAwait(false);
+                    await End(LeaseOrWatchEnd.Failed, why.Message).ConfigureAwait(false);
                     yield break;
                 }
                 yield return change is Change.Touched t ? new(t.Path.RelativeTo(folder), false) : new(((Change.Rescan)change).Folder.RelativeTo(folder), true);
