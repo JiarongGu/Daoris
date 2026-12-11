@@ -24,7 +24,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 ## The kernel
 - **Principals** (`Identity.cs`) have an id, a name, a parent and attributes. A new principal is its starter's child,
   at most 32 levels deep. A named one lasts across runs; an unnamed one lives one run. A name is brought back only by
-  whoever made it.
+  whoever made it. Its maker receives its seat, as a fork hands its caller the child: a create that asks for it
+  (`seat`) carries it in the send's answer (`Sent.Seat`), so a service holding only its own seat can hand a principal
+  it made to whoever will speak as it. None is handed for a live name another made (its id alone, as ever), nor for a
+  create sent as a call or carried out later (held, or a timer). A create asks because a seat joins at once and is
+  lent what is owed to its principal: an unasked one would take a child's messages from the seat its opener attaches
+  (`Microkernel.Attach`, the opener's).
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped
   from the seat. A note to `record` reports what already happened and is decided by no rule. The kernel's own kinds
   start with `kernel.`; each open first writes its own note, `kernel.opened`, so the record says where each run began.
@@ -49,9 +54,10 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
   reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Take`) before acting on
   it, and a restart interrupts a taken act instead of running it again. A sender may attach a live object to a message
-  (`Attachments.cs`; a stream, say): kept in memory only and never handed with a delivery, it is given to the reader
-  the message was sent to, never an observer, when the kernel accepts that reader's take (`Taken`) or settling (what
-  `Seat.Done` returns), and disposed when its message ends first or the kernel stops (`38-hal-service.md`).
+  (`Attachments.cs`; a stream, say, or a seat it holds): kept in memory only and never handed with a delivery, it is
+  given to the reader the message was sent to, never an observer, when the kernel accepts that reader's take (`Taken`)
+  or settling (what `Seat.Done` returns), and disposed when its message ends first or the kernel stops
+  (`38-hal-service.md`). A seat disposed leaves, given to no reader.
 - **A call** (`Seat.CallAsync`) sends a message and awaits its reply or the kernel's word on it (refused, timed out,
   ended, interrupted; released or refused for a held message that is no request). The loop registers it (`Waits.cs`) at the send's
   step and matches, where it hands rows out, what is about it in a box its caller reads: a reply (only the request's

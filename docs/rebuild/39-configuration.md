@@ -91,7 +91,8 @@ changed; a rejection, an ask, its answer and its grant are linked by what each f
 message kinds move into a protocol project when a caller outside it comes (the runtime, layer 3), as Hal's did.
 
 ## Slices
-1. The kernel: a principal's maker receives its seat, and a seat may ride beside a message (D25).
+1. The kernel: a principal's maker receives its seat, and a seat may ride beside a message (D25). Built 2026-12-12:
+   a create asks for its seat (`seat`) and its answer carries it (`Sent.Seat`, `36-microkernel.md`).
 2. The settings (pure): the shape, the merge, a profile with origins and its two hashes, a version refused with a
    sentence.
 3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, `config.asks`

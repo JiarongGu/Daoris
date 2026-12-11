@@ -47,6 +47,12 @@ public static partial class Core
         return (principal.Id, null);
     }
 
+    /// <summary>The principal whose seat a send hands its sender: a create that asks for it (`seat`) answered with a live principal its sender made,
+    /// never one another made (a charter member's name answers with that member).</summary>
+    internal static long? Seated(State s, Command.Send send, Sent? sent) =>
+        send.Message.Kind == Kinds.PrincipalCreate && sent?.Made is { } made && s.Live(made) && s.Principals[made].StartedBy == send.From
+        && Body(send.Message) is { } b && Flag(b, "seat") ? made : null;
+
     static (long?, string?) Stop(State s, Changes x, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "principal") is not { } id || !s.Live(id)) return (null, "only a live principal ends");
@@ -156,7 +162,7 @@ public static partial class Core
             return (null, "an address is a plain name, not kernel, record or a principal's box");
         if (Text(b, "holder") is not { } holder || Boxes.IdOf(holder) is not { } id || !s.Live(id))
             return (null, "an address is bound to a live principal's box");
-        var sink = Text(b, "sink") == "true" || b["sink"] is JsonValue v && v.GetValueKind() == JsonValueKind.True;
+        var sink = Flag(b, "sink");
         var watch = b["observes"] is JsonObject w ? new Watch(Text(w, "kind") ?? "*", Text(w, "to") ?? "*", Text(w, "subject") ?? "*") : null;
         if (sink && watch is not null) return (null, "a sink reads nothing, so it observes nothing");
         var address = new Address(name, holder, sink, watch);
@@ -198,4 +204,5 @@ public static partial class Core
 
     static string? Text(JsonObject b, string name) => b[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
     static long? Number(JsonObject b, string name) => b[name] is JsonValue v && v.GetValueKind() == JsonValueKind.Number && v.TryGetValue<long>(out var n) ? n : null;
+    static bool Flag(JsonObject b, string name) => Text(b, name) == "true" || b[name] is JsonValue v && v.GetValueKind() == JsonValueKind.True;
 }
