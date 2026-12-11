@@ -70,7 +70,7 @@ sealed class Programs(Table table, IProcesses processes)
         }
     }
 
-    /// <summary>The tree is held before the answer, so a principal's end or the stop reaches it; its end is watched once the answer is delivered, so the
+    /// <summary>The tree is held before the answer, so a principal's end or the stop reaches it; its end is awaited once the answer is delivered, so the
     /// record holds the start's done before its end, and a tree whose answer reached no one is forgotten, no end told.</summary>
     Reply Start(Message m, long seq, long asker)
     {
