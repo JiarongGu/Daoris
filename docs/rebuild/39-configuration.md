@@ -1,0 +1,110 @@
+# 39: configuration (D25)
+
+Layer 2's second service says who each principal is and what it is given: the owner's settings, by scope, become the
+attributes, rules and bindings the kernel reads, and what a session is handed at its start. Designed in design 60
+from a purpose brief by two designers of different families, the stronger asked once more with the evidence it lacked
+(the kernel's seats and charter as built, our old policy designs).
+
+## Its shape
+- **One service.** A chartered member `config` reads the address `config`. It makes every session's principal, sets
+  its attributes, registers the rules its settings compile to, and binds the addresses it serves. The runtime asks it
+  for a session; nothing else reads the settings.
+- **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
+  role, each key's origin), the compiler (a profile into one rule set) and the charter (fixed) are functions with no
+  bus, tested alone.
+- **Its files are its own.** Configuration holds a write lease and a watch on its folder under Daoris's home, through
+  the Hal service (`38-hal-service.md`, section 8); no setting lives in a repository.
+- **Until it runs end to end, only permissions are judged** (`AGENTS.md`): a driver owns its agent's access to its
+  provider, a plugin its tokens.
+
+## The settings
+- **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
+  `settings/rooms/<name>.json`, each with a machine-written `<name>.grants.json` beside it. Plain JSON with a `version`;
+  another version is refused with a sentence saying which.
+- **Shape**, the same at every scope: `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
+  {...}, "queues": {...} }`. A block (`defaults` or a role's) holds:
+  - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
+    agent works only through Daoris's doors and is never asked);
+  - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
+  - `env`: per variable, a text, or `false` to unset an inherited one;
+  - `cast`: `provider`, `model`, `effort`: who plays the role.
+  A door is declared once (`"doors"` at a scope's top): a public bus entry by address and kind, and what it is (a
+  tool, an MCP server, a plugin's interface). A harness's own tools are not doors. Only the compiler writes the gate's
+  fields.
+- **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
+  then the role's block; later wins by key; `false` removes, a narrower entry restores. Each resolved key keeps its
+  origin (a file and a line), so a loosening is never silent. The defaults: `harness: full`, every declared door
+  `"allow"`, nothing in `env`.
+- **Who changes them.** The owner and the owner's assistant (the owner's child, allowed by a rule the owner sets) send
+  `config.write@1` (a scope, its whole text, the text's hash it replaces), or edit a file by hand: the watch sees it,
+  and a file that does not parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes
+  only the grants files, so what the owner wrote stays as written. Agents write no settings, attributes, rules or
+  bindings: the charter denies them.
+
+## Sessions
+- **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id, its role and place
+  (workspace, repository or room), and a key, so a resend makes no second principal. Configuration resolves the
+  profile, registers its rule set if no session carries that profile yet, creates an unnamed principal (one per
+  attempt; it lives one run), sets `kind=agent`, `role`, `place`, `session`, `provider` (from the cast) and `profile`,
+  binds the queues the role serves, and replies with what is given (harness mode, doors, environment, cast) and the
+  two hashes; the new principal's seat rides beside the reply. A reply delivered to no one disposes the seat and ends
+  the principal.
+- **Release.** `config.session.release@1` ends the principal it made; its bindings and its profile end with it.
+- **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
+  is handed (cast, env). A given change registers no rule.
+
+## Rules and the charter
+- **One set per profile.** The compiler turns a profile into one rule set, each rule testing `principal.profile` at
+  the session's own level: a door `"allow"` an allow on its address and kind, `"ask"` an ask held by `config.asks`,
+  `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
+  retired; each start retires the sets the last run left.
+- **The charter is fixed**, built from no file: every act allowed to the members `owner`, `config` and `hal` (tested by
+  `principal.name`, since members' attributes reset at each open), the denies that keep agents off settings, the
+  kernel's verbs and Hal's acts under configuration's folder, and the fallback `config.asks`. The kernel's retry span
+  is a default the surface gives at the open.
+- **Start.** The surface opens the kernel with the charter (`kernel.opened` first) and makes `hal`, then `config`;
+  `config` takes its lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1`, binds
+  `config.asks` and serves.
+
+## A change while running
+A write or the watch reloads. For each live session whose profile hash changed, configuration registers the new set,
+sets the session's `profile` attribute (the one switch: the next message is judged by the new set, never by both or
+neither), and retires the set no one carries. The runtime is told `config.given.changed@1` where the given hash
+changed: what a harness was started with applies at its next attempt, or live where its driver can, and the record
+says which. A program already running behind a door later closed is the runtime's to stop.
+
+## Asks and "always"
+Every ask reaches `config.asks`. A restricted session's is refused at once. Otherwise configuration sends the request
+`config.ask@1` to the owner: what the act is, what yes and no do, and the scopes "always" may take. Once discharges the
+ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the machine's), this
+role in this workspace, or this role in this repository or room, each offered only where the session's cell resolves
+to `allow` with the grant written there, then reloads and discharges the ask.
+
+## What the record shows
+`config.loaded@1` and `config.changed@1` carry the revision (a hash over every file), each file's hash, the cause (a
+write and by whom, an edit on disk, a grant and its ask) and each changed file whole. The prepare reply and each
+attribute set name the profile and the revision, so the record says which settings a session ran under and when they
+changed; a rejection, an ask, its answer and its grant are linked by what each follows from.
+
+## Projects
+`Daoris.Configuration` (the pure pieces and the service; references the kernel and Hal's protocol) and its tests. Its
+message kinds move into a protocol project when a caller outside it comes (the runtime, layer 3), as Hal's did.
+
+## Slices
+1. The kernel: a principal's maker receives its seat, and a seat may ride beside a message (D25).
+2. The settings (pure): the shape, the merge, a profile with origins and its two hashes, a version refused with a
+   sentence.
+3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, `config.asks`
+   bound and every ask answered no with a sentence.
+4. Prepare and release: the principal per attempt, its attributes, the open profile's rule set, the seat beside the
+   reply.
+5. Doors in full and restricted mode; a restricted session's ask refused.
+6. A change while running.
+7. Asks to the owner, and "always".
+8. Write and explain, for the window and the assistant.
+9. Queues.
+
+## Left out, and to whom
+A repository's and a plugin's own rules (outside rules, this layer); how many sessions run (admission); applying what
+is given to a harness (the runtime, drivers); secrets and tokens (drivers, plugins); the settings screens and the
+assistant's conversation (the surface).
