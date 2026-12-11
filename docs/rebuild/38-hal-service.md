@@ -1,4 +1,4 @@
-# 38: the Hal service (D418)
+# 38: the Hal service (D24)
 
 Layer 2 of `ROADMAP.md` begins with the joint between the kernel and the platform: how every layer above reaches the
 machine, through Hal as a service on the bus. Designed in design 58 from a purpose brief by two designers of
@@ -32,7 +32,7 @@ kernel's verbs).
   depend on the definition alone.
 - `Daoris.Hal.Service`, the Hal service, references the kernel, the platform's contract and the protocol; only the
   surface composes it, so only it is handed the platform.
-- `Daoris.Hal` itself stays the platform's contract, knowing no kernel (D416); the service's tests are their own
+- `Daoris.Hal` itself stays the platform's contract, knowing no kernel (D22); the service's tests are their own
   project, since a test project references only what its unit may.
 
 ## The cost
@@ -50,7 +50,7 @@ layer) bound it.
 5. The platform's delete takes a cancel token; the tree delete goes through the service, which carries out many acts
    at once, in order per path, how many its opener's to give (configuration will seed it).
 6. Groups and starts, streams as attachments, the end and cap events, and each end reaching the programs.
-7. Removed 2026-12-12 with what the system layers held beyond permissions (D418's note).
+7. Removed 2026-12-12 with what the system layers held beyond permissions (D24's note).
 8. Service leases, and the watch.
 9. Restart checks, and the row budget measured.
 
@@ -125,7 +125,7 @@ it (a move's source and target both count, compared as the platform's path value
 or a name of one is the other's or under it (section 6),
 and an act starts only once every earlier act it overlaps has finished, so acts on other paths run side by side. A
 request is taken as its act starts: one that ended while it waited is refused its take, and only settled. A tree delete
-is the platform's own walk (D418's second rejection), which reads the take's token before each entry, so a request's
+is the platform's own walk (D24's second rejection), which reads the take's token before each entry, so a request's
 end stops it between entries, the tree perhaps part gone. An act waiting on an earlier one holds its place: acts queued
 behind a long one on their path can fill every place, and the rest wait. One act's failure is its own; when the inbox
 ends, the service waits for the acts in flight, then ends the programs it holds (section 6).
@@ -198,6 +198,6 @@ ends, the service waits for the acts in flight, then ends the programs it holds 
     tree in it once, nested ones included (so a tree in a group is disposed, not only killed by its group), and tells no
     end.
 - **The platform** gains a group's ask to stop (`IGroup.RequestStop`, over the trees `Group` already holds); a start
-  gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D417): the
+  gains no cancel token. Orca stops politely, then kills at graces it fixes; here the grace is the caller's (D23): the
   service holds no clock and no number, stopping is `proc.stop@1`, then the caller's own `proc.kill@1`, and the
   principal's end is the backstop.

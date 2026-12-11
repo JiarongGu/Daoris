@@ -73,7 +73,7 @@ public interface IWork
 }
 ```
 
-`Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D380) is the one the channel an
+`Outcome` is Delivery's five (pass, red, refused, timed out, broken). The `Actor` (Kernel, D5) is the one the channel an
 answer came through was opened to (root’s seat, a holder's or a builder's session), never named in the words. A question is asked as
 its asker's own minted actor (a job carrying the session for Delivery, the part for Lines), recorded on the
 question; Work never stands in for an asker, and checks no asker against its actors: every caller is in-process code that passes the actor it minted. One predicate decides independence: an
@@ -95,7 +95,7 @@ its inquiry as its own session and must be the one bound to the question.
 - The policy is one file in the home (`policy.json`, `{ revision, rules }`; a file of no such shape, the old `statements` among them, is unreadable, so every call goes to root until it is mended by hand), read by the gate and held in memory while the file's time and length are
   as it read them and it wrote nothing since, so an ask reads no file and a change, a hand's among them, is read at once; the log (`rules.jsonl`) keeps the rule facts (`rule.made`, `rule.changed`, `rule.removed`, each
   naming who wrote it and the old and the new rule) and whether the policy could be read (`policy.unreadable`, `policy.restored`); the decisions are one `decided` fact each but a plain allow of a `run`, in `decided.jsonl`, a log of their own (a landing's once for its run, candidate and rule, at the act's start, where Delivery first acts on it).
-- **One ruler for commands** (D391). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
+- **One ruler for commands** (D11). A harness's permission ask (to run a command or a tool) is ruled by the same rules, as Claude Code's own `permissions` and
   Codex's rules are, on argv: Lines reads the ask (`Patterns`, lowering by the kernel's `Shell`) into the act's argv, Access keeps the rules, matches the act and decides. A shell tool's text (Claude's `Bash` and
   `PowerShell`; Codex's `exec_command`, which codex-acp 2.12.1 sends as
   `rawInput {command, cwd}` with the command a string, read in the machine's shell, PowerShell on Windows) lowers to its simple
@@ -135,7 +135,7 @@ its inquiry as its own session and must be the one bound to the question.
   part (five at most; more are refused with the reason, never cut short), prefilled with the narrow suggestion Claude Code's
   "don't ask again" makes (a tool of subcommands' words to its subcommand, and the script a `run` names, then `*`; any other
   command exactly as asked), which root may widen; a part that runs another command or moves the shell's directory (`cd`,
-  `Set-Location`, `pushd`, `popd`), or holds a word no pattern can say, offers none. A card is answered by a caller holding `answer` (root holds it; D397).
+  `Set-Location`, `pushd`, `popd`), or holds a word no pattern can say, offers none. A card is answered by a caller holding `answer` (root holds it; D13).
   An always is a yes, and only once the answer stands are its rules written, one a line (`rule.made`); an allow
   broader than any suggestion (a bare `*`, or one straight after a command) is said on the card (`work.answer.broad`), never
   refused. A harness rule's uses are counted in memory and written by the first use a minute or more past the policy's last write (any

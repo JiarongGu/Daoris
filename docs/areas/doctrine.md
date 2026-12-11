@@ -1,7 +1,7 @@
 # Doctrine (`src/Daoris.Doctrine`)
 
 The executable `daoris`: two commands that install and check what every session in a repository reads. Design and reasons:
-`docs/rebuild/12-doctrine.md`, D381. Ceiling 1,500 / 800 lines in `tools/units.json`; the canon's content is counted apart.
+`docs/rebuild/12-doctrine.md`, D6. Ceiling 1,500 / 800 lines in `tools/units.json`; the canon's content is counted apart.
 
 ## Where to start
 

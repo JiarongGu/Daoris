@@ -1,4 +1,4 @@
-# 36: the microkernel (D414)
+# 36: the microkernel (D20)
 
 Daoris is an operating system for coding agents, built from the inside out. This note covers its centre,
 `src/Daoris.Kernel`, which is mechanism only, and the layers around it that supply the policy.

@@ -2,7 +2,7 @@ using Daoris.Kernel;
 
 namespace Daoris.Views.Tests;
 
-/// <summary>The gate's answer, as far as the service asks it (D397): root holds every act, anyone else the acts given to it.</summary>
+/// <summary>The gate's answer, as far as the service asks it (D13): root holds every act, anyone else the acts given to it.</summary>
 sealed class FakePermits : IPermits
 {
     readonly HashSet<(string, string)> given = [];

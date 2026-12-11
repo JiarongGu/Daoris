@@ -10,7 +10,7 @@ decisions were one file here, means that number's file. A file holds its entry, 
 first, and the notes that amend it, each appended at its end after a blank line, dated and headed by the
 work that made it; an amendment written elsewhere leaves a pointer there instead.
 
-- **D114 was never taken.** Every other number from D1 to the highest file is.
+- **Every number from D1 to the highest file is taken.**
 - **The next number is reserved at dispatch** (D106): the one after both the highest file in
   `docs/decisions/` and every number already reserved for a branch in flight. A new decision is a new file.
 - **`grep '^## D' docs/decisions/*.md` lists them all**, one heading per file.

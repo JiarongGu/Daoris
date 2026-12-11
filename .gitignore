@@ -27,7 +27,7 @@ TestResults/
 # Git's own scratch while it merges a file (left behind when a merge is stopped mid-way), never a change.
 .merge_file_*
 
-# The units and the tests (D410): one pair per folder, so a project that is added or renamed is covered by its folder alone.
+# The units and the tests (D18): one pair per folder, so a project that is added or renamed is covered by its folder alone.
 src/Daoris.*/bin/
 src/Daoris.*/obj/
 tests/Daoris.*/bin/

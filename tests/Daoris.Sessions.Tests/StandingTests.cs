@@ -33,7 +33,7 @@ public class StandingTests
         var started = facts.OfType<Started>().Single();
         Assert.True(started.Standing);
         Assert.Equal(("", ""), (started.CopyId, started.Repo));
-        Assert.DoesNotContain(session.Value, world.Work.WordsOfSessions().Keys);   // D401: no ledger session for it
+        Assert.DoesNotContain(session.Value, world.Work.WordsOfSessions().Keys);   // D14: no ledger session for it
         Assert.DoesNotContain(world.Work.Open(), o => o.Session == session);
         var request = Assert.Single(world.Spy.Started);
         Assert.Equal(world.StandingHome, request.WorkingDirectory);

@@ -5,5 +5,5 @@ a diff shows what changed and never why the old behaviour was wrong. Newest firs
 service indexes this file per entry, so a sibling can ask "has anyone hit this" without opening the
 repository.
 
-Defects before the rebuild (D379) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
+Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 

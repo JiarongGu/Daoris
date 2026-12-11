@@ -14,7 +14,7 @@ sealed record PolicyFact(string Type, Rule? Old = null, Rule? New = null, string
 
 /// <summary>The gate (XACML's decision point, Cedar's authorizer), IAM's shape: rules of a role, an act, a place, paths and an effect; one evaluation whose combining
 /// algorithm is strictest-wins (allow, then an ask of a role, then an ask of root, then deny; root where no rule matches); the ledger, one `decided` fact per decision but a
-/// plain allow of a `run`; and the held acts (D397: root holds every one, a role only by a rule; decided as any act is, D401) and the one write path (each write at once, a fact, bounded as D401 says: a tightening by a holder of `grant`, a loosening of a held act only where the writer holds it, of a pattern act by root alone). The policy is `policy.json` in the home, held in
+/// plain allow of a `run`; and the held acts (D13: root holds every one, a role only by a rule; decided as any act is, D14) and the one write path (each write at once, a fact, bounded as D14 says: a tightening by a holder of `grant`, a loosening of a held act only where the writer holds it, of a pattern act by root alone). The policy is `policy.json` in the home, held in
 /// memory while the file is as it was read. Unreadable gives every act root, said once. A `run` rule's uses are counted in memory and written by the first use a minute or more past
 /// the last write (any write carries them): a use never rewrites the file each time, never waits, and a restart loses at most that minute's uses. It knows no question, row or words of
 /// another unit: its callers (the enforcement points) ask, and say a refusal in their own words.</summary>
@@ -82,7 +82,7 @@ public sealed class Gate : IPermits
     /// <summary>Whether the actor is root's seat: the principal attribute the decisions read, unrestricted, which no rule binds.</summary>
     static bool Seated(Actor by) => by.Kind == ActorKind.Root;
 
-    /// <summary>Whether the caller holds the act at the place (D397). Root holds every act, here alone, and no rule is read against it. Anyone else holds a held act only where a rule of its role
+    /// <summary>Whether the caller holds the act at the place (D13). Root holds every act, here alone, and no rule is read against it. Anyone else holds a held act only where a rule of its role
     /// (or `*`, for an actor that has a role) allows it at a place covering this one and none denies it; an actor with no role, the anonymous one, holds none. A rule of act `*` grants none of them, but a deny of `*` takes them all away.</summary>
     public bool Holds(Actor by, string act, string place = "machine") =>
         Seated(by) || by.Role is { } role && Acts.Held.Contains(act) && Readable() is { } file && Held(role, act, place, Alive(RulesOf(file), by.Session)).Effect == Effect.Allow;
@@ -113,7 +113,7 @@ public sealed class Gate : IPermits
         return Decided(here.FirstOrDefault(s => s.Effect == Effect.Deny) ?? (role is null ? null : here.FirstOrDefault(s => s.Effect == Effect.Allow && s.Pattern is null or "*" && s.Paths is null)));   // a caller with no role holds nothing by a rule, as Holds says
     }
 
-    /// <summary>The one bound on a write by anyone but root (D401). Each change a write makes is classed by its own rule's key (role, act, pattern, paths, place), the old rule to the new. A tightening (an added ask
+    /// <summary>The one bound on a write by anyone but root (D14). Each change a write makes is classed by its own rule's key (role, act, pattern, paths, place), the old rule to the new. A tightening (an added ask
     /// of root or deny, the removal of an allow, a replacement of strictly higher rank) passes for a holder of `grant` at the rule's place with no rule of its own role or `*` stricter than allow for `grant` there or
     /// below. Everything else is a loosening (a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role): of a held act it passes only where the writer holds that
     /// act at the place with no restriction of its own there or below; of a pattern act (`run`, `land`, `ask.part`, `*`) it is root's alone, because whether one pattern lies within another cannot be checked soundly

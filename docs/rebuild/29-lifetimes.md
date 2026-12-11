@@ -94,7 +94,7 @@ the call's place and a stricter rule matches whatever the candidate's place is, 
 - **No further than the writer's own hold.** In `Unbound` (`:96-103`), the check of the act itself
   (`Unrestricted(rule.Act)`) reads only the rules that end no sooner than the rule being written (a removal of an ask
   or a deny counts as endless). A writer whose `configure` ends at 15:40 hands on at most until 15:40, and no always.
-  The check of `grant` reads every alive rule: what a writer wrote stands after its `grant` goes (D397).
+  The check of `grant` reads every alive rule: what a writer wrote stands after its `grant` goes (D13).
 - **A session hold hands nothing on.** The bound reads `Alive(all, null, now)`. Session rules are allows only, so
   leaving them out only removes holds: sound. No writer of rules has a session that ends today (the assistant's does
   not, a builder has no rule tool); when one does, the rule to add is "the written rule carries the same session".
@@ -225,7 +225,7 @@ those rows first; say so in the landing's message.
   the useless always useful. Strictest wins stays the one order; the exception belongs inside the stricter rule
   (idea 10), on a named need.
 - **Expiry by deletion alone, or a timer that deletes.** A missed sweep would leave access open.
-- **Automatic cascade**: removing the rules a writer made when its hold ends. D397 stands; the written rule's own
+- **Automatic cascade**: removing the rules a writer made when its hold ends. D13 stands; the written rule's own
   `Until` is the bound.
 - **A cap on root's durations.** Walls are for agents.
 - **Permissions carried by the session or the agent** (a token, the harness's run-wide allow, `RoleAsk.cs:62`). The

@@ -3,7 +3,7 @@
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the session's own copy, hand it what it must
 know, submit its commit, bring a red's findings back to it, keep every word until a turn takes it, move it at a limit,
 hand it to another agent, and pick it up after a restart. Ceiling: see `tools/units.json` (3,341 / 4,089 lines at the last measure), the tests raised by the measured 68 over the 2,100 the M1 pass set,
-for the one ruler's recogniser (D391): each way past it a review found is a case that must reach root; and by the measured 39
+for the one ruler's recogniser (D11): each way past it a review found is a case that must reach root; and by the measured 39
 of Daoris's own tools' one test (every part served them, each call a row, a place beyond the copy and an undeclared check refused) and 18 of
 the review's (a part that reports a read-only mode may not write). Tests at most 1.23
 of production. The tests rose again by the measured 94 of the flow the second M2 run found and its review (root’s stop of a run, an ask that changes
@@ -68,7 +68,7 @@ public sealed class SessionManager : IDisposable   // the unit itself: there is 
   `SessionManager` consult it and never branch on the kind; adding a difference adds a field. It is derived, never stored: `Started.Standing` is the one persisted mark (a restart skips a standing log), and the pure judges and rows
   that read a state (`SessionState.Owes`, the decider, the rows' acts and titles, the story's window) keep reading it.
 - **Standing lines.** A line with a conversation and no delivery (the assistant's): `SessionManager.StandAsync(StandingSession)`. It has no repository, copy, landing or Work ledger
-  session (D401 rejected a ledger session for her): it is named by the id its owner gives, which is its log's name (`sessions/<id>.jsonl`), and nothing but that log records it, so Work's ledger,
+  session (D14 rejected a ledger session for her): it is named by the id its owner gives, which is its log's name (`sessions/<id>.jsonl`), and nothing but that log records it, so Work's ledger,
   `Restore` (which skips a standing log) and the exit (its kind never exits with a session) do not know it. Its owner gives, at every start, what the line does not store: its role (the seat that casts its
   agent, model and effort, the scheduler's role, the actor's scope), its working folder, the tools each part is served (as that part's actor; a builder's `ask`, `ask_part`, `say`, `done`
   and git tools are not served), and the brief a part with no memory of the line opens on. Its place is the machine. Its kind is read by the pure judges and rows from `Started.Standing`: the decider
@@ -103,13 +103,13 @@ public sealed class SessionManager : IDisposable   // the unit itself: there is 
   subset; its own argv only as exactly a shell and its script; a known file tool and the places it names; any other tool, its
   name and its arguments; a tool with no name, nothing), placed from the directory the ask says (one outside the copy matching
   nothing, none placing only whole paths), and put to Work's one ruler for commands for the `builder` role at the line's place
-  (`06-work.md`, D391): there is no second ruler, no kind a command is classed into. Rules that allow every part pass it at
+  (`06-work.md`, D11): there is no second ruler, no kind a command is classed into. Rules that allow every part pass it at
   once, with nobody asked, counted by its tool on the session's Decisions pane; a part a rule gives a role puts it to that role's
   holder; a part no rule matches, or an ask that could not be lowered, is root’s, on a card that offers a rule a part, its
   pattern prefilled with Claude Code's narrow suggestion. An answer allows the ask once, never for the run. What it asks to run is shown decoded (`Patterns.Readable`, `09-rows.md`), and in a holder's prompt it stands between two fence lines made fresh for the ask, named as the agent's words, so none of it can pose as Daoris's own line.
 - **Daoris's own tools** (`OwnTools`, root 2026-12-02: "when a class of shell commands turns out to be common, make it an MCP tool"). Every builder
-  part is served six beside `ask`, `ask_part`, `say` and `done`, on its own connection, so each passes the permission door unasked as a tool the run serves (D391): they
-  put back, as windows that cannot be bent, the shell seeds D391 took out. Each is typed (Agents' `Field`: text, a flag, a number, a list; optional where it
+  part is served six beside `ask`, `ask_part`, `say` and `done`, on its own connection, so each passes the permission door unasked as a tool the run serves (D11): they
+  put back, as windows that cannot be bent, the shell seeds D11 took out. Each is typed (Agents' `Field`: text, a flag, a number, a list; optional where it
   says), done by Daoris on the line's copy and nowhere else, and shaped after Claude Code's own tools: snake_case fields, an optional `description` the Calls
   row shows first, a description written for the model (what it does; use it instead of the shell; its limits), and refusals and failures as the tool's
   error in a sentence the model can act on (`No check named "x". Declared checks: a, b.`, `"../a" is not a place inside this copy …`).

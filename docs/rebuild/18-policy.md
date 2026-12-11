@@ -40,7 +40,7 @@ including the glob timeout that applies only on a statement stricter than Allow.
 
 **Effect** is one of:
 - `Allow`: done, nobody asked;
-- `Review`: the review of a request (a permission ask, a landing, a quest): the `Reviewer` role's holder answers, never from a session that made the work (separation of duties, D395: `Separation.Allows`); a check, of a result (a gate, a reader, a holder reading a change), is the same rule under another name;
+- `Review`: the review of a request (a permission ask, a landing, a quest): the `Reviewer` role's holder answers, never from a session that made the work (separation of duties, D12: `Separation.Allows`); a check, of a result (a gate, a reader, a holder reading a change), is the same rule under another name;
 - `Root`: root answers.
 
 `Made`, `By`, `Used` and `Uses` are kept on every statement, seed or not: they are what tidying reads (IAM's last
@@ -175,7 +175,7 @@ names of XACML and Cedar (their semantics, no library: the evaluator is small an
 
 ## Not yet
 
-- A review effect on `daoris:line.land` is enforced (D395): `IReviews.Resolver` returns `root`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
+- A review effect on `daoris:line.land` is enforced (D12): `IReviews.Resolver` returns `root`, the statement's role, or null, and Delivery appends the role as a requirement (folded into a declared requirement or gate of that name), answered under the review rule.
 - The rule facts are in `rules.jsonl`, the decisions in `decided.jsonl`; an old home's `policy.jsonl` (proposal lines) and `risk.json` are never read (compatible-builds).
 
 ## Size
@@ -196,7 +196,7 @@ Measured: Access 298 / 252, and Work from 2731 / 1973 to 2387 / 1768 (on top of 
    stricter than Allow. Patterns.cs:163 today never matches, so an Root statement there silently drops.
 5. **Root is never evaluated.** Delete the judgement of root’s own `agent update` (Verbs.cs:140-144). Root's
    presses go through the channel check alone.
-6. **The check moves to the writes.** With accept gone, every direct write asks the gate (D397: `configure` for a setting, `grant` for a rule):
+6. **The check moves to the writes.** With accept gone, every direct write asks the gate (D13: `configure` for a setting, `grant` for a rule):
    - Settings presses check it, as `Mode` does (SettingRows.cs:183);
    - the console's `policy set` and `policy remove` carry `by` (Verbs.RunAsync already limits verbs to the seat);
    - `RuleAsync` checks it too.

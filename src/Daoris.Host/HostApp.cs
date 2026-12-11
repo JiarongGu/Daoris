@@ -48,7 +48,7 @@ static class HostApp
         return 0;
     }
 
-    /// <summary>The headless host's root seat, only where the launcher asked for it (`--seat console`, D384): the console that runs it (the desktop's is its
+    /// <summary>The headless host's root seat, only where the launcher asked for it (`--seat console`, D8): the console that runs it (the desktop's is its
     /// window). Without it a line on the standard input is answered that there is no console seat. Each line on its standard input is one press in the
     /// command line's words (`answer q1 yes "fine"`), answered by one line (`{ ok, text }`); a press there is root's because the host opened that
     /// channel to its own console and to nobody else. Where nothing is attached the seat is empty.</summary>

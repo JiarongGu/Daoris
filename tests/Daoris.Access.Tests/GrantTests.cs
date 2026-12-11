@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Access.Tests;
 
-/// <summary>Permissions, not kinds (D397): root holds every act, anyone else only where a rule grants it, and `grant` hands acts on within what the granter holds.</summary>
+/// <summary>Permissions, not kinds (D13): root holds every act, anyone else only where a rule grants it, and `grant` hands acts on within what the granter holds.</summary>
 public sealed class GrantTests : IDisposable
 {
     static readonly CancellationToken Ct = CancellationToken.None;

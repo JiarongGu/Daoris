@@ -4,7 +4,7 @@ using static Daoris.Drivers.Json;
 
 namespace Daoris.Drivers;
 
-/// <summary>Codex driven natively over its CLI's `app-server` (D406): JSON-RPC lines over the process, as the usage read already speaks it. It opens or resumes a thread in the sandbox and with the
+/// <summary>Codex driven natively over its CLI's `app-server` (D17): JSON-RPC lines over the process, as the usage read already speaks it. It opens or resumes a thread in the sandbox and with the
 /// approvals the run's mode means (<see cref="CodexShapes.Policy"/>) and reports the ones the thread says it opened with (a wider one stops the start), serves the run's tools as the thread's `dynamicTools` (a call is the server request `item/tool/call`, answered through
 /// <see cref="ServedTools"/>; no endpoint is opened), hands each approval to the gate as ACP's `session/request_permission` is, and reads a turn's text, tokens, windows and end from typed frames.
 /// A turn ends by `turn/completed`; a limit, a sign-out or an overload is the error it ends with, never words. What the process starts, reaps and fails with is the base's.</summary>

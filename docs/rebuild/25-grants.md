@@ -1,4 +1,4 @@
-# Grants: no root, no guest, only the permission and the right to hand it on (D397)
+# Grants: no root, no guest, only the permission and the right to hand it on (D13)
 
 Root’s rule: there is no root or guest, only whether you have the permission and whether you may hand it on. Daoris is ABAC in IAM's shape
 (`21-gate.md`): this slice turns every "is this root?" into "does the caller hold this act?", decided by the Gate, and lets a rule give a role the act
@@ -32,13 +32,13 @@ Root’s rule: there is no root or guest, only whether you have the permission a
 
 ## The grant to grant
 
-A rule may give a role `grant`. A caller that is not root writes or removes a rule (`SetAsync`, `RemoveAsync`, `ChangeAsync`) only under one bound (D401, `28-words.md`), which classes each change by its own rule's key. A **tightening** (an added ask of root or deny, the removal of an allow, a replacement of strictly higher rank) passes for a holder of `grant` at the rule's place with no rule of its own role or `*` stricter than allow for `grant` there or at any place below it. Everything else is a **loosening** (a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role): of a held act it passes only where the writer holds that act at the place, with no restriction of its own on it there or below; of a pattern act (`run`, `land`, `ask.part`, `*`) it passes only where the writer is unrestricted for that act at the rule's place and below (an allow of every command there, `*`, and no rule of its role or `*` stricter than allow; `Refusal.Wider` otherwise), which root is by its attribute and a role the owner made so is by its rules. The answer yes of the card for `grant` (`granted`) is read as that permission for that write only; the rest still applies. Writing `grant` itself is bounded the same way.
+A rule may give a role `grant`. A caller that is not root writes or removes a rule (`SetAsync`, `RemoveAsync`, `ChangeAsync`) only under one bound (D14, `28-words.md`), which classes each change by its own rule's key. A **tightening** (an added ask of root or deny, the removal of an allow, a replacement of strictly higher rank) passes for a holder of `grant` at the rule's place with no rule of its own role or `*` stricter than allow for `grant` there or at any place below it. Everything else is a **loosening** (a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role): of a held act it passes only where the writer holds that act at the place, with no restriction of its own on it there or below; of a pattern act (`run`, `land`, `ask.part`, `*`) it passes only where the writer is unrestricted for that act at the rule's place and below (an allow of every command there, `*`, and no rule of its role or `*` stricter than allow; `Refusal.Wider` otherwise), which root is by its attribute and a role the owner made so is by its rules. The answer yes of the card for `grant` (`granted`) is read as that permission for that write only; the rest still applies. Writing `grant` itself is bounded the same way.
 
-Lifetimes sit on allows only (`29-lifetimes.md`, D402). Between two allows of one key a later or removed end is a loosening; a writer hands on only by rules that end no sooner than the rule it writes, so a hold that ends at 15:40 hands on at most until 15:40 and never an always; a hold that comes from a session rule hands nothing on. The check of `grant` reads every rule in force: what a writer wrote stands after its `grant` goes.
+Lifetimes sit on allows only (`29-lifetimes.md`, D15). Between two allows of one key a later or removed end is a loosening; a writer hands on only by rules that end no sooner than the rule it writes, so a hold that ends at 15:40 hands on at most until 15:40 and never an always; a hold that comes from a session rule hands nothing on. The check of `grant` reads every rule in force: what a writer wrote stands after its `grant` goes.
 
 Revocation removes the role's `grant` rule and nothing more: the rules it wrote stand, each with its `By`. Revoking those is a removal like any, by root or a holder.
 
-The assistant is a role like any: it holds `configure` or `grant` only by a rule. None is seeded, so her first `configure` is root’s card (D401).
+The assistant is a role like any: it holds `configure` or `grant` only by a rule. None is seeded, so her first `configure` is root’s card (D14).
 
 ## Refusals
 
@@ -54,7 +54,7 @@ No feature skips a decision for root: the gate allows it. A holder of `answer` s
 
 1. Root holds every act; anonymous holds none; a role holds an act only by a rule of its own or `*`, never by an act `*` rule, and a `deny` of the act, or of `*`, takes it from every role it names.
 2. A deny on `configure` for `*` does not stop root: its writes and its holds pass.
-3. A holder of `grant` (with no restriction of its own on it at the place or below) tightens any role; it loosens a held act only where it holds that act, and the loosening of a pattern act passes only where it is unrestricted for that act (D401), as root is.
+3. A holder of `grant` (with no restriction of its own on it at the place or below) tightens any role; it loosens a held act only where it holds that act, and the loosening of a pattern act passes only where it is unrestricted for that act (D14), as root is.
 4. Removing a role's `grant` leaves the rules it wrote, with their `By`.
 5. A rule on a held act with `ask`, a pattern or paths is refused at the write.
 6. Work: a settings press, an answer and a close refuse a caller without the act, saying so, and pass one that holds it.

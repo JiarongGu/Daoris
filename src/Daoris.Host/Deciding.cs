@@ -5,7 +5,7 @@ using Daoris.Work;
 
 namespace Daoris.Host;
 
-/// <summary>The gate's decision of a change by a caller that is not root (D401), written once for her tools and the window's set-up presses: the act (`configure` or `grant`) at the repository's place
+/// <summary>The gate's decision of a change by a caller that is not root (D14), written once for her tools and the window's set-up presses: the act (`configure` or `grant`) at the repository's place
 /// (the machine for none), and for what writes the declaration (`daoris.json`, `daoris.lock`, whose commands Delivery runs) also a landing of those files. Root never asks. Null: go on; else why not.</summary>
 static class Deciding
 {

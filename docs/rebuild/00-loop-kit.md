@@ -1,6 +1,6 @@
 # Wave 0: the loop kit
 
-The rebuild (D379, `ROADMAP.md`) lands outside the product's own delivery. This note is the first slice of unit 11: the
+The rebuild (D4, `ROADMAP.md`) lands outside the product's own delivery. This note is the first slice of unit 11: the
 few tools the steward and its builders land with. Everything here is run by Node 26 as written (`node tools/x.ts`; the
 worktree helpers are `.mjs`), with no package beyond Node's own modules.
 
@@ -8,7 +8,7 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 
 - New .NET projects live in `src/Daoris.<Unit>/` (`Daoris.Kernel`, `Daoris.Drivers`, `Daoris.Copies`, `Daoris.Delivery`,
   `Daoris.Sessions`, `Daoris.Work`, `Daoris.Knowledge`, `Daoris.Desktop`, `Daoris.Views`), each with its tests apart in
-  `tests/Daoris.<Unit>.Tests/` (D410), all in one solution, `Daoris.Rebuild.slnx`, at the root. The page is `src/Daoris.Page/`.
+  `tests/Daoris.<Unit>.Tests/` (D18), all in one solution, `Daoris.Rebuild.slnx`, at the root. The page is `src/Daoris.Page/`.
 - New projects reference no old project and import nothing from `src/Daoris.Desktop`, `src/Daoris.Service`,
   `src/Daoris.Web`, `src/Daoris.Contracts`, `src/Daoris.Ports` or `src/Daoris.Adapters`. They use the root
   `Directory.Build.props` only if it holds nothing an old project needs; otherwise `src/Rebuild.props` is theirs.
@@ -76,7 +76,7 @@ minutes (`steps` in the file is the list; a step whose input does not exist is s
 3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;
 4. the censuses: `census` (size), `references`, `sleeps` and `duplicates`;
 5. `decisions`: `tools/decision-status.ts --check`;
-6. `doctrine`: `daoris check`, the doctrine executable from the solution's build (D381); it passes only when it says
+6. `doctrine`: `daoris check`, the doctrine executable from the solution's build (D6); it passes only when it says
    `passed names:`;
 7. `kit-tests`: `node --test tools/rebuild/` (the kit's own tests).
 
@@ -124,4 +124,4 @@ selection (the changed paths in, the projects that run out). No test waits on ti
 ## Out of this slice
 
 Deleting the merge tool and the old gates, and rewriting the brief's *This repository* section, landed after Daoris's
-in-flight work on this repository was wound down; `daoris.gates.json` folded into `daoris.json` with the doctrine (D381).
+in-flight work on this repository was wound down; `daoris.gates.json` folded into `daoris.json` with the doctrine (D6).

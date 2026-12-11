@@ -26,7 +26,7 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Codex over `codex app-server`.** `src/main/codex/app-server/codex-app-server-handshake.ts`,
   `src/main/codex/app-server/codex-app-server-notification-schema.ts`, `src/main/codex/structured/prompts/codex-server-request-disposition.ts`,
   `src/main/codex/structured/catalog/codex-usage-limits.ts`. JSON-RPC over stdio; typed limits (`codexErrorInfo`),
-  approval requests, thread status. Daoris: taken (`CodexTransport` in Drivers, D406); `account/read` already reads
+  approval requests, thread status. Daoris: taken (`CodexTransport` in Drivers, D17); `account/read` already reads
   the account (`Adapters.cs`, `UsageReads.cs`).
 - **Every other agent through one ACP client, a dialect each.** `src/main/acp/acp-dialects/acp-dialect.ts`,
   `src/main/acp/acp-dialects/devin-rate-limit.ts`, `src/main/acp/registry/`. A small dialect per agent for models,

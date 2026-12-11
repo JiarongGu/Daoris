@@ -8,7 +8,7 @@ using Shenora.Core.Ipc;
 namespace Daoris.Views;
 
 /// <summary>Root's surface: the views and root's actor. Only the page the desktop loaded reaches the module made from it, so a press through it is
-/// root's (D380); the host's pipe is anonymous and never holds one.</summary>
+/// root's (D5); the host's pipe is anonymous and never holds one.</summary>
 public sealed record OwnerSurface(ViewService Views, Actor Root);
 
 /// <summary>Views as a Shenora IPC module. `OPEN { place }` answers the place's snapshot, `PRESS { row, verb, payload, version }` answers the row as it now

@@ -368,7 +368,7 @@ public sealed class Work : IWork, IDisposable
 
     /// <summary>A press on a question's row, yes as pass, no as refused (made red where Work answers a check, from any channel). A grant (offered only on a permission ask a rule may name; <see cref="Policy.Offers"/>) is a yes, then writes its rules,
     /// one a line of the card's field as root left it (the suggestions where it says none; five at most), each answered allow or, for an always, by the role its verb names: *always* at the scope it names, *this session* and a time at the ask's own place,
-    /// keyed to the asking session or ending at the time. An allow broader than any suggestion is said on the card, never refused; a grant its answerer may not set (a loosening of a pattern act is root's alone, D401) is refused as that, before the answer stands.</summary>
+    /// keyed to the asking session or ending at the time. An allow broader than any suggestion is said on the card, never refused; a grant its answerer may not set (a loosening of a pattern act is root's alone, D14) is refused as that, before the answer stands.</summary>
     async Task<Words?> PressQuestion(Row row, Press press, CancellationToken ct)
     {
         var grant = press.Verb is not ("yes" or "no");   // any other verb is an answer that writes rules, and a question offering none is never read as a "no"

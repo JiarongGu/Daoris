@@ -209,7 +209,7 @@ internal sealed class ClaudeAdapter(string profile) : AgentAdapter
     }
 }
 
-/// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexTransport"/>, D406): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
+/// <summary>Codex, driven natively over its CLI's `app-server` (<see cref="CodexTransport"/>, D17): a limit, a sign-out and an overload arrive typed (`codexErrorInfo`, the rate-limit
 /// snapshot), so only what a process that exited wrote to its error stream is read from words here. It signs in over app-server too (<see cref="CodexTransport.SignInAsync"/>); until the native
 /// install, the codex-acp package is still what is installed and updated, and where the CLI comes from. Every setting a run needs is stated for its session (a `-c` before `app-server`, the
 /// environment, the thread's open): Daoris writes nothing into the account's home, and the open states the copy's folders untrusted, so Codex marks none of them trusted there itself.</summary>

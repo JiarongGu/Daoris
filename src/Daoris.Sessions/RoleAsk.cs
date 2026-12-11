@@ -6,7 +6,7 @@ using Outcome = Daoris.Kernel.Outcome;
 
 namespace Daoris.Sessions;
 
-/// <summary>The one ruler for a harness's permission ask (D391), a session's own (`Asking`), a builder's at its repository and the Daoris assistant's at the machine: the ask is lowered
+/// <summary>The one ruler for a harness's permission ask (D11), a session's own (`Asking`), a builder's at its repository and the Daoris assistant's at the machine: the ask is lowered
 /// to argv, ruled for the asking role at its place by Work's rules, and where no rule allows it put to a role's holder or root, whose answer, a card with the same once and
 /// *always* answers, decides. The role is a parameter, never a case.</summary>
 public static class RoleAsk

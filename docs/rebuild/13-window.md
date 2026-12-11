@@ -1,4 +1,4 @@
-# Wave 4b: the window (D383)
+# Wave 4b: the window (D7)
 
 Purpose: root sees and answers everything the product puts to them, in one window that judges nothing. C# drives: every
 state, wait, deadline and allowed act comes from the rows; the page only draws them and sends presses. Three units:
@@ -12,13 +12,13 @@ entry and wiring about 600), **Page** (`src/Daoris.Page`, React and TypeScript; 
 `src/Rebuild.props`, which the page's `@shenora/react` must equal: `tools/rebuild-checks.ts` fails when they differ) that composes the Host's units in process (the same composition `daoris-host serve` uses, one
 code path) and serves the page the build laid beside the app (`page/`). Views is a Shenora IPC module: `open { place, params }` answers the
 place's snapshot, a pushed event carries each change, `press { row, verb, payload, version }` answers the new row or a refusal.
-Only the page the app loaded reaches the module, so a press through it is root’s (D380); there is no console seat and no
+Only the page the app loaded reaches the module, so a press through it is root’s (D5); there is no console seat and no
 child shell. The window pins the web view to the page's own origin: a navigation or a frame that leaves it is cancelled and a new window is
 denied, so no other page holds Shenora's bridge. Development mode (devtools on, the page served by its dev server) is not a seat boundary: anything that can
 reach the devtools port can press as root, and a release build runs without it. A renderer that fails ends the app, which stops the Host, so a
 running Host never sits behind a dead window. The window is Shenora's frameless `OptimizedForm` with `NativeCaptionButtons`: the page's title strip is its caption
 (slice 16), and the window paints its own caption buttons. `daoris-host serve` is the same composition (`HostRuntime`) headless; its console seat is off unless the
-process is started with `--seat console` (D384). Views' module is
+process is started with `--seat console` (D8). Views' module is
 exercised in process over that runtime in the tests. Shenora's launcher and self-update install and update the desktop (not yet wired).
 
 ## Views
@@ -42,7 +42,7 @@ React and TypeScript through `@shenora/react` (its bridge carries the snapshot r
 built by Vite; React and `@shenora/react` (pinned to the published version) are the page's runtime dependencies. `src/Daoris.Page/src/`:
 
 - `gen/` (ignored, built): the row contract's types generated from the .NET records, and the catalogue keys as a union.
-- `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D386); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
+- `tokens.css`: the earlier window's palette, type scale, space, radius and motion as custom properties (D10); light and dark by `prefers-color-scheme`, or by `data-theme`; the only file that holds a value (`check-css.ts`, with the twins and the contrast table as tests). `base.css` holds the reset and the base rules; one stylesheet sits beside each component.
 - `atoms/`: the only components that render raw elements: box, text, icon (an in-house sprite), button, field, chip (chip, pill, count), rule, disclosure, time (an instant, or its age that keeps itself current), well (mono text that scrolls inside its box and follows its end), kbd, scrim.
 - `molecules/`: state mark (colour + glyph + word), state line (state, the cause its unit worded, until when, the age), until (a row's deadline drawn by the time atom, in the state line, the row line, the agent row and the account card), meta and evidence lines (how known, as of when, the tier), act button (a held press fills the button for a second, for an act marked irreversible), menu (a button whose items, the acts that name its `Menu`, open over the window under their `Group` headings, `09-rows.md`), note, prose, fold, said head, side item, place button, pick, bar, toast, label with count, phase list (the steps a row names as children, each with its mark, words and time; faint while to come), command item, dialog (the floating box over a scrim that the palette and the shortcuts sheet both stand in).
 - `organisms/`: one row renderer by `Shape` (the kernel's row contract says how a row is drawn), the decision card, the landing card, the account card (one line that opens in place: state glyph, name, provider and plan, the two usage meters the row marks `glance`, where it stands; opened, the limit and reset as the row words them, the sign-in's phases, acts), the transcript, the composer (one box with picks, a second send *Send now*, and the row's other acts beside the send, each pressed through the one `submit` and the one note; drawn alone on a keyed account's card, its field and its send, the card drawing the row's other acts), the dock (open waits, queued words, the composer), the digest, the right panel with its tabs and one row anatomy, the side list, the sidebar's doors and the status bar, the title strip, a session's lane in an ask is the row line with its run nested under it), toasts (a short outcome that leaves by itself, and a toast that stays for each wait not yet shown, with a door to its place), the note that says a host is silent, the page's boundary, a keyed list, the palette and the shortcuts sheet.
@@ -276,7 +276,7 @@ its newest fifty calls and its row counts the rest (`Figures`), and a second row
 English built in C#; the words an answer ended with show only where an agent or a plugin said them (root’s press and a unit's job are said by the outcome). Panels wait for the bus's slice 4. A plugin's `rows` entries are served: switched on, each entry is asked `rows.read@1` and its
 answer's `rows` stand as rows of kind `plugin-row` in Settings, Plugins' *From plugins* section and never in the palette, each under the id it named
 (`plugin-row/<plugin>/<entry>/<id>`), in the order the entry gave (a `plugin-entry` row's children), their words as written, the detail saying from which plugin and
-the evidence the asking that last changed them (an answer the same as the last sends nothing). A plugin draws a row as an `Inline` (`Line` before D411), an `Item` or a `Well` and sets only Idle, Working, Done or Failed: what waits on root, and the
+the evidence the asking that last changed them (an answer the same as the last sends nothing). A plugin draws a row as an `Inline` (`Line` before D19), an `Item` or a `Well` and sets only Idle, Working, Done or Failed: what waits on root, and the
 root’s colour, are the core's. An answer past the bounds (50 rows, 3 acts a row, 200 characters a title), or with a row a plugin may not set, is refused whole and
 logged. A press on an act, at the version root read, returns to the plugin as a `rows.press@1` request asked as the presser (root, from the seat), and its rows
 are asked again once it ends; an entry an accepted update removes, or a plugin switched off, takes its rows with it, and a request about rows that ended unanswered is

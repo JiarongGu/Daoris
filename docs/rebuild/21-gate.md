@@ -31,7 +31,7 @@ What stays:
   today. The file tools are `run` patterns too, so a distinct `write` has no point of its own and is not kept.
 
 `write`, `reach`, `spend`, `open` and `configure` have no enforcement point today and are not kept; each comes with the slice
-that builds its point (`open` is not kept, `ask.part` being the one act for calling another repository, and `configure` is a held act, D397; `reach` and `spend` come with the scheduler's). A rule
+that builds its point (`open` is not kept, `ask.part` being the one act for calling another repository, and `configure` is a held act, D13; `reach` and `spend` come with the scheduler's). A rule
 of act `*` applies to every act that carries no pattern (today's `daoris:*`).
 
 ## The prefix and the two forms
@@ -79,7 +79,7 @@ rules, which would loosen what its root restricted: a file of `statements` is un
 
 ## Starting rules
 
-`* * machine allow`; `builder ask.part machine ask(supervisor)` (any other role's parts are allowed: the seed names the role it was written for, D401); `* land machine ask(root)` for `daoris.json`, `daoris.lock`, `**/.claude/**`, `**/.codex/**` and `.mcp.json` (the declaration and an agent's own project settings, so a builder cannot loosen its own agent's permissions or MCP servers unasked);
+`* * machine allow`; `builder ask.part machine ask(supervisor)` (any other role's parts are allowed: the seed names the role it was written for, D14); `* land machine ask(root)` for `daoris.json`, `daoris.lock`, `**/.claude/**`, `**/.codex/**` and `.mcp.json` (the declaration and an agent's own project settings, so a builder cannot loosen its own agent's permissions or MCP servers unasked);
 the builder's sixteen `run` allows.
 
 ## What the gate decides
@@ -96,7 +96,7 @@ cast `ask`. This is today's behaviour, kept as root’s answer to Q1.
 5. Deny refuses and names its rule; root's write is never refused.
 6. Each decision but a plain allow of a `run` is one `decided` fact; `Explain` writes none.
 7. A `policy.json` of no such shape (the old `statements` among them) is unreadable: every call goes to root and Settings says so, never listing the starting rules as standing, until it is mended by hand; a reserved resolver in a file is unreadable too.
-8. Root writes a rule at once, one fact each; a caller without `grant` changes nothing (D397); malformed rules are refused.
+8. Root writes a rule at once, one fact each; a caller without `grant` changes nothing (D13); malformed rules are refused.
 
 ## Size
 

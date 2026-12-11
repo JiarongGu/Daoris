@@ -4,7 +4,7 @@ when: you change what a store keeps (a table's columns, a file's keys, a stored 
 ---
 # Compatible builds: none, every store has the one current shape
 
-No build reads a record in a shape an earlier build wrote (D323). A change to what a store keeps changes the shape, the
+No build reads a record in a shape an earlier build wrote (D2). A change to what a store keeps changes the shape, the
 writer, the reader and the tests together and leaves nothing behind that accepts the old shape. A store an older build
 opens after a purge is not supported.
 

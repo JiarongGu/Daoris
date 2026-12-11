@@ -1,7 +1,7 @@
 # The bus, plugins and agents' talk
 
 Purpose: one mechanism by which a fact wakes the work it makes due, an obligation always ends, a plugin extends the product
-from outside the Host, and agents ask one another, every producer an actor the core minted (D380). Designed from the old
+from outside the Host, and agents ask one another, every producer an actor the core minted (D5). Designed from the old
 designs (D64 and its siblings, FOUNDATION1, the event hook and channel designs, the fabric events, co-working, the
 cross-agent brainstorm, the session lifecycle) by Fable and Sol; their answers and the old designs' table are kept in the
 steward's scratch. Budget about 2,000 production lines across the Kernel, a new `Daoris.Plugins` unit and the wiring.

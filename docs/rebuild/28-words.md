@@ -9,7 +9,7 @@ and `exited` carrying `by`; session and landing for quest, run and lane).
 
 ## Where the comparison's slice 7 is wrong against the code
 
-- **"The root-only check at `Pdp.cs`" is gone already.** D397 made it `grant` with a boundary. What is left of it
+- **"The root-only check at `Pdp.cs`" is gone already.** D13 made it `grant` with a boundary. What is left of it
   is the second half of `Gate.Grants` (`Access/Gate.cs`): a rule of an act that is not held (`land`, `ask.part`,
   `run`, `*`) is for an unrestricted holder alone, because nobody else "holds" one. That residue is what this slice replaces.
 - **Her `configure` is not decided today, it is skipped.** `add_repository` and `add_account` call the writers directly
@@ -139,7 +139,7 @@ written around the question as today. Her tool.
 **The first time.** Each tool that changes configuration is decided for `configure` first, by the decide-then-ask
 that step 2 above uses (`Work.ActAsync(call, card, asker)`, which a line's asks go through in `RoleAsk.cs`): at the machine for
 `add_repository`, `add_account` and `sign_in`; at the repository's place for `set_setting`, `cast` and `apply_setup`.
-`configure` stays a held act (allow or deny, D397), and the gate's `Decide` now answers a held act honestly: allow
+`configure` stays a held act (allow or deny, D13), and the gate's `Decide` now answers a held act honestly: allow
 where the caller holds it, deny where a rule denies it, else `ask(root)`. That last branch is "a role lacking a
 permission asks for it". The card: *The Daoris assistant asks to change configuration at {place}: {tool} {arguments}*.
 Once: it is done this time. Always (this repository, its group, or the machine): the rule `assistant configure
@@ -147,7 +147,7 @@ Once: it is done this time. Always (this repository, its group, or the machine):
 Permissions. Root's own presses never ask. The gate's ledger writes its `decided` fact as for any decision; nothing of
 her own is recorded.
 
-**Never wider.** Two tools give the tidying its first acts: `set_rule` and `remove_rule`, through the console's own parser (`Verbs.cs`) as her actor. One bound holds every write by anyone but root, for every role alike (D401), and it classes the change by its own rule's key (role, act, pattern, paths, place):
+**Never wider.** Two tools give the tidying its first acts: `set_rule` and `remove_rule`, through the console's own parser (`Verbs.cs`) as her actor. One bound holds every write by anyone but root, for every role alike (D14), and it classes the change by its own rule's key (role, act, pattern, paths, place):
 
 - A **tightening** is an added ask of root or deny, the removal of an allow, or a replacement of strictly higher rank (between two allows of one key, an end no later than the old one's: `29-lifetimes.md`). A **loosening** is everything else: a lower rank, the same rank put to another resolver, the removal of an ask or a deny, a new allow or ask of a role.
 - A non-root writer must hold `grant` at the rule's place, with no rule of its own role or `*` stricter than allow for `grant` there or at any place below it (else it is refused as `Permission`).
@@ -290,7 +290,7 @@ Host grows because the assistant's tools live there, and that file is the next t
 - **A model that titles or briefs the say.** A model in the door again, and a tier to report for one line.
 - **A `write` act.** The file tools are `run` patterns already; a second act would have no point of its own.
 - **`configure` as a decided act with a seeded ask.** Strictest wins, so an always could never loosen the seed.
-- **`grant` folded into `configure`.** D397 is a day old and "may hand it on" is root’s own distinction.
+- **`grant` folded into `configure`.** D13 is a day old and "may hand it on" is root’s own distinction.
 - **Keeping `Unique`'s suffixes for repeated titles.** A rename nobody asked for, to keep a refusal nobody needs.
 - **One composer that reads the repository out of the words.** That is intake again.
 - **A record of her acts beside the conversation and the gate's ledger.** Root: the conversation is the history.
@@ -302,7 +302,7 @@ Host grows because the assistant's tools live there, and that file is the next t
   machine, because shell paths are not parsed.
 
 - **A pattern act is loosened only by an unrestricted holder**, so a tidy she should have made (an allow for a role) is refused with `Wider`, never done by her. Widen the bound when a named need for delegating one is met.
-- **An always beneath a stricter rule changes nothing, and the card no longer offers it** (`29-lifetimes.md`, D402):
+- **An always beneath a stricter rule changes nothing, and the card no longer offers it** (`29-lifetimes.md`, D15):
   a `run` card's grants are tried against the call first, and where a stricter rule still decides the card offers once
   and no and names that rule. The two other cards cannot meet it (the part card has no always; the `configure` card
   appears only where no rule matched).
@@ -316,7 +316,7 @@ Host grows because the assistant's tools live there, and that file is the next t
 - **A say at the wrong repository is built there.** The builder's `ask_part` moves the work; root stops the
   session. No model would have been certain either.
 - **A kill between `said` and `opened`** leaves a thread with no session: an idle row, said again by root.
-- **Grant lifetimes** (`29-lifetimes.md`, D402) add "this session", "1 hour" and "1 day" to the cards of sections 3
+- **Grant lifetimes** (`29-lifetimes.md`, D15) add "this session", "1 hour" and "1 day" to the cards of sections 3
   and 4; the always written here is their last answer and does not change.
 - **Each landing retires alone:** (a) by a revert (no store changed shape that a revert cannot read: the dropped
   question fields are simply absent); (b) by a revert: the sessions she asked for are ordinary rows whose `from` names

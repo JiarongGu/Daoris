@@ -18,7 +18,7 @@ headless. Tests first by shape in each (the land tool enforces it).
 
 ## Slice 3, Lines: a builder's permission asks through Work's one ruler
 
-- Each permission ask lowers to argv for Work's one ruler for commands (`06-work.md`, D391), a simple command each: a shell
+- Each permission ask lowers to argv for Work's one ruler for commands (`06-work.md`, D11), a simple command each: a shell
   tool's text by its shell's recogniser, only in Codex's literal subset; its own argv only as exactly a shell and its script;
   a known file tool and the places it names; any other tool and its arguments; a tool with no name, nothing; each placed from
   the directory the ask says. The classifier that classed a command into kinds (`remote.push`, `history.rewrite`,

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Daoris.Access.Tests;
 
-/// <summary>A held act is decided as any act is, and one bound holds every write of a rule (D401), root being unrestricted by its attribute: a tightening passes for a holder of `grant` with no restriction of its own on it, a
+/// <summary>A held act is decided as any act is, and one bound holds every write of a rule (D14), root being unrestricted by its attribute: a tightening passes for a holder of `grant` with no restriction of its own on it, a
 /// loosening of a held act only where the writer holds that act, a loosening of a pattern act (`run`, `land`, `ask.part`) only where the writer is unrestricted for it.</summary>
 public sealed class BoundTests : IDisposable
 {

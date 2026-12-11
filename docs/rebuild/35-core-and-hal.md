@@ -8,7 +8,7 @@ build. This note carries the route a slice at a time, the newest first.
 
 ## The route (decided 12-08)
 
-Since D415 (2026-12-09) this route is history: the order of the work is `ROADMAP.md`'s layers, and Hal is designed
+Since D21 (2026-12-09) this route is history: the order of the work is `ROADMAP.md`'s layers, and Hal is designed
 again as layer 1 from a purpose brief. The slices below record what was built.
 
 | Ring | Units | May reference |

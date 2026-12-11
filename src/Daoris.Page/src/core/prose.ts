@@ -1,5 +1,5 @@
 /// Authored text as blocks and inline runs, so a molecule can draw it with atoms: paragraphs, bulleted and numbered lists, fenced code, inline code, bold and
-/// links. It reads the shape of what was written and judges nothing about it. Tables and images are not read (D386, left out).
+/// links. It reads the shape of what was written and judges nothing about it. Tables and images are not read (D10, left out).
 export type Inline = { kind: "text" | "code" | "strong" | "link"; text: string; href?: string };
 export type Block =
   | { kind: "paragraph"; runs: Inline[] }

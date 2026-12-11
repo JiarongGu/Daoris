@@ -28,10 +28,10 @@ The conversation the owner opens is the assistant, as in Claude Desktop, and not
 main session is at the assistant's level (the role `assistant` at the machine); each session she opens, in any repository, is second-level and holds its own role's level under
 that role's rules, nothing passed down from her.
 
-- **Her line.** The host stands it at each start (`SessionManager.StandAsync`) with her stable id `assistant` as its name (an earlier build's id is not read: the sessions it opened are not linked, D323). So `Work.PartsOf(her id)` finds the sessions she opened and her linked rows and handouts stand. A new line opens no part and spends no turn: her first word (root's, or a told note) opens it, her brief before that word; a line stood before is resumed
+- **Her line.** The host stands it at each start (`SessionManager.StandAsync`) with her stable id `assistant` as its name (an earlier build's id is not read: the sessions it opened are not linked, D2). So `Work.PartsOf(her id)` finds the sessions she opened and her linked rows and handouts stand. A new line opens no part and spends no turn: her first word (root's, or a told note) opens it, her brief before that word; a line stood before is resumed
   where it was (parked stays parked; a turn cut by a restart goes on, told why). Her turns, queue, stop, limits, moves, restart and scheduler place are a line's (`05-lines.md`): root's words while she works are queued words on
   her line (withdrawn, reworded or sent now), *Stop turn* stops an unattended turn and nothing starts until root speaks, a limit moves her on to another ready account in her conversation, and her turn never asks the machine's place (the owner's own words never queue, `30-scheduler.md`; a builder's part is what the machine admits).
-  Her story before this build (`story.json`) is not shown and her earlier agent conversation is not resumed: no reader of an earlier record stays (D323).
+  Her story before this build (`story.json`) is not shown and her earlier agent conversation is not resumed: no reader of an earlier record stays (D2).
 - **Rows.** Her `line/<id>` is Lines' row of class `main`, titled *Daoris assistant* (the standing line's title is a catalogue key), with the cast of her newest part as its detail; her story is `story/<id>/n` rows (root's words, each of her
   messages with the tier that ran, the notes of her hand-backs), the newest 200 messages standing and the count of the earlier (messages and words) on her row; her page is `session/<id>`, which Views composes as it does a line's, with the Sessions and Decisions panes beside it.
   A `say` on her row answers with `Made`, `session/<id>`, which the window opens.
@@ -51,7 +51,7 @@ that role's rules, nothing passed down from her.
 
 The `propose_*` tools become tools that act when called, each through the owning writer with its own checks
 (`Verbs.AddRepository`, `Verbs.AddAccount`, the account rows' sign-in, the set-up rows' press), and answer the agent with
-what was done or with the writer's refusal. The six that change configuration are decided for `configure` as her role (D401, below); a rule at the place lets one act, else root’s card the first time (once, a session, a time, always, or no), and a harness ask is the ruler's, below. The assistant's proposal cards, with their yes, no and staleness, are gone.
+what was done or with the writer's refusal. The six that change configuration are decided for `configure` as her role (D14, below); a rule at the place lets one act, else root’s card the first time (once, a session, a time, always, or no), and a harness ask is the ruler's, below. The assistant's proposal cards, with their yes, no and staleness, are gone.
 
 | Tool | What it does |
 | --- | --- |
@@ -60,7 +60,7 @@ what was done or with the writer's refusal. The six that change configuration ar
 | `sign_in` (account) | starts its agent's sign-in; root finishes it in the agent's own page |
 | `set_setting` (repository, setting, value), `cast` (repository, role, agent) | change the repository's set-up draft only, as the window's *set* does; nothing is written until Apply |
 | `apply_setup` (repository) | applies the plan as it reads now, under that plan's own digest, as the window's Apply does |
-| `open_session` (repository, title, brief) | asks a repository for work by the one open path, `ask.part` decided for her role at its place (D401) |
+| `open_session` (repository, title, brief) | asks a repository for work by the one open path, `ask.part` decided for her role at its place (D14) |
 | `read_sessions` | the sessions she opened, each running or ended with its request's reply; changes nothing |
 | `set_rule`, `remove_rule` (role, act, place, effect, paths) | the console's own `policy set` and `remove` as her actor, the gate's one bound keeping every role no looser than she is |
 
@@ -73,7 +73,7 @@ press over them that is not root’s still reads rows only. No record is added: 
 
 Whether the assistant must confirm anything is a setting, never a card of her own. Her harness runs in the mode her row
 says (default `own`, where she does not ask). A permission ask that reaches Daoris goes through the one ruler and rules of
-a builder's ask (D391), for the role `assistant` at the machine (her line's asks, `05-lines.md`): a matching rule answers
+a builder's ask (D11), for the role `assistant` at the machine (her line's asks, `05-lines.md`): a matching rule answers
 (allow, or a role reviews); with none it is root’s question with the same once / always answers, an *always* writing
 a rule for the role. An ask is judged at the machine whatever paths it names.
 
@@ -85,7 +85,7 @@ Settings offers the mode of every casting row of a role that runs in one (the bu
 outside set-up), the same picker; the form that casts such a role at the machine (an agent for a role) is not built: her row
 is still written by hand until it is.
 
-## Her acts (D401, `28-words.md`)
+## Her acts (D14, `28-words.md`)
 
 She is a role like any other; no rule or code names her. `configure` is a held act decided at the machine for `add_repository`, `add_account` and `sign_in` and at the repository's place for the other three: with no rule it is root’s card, whose *always* writes `assistant configure <place> allow`; root's own presses never ask. `open_session` is `ask.part`, allowed by the starting rules because the seed names builders; the sessions she opens that come of one ask hang under one `said` of root’s words, her reply arrives on the part request and she is woken by the word of its end and reads it with `read_sessions` (above). Her session is stable: her line's name is her id, her actor is minted again with that `Session` at each part, and her conversation is resumed.
 

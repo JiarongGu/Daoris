@@ -1,6 +1,6 @@
 # Model roles — which model does what, now
 
-A living reference: which model and effort takes each kind of work in the rebuild (D379), read by the dispatch in place of
+A living reference: which model and effort takes each kind of work in the rebuild (D4), read by the dispatch in place of
 fixed names. Change it when a slice's measurements or a new model version say so, and date the change. The roles before the
 rebuild, with their evidence, are in the reference area's copy of this file.
 

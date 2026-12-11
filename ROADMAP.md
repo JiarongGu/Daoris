@@ -1,6 +1,6 @@
 # Daoris (道衍) — roadmap
 
-Daoris runs a development company whose staff are agents (D193): the person owns it and gives it work, Ask Daoris is
+Daoris runs a development company whose staff are agents (D1): the person owns it and gives it work, Ask Daoris is
 its front desk, each repository is a department that owns its work, sessions are its staff, the fabric is how each
 department works, message levels keep its rhythm, the CLI and the connector are its network, knowledge is its growing
 know-how, and machines are its offices. The concept (written before the rebuild, in the reference area) maps each part to the
@@ -14,18 +14,18 @@ their later amendments.
 ## Where it stands (2026-12-09)
 
 - On 2026-11-30 the product was about 1.64 million lines, and the size was the defect. It was rebuilt from each unit's
-  purpose (D379): the whole old product left the repository for a reference area outside it (`local/reference/`,
+  purpose (D4): the whole old product left the repository for a reference area outside it (`local/reference/`,
   indexed, never built or checked), and the history was truncated on 2026-12-01 (the commits before the root are kept in
   an archive bundle outside the repository; a commit named in an older record, such as `f9ceb68f54`, is read from it).
 - M1 (2026-12-01, headless): an ask became a quest, a stub agent built, the checks and a reader of another family passed,
   the run landed and survived a crash. M1.5 (the same day): a real ask on this repository, built by Claude, read by
   Codex, landed through the product in under six minutes.
-- On 2026-12-09 the microkernel (D414, `docs/rebuild/36-microkernel.md`) replaced the old kernel whole. The solution
+- On 2026-12-09 the microkernel (D20, `docs/rebuild/36-microkernel.md`) replaced the old kernel whole. The solution
   builds the kernel and the doctrine command; the other units wait in the tree outside the build until their layer is
   built. Until the surface layer is, the desktop is not built from main, and the owner's running desktop is the last
   old build.
 
-## The layers, inside out (D415)
+## The layers, inside out (D21)
 
 The work goes layer by layer, from the inside out, one layer at a time. What each layer does is in
 `docs/rebuild/36-microkernel.md`. A layer is built only on the layers inside it; the units still in the tree are
@@ -33,19 +33,19 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 
 | Layer | Takes in from the tree | State |
 |---|---|---|
-| 0. The kernel | Kernel | Landed 2026-12-09 (D414) |
-| 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code and case-insensitive path comparison the old kernel held (reference area) | Built, its layer's end done 2026-12-11 (D416, D417, `docs/rebuild/37-platform.md`): files, folders, starting, stopping and ending a program (executables and batch files), groups, load, caps and watching |
-| 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | Begun 2026-12-11 with the Hal service, the one holder of the platform (D418, `docs/rebuild/38-hal-service.md`) |
+| 0. The kernel | Kernel | Landed 2026-12-09 (D20) |
+| 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code and case-insensitive path comparison the old kernel held (reference area) | Built, its layer's end done 2026-12-11 (D22, D23, `docs/rebuild/37-platform.md`): files, folders, starting, stopping and ending a program (executables and batch files), groups, load, caps and watching |
+| 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | Begun 2026-12-11 with the Hal service, the one holder of the platform (D24, `docs/rebuild/38-hal-service.md`) |
 | 3. The agent runtime and the driver interface | Sessions; Work's sessions | |
 | 4. Drivers, one per provider | Drivers | |
 | 5. Programs, plugins and the work flow | Copies, Delivery, Map, Plugins; Work's flow | |
 | 6. The surface: the host, the window, the console | Host, Views, Page, Desktop | |
 
-Beside the layers: the doctrine command (`daoris`, D381) and the tools. Knowledge needs no code (D385).
+Beside the layers: the doctrine command (`daoris`, D6) and the tools. Knowledge needs no code (D9).
 
 The surface layer ends when, on a real repository, the owner signs an account in, asks in their own words, a real agent
 builds, the checks and a reader of another family pass, it lands, and the owner saw and answered everything through the
-window. The new install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D379).
+window. The new install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D4).
 
 ## How a layer is built
 
@@ -87,7 +87,7 @@ contract changes a third time after a layer outside was built on it, or when mai
 | The second system grows back | Ceilings and the test ratio as signals, read by the look-back every three slices and at each layer's end; what grew without a job is cut, or its note redrawn |
 | No product the owner can run while the layers are rebuilt | The owner keeps the last old build; each layer runs headless in its tests |
 | Siblings move meanwhile (the window kit, the memory service) | Fixed in their own repositories by their own rules; pinned versions here |
-| What proves an act is the owner's | The kernel stamps the sender from the seat a message came through, and the owner holds every act by the charter's firm rules (D414). The surface opens the owner's seat only at the window or the console that runs the host; any other caller of the command line is anonymous and reads rows (D380) |
+| What proves an act is the owner's | The kernel stamps the sender from the seat a message came through, and the owner holds every act by the charter's firm rules (D20). The surface opens the owner's seat only at the window or the console that runs the host; any other caller of the command line is anonymous and reads rows (D5) |
 | Heavy runs bounded by a fixed count again | Admission from the machine's measured load (layer 2) |
 
 ## Later: Daoris as the container (the owner, 2026-12-02)
@@ -95,7 +95,7 @@ contract changes a third time after a layer outside was built on it, or when mai
 Daoris is a container layer around the agents, loose or tight by the owner's configuration, never stricter by default
 than an agent's own harness. Its pieces, on the layers above:
 
-- **One ruler for commands** (D391): an agent's permission ask is lowered to argv and answered by rules the owner's
+- **One ruler for commands** (D11): an agent's permission ask is lowered to argv and answered by rules the owner's
   answers grow (allow, or a role reviews it), the strictest part deciding, anything not understood going to the owner.
   Its grammar left the kernel and waits in the reference area for layer 2.
 - **Daoris's own tools**: the windows a role gets when it is limited to what Daoris provides (its served tools, plugins'
@@ -126,7 +126,7 @@ against the rows the layers inside it serve.
 
 The plan is redrawn when a stop rule fires and at each layer's end: a model with no stake in the current order drafts it
 from the product's purpose and the measured numbers, the steward adopts what holds, and the owner sees the result. The
-former phases, the retirement waves of 2026-11-30 and the unit waves of D379 are in git.
+former phases, the retirement waves of 2026-11-30 and the unit waves of D4 are in git.
 
 ## Growth criteria
 

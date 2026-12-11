@@ -6,7 +6,7 @@ using Xunit;
 namespace Daoris.Work.Tests;
 
 /// <summary>What a role cast outside any session does through the same decisions as every role: asks a repository for a part by the one open path, and changes configuration only where the
-/// gate allows it, root's card the first time (D401).</summary>
+/// gate allows it, root's card the first time (D14).</summary>
 public class ActTests
 {
     static readonly CancellationToken Ct = CancellationToken.None;

@@ -1,4 +1,4 @@
-# 37: the platform layer, Hal (D416)
+# 37: the platform layer, Hal (D22)
 
 Layer 1 of `ROADMAP.md`: everything Daoris does with the machine itself. It knows the operating system only: no agent,
 rule, provider, version control or kernel. Designed in design 56 from a purpose brief by two designers of different
@@ -6,7 +6,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 
 ## Its shape
 - `Daoris.Hal` is the contract, in words no system owns, and references nothing. The Hal service and the surface that
-  composes it reference it; every other layer asks the service through Hal's protocol (D418).
+  composes it reference it; every other layer asks the service through Hal's protocol (D24).
 - `Daoris.Hal.Windows` implements it on Windows and references only the contract; Linux and macOS will each add one
   project beside it and change nothing above. Only the surface composes an implementation (the census's `system`).
 - `Daoris.Testing` holds the stand-ins the layers above test on, and each contract's checks, written once: the
@@ -21,7 +21,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 ## The parts
 - **Files** (`IFiles`, `FilePath`, `IPaths`, `Entry`). A path above the platform is one value in one printed form (`/`
   between names, a root of `C:/`, `//server/share/` or `/`; a NUL, which a system's call reads as the end, and a name
-  `.` or `..` refused; a `\` is a character of a name), compared ordinally (D417; names differing in case are two
+  `.` or `..` refused; a `\` is a character of a name), compared ordinally (D23; names differing in case are two
   values, though one file where a system folds case; the drive letter is made upper case, repeated and trailing `/`
   dropped). Each system reads and writes its own spelling at its own door (`IPaths`: `FromSystem`, `ToSystem`);
   Windows' (`WindowsPaths`) reads a plain path as Windows reads it (either separator, `.` and `..` resolved, a name's
@@ -57,7 +57,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   Every refusal is a `FileFault` of one kind (`NotFound`, `Taken`, `Denied`, `Busy`, `NoSpace`, `BadName`, `Other`: said
   in `IFiles`'s summary), the place refused and, where the system gave one, its error inside; Windows reads the kind from
   the error (or from the low word of a .NET exception's `HResult`), and a name it cannot spell is a `BadName`. The contract promises no wait and the platform decides no time: what a
-  caller does with `Busy` (give its message back to the kernel with a time) is the caller's (D417); a `Busy` act is
+  caller does with `Busy` (give its message back to the kernel with a time) is the caller's (D23); a `Busy` act is
   safe to send again unchanged, though not at once (a whole write leaves the old content, a tree delete goes on where it
   stopped), and a stream `OpenRead` gave fails later as streams do. Windows absorbs what another program's hold refuses
   for a moment (a scanner or an indexer holds what was just written without sharing its deletion, for up to about a
@@ -85,7 +85,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   tree ended is told from what Daoris did (killed, the ask sent) as libuv, .NET and Go record it. A start
   that fails returns why, an argument or variable that cannot be carried among the reasons. The behaviour stub, one small script language that the stand-in runs in
   memory and `Daoris.Testing.exe` runs as a real program, lets each check read the same against both. Stopping is two
-  acts the caller times (D417): `RequestStop` asks, once (a group's asks each program in it and in its groups), and
+  acts the caller times (D23): `RequestStop` asks, once (a group's asks each program in it and in its groups), and
   `Kill` kills; the platform holds no ladder, grace or clock
   of its own (Orca's stop, the input closed, a wait, `taskkill`, is the caller's timing). The ask never throws, ends no
   input (the caller disposes `Input`, which a program reads as its end; a write after is refused as a disposed stream's)
@@ -111,7 +111,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   (`Caps`, `IGroup.Cap`; the platform has none of its own), each told once until it is set to another value
   (`Reached`; a handler is told apart, and one that throws ends nothing), and
   none ends anything (owner 12-09: a memory cap tells and slows, "其实直接杀死显得不合理"): a memory notice tells and
-  holds nothing back (no ceiling: no layer above asks for one, D417); a processor share holds its programs to so many
+  holds nothing back (no ceiling: no layer above asks for one, D23); a processor share holds its programs to so many
   processors' worth; a process cap refuses a start past it (`StartFailure.AtCap`). Slowing a group that passed its
   notice is the layer above's act, through its share, which tells the notice nothing again. A group inside another is
   held to the tighter of its own and each around it. On Windows they are the group's job's limits: the notice its
@@ -130,7 +130,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   which counts its nested groups' too. A reading and a cap's notice carry no moment, the platform stamping none: time is
   the kernel's, and the asker knows when it asked by its own (no stop waits on a clock). A folder not there is refused
   as every place is, a `FileFault` of kind `NotFound`.
-- **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D417): a folder's whole tree, its changes told as the
+- **Watching** (`IFiles.Watch`, `IWatch`, `Change`, `Watching`; D23): a folder's whole tree, its changes told as the
   system tells them, never looked for again and again, so a reader that watches and then reads the folder misses
   nothing. A watch tells a path to look at again (`Touched`: made, changed, deleted, or either end of a rename), a folder
   to look at whole again (`Rescan`: one made or moved in, changes lost, or past the caller's bound of changes waiting
@@ -146,7 +146,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 
 ## Slices
 1. The contract's projects, files and folders, the files stand-in and checks (built).
-2. Start and end of an executable: finding it, the exact environment, byte streams, how it ended, a kill (built; slice 2c, D417: the end is the root's own, told by a wait on its handle, the job terminated with it).
+2. Start and end of an executable: finding it, the exact environment, byte streams, how it ended, a kill (built; slice 2c, D23: the end is the root's own, told by a wait on its handle, the job terminated with it).
    2b. The script runners (built): one runner a kind, as pure rules (`CommandLines`, `ProgramSearch`) tested by tables
    with no process; an executable runs itself, a batch file runs through `cmd.exe` from the system folder with `cmd`'s
    own quoting (Rust's since CVE-2024-24576: `%` kept from expansion, quotes doubled, a line break refused), proved by
@@ -155,12 +155,12 @@ families, then compared with the old Hal, Orca's process host and the platforms'
    ends each program in it and in its inner groups, and it starts on at once; disposing waits for them and refuses
    later starts. A host killed as a crash, or ending while four threads start programs loose and in groups, leaves
    nothing running (the test assembly's own entry is the host).
-4. Stopping (built; slice 8, D417: the ask and the kill, no ladder): as above, after a reading of how mature systems stop
+4. Stopping (built; slice 8, D23: the ask and the kill, no ladder): as above, after a reading of how mature systems stop
    (design 56's `references.md`) and Fable's answers on it; a crashing program ends at once rather than waiting on an error dialog.
 5. Load (built): the machine's, a volume's, a tree's and a group's readings, each group a job of its own (design 56's
    `spike-5` measured an emptied job keeping its place, its totals and its starts). 5b. Caps (built): as above, after
    Fable's second look (design 56's `fable-load.md`), the spike measuring how a job's notice fires and arms again, how a
-   nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built, D417): as above, a path, a folder or an end
+   nested rate shares its parent's, and how a hard rate holds a busy thread. 6. Watching (built, D23): as above, a path, a folder or an end
    through a channel, the folding batch, the folder's identity and the true name gone.
 
 Left out until a layer above needs it: a pseudo-terminal, networking, byte-range locks,

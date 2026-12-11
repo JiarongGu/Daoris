@@ -2,7 +2,7 @@
 
 Daoris is a desktop application that runs a software company of AI coding agents for one owner. This repository is the
 product, developed by agents, the product's own sessions among them. It is being rebuilt as an Agent OS from the core
-out, layer by layer (D379, D414, D415, `ROADMAP.md`): `Daoris.Rebuild.slnx` holds the layers built so far and the doctrine command.
+out, layer by layer (D4, D20, D21, `ROADMAP.md`): `Daoris.Rebuild.slnx` holds the layers built so far and the doctrine command.
 `src/Daoris.Doctrine/` is the doctrine command and holds the
 checks; `canon/` is the doctrine it distributes.
 
@@ -11,7 +11,7 @@ Every change keeps these:
 - Local operation needs no remote; the doctrine commands need no service and no runtime dependency.
 - Machine-local state (streams, accounts, browser state, filesystem actions) stays on the desktop. A shared host
   exchanges permitted records, serves no UI and answers no machine path.
-- Daoris supplies frameworks a workspace configures, never one way for every repository (D349).
+- Daoris supplies frameworks a workspace configures, never one way for every repository (D3).
 - Replacing one logic changes its module and its wiring alone.
 - Window chrome translates through the English and Chinese catalogues; authored content, configuration included, stays
   as written.
@@ -79,16 +79,16 @@ Declared in `daoris.json`; look here before searching.
 
 ## This repository
 
-- The product is rebuilt from the core out, one layer at a time, in `ROADMAP.md`'s order (D414, D415; one design note
+- The product is rebuilt from the core out, one layer at a time, in `ROADMAP.md`'s order (D20, D21; one design note
   per slice in `docs/rebuild/`). A unit whose layer is not built yet stays in the tree outside the solution. New code
-  lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D410). The old
+  lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D18). The old
   product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
 - Node 26 and the .NET 10 SDK. A worktree starts with `node tools/worktree-setup.mjs`. A checkout builds the desktop only after `npm ci` in
   `src/Daoris.Page` (the setup tool does it in a worktree): the build runs the page's compiler.
 - While working: build and test the project you change (`dotnet build <its project>`, `dotnet test <its tests>`). Before done: `node tools/rebuild-checks.ts`,
   which runs `daoris check` from the solution's build, once at a time on the machine, and leaves a green receipt for the tree
   that the land reuses when the branch is a fast-forward of main (`--recheck` runs the checks again).
-- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D381). After a change to `canon/` or `daoris.json`, build,
+- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6). After a change to `canon/` or `daoris.json`, build,
   then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
   `.claude/skills/` and `daoris.lock` are written by it, never by hand.
 - Land with `node tools/land.ts <branch> --push` from the main checkout, after the two reviews; nothing else lands on main.

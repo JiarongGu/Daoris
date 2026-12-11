@@ -1,4 +1,4 @@
-# Unit 10, rebuilt: the doctrine (D381)
+# Unit 10, rebuilt: the doctrine (D6)
 
 Purpose: give every session in a repository what it cannot derive (who decides what, where things are, how work lands) in
 the fewest words, and give the repository two commands that install and check it offline. It replaces `src/Daoris.Cli`

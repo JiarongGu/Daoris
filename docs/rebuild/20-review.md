@@ -1,4 +1,4 @@
-# One rule of separation: a session never checks or reviews its own work (D395)
+# One rule of separation: a session never checks or reviews its own work (D12)
 
 Root, 2026-12-03, described Daoris as an organisation, with separation of duties and IAM authorisation, and then reshaped the rule: there is no
 lineage and no vendor. The base is one Daoris **session** with its context, behind one interface that can be handed over to another agent; a hand-over keeps

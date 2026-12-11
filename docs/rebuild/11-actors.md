@@ -1,4 +1,4 @@
-# Wave 4a, slice: actors (D380)
+# Wave 4a, slice: actors (D5)
 
 Purpose: one way to say who acted. Every actor (root, an agent's session, a role's holder) is minted by the core and known
 by the channel the core opened to it; no press, tool call, argument or word selects it. Work's `Door` and its lineage-by-caller,
@@ -26,7 +26,7 @@ work and host fell from 6,480 to about 6,450 with it.
   normally and the model repeats the error. No `session/request_permission` arrived for the tool in either run (Codex's own
   auto-review approved it); permission asks stay as they are.
 
-### Served tools over `dynamicTools` (D406, 2026-12-06: Codex is driven over `codex app-server`, not codex-acp)
+### Served tools over `dynamicTools` (D17, 2026-12-06: Codex is driven over `codex app-server`, not codex-acp)
 
 Codex's connection is its own, so the run's tools are declared on it: `thread/start.dynamicTools` takes `{type: "function", name, description, inputSchema}` for each (`ServedTools.Listed`), and a call is the server request
 `item/tool/call {threadId, turnId, callId, tool, namespace?, arguments}`, answered `{contentItems: [{type: "inputText", text}], success}` (`ServedTools.HandleAsync`, the same handler as for `mcp/message`; a call it refuses is
@@ -66,7 +66,7 @@ own. `thread/resume` has no `dynamicTools` field, so a resumed thread has the to
 ## Host: one entry
 
 - Root’s seat: the desktop's page through Views' IPC module (`13-window.md`; only the page the app loaded reaches it), or, for the headless
-  `daoris-host serve` started with `--seat console` (off otherwise, D384), the console of whoever launched it; a press on either is root’s. The page
+  `daoris-host serve` started with `--seat console` (off otherwise, D8), the console of whoever launched it; a press on either is root’s. The page
   is pinned to its own origin; development mode (devtools on) is not a seat boundary, and a release build runs without it.
 - The pipe serves `daoris-host <verb>` from any other process as `Anonymous`: it reads `rows`; every other verb, `agent update` and
   `rollback` among them, is refused as the seat's, so a builder cannot change the agents it runs under.

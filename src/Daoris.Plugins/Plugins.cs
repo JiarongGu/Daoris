@@ -27,7 +27,7 @@ public sealed record PluginState(string Id, string Version, string Source, strin
 public sealed record PluginUpdate(bool Applied, string Version, string Digest, IReadOnlyList<string> Changes);
 
 /// <summary>A home's plugins (`docs/rebuild/15-bus.md`): each a folder copied to `&lt;id&gt;/app` from the source it was added from (recorded), with a
-/// data folder of its own (`&lt;id&gt;/data`) an update never touches. Each act is held by the caller (`plugin.accept` adds, updates and accepts, `plugin.switch` switches; D397) and the unit records who acted; it is added off,
+/// data folder of its own (`&lt;id&gt;/data`) an update never touches. Each act is held by the caller (`plugin.accept` adds, updates and accepts, `plugin.switch` switches; D13) and the unit records who acted; it is added off,
 /// its surface granted by the digest root saw. The facts are `plugins.jsonl`; a state is their fold. A plugin that speaks is started when due and
 /// ended when idle (`Running.cs`); its process's record is kept in `held` (by the process port the Host gives it there), and what it emits in `emitted`, the
 /// unit's own folders beside the plugins'.</summary>
@@ -126,7 +126,7 @@ public sealed partial class Plugins : IRoutes, IAsyncDisposable
         return Get(id)!;
     }
 
-    /// <summary>Refuses a caller that does not hold the act (D397): adding, updating and accepting grant a surface, switching starts what was granted.</summary>
+    /// <summary>Refuses a caller that does not hold the act (D13): adding, updating and accepting grant a surface, switching starts what was granted.</summary>
     void Require(Actor by, string act)
     {
         if (!options.Permits.Holds(by, act)) throw Manifest.Refuse($"no permission for {act}", "plugins.refused.permission", ("act", act));

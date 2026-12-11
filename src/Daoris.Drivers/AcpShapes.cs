@@ -8,7 +8,7 @@ internal sealed record LoginMethod(string Id, Command? Command, bool Terminal);
 
 /// <summary>Where the Agent Client Protocol's answers keep what the transport reads, as recorded from claude-agent-acp (0.109.1, 0.113.0 and, for its ask mode and a
 /// served tool's ask, 0.114.0; docs/rebuild/02-agents-harvest.md): the sign-in, the config ids, the mode a session runs in, the served tool an ask is about, the model
-/// that ran, and what a turn reports as it runs (its context, its tool calls, Claude's live windows and the result's tokens). Codex is not driven over ACP (D406).</summary>
+/// that ran, and what a turn reports as it runs (its context, its tool calls, Claude's live windows and the result's tokens). Codex is not driven over ACP (D17).</summary>
 internal static class AcpShapes
 {
     public const string ModelCategory = "model", EffortCategory = "thought_level";

@@ -41,7 +41,7 @@ Readers are in-house, over the platform's JSON and XML readers; no package is ad
 YAML is read as the smallest subset these two files need: block mappings by indent, scalars, `#` comments. A file that
 uses more is reported unreadable in coverage, never half-read as "none".
 
-A repository declares what no reader can see in its own `daoris.json`, so it travels and versions with the code (D349):
+A repository declares what no reader can see in its own `daoris.json`, so it travels and versions with the code (D3):
 
 ```json
 "map": { "kinds": ["asset", "save"] },

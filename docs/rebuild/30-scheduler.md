@@ -91,7 +91,7 @@ bounding the wait.
   keeps the large one from starving. A key's queue is strictly first asked.
 - **Waking.** A look runs at a release, at an ask, at a
   wait's bound (one timer to the earliest), and at the beat of section 2. No loop per waiter, no file.
-- **The window.** The scheduler has no rows of its own (D403 as built: nothing draws them). The reason shows where the wait already shows, in the figures
+- **The window.** The scheduler has no rows of its own (D16 as built: nothing draws them). The reason shows where the wait already shows, in the figures
   the judge used (free less what is to climb, idle less what is coming): a check not yet started says it on its requirement row, with the bound it may wait until,
   a copy on its copy row with its deadline, a landing on its card (`delivery.waits.lease` stays). Until slice 11 draws a Machine place, no row says what the machine
   holds. New words, `Kernel/Words.json`:

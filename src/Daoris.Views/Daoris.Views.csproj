@@ -7,7 +7,7 @@
     <EmbeddedResource Include="Words.json" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The window's IPC module is Shenora's (D383); the version is pinned in Rebuild.props. -->
+    <!-- The window's IPC module is Shenora's (D7); the version is pinned in Rebuild.props. -->
     <PackageReference Include="Shenora" Version="$(ShenoraVersion)" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
   </ItemGroup>
