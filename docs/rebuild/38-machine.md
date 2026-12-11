@@ -82,16 +82,18 @@ travels, never the bytes.
   A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
 - **The answers.** The port replies to the asker: `machine.done@1` (a stat's entry in the body, its kind, length and
   time; an empty body where nothing is), or `machine.fault@1` with the attribute `fault` (the platform's kind: NotFound,
-  Taken, Denied, Busy, NoSpace, BadName, Other) and a one-line reason as its text, each carrying the act's `call`. A
-  kind the port does not know is answered `Other`. One delivery's failure is its own; the port goes on.
+  Taken, Denied, Busy, NoSpace, BadName, Other) and a one-line reason as its text. A kind the port does not know is
+  answered `Other`. One delivery's failure is its own; the port goes on.
 - **Busy** is that fault: the caller sends the act again as a timer (`NotBefore`) at the time it chooses; the port and
   the platform decide no time. A timer the gate refuses when it fires, or one that finds no address, is told to its
   sender as refused (the kernel's rule for any timer, and for a held message released into no address).
 - **The port** reads `machine`'s seat in order: it takes a request, acts, answers, then settles it; one act at a time
   until slice 8 measures. Its notices (a taken act ended first) wait for slice 4, the first long act.
-- **The client** (`Machine`) sends from its service's own seat and returns each call's outcome: done (with a stat's
-  entry), the port's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended). It names
-  each call (`call`) before sending, so an answer finds its call however soon it comes. The service's own loop hands
-  each delivery to `Machine.TakeAsync`, which takes and settles the answers and notices about its calls and leaves the
-  rest to the service. A call cut by a restart is told interrupted to the next run's seat, not this call. Paths cross
-  as text: the client does not reference the platform.
+- **The client** (`MachineClient`) sends from its service's own seat and returns each call's outcome: done (with a
+  stat's entry), the port's fault, or what the kernel said first (refused by the gate or an ask, timed out, ended). A
+  call is known by its send's seq: the port's answer is its reply (`ReplyTo`, which only the act's holder may send, so
+  no other principal can end a call), a notice of the kernel's names it as its cause. The kernel answers a send before
+  it hands out what the send caused, so a message about a call not known yet waits for the sends in flight. The
+  service's own loop hands each delivery to `MachineClient.TakeAsync`, which takes and settles the answers and notices
+  about its calls and leaves the rest to the service. A call cut by a restart is told interrupted to the next run's
+  seat, not this call. Paths cross as text: the client does not reference the platform.
