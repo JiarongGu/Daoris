@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
-using static Daoris.Hal.Service.HalService;
+using static Daoris.Hal.Service.Attributes;
 
 namespace Daoris.Hal.Service;
 
