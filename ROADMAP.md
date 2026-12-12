@@ -49,14 +49,15 @@ granting another root. The kernel and Hal have no actors: a principal there is a
 
 Beside the layers: the doctrine command (`daoris`, D6) and the tools. Knowledge needs no code (D9).
 
-The surface layer ends when, on a real repository, the owner signs an account in, asks in their own words, a real agent
-builds, the checks and a reader of another family pass, it lands, and the owner saw and answered everything through the
-window. The new install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D4).
+The surface layer ends when, on a real repository, a person at the window signs an account in, asks in their own words,
+a real agent builds, the checks and a reader of another family pass, it lands, and that person saw and answered
+everything through the window. The new install then starts clean: a fresh home, workspaces set up again, accounts
+signed in again (D4).
 
 ## How a layer is built
 
-- **The purpose brief:** what the owner must be able to do and see at this layer, and its constraints; no code and no
-  old mechanism in it (the `fresh-design-pass` entry).
+- **The purpose brief:** what a person using Daoris must be able to do and see at this layer, and its constraints; no
+  code and no old mechanism in it (the `fresh-design-pass` entry).
 - **Two designs** from the brief alone, by makers of different families.
 - **The comparison:** the designs beside the code of the units the layer takes in, the prior art (Orca's code first,
   the operating systems, the platform's own libraries) and the decisions; what is kept, changed and deleted, and the

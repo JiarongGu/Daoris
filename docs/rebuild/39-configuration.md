@@ -49,10 +49,10 @@ actors: a principal there is an id and a box, and Daoris's own services are boxe
   never silent. The defaults: `harness: full`, every declared door `"allow"`, nothing in `env`. A narrower declaration
   of a door replaces a wider one whole, its origin kept as the door's `declared.<door>`; a cell of a door no file of the
   place declares is not in the profile.
-- **Who changes them.** Root (the window), or a role the settings give it, sends
-  `config.write@1` (a scope, its whole text, the text's hash it replaces), or edit a file by hand: the watch sees it,
-  and a file that does not parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes
-  only the grants files, so what was written stays as written.
+- **Who changes them.** Root (the window), or a role the settings give `config.write@1`, sends it (a scope, its whole
+  text, the text's hash it replaces); a person may also edit a file by hand: the watch sees it, and a file that does not
+  parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes only the grants files, so
+  what was written stays as written.
 
 ## Sessions
 - **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id and its attempt, and its role and
@@ -80,13 +80,15 @@ actors: a principal there is an id and a box, and Daoris's own services are boxe
   `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
   retired. Configuration keeps the sets it registered (their origins) in its own folder, so each start retires those
   the last run left.
-- **The charter is fixed**, built from no file: its members are `hal` and `config`, Daoris's own services' boxes,
-  whose messages pass (tested by `principal.name`, since members' attributes reset at each open), and its fallback is
-  `config.asks`. It names no actor (Actors, above). The
-  kernel's retry span is a default the surface gives at the open.
-- **Start.** The surface opens the kernel with the charter (`kernel.opened` first) and makes `hal`, then `config`;
-  `config` takes its lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1`, binds
-  `config.asks` and serves.
+- **The charter is fixed**, built from no file: its members are Daoris's own boxes, whose messages pass (tested by
+  `principal.name`, since members' attributes reset at each open), and its fallback is `config.asks`. Today they are
+  `hal` and `config`; each later one joins the same way when its layer is built: the runtime (layer 3), and the
+  window's entry (the surface), where root is judged: what comes through it is root and passes. Until the window is
+  built, slices 7 and 8 test with a stand-in entry. The charter names no actor (Actors, above). The kernel's retry span
+  is a default the surface gives at the open.
+- **Start.** The surface opens the kernel with the charter (`kernel.opened` first) and makes `hal`, then `config`; each
+  binds its own address (`hal`; `config` and `config.asks`). `config` takes its lease and watch, loads (an empty folder
+  is the defaults), tells `config.loaded@1` and serves.
 
 ## A change while running
 A write or the watch reloads. For each live session whose profile hash changed, configuration registers the new set,
@@ -98,9 +100,9 @@ says which. A program already running behind a door later closed is the runtime'
 ## Asks and "always"
 Every ask reaches `config.asks`. A restricted session's is refused at once. Otherwise configuration sends the request
 `config.ask@1` to root (the window): what the act is, what yes and no do, and the scopes "always" may take. Once
-discharges the ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the machine's), this
-role in this workspace, or this role in this repository or room, each offered only where the session's cell resolves
-to `allow` with the grant written there, then reloads and discharges the ask.
+discharges the ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the
+machine's), this role in this workspace, or this role in this repository or room, each offered only where the session's
+cell resolves to `allow` with the grant written there, then reloads and discharges the ask.
 
 ## What the record shows
 `config.loaded@1` and `config.changed@1` carry the revision (a hash over every file), each file's hash, the cause (a
