@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Xunit;
@@ -162,11 +161,11 @@ public sealed class SettingsTests
     public void A_write_replaces_only_the_files_bytes_now_naming_their_hash_where_it_does_not_and_only_with_a_text_a_files_read_takes(
         string? now, string? replaced, string text, string? refused)
     {
-        var why = Record.Exception(() => SettingsFile.Replacing(text, Scope.Machine, replaced is null ? "" : Sha(replaced), now is null ? null : Encoding.UTF8.GetBytes(now)))
+        var why = Record.Exception(() => SettingsFile.Replacing(text, Scope.Machine, replaced is null ? "" : Rig.Sha(replaced), now is null ? null : Encoding.UTF8.GetBytes(now)))
             ?.Message;
 
         if (refused is null) Assert.Null(why);
-        else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : now is null ? "no file" : Sha(now), why);
+        else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : now is null ? "no file" : Rig.Sha(now), why);
     }
 
     [Fact]
@@ -184,6 +183,4 @@ public sealed class SettingsTests
         given["files"] = new JsonObject { [Scope.Machine.File(grants: false)] = "h" };
         Assert.True(JsonNode.DeepEquals(given, explained), explained.ToJsonString());
     }
-
-    static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

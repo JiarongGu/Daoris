@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -41,7 +40,7 @@ public sealed class ReloadTests
         else files[name] = text;
         var body = JsonDocument.Parse(told.Body).RootElement;
         Assert.Equal((Changed, Scope.Folder), (told.Kind, told.Subject));
-        Assert.Equal(files.ToDictionary(f => f.Key, f => Sha(f.Value)), body.GetProperty("files").Deserialize<Dictionary<string, string>>());
+        Assert.Equal(files.ToDictionary(f => f.Key, f => Rig.Sha(f.Value)), body.GetProperty("files").Deserialize<Dictionary<string, string>>());
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "is": "edit" }"""), JsonNode.Parse(body.GetProperty("cause").GetRawText())));
         Assert.Equal(new Dictionary<string, string?> { [name] = text }, body.GetProperty("changed").Deserialize<Dictionary<string, string?>>());
     }
@@ -150,6 +149,4 @@ public sealed class ReloadTests
     }
 
     static List<long> Rules(Rig rig) => [.. rig.Store.Load().Conditions.Where(c => c.SetBy == rig.Config.Consumer).Select(c => c.Id)];
-
-    static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

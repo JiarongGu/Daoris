@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Daoris.Hal;
@@ -17,20 +16,20 @@ public sealed class StartTests
     public async Task A_start_makes_its_folder_on_a_first_run_and_tells_each_file_it_loaded_by_its_hash_the_revision_over_them_and_each_file_refused(
         string? there, string loaded, string rejected)
     {
-        var written = new Dictionary<string, byte[]>();
+        var written = new Dictionary<string, string>();
         foreach (var file in Split(there ?? ""))
         {
             var (path, how) = (file.Split(':')[0], file.Split(':').ElementAtOrDefault(1));
-            written[$"{Scope.Folder}/{path}"] = Encoding.UTF8.GetBytes(how == "bad" ? """{ "version": 2 }""" : $$"""{ "version": 1, "roles": { "{{path}}": {} } }""");
+            written[$"{Scope.Folder}/{path}"] = how == "bad" ? """{ "version": 2 }""" : $$"""{ "version": 1, "roles": { "{{path}}": {} } }""";
         }
 
-        await using var rig = await Rig.Open(there is null ? null : await Rig.Holding(written.Select(w => (w.Key, w.Value))));
+        await using var rig = await Rig.Open(there is null ? null : await Rig.Holding(written.Select(w => (w.Key, Encoding.UTF8.GetBytes(w.Value)))));
 
         var told = rig.Record().Where(m => m.From == rig.Config.Consumer).Select(m => m.Message).ToList();
         var load = JsonDocument.Parse(Assert.Single(told, m => m.Kind == ConfigurationService.Loaded).Body).RootElement;
         var hashes = load.GetProperty("files");
-        Assert.Equal(Names(loaded).ToDictionary(name => name, name => Sha(written[name])), hashes.Deserialize<Dictionary<string, string>>());
-        Assert.Equal(Sha(Encoding.UTF8.GetBytes(hashes.GetRawText())), load.GetProperty("revision").GetString());
+        Assert.Equal(Names(loaded).ToDictionary(name => name, name => Rig.Sha(written[name])), hashes.Deserialize<Dictionary<string, string>>());
+        Assert.Equal(Rig.Sha(hashes.GetRawText()), load.GetProperty("revision").GetString());
         Assert.Equal(Names(rejected).Select(name => (name, Refusal(name, written[name]))),
             told.Where(m => m.Kind == ConfigurationService.Rejected).Select(m => (m.Subject, m.Text ?? "")));
         Assert.Equal(EntryKind.Folder, (await rig.Files.StatAsync(FilePath.Parse(Rig.Home) / Scope.Folder))?.Kind);
@@ -40,9 +39,7 @@ public sealed class StartTests
 
     static IEnumerable<string> Names(string paths) => Split(paths).Select(path => $"{Scope.Folder}/{path}");
 
-    static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-
-    static string Refusal(string name, byte[] content)
+    static string Refusal(string name, string content)
     {
         var (scope, grants) = Scope.Of(name)!.Value;
         return Assert.Throws<FormatException>(() => SettingsFile.Read(content, scope, grants)).Message;

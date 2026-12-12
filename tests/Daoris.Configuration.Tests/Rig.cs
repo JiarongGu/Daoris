@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Daoris.Hal;
@@ -114,15 +115,18 @@ sealed class Rig : IAsyncDisposable
         else await Put(Files, name, Encoding.UTF8.GetBytes(text));
     }
 
+    /// <summary>The SHA-256 of a text's UTF-8 bytes, in lower-case hex, as configuration hashes a file.</summary>
+    public static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
     static async Task Put(MemoryFiles files, string name, byte[] content)
     {
         await files.CreateFolderAsync((FilePath.Parse(Home) / name).Parent!.Value);
         await files.WriteWholeAsync(FilePath.Parse(Home) / name, content);
     }
 
-    /// <summary>A request, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its subject its session,
-    /// and its body as given.</summary>
-    public Message Request(string kind, string attrs, string body = "")
+    /// <summary>A request of the runtime's, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its
+    /// subject its session, and its body as given.</summary>
+    Message Request(string kind, string attrs, string body = "")
     {
         var named = attrs.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Split('=', 2)).Where(a => a[1].Length > 0).ToList();
         return new Message(kind, named.FirstOrDefault(a => a[0] == "session")?[1] ?? kind)
@@ -132,10 +136,10 @@ sealed class Rig : IAsyncDisposable
         };
     }
 
-    /// <summary>The call of the runtime, or of the member named, and configuration's reply; the kernel's word instead fails the test, saying what it was.</summary>
-    public async Task<Message> Served(string kind, string attrs, string body = "", Handle? by = null)
+    /// <summary>The runtime's call, and configuration's reply; the kernel's word instead fails the test, saying what it was.</summary>
+    public async Task<Message> Served(string kind, string attrs, string body = "")
     {
-        var answer = await (by ?? Runtime).CallAsync(Request(kind, attrs, body)).WaitAsync(Patience.Token);
+        var answer = await Runtime.CallAsync(Request(kind, attrs, body)).WaitAsync(Patience.Token);
         return answer.Reply?.Message ?? throw new XunitException($"{kind} was answered {answer.Word}: {answer.Reason}");
     }
 
