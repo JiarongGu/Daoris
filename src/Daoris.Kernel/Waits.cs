@@ -43,8 +43,8 @@ sealed class Waits
 
     /// <summary>A command whose batch is in the record: the waits it makes or ends. Returns what its sender is given: what an accepted take or settling made
     /// the reader's, none where the loop settled a row about a wait (a reply's attachment is its caller's then).</summary>
-    public IDisposable? Committed(Command command, Outcome outcome, Dictionary<(string Reader, long Seq), IDisposable> theirs, IReadOnlyList<Handle> handles,
-        Caller? caller, Answer? atOnce, Taker? taker, Match? settles)
+    public IDisposable? Committed(Command command, Outcome outcome, Dictionary<(string Reader, long Seq), IDisposable> theirs, Caller? caller, Answer? atOnce,
+        Taker? taker, Match? settles)
     {
         IDisposable? given = null;
         switch (command)
@@ -55,7 +55,6 @@ sealed class Waits
             case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered && taker is { } take:
                 theirs.Remove((t.Reader, t.Seq), out given);
                 takes[t.Seq] = take;
-                if (!handles.Contains(take.Handle)) Interrupt(h => h == take.Handle, "its handle detached");
                 break;
             case Command.Nack n when outcome.Changes.Opened.Exists(r => r.Seq == n.Seq && !r.Taken):
                 takes.Remove(n.Seq);   // given back: no longer this reader's take, and nothing of it fires
@@ -71,11 +70,7 @@ sealed class Waits
         }
         if (caller is { } call)
             if (atOnce is not null) call.Done.TrySetResult(atOnce);
-            else
-            {
-                calls[outcome.Sent!.Seq] = call;
-                if (!handles.Contains(call.Handle)) Interrupt(h => h == call.Handle, "its handle detached");
-            }
+            else calls[outcome.Sent!.Seq] = call;
         return given;
     }
 

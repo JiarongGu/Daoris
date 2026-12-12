@@ -70,18 +70,19 @@ public sealed class Microkernel : IAsyncDisposable
         throw Stopped();
     }
 
-    /// <summary>A handle disposed: detached at once, so the consumer may have another, and gone from the loop in order.</summary>
+    /// <summary>A handle disposed: detached at once, so it does nothing more and the consumer may have another, and gone from the loop in order.</summary>
     internal void Leave(Handle handle)
     {
+        handle.Detach();
         if (attached.TryRemove(new(handle.Consumer, handle))) inbox.Writer.TryWrite(new Work.Leave(handle));
     }
 
-    internal Task<Stepped> Run(Command command, IDisposable? attachment = null) => Run(command, attachment, null, null);
+    internal Task<Stepped> Run(Handle by, Command command, IDisposable? attachment = null) => Run(by, command, attachment, null, null);
 
-    async Task<Stepped> Run(Command command, IDisposable? attachment, Waits.Caller? caller, Waits.Taker? taker)
+    async Task<Stepped> Run(Handle by, Command command, IDisposable? attachment, Waits.Caller? caller, Waits.Taker? taker)
     {
         var done = new TaskCompletionSource<Stepped>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!inbox.Writer.TryWrite(new Work.Do(command, done, attachment, caller, taker)))
+        if (!inbox.Writer.TryWrite(new Work.Do(command, done, by, attachment, caller, taker)))
         {
             Attachments.Drop(attachment);
             throw Stopped();
@@ -92,7 +93,7 @@ public sealed class Microkernel : IAsyncDisposable
     internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel)
     {
         var call = new Waits.Caller(handle, message.Request && message.To != Kinds.Kernel);   // a verb opens no request
-        var sent = (await Run(new Command.Send(handle.Consumer, message), attachment, call, null).ConfigureAwait(false)).Sent!;
+        var sent = (await Run(handle, new Command.Send(handle.Consumer, message), attachment, call, null).ConfigureAwait(false)).Sent!;
         using (call.Done.Task.IsCompleted ? default : cancel.Register(() => Withdraw(handle, sent.Seq, message.Subject)))
             return await call.Done.Task.ConfigureAwait(false);
     }
@@ -101,12 +102,12 @@ public sealed class Microkernel : IAsyncDisposable
     /// its answer is no one's: carried out, it is told to the caller as the end of the call it names, as any withdrawal is.</summary>
     void Withdraw(Handle handle, long seq, string subject) =>
         inbox.Writer.TryWrite(new Work.Do(new Command.Send(handle.Consumer, new Message(Kinds.Withdraw, Kinds.Kernel, subject) { Body = $$"""{"seq":{{seq}}}""" }),
-            null, Caller: new Waits.Caller(handle, false)));
+            null, handle, Caller: new Waits.Caller(handle, false)));
 
     internal async Task<Taken?> Take(Handle handle, Delivery d)
     {
         var take = new Waits.Taker(handle, d.Reader);
-        var stepped = await Run(new Command.Take(handle.Consumer, d.Reader, d.Message.Seq), null, null, take).ConfigureAwait(false);
+        var stepped = await Run(handle, new Command.Take(handle.Consumer, d.Reader, d.Message.Seq), null, null, take).ConfigureAwait(false);
         return stepped.Sent!.Verdict == Verdict.Delivered ? new Taken(d.Message, stepped.Given, take.Ended) : null;
     }
 
@@ -152,6 +153,14 @@ public sealed class Microkernel : IAsyncDisposable
                         waits.Interrupt(h => h == l.Handle, "its handle detached");
                         break;
                 }
+            // what a handle no longer attached asked (just as it detached) is dropped, so it never touches the consumer's next handle's take
+            bool Detached(Work w) => w is Work.Do { By: { } by } && !handles.Contains(by);
+            foreach (var d in batch.Where(Detached).Cast<Work.Do>())
+            {
+                Attachments.Drop(d.Attachment);
+                d.Done?.TrySetException(new ObjectDisposedException(nameof(Handle)));
+            }
+            batch.RemoveAll(Detached);
             try
             {
                 // the takes whose handles detached, stepped again in each batch until one with them is written
@@ -202,7 +211,7 @@ public sealed class Microkernel : IAsyncDisposable
                     case Command.Ack a: lent.Remove((a.Reader, a.Seq)); break;
                     case Command.Nack n: lent.Remove((n.Reader, n.Seq)); break;
                 }
-            var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, handles, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
+            var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
             waits.Ended(changes);   // before any sender hears: an end it asked for has ended its consumer's waits
             for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(stepped[i].Outcome.Sent, given[i]));
             try
@@ -271,8 +280,9 @@ public sealed class Microkernel : IAsyncDisposable
 
     abstract record Work
     {
-        public sealed record Do(Command Command, TaskCompletionSource<Stepped>? Done, IDisposable? Attachment = null, Waits.Caller? Caller = null,
-            Waits.Taker? Taker = null, Waits.Match? Settles = null) : Work;
+        /// <summary>A command, and the handle that asked it (none for the loop's own).</summary>
+        public sealed record Do(Command Command, TaskCompletionSource<Stepped>? Done, Handle? By = null, IDisposable? Attachment = null,
+            Waits.Caller? Caller = null, Waits.Taker? Taker = null, Waits.Match? Settles = null) : Work;
         public sealed record Join(Handle Handle) : Work;
         public sealed record Leave(Handle Handle) : Work;
     }
@@ -280,11 +290,12 @@ public sealed class Microkernel : IAsyncDisposable
 
 /// <summary>The in-process object a consumer appends and reads through (D26): holding it is being the consumer. What it sends is stamped as the consumer's,
 /// and it reads the consumer's boxes. A reader settles what it is handed: done with it, or given back. A call awaits its answer here, never in the inbox.
-/// Disposing it detaches it.</summary>
+/// Disposing it detaches it, and a handle detached does nothing: each of its sends, calls, takes and settlings throws <see cref="ObjectDisposedException"/>.</summary>
 public sealed class Handle : IAsyncDisposable
 {
     readonly Microkernel kernel;
     readonly Channel<Delivery> deliveries = Channel.CreateUnbounded<Delivery>(new UnboundedChannelOptions { SingleWriter = true });
+    volatile bool detached;
 
     internal Handle(Microkernel kernel, long consumer)
     {
@@ -297,22 +308,32 @@ public sealed class Handle : IAsyncDisposable
 
     /// <summary>Sends as the consumer; an attachment travels beside the message, never in the record.</summary>
     public async Task<Sent> SendAsync(Message message, IDisposable? attachment = null) =>
-        (await kernel.Run(new Command.Send(Consumer, message), attachment).ConfigureAwait(false)).Sent!;
+        (await Attached(attachment).Run(this, new Command.Send(Consumer, message), attachment).ConfigureAwait(false)).Sent!;
 
     /// <summary>Sends as the consumer and awaits, once, the reply or the kernel's word on it (refused, timed out, ended, interrupted; released or refused
     /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the consumer's own `kernel.withdraw`, and once
     /// that is carried out the call ends `kernel.ended`. It throws only where a send does.</summary>
-    public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) => kernel.Call(this, message, attachment, cancel);
+    public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) =>
+        Attached(attachment).Call(this, message, attachment, cancel);
 
     /// <summary>Settles a message; returns what its sender attached, the reader's now (none where it was taken, or this reader is not the one it was sent to).</summary>
-    public async Task<IDisposable?> Done(Delivery d) => (await kernel.Run(new Command.Ack(Consumer, d.Reader, d.Message.Seq)).ConfigureAwait(false)).Given;
+    public async Task<IDisposable?> Done(Delivery d) => (await Attached().Run(this, new Command.Ack(Consumer, d.Reader, d.Message.Seq)).ConfigureAwait(false)).Given;
 
     /// <summary>Gives a message back: it is handed over again at the time given, or at once; a request taken is untaken, its deadline holding again.</summary>
-    public Task GiveBack(Delivery d, DateTimeOffset? at = null) => kernel.Run(new Command.Nack(Consumer, d.Reader, d.Message.Seq, at));
+    public Task GiveBack(Delivery d, DateTimeOffset? at = null) => Attached().Run(this, new Command.Nack(Consumer, d.Reader, d.Message.Seq, at));
 
     /// <summary>Takes a request it was handed before acting on it, once the start is in the record; none where the kernel refuses the take.</summary>
-    public Task<Taken?> Take(Delivery d) => kernel.Take(this, d);
+    public Task<Taken?> Take(Delivery d) => Attached().Take(this, d);
 
+    /// <summary>The kernel, while the handle is attached; detached, what a send would carry is disposed. One asked just as it detaches is the loop's to drop.</summary>
+    Microkernel Attached(IDisposable? attachment = null)
+    {
+        if (!detached) return kernel;
+        Attachments.Drop(attachment);
+        throw new ObjectDisposedException(nameof(Handle));
+    }
+
+    internal void Detach() => detached = true;
     internal void Hand(Delivery d) => deliveries.Writer.TryWrite(d);
     internal void Close() => deliveries.Writer.TryComplete();
 
