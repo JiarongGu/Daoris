@@ -36,6 +36,9 @@ public sealed class ConfigurationService
     /// <summary>What an ask is refused with at once: a restricted session's, and one no window reads.</summary>
     public const string Never = "a restricted session is never asked: it works only through its doors", NoWindow = "no window reads configuration's asks";
 
+    /// <summary>What an always at a scope the settings in force no longer offer is answered with, the act going ahead once.</summary>
+    public const string Overridden = "the grant is not written, since a cell a narrower file sets after it would override it";
+
     readonly Handle handle;
     readonly ILease lease;
     readonly FolderWatch watch;
@@ -169,7 +172,7 @@ public sealed class ConfigurationService
                 always = offered.ToDictionary(s => s.Name, s => $"{string.Join(", ", doors)} allowed to {session!.Role} at {s.Name} from now on, in {s.File(grants: true)}"),
             }),
         }).ConfigureAwait(false);
-        return () => CarryAsync(ask, answer, session?.Role, doors, offered);
+        return () => CarryAsync(ask, answer, session, doors);
     }
 
     /// <summary>The window's answer to the request, or the kernel's word on it, waited for beside the loop: the ask's take renewed each half of its group's
@@ -189,13 +192,15 @@ public sealed class ConfigurationService
         return await call.ConfigureAwait(false);
     }
 
-    /// <summary>The window's answer carried out in the loop. Once discharges the ask and stores nothing; always writes each door's cell `"allow"` for the role
-    /// into the grants of the scope chosen, reloads, its cause the grant and its ask, and discharges the ask; any other answer refuses it, with the person's
-    /// sentence. The kernel is answered once either way: what always stores is the grant in the settings, never a rule of the kernel's. With no answer, what
-    /// the request ended with decides: refused, since no window reads it, the ask is refused at once with <see cref="NoWindow"/>; interrupted, since the
-    /// window's take of it went, the ask is given back now, to be put to the window again; anything else (the deadline came, or the ask ended first), it is
-    /// given back at its deadline, where the kernel ends it as it ends any ask no one answered: the held act's maker is told `kernel.timed_out`.</summary>
-    async Task CarryAsync(Read ask, Answer answer, string? role, ImmutableArray<string> doors, IReadOnlyList<Scope> offered)
+    /// <summary>The window's answer carried out in the loop, with the doors the ask reached when it was asked. Once discharges the ask and stores nothing.
+    /// Always writes each door's cell `"allow"` for the role into the grants of the scope chosen, reloads, its cause the grant and its ask, and discharges the
+    /// ask, where the settings in force still offer that scope; where a cell an edit has since set in a narrower file would override the grant, none is
+    /// written, and the ask is discharged with <see cref="Overridden"/>. Any other answer refuses it, with the person's sentence. The kernel is answered once
+    /// either way: what always stores is the grant in the settings, never a rule of the kernel's. With no answer, what the request ended with decides: refused,
+    /// since no window reads it, the ask is refused at once with <see cref="NoWindow"/>; interrupted, since the window's take of it went, the ask is given back
+    /// now, to be put to the window again; anything else (the deadline came, or the ask ended first), it is given back at its deadline, where the kernel ends
+    /// it as it ends any ask no one answered: the held act's maker is told `kernel.timed_out`.</summary>
+    async Task CarryAsync(Read ask, Answer answer, Sessions.Session? session, ImmutableArray<string> doors)
     {
         if (answer.Reply?.Message is not { } said)
         {
@@ -203,14 +208,15 @@ public sealed class ConfigurationService
             else await handle.GiveBack(ask.Receipt, answer.Word == Kinds.Interrupted ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
             return;
         }
-        var chosen = (said.Attrs["answer"] as Value.Text)?.V;
-        if (chosen == "always")
+        var (chosen, name) = ((said.Attrs["answer"] as Value.Text)?.V, (said.Attrs["scope"] as Value.Text)?.V);
+        string? unwritten = null;
+        if (chosen == "always" && session is not null && Profile.Offered(settings.Files, session.Place, session.Role, doors).FirstOrDefault(s => s.Name == name) is { } scope)
         {
-            var scope = offered.Single(s => s.Name == (said.Attrs["scope"] as Value.Text)?.V);
-            await settings.WriteAsync(scope.File(grants: true), SettingsFile.Granted(settings.Files, scope, role!, doors)).ConfigureAwait(false);
+            await settings.WriteAsync(scope.File(grants: true), SettingsFile.Granted(settings.Files, scope, session.Role, doors)).ConfigureAwait(false);
             await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
         }
-        await (chosen is "once" or "always" ? Answering(ask, "once", null) : Answering(ask, "refuse", said.Text)).ConfigureAwait(false);
+        else if (chosen == "always") unwritten = $"{Overridden} at {name}; the act goes ahead this once";
+        await (chosen is "once" or "always" ? Answering(ask, "once", unwritten) : Answering(ask, "refuse", said.Text)).ConfigureAwait(false);
     }
 
     /// <summary>The kernel's ask answered `refuse` or `once`, with its sentence.</summary>

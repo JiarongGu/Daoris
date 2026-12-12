@@ -198,9 +198,12 @@ person's sentence.
 - **The answers.** Once discharges the ask and stores nothing. No refuses it, with the person's sentence. Always writes
   each door's cell `"allow"` for the role into the grants file of the scope chosen (`<name>.grants.json`, whole, through
   the lease), reloads, its cause the grant and its ask, and discharges the ask: the held act is judged again by the
-  session's new set. Configuration answers the kernel's ask `once` for always too: what always stores is the grant in
-  the settings, the one place a permission lives. Rejected: the kernel's own `always`, a rule for that exact act which
-  would allow it for the run whatever the settings say after.
+  session's new set. The scopes are offered again from the settings in force when always is carried out, with the doors
+  the ask reached when it was asked: an edit while the person thought may have set a narrower cell, which would override
+  the grant, and then no grant is written and the ask is discharged once, its sentence saying why. Configuration answers
+  the kernel's ask `once` for always too: what always stores is the grant in the settings, the one place a permission
+  lives. Rejected: the kernel's own `always`, a rule for that exact act which would allow it for the run whatever the
+  settings say after.
 - **The loop stays free.** The window's answer is waited for beside the loop, a third thing `RunAsync` waits on, so
   prepares, reloads and other asks are served while a person thinks; what the answer calls for is carried out in the
   loop. Meanwhile configuration renews its take of the ask each half of its group's lease, and withdraws its request
