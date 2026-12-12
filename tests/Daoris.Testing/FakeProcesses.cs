@@ -47,25 +47,25 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
     public IGroup OpenGroup() => new Group(new FakePlace(this, null), this);
 
     /// <summary>A group's place in memory: it counts what its programs and its places' programs use, and holds them to its caps.</summary>
-    sealed class FakePlace(FakeProcesses owner, FakePlace? around) : IGroupPlace
+    sealed class FakePlace(FakeProcesses processes, FakePlace? around) : IGroupPlace
     {
         readonly Meter meter = new();
         double? processors;   // its own share, as given
 
         IReadOnlyList<Meter> Chain() => around is null ? [meter] : [.. around.Chain(), meter];
 
-        public StartResult Start(StartSpec spec) => owner.Start(spec, Chain());
+        public StartResult Start(StartSpec spec) => processes.Start(spec, Chain());
 
-        public IGroupPlace Open() => new FakePlace(owner, this);
+        public IGroupPlace Open() => new FakePlace(processes, this);
 
         public Usage Measure()
         {
-            lock (owner.accounting) return meter.Reading();
+            lock (processes.accounting) return meter.Reading();
         }
 
         public Caps Cap(Caps caps)
         {
-            lock (owner.accounting)
+            lock (processes.accounting)
             {
                 meter.Cap(caps);
                 processors = caps.Processors;

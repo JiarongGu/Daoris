@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Configuration (D25, docs/rebuild/39-configuration.md): the owner's settings by scope, resolved into a profile for a place and a role. -->
+  <!-- Configuration (D25, docs/rebuild/39-configuration.md): the settings by scope, resolved into a profile for a place and a role. -->
   <Import Project="..\Rebuild.props" />
 </Project>
