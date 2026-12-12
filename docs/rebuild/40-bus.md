@@ -158,7 +158,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   maker told `kernel.interrupted` if it lives; and the kernel appends `kernel.interrupted {re, group}` with no id. The
   work is never handed to another consumer: its act may have started, and a taken act never runs twice. Whether it
   goes on the bus again is policy: whoever reads that kind appends a new message.
-- **What is about one consumer** is taken and acknowledged in memory, with no lease: a consumer does not outlive its run.
+- **What is about one consumer** is taken and acknowledged in memory, and its take holds a lease like any other: a
+  consumer does not outlive its run.
 - **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:
   - acknowledge is NATS JetStream's `Ack` and RabbitMQ's `basic.ack`;
   - give back with a time is JetStream's `Nak` with a delay and RabbitMQ's `basic.nack` with requeue;
