@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -65,7 +64,7 @@ public sealed class WriteTests
     }
 
     [Fact]
-    public async Task An_explain_is_answered_with_what_applies_at_its_role_and_place_from_the_files_in_force()
+    public async Task An_explain_is_answered_with_what_a_prepare_at_its_role_and_place_gives_each_keys_origin_and_the_files_in_force()
     {
         (string Name, string Text)[] files =
         [
@@ -76,10 +75,12 @@ public sealed class WriteTests
 
         var reply = await rig.Served(Explain, "role=builder workspace=w repository=r");
 
+        var prepared = JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!.AsObject();
         var loaded = JsonNode.Parse(Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!;
         var profile = Profile.Resolve([.. files.Select(f => SettingsFile.Read(f.Text, Scope.Of(f.Name)!.Value.Scope))], new Place("w", Repository: "r"), "builder");
-        var hashes = loaded["files"].Deserialize<Dictionary<string, string>>()!.ToImmutableSortedDictionary(StringComparer.Ordinal);
+        prepared.Remove("consumer");
+        (prepared["origins"], prepared["files"]) = (JsonSerializer.SerializeToNode(profile.Origins, JsonSerializerOptions.Web), loaded["files"]!.DeepClone());
         Assert.Equal(Explained, reply.Kind);
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Explanation.Of(profile, hashes, loaded["revision"]!.GetValue<string>()).ToBody()), JsonNode.Parse(reply.Body)), reply.Body);
+        Assert.True(JsonNode.DeepEquals(prepared, JsonNode.Parse(reply.Body)), reply.Body);
     }
 }

@@ -1,6 +1,4 @@
-using System.Collections.Immutable;
 using System.Text;
-using System.Text.Json.Nodes;
 using Xunit;
 
 namespace Daoris.Configuration.Tests;
@@ -166,21 +164,5 @@ public sealed class SettingsTests
 
         if (refused is null) Assert.Null(why);
         else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : now is null ? "no file" : Rig.Sha(now), why);
-    }
-
-    [Fact]
-    public void Explain_answers_what_prepare_gives_without_a_consumer_each_keys_origin_and_the_files_in_force_by_their_hashes()
-    {
-        var machine = Text(Declares, """ "roles": { "builder": { "harness": "restricted", "doors": { "d": "ask" }, "env": { "A": "1" }, "cast": { "provider": "p" } } } """);
-        var profile = Profile.Resolve([SettingsFile.Read(machine, Scope.Machine)], new Place("w"), "builder");
-        var files = ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, [KeyValuePair.Create(Scope.Machine.File(grants: false), "h")]);
-
-        var explained = JsonNode.Parse(Explanation.Of(profile, files, "r").ToBody())!;
-
-        var given = JsonNode.Parse(new Given(1, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.ProfileHash, profile.GivenHash, "r").ToBody())!.AsObject();
-        given.Remove("consumer");
-        given["origins"] = new JsonObject(profile.Origins.Select(o => KeyValuePair.Create(o.Key, (JsonNode?)new JsonObject { ["file"] = o.Value.File, ["path"] = o.Value.Path })));
-        given["files"] = new JsonObject { [Scope.Machine.File(grants: false)] = "h" };
-        Assert.True(JsonNode.DeepEquals(given, explained), explained.ToJsonString());
     }
 }
