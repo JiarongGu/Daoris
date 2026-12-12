@@ -103,7 +103,8 @@ public sealed class GroupTests
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = session }));
         Assert.Equal("interrupted", b.Outcome(task));
         Assert.Null(b.Read(other));   // its group never takes it again
-        var told = b.All.Messages.Single(m => m.Seq == b.Read(policy)!.Seq).Message;
+        var read = b.Read(policy)!;
+        var told = b.All.Messages.Single(m => m.Seq == read.Seq).Message;
         Assert.Equal(((long?)null, (long?)task, "reviewers"), (told.About, told.Re, (told.Attrs["group"] as Value.Text)?.V));   // for whoever puts it on the bus again
     }
 

@@ -498,8 +498,8 @@ public sealed class CoreTests
         b.Send(a, Verb(Kinds.Withdraw, new { seq = ownWithdrawn }));   // an asker that took its own request is its taker too
         var orphaned = Ask(Note(c), c);
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = a }));
-        var (timedOut, ended, told) = ($"{a} {Kinds.TimedOut}", $"{c} {Kinds.Ended}", $"{a} {Kinds.Ended}");
-        Assert.Equal([timedOut, ended, "", ended, $"{a} done@1", $"{ended}, {told}", $"{told}, {told}", ended],   // an ended consumer is told nothing
+        var (timedOut, ended, told, announced) = ($"{a} {Kinds.TimedOut}", $"{c} {Kinds.Ended}", $"{a} {Kinds.Ended}", $" {Kinds.Interrupted}");
+        Assert.Equal([timedOut, ended, announced, ended, $"{a} done@1", $"{ended}, {told}", $"{told}, {told}", ended],   // an ended consumer is told nothing
             new[] { untaken, pastDeadline, own, grouped, answered, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a withdrawal is told to its sender too
         Assert.Equal("finished", b.Outcome(answered));
     }
