@@ -50,12 +50,12 @@ sealed class Programs(Table table, IProcesses processes)
     async Task<Reply> Open(Message m, long seq, long asker)
     {
         var within = Text(m, HalProtocol.AttrNames.In);
-        var (caps, tell) = (CapsOf(m), Text(m, HalProtocol.AttrNames.Tell) ?? Boxes.Of(asker));
+        var (caps, tell) = (CapsOf(m), Told(m, asker));
         var group = Place(within).OpenGroup();
         var name = within is null ? $"{seq}" : $"{within}/{seq}";
-        group.Reached += reached => _ = table.Say(new Message(HalProtocol.GroupReached, tell, name)
+        group.Reached += reached => _ = table.Say(new Message(HalProtocol.GroupReached, null, name)
         {
-            Cause = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Group, name).With(HalProtocol.AttrNames.Cap, reached.Kind.ToString()).With(HalProtocol.AttrNames.For, asker),
+            About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Group, name).With(HalProtocol.AttrNames.Cap, reached.Kind.ToString()).With(HalProtocol.AttrNames.For, asker),
         });
         try
         {
@@ -77,7 +77,7 @@ sealed class Programs(Table table, IProcesses processes)
         var program = Text(m, HalProtocol.AttrNames.Program) ?? throw new ArgumentException("the act names no program");
         var group = Text(m, HalProtocol.AttrNames.Group);
         var (args, cwd, variables, tell, place) =
-            (Texts(m, HalProtocol.AttrNames.Args), PathOf(m, HalProtocol.AttrNames.Cwd), Variables(m), Text(m, HalProtocol.AttrNames.Tell) ?? Boxes.Of(asker), Place(group));
+            (Texts(m, HalProtocol.AttrNames.Args), PathOf(m, HalProtocol.AttrNames.Cwd), Variables(m), Told(m, asker), Place(group));
         var started = place.Start(new StartSpec(program, args, variables, cwd));
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
@@ -87,9 +87,9 @@ sealed class Programs(Table table, IProcesses processes)
             delivered =>
             {
                 if (!delivered) return table.Forget(name);
-                _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, tell, name)
+                _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, null, name)
                 {
-                    Cause = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, name).With(HalProtocol.AttrNames.Program, program).With(HalProtocol.AttrNames.For, asker),
+                    About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, name).With(HalProtocol.AttrNames.Program, program).With(HalProtocol.AttrNames.For, asker),
                 });
                 return Task.CompletedTask;
             });

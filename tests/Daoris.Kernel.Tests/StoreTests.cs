@@ -11,12 +11,14 @@ public sealed class StoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.SetAttrs(c, new { roles = new[] { "reviewer" } });
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.TesterBox, observes = new { kind = "note@*" } }));
+        b.Bind("team", c);
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "note@*" } }));
         b.Policy(Rule(Effect.Allow, "note@1", "*", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
-        var allowed = b.Send(a, new Message("note@1", Boxes.Of(c), "s1") { Attrs = Attrs.None.With("cmd", "git status"), Key = "k" });
-        var held = b.Send(a, new Message("note@1", Boxes.Of(c), "s2"));
-        var timer = b.Send(a, new Message("note@1", Boxes.Of(c), "s3") { Attrs = Attrs.None.With("cmd", "git status"), NotBefore = b.Now.AddHours(1) });
-        b.Step(new Command.Nack(c, Boxes.Of(c), allowed.Seq));
+        var allowed = b.Send(a, new Message("note@1", "team", "s1") { Attrs = Attrs.None.With("cmd", "git status"), Key = "k" });
+        var held = b.Send(a, new Message("note@1", "team", "s2"));
+        var timer = b.Send(a, About(c, "note@1", "s3") with { Attrs = Attrs.None.With("cmd", "git status"), Due = b.Now.AddHours(1) });
+        var about = b.Send(a, About(c, "note@1", "s4") with { Attrs = Attrs.None.With("cmd", "git status") });
+        b.Step(new Command.Nack(c, "team", allowed.Seq));
 
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);
@@ -29,10 +31,12 @@ public sealed class StoreTests
         Assert.Equal(b.S.Conditions.All.Single().Match.When.Single(), s.Conditions.All.Single().Match.When.Single());
         Assert.Equal(b.Tester, s.Conditions.All.Single().SetBy);
         Assert.Equal(b.S.Requests.Keys, s.Requests.Keys);
-        Assert.Equal(b.S.Pending[Boxes.Of(c)].Values, s.Pending[Boxes.Of(c)].Values);
+        Assert.Equal(b.S.Pending["team"].Values, s.Pending["team"].Values);
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
         Assert.Equal(new[] { timer.Seq }, s.Timers.Keys);
         Assert.Equal(allowed, s.Keys[(a, "k")]);
+        Assert.Equal((about.Seq, (long?)c), (b.S.Unread[c].Keys.Single(), store.Get(about.Seq)!.Message.About));
+        Assert.Empty(s.Unread);   // what is about a consumer is never read back: it lived one run
     }
 
     [Fact]
@@ -57,7 +61,7 @@ public sealed class StoreTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        var timer = b.Send(a, new Message("note@1", Boxes.Of(c), "s") { NotBefore = b.Now.AddHours(1) });
+        var timer = b.Send(a, About(c, "note@1", "s") with { Due = b.Now.AddHours(1) });
         b.Send(b.Tester, Answer(b.Asks.Single().Seq, "once"));
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);

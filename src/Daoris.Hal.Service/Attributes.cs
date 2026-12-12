@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
@@ -20,4 +21,7 @@ static class Attributes
 
     public static ImmutableArray<string> Texts(Message m, string name) =>
         m.Attrs[name] switch { null => [], Value.Texts l => l.V, _ => throw new ArgumentException($"{name} is a list of texts") };
+
+    /// <summary>The consumer an act's events are about: the one its `tell` names, or its asker.</summary>
+    public static long Told(Message m, long asker) => Whole(m, HalProtocol.AttrNames.Tell, long.MaxValue) ?? asker;
 }

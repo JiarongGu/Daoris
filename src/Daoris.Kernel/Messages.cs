@@ -1,41 +1,44 @@
 namespace Daoris.Kernel;
 
-/// <summary>Everything on the bus is a message (design 52): its kind (`name@version`), the address it goes to and the subject it is about; the attributes the gate
-/// reads, the text search reads and the body the receiver reads, which the kernel never parses. The sender is never in it: the kernel stamps it from the handle.</summary>
-public sealed record Message(string Kind, string To, string Subject)
+/// <summary>Everything on the bus is a message (design 52): its kind (`name@version`); the address it goes to or the one consumer it is about, one of them
+/// (a reply names neither: the kernel makes it about its request's maker); the subject it concerns; the attributes the gate reads, the text search reads
+/// and the body the reader reads, which the kernel never parses. The sender is never in it: the kernel stamps it from the handle.</summary>
+public sealed record Message(string Kind, string? To, string Subject)
 {
+    /// <summary>The consumer it is about, which alone reads it.</summary>
+    public long? About { get; init; }
     public Attrs Attrs { get; init; } = Attrs.None;
     /// <summary>What search may find.</summary>
     public string? Text { get; init; }
     public string Body { get; init; } = "";
-    /// <summary>The open request this answers: its holder alone may answer it, and once.</summary>
+    /// <summary>The open request this answers: its reader alone may answer it, and once.</summary>
     public long? ReplyTo { get; init; }
-    /// <summary>The message this one follows from.</summary>
-    public long? Cause { get; init; }
-    /// <summary>A request: it ends once, by its answer, withdrawn, with its sender or its holder, interrupted, or untaken at its deadline, which it must
+    /// <summary>The message this one follows from (the request a notice is about).</summary>
+    public long? Re { get; init; }
+    /// <summary>A request: it ends once, by its answer, withdrawn, with its sender or its reader, interrupted, or untaken at its deadline, which it must
     /// carry.</summary>
     public bool Request { get; init; }
     /// <summary>A request's take-by time: one no one has taken by then ends; one taken outlives it.</summary>
     public DateTimeOffset? Deadline { get; init; }
-    /// <summary>A timer: delivered no earlier than this.</summary>
-    public DateTimeOffset? NotBefore { get; init; }
+    /// <summary>A timer: read no earlier than this.</summary>
+    public DateTimeOffset? Due { get; init; }
     /// <summary>The sender's key for this send: a resend with the same key is the first send, not a second.</summary>
     public string? Key { get; init; }
 }
 
 /// <summary>A message as the record holds it: its sequence (its one id and its place in the one order), its sender as the kernel stamped it from the handle (none
-/// where the kernel itself wrote it: a notice or an ask, which points at its Cause), and when.</summary>
+/// where the kernel itself wrote it: a notice or an ask, whose Re names what it follows from), and when.</summary>
 public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Message);
 
-/// <summary>Delivered (to its readers, or carried out where it is a kernel verb), scheduled (a timer, judged again when it fires), held (asked of its holders),
-/// denied, or sent to no address there is.</summary>
-public enum Verdict { Delivered, Scheduled, Held, Denied, NoAddress }
+/// <summary>Delivered (to its reader, or carried out where it is a kernel verb), scheduled (a timer, judged again when it fires), held (asked of its holders),
+/// denied, or unread: about a consumer that ended, or to no address there is.</summary>
+public enum Verdict { Delivered, Scheduled, Held, Denied, Unread }
 
 /// <summary>What a send came to: its sequence, its verdict, why where it was not delivered, and what a kernel verb made (a consumer's or a condition's id).</summary>
 public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 
-/// <summary>A message handed to a reader, and the how-many-th time it is handed to it.</summary>
-public sealed record Delivery(string Reader, Stored Message, int Attempt);
+/// <summary>A message handed to a reader: the address it was read at (none where it is about the reader), and the how-many-th time it is handed.</summary>
+public sealed record Delivery(string? Reader, Stored Message, int Attempt);
 
 /// <summary>What a call came to: its send's seq, and the reply with what its sender attached, or else the kernel's word (a notice's kind; none where a
 /// message that is no request went at once) and why where the kernel said. A call on a message that asks nothing and is scheduled for later (a timer) answers at once,
@@ -47,7 +50,7 @@ public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reaso
 /// the request), or the kernel stops.</summary>
 public sealed record Taken(Stored Request, IDisposable? Attachment, CancellationToken Ended);
 
-/// <summary>The kernel's own kinds: its verbs (sent to `kernel`) and its notices (sent by it).</summary>
+/// <summary>The kernel's own kinds: its verbs (sent to `kernel`), its notices (about one consumer) and its notes (to `record`).</summary>
 public static class Kinds
 {
     public const string Kernel = "kernel";
@@ -56,12 +59,15 @@ public static class Kinds
     public const string ConsumerOpen = "kernel.consumer.open", ConsumerEnd = "kernel.consumer.end", ConsumerAttrs = "kernel.consumer.attrs",
         ConditionRegister = "kernel.condition.register", ConditionRetire = "kernel.condition.retire", AddressBind = "kernel.address.bind",
         Withdraw = "kernel.withdraw";
-    /// <summary>An answer to an ask: to `kernel`, replying to the ask, its `answer` attribute `refuse`, `once` or `always`.</summary>
+    /// <summary>An answer to an ask: a reply to it, its `answer` attribute `refuse`, `once` or `always`.</summary>
     public const string Answer = "kernel.answer";
     public const string Ask = "kernel.ask", Released = "kernel.released", Refused = "kernel.refused", TimedOut = "kernel.timed_out",
         Ended = "kernel.ended", Interrupted = "kernel.interrupted";
     /// <summary>The kernel's note to `record`, the first thing each open writes: where a run began.</summary>
     public const string Opened = "kernel.opened";
+    /// <summary>The kernel's note to `record` that a consumer ended (`consumer`, `reason`): a service that holds things for consumers lets that one's go.
+    /// The open's end of the last run's consumers is marked by <see cref="Opened"/> alone.</summary>
+    public const string ConsumerEnded = "kernel.consumer.ended";
 
     public static readonly IReadOnlySet<string> Verbs = new HashSet<string>(StringComparer.Ordinal)
         { ConsumerOpen, ConsumerEnd, ConsumerAttrs, ConditionRegister, ConditionRetire, AddressBind, Withdraw };

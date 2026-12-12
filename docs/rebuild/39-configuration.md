@@ -11,7 +11,7 @@ judged once at that entry (the surface's), and holds every act. An agent has no 
 driver as a consumer configuration opens, with attributes (`kind`, `role`, `place`, `session`, `provider`,
 `profile`), and may do what the rules compiled from the settings allow. An agent a person lets operate the machine
 itself holds what root gave it: root granting another root, nothing for Daoris to judge. The kernel and Hal have no
-actors: a consumer there is an id, its attributes and a box, and Daoris's own services are the charter's members, given
+actors: a consumer there is an id and its attributes, and Daoris's own services are the charter's members, given
 by their attributes.
 
 ## Its shape
@@ -69,7 +69,7 @@ by their attributes.
   earlier reply was taken (a resend reuses the attempt's consumer, which the runtime then holds), and a reply
   delivered but never taken (its consumer has no handle attached).
 - **Release.** `config.session.release@1` ends the consumer it opened, and its profile with it (a set no live session
-  carries is retired). The kernel's end leaves the queues bound to the ended consumer's box, and the kernel has no
+  carries is retired). The kernel's end leaves the queues bound to the ended consumer, and the kernel has no
   unbind: what is sent to them waits there until configuration binds each to the next session serving the role,
   which reads what waited.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness

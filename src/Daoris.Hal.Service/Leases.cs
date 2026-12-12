@@ -17,9 +17,9 @@ sealed class Leases(IFiles files, Table table)
         {
             var (path, name, lease) = (PathOf(m, HalProtocol.AttrNames.Path), $"{seq}", m.Kind == HalProtocol.OpenLease);
             var named = lease ? HalProtocol.AttrNames.Lease : HalProtocol.AttrNames.Watch;
-            var ended = new Message(lease ? HalProtocol.LeaseEnded : HalProtocol.WatchEnded, Text(m, HalProtocol.AttrNames.Tell) ?? Boxes.Of(asker), name)
+            var ended = new Message(lease ? HalProtocol.LeaseEnded : HalProtocol.WatchEnded, null, name)
             {
-                Cause = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.AttrNames.Path, path.Text).With(HalProtocol.AttrNames.For, asker),
+                About = Told(m, asker), Re = seq, Attrs = Attrs.None.With(named, name).With(HalProtocol.AttrNames.Path, path.Text).With(HalProtocol.AttrNames.For, asker),
             };
             var kept = lease ? await Lease(m, path, ended).ConfigureAwait(false) : Watch(m, path, ended);
             table.Hold(name, asker, kept);

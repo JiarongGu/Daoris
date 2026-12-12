@@ -48,7 +48,7 @@ public sealed class HalServiceTests
         foreach (var (kind, body) in new[] { (HalProtocol.Done, "not json"), ("hal.odd@1", "") })
         {
             var act = (await rig.HalHandle.Inbox.ReadAsync(Patience.Token)).Message;
-            await rig.HalHandle.SendAsync(new Message(kind, rig.CallerBox, act.Message.Subject) { ReplyTo = act.Seq, Body = body });
+            await rig.HalHandle.SendAsync(new Message(kind, null, act.Message.Subject) { ReplyTo = act.Seq, Body = body });
         }
         Assert.All(await Task.WhenAll(calls).WaitAsync(Patience.Token), r => Assert.Equal(Fault.Other, r.Fault));
     }
@@ -95,7 +95,7 @@ public sealed class HalServiceTests
         Assert.Contains("/a.txt", busy.Reason);
 
         var at = rig.Clock.Now.AddSeconds(30);
-        var again = rig.Hal.WriteWholeAsync("/a.txt", Content("x"), rig.Until, notBefore: at);
+        var again = rig.Hal.WriteWholeAsync("/a.txt", Content("x"), rig.Until, due: at);
         await rig.Clock.UntilWaiting(at, Patience.Token);
         Assert.Null(await rig.Files.StatAsync(place));
         rig.Clock.Now = at;
@@ -207,8 +207,8 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open(around: processes => new Loose(processes) { EndsFirst = spec => spec.Arguments[0] == "exit 3" });
         var (hal, listener) = (rig.Hal, await rig.Caller("listener"));
-        async Task<ProgramStarted> Start(string script, string? tell = null) => (await hal.StartAsync(Stub, [script], "/work", NoVariables, rig.Until, tell: tell)).Value!;
-        var finishes = await Start("exit 3", Boxes.Of(listener.Id));   // it ended before its start was answered
+        async Task<ProgramStarted> Start(string script, long? tell = null) => (await hal.StartAsync(Stub, [script], "/work", NoVariables, rig.Until, tell: tell)).Value!;
+        var finishes = await Start("exit 3", listener.Id);   // it ended before its start was answered
         var stopped = await Start("onbreak 7; print ready; hang");
         var killed = await Start("hang");
         Assert.Equal("ready", await Line(stopped.Streams!.Output));   // it took the signal before the ask
@@ -222,10 +222,10 @@ public sealed class HalServiceTests
         Assert.Equal(("Stopped", 7d), (Text(told[stopped.Tree], HalProtocol.AttrNames.End), Number(told[stopped.Tree], HalProtocol.AttrNames.Code)));
         Assert.Equal("Killed", Text(told[killed.Tree], HalProtocol.AttrNames.End));
         Assert.All(told, t => Assert.Equal((HalProtocol.ProcEnded, long.Parse(t.Key), rig.CallerId, Stub),
-            (t.Value.Kind, t.Value.Cause, (long)Number(t.Value, HalProtocol.AttrNames.For)!, Text(t.Value, HalProtocol.AttrNames.Program))));   // a tree in no group is named by its start
+            (t.Value.Kind, t.Value.Re, (long)Number(t.Value, HalProtocol.AttrNames.For)!, Text(t.Value, HalProtocol.AttrNames.Program))));   // a tree in no group is named by its start
         var record = rig.Record();
         int At(string kind, Func<Message, long?> about, string tree) => record.FindIndex(m => m.Kind == kind && about(m) == long.Parse(tree));
-        Assert.All(told.Keys, tree => Assert.InRange(At(HalProtocol.Done, m => m.ReplyTo, tree), 0, At(HalProtocol.ProcEnded, m => m.Cause, tree) - 1));
+        Assert.All(told.Keys, tree => Assert.InRange(At(HalProtocol.Done, m => m.ReplyTo, tree), 0, At(HalProtocol.ProcEnded, m => m.Re, tree) - 1));
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class HalServiceTests
         Assert.Equal(Fault.AtCap, second.Fault);
         var reached = await rig.Told();
         Assert.Equal((HalProtocol.GroupReached, opened.Group, "Processes", long.Parse(opened.Group)),
-            (reached.Kind, Text(reached, HalProtocol.AttrNames.Group), Text(reached, HalProtocol.AttrNames.Cap), reached.Cause));
+            (reached.Kind, Text(reached, HalProtocol.AttrNames.Group), Text(reached, HalProtocol.AttrNames.Cap), reached.Re));
         await Echoes(first, "still");
     }
 
@@ -265,10 +265,10 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var (a, b) = (await rig.Caller("a"), await rig.Caller("b"));
-        var alone = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, tell: rig.CallerBox)).Value!;
+        var alone = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, tell: rig.CallerId)).Value!;
         var group = (await a.Hal.OpenGroupAsync(rig.Until)).Value!.Group;
-        var inGroup = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, tell: rig.CallerBox)).Value!;
-        var theirs = (await b.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, tell: rig.CallerBox)).Value!;
+        var inGroup = (await a.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, tell: rig.CallerId)).Value!;
+        var theirs = (await b.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group, tell: rig.CallerId)).Value!;
         using var other = (await b.Hal.StartAsync(Stub, ["echo"], "/work", NoVariables, rig.Until)).Value!.Streams!;
         await rig.End(a.Id);
         Message[] ended = [await rig.Told(), await rig.Told(), await rig.Told()];
@@ -294,7 +294,7 @@ public sealed class HalServiceTests
         Assert.True((await rig.Hal.StatAsync("/work", rig.Until)).Done);   // read once the start's turn has finished
         var record = rig.Record();
         var tree = record.FindIndex(m => m.Kind == HalProtocol.Start) + 1;   // a tree in no group is named by its start
-        Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Cause == tree);
+        Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Re == tree);
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync($"{tree}", rig.Until)).Fault);
     }
 
@@ -408,7 +408,7 @@ public sealed class HalServiceTests
 
         var ended = await rig.Told();
         Assert.Equal((HalProtocol.WatchEnded, watch.Name, "Failed", long.Parse(watch.Name), (double?)rig.CallerId),
-            (ended.Kind, Text(ended, HalProtocol.AttrNames.Watch), Text(ended, HalProtocol.AttrNames.End), ended.Cause, Number(ended, HalProtocol.AttrNames.For)));
+            (ended.Kind, Text(ended, HalProtocol.AttrNames.Watch), Text(ended, HalProtocol.AttrNames.End), ended.Re, Number(ended, HalProtocol.AttrNames.For)));
         Assert.Contains("/work", ended.Text);   // the platform's reason
         Assert.All(rig.Record(), m => Assert.DoesNotContain("/work/", m.Subject + m.Body + m.Text + m.Attrs.ToJson()));
         await ToldOnce(rig, (HalProtocol.WatchEnded, watch.Name));
@@ -427,7 +427,7 @@ public sealed class HalServiceTests
             {
                 [lease.Name] = (HalProtocol.LeaseEnded, "LetGo", long.Parse(lease.Name)), [watch.Name] = (HalProtocol.WatchEnded, "LetGo", long.Parse(watch.Name)),
             },
-            told.ToDictionary(m => (Text(m, HalProtocol.AttrNames.Lease) ?? Text(m, HalProtocol.AttrNames.Watch))!, m => (m.Kind, Text(m, HalProtocol.AttrNames.End), m.Cause)));
+            told.ToDictionary(m => (Text(m, HalProtocol.AttrNames.Lease) ?? Text(m, HalProtocol.AttrNames.Watch))!, m => (m.Kind, Text(m, HalProtocol.AttrNames.End), m.Re)));
         Assert.Equal(Fault.Ended, await Refusal(() => lease.StatAsync("").AsTask()));
         Assert.Empty(await watch.ToListAsync(Patience.Token));
         await ToldOnce(rig, (HalProtocol.LeaseEnded, lease.Name), (HalProtocol.WatchEnded, watch.Name));
@@ -438,8 +438,8 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var (a, b) = (await rig.Caller("a"), await rig.Caller("b"));
-        var lease = (await a.Hal.OpenLeaseAsync("/work", rig.Until, tell: rig.CallerBox)).Value!;
-        var watch = (await a.Hal.WatchAsync("/work", 4, rig.Until, tell: rig.CallerBox)).Value!;
+        var lease = (await a.Hal.OpenLeaseAsync("/work", rig.Until, tell: rig.CallerId)).Value!;
+        var watch = (await a.Hal.WatchAsync("/work", 4, rig.Until, tell: rig.CallerId)).Value!;
         using var theirs = (await b.Hal.OpenLeaseAsync("/work", rig.Until)).Value!;
         using var theirWatch = (await b.Hal.WatchAsync("/work", 4, rig.Until)).Value!;
         await rig.End(a.Id);
@@ -476,12 +476,12 @@ public sealed class HalServiceTests
 
         var record = rig.Record();
         long Asked(string path) => record.FindIndex(m => m.Kind == HalProtocol.Write && m.Subject == path) + 1;
-        Assert.Equal(Asked("/a.txt"), record.Single(m => m.Kind == Kinds.Interrupted).Cause);   // taken: interrupted, never handed out again
+        Assert.Equal(Asked("/a.txt"), record.Single(m => m.Kind == Kinds.Interrupted).Re);   // taken: interrupted, never handed out again
         Assert.DoesNotContain(record, m => m.ReplyTo == Asked("/b.txt"));   // untaken: it ended with its maker and never ran
         Assert.False(held.Started.TryRead(out _));   // the platform saw the first once and the second never
         var start = long.Parse(started.Tree);   // a tree in no group is named by its start
         Assert.InRange(record.FindLastIndex(m => m.Kind == Kinds.Opened), record.FindIndex(m => m.ReplyTo == start) + 1, record.Count);
-        Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Cause == start);   // done before the run's start and never ended: cut
+        Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Re == start);   // done before the run's start and never ended: cut
     }
 
     [Fact]
@@ -678,10 +678,11 @@ public sealed class HalServiceTests
     }
 
     /// <summary>The kernel on an in-memory record that counts what it writes, with the fake clock, its one member the tester (`role` `tester`) holding every
-    /// act, opened again on the same record by <see cref="Restart"/>; and in each run, a consumer for Hal reading the address `hal` and observing consumers'
-    /// ends, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run in `/work`), carrying out `many` acts at
-    /// once unless the test reads its handle itself, and allowed to tell its events anywhere; and a caller allowed the file, group, program, lease and watch
-    /// acts to `hal` and to withdraw them, which reads no inbox: the kernel answers its calls, and what it reads there is what Hal told it.</summary>
+    /// act, opened again on the same record by <see cref="Restart"/>; and in each run, a consumer for Hal reading the address `hal` and observing the kernel's
+    /// notes of consumers' ends, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run in `/work`),
+    /// carrying out `many` acts at once unless the test reads its handle itself, and allowed to tell its events about anyone; and a caller allowed the file,
+    /// group, program, lease and watch acts to `hal` and to withdraw them, which reads no inbox: the kernel answers its calls, and what it reads there is what
+    /// Hal told it.</summary>
     sealed class Rig : IAsyncDisposable
     {
         static readonly Charter Charter = new([Attrs.None.With("role", "tester")],
@@ -704,7 +705,6 @@ public sealed class HalServiceTests
         public Handle Tester { get; private set; }
         public HalClient Hal { get; private set; } = null!;
         public Handle HalHandle { get; private set; } = null!;
-        public string CallerBox => Boxes.Of(asker.Consumer);
         public long CallerId => asker.Consumer;
         public ChannelReader<Delivery> CallerInbox => asker.Inbox;
         public DateTimeOffset Until => Clock.Now.AddHours(1);
@@ -723,11 +723,11 @@ public sealed class HalServiceTests
         async Task Serve(bool serve, int many, Func<IProcesses, IProcesses>? around)
         {
             var hal = await Make("hal");
-            await Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = HalProtocol.Address, holder = Boxes.Of(hal) }));
+            await Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = HalProtocol.Address, holder = hal }));
             var ends = HalProtocol.EndsObserves;
             await Verb(Kinds.AddressBind, JsonSerializer.Serialize(new
             {
-                name = HalProtocol.Ends, holder = Boxes.Of(hal), observes = new { kind = ends.Kind, to = ends.To, subject = ends.Subject },
+                name = HalProtocol.Ends, holder = hal, observes = new { kind = ends.Kind, to = ends.To, subject = ends.Subject },
             }));
             var caller = await Make("caller");
             await Policy("caller", [.. new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }.Select(kind => new Condition(0, Effect.Allow,

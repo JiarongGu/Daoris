@@ -6,7 +6,8 @@ namespace Daoris.Kernel;
 
 /// <summary>The microkernel running (design 52): one loop, the record's one writer. It takes what the handles send in batches (group commit), steps the
 /// core through each, writes the batch in one transaction and only then answers the senders and hands out what is owed: no record, no delivery. A batch that
-/// cannot be written is undone by reading the record again, and each of its senders is told. Delivery is from the record, at least once, in order: a reader is handed
+/// cannot be written is undone by reading the record again, and each of its senders is told; what is about each consumer, kept in memory only, is kept as it
+/// was before that batch. Delivery is from the record, at least once, in order: a reader is handed
 /// each message owed to it once, settles it (done, or given back with the time to hand it over again), and how it orders its own work is its own. One timer,
 /// set to what falls due next and never further than a minute, ticks the core; after a batch the record refused, no sooner than the retry span its opener
 /// gave, until a batch is written (a handle's send is still tried at once). What a sender attaches to a message is the <see cref="Attachments"/>', and
@@ -23,7 +24,7 @@ public sealed class Microkernel : IAsyncDisposable
     readonly Channel<Work> inbox = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
     readonly ConcurrentDictionary<long, Handle> attached = new();
     readonly List<Handle> handles = [];
-    readonly Dictionary<(string Reader, long Seq), Handle> lent = [];
+    readonly Dictionary<(string? Reader, long Seq), Handle> lent = [];
     readonly Waits waits = new();
     readonly Attachments attachments = new();
     readonly ITimer timer;
@@ -61,7 +62,8 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
 
-    /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads the consumer's boxes. It names a
+    /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads what is about the consumer and
+    /// what is at the addresses bound to it. It names a
     /// live consumer: an id never issued, or one ended (every one of the last run among them), is refused. A consumer has one handle at a time: another,
     /// while one is attached, is refused. Who holds which is the opener's wiring to decide.</summary>
     public Handle Attach(long consumer)
@@ -110,7 +112,7 @@ public sealed class Microkernel : IAsyncDisposable
 
     internal async Task<Taken?> Take(Handle handle, Delivery d)
     {
-        var take = new Waits.Taker(handle, d.Reader);
+        var take = new Waits.Taker(handle);
         var stepped = await Run(handle, new Command.Take(handle.Consumer, d.Reader, d.Message.Seq), null, null, take).ConfigureAwait(false);
         return stepped.Sent!.Verdict == Verdict.Delivered ? new Taken(d.Message, stepped.Given, take.Ended) : null;
     }
@@ -165,10 +167,11 @@ public sealed class Microkernel : IAsyncDisposable
                 d.Done?.TrySetException(new ObjectDisposedException(nameof(Handle)));
             }
             batch.RemoveAll(Detached);
+            var unread = state.Unread;
             try
             {
                 // the takes whose handles detached, stepped again in each batch until one with them is written
-                foreach (var (reader, seq) in waits.Cut) changes.Add(Core.Step(state, new Command.Interrupt(reader, seq), now).Changes);
+                foreach (var (consumer, seq) in waits.Cut) changes.Add(Core.Step(state, new Command.Interrupt(consumer, seq), now).Changes);
                 foreach (var d in batch.OfType<Work.Do>())
                 {
                     if (waits.Gone(d.Command, d.Settles)) continue;
@@ -199,6 +202,7 @@ public sealed class Microkernel : IAsyncDisposable
                 {
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter
                     Core.Apply(state, charter);
+                    state.Unread = unread;
                 }
                 catch (Exception lost)
                 {
@@ -232,27 +236,31 @@ public sealed class Microkernel : IAsyncDisposable
         }
     }
 
-    /// <summary>Hands each handle, for each box it reads, every message owed there that is not lent out, is ready, and is not being carried out. A row about a
-    /// wait is lent to the loop, which settles it.</summary>
+    /// <summary>Hands each handle every message owed to it that is not lent out, is ready, and is not being carried out: what is about its consumer, and what
+    /// is at each address bound to it. A row about a wait is lent to the loop, which settles it.</summary>
     void Dispatch(DateTimeOffset now)
     {
         foreach (var handle in handles)
         {
-            var due = new List<(string Reader, PendingRow Row)>();
+            var due = new List<(string? Reader, PendingRow Row)>();
+            void Owed(string? reader, IEnumerable<PendingRow> rows)
+            {
+                foreach (var row in rows)
+                {
+                    // a loan to a consumer that no longer reads this address (it was bound again) is over
+                    if (lent.TryGetValue((reader, row.Seq), out var holder) && (reader is null || state.Reads(holder.Consumer, reader))) continue;
+                    if (waits.Settling(reader, row.Seq) || row.NextAt > now) continue;
+                    if (state.Requests.TryGetValue(row.Seq, out var open) && open.TakenBy is not null) continue;   // being carried out: never handed out again
+                    due.Add((reader, row));
+                }
+            }
+            if (state.Unread.TryGetValue(handle.Consumer, out var mine)) Owed(null, mine.Values);
             foreach (var reader in state.Readers(handle.Consumer))
-                if (state.Pending.TryGetValue(reader, out var owed))
-                    foreach (var row in owed.Values)
-                    {
-                        // a loan to a consumer that no longer reads this box (the address was bound again) is over
-                        if (lent.TryGetValue((reader, row.Seq), out var holder) && state.Reads(holder.Consumer, reader)) continue;
-                        if (waits.Settling(reader, row.Seq) || row.NextAt > now) continue;
-                        if (state.Requests.TryGetValue(row.Seq, out var open) && open.Taken) continue;   // being carried out: never handed out again
-                        due.Add((reader, row));
-                    }
-            foreach (var (reader, row) in due.OrderBy(d => d.Row.Seq))   // the record's order across every box the handle reads
+                if (state.Pending.TryGetValue(reader, out var owed)) Owed(reader, owed.Values);
+            foreach (var (reader, row) in due.OrderBy(d => d.Row.Seq))   // the record's order across all the handle reads
             {
                 if (store.Get(row.Seq) is not { } st) continue;
-                if (waits.About(reader, st, state) is { } wait)
+                if (waits.About(reader, st) is { } wait)
                 {
                     inbox.Writer.TryWrite(new Work.Do(new Command.Ack(handle.Consumer, reader, row.Seq), null, Settles: wait));
                     continue;
@@ -294,7 +302,8 @@ public sealed class Microkernel : IAsyncDisposable
 }
 
 /// <summary>The in-process object a consumer appends and reads through (D26): holding it is being the consumer. What it sends is stamped as the consumer's,
-/// and it reads the consumer's boxes. A reader settles what it is handed: done with it, or given back. A call awaits its answer here, never in the inbox.
+/// and it reads what is about the consumer and what is at the addresses bound to it. A reader settles what it is handed: done with it, or given back. A call
+/// awaits its answer here, never in the inbox.
 /// Disposing it detaches it, and a handle detached does nothing: each of its sends, calls, takes and settlings throws <see cref="ObjectDisposedException"/>.</summary>
 public sealed class Handle : IAsyncDisposable
 {

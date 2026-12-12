@@ -46,32 +46,26 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A consumer ends, and with it its helpers, the rules it set, the requests it holds (their askers told: interrupted where it took them, at its
-    /// box or at an address bound to it), the requests it asked (their takers told), what it left waiting; its parent is told.</summary>
-    static void End(State s, Changes x, long id, string reason, DateTimeOffset now)
+    /// <summary>A consumer ends, and with it its helpers, the rules it set, what is about it, the requests it took (their askers told interrupted), the
+    /// requests about it (their askers told it ended), the requests it made (their takers told), and what it left waiting; then the kernel notes the end
+    /// (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason), which <see cref="Kinds.Opened"/> marks.</summary>
+    static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
     {
         foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
-        var consumer = s.Consumers[id];
-        Put(s, x, consumer with { Ended = now });
+        Put(s, x, s.Consumers[id] with { Ended = now });
         foreach (var rule in s.Conditions.All.Where(c => c.SetBy == id)) Remove(s, x, rule.Id, now);
-        var box = Boxes.Of(id);
-        bool Took(OpenRequest r) => r.Taken && s.Reads(id, r.Holder);   // its act may have started: never handed to another
-        foreach (var r in s.Requests.Values.Where(r => r.Holder == box || r.Asker == id || Took(r)).OrderBy(r => r.Seq).ToList())
+        foreach (var r in s.Requests.Values.Where(r => r.TakenBy == id || r.About == id || r.Asker == id).OrderBy(r => r.Seq).ToList())
         {
             if (!s.Requests.ContainsKey(r.Seq)) continue;
-            if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
-            {
-                Drop(s, x, waiting, "unanswered", now, $"{r.Holder} ended");
-                Notify(s, x, Kinds.Ended, waiting, now);
-            }
-            else if (Took(r)) Interrupt(s, x, r, now, $"{box}, its taker, ended");
-            else if (r.Holder != box) Abandon(s, x, r, now);
+            if (r.TakenBy == id) Interrupt(s, x, r, now, $"consumer {id}, its taker, ended");   // its act may have started: never handed to another
+            else if (r.Asker == id) Abandon(s, x, r, now);
             else
             {
                 Close(s, x, r.Seq);
-                TellAsker(s, x, Kinds.Ended, r, now);   // never itself: it is ended already
+                TellAsker(s, x, Kinds.Ended, r, now);
             }
         }
+        s.Unread = s.Unread.Remove(id);
         foreach (var held in s.Held.Values.Where(h => h.From == id).ToList()) Drop(s, x, held, "cancelled", now, "its sender ended");
         foreach (var timer in s.Timers.Values.Where(t => t.From == id).ToList())
         {
@@ -79,8 +73,9 @@ public static partial class Core
             s.Approved.Remove(timer.Seq);
             Fact(x, timer.Seq, now, "cancelled", Verdict.Denied, reason: "its sender ended");
         }
-        if (consumer.Parent is { } parent && s.Live(parent))
-            Emit(s, x, new Message(Kinds.Ended, Boxes.Of(parent), box) { Attrs = Attrs.None.With("reason", reason).With("consumer", id) }, now);
+        if (reason is not null)
+            Note(s, x, Record(s, x, null, new Message(Kinds.ConsumerEnded, Kinds.Record, Kinds.Kernel)
+                { Attrs = Attrs.None.With("consumer", id).With("reason", reason) }, now), now);
     }
 
     /// <summary>A consumer's attributes, replaced whole. What they mean is their setter's; the kernel only lets rules compare them.</summary>
@@ -147,9 +142,8 @@ public static partial class Core
     static (long?, string?) Bind(State s, Changes x, JsonObject b)
     {
         if (Text(b, "name") is not { Length: > 0 } name || name is Kinds.Kernel or Kinds.Record || name.Contains('/') || Glob.Wild(name))
-            return (null, "an address is a plain name, not kernel, record or a consumer's box");
-        if (Text(b, "holder") is not { } holder || Boxes.IdOf(holder) is not { } id || !s.Live(id))
-            return (null, "an address is bound to a live consumer's box");
+            return (null, "an address is a plain name, not kernel or record");
+        if (Number(b, "holder") is not { } holder || !s.Live(holder)) return (null, "an address is bound to a live consumer");
         var sink = Flag(b, "sink");
         var watch = b["observes"] is JsonObject w ? new Watch(Text(w, "kind") ?? "*", Text(w, "to") ?? "*", Text(w, "subject") ?? "*") : null;
         if (sink && watch is not null) return (null, "a sink reads nothing, so it observes nothing");
@@ -166,7 +160,7 @@ public static partial class Core
         if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
         if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null)
         {
-            if (!r.Taken && r.Deadline <= now) TimeOut(s, x, r, now);
+            if (r.TakenBy is null && r.Deadline <= now) TimeOut(s, x, r, now);
             else
             {
                 Abandon(s, x, r, now);

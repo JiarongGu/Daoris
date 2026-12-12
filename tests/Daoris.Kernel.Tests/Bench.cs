@@ -20,8 +20,6 @@ sealed class Bench
 
     public long Tester { get; private set; }
 
-    public string TesterBox => Boxes.Of(Tester);
-
     /// <summary>A run begins: the last one's consumers end, the charter's are made afresh, and the new tester (its first member) binds `asks`.</summary>
     public Changes Reopen(Charter? charter = null)
     {
@@ -49,10 +47,16 @@ sealed class Bench
 
     public static Message Verb(string kind, object body) => new(kind, Kinds.Kernel, "kernel") { Body = JsonSerializer.Serialize(body) };
 
+    /// <summary>A message about one consumer, which it alone reads.</summary>
+    public static Message About(long consumer, string kind, string subject = "task-1") => new(kind, null, subject) { About = consumer };
+
+    /// <summary>A reply to a request: it names no one, and the kernel makes it about the request's maker.</summary>
+    public static Message Reply(long request, string kind = "done@1", string subject = "task-1") => new(kind, null, subject) { ReplyTo = request };
+
     public long Start(long? from = null) => Send(from ?? Tester, Verb(Kinds.ConsumerOpen, new { })).Made!.Value;
 
     /// <summary>Binds an address to a consumer, as a service outside does for a group it serves (a team's inbox, a reviewers' queue).</summary>
-    public void Bind(string name, long to) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.AddressBind, new { name, holder = Boxes.Of(to) })).Verdict);
+    public void Bind(string name, long to) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.AddressBind, new { name, holder = to })).Verdict);
 
     /// <summary>Sets a consumer's attributes; what they mean is the test's.</summary>
     public void SetAttrs(long consumer, object attrs) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.ConsumerAttrs, new { consumer, attrs })).Verdict);
@@ -66,18 +70,24 @@ sealed class Bench
 
     public static Condition Rule(Effect effect, string kind, string to = "*", params Test[] when) => new(0, effect, new Match(kind, to, [.. when]));
 
-    public static Message Answer(long ask, string answer, Condition? rule = null) => new(Kinds.Answer, Kinds.Kernel, "answer")
+    public static Message Answer(long ask, string answer, Condition? rule = null) => new(Kinds.Answer, null, "answer")
     {
         ReplyTo = ask, Attrs = Attrs.None.With("answer", answer),
         Body = rule is null ? "" : new JsonObject { ["rule"] = JsonNode.Parse(Rules.ToJson(rule)) }.ToJsonString(),
     };
 
-    public IEnumerable<long> Owed(string reader) => S.Pending.TryGetValue(reader, out var lane) ? lane.Keys : [];
+    /// <summary>What is owed at an address, in the record.</summary>
+    public IEnumerable<long> Owed(string address) => S.Pending.TryGetValue(address, out var lane) ? lane.Keys : [];
+
+    /// <summary>What is about a consumer and not yet settled, in memory only.</summary>
+    public IEnumerable<long> Unread(long consumer) => S.Unread.TryGetValue(consumer, out var mine) ? mine.Keys : [];
 
     public string Outcome(long seq) => All.Decisions.Last(d => d.Seq == seq).Outcome;
 
-    public IEnumerable<Stored> To(string box, string kind) => All.Messages.Where(m => m.Message.To == box && m.Message.Kind == kind);
+    public IEnumerable<Stored> At(string address, string kind) => All.Messages.Where(m => m.Message.To == address && m.Message.Kind == kind);
+
+    public IEnumerable<Stored> Told(long consumer, string kind) => All.Messages.Where(m => m.Message.About == consumer && m.Message.Kind == kind);
 
     /// <summary>The asks put where nothing allows.</summary>
-    public IEnumerable<Stored> Asks => To("asks", Kinds.Ask);
+    public IEnumerable<Stored> Asks => At("asks", Kinds.Ask);
 }

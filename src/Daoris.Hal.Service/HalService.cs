@@ -67,19 +67,19 @@ public sealed class HalService
                 : HalProtocol.LeaseAndWatchActs.Contains(m.Kind) ? taken => leases.Act(taken, asker)
                 : null;
             if (act is null)
-                await Answer(d.Message, asker, Reply.Failed(FileFaultKind.Other, $"Hal does no {m.Kind}")).ConfigureAwait(false);
+                await Answer(d.Message, Reply.Failed(FileFaultKind.Other, $"Hal does no {m.Kind}")).ConfigureAwait(false);
             else if (await handle.Take(d).ConfigureAwait(false) is { } taken)
                 using (taken.Attachment)
-                    await Answer(d.Message, asker, await act(taken).ConfigureAwait(false)).ConfigureAwait(false);
+                    await Answer(d.Message, await act(taken).ConfigureAwait(false)).ConfigureAwait(false);
         }
         await Settle(d).ConfigureAwait(false);
     }
 
     async Task Settle(Delivery d) => (await handle.Done(d).ConfigureAwait(false))?.Dispose();
 
-    /// <summary>The consumer the kernel says ended (a row it wrote, of kind `kernel.ended`, carrying `consumer`), or none.</summary>
+    /// <summary>The consumer the kernel notes ended (a row it wrote, of kind `kernel.consumer.ended`, carrying `consumer`), or none.</summary>
     static long? EndOf(Stored row) =>
-        row.From is null && row.Message.Kind == Kinds.Ended && row.Message.Attrs["consumer"] is Value.Number id ? (long)id.V : null;
+        row.From is null && row.Message.Kind == Kinds.ConsumerEnded && row.Message.Attrs["consumer"] is Value.Number id ? (long)id.V : null;
 
     /// <summary>The places an act reaches: its paths (a lease's or a watch's its folder), or the name of the group or tree it reaches; none where it names
     /// none.</summary>
@@ -93,19 +93,19 @@ public sealed class HalService
         _ => false,
     };
 
-    /// <summary>Replies to the asker, then tells the act whether the reply was delivered; a send that throws is told as not delivered.</summary>
-    async Task Answer(Stored request, long asker, Reply reply)
+    /// <summary>Replies to the request, which the kernel makes about its asker, then tells the act whether the reply was delivered; a send that throws is
+    /// told as not delivered.</summary>
+    async Task Answer(Stored request, Reply reply)
     {
-        var to = Boxes.Of(asker);
         var delivered = false;
         try
         {
             delivered = (await handle.SendAsync(reply.Fault is { } fault
-                ? new Message(HalProtocol.Fault, to, request.Message.Subject)
+                ? new Message(HalProtocol.Fault, null, request.Message.Subject)
                 {
                     ReplyTo = request.Seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Fault, fault), Text = reply.Said.ReplaceLineEndings(" "),
                 }
-                : new Message(HalProtocol.Done, to, request.Message.Subject) { ReplyTo = request.Seq, Body = reply.Said }, reply.Beside).ConfigureAwait(false))
+                : new Message(HalProtocol.Done, null, request.Message.Subject) { ReplyTo = request.Seq, Body = reply.Said }, reply.Beside).ConfigureAwait(false))
                 .Verdict == Verdict.Delivered;
         }
         finally

@@ -6,7 +6,7 @@ namespace Daoris.Kernel.Tests;
 /// <summary>Review 1's five holes in power (design 53, trial 1). Each was first written against the kernel before the change, and failed there.</summary>
 public sealed class HoleTests
 {
-    static Message Note(long to, string subject = "task-1") => new("note@1", Boxes.Of(to), subject);
+    static Message Note(long to, string subject = "task-1") => About(to, "note@1", subject);
 
     [Fact]
     public void A_sender_allows_itself_no_more_than_it_holds()
@@ -50,12 +50,12 @@ public sealed class HoleTests
         var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
         b.Bind("reviewers", reviewer);
         b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" },
-            Rule(Effect.Ask, "note@1") with { Holder = b.TesterBox });
+            Rule(Effect.Ask, "note@1") with { Holder = "asks" });
         b.Send(a, Note(c));
-        b.Send(reviewer, Answer(b.To("reviewers", Kinds.Ask).Single().Seq, "always"));
-        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "once"));
+        b.Send(reviewer, Answer(b.At("reviewers", Kinds.Ask).Single().Seq, "always"));
+        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "once"));
         b.Send(a, Note(c));
-        Assert.Equal(2, b.To(b.TesterBox, Kinds.Ask).Count());   // the second note still asks the other holder
+        Assert.Equal(2, b.Asks.Count());   // the second note still asks the other holder
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class HoleTests
         b.Bind("reviewers", reviewer);
         b.Policy(Rule(Effect.Ask, "note@1") with { Holder = "reviewers" });
         var sent = b.Send(a, Note(c));
-        b.Send(reviewer, Answer(b.To("reviewers", Kinds.Ask).Single().Seq, "once"));
+        b.Send(reviewer, Answer(b.At("reviewers", Kinds.Ask).Single().Seq, "once"));
         Assert.Equal("held", b.Outcome(sent.Seq));   // nothing allows note@1, so the fallback holder is asked too
     }
 }

@@ -45,7 +45,7 @@ An actor is whoever acts through Daoris, and there is no owner, as in IAM: what 
 judged once at that entry, and holds every act. An agent has no window entry: it acts through its driver as a consumer
 configuration opens (layer 2), with attributes, and may do what the rules compiled from the settings allow
 (`docs/rebuild/39-configuration.md`). An agent a person lets operate the machine itself holds what root gave it: root
-granting another root. The kernel and Hal have no actors: a consumer there is an id and a box.
+granting another root. The kernel and Hal have no actors: a consumer there is an id and its attributes.
 
 Beside the layers: the doctrine command (`daoris`, D6) and the tools. Knowledge needs no code (D9).
 

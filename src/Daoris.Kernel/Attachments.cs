@@ -7,34 +7,35 @@ namespace Daoris.Kernel;
 sealed class Attachments
 {
     readonly Dictionary<long, (Message Message, IDisposable Item)> kept = [];
-    readonly List<(IDisposable Item, Message Message, long? Seq)> given = [];
-    readonly List<(string Reader, long Seq)> settled = [];
+    readonly List<(IDisposable Item, Stored? Kept)> given = [];
+    readonly List<(string? Reader, long Seq)> settled = [];
 
     /// <summary>A step of the batch: a send's attachment, kept only beside a message the send wrote (a resend with a key already used writes none) and the
-    /// gate let through (a refused message may not even have an address); a take or settling the core accepted.</summary>
+    /// gate let through to a reader (a refused message may not even have an address); a take or settling the core accepted.</summary>
     public void Stepped(Command command, IDisposable? item, Outcome outcome, long last)
     {
         switch (command)
         {
-            case Command.Send s when item is not null:
-                given.Add((item, s.Message, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.NoAddress) } sent && sent.Seq > last ? sent.Seq : null));
+            case Command.Send when item is not null:
+                given.Add((item, outcome.Sent is { Verdict: not (Verdict.Denied or Verdict.Unread) } sent && sent.Seq > last
+                    ? outcome.Changes.Messages.Find(m => m.Seq == sent.Seq) : null));
                 break;
             case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((t.Reader, t.Seq)); break;
-            case Command.Ack a when outcome.Changes.Done.Contains((a.Reader, a.Seq)): settled.Add((a.Reader, a.Seq)); break;
+            case Command.Ack a when outcome.Sent?.Verdict == Verdict.Delivered: settled.Add((a.Reader, a.Seq)); break;
         }
     }
 
     /// <summary>The batch is in the record, and its senders not yet answered: so one its message did not carry is gone by the time its sender hears.
     /// Returns what the batch's takes and settlings made their readers'.</summary>
-    public Dictionary<(string Reader, long Seq), IDisposable> Committed(State state)
+    public Dictionary<(string? Reader, long Seq), IDisposable> Committed(State state)
     {
-        foreach (var (item, m, seq) in given)
-            if (seq is { } s) kept[s] = (m, item);
+        foreach (var (item, st) in given)
+            if (st is not null) kept[st.Seq] = (st.Message, item);
             else Drop(item);
-        var theirs = new Dictionary<(string Reader, long Seq), IDisposable>();
+        var theirs = new Dictionary<(string? Reader, long Seq), IDisposable>();
         foreach (var (reader, seq) in settled)
             if (kept.TryGetValue(seq, out var at) && at.Message.To == reader && kept.Remove(seq)) theirs[(reader, seq)] = at.Item;
-        foreach (var (seq, at) in kept.Where(p => !state.Awaits(p.Key, p.Value.Message.To, p.Value.Message.Request)).ToList())
+        foreach (var (seq, at) in kept.Where(p => !state.Awaits(p.Key, p.Value.Message)).ToList())
         {
             kept.Remove(seq);
             Drop(at.Item);

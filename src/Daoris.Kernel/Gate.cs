@@ -4,8 +4,12 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Kernel;
 
-/// <summary>What the gate judges (Cedar's request): the sender and then its parents, the message's kind, address, subject and attributes, and the time.</summary>
-public sealed record Request(ImmutableArray<Consumer> Chain, string Kind, string To, string Subject, Attrs Attrs, DateTimeOffset Now);
+/// <summary>What the gate judges (Cedar's request): the sender and then its parents, the message's kind, address (or the consumer it is about), subject and
+/// attributes, and the time.</summary>
+public sealed record Request(ImmutableArray<Consumer> Chain, string Kind, string? To, string Subject, Attrs Attrs, DateTimeOffset Now)
+{
+    public long? About { get; init; }
+}
 
 public enum Effect { Allow, Ask, Deny }
 
@@ -13,11 +17,11 @@ public enum Effect { Allow, Ask, Deny }
 /// plain facts).</summary>
 public enum Op { Eq, Ne, In, Has, Glob, Lt, Le, Gt, Ge, Exists }
 
-/// <summary>One test: a path (`consumer.id`, `consumer.&lt;attr&gt;`, `msg.kind`, `msg.to`, `msg.subject`, `msg.sender` (who sent it, at every level),
-/// `msg.&lt;attr&gt;`, `now`), an operator and the other side: a literal, or another path read at the same level.</summary>
+/// <summary>One test: a path (`consumer.id`, `consumer.&lt;attr&gt;`, `msg.kind`, `msg.to`, `msg.about`, `msg.subject`, `msg.sender` (who sent it, at every
+/// level), `msg.&lt;attr&gt;`, `now`), an operator and the other side: a literal, or another path read at the same level.</summary>
 public sealed record Test(string Path, Op Op, Value? Literal = null, string? Other = null);
 
-/// <summary>What a rule applies to: the kind and the address as globs (`*` for any), and tests that must all hold.</summary>
+/// <summary>What a rule applies to: the kind and the address as globs (`*` for any, a message about a consumer among them), and tests that must all hold.</summary>
 public sealed record Match(string Kind, string To, ImmutableArray<Test> When);
 
 /// <summary>A rule: its effect and what it matches. Who set it bounds it: an allow counts as far as its setter itself holds the act (the charter's rules have no
@@ -165,7 +169,7 @@ public static class Gate
     /// holds.</summary>
     static bool? Fits(Condition c, Request r, Consumer p, ImmutableArray<string>.Builder errors)
     {
-        if (!Glob.Word(c.Match.Kind, r.Kind) || !Glob.Word(c.Match.To, r.To)) return false;
+        if (!Glob.Word(c.Match.Kind, r.Kind) || !Glob.Word(c.Match.To, r.To ?? "")) return false;
         var unknown = false;
         foreach (var t in c.Match.When)
             switch (Test(t, r, p))
@@ -203,7 +207,8 @@ public static class Gate
     {
         "consumer.id" => Value.Of(p.Id),
         "msg.kind" => Value.Of(r.Kind),
-        "msg.to" => Value.Of(r.To),
+        "msg.to" => r.To is { } to ? Value.Of(to) : null,
+        "msg.about" => r.About is { } about ? Value.Of(about) : null,
         "msg.subject" => Value.Of(r.Subject),
         "msg.sender" => Value.Of(r.Chain[0].Id),
         "now" => Value.Of(r.Now.ToUnixTimeMilliseconds()),
@@ -219,8 +224,7 @@ public static class Gate
         var errors = new List<string>();
         if (c.Effect != Effect.Ask && (c.Holder is not null || c.AskFor is not null)) errors.Add("only an ask has a holder and a time to wait");
         if (c.AskFor is { } wait && (wait <= TimeSpan.Zero || wait > TimeSpan.FromDays(365))) errors.Add("an ask waits more than nothing and at most a year");
-        if (c.Holder is { } h && Boxes.IdOf(h) is null && (h.Length == 0 || h.Contains('/') || Glob.Wild(h) || h is Kinds.Kernel or Kinds.Record))
-            errors.Add($"{h}: a holder is a consumer's box or an address");
+        if (c.Holder is { } h && (h.Length == 0 || h.Contains('/') || Glob.Wild(h) || h is Kinds.Kernel or Kinds.Record)) errors.Add($"{h}: a holder is an address");
         if (c.Answers is not null && c.Effect != Effect.Allow) errors.Add("only an allow answers an ask");
         if (c.Match.Kind.Length == 0 || c.Match.To.Length == 0) errors.Add("a kind and an address are needed (* for any)");
         foreach (var t in c.Match.When)

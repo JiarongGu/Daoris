@@ -123,6 +123,9 @@ public sealed class GateTests
         Assert.False(T("msg.missing", Op.Exists));
         Assert.Null(T("msg.size", Op.Eq, Value.Of("3")));   // a text is not a number: not evaluated, never coerced
         Assert.True(T("msg.subject", Op.Eq, null, "msg.subject"));
+        Assert.False(T("msg.about", Op.Exists));
+        var about = r with { To = null, About = 9 };
+        Assert.Equal((true, false), (Gate.Test(new Test("msg.about", Op.Eq, Value.Of(9)), about, about.Chain[0]), Gate.Test(new Test("msg.to", Op.Exists), about, about.Chain[0])));
     }
 
     [Fact]

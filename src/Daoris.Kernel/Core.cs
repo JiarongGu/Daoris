@@ -4,24 +4,24 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Kernel;
 
-/// <summary>What the loop hands the core: a send through a handle, a reader done with a message or giving it back, a take whose handle detached (the loop's
-/// own), and time passing.</summary>
+/// <summary>What the loop hands the core: a send through a handle, a reader done with a message or giving it back (read at an address, or none: what is about
+/// the consumer), a take whose handle detached (the loop's own), and time passing.</summary>
 public abstract record Command
 {
     public sealed record Send(long From, Message Message) : Command;
-    public sealed record Ack(long Consumer, string Reader, long Seq) : Command;
-    public sealed record Nack(long Consumer, string Reader, long Seq, DateTimeOffset? At = null) : Command;
-    public sealed record Take(long Consumer, string Reader, long Seq) : Command;
-    public sealed record Interrupt(string Reader, long Seq) : Command;
+    public sealed record Ack(long Consumer, string? Reader, long Seq) : Command;
+    public sealed record Nack(long Consumer, string? Reader, long Seq, DateTimeOffset? At = null) : Command;
+    public sealed record Take(long Consumer, string? Reader, long Seq) : Command;
+    public sealed record Interrupt(long Consumer, long Seq) : Command;
     public sealed record Tick : Command;
 }
 
-/// <summary>What one command came to: what the batch writes, and the send's answer where it was a send.</summary>
+/// <summary>What one command came to: what the batch writes, and the send's answer where it was a send (a take's, a settling's, where one was made).</summary>
 public sealed record Outcome(Changes Changes, Sent? Sent);
 
-/// <summary>Everything the kernel holds in memory: the consumers, rules and addresses, the open requests, what is owed to each reader, what waits (a message
-/// held by asks, a timer not yet due), the keys of sends, the last ids handed out, and what the charter gave (its firm rules and its fallback). Read from the
-/// record at the open; changed only by <see cref="Core.Step"/>, whose changes the loop writes in the same batch.</summary>
+/// <summary>Everything the kernel holds in memory: the consumers, rules and addresses, the open requests, what is owed at each address and what is about each
+/// consumer, what waits (a message held by asks, a timer not yet due), the keys of sends, the last ids handed out, and what the charter gave (its firm rules
+/// and its fallback). Read from the record at the open; changed only by <see cref="Core.Step"/>, whose changes the loop writes in the same batch.</summary>
 public sealed class State
 {
     public long LastSeq { get; set; }
@@ -34,6 +34,9 @@ public sealed class State
     public Dictionary<string, Address> Addresses { get; } = new(StringComparer.Ordinal);
     public Dictionary<long, OpenRequest> Requests { get; } = [];
     public Dictionary<string, SortedDictionary<long, PendingRow>> Pending { get; } = new(StringComparer.Ordinal);
+    /// <summary>What is about each consumer and not yet settled: in memory only, since a consumer lives one run, and immutable, so the loop keeps it as it was
+    /// before a batch the record refuses.</summary>
+    public ImmutableDictionary<long, ImmutableSortedDictionary<long, PendingRow>> Unread { get; set; } = ImmutableDictionary<long, ImmutableSortedDictionary<long, PendingRow>>.Empty;
     public Dictionary<long, Stored> Held { get; } = [];
     public Dictionary<long, Stored> Timers { get; } = [];
     /// <summary>What each waiting message's holders already approved (`rule:&lt;id&gt;`, `level:&lt;consumer&gt;`): judged again, it is asked only what is new.</summary>
@@ -46,7 +49,7 @@ public sealed class State
         foreach (var a in l.Consumers) s.Consumers[a.Id] = a;
         foreach (var a in l.Addresses) s.Addresses[a.Name] = a;
         foreach (var r in l.Requests) s.Requests[r.Seq] = r;
-        foreach (var p in l.Pending) s.Lane(p.Reader)[p.Seq] = p;
+        foreach (var p in l.Pending) s.Lane(p.Reader!)[p.Seq] = p;
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
         foreach (var w in l.Waiting) (held.Contains(w.Seq) ? s.Held : s.Timers)[w.Seq] = w;
         foreach (var (k, v) in l.Keys) s.Keys[k] = v;
@@ -54,28 +57,31 @@ public sealed class State
         return s;
     }
 
-    internal SortedDictionary<long, PendingRow> Lane(string reader) =>
-        Pending.TryGetValue(reader, out var lane) ? lane : Pending[reader] = [];
+    internal SortedDictionary<long, PendingRow> Lane(string address) =>
+        Pending.TryGetValue(address, out var lane) ? lane : Pending[address] = [];
 
     internal bool Live(long id) => Consumers.TryGetValue(id, out var a) && a.Ended is null;
 
     /// <summary>The charter's members of this run, in the charter's order: the consumers the open made, the only ones with no parent.</summary>
     public IEnumerable<long> Members => Consumers.Values.Where(c => c.Parent is null && c.Ended is null).OrderBy(c => c.Id).Select(c => c.Id);
 
+    /// <summary>The row owed where a message waits: at an address, or, where none is named, as what is about the consumer given.</summary>
+    internal PendingRow? Row(long? about, string? at, long seq) => at is not null
+        ? Pending.TryGetValue(at, out var lane) && lane.TryGetValue(seq, out var row) ? row : null
+        : about is { } id && Unread.TryGetValue(id, out var mine) && mine.TryGetValue(seq, out var owed) ? owed : null;
+
+    /// <summary>The row owed to a consumer where it reads: at an address bound to it, or, where none is named, what is about it.</summary>
+    internal PendingRow? Owed(long consumer, string? at, long seq) => at is not null && !Reads(consumer, at) ? null : Row(consumer, at, seq);
+
     /// <summary>Whether a message still waits for the reader it was sent to.</summary>
-    internal bool Awaits(long seq, string to, bool request) => Held.ContainsKey(seq) || Timers.ContainsKey(seq)
-        || Pending.TryGetValue(to, out var lane) && lane.ContainsKey(seq) && (!request || Requests.ContainsKey(seq)) && (Boxes.IdOf(to) is not { } id || Live(id));
+    internal bool Awaits(long seq, Message m) =>
+        Held.ContainsKey(seq) || Timers.ContainsKey(seq) || Row(m.About, m.To, seq) is not null && (!m.Request || Requests.ContainsKey(seq));
 
-    /// <summary>Whether the consumer reads the box: its own, or an address bound to it.</summary>
-    internal bool Reads(long consumer, string box) =>
-        box == Boxes.Of(consumer) || Addresses.TryGetValue(box, out var a) && a.Holder == Boxes.Of(consumer);
+    /// <summary>Whether the consumer reads the address: it is bound to it.</summary>
+    internal bool Reads(long consumer, string address) => Addresses.TryGetValue(address, out var a) && a.Holder == consumer;
 
-    /// <summary>The boxes the consumer reads: its own, and the addresses bound to it.</summary>
-    internal IEnumerable<string> Readers(long consumer)
-    {
-        var own = Boxes.Of(consumer);
-        return [own, .. Addresses.Values.Where(a => a.Holder == own).Select(a => a.Name)];
-    }
+    /// <summary>The addresses bound to the consumer.</summary>
+    internal IEnumerable<string> Readers(long consumer) => Addresses.Values.Where(a => a.Holder == consumer).Select(a => a.Name);
 
     /// <summary>Whether a consumer is the given one or one of its ancestors.</summary>
     internal bool AtOrAbove(long consumer, long of)
@@ -92,10 +98,10 @@ public sealed class State
 
     /// <summary>When something next falls due: a timer, the deadline of a request no one has taken, a rule's end (a tick settles each of these, so one
     /// past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader). No time runs for a take.</summary>
-    public DateTimeOffset? NextDue(DateTimeOffset now) => Timers.Values.Select(t => t.Message.NotBefore)
-        .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline))
+    public DateTimeOffset? NextDue(DateTimeOffset now) => Timers.Values.Select(t => t.Message.Due)
+        .Concat(Requests.Values.Where(r => r.TakenBy is null).Select(r => (DateTimeOffset?)r.Deadline))
         .Concat(Conditions.All.Select(c => c.Expires))
-        .Concat(Pending.Values.SelectMany(l => l.Values).Select(p => p.NextAt).Where(t => t > now))
+        .Concat(Pending.Values.SelectMany(l => l.Values).Concat(Unread.Values.SelectMany(l => l.Values)).Select(p => p.NextAt).Where(t => t > now))
         .Where(t => t is not null).Min();
 }
 
@@ -118,7 +124,7 @@ public static partial class Core
             Command.Ack ack => Settle(s, x, ack.Consumer, ack.Reader, ack.Seq, now, done: true),
             Command.Nack nack => Settle(s, x, nack.Consumer, nack.Reader, nack.Seq, now, done: false, nack.At),
             Command.Take take => Take(s, x, take.Consumer, take.Reader, take.Seq, now),
-            Command.Interrupt cut => Cut(s, x, cut.Reader, cut.Seq, now),
+            Command.Interrupt cut => Cut(s, x, cut.Consumer, cut.Seq, now),
             _ => Tick(s, x, now),
         };
         return new(x, sent);
@@ -132,9 +138,10 @@ public static partial class Core
     {
         var x = new Changes();
         Note(s, x, Record(s, x, null, new Message(Kinds.Opened, Kinds.Record, Kinds.Kernel), now), now);
-        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now, "the kernel stopped while it was being carried out");
+        foreach (var r in s.Requests.Values.Where(r => r.TakenBy is not null).OrderBy(r => r.Seq).ToList())
+            Interrupt(s, x, r, now, "the kernel stopped while it was being carried out");
         foreach (var a in s.Consumers.Values.Where(a => a.Ended is null).OrderBy(a => a.Id).ToList())
-            if (s.Live(a.Id)) End(s, x, a.Id, "interrupted", now);
+            if (s.Live(a.Id)) End(s, x, a.Id, null, now);
         foreach (var attrs in charter.Members) Put(s, x, new Consumer(++s.LastConsumer, null, attrs, now));
         Apply(s, charter);
         return x;
@@ -164,8 +171,9 @@ public static partial class Core
         if (m.Key is { } key && s.Keys.TryGetValue((from, key), out var earlier)) return earlier;
         if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live consumer");
         var wrong = Shape(m, now);
-        // what cannot be sent is written as its bare envelope only: nothing malformed reaches the record
-        var st = Record(s, x, from, wrong is null ? m : new Message(m.Kind ?? "", m.To ?? "", m.Subject ?? "") { Key = m.Key }, now);
+        // what cannot be sent is written as its bare envelope only, so nothing malformed reaches the record; a reply is about its request's maker
+        var st = Record(s, x, from, wrong is not null ? new Message(m.Kind ?? "", m.To, m.Subject ?? "") { About = m.About, Key = m.Key }
+            : m.ReplyTo is { } re && s.Requests.TryGetValue(re, out var open) ? m with { About = open.Asker } : m, now);
         var sent = wrong is null ? Admit(s, x, st, now) : Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         if (m.Key is { } k) s.Keys[(from, k)] = sent;
         return sent;
@@ -201,19 +209,20 @@ public static partial class Core
     /// <summary>What makes a sent message unsendable whatever the rules say.</summary>
     static string? Shape(Message m, DateTimeOffset now)
     {
-        if (m.Kind is null || m.To is null || m.Subject is null || m.Body is null || m.Attrs is null)
-            return "a message has a kind, an address, a subject, a body and attributes";
-        if (m.Kind.Length == 0 || m.To.Length == 0 || m.Subject.Length == 0) return "a message has a kind, an address and a subject";
+        if (m.Kind is null || m.Subject is null || m.Body is null || m.Attrs is null) return "a message has a kind, a subject, a body and attributes";
+        if (m.Kind.Length == 0 || m.To is { Length: 0 } || m.Subject.Length == 0) return "a message has a kind and a subject, and an address is a name";
+        if (m.ReplyTo is null ? (m.To is null) == (m.About is null) : m.To is not null || m.About is not null)
+            return "a message names an address or the consumer it is about, one of the two, and a reply neither";
         if (m.Attrs.All.Any(a => !WellFormed(a.Value))) return "an attribute is a text, a finite number or a list of texts";
-        if (Glob.Wild(m.Kind) || Glob.Wild(m.To)) return "a kind or an address is a name, never a glob";
+        if (Glob.Wild(m.Kind) || m.To is { } to && Glob.Wild(to)) return "a kind or an address is a name, never a glob";
         if (m.Request && (m.Deadline is not { } d || d <= now)) return "a request carries a deadline still to come";
-        if (m.Request && m.NotBefore >= m.Deadline) return "a request comes due before its deadline";
-        if (m.ReplyTo is not null && (m.Request || m.NotBefore is not null)) return "a reply ends its request and opens none";
-        if (m.To == Kinds.Record && (m.Request || m.ReplyTo is not null)) return "a note to the record asks nothing and answers nothing";
+        if (m.Request && m.Due >= m.Deadline) return "a request comes due before its deadline";
+        if (m.ReplyTo is not null && (m.Request || m.Due is not null)) return "a reply ends its request and opens none";
+        if (m.To == Kinds.Record && m.Request) return "a note to the record asks nothing";
         if (m.Kind.StartsWith("kernel.", StringComparison.Ordinal)
-            && !(m.To == Kinds.Kernel && (Kinds.Verbs.Contains(m.Kind) || m.Kind == Kinds.Answer && m.ReplyTo is not null)))
-            return "the kernel's kinds are the kernel's: a verb or an answer goes to kernel";
-        if (m.To == Kinds.Kernel && m.ReplyTo is null && !Kinds.Verbs.Contains(m.Kind)) return "the kernel has no such verb";
+            && !(m.To == Kinds.Kernel && Kinds.Verbs.Contains(m.Kind) || m.Kind == Kinds.Answer && m.ReplyTo is not null))
+            return "the kernel's kinds are the kernel's: a verb goes to kernel, and an answer replies to an ask";
+        if (m.To == Kinds.Kernel && !Kinds.Verbs.Contains(m.Kind)) return "the kernel has no such verb";
         return null;
     }
 
@@ -229,7 +238,7 @@ public static partial class Core
     static Decision Judge(State s, Stored st, DateTimeOffset now)
     {
         var m = st.Message;
-        return Gate.Decide(new Request(Chain(s, st.From!.Value, now), m.Kind, m.To, m.Subject, Facts(m), now),
+        return Gate.Decide(new Request(Chain(s, st.From!.Value, now), m.Kind, m.To, m.Subject, Facts(m), now) { About = m.About },
             new Authority(s.Firm, s.Conditions, s.Fallback, id => s.Live(id) ? Chain(s, id, now) : []));
     }
 
@@ -274,11 +283,11 @@ public static partial class Core
 
     static string Why(Decision d) => d.Errors.Length > 0 ? string.Join("; ", d.Errors) : $"denied by rule {string.Join(", ", d.By)}";
 
-    // ---- the way through: a timer waits, a verb is carried out, anything else is owed to its readers ----
+    // ---- the way through: a timer waits, a verb is carried out, anything else is owed to its reader ----
 
     static Sent Pass(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome)
     {
-        if (st.Message.NotBefore is { } at && at > now)
+        if (st.Message.Due is { } at && at > now)
         {
             s.Timers[st.Seq] = st;
             return Fact(x, st.Seq, now, "scheduled", Verdict.Scheduled, by,
@@ -287,40 +296,51 @@ public static partial class Core
         return Route(s, x, st, by, now, outcome);
     }
 
+    /// <summary>A message about a live consumer is owed to it alone; one to an address, to whoever is bound to it now or after it is bound again (none for a
+    /// sink), and to the observers it matches. One about a consumer that ended, or to no address, is read by no one.</summary>
     static Sent Route(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome, Asked? ask = null)
     {
         var m = st.Message;
         if (m.To == Kinds.Kernel) return Verb(s, x, st, by, now, outcome);
-        if (Resolve(s, m.To) is not { } found) return Fact(x, st.Seq, now, "no_address", Verdict.NoAddress, by, reason: $"no consumer or address {m.To}");
-        var (reader, _, sink) = found;
-        if (!sink) Owe(s, x, reader, st);
+        Address? at = null;
+        if (m.About is { } about ? !s.Live(about) : m.To is not { } name || !s.Addresses.TryGetValue(name, out at))
+            return Fact(x, st.Seq, now, "unread", Verdict.Unread, by, reason: m.About is { } gone ? $"no live consumer {gone}" : $"no address {m.To}");
+        if (at is not { Sink: true }) Owe(s, x, m.About, new PendingRow(at?.Name, st.Seq));
         if (m.Request)
         {
-            // its holder is the reader it waits with: an address's present binding answers it
-            var open = new OpenRequest(st.Seq, st.From, reader, m.Subject, m.Deadline!.Value, ask is null ? null : m.Cause, ask?.Rules ?? [], ask?.Lacking ?? [],
+            var open = new OpenRequest(st.Seq, st.From, at?.Name, m.About, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re, ask?.Rules ?? [], ask?.Lacking ?? [],
                 AskedAt: ask is { At.IsDefault: false } ? ask.At : []);
             s.Requests[st.Seq] = open;
             x.Opened.Add(open);
         }
-        Observe(s, x, st, reader);
+        if (at is not null) Observe(s, x, st, at.Name);
         var sent = Fact(x, st.Seq, now, outcome, Verdict.Delivered, by);
-        if (sink && m.Request) Take(s, x, s.Requests[st.Seq], now);   // performed where it was caught: the verdict is the permit, the caller's reply the outcome
+        if (at is { Sink: true } && m.Request) Take(s, x, s.Requests[st.Seq], at.Holder, now);   // performed where it was caught: the verdict is the permit
         return sent;
     }
 
-    /// <summary>The reader of an address, whose it is to answer a request there, and whether it is a sink. What waits at a bound address is read by whoever it
-    /// is bound to, now or after it is bound again.</summary>
-    static (string Reader, string Holder, bool Sink)? Resolve(State s, string to)
+    /// <summary>A message owed where it is read: at an address, in the record; about a consumer, in memory only.</summary>
+    static void Owe(State s, Changes x, long? about, PendingRow row)
     {
-        if (Boxes.IdOf(to) is { } id) return s.Live(id) ? (to, to, false) : null;
-        return s.Addresses.TryGetValue(to, out var a) ? (a.Name, a.Holder, a.Sink) : null;
+        if (row.Reader is { } at)
+        {
+            s.Lane(at)[row.Seq] = row;
+            x.Pending.Add(row);
+        }
+        else if (about is { } id)
+            s.Unread = s.Unread.SetItem(id, s.Unread.GetValueOrDefault(id, ImmutableSortedDictionary<long, PendingRow>.Empty).SetItem(row.Seq, row));
     }
 
-    static void Owe(State s, Changes x, string reader, Stored st)
+    static void Unowe(State s, Changes x, long? about, string? at, long seq)
     {
-        var row = new PendingRow(reader, st.Seq);
-        s.Lane(reader)[st.Seq] = row;
-        x.Pending.Add(row);
+        if (at is not null)
+        {
+            if (!s.Pending.TryGetValue(at, out var lane) || !lane.Remove(seq)) return;
+            x.Done.Add((at, seq));
+            if (lane.Count == 0) s.Pending.Remove(at);
+        }
+        else if (about is { } id && s.Unread.TryGetValue(id, out var mine))
+            s.Unread = mine.Remove(seq) is { IsEmpty: false } left ? s.Unread.SetItem(id, left) : s.Unread.Remove(id);
     }
 
     /// <summary>Every observer whose watch the message matches reads it too (the reader it went to reads it once).</summary>
@@ -328,27 +348,25 @@ public static partial class Core
     {
         var m = st.Message;
         foreach (var a in s.Addresses.Values)
-            if (a.Observes is { } w && a.Name != reader && Glob.Word(w.Kind, m.Kind) && Glob.Word(w.To, m.To) && Glob.Word(w.Subject, m.Subject))
-                Owe(s, x, a.Name, st);
+            if (a.Observes is { } w && a.Name != reader && Glob.Word(w.Kind, m.Kind) && Glob.Word(w.To, m.To ?? "") && Glob.Word(w.Subject, m.Subject))
+                Owe(s, x, null, new PendingRow(a.Name, st.Seq));
     }
 
     /// <summary>A message the kernel writes itself: it has no sender, is never judged, and is recorded and routed as any other. An ask holds the message its
-    /// Cause names.</summary>
+    /// Re names.</summary>
     static Sent Emit(State s, Changes x, Message m, DateTimeOffset now, Asked? ask = null) =>
         Route(s, x, Record(s, x, null, m, now), [], now, "allowed", ask);
 
-    /// <summary>A notice of the kernel's about a message (its Cause), written only to a box someone live reads.</summary>
-    static void Tell(State s, Changes x, string kind, string? box, string subject, long cause, DateTimeOffset now, Attrs? attrs = null)
+    /// <summary>A notice of the kernel's about a message (its Re), about one consumer, written only while that consumer lives.</summary>
+    static void Tell(State s, Changes x, string kind, long? about, string subject, long re, DateTimeOffset now, Attrs? attrs = null)
     {
-        if (box is not null && Readable(s, box)) Emit(s, x, new Message(kind, box, subject) { Cause = cause, Attrs = attrs ?? Attrs.None }, now);
+        if (about is { } id && s.Live(id)) Emit(s, x, new Message(kind, null, subject) { About = id, Re = re, Attrs = attrs ?? Attrs.None }, now);
     }
 
     static void Notify(State s, Changes x, string kind, Stored about, DateTimeOffset now, Attrs? attrs = null) =>
-        Tell(s, x, kind, BoxOf(about.From), about.Message.Subject, about.Seq, now, attrs);
+        Tell(s, x, kind, about.From, about.Message.Subject, about.Seq, now, attrs);
 
-    static void TellAsker(State s, Changes x, string kind, OpenRequest r, DateTimeOffset now) => Tell(s, x, kind, BoxOf(r.Asker), r.Subject, r.Seq, now);
-
-    static string? BoxOf(long? consumer) => consumer is { } id ? Boxes.Of(id) : null;
+    static void TellAsker(State s, Changes x, string kind, OpenRequest r, DateTimeOffset now) => Tell(s, x, kind, r.Asker, r.Subject, r.Seq, now);
 
     static Sent Fact(Changes x, long seq, DateTimeOffset now, string outcome, Verdict verdict, ImmutableArray<long> by = default, string? reason = null,
         string? holders = null, long? made = null)
@@ -368,30 +386,32 @@ public static partial class Core
         var m = st.Message;
         var shown = new JsonObject
         {
-            ["kind"] = m.Kind, ["to"] = m.To, ["subject"] = m.Subject, ["from"] = st.From, ["attrs"] = JsonNode.Parse(Facts(m).ToJson()),
+            ["kind"] = m.Kind, ["to"] = m.To, ["about"] = m.About, ["subject"] = m.Subject, ["from"] = st.From, ["attrs"] = JsonNode.Parse(Facts(m).ToJson()),
             ["body"] = m.Body,
         }.ToJsonString();
+        var held = Attrs.None.With("held.kind", m.Kind).With("held.from", st.From!.Value);
+        held = m.About is { } about ? held.With("held.about", about) : held.With("held.to", m.To!);
         var wait = now + (d.AskFor ?? AskWait);   // a request held is asked no longer than its own deadline, which ends it and its asks
         foreach (var ask in d.Asks)
             Emit(s, x, new Message(Kinds.Ask, ask.Holder, m.Subject)
             {
-                Request = true, Deadline = m.Request && m.Deadline < wait ? m.Deadline : wait, Cause = st.Seq, Body = shown, Text = m.Text,
-                Attrs = Attrs.None.With("held.kind", m.Kind).With("held.to", m.To).With("held.from", st.From!.Value),
+                Request = true, Deadline = m.Request && m.Deadline < wait ? m.Deadline : wait, Re = st.Seq, Body = shown, Text = m.Text, Attrs = held,
             }, now, ask);
         return sent;
     }
 
-    /// <summary>Whether a box has a live consumer reading it: its own box, or an address (not a sink) bound to one.</summary>
-    static bool Readable(State s, string box) => Resolve(s, box) is { Sink: false } r && Boxes.IdOf(r.Holder) is { } id && s.Live(id);
+    /// <summary>Whether an address has a live consumer reading it: bound to one, and no sink.</summary>
+    static bool Readable(State s, string address) => s.Addresses.TryGetValue(address, out var a) && !a.Sink && s.Live(a.Holder);
 
     static Sent Reply(State s, Changes x, Stored st, long to, DateTimeOffset now)
     {
-        if (!s.Requests.TryGetValue(to, out var open) || !open.Taken && open.Deadline <= now)
+        if (!s.Requests.TryGetValue(to, out var open) || open.TakenBy is null && open.Deadline <= now)
             return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
-        // the holder answers by holding the request (a reply capability, as seL4's): whoever holds its box, the same for every consumer
-        if (!s.Reads(st.From!.Value, open.Holder)) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: $"only {open.Holder} answers it");
+        // its reader answers it by holding the request (a reply capability, as seL4's): the consumer it is about, or whoever holds its address now
+        if (open.Holder is { } at ? !s.Reads(st.From!.Value, at) : open.About != st.From)
+            return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: $"only {open.Holder ?? $"consumer {open.About}"} answers it");
         if (open.Holds is { } held) return Answer(s, x, st, open, held, now);
-        if (open.Asker is not { } asker || st.Message.To != Boxes.Of(asker)) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: "a reply goes to its asker");
+        if (st.Message.Kind == Kinds.Answer) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: "kernel.answer answers an ask");
         Close(s, x, to);
         Fact(x, to, now, "finished", Verdict.Delivered);
         return Route(s, x, st, [], now, "allowed");
@@ -457,9 +477,11 @@ public static partial class Core
             Add(s, x, new Condition(++s.LastCondition, Effect.Allow, Exactly(waiting.Message, level, sender)) { SetBy = by, Origin = origin });
     }
 
-    /// <summary>A rule for exactly the act the holder was shown: its kind, address, subject and every attribute, at one level, sent by one consumer.</summary>
-    static Match Exactly(Message m, long level, long sender) => new(m.Kind, m.To, [
+    /// <summary>A rule for exactly the act the holder was shown: its kind, its address or the consumer it is about, its subject and every attribute, at one
+    /// level, sent by one consumer.</summary>
+    static Match Exactly(Message m, long level, long sender) => new(m.Kind, m.To ?? "*", [
         new Test("consumer.id", Op.Eq, Value.Of(level)), new Test("msg.sender", Op.Eq, Value.Of(sender)), new Test("msg.subject", Op.Eq, Value.Of(m.Subject)),
+        .. m.About is { } about ? [new Test("msg.about", Op.Eq, Value.Of(about))] : Array.Empty<Test>(),
         .. Facts(m).All.Select(a => new Test("msg." + a.Key, Op.Eq, a.Value)),
     ]);
 
@@ -488,7 +510,7 @@ public static partial class Core
         }
         var sent = Pass(s, x, st, d.By, now, "released");
         if (sent.Verdict != Verdict.Scheduled) s.Approved.Remove(st.Seq);
-        Notify(s, x, sent.Verdict is Verdict.Denied or Verdict.NoAddress ? Kinds.Refused : Kinds.Released, st, now,
+        Notify(s, x, sent.Verdict is Verdict.Denied or Verdict.Unread ? Kinds.Refused : Kinds.Released, st, now,
             sent.Made is { } made ? Attrs.None.With("made", made) : null);
     }
 
@@ -522,31 +544,26 @@ public static partial class Core
         Fact(x, held.Seq, now, outcome, Verdict.Denied, reason: reason);
     }
 
-    /// <summary>A request ends. One that was taken is owed to its reader no more: it was carried out, or it never will be.</summary>
+    /// <summary>A request ends. One that was taken is owed no more: it was carried out, or it never will be.</summary>
     static void Close(State s, Changes x, long seq)
     {
         if (!s.Requests.Remove(seq, out var r)) return;
         x.Closed.Add(seq);
-        if (r.Taken && s.Pending.TryGetValue(r.Holder, out var lane) && lane.Remove(seq))
-        {
-            x.Done.Add((r.Holder, seq));
-            if (lane.Count == 0) s.Pending.Remove(r.Holder);
-        }
+        if (r.TakenBy is not null) Unowe(s, x, r.About, r.Holder, seq);
     }
 
-    /// <summary>A request ends without its answer (withdrawn, or its asker ended): closed, and told to the box that took it, so an act no one waits for can
-    /// stop. A box no one live reads is told nothing; one its asker reads is told as any other, its take a wait apart from its call.</summary>
+    /// <summary>A request ends without its answer (withdrawn, or its asker ended): closed, and told to its taker, so an act no one waits for can stop.</summary>
     static void Abandon(State s, Changes x, OpenRequest r, DateTimeOffset now)
     {
         Close(s, x, r.Seq);
-        if (r.Taken) Tell(s, x, Kinds.Ended, r.Holder, r.Subject, r.Seq, now);
+        Tell(s, x, Kinds.Ended, r.TakenBy, r.Subject, r.Seq, now);
     }
 
     // ---- time ----
 
     static Sent? Tick(State s, Changes x, DateTimeOffset now)
     {
-        foreach (var t in s.Timers.Values.Where(t => t.Message.NotBefore <= now).OrderBy(t => t.Seq).ToList())
+        foreach (var t in s.Timers.Values.Where(t => t.Message.Due <= now).OrderBy(t => t.Seq).ToList())
         {
             if (!s.Timers.Remove(t.Seq)) continue;   // withdrawn, or its sender ended, by one due before it
             if (Lapsed(s, x, t, now)) continue;   // a late tick: past its deadline, it is never routed (a sink would take it)
@@ -559,9 +576,9 @@ public static partial class Core
                 _ => Route(s, x, t, d.By, now, "fired"),
             };
             if (fired.Verdict != Verdict.Held) s.Approved.Remove(t.Seq);
-            if (fired.Verdict is Verdict.Denied or Verdict.NoAddress) Notify(s, x, Kinds.Refused, t, now);
+            if (fired.Verdict is Verdict.Denied or Verdict.Unread) Notify(s, x, Kinds.Refused, t, now);
         }
-        foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
+        foreach (var r in s.Requests.Values.Where(r => r.TakenBy is null && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
             if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
         foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
         return null;
@@ -584,40 +601,34 @@ public static partial class Core
 
     // ---- readers ----
 
-    static Sent? Settle(State s, Changes x, long consumer, string reader, long seq, DateTimeOffset now, bool done, DateTimeOffset? at = null)
+    /// <summary>A reader settles a row owed to it, or gives it back; settling what is about it writes nothing.</summary>
+    static Sent? Settle(State s, Changes x, long consumer, string? reader, long seq, DateTimeOffset now, bool done, DateTimeOffset? at = null)
     {
-        if (!s.Reads(consumer, reader) || !s.Pending.TryGetValue(reader, out var lane) || !lane.TryGetValue(seq, out var row)) return null;
-        if (done)
-        {
-            lane.Remove(seq);
-            if (lane.Count == 0) s.Pending.Remove(reader);
-            x.Done.Add((reader, seq));
-        }
+        if (s.Owed(consumer, reader, seq) is not { } row) return null;
+        if (done) Unowe(s, x, consumer, reader, seq);
         else
         {
-            var back = row with { Attempts = row.Attempts + 1, NextAt = at };   // when to hand it over again is the reader's to say
-            lane[seq] = back;
-            x.Pending.Add(back);
+            Owe(s, x, consumer, row with { Attempts = row.Attempts + 1, NextAt = at });   // when to hand it over again is the reader's to say
             // a request given back is untaken: read again, its deadline holding again
-            if (s.Requests.TryGetValue(seq, out var r) && r.Taken && r.Holder == reader) Mark(s, x, r with { Taken = false }, now, "given_back");
+            if (s.Requests.TryGetValue(seq, out var r) && r.TakenBy == consumer && r.Holder == reader) Mark(s, x, r with { TakenBy = null }, now, "given_back");
         }
-        return null;
+        return new Sent(seq, Verdict.Delivered);
     }
 
     /// <summary>A reader takes a request it was handed: the act's start is recorded before the reader acts (the handle waits for that commit), and a taken act is
     /// never handed out again.</summary>
-    static Sent Take(State s, Changes x, long consumer, string reader, long seq, DateTimeOffset now)
+    static Sent Take(State s, Changes x, long consumer, string? reader, long seq, DateTimeOffset now)
     {
-        if (!s.Requests.TryGetValue(seq, out var open) || !open.Taken && open.Deadline <= now) return new Sent(seq, Verdict.Denied, "only an open request is taken");
+        if (!s.Requests.TryGetValue(seq, out var open) || open.TakenBy is null && open.Deadline <= now) return new Sent(seq, Verdict.Denied, "only an open request is taken");
         if (open.Holds is not null) return new Sent(seq, Verdict.Denied, "an ask is answered, never taken");
-        if (reader != open.Holder || !s.Reads(consumer, reader) || !s.Pending.TryGetValue(reader, out var lane) || !lane.ContainsKey(seq))
+        if (reader != open.Holder || s.Owed(consumer, reader, seq) is null)
             return new Sent(seq, Verdict.Denied, "only the reader it waits with takes it (an observer's copy is not the act)");
-        if (open.Taken) return new Sent(seq, Verdict.Denied, "it is taken already");
-        Take(s, x, open, now);
+        if (open.TakenBy is not null) return new Sent(seq, Verdict.Denied, "it is taken already");
+        Take(s, x, open, consumer, now);
         return new Sent(seq, Verdict.Delivered);
     }
 
-    static void Take(State s, Changes x, OpenRequest open, DateTimeOffset now) => Mark(s, x, open with { Taken = true }, now, "started");
+    static void Take(State s, Changes x, OpenRequest open, long by, DateTimeOffset now) => Mark(s, x, open with { TakenBy = by }, now, "started");
 
     /// <summary>A request taken or given back: written, and its take's start or end recorded.</summary>
     static void Mark(State s, Changes x, OpenRequest r, DateTimeOffset now, string outcome)
@@ -628,14 +639,14 @@ public static partial class Core
     }
 
     /// <summary>A take whose handle detached while its consumer lives: interrupted, never handed to another, since its act may have started.</summary>
-    static Sent? Cut(State s, Changes x, string reader, long seq, DateTimeOffset now)
+    static Sent? Cut(State s, Changes x, long consumer, long seq, DateTimeOffset now)
     {
-        if (s.Requests.TryGetValue(seq, out var r) && r.Taken && r.Holder == reader) Interrupt(s, x, r, now, "its taker's handle detached");
+        if (s.Requests.TryGetValue(seq, out var r) && r.TakenBy == consumer) Interrupt(s, x, r, now, "its taker's handle detached");
         return null;
     }
 
-    /// <summary>An act whose taker went (the kernel stopped, its handle detached, its consumer ended): closed, owed to its reader no more, recorded as interrupted,
-    /// its asker told.</summary>
+    /// <summary>An act whose taker went (the kernel stopped, its handle detached, its consumer ended): closed, owed no more, recorded as interrupted, its asker
+    /// told.</summary>
     static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now, string reason)
     {
         Close(s, x, r.Seq);

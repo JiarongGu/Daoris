@@ -4,28 +4,29 @@ using Daoris.Kernel;
 namespace Daoris.Hal.Protocol;
 
 /// <summary>A caller's calls to the Hal service, each one call of its own handle (<see cref="Handle.CallAsync"/>), with its deadline, the time by which the
-/// service must take the act, and, to send an act again after Busy or AtCap, the time it is sent no earlier than. A call returns the service's answer, or
+/// service must take the act, and, to send an act again after Busy or AtCap, the time it is due. A call returns the service's answer, or
 /// what the kernel said first; its token withdraws the act. The kernel matches the answer, so a caller needs no loop.</summary>
 public sealed class HalClient(Handle handle)
 {
-    public Task<CallResult<FileEntry>> StatAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Call(File(HalProtocol.Stat, path), deadline, notBefore, null, cancel, body => body.Length > 0 ? HalProtocol.FromBody<FileEntry>(body) : null);
+    public Task<CallResult<FileEntry>> StatAsync(string path, DateTimeOffset deadline, DateTimeOffset? due = null, CancellationToken cancel = default) =>
+        Call(File(HalProtocol.Stat, path), deadline, due, null, cancel, body => body.Length > 0 ? HalProtocol.FromBody<FileEntry>(body) : null);
 
     /// <summary>The content travels beside the act, never in the record: from the send on it is the Hal service's, or the kernel's to dispose.</summary>
-    public Task<CallResult> WriteWholeAsync(string path, Stream content, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Write, path), deadline, notBefore, content, cancel);
+    public Task<CallResult> WriteWholeAsync(string path, Stream content, DateTimeOffset deadline, DateTimeOffset? due = null, CancellationToken cancel = default) =>
+        Plain(File(HalProtocol.Write, path), deadline, due, content, cancel);
 
-    public Task<CallResult> CreateFolderAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Folder, path), deadline, notBefore, null, cancel);
+    public Task<CallResult> CreateFolderAsync(string path, DateTimeOffset deadline, DateTimeOffset? due = null, CancellationToken cancel = default) =>
+        Plain(File(HalProtocol.Folder, path), deadline, due, null, cancel);
 
-    public Task<CallResult> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Move, path, (HalProtocol.AttrNames.Target, Value.Of(target))), deadline, notBefore, null, cancel);
+    public Task<CallResult> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? due = null, CancellationToken cancel = default) =>
+        Plain(File(HalProtocol.Move, path, (HalProtocol.AttrNames.Target, Value.Of(target))), deadline, due, null, cancel);
 
-    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Delete, path, (HalProtocol.AttrNames.Recursive, recursive ? Value.Of("true") : null)), deadline, notBefore, null, cancel);
+    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? due = null, CancellationToken cancel = default) =>
+        Plain(File(HalProtocol.Delete, path, (HalProtocol.AttrNames.Recursive, recursive ? Value.Of("true") : null)), deadline, due, null, cancel);
 
-    /// <summary>A group in the group named, or in the machine's place, held to the caps given; a cap it reaches is told to `tell`, or the caller's box.</summary>
-    public Task<CallResult<GroupOpened>> OpenGroupAsync(DateTimeOffset deadline, string? within = null, GroupCaps? caps = null, string? tell = null,
+    /// <summary>A group in the group named, or in the machine's place, held to the caps given; a cap it reaches is told the consumer `tell` names, or the
+    /// caller.</summary>
+    public Task<CallResult<GroupOpened>> OpenGroupAsync(DateTimeOffset deadline, string? within = null, GroupCaps? caps = null, long? tell = null,
         CancellationToken cancel = default) =>
         Call(Act(HalProtocol.OpenGroup, within ?? HalProtocol.Address, [(HalProtocol.AttrNames.In, Of(within)), (HalProtocol.AttrNames.Tell, Of(tell)), .. Capped(caps ?? new())]),
             deadline, null, null, cancel, HalProtocol.FromBody<GroupOpened>);
@@ -48,10 +49,11 @@ public sealed class HalClient(Handle handle)
 
     /// <summary>Starts the program, as the platform takes it (a bare name found on the environment's PATH, or a path in the system's spelling), in the
     /// group named, or in the machine's place. Its environment travels in the act as its arguments do, each variable as `NAME=value`. Done: the tree's
-    /// name, the process id and the program's streams, the caller's to dispose, which lets the program go. Its end is told to `tell`, or the caller's box.
+    /// name, the process id and the program's streams, the caller's to dispose, which lets the program go. Its end is told the consumer `tell` names, or
+    /// the caller.
     /// A variable whose name holds `=` would arrive as another variable: it is Unrepresentable, and nothing is sent.</summary>
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> environment,
-        DateTimeOffset deadline, string? group = null, string? tell = null, DateTimeOffset? notBefore = null, CancellationToken cancel = default)
+        DateTimeOffset deadline, string? group = null, long? tell = null, DateTimeOffset? due = null, CancellationToken cancel = default)
     {
         if (environment.Keys.FirstOrDefault(name => name.Contains('=')) is { } split)
             return Task.FromResult(new CallResult<ProgramStarted>(Fault.Unrepresentable, $"the variable name '{split}' holds '=' and cannot be carried"));
@@ -60,7 +62,7 @@ public sealed class HalClient(Handle handle)
             (HalProtocol.AttrNames.Env, Value.List(environment.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}"))),
             (HalProtocol.AttrNames.Group, Of(group)), (HalProtocol.AttrNames.Tell, Of(tell)),
         ]);
-        return Beside<ProgramStarted, ProgramStreams>(act, deadline, notBefore, cancel,
+        return Beside<ProgramStarted, ProgramStreams>(act, deadline, due, cancel,
             (body, streams) => HalProtocol.FromBody<ProgramStarted>(body) is { } started ? started with { Streams = streams } : null);
     }
 
@@ -77,42 +79,42 @@ public sealed class HalClient(Handle handle)
             HalProtocol.FromBody<Dictionary<string, string>>);
 
     /// <summary>A service's own lease on the folder, which need not be there yet: its open is judged and recorded, its uses never; with `write` it writes
-    /// whole files and makes folders under it. Done: the lease, the caller's to dispose. Its end is told to `tell`, or the caller's box.</summary>
-    public Task<CallResult<ILease>> OpenLeaseAsync(string folder, DateTimeOffset deadline, bool write = false, string? tell = null, CancellationToken cancel = default) =>
+    /// whole files and makes folders under it. Done: the lease, the caller's to dispose. Its end is told the consumer `tell` names, or the caller.</summary>
+    public Task<CallResult<ILease>> OpenLeaseAsync(string folder, DateTimeOffset deadline, bool write = false, long? tell = null, CancellationToken cancel = default) =>
         Beside<ILease, ILease>(File(HalProtocol.OpenLease, folder, (HalProtocol.AttrNames.Write, write ? Value.Of("true") : null), (HalProtocol.AttrNames.Tell, Of(tell))),
             deadline, null, cancel, (_, lease) => lease);
 
-    /// <summary>The folder's changes, at most `most` waiting untaken before one rescan. Done: the watch, the caller's to dispose. Its end is told to `tell`,
-    /// or the caller's box.</summary>
-    public Task<CallResult<FolderWatch>> WatchAsync(string folder, int most, DateTimeOffset deadline, string? tell = null, CancellationToken cancel = default) =>
+    /// <summary>The folder's changes, at most `most` waiting untaken before one rescan. Done: the watch, the caller's to dispose. Its end is told the
+    /// consumer `tell` names, or the caller.</summary>
+    public Task<CallResult<FolderWatch>> WatchAsync(string folder, int most, DateTimeOffset deadline, long? tell = null, CancellationToken cancel = default) =>
         Beside<FolderWatch, FolderWatch>(File(HalProtocol.OpenWatch, folder, (HalProtocol.AttrNames.Most, Value.Of(most)), (HalProtocol.AttrNames.Tell, Of(tell))),
             deadline, null, cancel, (_, watch) => watch);
 
-    async Task<CallResult> Plain(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel) =>
-        await Call<object>(act, deadline, notBefore, beside, cancel).ConfigureAwait(false);
+    async Task<CallResult> Plain(Message act, DateTimeOffset deadline, DateTimeOffset? due, IDisposable? beside, CancellationToken cancel) =>
+        await Call<object>(act, deadline, due, beside, cancel).ConfigureAwait(false);
 
-    async Task<CallResult<T>> Call<T>(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel,
+    async Task<CallResult<T>> Call<T>(Message act, DateTimeOffset deadline, DateTimeOffset? due, IDisposable? beside, CancellationToken cancel,
         Func<string, T?>? body = null) where T : class
     {
-        var answer = await Ask(act, deadline, notBefore, beside, cancel).ConfigureAwait(false);
+        var answer = await Ask(act, deadline, due, beside, cancel).ConfigureAwait(false);
         answer.Attachment?.Dispose();
         return Read(answer, body);
     }
 
     /// <summary>A call whose done brings what came beside its reply, read with its body; a done bringing none ends the call as Other, and what came beside
     /// any other answer is disposed.</summary>
-    async Task<CallResult<T>> Beside<T, TBeside>(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, CancellationToken cancel,
+    async Task<CallResult<T>> Beside<T, TBeside>(Message act, DateTimeOffset deadline, DateTimeOffset? due, CancellationToken cancel,
         Func<string, TBeside, T?> read) where T : class where TBeside : class, IDisposable
     {
-        var answer = await Ask(act, deadline, notBefore, null, cancel).ConfigureAwait(false);
+        var answer = await Ask(act, deadline, due, null, cancel).ConfigureAwait(false);
         var result = Read(answer, body => answer.Attachment is TBeside beside ? read(body, beside) : null);
         if (result.Value is not null) return result;
         answer.Attachment?.Dispose();
         return result.Done ? new(Fault.Other, $"the reply carries no {typeof(TBeside).Name} beside it") : result;
     }
 
-    Task<Answer> Ask(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel) =>
-        handle.CallAsync(act with { Request = true, Deadline = deadline, NotBefore = notBefore }, beside, cancel);
+    Task<Answer> Ask(Message act, DateTimeOffset deadline, DateTimeOffset? due, IDisposable? beside, CancellationToken cancel) =>
+        handle.CallAsync(act with { Request = true, Deadline = deadline, Due = due }, beside, cancel);
 
     static Message File(string kind, string path, params (string Name, Value? Value)[] more) => Act(kind, path, [(HalProtocol.AttrNames.Path, Value.Of(path)), .. more]);
 
