@@ -88,6 +88,26 @@ public sealed class GroupTests
     }
 
     [Fact]
+    public void A_task_a_dead_session_had_taken_is_interrupted_and_announced_and_never_read_again()
+    {
+        var b = new Bench();
+        b.Policy(Rule(Effect.Allow, "*"));
+        var (session, other, policy) = (b.Start(), b.Start(), b.Start());
+        b.Group("reviewers", ["work.*"]);
+        b.Group("requeue", [Kinds.Interrupted]);
+        b.Join("reviewers", session);
+        b.Join("reviewers", other);
+        b.Join("requeue", policy);
+        var task = b.Send(b.Tester, Broadcast("work.review@1")).Seq;
+        b.Take(session, task);
+        b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = session }));
+        Assert.Equal("interrupted", b.Outcome(task));
+        Assert.Null(b.Read(other));   // its group never takes it again
+        var told = b.All.Messages.Single(m => m.Seq == b.Read(policy)!.Seq).Message;
+        Assert.Equal(((long?)null, (long?)task, "reviewers"), (told.About, told.Re, (told.Attrs["group"] as Value.Text)?.V));   // for whoever puts it on the bus again
+    }
+
+    [Fact]
     public void A_callers_call_ends_with_the_answer_and_never_with_the_notice_of_its_own_losing_take()
     {
         var b = new Bench();

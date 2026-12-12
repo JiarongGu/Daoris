@@ -171,6 +171,43 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task After_a_restart_a_take_left_in_the_record_is_interrupted_and_announced_and_work_never_taken_is_read_under_a_new_receipt()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
+        try
+        {
+            long taken, left, first;
+            async Task<(Handle Root, Handle Member)> Run(Microkernel kernel)   // each run's member of the group its work waits in, declared again
+            {
+                var root = await Root(kernel);
+                var member = kernel.Attach(await Start(root));
+                await Group(root, "scheduler", ["work.*"], members: [member.Consumer]);
+                return (root, member);
+            }
+            using (var store = new SqliteStore(path))
+            {
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+                var (root, member) = await Run(kernel);
+                (taken, left) = ((await root.SendAsync(Broadcast("work.run@1"))).Seq, (await root.SendAsync(Broadcast("work.run@1", "task-2"))).Seq);
+                first = (await Next(member)).Receipt;   // taken, never acknowledged; the group's limit of one leaves the other untaken
+            }
+            using (var store = new SqliteStore(path))
+            {
+                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+                var next = await Next((await Run(kernel)).Member);
+                Assert.Equal((left, 1), (next.Message.Seq, next.Attempt));   // the one taken is never read again
+                Assert.True(next.Receipt > first, $"receipt {next.Receipt} after {first}");   // a take id is never one an earlier run issued
+                var told = Enumerable.Range(1, (int)store.Load().LastSeq).Select(i => store.Get(i)!.Message).Single(m => m.Kind == Kinds.Interrupted);
+                Assert.Equal(((long?)null, (long?)taken, "scheduler"), (told.About, told.Re, (told.Attrs["group"] as Value.Text)?.V));
+            }
+        }
+        finally
+        {
+            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
+        }
+    }
+
+    [Fact]
     public async Task A_live_object_needs_exactly_one_possible_reader_and_a_watching_group_is_never_one()
     {
         using var store = new SqliteStore(":memory:");
