@@ -101,13 +101,17 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   a later take. A take holds a lease, its group's length (`kernel.group.create`), or for what is about the consumer the
   length the opener gives (`Microkernel.Open`), which its taker renews (`Handle.Renew`) while it works; a lapse is its
   taker going. A take whose taker goes (its lease lapses, its handle detaches, its consumer ends, or the kernel stops,
-  when the next open interrupts every take left in the record) ends interrupted and is never read again, since its act
-  may have started: a decision on its message says `interrupted`, a request it took is interrupted, its asker told, and
-  the kernel announces it, `kernel.interrupted` about no consumer, `re` the message and `group` the group it was taken
-  from, for whoever puts the work on the bus again (JetStream's `Term` and its advisory); a take of a request that ended
-  first ends with nothing more. A lapse comes first: a renewal, an acknowledgement or a give-back that reaches a take
-  past its lease ahead of the tick finds it released, as the tick would have left it, and neither revives it, answers
-  it nor puts it back. A sender may attach a live object to a message (`Attachments.cs`; a stream, say), and
+  when the next open interrupts every take left in the record) ends interrupted, since its act may have started, and
+  its group, or the consumer it was about, never reads it again; another group that reads a broadcast reads its own. A
+  request it took is interrupted, its asker told; anything else has a decision saying `interrupted` that names the
+  group in its reason. The kernel announces each take that went, `kernel.interrupted` about no consumer, `re` the
+  message and `group` the group it was taken from, for whoever puts the work on the bus again (JetStream's `Term` and
+  its advisory); takes that go together (every one at an open, every one a consumer or a handle held as it went) are
+  each announced, so a request whose takes in two groups go together is announced for each. A take of a request that
+  ended first ends with nothing more: its taker was told. A lapse comes first: a renewal, an acknowledgement or a
+  give-back that reaches a take past its lease ahead of the tick finds it interrupted, as the tick would have left it,
+  and neither revives it, answers it nor puts it back. A sender may attach a live object to a message (`Attachments.cs`;
+  a stream, say), and
   a taker to an answer: kept in memory only, it is given to the reader whose take of it the kernel accepts, never a
   watching group's, and taken back with a give-back for the next take, an answer's to the call it ends, and disposed
   when its message ends first or the kernel stops (`38-hal-service.md`). A message carrying one needs exactly one

@@ -65,7 +65,7 @@ public static partial class Core
             s.Calls = s.Calls.Remove(call);
             x.Answers.Add(new Answer(call, null, Kinds.Interrupted, "its consumer ended", null));
         }
-        foreach (var take in s.Takes.Values.Where(t => t.Taker == id).OrderBy(t => t.Receipt).ToList()) Release(s, x, take, $"consumer {id}, its taker, ended", now);
+        Abandon(s, x, [.. s.Takes.Values.Where(t => t.Taker == id).OrderBy(t => t.Receipt)], $"consumer {id}, its taker, ended", now);
         foreach (var r in s.Requests.Values.Where(r => r.About == id || r.Asker == id).OrderBy(r => r.Seq).ToList())
         {
             Close(s, x, r.Seq, now);

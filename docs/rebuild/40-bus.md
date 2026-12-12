@@ -155,11 +155,12 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   out again. A lease is the taker's liveness, not the request's deadline, which applies only until the take.
 - **At least once, in order.** A message a taking group reads stays behind its cursor, or taken, until a member
   acknowledges it. It is read again only after a give-back: a lapsed lease interrupts, and nothing is redelivered.
-- **Interruption.** When a taker ends holding takes, when a take's lease lapses, and at each open for every take left in
-  the record, each take ends interrupted: its group never takes the message again; a request ends interrupted, its
-  maker told `kernel.interrupted` if it lives; and the kernel appends `kernel.interrupted {re, group}` with no id. The
-  work is never handed to another consumer: its act may have started, and a taken act never runs twice. Whether it
-  goes on the bus again is policy: whoever reads that kind appends a new message.
+- **Interruption.** When a taker ends holding takes, when its handle detaches holding them, when a take's lease lapses,
+  and at each open for every take left in the record, each take ends interrupted: its group never takes the message
+  again, while another group that reads it reads its own; a request ends interrupted, its maker told
+  `kernel.interrupted` if it lives; and the kernel appends `kernel.interrupted {re, group}` with no id for each take
+  that went. The work is never handed to another consumer: its act may have started, and a taken act never runs twice.
+  Whether it goes on the bus again is policy: whoever reads that kind appends a new message.
 - **What is about one consumer** is taken and acknowledged in memory, and its take holds a lease like any other: a
   consumer does not outlive its run.
 - **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:

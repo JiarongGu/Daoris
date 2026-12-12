@@ -156,16 +156,16 @@ public static partial class Core
     }
 
     /// <summary>The changes a run starts with: the kernel's broadcast (<see cref="Kinds.Opened"/>), so the record says where each run began; every take left in
-    /// the record interrupted, and every request still taken (its take, of what was about its taker, kept in memory only), never run again: whoever carried
-    /// it out reconciles; every consumer of the last run ended (it lived one run), the rules it set, what it asked and the requests waiting for it ending with
-    /// it; then one consumer made for each of the charter's members, in its order.</summary>
+    /// the record abandoned, all at once, since every taker went with the kernel, and every request still taken (its take, of what was about its taker, kept
+    /// in memory only) interrupted, never run again: whoever carried it out reconciles; every consumer of the last run ended (it lived one run), the rules it
+    /// set, what it asked and the requests waiting for it ending with it; then one consumer made for each of the charter's members, in its order.</summary>
     public static Changes Open(State s, Charter charter, TimeSpan lease, DateTimeOffset now)
     {
         var x = new Changes();
         Emit(s, x, new Message(Kinds.Opened, Itself), now);
         const string why = "the kernel stopped while it was being carried out";
-        foreach (var take in s.Takes.Values.OrderBy(t => t.Receipt).ToList()) Release(s, x, take, why, now, stopped: true);
-        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now, why, null, Stopped);
+        Abandon(s, x, [.. s.Takes.Values.OrderBy(t => t.Receipt)], why, now);
+        foreach (var r in s.Requests.Values.Where(r => r.Taken).OrderBy(r => r.Seq).ToList()) Interrupt(s, x, r, now, why, []);
         foreach (var a in s.Consumers.Values.Where(a => a.Ended is null).OrderBy(a => a.Id).ToList())
             if (s.Live(a.Id)) End(s, x, a.Id, null, now);
         foreach (var attrs in charter.Members) Put(s, x, new Consumer(++s.LastConsumer, null, attrs, now));
@@ -572,14 +572,11 @@ public static partial class Core
         s.Beside = s.Beside.Remove(seq);
     }
 
-    /// <summary>The receipt no take has, for an interruption whose takers all went: the kernel stopped.</summary>
-    const long Stopped = -1;
-
     /// <summary>A request ends, owed no more where it waits: its rows go from every reading. Each take of it but the one whose answer ended it ends without its
-    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save a taker whose going ended it; the notice is its take's,
-    /// read by no read and never ending a call, so a taker that also calls on the request has its call end by the answer or its own word as asker. A take lasts,
-    /// and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
-    static void Close(State s, Changes x, long seq, DateTimeOffset now, long answered = 0, long going = 0)
+    /// taker's answer: its token fires, and its taker is told, so an act no one waits for can stop, save the takes going with it (<see cref="Abandon"/>); the
+    /// notice is its take's, read by no read and never ending a call, so a taker that also calls on the request has its call end by the answer or its own word
+    /// as asker. A take lasts, and holds its place in its group's limit, until its taker acknowledges it or gives it back.</summary>
+    static void Close(State s, Changes x, long seq, DateTimeOffset now, long answered = 0, IReadOnlyList<Take>? going = null)
     {
         if (!s.Requests.Remove(seq, out var r)) return;
         x.Closed.Add(seq);
@@ -587,7 +584,7 @@ public static partial class Core
         foreach (var take in s.Takes.Values.Where(t => t.Seq == seq && t.Receipt != answered).OrderBy(t => t.Receipt).ToList())
         {
             x.Fired.Add(take.Receipt);
-            if (take.Receipt != going && going != Stopped && s.Live(take.Taker))
+            if (going?.Any(t => t.Receipt == take.Receipt) != true && s.Live(take.Taker))
                 Fact(x, Record(s, x, null, new Message(Kinds.Ended, r.Subject) { About = take.Taker, Re = seq }, now).Seq, now, "allowed", Verdict.Delivered);
         }
     }
@@ -687,13 +684,13 @@ public static partial class Core
 
     static readonly Sent Stale = new(0, Verdict.Denied, "not a take this consumer holds");
 
-    /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing. A lapse comes first: one past its lease is released, as the
+    /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing. A lapse comes first: one past its lease is interrupted, as the
     /// tick would, before a renewal, an acknowledgement or a give-back that reaches it ahead of the tick could revive it, answer it or put it back.</summary>
     static Take? Current(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
     {
         if (!s.Takes.TryGetValue(receipt, out var t) || t.Taker != consumer) return null;
         if (t.Until > now) return t;
-        Release(s, x, t, "its lease lapsed", now);
+        Abandon(s, x, [t], "its lease lapsed", now);
         return null;
     }
 
@@ -726,11 +723,13 @@ public static partial class Core
         return Told(s, x, st, null, now);
     }
 
-    /// <summary>A taker gives a message back with the time to read it again; a request is untaken, its deadline holding again, only once no take holds it.</summary>
+    /// <summary>A taker gives a message back with the time to read it again: a row again of its reading where it still waits (anything but a request that
+    /// ended), read next no sooner than that time, its attempts counted; a request is untaken, its deadline holding again, only once no take holds it.</summary>
     static Sent GiveBack(State s, Changes x, long consumer, long receipt, DateTimeOffset at, DateTimeOffset now)
     {
         if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
-        Untake(s, x, take, at);
+        Untake(s, x, take);
+        if (!take.Request || s.Requests.ContainsKey(take.Seq)) Put(s, x, take.At, take.Pos, new Row(take.Seq, take.Attempt, at));
         if (s.Requests.TryGetValue(take.Seq, out var r) && !s.Takes.Values.Any(t => t.Seq == r.Seq)) Mark(s, x, r with { Taken = false }, now, "given_back");
         return new Sent(take.Seq, Verdict.Delivered);
     }
@@ -742,45 +741,49 @@ public static partial class Core
         return new Sent(take.Seq, Verdict.Delivered);
     }
 
-    /// <summary>A take ends: acknowledged, interrupted, or given back, its message a row again of its reading where it still waits (anything but a request that
-    /// ended), read next no sooner than the time given, its attempts counted.</summary>
-    static void Untake(State s, Changes x, Take take, DateTimeOffset? back = null)
+    /// <summary>A take ends (acknowledged, given back or abandoned): it holds its place in its group's limit no more.</summary>
+    static void Untake(State s, Changes x, Take take)
     {
         s.Takes = s.Takes.Remove(take.Receipt);
         x.Untaken.Add(take);
-        if (back is { } at && (!take.Request || s.Requests.ContainsKey(take.Seq))) Put(s, x, take.At, take.Pos, new Row(take.Seq, take.Attempt, at));
     }
 
-    /// <summary>The takes and calls of a handle that detached while its consumer lives, as they were when it detached: ended as its taker's going ends them.</summary>
+    /// <summary>The takes and calls of a handle that detached while its consumer lives, as they were when it detached: ended as its taker's going ends them,
+    /// together, save one whose lease lapsed already, which goes as lapsed.</summary>
     static void Cut(State s, Changes x, Command.Cut cut, DateTimeOffset now)
     {
-        foreach (var receipt in cut.Takes)
-            if (Current(s, x, cut.Consumer, receipt, now) is { } take) Release(s, x, take, "its taker's handle detached", now);
+        Abandon(s, x, [.. cut.Takes.Select(receipt => Current(s, x, cut.Consumer, receipt, now)).OfType<Take>()], "its taker's handle detached", now);
         s.Calls = s.Calls.RemoveRange(cut.Calls.Where(seq => s.Calls.GetValueOrDefault(seq) == cut.Consumer));
     }
 
-    /// <summary>A take whose taker went (its handle detached, its lease lapsed, its consumer ended, or the kernel stopped) ends interrupted, never handed to
-    /// another, since its act may have started: its message's decision says so, and no reading holds it, so none reads it again; a request it took is
-    /// interrupted; and either is announced. A take of a request that ended first ends with nothing more: its end was told.</summary>
-    static void Release(State s, Changes x, Take take, string reason, DateTimeOffset now, bool stopped = false)
+    /// <summary>The takes whose taker went, together: one whose lease lapsed, or every one its handle, its consumer or the kernel held as it went. Each ends
+    /// interrupted, never handed to another, since its act may have started. A request one took is interrupted. Anything else ends in its reading alone: the
+    /// decision on its message says so, naming the group, which never reads it again (or the consumer it was about), while another group that reads it reads
+    /// its own; and it is announced. A take of a request that ended already ends with nothing more: its taker was told the end, or it went with the take that
+    /// ended it and was announced with it.</summary>
+    static void Abandon(State s, Changes x, IReadOnlyList<Take> going, string reason, DateTimeOffset now)
     {
-        if (s.Requests.TryGetValue(take.Seq, out var r)) Interrupt(s, x, r, now, reason, take.Group, stopped ? Stopped : take.Receipt);
-        else if (!take.Request)
+        foreach (var take in going)
         {
-            Fact(x, take.Seq, now, "interrupted", Verdict.Denied, reason: reason);
-            Announce(s, x, take.Seq, take.Group, now);
+            if (s.Requests.TryGetValue(take.Seq, out var r)) Interrupt(s, x, r, now, reason, going);
+            else if (!take.Request)
+            {
+                Fact(x, take.Seq, now, "interrupted", Verdict.Denied, reason: take.Group is { } g ? $"its take in group {g}: {reason}" : reason);
+                Announce(s, x, take.Seq, take.Group, now);
+            }
+            Untake(s, x, take);
         }
-        Untake(s, x, take);
     }
 
     /// <summary>An act whose taker went (the kernel stopped, or its taker went): closed, owed no more, recorded as interrupted, its asker told, and announced
-    /// with the group it was taken from; an ask's held message is refused, since no one allowed it.</summary>
-    static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now, string reason, string? group, long going)
+    /// for each group whose take of it went (once, with none, where it was about its taker); its other takers are told it ended; an ask's held message is
+    /// refused, since no one allowed it.</summary>
+    static void Interrupt(State s, Changes x, OpenRequest r, DateTimeOffset now, string reason, IReadOnlyList<Take> going)
     {
         Close(s, x, r.Seq, now, going: going);
         Fact(x, r.Seq, now, "interrupted", Verdict.Denied, reason: reason);
         TellAsker(s, x, Kinds.Interrupted, r, now);
-        Announce(s, x, r.Seq, group, now);
+        foreach (var group in going.Where(t => t.Seq == r.Seq).Select(t => t.Group).DefaultIfEmpty()) Announce(s, x, r.Seq, group, now);
         if (r.Holds is not { } held || !s.Held.TryGetValue(held, out var waiting)) return;
         Drop(s, x, waiting, "refused", now, $"its ask {r.Seq} was interrupted");
         Notify(s, x, Kinds.Refused, waiting, now);
