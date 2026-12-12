@@ -217,7 +217,7 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     broadcast itself once it takes it, waiting on no act (only a message with no sender, of that kind, carrying
     `consumer`): the groups and trees that consumer opened or started leave the table as it is read and are disposed off
     the reader, each tree's `proc.ended@1` (`Killed`) following, and the take is acknowledged, renewed while the sweep
-    runs as an act's is, so a long release never lets it lapse and be read again.
+    runs as an act's is, so a long release never lets it lapse and be interrupted.
   - A start is always answered. When Hal's own handle is disposed, each act it took is interrupted (D26), its asker told
     `kernel.interrupted`, never handed to another, and the take's token fires; a start does not read the token: the
     kernel refuses its answer and disposes its streams, which releases the tree. The tree is held before the answer, so a

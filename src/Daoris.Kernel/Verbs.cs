@@ -51,10 +51,10 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), its takes (a request it took interrupted, its askers told,
-    /// since its act may have started; anything else read again), then the requests about it (their askers told it ended) and the requests it made (their
-    /// takers told), what is about it, the groups it joined and what it left waiting; then the kernel broadcasts the end (<see cref="Kinds.ConsumerEnded"/>,
-    /// with the reason), save at the open (no reason), which <see cref="Kinds.Opened"/> marks.</summary>
+    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), its takes (interrupted and announced, since its act may
+    /// have started), then the requests about it (their askers told it ended) and the requests it made (their takers told), what is about it, the groups it
+    /// joined and what it left waiting; then the kernel broadcasts the end (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason),
+    /// which <see cref="Kinds.Opened"/> marks.</summary>
     static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
     {
         foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);

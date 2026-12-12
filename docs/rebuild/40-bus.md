@@ -250,5 +250,7 @@ Each leaves the solution building and green, and deletes what it replaces (`AGEN
    included, its taker renews it, and a lapse interrupts.
 5. Groups: kinds, cursors, limits, taking and watching, `gate.ask`, `unread`; `Message.To`, addresses, bind, sinks,
    observers, holders and the fallback go; the Hal service reads through its groups.
-6. Interruption of every take, and `kernel.interrupted` for policy.
+6. Interruption of every take: a take whose taker goes (its handle detached, its lease lapsed, its consumer ended, or
+   left in the record at an open) ends interrupted and announced, `kernel.interrupted {re, group}`, for policy to put
+   on the bus again; the rereading of such a take, which slices 4 and 5 kept, goes.
 7. Later, when a patroller or the window's feed needs it: `kernel.look`.
