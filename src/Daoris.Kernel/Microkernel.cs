@@ -31,6 +31,7 @@ public sealed class Microkernel : IAsyncDisposable
     State state;
     bool refused;
     volatile Exception? fault;
+    volatile ImmutableHashSet<long> live;   // the consumers live in the record, for an attach to read off the loop
 
     Microkernel(IStore store, TimeProvider clock, Charter charter, TimeSpan retry, State state)
     {
@@ -40,6 +41,7 @@ public sealed class Microkernel : IAsyncDisposable
         this.retry = retry;
         this.state = state;
         Members = [.. state.Members];
+        live = [.. state.Consumers.Values.Where(c => c.Ended is null).Select(c => c.Id)];
         timer = clock.CreateTimer(_ => inbox.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         loop = Task.Run(RunAsync);
     }
@@ -59,10 +61,12 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
 
-    /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads the consumer's boxes. A consumer
-    /// has one handle at a time: another, while one is attached, is refused. Who holds which is the opener's wiring to decide.</summary>
+    /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads the consumer's boxes. It names a
+    /// live consumer: an id never issued, or one ended (every one of the last run among them), is refused. A consumer has one handle at a time: another,
+    /// while one is attached, is refused. Who holds which is the opener's wiring to decide.</summary>
     public Handle Attach(long consumer)
     {
+        if (!live.Contains(consumer)) throw new InvalidOperationException($"consumer {consumer} is not a live one of this run");
         var handle = new Handle(this, consumer);
         if (!attached.TryAdd(consumer, handle)) throw new InvalidOperationException($"consumer {consumer} has a handle attached already");
         if (inbox.Writer.TryWrite(new Work.Join(handle))) return handle;
@@ -213,6 +217,7 @@ public sealed class Microkernel : IAsyncDisposable
                 }
             var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
             waits.Ended(changes);   // before any sender hears: an end it asked for has ended its consumer's waits
+            foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);   // and a consumer it opened attaches
             for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(stepped[i].Outcome.Sent, given[i]));
             try
             {

@@ -27,8 +27,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   32 levels deep. A consumer lives one run: each open ends every consumer of the last, what it asked or left waiting (a
   held message, a timer) and what waited at its box ending with it, then makes one consumer for each member of the
   charter, which lists them by their attributes, and gives the opener their ids in its order (`Microkernel.Members`).
-  The opener attaches a consumer's handle by its id (`Microkernel.Attach`), one at a time: another, while one is
-  attached, is refused. Disposing a handle detaches it, and a handle detached does nothing: what it is asked throws
+  The opener attaches a live consumer's handle by its id (`Microkernel.Attach`; an id never issued, or a consumer
+  ended, every one of the last run among them, is refused), one at a time: another, while one is attached, is
+  refused. Disposing a handle detaches it, and a handle detached does nothing: what it is asked throws
   `ObjectDisposedException`, and the loop drops what it asked as it detached, so nothing of it touches a take of the
   consumer's next handle.
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped

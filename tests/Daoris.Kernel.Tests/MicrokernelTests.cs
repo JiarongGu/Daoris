@@ -157,6 +157,24 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task An_attach_names_a_live_consumer()
+    {
+        using var store = new SqliteStore(":memory:");
+        long last;
+        await using (var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry))
+        {
+            var root = await Root(kernel);
+            var ended = await Start(root);
+            await root.SendAsync(Verb(Kinds.ConsumerEnd, new { consumer = ended }));
+            Assert.Throws<InvalidOperationException>(() => kernel.Attach(ended));
+            Assert.Throws<InvalidOperationException>(() => kernel.Attach(ended + 1));   // not issued
+            last = await Start(root);
+        }
+        await using var next = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
+        Assert.Throws<InvalidOperationException>(() => next.Attach(last));   // the last run's, ended by this open
+    }
+
+    [Fact]
     public async Task A_disposed_handle_does_nothing_and_never_touches_its_successors_take()
     {
         using var store = new SqliteStore(":memory:");
