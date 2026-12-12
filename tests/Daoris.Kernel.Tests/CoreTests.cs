@@ -318,6 +318,23 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void A_stored_rule_ends_with_its_setter_so_none_of_the_last_runs_is_in_force_after_a_reopen()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Ask, "ask@1") with { Holder = b.TesterBox });
+        b.Register(a, "mine", Rule(Effect.Deny, "note@1"));
+        b.Register(c, "mine", Rule(Effect.Deny, "deny@1"));
+        b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = a }));
+        Assert.DoesNotContain(b.S.Conditions.All, r => r.SetBy == a);   // its deny ended with it
+        b.Reopen();
+        Assert.Empty(b.S.Conditions.All);   // no allow, no deny, no ask of the last run's
+        using var store = new SqliteStore(":memory:");
+        store.Commit(b.All);
+        Assert.Empty(State.From(store.Load()).Conditions.All);   // nor in the record the next open reads
+    }
+
+    [Fact]
     public void What_waits_at_an_address_goes_to_whoever_it_is_bound_to_next()
     {
         var b = new Bench();

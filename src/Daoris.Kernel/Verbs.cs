@@ -46,13 +46,14 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A consumer ends, and with it its helpers, the requests it holds (their askers told: interrupted where it took them, at its box or at an
-    /// address bound to it), the requests it asked (their takers told), what it left waiting; its parent is told.</summary>
+    /// <summary>A consumer ends, and with it its helpers, the rules it set, the requests it holds (their askers told: interrupted where it took them, at its
+    /// box or at an address bound to it), the requests it asked (their takers told), what it left waiting; its parent is told.</summary>
     static void End(State s, Changes x, long id, string reason, DateTimeOffset now)
     {
         foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
         var consumer = s.Consumers[id];
         Put(s, x, consumer with { Ended = now });
+        foreach (var rule in s.Conditions.All.Where(c => c.SetBy == id)) Remove(s, x, rule.Id, now);
         var box = Boxes.Of(id);
         bool Took(OpenRequest r) => r.Taken && s.Reads(id, r.Holder);   // its act may have started: never handed to another
         foreach (var r in s.Requests.Values.Where(r => r.Holder == box || r.Asker == id || Took(r)).OrderBy(r => r.Seq).ToList())

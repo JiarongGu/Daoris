@@ -44,7 +44,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   missing attribute matches nothing, and a test that cannot be evaluated never allows.
 - **Verbs** (`Verbs.cs`) are messages to `kernel`, judged like any other:
   - open and end a consumer, and set its attributes;
-  - register and retire rules (a set belongs to its setter);
+  - register and retire rules (a set belongs to its setter and ends with it, so each open retires every rule the last
+    run's consumers set);
   - bind an address;
   - withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by its reply, by its asker's withdrawal (`kernel.withdraw`), with its

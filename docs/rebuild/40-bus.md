@@ -54,9 +54,10 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
   which Daoris's own wiring attaches its handle (`Microkernel.Attach`, D25's note), one at a time. Configuration opens
   one for each session attempt.
 - `kernel.consumer.attrs {consumer, attrs}`: its attributes, replaced whole (configuration's one switch of a profile).
-- `kernel.consumer.end {consumer}`: it ends, and the consumers it opened with it. The kernel then appends
-  `kernel.consumer.ended {consumer}` with no id; a service that holds programs, leases or watches for consumers reads
-  that kind and lets them go. Each open ends every consumer of the last run at once, which `kernel.opened` marks.
+- `kernel.consumer.end {consumer}`: it ends, and the consumers it opened and the rules it set with it (a stored rule
+  ends with its setter). The kernel then appends `kernel.consumer.ended {consumer}` with no id; a service that holds
+  programs, leases or watches for consumers reads that kind and lets them go. Each open ends every consumer of the last
+  run at once, and every rule they set, which `kernel.opened` marks.
 - `kernel.group.create {name, kinds, watches, limit, lease}`: a group whose cursor starts at the record's end, one that
   watches with `watches`, else one that takes under its limit and its lease length. Made again with the same kinds and
   the same way of reading, it changes only its limit and its lease length, so a service declares its group at every

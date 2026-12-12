@@ -79,8 +79,8 @@ by their attributes.
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at
   the session's own level: a door `"allow"` an allow on its address and kind, `"ask"` an ask held by `config.asks`,
   `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
-  retired. Configuration keeps the sets it registered (their origins) in its own folder, so each start retires those
-  the last run left.
+  retired. A stored rule ends with its setter, at the open too, so the last run's sets ended with configuration's
+  consumer of that run, and configuration registers the sets its live sessions carry afresh at each start.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes,
   which its rules test (`consumer.<attr>`) so their messages pass. Each open makes them afresh, with new ids the surface
   attaches in the charter's order (`Microkernel.Members`), and its fallback is the address `config.asks`. Today they

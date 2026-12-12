@@ -126,7 +126,8 @@ public static partial class Core
 
     /// <summary>The changes a run starts with: the kernel's note (<see cref="Kinds.Opened"/>), so the record says where each run began; every act that was
     /// being carried out when the kernel stopped interrupted (never run again: whoever carried it out reconciles); every consumer of the last run ended (it
-    /// lived one run), what it asked and what waited for it ending with it; then one consumer made for each of the charter's members, in its order.</summary>
+    /// lived one run), the rules it set, what it asked and the requests waiting for it ending with it; then one consumer made for each of the charter's
+    /// members, in its order.</summary>
     public static Changes Open(State s, Charter charter, DateTimeOffset now)
     {
         var x = new Changes();
