@@ -10,7 +10,8 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class AskTests
 {
-    const string Machine = $"{Scope.Folder}/machine.json";
+    const string Machine = $"{Scope.Folder}/machine.json",
+        Overridden = "the grant is not written, since a cell a narrower file sets after it would override it";
 
     /// <summary>The machine's settings: one door, `k`, whose cell is "ask".</summary>
     const string Asking = """{ "version": 1, "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""";
@@ -74,6 +75,25 @@ public sealed class AskTests
         Assert.Equal(scope ?? "", string.Join(" ", written));
         Assert.All(rig.Origins(), origin => Assert.StartsWith("profile/", origin));   // the kernel holds no rule of the answer's
         Assert.Equal(next, (await agent.SendAsync(Act)).Verdict.ToString());
+    }
+
+    [Fact]
+    public async Task Always_at_a_scope_an_edit_overrode_while_the_person_thought_writes_no_grant_and_lets_the_act_go_ahead_once_saying_why()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        var sent = await agent.SendAsync(Act);
+        var asked = await rig.Asked();   // the machine offered
+        await rig.Edit($"{Scope.Folder}/workspaces/w.json", """{ "version": 1, "roles": { "builder": { "doors": { "k": "ask" } } } }""");
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+
+        await rig.Answer(asked, "always", "machine");
+
+        var notice = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
+        Assert.Equal((Kinds.Released, (long?)sent.Seq), (notice.Kind, notice.Re));
+        Assert.StartsWith(Overridden, Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Answer && m.From == rig.Config.Consumer).Message.Text);
+        Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / $"{Scope.Folder}/machine.grants.json"));
+        Assert.Equal(nameof(Verdict.Held), (await agent.SendAsync(Act)).Verdict.ToString());
     }
 
     [Theory]
