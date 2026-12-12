@@ -94,6 +94,17 @@ by their attributes.
   the consumer already ended (a session may end itself); an end refused otherwise is answered refused, the attempt
   kept. A queue is a group, which outlives its members: what is put there while it
   has none waits for the next session configuration joins to it, which reads what waited.
+- **Helpers.** A helper is its session (`32-helpers.md`, the owner's decision): it acts with its session's permissions,
+  nothing narrowed for it. A session opens its helpers with `kind=helper` (its own consumer carries `kind=agent`), and
+  configuration registers at its start one standing allow of every kind at any level whose consumer carries
+  `kind=helper`, which ends with configuration's consumer as every stored rule does. A helper's own level then passes
+  and its session's level judges what it does, through the meet, so every ask a helper raises names its session's
+  level. Opening a helper is the session's own act, judged by its set: `full`'s allow of everything else allows it,
+  and a restricted session opens one only through a door on `kernel.consumer.open`, since it works only through its
+  doors. Rejected: the chain's ids in `gate.ask`, which changes the kernel, mends only the ask's sentence and leaves a
+  full session's helpers asked for every act; a helper given its session's `profile`, since a change while running
+  switches only the session's, so its helpers would keep a retired hash; and a child taking its parent's attributes,
+  by which a session would take `service=config`.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
   is handed (cast, env). A given change registers no rule.
 
@@ -118,8 +129,8 @@ by their attributes.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
   consumer, then configuration's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
-  and `config.asks`, a taking group on `gate.ask`). Configuration
-  (`ConfigurationService.OpenAsync`) takes its write lease on `settings` under Daoris's home through the Hal service,
+  and `config.asks`, a taking group on `gate.ask`). Configuration (`ConfigurationService.OpenAsync`) registers its
+  helpers' allow (Sessions, above), takes its write lease on `settings` under Daoris's home through the Hal service,
   making the folder on a first run (its watch comes with slice 6), reads every settings file there (an empty folder is
   the defaults; a file that does not parse is told `config.rejected@1` with its sentence, and with no file good before
   it, it reads as absent), tells `config.loaded@1` and serves.
@@ -176,7 +187,7 @@ comes (the runtime, layer 3), as Hal's did.
    declared door into one rule on its kind, an allow, an ask or a deny as its cell says, beside `full`'s allow of
    everything else, so only a restricted profile with no door registers no set; `Sessions` answers every ask, a
    restricted session's refused at once with its sentence (`ConfigurationService.Never`) and any other answered no
-   until slice 7.
+   until slice 7; and configuration's start registers the allow a helper (`kind=helper`) passes by at its own level.
 6. A change while running.
 7. Asks: configuration's request `config.ask@1`, which the window's group reads, and "always".
 8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`).

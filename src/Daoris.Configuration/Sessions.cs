@@ -62,7 +62,7 @@ sealed class Sessions(Handle handle)
                 var (hash, rules) = (profile.ProfileHash, Compiler.Compile(profile));
                 if (!rules.IsEmpty && !Carried(hash))
                 {
-                    await Register(hash, rules).ConfigureAwait(false);
+                    await Register(Origin(hash), rules).ConfigureAwait(false);
                     registered = hash;
                 }
                 var attrs = Attrs.None.With("kind", "agent").With("role", role).With("place", Value.List(place.Names)).With("session", key.Session)
@@ -136,12 +136,18 @@ sealed class Sessions(Handle handle)
         });
     }
 
+    /// <summary>A helper is its session (note 32): one standing allow of everything at any level whose consumer carries `kind=helper`, the mark a session
+    /// opens its helpers with, so a helper's own level passes and its session's level judges what it does. Registered at configuration's start, it ends
+    /// with configuration's consumer, as every stored rule does.</summary>
+    public Task RegisterHelpersAsync() =>
+        Register("helpers", [new Condition(0, Effect.Allow, new Match("*", [new Test("consumer.kind", Op.Eq, Value.Of("helper"))]))]);
+
     bool Carried(string profile) => live.Values.Any(s => s.Profile == profile);
 
-    /// <summary>A profile's set registered under its origin, `profile/` and the profile's hash.</summary>
-    Task Register(string profile, ImmutableArray<Condition> rules) => handle.SendAdmittedAsync(new Message(Kinds.ConditionRegister, Origin(profile))
+    /// <summary>A set registered under its origin, a profile's `profile/` and the profile's hash.</summary>
+    Task Register(string origin, ImmutableArray<Condition> rules) => handle.SendAdmittedAsync(new Message(Kinds.ConditionRegister, origin)
     {
-        Body = new JsonObject { ["origin"] = Origin(profile), ["conditions"] = new JsonArray([.. rules.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
+        Body = new JsonObject { ["origin"] = origin, ["conditions"] = new JsonArray([.. rules.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
     });
 
     /// <summary>A profile's set retired by the origin it was registered under.</summary>

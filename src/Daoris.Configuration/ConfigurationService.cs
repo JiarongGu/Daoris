@@ -6,9 +6,10 @@ using Daoris.Kernel;
 namespace Daoris.Configuration;
 
 /// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its groups, `config` on the requests it serves and
-/// `config.asks`, which takes the kernel's one ask, takes its write lease on its folder under Daoris's home through the Hal service, loads every settings
-/// file there and tells what it loaded; then it serves the sessions' prepares and releases, and answers every ask no: a restricted session's at once, any
-/// other until configuration makes its request `config.ask@1`, which the window's group reads (slice 7).</summary>
+/// `config.asks`, which takes the kernel's one ask, registers the allow its sessions' helpers pass by, takes its write lease on its folder under Daoris's
+/// home through the Hal service, loads every settings file there and tells what it loaded; then it serves the sessions' prepares and releases, and answers
+/// every ask no: a restricted session's at once, any other until configuration makes its request `config.ask@1`, which the window's group reads
+/// (slice 7).</summary>
 public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
@@ -34,19 +35,21 @@ public sealed class ConfigurationService
     readonly IReadOnlyList<SettingsFile> settings;
     readonly string revision;
 
-    ConfigurationService(Handle handle, ILease lease, IReadOnlyList<SettingsFile> settings, string revision) =>
-        (this.handle, this.lease, this.settings, this.revision, sessions) = (handle, lease, settings, revision, new Sessions(handle));
+    ConfigurationService(Handle handle, ILease lease, Sessions sessions, IReadOnlyList<SettingsFile> settings, string revision) =>
+        (this.handle, this.lease, this.sessions, this.settings, this.revision) = (handle, lease, sessions, settings, revision);
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
-    /// start, and joined; its lease on the settings folder, which a first run makes; each settings file there read, one that does not parse told
-    /// `config.rejected@1` (its subject the file, its text the sentence) and read as absent; then `config.loaded@1` told, with each file loaded by
-    /// its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. <paramref name="lease"/> is how long a take of its groups
-    /// holds unrenewed and how soon Hal must take its lease's open; <paramref name="clock"/> is the kernel's. A declaration, a join or a tell the gate
-    /// refuses, or a lease Hal does not give, is refused.</summary>
+    /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes; each settings
+    /// file there read, one that does not parse told `config.rejected@1` (its subject the file, its text the sentence) and read as absent; then
+    /// `config.loaded@1` told, with each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told.
+    /// <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's open; <paramref name="clock"/> is the
+    /// kernel's. A declaration, a join, a rule or a tell the gate refuses, or a lease Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock)
     {
         await handle.DeclareAndJoinAsync(Requests, ["config.session.*", Write, Explain], 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], 1, lease).ConfigureAwait(false);
+        var sessions = new Sessions(handle);
+        await sessions.RegisterHelpersAsync().ConfigureAwait(false);
         var folder = $"{home.TrimEnd('/')}/{Scope.Folder}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
         var held = opened.Value ?? throw new InvalidOperationException($"configuration's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
@@ -72,7 +75,7 @@ public sealed class ConfigurationService
             var revision = Hashes.Of(files);
             await handle.SendAdmittedAsync(new Message(Loaded, Scope.Folder) { Body = $$"""{"revision":"{{revision}}","files":{{Encoding.UTF8.GetString(files)}}}""" })
                 .ConfigureAwait(false);
-            return new ConfigurationService(handle, held, settings, revision);
+            return new ConfigurationService(handle, held, sessions, settings, revision);
         }
         catch
         {

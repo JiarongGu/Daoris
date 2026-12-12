@@ -22,6 +22,7 @@ sealed class Rig : IAsyncDisposable
             new Condition(0, Effect.Deny, new Match(Kinds.ConsumerOpen, [new Test("msg.subject", Op.Eq, Value.Of("refused"))]))]);
 
     readonly List<Task> runs = [];
+    HashSet<string?> started = [];
 
     Rig(MemoryFiles files)
     {
@@ -43,8 +44,14 @@ sealed class Rig : IAsyncDisposable
         var rig = new Rig(files ?? new MemoryFiles());
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Files, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock)).RunAsync());
+        rig.started = [.. rig.Set()];
         return rig;
     }
+
+    /// <summary>How many sets configuration holds rules under beyond those its start registered: one for each profile a live session carries.</summary>
+    public int Sets() => Set().Except(started).Count();
+
+    IEnumerable<string?> Set() => Store.Load().Conditions.Where(c => c.SetBy == Config.Consumer).Select(c => c.Origin).Distinct();
 
     /// <summary>Daoris's home holding its settings folder and each file given by its name under the home.</summary>
     public static async Task<MemoryFiles> Holding(params IEnumerable<(string Name, byte[] Content)> settings)

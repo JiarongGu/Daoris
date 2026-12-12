@@ -80,8 +80,7 @@ public sealed class SessionTests
                 if (verb == "prepare") sessions[JsonNode.Parse(reply.Body)!["consumer"]!.GetValue<long>()] = session;
             }
             var living = string.Concat(rig.Opened().Where(c => c.Ended is null).Select(c => sessions[c.Id]));
-            var sets = rig.Store.Load().Conditions.Where(c => c.SetBy == rig.Config.Consumer).Select(c => c.Origin).Distinct().Count();
-            counts.Add($"{(living.Length > 0 ? living : "-")}/{sets}");
+            counts.Add($"{(living.Length > 0 ? living : "-")}/{rig.Sets()}");
         }
         Assert.Equal(after, string.Join(" ", counts));
     }
@@ -144,6 +143,6 @@ public sealed class SessionTests
         Assert.StartsWith($"{kind} is refused: ", reply.Text);
         Assert.Contains(why, reply.Text);
         Assert.Empty(rig.Opened());
-        Assert.DoesNotContain(rig.Store.Load().Conditions, c => c.SetBy == rig.Config.Consumer);
+        Assert.Equal(0, rig.Sets());
     }
 }
