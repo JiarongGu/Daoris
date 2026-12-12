@@ -68,14 +68,13 @@ by their attributes.
   `config.refused@1` with a sentence). A resend is recognised by the session's id and attempt, opens no second
   consumer, and is answered with what is in force at the resend. Configuration resolves the profile from the files in
   force, registers its rule set if no live session carries that profile yet, opens the session's consumer as its own
-  child (one per attempt; it lives one run), with
-  `kind=agent`, `role`, `place` (its scopes by name, widest first, the machine's left out: `workspaces/w`,
-  `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile` (the profile hash), joins
-  it to the queues the role serves, groups that read the role's work kinds (slice 9), and replies
-  `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast), the two
-  hashes and the revision. A step that fails (a scope's name refused, a verb the kernel refuses) is answered
-  `config.refused@1` with its sentence, the set the attempt registered retired; the open is the last step, so no
-  failure leaves a consumer. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
+  child (one per attempt; it lives one run), with `kind=agent`, `role`, `place` (its scopes by name, widest first, the
+  machine's left out: `workspaces/w`, `repositories/r`), `session`, `provider` (from the cast, where it names one) and
+  `profile` (the profile hash), joins it to the queues the role serves, groups that read the role's work kinds (slice
+  9), and replies `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment,
+  cast), the two hashes and the revision. A step that fails (a scope's name refused, a verb the kernel refuses) is
+  answered `config.refused@1` with its sentence, the set the attempt registered retired; the open is the last step, so
+  no failure leaves a consumer. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
   (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the prepare) the
   kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
   configuration, its answer refused, ends the consumer, unless a reply of that attempt was accepted before. Slice 4
@@ -165,7 +164,7 @@ switch is one verb, so a session is on its old set until its switch is admitted 
 fails before the switch leaves its session as it was, on its old set, the set it registered retired; one after it (the
 old set's retirement, the given change's tell) leaves it on the new. Either is told `config.rejected@1` with its
 sentence, its subject the session, naming the profile the session is judged by; the files read stay in force, so later
-prepares resolve from them, and the next reload switches the session again. Rejected: undoing the sessions already
+prepares resolve from them, and the next reload tries the switch again. Rejected: undoing the sessions already
 switched when a later one fails, which adds steps that can fail and leaves the new settings in force for no one; and
 stopping at the first failure, which leaves every later session on its old set for one session's refusal.
 
