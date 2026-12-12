@@ -457,6 +457,27 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_give_back_that_comes_due_while_its_batch_is_written_is_read_at_once()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var root = await Root(kernel);
+        var handle = kernel.Attach(await Start(root));
+        await root.SendAsync(Note(handle.Consumer));
+        var taken = await Next(handle);
+        var again = handle.ReadAsync();   // waits: nothing else is its to read
+        var (shapeless, go) = (new Message("note@1", null!, "shapeless"), new ManualResetEventSlim());
+        var stall = new Probe(then: () => go.Wait(Patience.Token));
+        _ = root.SendAsync(shapeless, stall);   // refused: what it carried is dropped on the loop once its batch is in, and holds the loop there
+        await stall.Gone.WaitAsync(Patience.Token);
+        var at = clock.Now.AddSeconds(30);
+        _ = handle.GiveBack(taken.Receipt, at);   // the give-back and a send whose drop brings its time, in one batch: due once that batch is written
+        _ = root.SendAsync(shapeless, new Probe(then: () => clock.Now = at));
+        go.Set();
+        Assert.Equal(taken.Message.Seq, (await again.WaitAsync(Patience.Token))!.Message.Seq);   // read at its time, never left for the loop's nap
+    }
+
+    [Fact]
     public async Task A_call_returns_its_own_answer_or_the_kernels_word_and_nothing_of_it_is_the_callers_to_read()
     {
         using var store = new SqliteStore(":memory:");
@@ -585,7 +606,8 @@ public sealed class MicrokernelTests
         await Nothing(root, reader);   // the notices that ended its takes were the kernel's to read
     }
 
-    sealed class Probe(bool throws = false) : IDisposable
+    /// <summary>What a sender attaches, counting its disposals, and doing what it is given as it is disposed (on the kernel's loop, where the kernel drops it).</summary>
+    sealed class Probe(bool throws = false, Action? then = null) : IDisposable
     {
         readonly TaskCompletionSource gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int times;
@@ -596,6 +618,7 @@ public sealed class MicrokernelTests
         {
             Interlocked.Increment(ref times);
             gone.TrySetResult();
+            then?.Invoke();
             if (throws) throw new IOException("the disk is full");
         }
     }

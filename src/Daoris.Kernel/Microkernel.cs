@@ -247,6 +247,7 @@ public sealed class Microkernel : IAsyncDisposable
                 foreach (var (r, read) in reads)
                     if (read is null) waits.Park(r.Handle, r.Done);
                     else r.Done.TrySetResult(read);
+                now = clock.GetUtcNow();   // the batch written: what came due while it was is served and armed for by one time
                 Serve(now);
             }
             catch (Exception lost)
@@ -254,7 +255,7 @@ public sealed class Microkernel : IAsyncDisposable
                 Stop(lost, stepped.Select(p => p.Work));   // what it took can no longer be read back
                 return;
             }
-            Arm(clock.GetUtcNow());
+            Arm(now);
         }
     }
 
