@@ -190,14 +190,25 @@ sealed class Rig : IAsyncDisposable
     }
 }
 
-/// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail as a file an editor holds while it saves does.</summary>
+/// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail as a file an editor holds while it saves does, or
+/// ending the last watch opened as the system ends one it lost.</summary>
 sealed class Platform(MemoryFiles inner) : IFiles
 {
     public const string Held = "is held by another program";
 
     int failing;
+    Watching? watch;
 
     public void FailNextRead() => Volatile.Write(ref failing, 1);
+
+    public void EndWatch() => Volatile.Read(ref watch)!.End(new FileFault(FileFaultKind.Other, FilePath.Parse(Rig.Home), "the system lost the watch"));
+
+    public IWatch Watch(FilePath folder, int most)
+    {
+        var opened = (Watching)inner.Watch(folder, most);
+        Volatile.Write(ref watch, opened);
+        return opened;
+    }
 
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) =>
         Interlocked.Exchange(ref failing, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
@@ -209,5 +220,4 @@ sealed class Platform(MemoryFiles inner) : IFiles
     public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
     public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
     public ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default) => inner.DeleteAsync(path, tree, ct);
-    public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
 }

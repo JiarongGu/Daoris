@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Daoris.Hal;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Xunit;
 using static Daoris.Configuration.ConfigurationService;
@@ -92,6 +94,35 @@ public sealed class ReloadTests
         await rig.Edit(Machine, Settings("false"));   // saved again, once the editor let go
         var changed = JsonNode.Parse((await rig.Told()).Body)!;
         Assert.Equal(Settings("false"), changed["changed"]![Machine]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_watch_that_ends_is_opened_again_and_the_folder_read_again_so_an_edit_no_watch_heard_is_told()
+    {
+        await using var rig = await Running(Settings("\"allow\""));
+        var reopening = rig.Store.Hold(changes => changes.Messages.Any(m => m.Message.Kind == HalProtocol.OpenWatch));
+
+        rig.Platform.EndWatch();
+
+        await reopening;   // configuration's open again, held until the edit is made
+        await rig.Edit(Machine, Settings("false"));
+        rig.Store.Go();
+        var changed = JsonNode.Parse((await rig.Told()).Body)!;
+        Assert.Equal(Settings("false"), changed["changed"]![Machine]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_watch_not_given_again_is_told_rejected_with_its_sentence_and_configuration_serves_on_without_one()
+    {
+        await using var rig = await Running(Settings("\"allow\""));
+
+        await rig.Files.DeleteAsync(FilePath.Parse(Rig.Home) / Scope.Folder, tree: true);   // the watch ends with its folder, which is not there to watch again
+
+        var rejected = await rig.Told();
+        var reply = await rig.Served(Prepare, Builder);
+        Assert.Equal((Rejected, Scope.Folder, Prepared), (rejected.Kind, rejected.Subject, reply.Kind));
+        Assert.Contains(nameof(Fault.NotFound), rejected.Text);
+        Assert.Equal(2, rig.Record().Count(m => m.Message.Kind == HalProtocol.OpenWatch && m.From == rig.Config.Consumer));   // its start's and one again
     }
 
     [Theory]
