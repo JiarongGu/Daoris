@@ -147,7 +147,10 @@ beside a prepare. Each change the watch reports reads the folder again whole (`F
 second change waiting becomes the watch's one rescan, and either says only "read again". A file whose bytes are those
 in force stays as it was, one still broken is told again, and one no longer there leaves. A read the platform refuses
 (on Windows an editor often holds the file while it saves) changes nothing and is told `config.rejected@1`, its
-subject the folder, with its sentence; the save's end is a change of its own, which reads again, so nothing retries.
+subject the folder, with its sentence; the save's end is a change of its own, which reads again, so nothing retries. A
+watch that ends (its folder gone, or the system losing it) is opened again, once for that end, and the folder read
+again, so an edit no watch heard is read; one not given again is told `config.rejected@1`, its subject the folder,
+with its sentence, and configuration serves on without a watch, reading no edit on disk until it starts again.
 
 Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
 its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
