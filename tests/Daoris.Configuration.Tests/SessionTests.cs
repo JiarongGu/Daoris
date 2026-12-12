@@ -116,7 +116,7 @@ public sealed class SessionTests
     {
         var machine = $$"""
             { "version": 1, "defaults": { "harness": "{{harness}}", "doors": { "k": "ask", "n": false } },
-              "doors": { "a": { "kind": "door.allow@1", "is": "tool" }, "k": { "kind": "door.ask@1", "is": "mcp" },
+              "doors": { "a": { "kind": "door.*", "is": "tool" }, "k": { "kind": "door.ask@1", "is": "mcp" },
                          "n": { "kind": "door.refused@1", "is": "plugin" }, "h": { "kind": "kernel.consumer.open", "is": "tool" } } }
             """;
         await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
