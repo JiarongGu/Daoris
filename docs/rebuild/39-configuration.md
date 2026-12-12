@@ -62,19 +62,20 @@ by their attributes.
   what was written stays as written.
 
 ## Sessions
-- **Prepare.** The runtime sends `config.session.prepare@1`, its attributes the logical session's id (`session`) and
-  its attempt (`attempt`, a number), and its role (`role`) and place (`workspace`, and `repository` or `room`, never
-  both: prepare refuses a place that names both, as it refuses one that lacks its session, attempt or role, answering
-  `config.refused@1` with a sentence). A resend is recognised by the session's id and attempt, opens no second
-  consumer, and is answered with what is in force at the resend. Configuration resolves the profile from the files in
-  force, registers its rule set if no live session carries that profile yet, opens the session's consumer as its own
-  child (one per attempt; it lives one run), with `kind=agent`, `role`, `place` (its scopes by name, widest first, the
-  machine's left out: `workspaces/w`, `repositories/r`), `session`, `provider` (from the cast, where it names one) and
-  `profile` (the profile hash), joins it to the queues the role serves, groups that read the role's work kinds (slice
-  9), and replies `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment,
-  cast), the two hashes and the revision. A step that fails (a scope's name refused, a verb the kernel refuses) is
-  answered `config.refused@1` with its sentence, the set the attempt registered retired; the open is the last step, so
-  no failure leaves a consumer. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
+- **Prepare.** The runtime sends `config.session.prepare@1`, its attributes the logical session's id (`session`) and its
+  attempt (`attempt`, a number), and its role (`role`) and place (`workspace`, and `repository` or `room`, never both:
+  prepare refuses a place that names both, as it refuses one that lacks its session, attempt or role, answering
+  `config.refused@1` with a sentence). A resend is recognised by the session's id and attempt, opens no second consumer,
+  and is answered with what its session is judged by at the resend: what is in force, unless a switch that failed left
+  the session on an older profile (A change while running). Configuration resolves the profile from the files in force,
+  registers its rule set if no live session carries that profile yet, opens the session's consumer as its own child (one
+  per attempt; it lives one run), with `kind=agent`, `role`, `place` (its scopes by name, widest first, the machine's
+  left out: `workspaces/w`, `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile`
+  (the profile hash), joins it to the queues the role serves, groups that read the role's work kinds (slice 9), and
+  replies `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast),
+  the two hashes and the revision. A step that fails (a scope's name refused, a verb the kernel refuses) is answered
+  `config.refused@1` with its sentence, the set the attempt registered retired; the open is the last step, so no failure
+  leaves a consumer. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
   (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the prepare) the
   kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
   configuration, its answer refused, ends the consumer, unless a reply of that attempt was accepted before. Slice 4
@@ -159,20 +160,23 @@ message is judged by the new set, never by both or neither), and retires the set
 one profile switch together, in one reload. The runtime is told `config.given.changed@1` about the session's consumer,
 what is given now, where the given hash changed: what a harness was started with applies at its next attempt, or live
 where its driver can, and the record says which; a change in what is given registers no rule, and the consumer's
-`provider` stays as its open set it. Each session's reply is rebuilt from what is in force, so a resend is answered
-with it. `config.changed@1` is told last, once every session is judged by what it says. A program already running
-behind a door later closed is the runtime's to stop.
+`provider` stays as its open set it. Each session switched has its reply rebuilt from what is in force, so a resend
+is answered with it; a session whose switch failed keeps its reply, what it is judged by. `config.changed@1` is told
+last, with the files' revision; `config.rejected@1`, told before it, names each session still judged by an older
+profile. A program already running behind a door later closed is the runtime's to stop.
 
 A reload that fails partway leaves every session on one set. The new set is registered before the switch, and the
 switch is one verb, so a session is on its old set until its switch is admitted and on the new from then. A step that
 fails before the switch leaves its session as it was, on its old set, the set it registered retired; one after it (the
 old set's retirement, the given change's tell) leaves it on the new. Either is told `config.rejected@1` with its
 sentence, its subject the session, naming the profile the session is judged by; the files read stay in force, so later
-prepares resolve from them, and the next reload tries the switch again. A switch the kernel refuses because the
-session's consumer ended (a session may end itself; `Core.OnlyLiveAttrs`) forgets the session, as a release that finds
-its consumer ended does: its sets are retired where no one carries them, and nothing is told. Rejected: undoing the sessions already
-switched when a later one fails, which adds steps that can fail and leaves the new settings in force for no one; and
-stopping at the first failure, which leaves every later session on its old set for one session's refusal.
+prepares resolve from them. Only a failed switch is tried again at the next reload, since its session keeps its old
+revision; a refused tell of a given change is not, its session's revision being current already. A switch the kernel
+refuses because the session's consumer ended (a session may end itself; `Core.OnlyLiveAttrs`) forgets the session, as
+a release that finds its consumer ended does: its sets are retired where no one carries them, and nothing is told.
+Rejected: undoing the sessions already switched when a later one fails, which adds steps that can fail and leaves the
+new settings in force for no one; and stopping at the first failure, which leaves every later session on its old set
+for one session's refusal.
 
 ## Asks and "always"
 Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once
