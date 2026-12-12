@@ -31,8 +31,8 @@ by their attributes.
 
 ## The settings
 - **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
-  `settings/rooms/<name>.json`, each with a machine-written `<name>.grants.json` beside it, which holds only its roles'
-  door cells, each `"allow"` (a scope whose name ends `.grants` is refused). Plain JSON with a `version`; another
+  `settings/rooms/<name>.json`, each with a `<name>.grants.json` beside it (an "always" writes it, and a write may), which
+  holds only its roles' door cells, each `"allow"` (a scope whose name ends `.grants` is refused). Plain JSON with a `version`; another
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
 - **Shape**, the same at every scope: `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
@@ -56,19 +56,21 @@ by their attributes.
   of a door replaces a wider one whole, its origin kept as the door's `declared.<door>`; a cell of a door no file of the
   place declares is not in the profile.
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (a door on it, or `full`'s
-  allow of everything else where no door refuses it), sends it: the scope by its name (`scope`: `machine`,
-  `workspaces/w`), the hash of the file's bytes it replaces (`replaces`, empty for a file that does not exist yet) and
-  the scope's whole text as its body. The gate judges the sender, and nothing else does. The hash is checked against the
+  allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
+  `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
+  empty for a file that does not exist yet) and the file's whole text as its body. The gate judges the sender, and
+  nothing else does. The hash is checked against the
   file on disk now, not the one in force, so an edit on disk is never overwritten unseen, one the watch has yet to
   report or one that does not parse; a stale hash is refused `config.refused@1` with a sentence naming the file's hash
   now, and a text that does not parse with the sentence a file's read gives, nothing written either way. Otherwise the
   file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
   `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
-  is on disk only until a reload reads (A change while running). A write names a scope's own file, and a grants file's name is
-  refused: an "always" writes only the grants files, whole from the grants in force, so what was written stays as
-  written. Rejected: writes to a grants file, which could put there only allows, as the scope's own file can, in a file
-  always rewrites whole. A grant is undone by an edit of its file by hand, as a person may edit any: the watch sees it,
-  and a file that does not parse keeps the last good one in force and is told `config.rejected@1`.
+  is on disk only until a reload reads (A change while running). A grants file a write names is read in the grants'
+  shape, and such a write is how the window undoes an "always": a scope's own file is read before its grants, so no
+  cell there takes a grant back. An "always" writes only the grants files, whole from the cells in force, so what a
+  write put in a scope's own file stays as written, and in a grants file its cells stay where the text's layout does
+  not. A person may also edit any file by hand: the watch sees it, and a file that does not parse keeps the last good
+  one in force and is told `config.rejected@1`.
 - **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
   `repository` or `room`; one naming no role, or both a repository and a room, is refused as a prepare is), and the
   gate judges it as it judges a write. It is answered `config.explained@1`: what a session of that role at that place
@@ -295,8 +297,8 @@ a protocol project when a caller outside it comes (the runtime, layer 3, or the 
    `Folder.WriteAsync` writes through the lease before the reload, its cause `grant`; `config.asks` takes as many asks
    as the kernel lets a group hold.
 8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`). Built 2026-12-13:
-   `ConfigurationService` serves both in its one loop; `Scope.Named` finds the scope a write names, refusing a grants
-   file's; `SettingsFile.Replacing` checks the hash it replaces against the file's bytes on disk (`Folder.OnDiskAsync`)
+   `ConfigurationService` serves both in its one loop; `Scope.Named` finds the file a write names, a scope's own or its
+   grants; `SettingsFile.Replacing` checks the hash it replaces against the file's bytes on disk (`Folder.OnDiskAsync`)
    and its text as a file's read takes it; `Folder.WriteAsync` writes it before the reload, its cause `write` and its
    sender; `Explanation` is explain's answer, from `Profile.Resolve` and the files in force (`Folder.Hashed`); a prepare
    and an explain read the role and the place alike (`Sessions.Where`).

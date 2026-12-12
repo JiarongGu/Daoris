@@ -40,14 +40,10 @@ public sealed record Scope
     public static Scope Repository(string name) => new(Repositories, name);
     public static Scope Room(string name) => new(Rooms, name);
 
-    /// <summary>The scope a write names by its <see cref="Name"/>, whose own file it writes. A grants file's name is refused, since only an "always" writes
-    /// one, as is a name no scope has.</summary>
-    public static Scope Named(string? name) => Of($"{Folder}/{name}{Json}") switch
-    {
-        (var scope, false) => scope,
-        (_, true) => throw new ArgumentException($"the scope {name} is refused: it names a grants file, which only an always writes"),
-        null => throw new ArgumentException($"the scope {name} is refused: it names no scope, where machine, or a workspace, a repository or a room by its folder and name, is expected"),
-    };
+    /// <summary>The file a write names, as <see cref="File"/> names it: by its scope's <see cref="Name"/>, or with `.grants` after it for the grants beside
+    /// it. A name no scope has is refused.</summary>
+    public static string Named(string? name) => Of($"{Folder}/{name}{Json}") is ({ } scope, var grants) ? scope.File(grants) : throw new ArgumentException(
+        $"the scope {name} is refused: it names no scope, where machine, or a workspace, a repository or a room by its folder and name, is expected");
 
     /// <summary>The file's name under Daoris's home: the scope's settings, or the grants beside them.</summary>
     public string File(bool grants) => $"{Folder}/{Name}{(grants ? Grants : "")}{Json}";
@@ -112,15 +108,16 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         return JsonSerializer.Serialize(new { version = 1, roles });
     }
 
-    /// <summary>A write's text for the scope's own file, as the file will be read, checked against the file's bytes now (none where there is no file):
-    /// refused where the hash it replaces is not theirs (empty for no file), with a sentence naming theirs, then where it does not read.</summary>
-    public static SettingsFile Replacing(string text, Scope scope, string replaces, byte[]? now)
+    /// <summary>A write's text for a file, by its name under Daoris's home, as the file will be read, checked against the file's bytes now (none where there
+    /// is no file): refused where the hash it replaces is not theirs (empty for no file), with a sentence naming theirs, then where it does not read.</summary>
+    public static SettingsFile Replacing(string text, string file, string replaces, byte[]? now)
     {
         var current = now is null ? "" : Hashes.Of(now);
         if (replaces != current)
-            throw new InvalidOperationException($"{scope.File(grants: false)} is refused: it replaces {(replaces == "" ? "no file" : replaces)}, where {(current == ""
+            throw new InvalidOperationException($"{file} is refused: it replaces {(replaces == "" ? "no file" : replaces)}, where {(current == ""
                 ? "there is no file now" : $"the file's hash now is {current}")}");
-        return Read(Encoding.UTF8.GetBytes(text), scope);
+        var (scope, grants) = Scope.Of(file)!.Value;
+        return Read(Encoding.UTF8.GetBytes(text), scope, grants);
     }
 
     sealed class Reader(string file, bool grants)

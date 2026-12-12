@@ -23,10 +23,10 @@ public sealed class ConfigurationService
     /// the sentence.</summary>
     public const string Prepare = "config.session.prepare@1", Release = "config.session.release@1", Prepared = "config.session.prepared@1",
         Released = "config.session.released@1", Refused = "config.refused@1";
-    /// <summary>The window's and the assistant's requests, which the gate alone judges, and their answers: a write carries a scope by its name (`scope`), the
-    /// hash of the file's bytes it replaces (`replaces`, empty or absent for no file) and the scope's whole text as its body, answered written, its body
-    /// the revision then in force (`revision`); an explain carries a role and a place as a prepare does, answered explained, its body
-    /// <see cref="Explanation"/>.</summary>
+    /// <summary>The window's and the assistant's requests, which the gate alone judges, and their answers: a write carries the file it writes by its scope's
+    /// name (`scope`, with `.grants` after it for the grants), the hash of the file's bytes it replaces (`replaces`, empty or absent for no file) and the
+    /// file's whole text as its body, answered written, its body the revision then in force (`revision`) and whether the write is in force (`inForce`); an
+    /// explain carries a role and a place as a prepare does, answered explained, its body <see cref="Explanation"/>.</summary>
     public const string Write = "config.write@1", Explain = "config.explain@1", Written = "config.written@1", Explained = "config.explained@1";
 
     /// <summary>Configuration's request to whoever is at the window, read by the window's group (note 39), `re` the kernel's ask and its deadline the ask's:
@@ -154,19 +154,18 @@ public sealed class ConfigurationService
         return handle.Acknowledge(read.Receipt, Refusal(m, "configuration does not serve it"));
     }
 
-    /// <summary>A write, whoever the gate let send it: the scope's own file written whole through the lease where the hash it replaces is the file's on disk
-    /// now, not the one in force, so an edit the watch has yet to report is never overwritten, and its text reads; then a reload, its cause the write and
-    /// its sender, and the answer the revision then in force and whether the write is in force (`inForce`): a reload that cannot read leaves it on disk
-    /// only, until the next reload that reads. Anything else is refused with its sentence, nothing written.</summary>
+    /// <summary>A write, whoever the gate let send it: the file it names, a scope's or its grants, written whole through the lease where the hash it replaces
+    /// is the file's on disk now, not the one in force, so an edit on disk before the write is not overwritten, and its text reads as that file; then a
+    /// reload, its cause the write and its sender, and the answer the revision then in force and whether the write is in force (`inForce`): a reload that
+    /// cannot read leaves it on disk only, until the next reload that reads. Anything else is refused with its sentence, nothing written.</summary>
     async Task WriteAsync(Read read)
     {
         var m = read.Message.Message;
         string name;
         try
         {
-            var scope = Scope.Named(Sessions.Text(m, "scope"));
-            name = scope.File(grants: false);
-            SettingsFile.Replacing(m.Body, scope, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
+            name = Scope.Named(Sessions.Text(m, "scope"));
+            SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
         catch (Exception e)

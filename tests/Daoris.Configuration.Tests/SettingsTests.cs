@@ -145,10 +145,10 @@ public sealed class SettingsTests
     [Theory]
     [InlineData("machine", "settings/machine.json")]
     [InlineData("rooms/m", "settings/rooms/m.json")]
-    [InlineData("machine.grants", "it names a grants file")]
+    [InlineData("machine.grants", "settings/machine.grants.json")]
     [InlineData(null, "it names no scope")]
-    public void A_write_names_a_scopes_own_file_and_a_grants_file_or_a_name_no_scope_has_is_refused(string? name, string named) =>
-        Assert.Contains(named, Record.Exception(() => Scope.Named(name))?.Message ?? Scope.Named(name).File(grants: false));
+    public void A_write_names_a_scopes_file_or_its_grants_and_a_name_no_scope_has_is_refused(string? name, string named) =>
+        Assert.Contains(named, Record.Exception(() => Scope.Named(name))?.Message ?? Scope.Named(name));
 
     const string Good = """{ "version": 1 }""", Edited = """{ "version": 1, "roles": { "builder": {} } }""";
 
@@ -161,8 +161,8 @@ public sealed class SettingsTests
     public void A_write_replaces_only_the_files_bytes_now_naming_their_hash_where_it_does_not_and_only_with_a_text_a_files_read_takes(
         string? now, string? replaced, string text, string? refused)
     {
-        var why = Record.Exception(() => SettingsFile.Replacing(text, Scope.Machine, replaced is null ? "" : Rig.Sha(replaced), now is null ? null : Encoding.UTF8.GetBytes(now)))
-            ?.Message;
+        var why = Record.Exception(() => SettingsFile.Replacing(text, Scope.Machine.File(grants: false), replaced is null ? "" : Rig.Sha(replaced),
+            now is null ? null : Encoding.UTF8.GetBytes(now)))?.Message;
 
         if (refused is null) Assert.Null(why);
         else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : now is null ? "no file" : Rig.Sha(now), why);
