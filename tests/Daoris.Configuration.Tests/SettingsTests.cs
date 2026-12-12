@@ -67,19 +67,23 @@ public sealed class SettingsTests
     [Theory]
     [InlineData(""" "roles": { "builder": { "queues": { "q": true } } } """, "p=work.p@1; q=work.q@1",
         "declared.queues.p=settings/machine.json queues.p; declared.queues.q=settings/machine.json queues.q; queues.p=settings/machine.json roles.builder.queues.p; queues.q=settings/repositories/r.json roles.builder.queues.q")]
-    [InlineData(""" "queues": { "p": "work.*" } """, "p=work.*", "declared.queues.p=settings/repositories/r.json queues.p; queues.p=settings/machine.json roles.builder.queues.p")]
     [InlineData(""" "defaults": { "queues": { "p": false, "x": true } }, "roles": { "reviewer": { "queues": { "q": true } } } """, "", "")]
-    public void A_roles_queues_are_those_its_blocks_serve_that_a_file_of_the_place_declares_each_as_its_narrowest_declaration_says_with_both_origins(
-        string repository, string queues, string origins)
+    public void A_roles_queues_are_those_its_blocks_serve_that_a_file_of_the_place_declares_with_both_origins(string repository, string queues, string origins)
     {
-        const string Declares = """ "queues": { "p": "work.p@1", "q": "work.q@1" }, "roles": { "builder": { "queues": { "p": true } } } """;
-
-        var profile = Profile.Resolve([SettingsFile.Read(Text(Declares), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
+        var profile = Profile.Resolve([SettingsFile.Read(Text(Queues), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
             new Place("w", Repository: "r"), "builder");
 
         Assert.Equal(queues, string.Join("; ", profile.Queues.Select(q => $"{q.Key}={q.Value}")));
         Assert.Equal(origins, string.Join("; ", profile.Origins.Where(o => o.Key.Contains("queues.")).Select(o => $"{o.Key}={o.Value.File} {o.Value.Path}")));
     }
+
+    const string Queues = """ "queues": { "p": "work.p@1", "q": "work.q@1" }, "roles": { "builder": { "queues": { "p": true } } } """;
+
+    [Theory]
+    [InlineData("work.q@1", null)]
+    [InlineData("work.other@1", "settings/workspaces/w.json is refused: queues.q is \"work.other@1\", where \"work.q@1\", as settings/machine.json declares it, is expected")]
+    public void A_queue_is_one_name_with_one_kind_so_a_file_declaring_it_with_another_kind_than_another_file_is_refused_naming_both(string kind, string? sentence) =>
+        Assert.Equal(sentence, SettingsFile.Read(Text($$""" "queues": { "q": "{{kind}}" } """), Scope.Workspace("w")).Clash([SettingsFile.Read(Text(Queues), Scope.Machine)]));
 
     [Theory]
     [InlineData(false)]

@@ -13,6 +13,7 @@ public sealed class StartTests
     [InlineData("machine.json machine.grants.json workspaces/w.json repositories/r.grants.json rooms/m.json notes.txt",
         "machine.json machine.grants.json repositories/r.grants.json rooms/m.json workspaces/w.json", "")]
     [InlineData("machine.json workspaces/w.json:bad", "machine.json", "workspaces/w.json")]
+    [InlineData("machine.json:q=work.a@1 workspaces/w.json:q=work.b@1", "machine.json", "workspaces/w.json")]
     public async Task A_start_makes_its_folder_on_a_first_run_and_tells_each_file_it_loaded_by_its_hash_the_revision_over_them_and_each_file_refused(
         string? there, string loaded, string rejected)
     {
@@ -20,7 +21,12 @@ public sealed class StartTests
         foreach (var file in Split(there ?? ""))
         {
             var (path, how) = (file.Split(':')[0], file.Split(':').ElementAtOrDefault(1));
-            written[$"{Scope.Folder}/{path}"] = how == "bad" ? """{ "version": 2 }""" : $$"""{ "version": 1, "roles": { "{{path}}": {} } }""";
+            written[$"{Scope.Folder}/{path}"] = how switch
+            {
+                "bad" => """{ "version": 2 }""",
+                ['q', '=', .. var kind] => $$"""{ "version": 1, "queues": { "q": "{{kind}}" } }""",
+                _ => $$"""{ "version": 1, "roles": { "{{path}}": {} } }""",
+            };
         }
 
         await using var rig = await Rig.Open(there is null ? null : await Rig.Holding(written.Select(w => (w.Key, Encoding.UTF8.GetBytes(w.Value)))));
@@ -30,8 +36,9 @@ public sealed class StartTests
         var hashes = load.GetProperty("files");
         Assert.Equal(Names(loaded).ToDictionary(name => name, name => Rig.Sha(written[name])), hashes.Deserialize<Dictionary<string, string>>());
         Assert.Equal(Rig.Sha(hashes.GetRawText()), load.GetProperty("revision").GetString());
-        Assert.Equal(Names(rejected).Select(name => (name, Refusal(name, written[name]))),
-            told.Where(m => m.Kind == ConfigurationService.Rejected).Select(m => (m.Subject, m.Text ?? "")));
+        var files = Names(loaded).Select(name => Read(name, written[name])).ToList();
+        Assert.Equal(Names(rejected).Select(name => (name, Record.Exception(() => Read(name, written[name]))?.Message ?? Read(name, written[name]).Clash(files))),
+            told.Where(m => m.Kind == ConfigurationService.Rejected).Select(m => (m.Subject, m.Text)));
         Assert.Equal(EntryKind.Folder, (await rig.Files.StatAsync(FilePath.Parse(Rig.Home) / Scope.Folder))?.Kind);
     }
 
@@ -39,9 +46,9 @@ public sealed class StartTests
 
     static IEnumerable<string> Names(string paths) => Split(paths).Select(path => $"{Scope.Folder}/{path}");
 
-    static string Refusal(string name, string content)
+    static SettingsFile Read(string name, string content)
     {
         var (scope, grants) = Scope.Of(name)!.Value;
-        return Assert.Throws<FormatException>(() => SettingsFile.Read(content, scope, grants)).Message;
+        return SettingsFile.Read(content, scope, grants);
     }
 }
