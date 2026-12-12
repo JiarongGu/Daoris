@@ -11,9 +11,9 @@ public sealed class SessionTests
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
 
     [Theory]
-    [InlineData(null, "w", "r", null, """{ "harness": "full", "doors": {}, "env": {}, "cast": {} }""")]
-    [InlineData("""{ "version": 1, "doors": { "d": { "kind": "tool.run@1", "is": "tool" } }, "roles": { "builder": { "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" } } } }""",
-        "w", null, "m", """{ "harness": "full", "doors": { "d": { "kind": "tool.run@1", "is": "tool", "cell": "allow" } }, "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" } }""")]
+    [InlineData(null, "w", "r", null, """{ "harness": "full", "doors": {}, "env": {}, "cast": {}, "queues": {} }""")]
+    [InlineData("""{ "version": 1, "doors": { "d": { "kind": "tool.run@1", "is": "tool" } }, "queues": { "q": "work.q@1" }, "roles": { "builder": { "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" }, "queues": { "q": true } } } }""",
+        "w", null, "m", """{ "harness": "full", "doors": { "d": { "kind": "tool.run@1", "is": "tool", "cell": "allow" } }, "env": { "A": "1" }, "cast": { "provider": "p", "model": "m" }, "queues": { "q": "work.q@1" } }""")]
     public async Task A_prepare_is_answered_with_its_consumer_what_is_given_the_two_hashes_and_the_revision_and_the_consumer_passes_by_its_profiles_set(
         string? machine, string workspace, string? repository, string? room, string given)
     {

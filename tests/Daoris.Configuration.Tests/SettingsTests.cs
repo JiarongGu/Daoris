@@ -51,10 +51,10 @@ public sealed class SettingsTests
     }
 
     [Theory]
-    [InlineData(""" "doors": { "d": { "kind": "mcp.*", "is": "mcp" } } """, "d=mcp.* Mcp Allow", "declared.d=settings/repositories/r.json doors.d")]
-    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=tool.run@1 Tool Allow", "declared.d=settings/machine.json doors.d")]
+    [InlineData(""" "doors": { "d": { "kind": "mcp.*", "is": "mcp" } } """, "d=mcp.* Mcp Allow", "declared.doors.d=settings/repositories/r.json doors.d")]
+    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=tool.run@1 Tool Allow", "declared.doors.d=settings/machine.json doors.d")]
     [InlineData(""" "doors": { "e": { "kind": "mcp.call@1", "is": "mcp" } } """, "d=tool.run@1 Tool Allow; e=mcp.call@1 Mcp Allow",
-        "declared.d=settings/machine.json doors.d; declared.e=settings/repositories/r.json doors.e")]
+        "declared.doors.d=settings/machine.json doors.d; declared.doors.e=settings/repositories/r.json doors.e")]
     public void The_doors_are_the_declared_ones_each_as_its_narrowest_declaration_says_with_that_declarations_origin(string repository, string doors, string origins)
     {
         var profile = Profile.Resolve([SettingsFile.Read(Text(Declares), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
@@ -62,6 +62,23 @@ public sealed class SettingsTests
 
         Assert.Equal(doors, string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
         Assert.Equal(origins, string.Join("; ", profile.Origins.Select(o => $"{o.Key}={o.Value.File} {o.Value.Path}")));
+    }
+
+    [Theory]
+    [InlineData(""" "roles": { "builder": { "queues": { "q": true } } } """, "p=work.p@1; q=work.q@1",
+        "declared.queues.p=settings/machine.json queues.p; declared.queues.q=settings/machine.json queues.q; queues.p=settings/machine.json roles.builder.queues.p; queues.q=settings/repositories/r.json roles.builder.queues.q")]
+    [InlineData(""" "queues": { "p": "work.*" } """, "p=work.*", "declared.queues.p=settings/repositories/r.json queues.p; queues.p=settings/machine.json roles.builder.queues.p")]
+    [InlineData(""" "defaults": { "queues": { "p": false, "x": true } }, "roles": { "reviewer": { "queues": { "q": true } } } """, "", "")]
+    public void A_roles_queues_are_those_its_blocks_serve_that_a_file_of_the_place_declares_each_as_its_narrowest_declaration_says_with_both_origins(
+        string repository, string queues, string origins)
+    {
+        const string Declares = """ "queues": { "p": "work.p@1", "q": "work.q@1" }, "roles": { "builder": { "queues": { "p": true } } } """;
+
+        var profile = Profile.Resolve([SettingsFile.Read(Text(Declares), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
+            new Place("w", Repository: "r"), "builder");
+
+        Assert.Equal(queues, string.Join("; ", profile.Queues.Select(q => $"{q.Key}={q.Value}")));
+        Assert.Equal(origins, string.Join("; ", profile.Origins.Where(o => o.Key.Contains("queues.")).Select(o => $"{o.Key}={o.Value.File} {o.Value.Path}")));
     }
 
     [Theory]
@@ -85,14 +102,16 @@ public sealed class SettingsTests
 
     const string Base = """
         { "version": 1,
-          "doors": { "d": { "kind": "tool.run@1", "is": "tool" }, "e": { "kind": "mcp.call@1", "is": "mcp" } },
-          "defaults": { "harness": "full", "doors": { "d": "ask" }, "env": { "A": "1", "B": "2" }, "cast": { "provider": "p", "model": "m1" } } }
+          "doors": { "d": { "kind": "tool.run@1", "is": "tool" }, "e": { "kind": "mcp.call@1", "is": "mcp" } }, "queues": { "q": "work.a@1" },
+          "defaults": { "harness": "full", "doors": { "d": "ask" }, "env": { "A": "1", "B": "2" }, "cast": { "provider": "p", "model": "m1" },
+                        "queues": { "q": true } } }
         """;
 
     const string Reordered = """
         {
-          "defaults": { "cast": { "model": "m1",   "provider": "p" }, "env": { "B": "2", "A": "1" },
+          "defaults": { "queues": { "q": true }, "cast": { "model": "m1",   "provider": "p" }, "env": { "B": "2", "A": "1" },
                         "doors": { "d": "ask" }, "harness": "full" },
+          "queues": { "q": "work.a@1" },
           "doors": { "e": { "is": "mcp", "kind": "mcp.call@1" },
                      "d": { "kind": "tool.run@1", "is": "tool" } },
           "version": 1
@@ -102,6 +121,7 @@ public sealed class SettingsTests
     [Theory]
     [InlineData("\"m1\"", "\"m2\"", false, true)]
     [InlineData("\"A\": \"1\"", "\"A\": \"3\"", false, true)]
+    [InlineData("\"work.a@1\"", "\"work.b@1\"", false, true)]
     [InlineData("\"d\": \"ask\"", "\"d\": \"allow\"", true, false)]
     [InlineData("\"full\"", "\"restricted\"", true, false)]
     [InlineData(Base, Reordered, false, false)]
@@ -121,7 +141,7 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
-        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env or cast is expected")]
+        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, env, cast or queues is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "doors": { "d": true } } } }""", false,
         "settings/workspaces/w.json is refused: roles.builder.doors.d is true, where false, \"ask\" or \"allow\" is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "harness": "restricted" } } }""", true,
@@ -131,6 +151,9 @@ public sealed class SettingsTests
         "settings/workspaces/w.json is refused: it holds doors.d.address, where kind or is is expected")]
     [InlineData("""{ "version": 1, "doors": { "d": { "kind": "", "is": "tool" } } }""", false,
         "settings/workspaces/w.json is refused: doors.d.kind is \"\", where a kind or a glob is expected")]
+    [InlineData("""{ "version": 1, "queues": { "q": "" } }""", false, "settings/workspaces/w.json is refused: queues.q is \"\", where a kind or a glob is expected")]
+    [InlineData("""{ "version": 1, "roles": { "builder": { "queues": { "q": "yes" } } } }""", false,
+        "settings/workspaces/w.json is refused: roles.builder.queues.q is \"yes\", where true or false is expected")]
     public void A_file_the_shape_does_not_hold_is_refused_with_one_sentence(string text, bool grants, string sentence) =>
         Assert.Equal(sentence, Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Workspace("w"), grants)).Message);
 
