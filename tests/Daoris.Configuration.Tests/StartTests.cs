@@ -35,6 +35,8 @@ public sealed class StartTests
     [InlineData("machine.json machine.grants.json workspaces/w.json repositories/r.grants.json rooms/m.json notes.txt",
         "machine.json machine.grants.json repositories/r.grants.json rooms/m.json workspaces/w.json", "")]
     [InlineData("machine.json workspaces/w.json:bad", "machine.json", "workspaces/w.json")]
+    [InlineData("machine.json:bom", "machine.json", "")]
+    [InlineData("workspaces/w.json:bytes", "", "workspaces/w.json")]
     public async Task A_start_makes_its_folder_on_a_first_run_and_tells_each_file_it_loaded_by_its_hash_the_revision_over_them_and_each_file_refused(
         string? there, string loaded, string rejected)
     {
@@ -44,8 +46,15 @@ public sealed class StartTests
         if (there is not null) await files.CreateFolderAsync(folder);
         foreach (var file in Split(there ?? ""))
         {
-            var (path, bad) = (file.Split(':')[0], file.EndsWith(":bad", StringComparison.Ordinal));
-            var content = Encoding.UTF8.GetBytes(bad ? """{ "version": 2 }""" : $$"""{ "version": 1, "roles": { "{{path}}": {} } }""");
+            var (path, how) = (file.Split(':')[0], file.Split(':').ElementAtOrDefault(1));
+            var good = Encoding.UTF8.GetBytes($$"""{ "version": 1, "roles": { "{{path}}": {} } }""");
+            byte[] content = how switch
+            {
+                "bad" => Encoding.UTF8.GetBytes("""{ "version": 2 }"""),
+                "bom" => [.. Encoding.UTF8.GetPreamble(), .. good],
+                "bytes" => [.. Encoding.UTF8.GetBytes("{ \"version\": 1, \"roles\": { \"r"), 0xFF, .. Encoding.UTF8.GetBytes("\": {} } }")],
+                _ => good,
+            };
             await files.CreateFolderAsync((folder / path).Parent!.Value);
             await files.WriteWholeAsync(folder / path, content);
             written[$"{Scope.Folder}/{path}"] = content;
@@ -58,7 +67,7 @@ public sealed class StartTests
         var hashes = load.GetProperty("files");
         Assert.Equal(Names(loaded).ToDictionary(name => name, name => Sha(written[name])), hashes.Deserialize<Dictionary<string, string>>());
         Assert.Equal(Sha(Encoding.UTF8.GetBytes(hashes.GetRawText())), load.GetProperty("revision").GetString());
-        Assert.Equal(Names(rejected).Select(name => (name, $"{name} is refused: version is 2, where 1 is expected")),
+        Assert.Equal(Names(rejected).Select(name => (name, Refusal(name, written[name]))),
             told.Where(m => m.Kind == ConfigurationService.Rejected).Select(m => (m.Subject, m.Text ?? "")));
         Assert.Equal(EntryKind.Folder, (await files.StatAsync(folder))?.Kind);
     }
@@ -68,6 +77,12 @@ public sealed class StartTests
     static IEnumerable<string> Names(string paths) => Split(paths).Select(path => $"{Scope.Folder}/{path}");
 
     static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    static string Refusal(string name, byte[] content)
+    {
+        var (scope, grants) = Scope.Of(name)!.Value;
+        return Assert.Throws<FormatException>(() => SettingsFile.Read(content, scope, grants)).Message;
+    }
 
     /// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter, and its members attached by their ids in the charter's
     /// order, as the surface attaches them: the Hal service over the platform's stand-ins, then configuration over Daoris's home in them.</summary>
