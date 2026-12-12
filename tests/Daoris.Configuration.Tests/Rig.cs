@@ -27,7 +27,7 @@ sealed class Rig : IAsyncDisposable
 
     Rig(MemoryFiles files)
     {
-        Files = files;
+        (Files, Platform) = (files, new Platform(files));
         Kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry, FakeClock.Lease);
         (Hal, Config, Runtime) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]));
     }
@@ -35,6 +35,9 @@ sealed class Rig : IAsyncDisposable
     public FakeClock Clock { get; } = new();
     public Held Store { get; } = new(new SqliteStore(":memory:"));
     public MemoryFiles Files { get; }
+
+    /// <summary>The files as the Hal service reaches them.</summary>
+    public Platform Platform { get; }
     public Microkernel Kernel { get; }
     public Handle Hal { get; }
     public Handle Config { get; }
@@ -44,7 +47,7 @@ sealed class Rig : IAsyncDisposable
     public static async Task<Rig> Open(MemoryFiles? files = null)
     {
         var rig = new Rig(files ?? new MemoryFiles());
-        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Files, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
+        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock)).RunAsync());
         rig.started = [.. rig.Set()];
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
@@ -185,4 +188,26 @@ sealed class Rig : IAsyncDisposable
         public Stored? Get(long seq) => inner.Get(seq);
         public void Dispose() => inner.Dispose();
     }
+}
+
+/// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail as a file an editor holds while it saves does.</summary>
+sealed class Platform(MemoryFiles inner) : IFiles
+{
+    public const string Held = "is held by another program";
+
+    int failing;
+
+    public void FailNextRead() => Volatile.Write(ref failing, 1);
+
+    public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) =>
+        Interlocked.Exchange(ref failing, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
+
+    public Stream OpenRead(FilePath path) => inner.OpenRead(path);
+    public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
+    public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
+    public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
+    public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
+    public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
+    public ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default) => inner.DeleteAsync(path, tree, ct);
+    public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
 }

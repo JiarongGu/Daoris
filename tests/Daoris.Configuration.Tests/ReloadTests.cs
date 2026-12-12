@@ -61,6 +61,22 @@ public sealed class ReloadTests
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Changed);
     }
 
+    [Fact]
+    public async Task A_read_of_the_folder_that_fails_is_told_rejected_with_its_sentence_and_the_next_edit_loads()
+    {
+        await using var rig = await Running(Settings("\"allow\""));
+        rig.Platform.FailNextRead();
+
+        await rig.Edit(Machine, Settings("false"));
+
+        var failed = await rig.Told();
+        Assert.Equal((Rejected, Scope.Folder), (failed.Kind, failed.Subject));
+        Assert.Contains(Platform.Held, failed.Text);
+        await rig.Edit(Machine, Settings("false"));   // saved again, once the editor let go
+        var changed = JsonNode.Parse((await rig.Told()).Body)!;
+        Assert.Equal(Settings("false"), changed["changed"]![Machine]!.GetValue<string>());
+    }
+
     [Theory]
     [InlineData("builder builder", "Denied Denied")]
     [InlineData("builder reviewer", "Denied Admitted")]
