@@ -10,15 +10,20 @@ using Xunit.Sdk;
 
 namespace Daoris.Configuration.Tests;
 
-/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the runtime (layer 3,
-/// not built) whose messages pass as a member's do; its members attached by their ids in the charter's order, as the surface attaches them: the Hal service
-/// over the platform's stand-ins, then configuration over Daoris's home in them, then the runtime's stand-in.</summary>
+/// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, stand-ins for the runtime (layer 3,
+/// not built) and the window's entry (the surface, not built), whose messages pass as a member's do; its members attached by their ids in the charter's order,
+/// as the surface attaches them: the Hal service over the platform's stand-ins, then configuration over Daoris's home in them, then the stand-ins.</summary>
 sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
 
-    static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "runtime")],
-        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("runtime"))]))]);
+    /// <summary>The window's group, which reads configuration's asks.</summary>
+    public const string Asks = "window.asks";
+
+    static readonly string[] Standing = ["runtime", "window"];
+
+    static readonly Charter Charter = new([.. Services.Charter.Members, .. Standing.Select(s => Attrs.None.With(Services.Attr, s))],
+        [.. Services.Charter.Rules, .. Standing.Select(s => new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of(s))])))]);
 
     readonly List<Task> runs = [];
     HashSet<string?> started = [];
@@ -27,7 +32,8 @@ sealed class Rig : IAsyncDisposable
     {
         (Files, Platform) = (files, new Platform(files));
         Kernel = Microkernel.Open(Store, Clock, Charter, FakeClock.Retry, FakeClock.Lease);
-        (Hal, Config, Runtime) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]));
+        (Hal, Config, Runtime, Window) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]),
+            Kernel.Attach(Kernel.Members[3]));
     }
 
     public FakeClock Clock { get; } = new();
@@ -41,7 +47,11 @@ sealed class Rig : IAsyncDisposable
     public Handle Config { get; }
     public Handle Runtime { get; }
 
-    /// <summary>The rig, its members started; then the runtime's stand-in joins a group watching what configuration tells while it runs.</summary>
+    /// <summary>The stand-in for the window's entry, where root comes in: what it answers is the person's answer.</summary>
+    public Handle Window { get; }
+
+    /// <summary>The rig, its members started; then the runtime's stand-in joins a group watching what configuration tells while it runs, and the window's
+    /// joins its group, which takes one ask at a time.</summary>
     public static async Task<Rig> Open(MemoryFiles? files = null)
     {
         var rig = new Rig(files ?? new MemoryFiles());
@@ -53,7 +63,18 @@ sealed class Rig : IAsyncDisposable
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { ConfigurationService.Changed, ConfigurationService.Rejected }, watches = true }),
         });
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
+        await rig.Window.DeclareAndJoinAsync(Asks, ["config.ask@1"], 1, FakeClock.Lease);
         return rig;
+    }
+
+    /// <summary>The next ask configuration puts to the window, as the window's group takes it.</summary>
+    public async Task<Read> Asked() => await Window.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the window's reads ended");
+
+    /// <summary>The person's answer to an ask: `once`, `refuse` or `always` (at a scope, by its name), with their sentence where given.</summary>
+    public Task<Sent> Answer(Read asked, string answer, string? scope = null, string? text = null)
+    {
+        var attrs = Attrs.None.With("answer", answer);
+        return Window.Acknowledge(asked.Receipt, new Message("config.answer@1", "window") { Attrs = scope is null ? attrs : attrs.With("scope", scope), Text = text });
     }
 
     const string Watching = "told";
@@ -148,6 +169,7 @@ sealed class Rig : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await Window.DisposeAsync();
         await Runtime.DisposeAsync();
         await Config.DisposeAsync();
         await Hal.DisposeAsync();
