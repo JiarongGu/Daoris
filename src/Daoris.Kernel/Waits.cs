@@ -19,10 +19,10 @@ sealed class Waits
     /// <summary>A take in the record, as its reader is handed it: a request's with a token, which fires as <see cref="Read.Ended"/> says.</summary>
     public Read Took(Handle handle, Take take, Stored message, IDisposable? attachment)
     {
-        if (!take.Request) return new Read(message, take.Receipt, take.Attempt, attachment, CancellationToken.None);
+        if (!take.Request) return new Read(message, take.Receipt, take.Attempt, attachment, false, CancellationToken.None);
         var taker = new Taker(handle);
         takes[take.Receipt] = taker;
-        return new Read(message, take.Receipt, take.Attempt, attachment, taker.Ended);
+        return new Read(message, take.Receipt, take.Attempt, attachment, true, taker.Ended);
     }
 
     /// <summary>What a batch in the record ended: each take's token that fires, each take, whose token goes, and then, so a caller never hears its

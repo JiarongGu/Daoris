@@ -140,6 +140,24 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task Hal_carries_out_the_act_it_took_and_never_an_observers_copy_of_it()
+    {
+        var held = new Held(new MemoryFiles());
+        await using var rig = await Rig.Open(held);
+        await rig.Tester.SendAsync(new Message(Kinds.AddressBind, Kinds.Kernel, "kernel")
+        {
+            Body = JsonSerializer.Serialize(new { name = "hal.copies", holder = rig.HalHandle.Consumer, observes = new { kind = "file.*" } }),
+        });   // Hal's consumer reads a copy of each file act beside the act
+        var delete = rig.Hal.DeleteAsync("/work", rig.Until);
+        (await held.Next()).LetGo();
+        Assert.True((await delete.WaitAsync(Patience.Token)).Done);
+        var (after, copy) = (rig.Hal.StatAsync("/", rig.Until), held.Next());   // the stat is read after the copy, and carried out once the copy's turn ends
+        var first = await Task.WhenAny(after, copy);
+        if (first == copy) (await copy).LetGo();
+        Assert.Same(after, first);   // the copy never reached the platform
+    }
+
+    [Fact]
     public async Task An_act_that_runs_past_its_lease_is_renewed_while_it_runs_and_answered()
     {
         var held = new Held(new MemoryFiles());

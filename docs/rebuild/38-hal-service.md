@@ -114,7 +114,8 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
 - **The service** reads what is at `hal` in order, through its handle, and carries out several acts at once (section
   5): each read takes its act (the take hands it the act's attachment and a token that fires for each cause
   `Read.Ended` names, which bounds a whole write, its content's copy included, and a delete); it acts, then acknowledges
-  the take with its answer.
+  the take with its answer. It carries out only its take of a request where the request waits (`Read.Request`): anything
+  else it reads, an observer's copy of an act among them, it only acknowledges.
 - **The calls** (`HalClient`) are each one call of the caller's own handle (`Handle.CallAsync`, slice 4) and return its
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
   said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel gives the service's answer to its

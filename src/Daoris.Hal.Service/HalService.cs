@@ -67,12 +67,13 @@ public sealed class HalService
         catch (Exception) { }   // the handle detached or the kernel stopped, which ended the take
     }
 
-    /// <summary>An act whose request ended while it waited its turn (its token fired) never runs: its take is only acknowledged.</summary>
+    /// <summary>Only the act Hal took runs, its take of the request where it waits: an observer's copy of it, or anything else read, is only acknowledged,
+    /// as is an act whose request ended while it waited its turn (its token fired).</summary>
     async Task Serve(Read read)
     {
         using var beside = read.Attachment;
         var m = read.Message.Message;
-        if (!m.Request || read.Message.From is not { } asker || read.Ended.IsCancellationRequested)
+        if (!read.Request || read.Message.From is not { } asker || read.Ended.IsCancellationRequested)
         {
             await Acknowledge(read).ConfigureAwait(false);
             return;

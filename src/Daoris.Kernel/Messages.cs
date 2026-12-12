@@ -37,10 +37,10 @@ public enum Verdict { Delivered, Scheduled, Held, Denied, Unread }
 public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 
 /// <summary>A message a read took (D26): its receipt, a take id unique to the take, which acknowledging, giving back or renewing names; the how-many-th read
-/// of it this is; what its sender attached, the reader's from now on unless it gives the take back; and for a request read where it waits, a token that
-/// fires when the take ends without this reader's answer (the request withdrawn or its maker ended, the take interrupted, the handle detached or the kernel
-/// stopped).</summary>
-public sealed record Read(Stored Message, long Receipt, int Attempt, IDisposable? Attachment, CancellationToken Ended);
+/// of it this is; what its sender attached, the reader's from now on unless it gives the take back; whether it is the take of a request where it waits, the
+/// act itself, which only this reader's answer ends (an observer's copy, or anything else, is not); and for such a take, a token that fires when the take
+/// ends without this reader's answer (the request withdrawn or its maker ended, the take interrupted, the handle detached or the kernel stopped).</summary>
+public sealed record Read(Stored Message, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended);
 
 /// <summary>What a call came to: its send's seq, and the answer with what its taker attached, or else the kernel's word (a notice's kind; none where a
 /// message that is no request went at once) and why where the kernel said. A call on a message that asks nothing and is scheduled for later (a timer)

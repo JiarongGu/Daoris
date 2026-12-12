@@ -80,8 +80,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   a handle's consumer and the addresses bound to it. What is at an address is owed in the record; what is about a
   consumer is owed in memory only, since it lives one run. A read takes (D26): `Handle.ReadAsync` waits until the
   consumer may read something, the loop steps its take, and the reader has a `Read` once the take is in the record: the
-  message, its receipt (a take id, unique to the take), the how-many-th read it is, what its sender attached, and for a
-  request read where it waits a token. A taken message is read again only once it is given back; the take of a
+  message, its receipt (a take id, unique to the take), the how-many-th read it is, what its sender attached, whether it
+  is the take of a request where it waits (`Read.Request`; an observer's copy is not), and for that take a token. A taken message is read again only once it is given back; the take of a
   request records that its act started. The taker ends the take by its receipt: `Acknowledge(receipt, answer?)`, a
   request with its answer, which ends it answered and is about its maker, and anything else with none; or
   `GiveBack(receipt, at)`, read again no sooner than the time given. A receipt not of a take the consumer holds changes
