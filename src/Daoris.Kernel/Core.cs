@@ -86,10 +86,10 @@ public sealed class State
         return false;
     }
 
-    /// <summary>When something next falls due: a timer, a request's deadline, a rule's end (a tick settles each of these, so one past is due at
-    /// once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
+    /// <summary>When something next falls due: a timer, the deadline of a request no one has taken, a rule's end (a tick settles each of these, so one
+    /// past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader). No time runs for a take.</summary>
     public DateTimeOffset? NextDue(DateTimeOffset now) => Timers.Values.Select(t => t.Message.NotBefore)
-        .Concat(Requests.Values.Select(r => (DateTimeOffset?)r.Deadline))
+        .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline))
         .Concat(Conditions.All.Select(c => c.Expires))
         .Concat(Pending.Values.SelectMany(l => l.Values).Select(p => p.NextAt).Where(t => t > now))
         .Where(t => t is not null).Min();
@@ -389,7 +389,8 @@ public static partial class Core
 
     static Sent Reply(State s, Changes x, Stored st, long to, DateTimeOffset now)
     {
-        if (!s.Requests.TryGetValue(to, out var open) || open.Deadline <= now) return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
+        if (!s.Requests.TryGetValue(to, out var open) || !open.Taken && open.Deadline <= now)
+            return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "the request is not open");
         // the holder answers by holding the request (a reply capability, as seL4's): whoever holds its box, the same for every principal
         if (!s.Reads(st.From!.Value, open.Holder)) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: $"only {open.Holder} answers it");
         if (open.Holds is { } held) return Answer(s, x, st, open, held, now);
@@ -532,12 +533,12 @@ public static partial class Core
         }
     }
 
-    /// <summary>A request ends without its answer: closed, and told to the box that took it, so an act no one waits for can stop. A box no one live reads is
-    /// told nothing; one its asker reads is told as any other, its take a wait apart from its call.</summary>
-    static void Abandon(State s, Changes x, OpenRequest r, string kind, DateTimeOffset now)
+    /// <summary>A request ends without its answer (withdrawn, or its asker ended): closed, and told to the box that took it, so an act no one waits for can
+    /// stop. A box no one live reads is told nothing; one its asker reads is told as any other, its take a wait apart from its call.</summary>
+    static void Abandon(State s, Changes x, OpenRequest r, DateTimeOffset now)
     {
         Close(s, x, r.Seq);
-        if (r.Taken) Tell(s, x, kind, r.Holder, r.Subject, r.Seq, now);
+        if (r.Taken) Tell(s, x, Kinds.Ended, r.Holder, r.Subject, r.Seq, now);
     }
 
     // ---- time ----
@@ -546,7 +547,7 @@ public static partial class Core
     {
         foreach (var t in s.Timers.Values.Where(t => t.Message.NotBefore <= now).OrderBy(t => t.Seq).ToList())
         {
-            if (!s.Timers.Remove(t.Seq)) continue;   // taken back, or its sender ended, by one due before it
+            if (!s.Timers.Remove(t.Seq)) continue;   // withdrawn, or its sender ended, by one due before it
             var d = Judge(s, t, now);
             var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
             var fired = d.Judged switch
@@ -558,7 +559,7 @@ public static partial class Core
             if (fired.Verdict != Verdict.Held) s.Approved.Remove(t.Seq);
             if (fired.Verdict is Verdict.Denied or Verdict.NoAddress) Notify(s, x, Kinds.Refused, t, now);
         }
-        foreach (var r in s.Requests.Values.Where(r => r.Deadline <= now).OrderBy(r => r.Seq).ToList())
+        foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
         {
             if (!s.Requests.ContainsKey(r.Seq)) continue;
             if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
@@ -568,11 +569,11 @@ public static partial class Core
             }
             else
             {
-                Abandon(s, x, r, Kinds.TimedOut, now);
+                Close(s, x, r.Seq);
                 TellAsker(s, x, Kinds.TimedOut, r, now);
             }
         }
-        foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Withdraw(s, x, c.Id, now);
+        foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
         return null;
     }
 

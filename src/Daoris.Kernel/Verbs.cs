@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace Daoris.Kernel;
 
 /// <summary>The kernel's verbs: messages to `kernel`, judged and recorded like any other. They create and end principals, set their attributes, register and
-/// retire rules, bind addresses, and take back what a sender left waiting.</summary>
+/// retire rules, bind addresses, and withdraw what a sender left waiting.</summary>
 public static partial class Core
 {
 
@@ -21,7 +21,7 @@ public static partial class Core
             Kinds.ConditionRegister => Register(s, x, from, body, now),
             Kinds.ConditionRetire => Retire(s, x, from, body, now),
             Kinds.AddressBind => Bind(s, x, body),
-            _ => Cancel(s, x, from, body, now),
+            _ => Withdraw(s, x, from, body, now),
         };
         return wrong is null ? Fact(x, st.Seq, now, outcome, Verdict.Delivered, by, made: made) : Fact(x, st.Seq, now, "denied", Verdict.Denied, by, reason: wrong);
     }
@@ -70,7 +70,7 @@ public static partial class Core
                 Drop(s, x, waiting, "unanswered", now, $"{r.Holder} ended");
                 Notify(s, x, Kinds.Ended, waiting, now);
             }
-            else if (r.Holder != box) Abandon(s, x, r, Kinds.Ended, now);
+            else if (r.Holder != box) Abandon(s, x, r, now);
             else
             {
                 Close(s, x, r.Seq);
@@ -119,7 +119,7 @@ public static partial class Core
             made.Add(c);
         }
         if (errors.Count > 0) return (null, string.Join("; ", errors));
-        foreach (var c in s.Conditions.All.Where(c => c.SetBy == from && c.Origin == origin).ToList()) Withdraw(s, x, c.Id, now);
+        foreach (var c in s.Conditions.All.Where(c => c.SetBy == from && c.Origin == origin).ToList()) Remove(s, x, c.Id, now);
         s.LastCondition = next;
         foreach (var c in made) Add(s, x, c);
         return (made.Count > 0 ? made[0].Id : null, null);
@@ -133,7 +133,7 @@ public static partial class Core
         var leaving = s.Conditions.All.Where(c => origin is not null && c.Origin == origin && c.SetBy == from || id is { } i && c.Id == i).ToList();
         if (leaving.Count == 0) return (null, "no rule of that origin or id");
         if (leaving.Any(c => c.SetBy is not { } setter || !s.AtOrAbove(from, setter))) return (null, "a rule is retired by its setter or one its setter descends from");
-        foreach (var c in leaving) Withdraw(s, x, c.Id, now);
+        foreach (var c in leaving) Remove(s, x, c.Id, now);
         return (leaving.Count, null);
     }
 
@@ -143,7 +143,7 @@ public static partial class Core
         x.Conditions.Add(c);
     }
 
-    static void Withdraw(State s, Changes x, long id, DateTimeOffset now)
+    static void Remove(State s, Changes x, long id, DateTimeOffset now)
     {
         s.Conditions = s.Conditions.Without(c => c.Id == id);
         x.Retired.Add((id, now));
@@ -164,25 +164,26 @@ public static partial class Core
         return (null, null);
     }
 
-    /// <summary>A sender takes back what it left waiting (a request it asked, a message held by asks, a timer) and is told it ended, which ends a call on it.</summary>
-    static (long?, string?) Cancel(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
+    /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by asks, a timer) and is told it ended, which ends a
+    /// call on it.</summary>
+    static (long?, string?) Withdraw(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
-        if (Number(b, "seq") is not { } seq) return (null, "cancel names a seq");
+        if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
         if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null)
         {
-            Abandon(s, x, r, Kinds.Ended, now);
+            Abandon(s, x, r, now);
             TellAsker(s, x, Kinds.Ended, r, now);
         }
         else if (s.Held.TryGetValue(seq, out var held) && held.From == from)
         {
-            Drop(s, x, held, "cancelled", now, "its sender took it back");
+            Drop(s, x, held, "cancelled", now, "its sender withdrew it");
             Notify(s, x, Kinds.Ended, held, now);
         }
         else if (s.Timers.TryGetValue(seq, out var timer) && timer.From == from)
         {
             s.Timers.Remove(seq);
             s.Approved.Remove(seq);
-            Fact(x, seq, now, "cancelled", Verdict.Denied, reason: "its sender took it back");
+            Fact(x, seq, now, "cancelled", Verdict.Denied, reason: "its sender withdrew it");
             Notify(s, x, Kinds.Ended, timer, now);
         }
         else return (null, $"nothing of the sender's waits at {seq}");

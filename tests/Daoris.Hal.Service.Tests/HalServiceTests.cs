@@ -130,16 +130,15 @@ public sealed class HalServiceTests
         Assert.True((await rig.Hal.CreateFolderAsync("/a", rig.Until)).Done);
         var write = rig.Hal.WriteWholeAsync("/a/x.txt", Content("x"), rig.Until);
         var writing = await held.Next();
-        var deadline = rig.Clock.Now.AddSeconds(30);
-        var delete = rig.Hal.DeleteAsync("/a", deadline, recursive: true);
+        using var withdraw = new CancellationTokenSource();
+        var delete = rig.Hal.DeleteAsync("/a", rig.Until, recursive: true, cancel: withdraw.Token);
         Assert.True((await rig.Hal.StatAsync("/b", rig.Until)).Done);   // read after the delete, on another path: done beside the write
         writing.LetGo();
         Assert.True((await write.WaitAsync(Patience.Token)).Done);
         var deleting = await held.Next();
         Assert.Equal(("/a", true, false), (deleting.Path.Text, deleting.Tree, deleting.Beside));
-        await rig.Clock.UntilWaiting(deadline, Patience.Token);
-        rig.Clock.Now = deadline;
-        Assert.Equal(Fault.TimedOut, (await delete.WaitAsync(Patience.Token)).Fault);
+        withdraw.Cancel();
+        Assert.Equal(Fault.Ended, (await delete.WaitAsync(Patience.Token)).Fault);
         Assert.True(deleting.Token.IsCancellationRequested);
     }
 
@@ -281,16 +280,15 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task A_start_whose_platform_call_outlasts_its_deadline_leaves_nothing_running()
+    public async Task A_start_withdrawn_while_its_platform_call_runs_leaves_nothing_running()
     {
         Loose loose = null!;
         await using var rig = await Rig.Open(around: processes => loose = new Loose(processes, hold: true));
-        var deadline = rig.Clock.Now.AddSeconds(30);
-        var start = rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, deadline);
+        using var withdraw = new CancellationTokenSource();
+        var start = rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, cancel: withdraw.Token);
         await loose.Began.WaitAsync(Patience.Token);
-        await rig.Clock.UntilWaiting(deadline, Patience.Token);
-        rig.Clock.Now = deadline;
-        Assert.Equal(Fault.TimedOut, (await start.WaitAsync(Patience.Token)).Fault);
+        withdraw.Cancel();
+        Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
         loose.LetGo();
         Assert.Equal(ExitKind.Killed, (await (await loose.Next()).Exited.WaitAsync(Patience.Token)).Kind);
         Assert.True((await rig.Hal.StatAsync("/work", rig.Until)).Done);   // read once the start's turn has finished
@@ -686,7 +684,8 @@ public sealed class HalServiceTests
     /// on the same record by <see cref="Restart"/>; the principal `hal` reading the address
     /// `hal` and observing principals' ends, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run in
     /// `/work`), carrying out `many` acts at once unless the test reads its seat itself, and allowed to tell its events anywhere; and a caller allowed the
-    /// file, group, program, lease and watch acts to `hal`, which reads no inbox: the kernel answers its calls, and what it reads there is what Hal told it.</summary>
+    /// file, group, program, lease and watch acts to `hal` and to withdraw them, which reads no inbox: the kernel answers its calls, and what it reads there
+    /// is what Hal told it.</summary>
     sealed class Rig : IAsyncDisposable
     {
         static readonly Charter Charter = new([new("tester")],
@@ -728,7 +727,8 @@ public sealed class HalServiceTests
                 name = HalProtocol.Ends, holder = Boxes.Of(rig.HalId), observes = new { kind = ends.Kind, to = ends.To, subject = ends.Subject },
             }));
             var caller = await rig.Make("caller");
-            await rig.Policy("caller", [.. new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, HalProtocol.Address, [])))]);
+            await rig.Policy("caller", [.. new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }.Select(kind => new Condition(0, Effect.Allow,
+                new Match(kind, HalProtocol.Address, []))), new Condition(0, Effect.Allow, new Match(Kinds.Withdraw, Kinds.Kernel, []))]);
             await rig.Policy("hal", [.. new[] { HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, "*", [])))]);
             rig.Serve(caller, serve, many, around);
             return rig;

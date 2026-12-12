@@ -145,10 +145,10 @@ public sealed class ReviewTwoTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"));
+        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw));
         var act = b.Send(a, Request(c, b.Now.AddMinutes(1)));
         Take(b, c, Boxes.Of(c), act.Seq);
-        b.Pass(TimeSpan.FromMinutes(1));
+        b.Send(a, Verb(Kinds.Withdraw, new { seq = act.Seq }));
         Assert.DoesNotContain(act.Seq, b.Owed(Boxes.Of(c)));
     }
 

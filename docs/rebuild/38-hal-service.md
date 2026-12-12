@@ -21,8 +21,9 @@ kernel's verbs).
 - **Events** are messages from the service to the address the ask named: a program's end, a cap reached, a lease's or a
   watch's end. A watch is its own act, not a lease's use: its flood stays the platform's channel, handed beside its
   reply, a rescan its recovery.
-- **Time is the kernel's.** Busy is an answer, "not before T", and the caller sends again as a timer. A request's
-  cancel or deadline reaches the act through the kernel telling its taker; the service turns that into the platform's
+- **Time is the kernel's.** Busy is an answer, "not before T", and the caller sends again as a timer. An act's
+  deadline is the time by which the service must take it (D26): once taken, the act runs to its answer. Its asker's
+  withdrawal or end reaches the act through the kernel telling its taker; the service turns that into the platform's
   cancel.
 - **A restart** begins with the kernel's note `kernel.opened` in the record. It tells a taken act interrupted and
   never hands it out again; the caller settles it by looking (a write's hash, a move's two ends). A start is never
@@ -67,10 +68,10 @@ retention. The record's period segments and the retention service (record reader
 9. Restart checks, and the row budget measured (built: the service's last slice).
 
 ## 1. A taker told
-A request taken and then ended without its answer (at its deadline, by its asker's cancel, or with its asker's end)
-is told to the box that took it, the notice's cause the request: `kernel.timed_out` at the deadline, `kernel.ended`
-when its asker took it back or ended. Before, a long act (a tree delete, a start) ran on for no one. The box's present
-reader holds the request, as it does to answer it, so an address bound again tells its new reader. A box no one live
+A request taken and then ended without its answer (by its asker's withdrawal, or with its asker's end) is told to the
+box that took it, `kernel.ended`, the notice's cause the request. Its deadline no longer ends it once taken (D26), so
+a taker is never told `kernel.timed_out`. Before, a long act (a tree delete, a start) ran on for no one. The box's
+present reader holds the request, as it does to answer it, so an address bound again tells its new reader. A box no one live
 reads (a sink) is told nothing; one the asker reads itself is told as any other, its take a wait apart from its call
 (slice 4). A request not yet taken has no taker to tell; its reader's take is refused.
 
@@ -111,7 +112,7 @@ refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): t
 - **The calls** (`HalClient`) are each one call of the caller's own seat (`Seat.CallAsync`, slice 4) and return its
   outcome: done (with what the answer carries: a stat's entry, or section 6's), the service's fault, or what the kernel
   said first (refused by the gate or an ask, timed out, ended, interrupted). The kernel matches the service's reply to its call,
-  so a caller needs no loop; a call's token takes the act back. A reply it
+  so a caller needs no loop; a call's token withdraws the act. A reply it
   cannot read (another kind, a body that does not parse) ends its call `Other`. A call cut by a restart ends
   `Interrupted` as its run's kernel stops; what its act came to reaches the caller's next seat as a plain message
   (`kernel.interrupted` for an act taken, the reply of one not yet taken, carried out in the new run while its deadline holds;
@@ -123,10 +124,10 @@ reply to a `rcvid` match theirs: registered at the send's step, before anything 
 matched where rows are handed out, and completed once the loop's own settling of the reply or notice is in the record
 (`36-microkernel.md`). A send refused at once (denied, no address, a key already used) completes at once. A take
 (`Seat.Take`) hands its reader the attachment and a token that fires for each cause `Taken` names; the reader's own
-answer ends it without firing. A caller's cancel steps the caller's own `kernel.cancel`, which its rules
-must allow (the charter's or configuration's to give), or the call keeps to its deadline; carried out, the call ends
-`kernel.ended` and the taker's token fires, so an asker that took its own request has its act stopped too (slice 1's
-exception for a box the asker reads is gone). The record gains nothing: a crash before the settling leaves the reply
+answer ends it without firing. A caller's cancel steps the caller's own `kernel.withdraw`, which its rules must allow
+(the charter's or configuration's to give), or the call goes on, to its answer once taken, else to its deadline;
+carried out, the call ends `kernel.ended` and the taker's token fires, so an asker that took its own request has its act
+stopped too (slice 1's exception for a box the asker reads is gone). The record gains nothing: a crash before the settling leaves the reply
 owed to the next run's seat as a plain message, as `kernel.interrupted` is. The cost is one more commit before a
 caller resumes, the fourth of an act's four (section 9).
 

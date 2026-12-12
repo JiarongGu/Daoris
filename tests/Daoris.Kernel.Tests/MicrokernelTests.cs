@@ -16,12 +16,12 @@ public sealed class MicrokernelTests
             Body = $$"""{"origin":"policy-{{kind}}","conditions":[{{Rules.ToJson(Rule(Effect.Allow, kind))}}]}""",
         });
 
-    /// <summary>The tester's seat, a caller's and a reader's, with act@1, done@1 and a principal's own cancel allowed.</summary>
+    /// <summary>The tester's seat, a caller's and a reader's, with act@1, done@1 and a principal's own withdrawal allowed.</summary>
     static async Task<(Seat Root, Seat Caller, Seat Reader)> Callers(Microkernel kernel)
     {
         var root = kernel.Attach(kernel.Member("tester"));
         var (a, c) = (await Start(root), await Start(root));
-        foreach (var kind in new[] { "act@1", "done@1", Kinds.Cancel }) await Allow(root, kind);
+        foreach (var kind in new[] { "act@1", "done@1", Kinds.Withdraw }) await Allow(root, kind);
         return (root, kernel.Attach(a), kernel.Attach(c));
     }
 
@@ -330,7 +330,7 @@ public sealed class MicrokernelTests
 
         var refused = await caller.CallAsync(Act(reader.Principal) with { Deadline = clock.Now });
         Assert.Equal((Kinds.Refused, "a request carries a deadline still to come"), (refused.Word, refused.Reason));
-        var verb = await caller.CallAsync(Verb(Kinds.Cancel, new { seq = act.Seq }) with
+        var verb = await caller.CallAsync(Verb(Kinds.Withdraw, new { seq = act.Seq }) with
         {
             Request = true, Deadline = clock.Now.AddHours(2), NotBefore = clock.Now.AddHours(1),
         }).WaitAsync(Patience.Token);   // a verb opens no request: scheduled, it answers at once
@@ -393,19 +393,31 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_take_ended_by_its_deadline_or_its_callers_cancel_fires_the_readers_token_and_a_reply_written_first_wins()
+    public async Task A_call_on_a_taken_request_waits_past_its_deadline_for_the_answer()
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
         var (_, caller, reader) = await Callers(kernel);
         var deadline = clock.Now.AddSeconds(30);
-        var late = reader.CallAsync(Act(reader.Principal) with { Deadline = deadline });   // its own box: the take and the call each told
-        var timed = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
+        var taken = caller.CallAsync(Act(reader.Principal) with { Deadline = deadline });
+        var act = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
+        var untaken = caller.CallAsync(Act(reader.Principal, "task-2") with { Deadline = deadline });
+        await reader.Inbox.ReadAsync(Patience.Token);   // handed to its reader, never taken
         await clock.UntilWaiting(deadline, Patience.Token);
         clock.Now = deadline;
-        await Fired(timed!.Ended);
-        Assert.Equal(Kinds.TimedOut, (await late.WaitAsync(Patience.Token)).Word);
+        Assert.Equal(Kinds.TimedOut, (await untaken.WaitAsync(Patience.Token)).Word);   // nobody took it by its deadline
+        Assert.False(taken.IsCompleted);
+        Assert.False(act!.Ended.IsCancellationRequested);
+        Assert.Equal(Verdict.Delivered, (await reader.SendAsync(Reply(act.Request, "taken"))).Verdict);
+        Assert.Equal("taken", (await taken.WaitAsync(Patience.Token)).Reply?.Message.Body);
+    }
 
+    [Fact]
+    public async Task A_take_ended_by_its_callers_withdrawal_fires_the_readers_token_and_a_reply_written_first_wins()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
+        var (_, caller, reader) = await Callers(kernel);
         using var stop = new CancellationTokenSource();
         var withdrawn = caller.CallAsync(Act(reader.Principal, "task-2"), cancel: stop.Token);
         var taken = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
@@ -415,7 +427,7 @@ public sealed class MicrokernelTests
 
         var sent = caller.CallAsync(Act(reader.Principal, "task-4"));
         var cut = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
-        await caller.SendAsync(Verb(Kinds.Cancel, new { seq = cut!.Request.Seq }));   // a cancel not the token's: the record's notice ends the call
+        await caller.SendAsync(Verb(Kinds.Withdraw, new { seq = cut!.Request.Seq }));   // a withdrawal not the token's: the record's notice ends the call
         await Fired(cut.Ended);
         Assert.Equal(Kinds.Ended, (await sent.WaitAsync(Patience.Token)).Word);
 

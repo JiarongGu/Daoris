@@ -98,7 +98,7 @@ sealed class Waits
         if (reader != m.To) return null;
         if (st.From is null && m.Cause is { } cause && Notices.Contains(m.Kind))
         {
-            if (m.Kind is Kinds.TimedOut or Kinds.Ended && takes.TryGetValue(cause, out var take) && take.Reader == reader && (take.Told ?? st.Seq) == st.Seq)
+            if (m.Kind == Kinds.Ended && takes.TryGetValue(cause, out var take) && take.Reader == reader && (take.Told ?? st.Seq) == st.Seq)
             {
                 take.Told = st.Seq;
                 take.Fire();

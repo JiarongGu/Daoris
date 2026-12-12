@@ -12,8 +12,10 @@ public sealed record Message(string Kind, string To, string Subject)
     public long? ReplyTo { get; init; }
     /// <summary>The message this one follows from.</summary>
     public long? Cause { get; init; }
-    /// <summary>A request: it ends once, by its answer, at its deadline (which it must carry) or when its holder ends.</summary>
+    /// <summary>A request: it ends once, by its answer, withdrawn, with its sender or its holder, interrupted, or untaken at its deadline, which it must
+    /// carry.</summary>
     public bool Request { get; init; }
+    /// <summary>A request's take-by time: one no one has taken by then ends; one taken outlives it.</summary>
     public DateTimeOffset? Deadline { get; init; }
     /// <summary>A timer: delivered no earlier than this.</summary>
     public DateTimeOffset? NotBefore { get; init; }
@@ -40,8 +42,8 @@ public sealed record Delivery(string Reader, Stored Message, int Attempt);
 /// and a later refusal of it reaches the inbox.</summary>
 public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment);
 
-/// <summary>A request its reader took: what its sender attached, the reader's from now on, and a token that fires when the request ends without this
-/// reader's answer, the reader's seat leaves, its principal ends or the kernel stops.</summary>
+/// <summary>A request its reader took, which its deadline no longer ends: what its sender attached, the reader's from now on, and a token that fires when
+/// the request ends without this reader's answer (withdrawn, or its sender ended), the reader's seat leaves, its principal ends or the kernel stops.</summary>
 public sealed record Taken(Stored Request, IDisposable? Attachment, CancellationToken Ended);
 
 /// <summary>The kernel's own kinds: its verbs (sent to `kernel`) and its notices (sent by it).</summary>
@@ -52,7 +54,7 @@ public static class Kinds
     public const string Record = "record";
     public const string PrincipalCreate = "kernel.principal.create", PrincipalEnd = "kernel.principal.end", PrincipalAttrs = "kernel.principal.attrs",
         ConditionRegister = "kernel.condition.register", ConditionRetire = "kernel.condition.retire", AddressBind = "kernel.address.bind",
-        Cancel = "kernel.cancel";
+        Withdraw = "kernel.withdraw";
     /// <summary>An answer to an ask: to `kernel`, replying to the ask, its `answer` attribute `refuse`, `once` or `always`.</summary>
     public const string Answer = "kernel.answer";
     public const string Ask = "kernel.ask", Released = "kernel.released", Refused = "kernel.refused", TimedOut = "kernel.timed_out",
@@ -61,5 +63,5 @@ public static class Kinds
     public const string Opened = "kernel.opened";
 
     public static readonly IReadOnlySet<string> Verbs = new HashSet<string>(StringComparer.Ordinal)
-        { PrincipalCreate, PrincipalEnd, PrincipalAttrs, ConditionRegister, ConditionRetire, AddressBind, Cancel };
+        { PrincipalCreate, PrincipalEnd, PrincipalAttrs, ConditionRegister, ConditionRetire, AddressBind, Withdraw };
 }

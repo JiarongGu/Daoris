@@ -89,10 +89,10 @@ public sealed class Microkernel : IAsyncDisposable
             return await call.Done.Task.ConfigureAwait(false);
     }
 
-    /// <summary>A caller's cancel: its principal's own `kernel.cancel`, judged like any message. It goes as a call, so nothing of it reaches the inbox, and
-    /// its answer is no one's: carried out, it is told to the caller as the end of the call it names, as any cancel is.</summary>
+    /// <summary>A caller's cancel: its principal's own `kernel.withdraw`, judged like any message. It goes as a call, so nothing of it reaches the inbox, and
+    /// its answer is no one's: carried out, it is told to the caller as the end of the call it names, as any withdrawal is.</summary>
     void Withdraw(Seat seat, long seq, string subject) =>
-        inbox.Writer.TryWrite(new Work.Do(new Command.Send(seat.Principal, new Message(Kinds.Cancel, Kinds.Kernel, subject) { Body = $$"""{"seq":{{seq}}}""" }),
+        inbox.Writer.TryWrite(new Work.Do(new Command.Send(seat.Principal, new Message(Kinds.Withdraw, Kinds.Kernel, subject) { Body = $$"""{"seq":{{seq}}}""" }),
             null, Caller: new Waits.Caller(seat, false)));
 
     internal async Task<Taken?> Take(Seat seat, Delivery d)
@@ -288,8 +288,8 @@ public sealed class Seat : IAsyncDisposable
         (await kernel.Run(new Command.Send(Principal, message), attachment).ConfigureAwait(false)).Sent!;
 
     /// <summary>Sends as the principal and awaits, once, the reply or the kernel's word on it (refused, timed out, ended, interrupted; released or refused
-    /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the principal's own `kernel.cancel`, and once that
-    /// is carried out the call ends `kernel.ended`. It throws only where a send does.</summary>
+    /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the principal's own `kernel.withdraw`, and once
+    /// that is carried out the call ends `kernel.ended`. It throws only where a send does.</summary>
     public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) => kernel.Call(this, message, attachment, cancel);
 
     /// <summary>Settles a message; returns what its sender attached, the reader's now (none where it was taken, or this reader is not the one it was sent to).</summary>

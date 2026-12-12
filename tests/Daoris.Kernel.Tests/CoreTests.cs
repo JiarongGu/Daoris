@@ -130,7 +130,7 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void A_request_ends_once_by_its_reply_or_its_deadline()
+    public void A_request_ends_once_by_its_reply_or_untaken_at_its_deadline()
     {
         var b = new Bench();
         var (a, c, other) = (b.Start(), b.Start(), b.Start());
@@ -145,6 +145,31 @@ public sealed class CoreTests
         var second = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) });
         b.Pass(TimeSpan.FromMinutes(5));
         Assert.Equal(second.Seq, b.To(Boxes.Of(a), Kinds.TimedOut).Single().Message.Cause);
+    }
+
+    [Fact]
+    public void A_taken_request_outlives_its_deadline_and_ends_by_its_answer_its_withdrawal_or_its_makers_end()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "*"));
+        long Taken(string subject)
+        {
+            var seq = b.Send(a, Note(c, subject) with { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
+            b.Step(new Command.Take(c, Boxes.Of(c), seq));
+            return seq;
+        }
+        var (answered, withdrawn, orphaned) = (Taken("task-1"), Taken("task-2"), Taken("task-3"));
+        Assert.Null(b.S.NextDue(b.Now));   // no time runs for a take
+        b.Pass(TimeSpan.FromMinutes(5));
+        Assert.Equal([answered, withdrawn, orphaned], b.S.Requests.Keys.Order());
+        b.Send(c, new Message("done@1", Boxes.Of(a), "task-1") { ReplyTo = answered });
+        Assert.Equal("finished", b.Outcome(answered));
+        b.Send(a, Verb(Kinds.Withdraw, new { seq = withdrawn }));
+        b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = a }));
+        Assert.Empty(b.S.Requests);
+        Assert.Equal([withdrawn, orphaned], b.To(Boxes.Of(c), Kinds.Ended).Select(m => m.Message.Cause!.Value));
+        Assert.DoesNotContain(b.All.Messages, m => m.Message.Kind == Kinds.TimedOut);
     }
 
     [Fact]
@@ -362,16 +387,16 @@ public sealed class CoreTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, Kinds.Cancel));
+        b.Policy(Rule(Effect.Allow, Kinds.Withdraw));
         var held = b.Send(a, Note(c));
-        b.Send(a, Verb(Kinds.Cancel, new { seq = held.Seq }));
+        b.Send(a, Verb(Kinds.Withdraw, new { seq = held.Seq }));
         Assert.Equal("cancelled", b.Outcome(held.Seq));
         Assert.Equal(held.Seq, b.To(Boxes.Of(a), Kinds.Ended).Single().Message.Cause);   // its sender told, as a call learns its end
         Assert.Empty(b.S.Requests);
-        Assert.Equal(Verdict.Denied, b.Send(c, Verb(Kinds.Cancel, new { seq = held.Seq })).Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(c, Verb(Kinds.Withdraw, new { seq = held.Seq })).Verdict);
         var later = b.S.LastSeq + 2;   // a timer due with the one taking it back, and stepped after it
-        b.Send(a, Verb(Kinds.Cancel, new { seq = later }) with { NotBefore = b.Now.AddMinutes(1) });
-        Assert.Equal(later, b.Send(a, Verb(Kinds.Cancel, new { seq = held.Seq }) with { NotBefore = b.Now.AddMinutes(1) }).Seq);
+        b.Send(a, Verb(Kinds.Withdraw, new { seq = later }) with { NotBefore = b.Now.AddMinutes(1) });
+        Assert.Equal(later, b.Send(a, Verb(Kinds.Withdraw, new { seq = held.Seq }) with { NotBefore = b.Now.AddMinutes(1) }).Seq);
         b.Pass(TimeSpan.FromMinutes(1));
         Assert.Equal("cancelled", b.Outcome(later));
         Assert.Single(b.To(Boxes.Of(a), Kinds.Ended), m => m.Message.Cause == later);
@@ -411,14 +436,14 @@ public sealed class CoreTests
         string Told(long seq) => string.Join(", ", b.All.Messages.Where(m => m.Message.Cause == seq).Select(m => $"{m.Message.To} {m.Message.Kind}"));
 
         var (untaken, late, own, caught) = (Ask(taker), Ask(taker, c), Ask(asker, a), Ask("tool.edit"));
-        b.Pass(TimeSpan.FromMinutes(5));
+        b.Pass(TimeSpan.FromMinutes(5));   // only the untaken one ends: the taken ones end with their asker below
         var (withdrawn, ownWithdrawn) = (Ask(taker, c), Ask(asker, a));
-        b.Send(a, Verb(Kinds.Cancel, new { seq = withdrawn }));
-        b.Send(a, Verb(Kinds.Cancel, new { seq = ownWithdrawn }));   // an asker that took its own request is its taker too
+        b.Send(a, Verb(Kinds.Withdraw, new { seq = withdrawn }));
+        b.Send(a, Verb(Kinds.Withdraw, new { seq = ownWithdrawn }));   // an asker that took its own request is its taker too
         var orphaned = Ask(taker, c);
         b.Send(b.Tester, Verb(Kinds.PrincipalEnd, new { principal = a }));
         var (timedOut, ended, told) = ($"{asker} {Kinds.TimedOut}", $"{taker} {Kinds.Ended}", $"{asker} {Kinds.Ended}");
-        Assert.Equal([timedOut, $"{taker} {Kinds.TimedOut}, {timedOut}", $"{timedOut}, {timedOut}", timedOut, $"{ended}, {told}", $"{told}, {told}", ended],
-            new[] { untaken, late, own, caught, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a cancel is told to its sender too
+        Assert.Equal([timedOut, ended, "", "", $"{ended}, {told}", $"{told}, {told}", ended],   // an ended box or a sink is told nothing
+            new[] { untaken, late, own, caught, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a withdrawal is told to its sender too
     }
 }

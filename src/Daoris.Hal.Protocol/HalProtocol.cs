@@ -44,8 +44,8 @@ public static class HalProtocol
 }
 
 /// <summary>The platform's kinds as the Hal service answered them, the files' and then a start's, then what the kernel said first: the gate or an ask's
-/// holder refused the act, or there was no address; its deadline passed; it ended (taken back, or its holder ended); it was interrupted (the kernel stopped,
-/// or the caller's seat left), which ends the call and not always its act: an act not yet taken when Daoris stopped still runs in the next
+/// holder refused the act, or there was no address; nobody took it by its deadline; it ended (withdrawn, or its holder ended); it was interrupted (the
+/// kernel stopped, or the caller's seat left), which ends the call and not always its act: an act not yet taken when Daoris stopped still runs in the next
 /// run while its deadline holds.</summary>
 public enum Fault
 {

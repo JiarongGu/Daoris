@@ -39,14 +39,15 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   - create, end, and set a principal's attributes;
   - register and retire rules (a set belongs to its setter);
   - bind an address;
-  - cancel.
-- **Waiting** (`Core.cs`): a request ends once, by its reply, at its deadline, or when its holder ends. A taken request
-  that ends at its deadline, by its asker's cancel or with its asker's end is told to the box that took it, so an act
-  no one waits for can stop (`38-hal-service.md`). A held message
-  remembers what its holders approved and is asked only what is new. A timer is judged again when it fires; one
-  refused then, or finding no address, is told to its sender as refused, as is a held message released into no address
-  or judged again into an ask no one reads. A sender that takes back what it left waiting (a request, a held message, a
-  timer) is told it ended. A notice is written only to a box someone live reads.
+  - withdraw what a sender left waiting.
+- **Waiting** (`Core.cs`): a request ends once: by its reply, by its asker's withdrawal (`kernel.withdraw`), with its
+  asker or its holder, or at its deadline if no one has taken it by then. A deadline is a take-by time (D26): once
+  taken, a request outlives it, and no time runs for the take. A taken request that ends by its asker's withdrawal or
+  with its asker's end is told to the box that took it (`kernel.ended`), so an act no one waits for can stop
+  (`38-hal-service.md`). A held message remembers what its holders approved and is asked only what is new. A timer is
+  judged again when it fires; one refused then, or finding no address, is told to its sender as refused, as is a held
+  message released into no address or judged again into an ask no one reads. A sender that withdraws what it left
+  waiting (a request, a held message, a timer) is told it ended. A notice is written only to a box someone live reads.
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
   reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Take`) before acting on
   it, and a restart interrupts a taken act instead of running it again. A sender may attach a live object to a message
@@ -60,8 +61,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   once that settling is in the record, the reply's attachment then the caller's: nothing of a call reaches the
   caller's inbox, so a caller needs no loop. A call on a message that asks nothing (a verb to `kernel` asks nothing,
   whatever its flag) and is scheduled for later (a timer) answers at once, and a later refusal of it reaches the inbox. A take hands its reader a token that the notice of its request's end
-  fires (its deadline, its asker's cancel or end), a notice the loop settles too. A call's cancel sends its
-  principal's own `kernel.cancel`, judged like any message: carried out, the call ends `kernel.ended`; a reply already
+  fires (its asker's withdrawal or end), a notice the loop settles too. A call's cancel sends its
+  principal's own `kernel.withdraw`, judged like any message: carried out, the call ends `kernel.ended`; a reply already
   written wins. Calls and takes are the run's: a seat leaving, its principal ending or the kernel stopping ends its
   calls interrupted and fires its takes' tokens, and after a restart a reply reaches the seat as a plain message.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
