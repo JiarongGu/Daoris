@@ -114,10 +114,18 @@ public sealed class ConfigurationService
     }
 
     /// <summary>The settings read again; each live session resolved again from them where they changed since it was; and, where what is in force changed,
-    /// `config.changed@1` told last, once the sessions are judged by it, its cause an edit on disk.</summary>
+    /// `config.changed@1` told last, its cause an edit on disk. A read the platform refuses (a file an editor holds while it saves) changes nothing and is
+    /// told `config.rejected@1`, its subject the folder, its text the sentence: the watch reports the save's end, which reads again.</summary>
     async Task ReloadAsync()
     {
-        var changed = await settings.ReadAsync().ConfigureAwait(false);
+        SortedDictionary<string, string?> changed;
+        try { changed = await settings.ReadAsync().ConfigureAwait(false); }
+        catch (HalFault e)
+        {
+            await handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder) { Text = $"{Scope.Folder} is not read again: {e.Message}; the files in force stay" })
+                .ConfigureAwait(false);
+            return;
+        }
         await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
         if (changed.Count > 0)
             await handle.SendAdmittedAsync(new Message(Changed, Scope.Folder) { Body = settings.Told("""{"is":"edit"}""", changed) }).ConfigureAwait(false);
