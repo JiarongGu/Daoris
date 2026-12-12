@@ -261,8 +261,8 @@ window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
 service, which references the kernel and Hal's protocol) and its tests, which start the Hal service as the surface
-will. Its message kinds and the shapes of the prepare reply (`Given`) and of explain's answer (`Explanation`) move into
-a protocol project when a caller outside it comes (the runtime, layer 3, or the window), as Hal's did.
+will. Its message kinds and the shape of the prepare reply and of explain's answer (`Given`) move into a protocol
+project when a caller outside it comes (the runtime, layer 3, or the window), as Hal's did.
 
 ## Slices
 1. The kernel: nothing. A maker's seat was built and removed on 2026-12-12 (D25's note): the wiring attaches a
@@ -300,8 +300,8 @@ a protocol project when a caller outside it comes (the runtime, layer 3, or the 
    `ConfigurationService` serves both in its one loop; `Scope.Named` finds the file a write names, a scope's own or its
    grants; `SettingsFile.Replacing` checks the hash it replaces against the file's bytes on disk (`Folder.OnDiskAsync`)
    and its text as a file's read takes it; `Folder.WriteAsync` writes it before the reload, its cause `write` and its
-   sender; `Explanation` is explain's answer, from `Profile.Resolve` and the files in force (`Folder.Hashed`); a prepare
-   and an explain read the role and the place alike (`Sessions.Where`).
+   sender; explain's answer is `Given` with no consumer, with the profile's origins and the files in force
+   (`Folder.Hashed`); a prepare and an explain read the role and the place alike (`Sessions.Where`).
 9. Queues.
 
 ## Left out, and to whom

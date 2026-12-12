@@ -7,8 +7,9 @@ using Daoris.Kernel;
 namespace Daoris.Configuration;
 
 /// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment and cast, the
-/// profile's two hashes, and the revision of the settings it was resolved from.</summary>
-public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
+/// profile's two hashes, and the revision of the settings it was resolved from. Explain answers with the same, with no consumer, since it opens none, and
+/// with each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it replaces.</summary>
+public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
     Cast Cast, string ProfileHash, string GivenHash, string Revision)
 {
     internal static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
@@ -16,9 +17,12 @@ public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictio
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
+    public ImmutableSortedDictionary<string, Origin>? Origins { get; init; }
+    public ImmutableSortedDictionary<string, string>? Files { get; init; }
+
     public string ToBody() => JsonSerializer.Serialize(this, Wire);
 
-    internal static Given Of(long consumer, Profile profile, string revision) =>
+    internal static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.ProfileHash, profile.GivenHash, revision);
 }
 
@@ -44,7 +48,7 @@ sealed class Sessions(Handle handle)
     internal sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given)
     {
         public bool Accepted { get; set; }
-        public long Consumer => Given.Consumer;
+        public long Consumer => Given.Consumer!.Value;
         public string Profile => Given.ProfileHash;
     }
 
