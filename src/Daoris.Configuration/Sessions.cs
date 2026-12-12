@@ -11,7 +11,7 @@ namespace Daoris.Configuration;
 public sealed record Given(long Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
     Cast Cast, string ProfileHash, string GivenHash, string Revision)
 {
-    static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
+    internal static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
@@ -56,14 +56,14 @@ sealed class Sessions(Handle handle)
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var m = read.Message.Message;
-        var (at, role) = (Key(m), Text(m, "role"));
-        var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
-        if (at is not { } key || role is null || place is { Repository: not null, Room: not null })
+        ((string Session, double Attempt) Key, (string Role, Place Place) Where) at;
+        try { at = (Key(m) ?? throw new ArgumentException("it lacks its session or its attempt"), Where(m)); }
+        catch (ArgumentException e)
         {
-            await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, at is null || role is null ? "it lacks its session, its attempt or its role"
-                : "its place names both a repository and a room, where one or neither is expected")).ConfigureAwait(false);
+            await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, e.Message)).ConfigureAwait(false);
             return;
         }
+        var (key, (role, place)) = at;
         if (!live.TryGetValue(key, out var session))
         {
             try
@@ -207,5 +207,14 @@ sealed class Sessions(Handle handle)
 
     static (string Session, double Attempt)? Key(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
 
-    static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
+    /// <summary>The role and the place a request names (`role`, `workspace`, and `repository` or `room`), as a prepare and an explain take them; one naming
+    /// no role, or both a repository and a room, is refused with its sentence.</summary>
+    internal static (string Role, Place Place) Where(Message m)
+    {
+        var (role, place) = (Text(m, "role"), new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room")));
+        if (place is { Repository: not null, Room: not null }) throw new ArgumentException("its place names both a repository and a room, where one or neither is expected");
+        return (role ?? throw new ArgumentException("it lacks its role"), place);
+    }
+
+    internal static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using Daoris.Hal.Protocol;
@@ -14,12 +15,15 @@ sealed class Folder(Handle handle, ILease lease)
     SortedDictionary<string, (SettingsFile File, string Hash, string Text)> inForce = new(StringComparer.Ordinal);
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
-    Dictionary<string, string> told = [];
+    IReadOnlyDictionary<string, string> told = ImmutableSortedDictionary<string, string>.Empty;
 
     /// <summary>The files in force as told: each by its name and the SHA-256 of its bytes.</summary>
     string listing = "{}";
 
     public IReadOnlyList<SettingsFile> Files => [.. inForce.Values.Select(f => f.File)];
+
+    /// <summary>The files in force, each by its name with the SHA-256 of its bytes.</summary>
+    public ImmutableSortedDictionary<string, string> Hashed => inForce.ToImmutableSortedDictionary(f => f.Key, f => f.Value.Hash, StringComparer.Ordinal);
 
     /// <summary>The SHA-256 of the files in force as told.</summary>
     public string Revision => Hashes.Of(Encoding.UTF8.GetBytes(listing));
@@ -43,13 +47,18 @@ sealed class Folder(Handle handle, ILease lease)
         listing = JsonSerializer.Serialize(new SortedDictionary<string, string>(next.ToDictionary(f => f.Key, f => f.Value.Hash), StringComparer.Ordinal));
     }
 
+    /// <summary>A file's bytes now, by its name under Daoris's home, read through the lease; none where there is no file.</summary>
+    public async Task<byte[]?> OnDiskAsync(string name) => await lease.ReadAsync(Path(name)).ConfigureAwait(false);
+
     /// <summary>A file, by its name under Daoris's home, written whole through the lease, its folder made first where there is none.</summary>
     public async Task WriteAsync(string name, string text)
     {
-        var path = name[(Scope.Folder.Length + 1)..];
+        var path = Path(name);
         await lease.CreateFolderAsync(path[..Math.Max(path.LastIndexOf('/'), 0)]).ConfigureAwait(false);
         await lease.WriteWholeAsync(path, Encoding.UTF8.GetBytes(text)).ConfigureAwait(false);
     }
+
+    static string Path(string name) => name[(Scope.Folder.Length + 1)..];
 
     /// <summary>`config.loaded@1`, at a start: the files in force by their hashes and the revision over them.</summary>
     public Task TellLoadedAsync() => TellAsync(ConfigurationService.Loaded, "");
@@ -67,7 +76,7 @@ sealed class Folder(Handle handle, ILease lease)
 
     async Task TellAsync(string kind, string more)
     {
-        var telling = inForce.ToDictionary(f => f.Key, f => f.Value.Hash);
+        var telling = Hashed;
         await handle.SendAdmittedAsync(new Message(kind, Scope.Folder) { Body = $$"""{"revision":"{{Revision}}","files":{{listing}}{{more}}}""" })
             .ConfigureAwait(false);
         told = telling;

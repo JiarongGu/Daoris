@@ -17,9 +17,8 @@ by their attributes.
 ## Its shape
 - **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
   `config` (note 40): `config.session.*`, `config.write@1` and `config.explain@1`, all declared at slice 4, since a
-  group's kinds never change under its name, and each served by its slice (the sessions' by slice 4, write and explain
-  by slice 8), refused with a sentence until then; never `config.*`, which would match what configuration itself
-  sends (`config.loaded@1`, `config.ask@1`). It opens every session's consumer, sets its attributes, registers the
+  group's kinds never change under its name (the sessions' served from slice 4, write and explain from slice 8); never
+  `config.*`, which would match what configuration itself sends (`config.loaded@1`, `config.ask@1`). It opens every session's consumer, sets its attributes, registers the
   rules its settings compile to, and joins each session to the groups it serves. The runtime asks it for a session;
   nothing else reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
@@ -56,10 +55,29 @@ by their attributes.
   never silent. The defaults: `harness: full`, every declared door `"allow"`, nothing in `env`. A narrower declaration
   of a door replaces a wider one whole, its origin kept as the door's `declared.<door>`; a cell of a door no file of the
   place declares is not in the profile.
-- **Who changes them.** Root (the window), or a role the settings give `config.write@1`, sends it (a scope, its whole
-  text, the text's hash it replaces); a person may also edit a file by hand: the watch sees it, and a file that does not
-  parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes only the grants files, so
-  what was written stays as written.
+- **Who changes them.** Root (the window), or a role the settings give `config.write@1` (a door on it, or `full`'s
+  allow of everything else where no door refuses it), sends it: the scope by its name (`scope`: `machine`,
+  `workspaces/w`), the hash of the file's bytes it replaces (`replaces`, empty for a file that does not exist yet) and
+  the scope's whole text as its body. The gate judges the sender, and nothing else does. The hash is checked against the
+  file on disk now, not the one in force, so an edit on disk is never overwritten unseen, one the watch has yet to
+  report or one that does not parse; a stale hash is refused `config.refused@1` with a sentence naming the file's hash
+  now, and a text that does not parse with the sentence a file's read gives, nothing written either way. Otherwise the
+  file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
+  `config.written@1` with the revision then in force. A write names a scope's own file, and a grants file's name is
+  refused: an "always" writes only the grants files, whole from the grants in force, so what was written stays as
+  written. Rejected: writes to a grants file, which could put there only allows, as the scope's own file can, in a file
+  always rewrites whole. A grant is undone by an edit of its file by hand, as a person may edit any: the watch sees it,
+  and a file that does not parse keeps the last good one in force and is told `config.rejected@1`.
+- **What applies, and why.** `config.explain@1` names a role and a place as a prepare does (`role`, `workspace`, and
+  `repository` or `room`; one naming no role, or both a repository and a room, is refused as a prepare is), and the
+  gate judges it as it judges a write. It is answered `config.explained@1`: what a session of that role at that place
+  is given from the settings in force, as prepare's reply says it but with no consumer, since explain opens none; each
+  key's origin (`origins`, the file and the key's path in it, by the profile's names of its keys); the two hashes; and
+  every file in force by the SHA-256 of its bytes, with the revision, as `config.loaded@1` tells them, so a writer knows
+  the hash it replaces. Rejected: a live session's consumer id, which explains only a place a session already runs
+  at, while the window's settings and the assistant ask what a role would be given before any session runs there. A
+  running session's consumer names the profile it is judged by (`profile`), which the answer's profile hash can be
+  compared with, and `config.rejected@1` names a session a failed switch left on an older one.
 
 ## Sessions
 - **Prepare.** The runtime sends `config.session.prepare@1`, its attributes the logical session's id (`session`) and its
@@ -144,7 +162,7 @@ by their attributes.
   `config.loaded@1` and serves.
 
 ## A change while running
-A write (slice 8), a grant (Asks and "always") or the watch reloads. Configuration's one loop
+A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
 (`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change or
 the window's answer to an ask, each asked for once at a time, and carries it out to its end before asking that one
 again: no pump and no second buffer, so its state has one writer and a reload never runs beside a prepare. Each change
@@ -228,8 +246,8 @@ person's sentence.
 and the revision, the SHA-256 of `files` as told. At a start no file was good before, so a file that does not parse is
 left out, and one broken while Daoris was stopped changes the revision; while it runs, a file that does not parse keeps
 its last good in force and moves neither. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
-names it: `edit`, an edit on disk; `grant`, an "always", with `ask`, the `gate.ask`'s seq; slice 8's write adds by whom,
-beside `is`) and each file that differs from what was last told whole (`changed`, its text by its name, none for one
+names it: `edit`, an edit on disk; `write`, a write, with `by`, its sender's consumer id; `grant`, an "always", with
+`ask`, the `gate.ask`'s seq) and each file that differs from what was last told whole (`changed`, its text by its name, none for one
 that left). The consumer's attributes name its profile, at its open and at each switch, and the prepare reply names the
 profile and the revision too, so the record says which settings a session ran under and when they changed; a rejection,
 an ask, its answer and its grant are linked by what each follows from: `config.ask@1` follows from its `gate.ask`, the
@@ -238,8 +256,8 @@ window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
 service, which references the kernel and Hal's protocol) and its tests, which start the Hal service as the surface
-will. Its message kinds and the prepare reply's shape (`Given`) move into a protocol project when a caller outside it
-comes (the runtime, layer 3), as Hal's did.
+will. Its message kinds and the shapes of the prepare reply (`Given`) and of explain's answer (`Explanation`) move into
+a protocol project when a caller outside it comes (the runtime, layer 3, or the window), as Hal's did.
 
 ## Slices
 1. The kernel: nothing. A maker's seat was built and removed on 2026-12-12 (D25's note): the wiring attaches a
@@ -273,7 +291,12 @@ comes (the runtime, layer 3), as Hal's did.
    `Profile.Offered` finds the scopes a grant would allow at; `SettingsFile.Granted` makes a grants file's text, which
    `Folder.WriteAsync` writes through the lease before the reload, its cause `grant`; `config.asks` takes as many asks
    as the kernel lets a group hold.
-8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`).
+8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`). Built 2026-12-13:
+   `ConfigurationService` serves both in its one loop; `Scope.Named` finds the scope a write names, refusing a grants
+   file's; `SettingsFile.Replacing` checks the hash it replaces against the file's bytes on disk (`Folder.OnDiskAsync`)
+   and its text as a file's read takes it; `Folder.WriteAsync` writes it before the reload, its cause `write` and its
+   sender; `Explanation` is explain's answer, from `Profile.Resolve` and the files in force (`Folder.Hashed`); a prepare
+   and an explain read the role and the place alike (`Sessions.Where`).
 9. Queues.
 
 ## Left out, and to whom
