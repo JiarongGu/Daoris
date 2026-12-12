@@ -6,15 +6,12 @@ using Daoris.Kernel;
 namespace Daoris.Configuration;
 
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
-/// scope's left out. Each read reads them all again against the last: a file whose bytes are as last read stays as it was; one that parses is in force; one
-/// that does not is told `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force, none at a start; and one no
-/// longer there leaves.</summary>
+/// scope's left out. Each read reads them all again against those in force: a file whose bytes are those in force stays as it was; one that parses is in
+/// force; one that does not is told `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force, none at a start;
+/// and one no longer there leaves.</summary>
 sealed class Folder(Handle handle, ILease lease)
 {
     readonly SortedDictionary<string, (SettingsFile File, string Hash)> inForce = new(StringComparer.Ordinal);
-
-    /// <summary>The hash of each file's bytes as last read, whether they parsed or not.</summary>
-    readonly Dictionary<string, string> seen = [];
 
     /// <summary>The files in force as told: each by its name and the SHA-256 of its bytes.</summary>
     string listing = "{}";
@@ -34,13 +31,10 @@ sealed class Folder(Handle handle, ILease lease)
             if (Scope.Of(name) is not ({ } scope, var grants) || await lease.ReadAsync(path).ConfigureAwait(false) is not { } bytes) continue;
             there.Add(name);
             var hash = Hashes.Of(bytes);
-            if (seen.GetValueOrDefault(name) == hash) continue;
-            seen[name] = hash;
+            if (inForce.GetValueOrDefault(name).Hash == hash) continue;
             try
             {
-                var file = SettingsFile.Read(bytes, scope, grants);
-                if (inForce.GetValueOrDefault(name).Hash == hash) continue;
-                inForce[name] = (file, hash);
+                inForce[name] = (SettingsFile.Read(bytes, scope, grants), hash);
                 changed[name] = Encoding.UTF8.GetString(bytes);
             }
             catch (FormatException e)
@@ -53,7 +47,6 @@ sealed class Folder(Handle handle, ILease lease)
             inForce.Remove(gone);
             changed[gone] = null;
         }
-        foreach (var gone in seen.Keys.Where(name => !there.Contains(name)).ToList()) seen.Remove(gone);
         listing = JsonSerializer.Serialize(new SortedDictionary<string, string>(inForce.ToDictionary(f => f.Key, f => f.Value.Hash), StringComparer.Ordinal));
         return changed;
     }

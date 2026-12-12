@@ -145,8 +145,8 @@ A write (slice 8) or the watch reloads. Configuration's one loop (`Configuration
 comes first, its handle's next read or its watch's next change, each asked for once at a time, and carries it out to its
 end before asking that one again: no pump and no second buffer, so its state has one writer and a reload never runs
 beside a prepare. Each change the watch reports reads the folder again whole (`Folder`), which is why `most` is one: a
-second change waiting becomes the watch's one rescan, and either says only "read again". A file whose bytes are as last
-read stays as it was, so a broken file is told once; one no longer there leaves.
+second change waiting becomes the watch's one rescan, and either says only "read again". A file whose bytes are those
+in force stays as it was, one still broken is told again, and one no longer there leaves.
 
 Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
 its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
