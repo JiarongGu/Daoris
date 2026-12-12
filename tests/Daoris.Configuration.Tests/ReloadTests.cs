@@ -46,6 +46,23 @@ public sealed class ReloadTests
     }
 
     [Fact]
+    public async Task A_change_whose_tell_the_record_refuses_is_told_by_the_next_reload_with_all_that_changed_since()
+    {
+        await using var rig = await Running(Settings("\"allow\""));
+        var refused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Refuse(changes => changes.Messages.Any(m => m.Message.Kind == Changed) && refused.TrySetResult());
+        var (workspace, text) = ($"{Scope.Folder}/workspaces/w.json", """{ "version": 1 }""");
+
+        await rig.Edit(Machine, Settings("false"));
+        await refused.Task.WaitAsync(Patience.Token);
+        await rig.Edit(workspace, text);
+
+        var told = JsonDocument.Parse((await rig.Told()).Body).RootElement;
+        Assert.Equal(new Dictionary<string, string?> { [Machine] = Settings("false"), [workspace] = text },
+            told.GetProperty("changed").Deserialize<Dictionary<string, string?>>());
+    }
+
+    [Fact]
     public async Task A_file_broken_while_running_keeps_its_last_good_in_force_and_is_told_rejected_with_the_revision_unchanged()
     {
         await using var rig = await Running(Settings("\"allow\""));
