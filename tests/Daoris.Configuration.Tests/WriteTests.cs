@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
+using Daoris.Kernel;
 using Xunit;
 using static Daoris.Configuration.ConfigurationService;
 
@@ -12,7 +13,10 @@ public sealed class WriteTests
 {
     const string Machine = $"{Scope.Folder}/machine.json", Grants = $"{Scope.Folder}/machine.grants.json";
     const string Before = """{ "version": 1, "roles": { "before": {} } }""", After = """{ "version": 1, "roles": { "after": {} } }""";
-    const string Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": "allow" } } } }""";
+
+    /// <summary>The machine's door `k`, asked, and the builder's grant of it.</summary>
+    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "door.ask@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""",
+        Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": "allow" } } } }""";
 
     static async Task<Rig> Running(params (string Name, string Text)[] files) =>
         await Rig.Open(await Rig.Holding(files.Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))));
@@ -21,24 +25,28 @@ public sealed class WriteTests
         await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_write_replacing_the_hash_explain_gives_lands_and_reloads_with_its_cause_kept_while_a_held_file_refuses_the_read_answered_with_the_revision_then_in_force(
-        bool held)
+    [InlineData("machine", After, false, Verdict.Admitted)]
+    [InlineData("machine", After, true, Verdict.Admitted)]
+    [InlineData("machine.grants", """{ "version": 1 }""", false, Verdict.Held)]
+    public async Task A_write_replacing_the_hash_explain_gives_lands_reloads_with_its_cause_kept_while_a_held_file_refuses_the_read_and_judges_the_next_act(
+        string scope, string text, bool held, Verdict next)
     {
-        await using var rig = await Running((Machine, Before), (Grants, Granted));
-        var explained = JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!;
+        await using var rig = await Running((Machine, Asking), (Grants, Granted));
+        await using var agent = rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder")).Body)!["consumer"]!.GetValue<long>());
+        Assert.Equal(Verdict.Admitted, (await agent.SendAsync(new Message("door.ask@1", "work"))).Verdict);   // granted
+        var (explained, name) = (JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!, $"{Scope.Folder}/{scope}.json");
         if (held) rig.Platform.FailNextRead(Grants);   // an editor holds a sibling file as the write's reload reads
 
-        var reply = await rig.Served(Write, $"scope=machine replaces={explained["files"]![Machine]!.GetValue<string>()}", After);
+        var reply = await rig.Served(Write, $"scope={scope} replaces={explained["files"]![name]!.GetValue<string>()}", text);
 
+        Assert.Equal(Written, reply.Kind);
         if (held) Assert.Equal(Rejected, (await rig.Told()).Kind);
         var changed = JsonNode.Parse((await rig.Told()).Body)!;   // where a file was held, the watch's report of the write reads again
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "is": "write", "by": {{rig.Runtime.Consumer}} }"""), changed["cause"]), changed.ToJsonString());
         var answered = JsonNode.Parse(reply.Body)!;
-        Assert.Equal((Written, (held ? explained : changed)["revision"]!.GetValue<string>(), (bool?)!held),
-            (reply.Kind, answered["revision"]!.GetValue<string>(), answered["inForce"]?.GetValue<bool>()));
-        Assert.Equal((After, After), (changed["changed"]![Machine]!.GetValue<string>(), await OnDisk(rig, Machine)));
+        Assert.Equal(((held ? explained : changed)["revision"]!.GetValue<string>(), (bool?)!held), (answered["revision"]!.GetValue<string>(), answered["inForce"]?.GetValue<bool>()));
+        Assert.Equal((text, text), (changed["changed"]![name]!.GetValue<string>(), await OnDisk(rig, name)));
+        Assert.Equal(next, (await agent.SendAsync(new Message("door.ask@1", "work"))).Verdict);   // a granted cell the write drops is asked again
     }
 
     [Fact]
