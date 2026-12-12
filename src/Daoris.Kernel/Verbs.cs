@@ -34,7 +34,7 @@ public static partial class Core
     /// <summary>A new consumer is its opener's child, so it never does what its opener could not.</summary>
     static (long?, string?) Start(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
-        if (Chain(s, from, now).Length >= Deepest) return (null, $"a chain of consumers is at most {Deepest} deep");
+        if (Chain(s, from).Length >= Deepest) return (null, $"a chain of consumers is at most {Deepest} deep");
         Attrs attrs;
         try { attrs = b["attrs"] is JsonObject o ? Attrs.FromJson(o.ToJsonString()) : Attrs.None; }
         catch (Exception e) when (e is FormatException or InvalidOperationException) { return (null, "a consumer's attrs are texts, finite numbers or lists of texts"); }
@@ -129,7 +129,8 @@ public static partial class Core
         var id = Number(b, "id");
         var leaving = s.Conditions.All.Where(c => origin is not null && c.Origin == origin && c.SetBy == from || id is { } i && c.Id == i).ToList();
         if (leaving.Count == 0) return (null, "no rule of that origin or id");
-        if (leaving.Any(c => c.SetBy is not { } setter || !s.AtOrAbove(from, setter))) return (null, "a rule is retired by its setter or one its setter descends from");
+        if (leaving.Any(c => c.SetBy is not { } setter || !Chain(s, setter).Any(p => p.Id == from)))
+            return (null, "a rule is retired by its setter or one its setter descends from");
         foreach (var c in leaving) Remove(s, x, c.Id, now);
         return (leaving.Count, null);
     }
@@ -178,26 +179,19 @@ public static partial class Core
     }
 
     /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by its ask, a timer) and is told it ended, which ends
-    /// a call on it. Expiry comes first: a request past its deadline that no one took is told timed out, as the tick would have.</summary>
+    /// a call on it.</summary>
     static (long?, string?) Withdraw(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
         if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null)
         {
-            if (!r.Taken && r.Deadline <= now) TimeOut(s, x, r, now);
-            else
-            {
-                Close(s, x, r.Seq, now);
-                TellAsker(s, x, Kinds.Ended, r, now);
-            }
+            Close(s, x, r.Seq, now);
+            TellAsker(s, x, Kinds.Ended, r, now);
         }
         else if ((s.Held.TryGetValue(seq, out var waiting) || s.Timers.TryGetValue(seq, out waiting)) && waiting.From == from)
         {
-            if (!Lapsed(s, x, waiting, now))
-            {
-                Drop(s, x, waiting, "cancelled", now, "its sender withdrew it");
-                Notify(s, x, Kinds.Ended, waiting, now);
-            }
+            Drop(s, x, waiting, "cancelled", now, "its sender withdrew it");
+            Notify(s, x, Kinds.Ended, waiting, now);
         }
         else return (null, $"nothing of the sender's waits at {seq}");
         return (seq, null);

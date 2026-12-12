@@ -24,10 +24,7 @@ public sealed record Outcome(Changes Changes, Sent? Sent, Take? Took = null, Ans
 /// <summary>A take (D26): its receipt, which names it alone (none, 0, for a watching group's read, which takes nothing); its taker; the group it took from (none
 /// where the message is about the taker) and the message's read position; whether it is a request's take, which only a taker's answer ends; the how-many-th
 /// read it is; and when its lease lapses unless renewed.</summary>
-public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until)
-{
-    public Reading At => new(Group, Group is null ? Taker : 0);
-}
+public sealed record Take(long Receipt, long Taker, string? Group, long Pos, long Seq, bool Request, int Attempt, DateTimeOffset Until);
 
 /// <summary>Everything the kernel holds in memory: the consumers, rules and groups, the open requests, the rows each reading holds, the groups each consumer
 /// joined, the takes and the calls waiting, what waits (a message held by its ask, a timer not yet due), the keys of sends, the last ids handed out, and
@@ -79,9 +76,12 @@ public sealed class State
         s.Lanes = fresh.Concat(l.Rows).GroupBy(r => new Reading(r.Group)).ToImmutableDictionary(g => g.Key, g => g.ToImmutableSortedDictionary(r => r.Pos, r => r.Row));
         s.Takes = l.Takes.ToImmutableDictionary(t => t.Receipt);
         var held = l.Requests.Select(r => r.Holds).OfType<long>().ToHashSet();
-        foreach (var w in l.Waiting) (held.Contains(w.Seq) ? s.Held : s.Timers)[w.Seq] = w;
+        foreach (var (w, approved) in l.Waiting)
+        {
+            (held.Contains(w.Seq) ? s.Held : s.Timers)[w.Seq] = w;
+            if (approved is not null) s.Approved[w.Seq] = [.. approved.Split(',')];
+        }
         foreach (var (k, v) in l.Keys) s.Keys[k] = v;
-        foreach (var (seq, keys) in l.Approved) if (s.Timers.ContainsKey(seq)) s.Approved[seq] = [.. keys];
         return s;
     }
 
@@ -97,19 +97,6 @@ public sealed class State
 
     /// <summary>Whether a message still waits: held, as a timer, an open request, or a row of a reading.</summary>
     internal bool Awaits(long seq) => Held.ContainsKey(seq) || Timers.ContainsKey(seq) || Requests.ContainsKey(seq) || Lanes.Values.Any(l => l.Values.Any(r => r.Seq == seq));
-
-    /// <summary>Whether a consumer is the given one or one of its ancestors.</summary>
-    internal bool AtOrAbove(long consumer, long of)
-    {
-        var seen = new HashSet<long>();
-        var id = (long?)of;
-        while (id is { } i && seen.Add(i))
-        {
-            if (i == consumer) return true;
-            id = Consumers.TryGetValue(i, out var a) ? a.Parent : null;
-        }
-        return false;
-    }
 
     /// <summary>When something next falls due: a timer, the deadline of a request no one has taken (a held one's among them), a take's lease, a rule's end (a
     /// tick settles each of these, so one past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
@@ -137,6 +124,7 @@ public static partial class Core
     public static Outcome Step(State s, Command c, DateTimeOffset now)
     {
         var x = new Changes();
+        Due(s, x, now);
         switch (c)
         {
             case Command.Send send:
@@ -151,7 +139,6 @@ public static partial class Core
                 Cut(s, x, cut, now);
                 return new(x, null);
             default:
-                Tick(s, x, now);
                 return new(x, null);
         }
     }
@@ -274,13 +261,13 @@ public static partial class Core
     static Decision Judge(State s, Stored st, DateTimeOffset now)
     {
         var m = st.Message;
-        return Gate.Decide(new Request(Chain(s, st.From!.Value, now), m.Kind, m.Subject, Facts(s, m), now) { About = m.About },
-            new Authority(s.Firm, s.Conditions, id => s.Live(id) ? Chain(s, id, now) : []));
+        return Gate.Decide(new Request(Chain(s, st.From!.Value), m.Kind, m.Subject, Facts(s, m), now) { About = m.About },
+            new Authority(s.Firm, s.Conditions, id => Chain(s, id)));
     }
 
     /// <summary>The consumer and then its parents, eldest last, every level of it (made no deeper than <see cref="Deepest"/>; a missing parent ends it, and a
     /// cycle, which no verb makes, is cut).</summary>
-    static ImmutableArray<Consumer> Chain(State s, long from, DateTimeOffset now)
+    static ImmutableArray<Consumer> Chain(State s, long from)
     {
         var chain = ImmutableArray.CreateBuilder<Consumer>();
         var id = (long?)from;
@@ -454,7 +441,7 @@ public static partial class Core
         var answer = (st.Message.Attrs["answer"] as Value.Text)?.V;
         if (answer is not ("refuse" or "once" or "always")) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: "an ask is answered refuse, once or always");
         var held = open.Holds!.Value;
-        if (!s.Held.TryGetValue(held, out var waiting)) return Fact(x, st.Seq, now, "late", Verdict.Denied, reason: "nothing waits on this ask");
+        var waiting = s.Held[held];
         var (carried, wrong) = Carried(st, open);
         if (wrong is not null) return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: wrong);
         Close(s, x, open.Seq, now, answered: take.Receipt);
@@ -469,7 +456,8 @@ public static partial class Core
         if (!s.Approved.TryGetValue(held, out var approved)) s.Approved[held] = approved = [];
         approved.UnionWith([.. open.Asking.Select(p => Approval(p.Rule, p.Level)), .. open.Lacking.Select(l => Approval(null, l))]);
         if (answer == "always") Always(s, x, st, open, waiting, carried);
-        Release(s, x, waiting, now);
+        if (Again(s, x, waiting, now, "released") is { Verdict: Verdict.Delivered or Verdict.Scheduled } released)
+            Notify(s, x, Kinds.Released, waiting, now, released.Made);
         return sent;
     }
 
@@ -512,27 +500,18 @@ public static partial class Core
         .. Facts(s, m).All.Select(a => new Test("msg." + a.Key, Op.Eq, a.Value)),
     ]);
 
-    /// <summary>A held message its ask allowed: judged again under the rules now (Sol's re-check). A deny stops it; what its asks already approved is not asked
-    /// again, and anything new (a rule or a level added while it waited) is asked, as a taking group reads `gate.ask` still; a request past its deadline times
-    /// out.</summary>
-    static void Release(State s, Changes x, Stored st, DateTimeOffset now)
+    /// <summary>A waiting message judged again under the rules now (Sol's re-check): one held that its ask allowed, or a timer come due. A deny stops it; what its
+    /// asks already approved is not asked again, and anything new (a rule or a level added while it waited) is asked; else it goes on its way. Its sender is told
+    /// where it is refused.</summary>
+    static Sent Again(State s, Changes x, Stored st, DateTimeOffset now, string outcome)
     {
         s.Held.Remove(st.Seq);
-        if (Lapsed(s, x, st, now)) return;
-        var d = Judge(s, st, now);
-        if (d.Judged == Judged.Denied)
-        {
-            Drop(s, x, st, "denied", now, Why(d), d.By);
-            Notify(s, x, Kinds.Refused, st, now);
-            return;
-        }
-        if (Unapproved(s, st.Seq, d) is { Ask: not null } fresh)
-        {
-            Hold(s, x, st, fresh, now);   // a taking group took its last ask, and a group never stops reading a kind: held again
-            return;
-        }
-        var sent = Pass(s, x, st, d.By, now, "released");
-        Notify(s, x, sent.Verdict is Verdict.Denied or Verdict.Unread ? Kinds.Refused : Kinds.Released, st, now, sent.Made);
+        s.Timers.Remove(st.Seq);
+        var d = Unapproved(s, st.Seq, Judge(s, st, now));
+        var sent = d.Judged == Judged.Denied ? Drop(s, x, st, "denied", now, Why(d), d.By)
+            : d.Ask is not null ? Hold(s, x, st, d, now) : Pass(s, x, st, d.By, now, outcome);
+        if (sent.Verdict is Verdict.Denied or Verdict.Unread) Notify(s, x, Kinds.Refused, st, now);
+        return sent;
     }
 
     /// <summary>The part of an ask a waiting message's asks have not approved yet, none where they approved it all.</summary>
@@ -546,16 +525,6 @@ public static partial class Core
 
     /// <summary>What an answer approves, one at a time: a rule at the level it stood at, or a level no rule allowed.</summary>
     static string Approval(long? rule, long level) => $"{rule}@{level}";
-
-    /// <summary>Expiry comes first: a request waiting (held, or a timer) whose deadline has passed ends timed out, its sender told, whatever reaches it
-    /// first (its release, a late tick, its withdrawal).</summary>
-    static bool Lapsed(State s, Changes x, Stored st, DateTimeOffset now)
-    {
-        if (!st.Message.Request || st.Message.Deadline > now) return false;
-        Drop(s, x, st, "timed_out", now, "its deadline passed while it waited");
-        Notify(s, x, Kinds.TimedOut, st, now);
-        return true;
-    }
 
     /// <summary>A message held, or a timer, ended without its admission: its ask closed, what it waited with forgotten, and the decision recorded.</summary>
     static Sent Drop(State s, Changes x, Stored waiting, string outcome, DateTimeOffset now, string reason, ImmutableArray<long> by = default)
@@ -594,27 +563,22 @@ public static partial class Core
 
     // ---- time ----
 
-    static void Tick(State s, Changes x, DateTimeOffset now)
+    /// <summary>What has fallen due, first in every step, so expiry and lapse come before anything that would reach them: a request no one took by its deadline
+    /// times out, one held (its ask taken or not) or waiting as a timer among them; the takes whose leases lapsed go together; a rule past its end leaves;
+    /// then each timer due is judged again, and one past its deadline has already timed out, never given a read position a group would take.</summary>
+    static void Due(State s, Changes x, DateTimeOffset now)
     {
-        foreach (var t in s.Timers.Values.Where(t => t.Message.Due <= now).OrderBy(t => t.Seq).ToList())
-        {
-            if (!s.Timers.Remove(t.Seq)) continue;   // withdrawn, or its sender ended, by one due before it
-            if (Lapsed(s, x, t, now)) continue;   // a late tick: past its deadline, it never gets a read position (a group would take it)
-            var d = Judge(s, t, now);
-            var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
-            var fired = d.Judged switch
-            {
-                Judged.Denied => Drop(s, x, t, "denied", now, Why(d), d.By),
-                Judged.Asked when fresh.Ask is not null => Hold(s, x, t, fresh, now),   // only what was not approved before
-                _ => Route(s, x, t, d.By, now, "fired"),
-            };
-            if (fired.Verdict is Verdict.Denied or Verdict.Unread) Notify(s, x, Kinds.Refused, t, now);
-        }
         foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
             if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
-        foreach (var held in s.Held.Values.Where(h => h.Message.Deadline <= now).OrderBy(h => h.Seq).ToList()) Lapsed(s, x, held, now);   // its ask taken, its own deadline runs
-        Abandon(s, x, [.. s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt)], "its lease lapsed", now);   // the leases that lapsed, together
+        foreach (var w in s.Held.Values.Concat(s.Timers.Values).Where(w => w.Message.Deadline <= now).OrderBy(w => w.Seq).ToList())
+        {
+            Drop(s, x, w, "timed_out", now, "its deadline passed while it waited");
+            Notify(s, x, Kinds.TimedOut, w, now);
+        }
+        Abandon(s, x, [.. s.Takes.Values.Where(t => t.Until <= now).OrderBy(t => t.Receipt)], "its lease lapsed", now);
         foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
+        foreach (var t in s.Timers.Values.Where(t => t.Message.Due <= now).OrderBy(t => t.Seq).ToList())
+            if (s.Timers.ContainsKey(t.Seq)) Again(s, x, t, now, "fired");   // unless one due before it withdrew it or ended its sender
     }
 
     /// <summary>A request no one took by its deadline ends: an ask with the message it holds, any other told to its asker.</summary>
@@ -646,36 +610,20 @@ public static partial class Core
     }
 
     /// <summary>A read takes the next message the consumer may read out of its reading, the take and a group's cursor written before the reader sees it; a
-    /// watching group's moves its cursor past it and takes nothing. A request's take records that its act started; expiry comes first, so one past its deadline
-    /// that no one took ends timed out, its rows with it, and the read goes on with what the consumer may read then.</summary>
+    /// watching group's moves its cursor past it and takes nothing. A request's take records that its act started.</summary>
     static Take? Read(State s, Changes x, long consumer, DateTimeOffset now)
     {
-        if (!s.Live(consumer)) return null;
-        while (Readable(s, consumer, now).FirstOrDefault() is (var at, var pos, { } row))
-        {
-            var group = at.Group is { } name ? s.Groups[name] : null;
-            var open = s.Requests.GetValueOrDefault(row.Seq);
-            if (group is not { Watches: true } && open is { Taken: false } && open.Deadline <= now)
-            {
-                TimeOut(s, x, open, now);
-                continue;
-            }
-            Clear(s, x, at, pos);
-            if (group is not null) Advance(s, x, group, pos);
-            if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
-            if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, "started");
-            var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease));
-            s.Takes = s.Takes.SetItem(take.Receipt, take);
-            x.Taken.Add(take);
-            return take;
-        }
-        return null;
-    }
-
-    /// <summary>A group's cursor moved past a read position it took or watched.</summary>
-    static void Advance(State s, Changes x, Group g, long pos)
-    {
-        if (pos > g.Cursor) x.Groups.Add(s.Groups[g.Name] = g with { Cursor = pos });
+        if (!s.Live(consumer) || Readable(s, consumer, now).FirstOrDefault() is not (var at, var pos, { } row)) return null;
+        var group = at.Group is { } name ? s.Groups[name] : null;
+        var open = s.Requests.GetValueOrDefault(row.Seq);
+        Clear(s, x, at, pos);
+        if (group is not null && pos > group.Cursor) x.Groups.Add(s.Groups[group.Name] = group with { Cursor = pos });
+        if (group is { Watches: true }) return new Take(0, consumer, group.Name, pos, row.Seq, false, 1, now);
+        if (open is { Taken: false }) Mark(s, x, open with { Taken = true }, now, "started");
+        var take = new Take(++s.LastTake, consumer, at.Group, pos, row.Seq, open is not null, row.Attempts + 1, now + (group?.Lease ?? s.Lease));
+        s.Takes = s.Takes.SetItem(take.Receipt, take);
+        x.Taken.Add(take);
+        return take;
     }
 
     /// <summary>A request taken or given back: written, and its take's start or end recorded.</summary>
@@ -688,21 +636,14 @@ public static partial class Core
 
     static readonly Sent Stale = new(0, Verdict.Denied, "not a take this consumer holds");
 
-    /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing. A lapse comes first: one past its lease is interrupted, as the
-    /// tick would, before a renewal, an acknowledgement or a give-back that reaches it ahead of the tick could revive it, answer it or put it back.</summary>
-    static Take? Current(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
-    {
-        if (!s.Takes.TryGetValue(receipt, out var t) || t.Taker != consumer) return null;
-        if (t.Until > now) return t;
-        Abandon(s, x, [t], "its lease lapsed", now);
-        return null;
-    }
+    /// <summary>The take a receipt names, where it is the consumer's: any other changes nothing.</summary>
+    static Take? Current(State s, long consumer, long receipt) => s.Takes.TryGetValue(receipt, out var t) && t.Taker == consumer ? t : null;
 
     /// <summary>A taker acknowledges its take, ending it. A request taken is acknowledged with its answer, which ends it answered and is about its maker, `re`
     /// the request (an ask's, refuse, once or always), refused late where the request already ended; anything else with none.</summary>
     static Sent Ack(State s, Changes x, long consumer, long receipt, Message? answer, DateTimeOffset now)
     {
-        if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
+        if (Current(s, consumer, receipt) is not { } take) return Stale;
         var open = s.Requests.GetValueOrDefault(take.Seq);
         if (answer is null)
         {
@@ -731,16 +672,16 @@ public static partial class Core
     /// ended), read next no sooner than that time, its attempts counted; a request is untaken, its deadline holding again, only once no take holds it.</summary>
     static Sent GiveBack(State s, Changes x, long consumer, long receipt, DateTimeOffset at, DateTimeOffset now)
     {
-        if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
+        if (Current(s, consumer, receipt) is not { } take) return Stale;
         Untake(s, x, take);
-        if (!take.Request || s.Requests.ContainsKey(take.Seq)) Put(s, x, take.At, take.Pos, new Row(take.Seq, take.Attempt, at));
+        if (!take.Request || s.Requests.ContainsKey(take.Seq)) Put(s, x, new(take.Group, take.Group is null ? take.Taker : 0), take.Pos, new Row(take.Seq, take.Attempt, at));
         if (s.Requests.TryGetValue(take.Seq, out var r) && !s.Takes.Values.Any(t => t.Seq == r.Seq)) Mark(s, x, r with { Taken = false }, now, "given_back");
         return new Sent(take.Seq, Verdict.Delivered);
     }
 
     static Sent Renew(State s, Changes x, long consumer, long receipt, DateTimeOffset now)
     {
-        if (Current(s, x, consumer, receipt, now) is not { } take) return Stale;
+        if (Current(s, consumer, receipt) is not { } take) return Stale;
         s.Takes = s.Takes.SetItem(receipt, take with { Until = now + (take.Group is { } g ? s.Groups[g].Lease : s.Lease) });   // in memory only: a renewal writes nothing
         return new Sent(take.Seq, Verdict.Delivered);
     }
@@ -753,10 +694,10 @@ public static partial class Core
     }
 
     /// <summary>The takes and calls of a handle that detached while its consumer lives, as they were when it detached: ended as its taker's going ends them,
-    /// together, save one whose lease lapsed already, which goes as lapsed.</summary>
+    /// together (one whose lease lapsed went already, as lapsed).</summary>
     static void Cut(State s, Changes x, Command.Cut cut, DateTimeOffset now)
     {
-        Abandon(s, x, [.. cut.Takes.Select(receipt => Current(s, x, cut.Consumer, receipt, now)).OfType<Take>()], "its taker's handle detached", now);
+        Abandon(s, x, [.. cut.Takes.Select(receipt => Current(s, cut.Consumer, receipt)).OfType<Take>()], "its taker's handle detached", now);
         s.Calls = s.Calls.RemoveRange(cut.Calls.Where(seq => s.Calls.GetValueOrDefault(seq) == cut.Consumer));
     }
 

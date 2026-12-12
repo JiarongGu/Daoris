@@ -132,13 +132,31 @@ public sealed class Microkernel : IAsyncDisposable
         queue.Writer.TryComplete();
         var left = taken.ToList();
         while (queue.Reader.TryRead(out var w)) left.Add(w);
-        foreach (var w in left)
+        Fail(left, Stopped());
+        Close();
+    }
+
+    /// <summary>Work not carried out: a command's attachment dropped and its sender told why, and a read ended with nothing, or waiting on where the batch was
+    /// refused.</summary>
+    void Fail(IEnumerable<Work> works, Exception e, bool park = false)
+    {
+        foreach (var w in works)
             if (w is Work.Do d)
             {
                 Attachments.Drop(d.Attachment);
-                d.Done?.TrySetException(Stopped());
+                d.Done?.TrySetException(e);
             }
-            else if (w is Work.Reading r) r.Done.TrySetResult(null);
+            else if (w is Work.Reading r)
+            {
+                if (park) waits.Park(r.Handle, r.Done);   // stepped again no sooner than the retry span
+                else r.Done.TrySetResult(null);
+                reread |= park;
+            }
+    }
+
+    /// <summary>What the run kept in memory ends with it: every wait, and every attachment the kernel still keeps.</summary>
+    void Close()
+    {
         waits.Interrupt(_ => true, "the kernel stopped");
         attachments.Close();
     }
@@ -168,13 +186,7 @@ public sealed class Microkernel : IAsyncDisposable
                 }
             // what a handle no longer attached asked (just as it detached) is dropped, so it never touches the consumer's next handle's takes
             bool Detached(Work w) => w is Work.Do { By: { } by } && !handles.Contains(by) || w is Work.Reading r && !handles.Contains(r.Handle);
-            foreach (var w in batch.Where(Detached))
-                if (w is Work.Do d)
-                {
-                    Attachments.Drop(d.Attachment);
-                    d.Done?.TrySetException(new ObjectDisposedException(nameof(Handle)));
-                }
-                else ((Work.Reading)w).Done.TrySetResult(null);
+            Fail(batch.Where(Detached), new ObjectDisposedException(nameof(Handle)));
             batch.RemoveAll(Detached);
             var kept = (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake, state.Beside);
             var changes = new Changes();
@@ -208,17 +220,7 @@ public sealed class Microkernel : IAsyncDisposable
             {
                 refused = true;
                 attachments.Forget();
-                foreach (var w in batch)
-                    if (w is Work.Do d)
-                    {
-                        Attachments.Drop(d.Attachment);
-                        d.Done?.TrySetException(e);
-                    }
-                    else if (w is Work.Reading r)
-                    {
-                        waits.Park(r.Handle, r.Done);   // a read waits on, stepped again no sooner than the retry span
-                        reread = true;
-                    }
+                Fail(batch, e, park: true);
                 try
                 {
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
@@ -280,8 +282,7 @@ public sealed class Microkernel : IAsyncDisposable
         queue.Writer.TryComplete();
         await loop.ConfigureAwait(false);
         await timer.DisposeAsync().ConfigureAwait(false);
-        waits.Interrupt(_ => true, "the kernel stopped");
-        attachments.Close();
+        Close();
     }
 
     abstract record Work

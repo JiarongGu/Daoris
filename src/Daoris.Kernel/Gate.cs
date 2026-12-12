@@ -45,8 +45,8 @@ public sealed record Asked(ImmutableArray<(long Rule, long Level)> Rules, Immuta
 /// the strictest ask may wait.</summary>
 public sealed record Decision(Judged Judged, ImmutableArray<long> By, ImmutableArray<string> Errors, Asked? Ask = null, TimeSpan? AskFor = null);
 
-/// <summary>What the gate decides with: the charter's rules (firm: what they allow at a level, no stored rule takes away), the stored rules, and the chain of a
-/// live consumer (empty for one ended: to walk a setter's own power).</summary>
+/// <summary>What the gate decides with: the charter's rules (firm: what they allow at a level, no stored rule takes away), the stored rules, and a setter's
+/// chain, to walk its own power.</summary>
 public sealed record Authority(Conditions Firm, Conditions Stored, Func<long, ImmutableArray<Consumer>> ChainOf);
 
 /// <summary>Rules ready for the gate: by kind, the exact ones in a frozen table and the ones whose kind is a glob beside them.</summary>
@@ -125,26 +125,24 @@ public static class Gate
     static List<Condition> Matching(List<Condition> rules, Request r, Consumer p, ImmutableArray<string>.Builder errors) =>
         [.. rules.Where(c => Fits(c, r, p, errors) ?? c.Effect != Effect.Allow)];
 
-    /// <summary>Whether the setter of a stored allow itself holds the act: decided for its own chain (none where it has ended), every level allowed and none
-    /// denying. An ask is an approval of one act, never a lack of power, so it does not count against the setter. The charter's rules have no setter and end
-    /// the walk; a setter already on the walk, or a walk too deep, holds nothing.</summary>
+    /// <summary>Whether the setter of a stored allow itself holds the act: decided for its own chain, every level allowed and none denying. An ask is an
+    /// approval of one act, never a lack of power, so it does not count against the setter. The charter's rules have no setter and end the walk; a setter
+    /// already on the walk, or a walk too deep, holds nothing.</summary>
     static bool Holds(long? setter, Request r, Authority a, ImmutableHashSet<long> walking, Dictionary<long, bool> known)
     {
         if (setter is not { } id) return true;
         if (known.TryGetValue(id, out var held)) return held;
         if (walking.Contains(id) || walking.Count >= Deepest) return false;
-        var chain = a.ChainOf(id);
-        held = chain.Length > 0 && Decide(r with { Chain = chain }, a, walking.Add(id), known) is var d
+        held = Decide(r with { Chain = a.ChainOf(id) }, a, walking.Add(id), known) is var d
             && (d.Judged == Judged.Allowed || d.Judged == Judged.Asked && d.Ask!.Lacking.IsDefaultOrEmpty);
         known[id] = held;
         return held;
     }
 
-    /// <summary>Whether a rule holds at one level: false where a test is false, null where none is false but one could not be evaluated, true where every test
-    /// holds.</summary>
+    /// <summary>Whether a rule of the act's kind holds at one level: false where a test is false, null where none is false but one could not be evaluated, true
+    /// where every test holds.</summary>
     static bool? Fits(Condition c, Request r, Consumer p, ImmutableArray<string>.Builder errors)
     {
-        if (!Glob.Word(c.Match.Kind, r.Kind)) return false;
         var unknown = false;
         foreach (var t in c.Match.When)
             switch (Test(t, r, p))

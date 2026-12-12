@@ -77,9 +77,10 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its
   held message's end, its taker is told. A timer is judged again when it fires; one refused then, or read by no one, is
   told to its sender as refused, as is a held message released to no reader. A sender that withdraws what it left
-  waiting (a request, a held message, a timer) is told it ended. Expiry comes first: a request past its deadline that no
-  one took ends timed out, its asker told so, whatever reaches it before the tick says so (its release, its withdrawal,
-  a read, a late tick that would give it its read position, so no group takes it). The kernel's notices
+  waiting (a request, a held message, a timer) is told it ended. Expiry comes first: each step first settles what has
+  fallen due, so a request past its deadline that no one took ends timed out, its asker told so, whatever reaches it
+  (its release, its withdrawal, a read, its own timer firing late, which would give it a read position a group takes).
+  The kernel's notices
   (`kernel.refused`, `timed_out`, `ended`, `interrupted`, `released`) are about one consumer, the maker, and for
   `kernel.ended` the taker as well, and are written only while it lives; `kernel.interrupted` is also broadcast for each
   take interrupted (Reading).
@@ -110,9 +111,9 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   its advisory); takes that go together (every one at an open, every one a consumer and its helpers or a handle held as
   they went, every one whose lease lapsed by one tick) are gathered before any request ends, and each announced, so a
   request whose takes in two groups go together is announced for each. A take of a request that
-  ended first ends with nothing more: its taker was told. A lapse comes first: a renewal, an acknowledgement or a
-  give-back that reaches a take past its lease ahead of the tick finds it interrupted, as the tick would have left it,
-  and neither revives it, answers it nor puts it back. A sender may attach a live object to a message (`Attachments.cs`;
+  ended first ends with nothing more: its taker was told. A lapse comes first, in that same first part of a step: a
+  renewal, an acknowledgement or a give-back that reaches a take past its lease finds it interrupted, and neither
+  revives it, answers it nor puts it back. A sender may attach a live object to a message (`Attachments.cs`;
   a stream, say), and
   a taker to an answer: kept in memory only, it is given to the reader whose take of it the kernel accepts, never a
   watching group's, and taken back with a give-back for the next take, an answer's to the call it ends, and disposed

@@ -52,12 +52,12 @@ public sealed class Changes
     }
 }
 
-/// <summary>Everything the kernel holds in memory, read at its open: the groups' takes and what they gave back, and the admitted broadcasts after the lowest
-/// cursor (none a request that ended), which each group whose kinds they match reads after its cursor.</summary>
+/// <summary>Everything the kernel holds in memory, read at its open: the groups' takes and what they gave back, the admitted broadcasts after the lowest
+/// cursor (none a request that ended), which each group whose kinds they match reads after its cursor, and what waits, with what a timer's asks approved.</summary>
 public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition, long LastPos, long LastTake, IReadOnlyList<Consumer> Consumers,
     IReadOnlyList<Condition> Conditions, IReadOnlyList<Group> Groups, IReadOnlyList<OpenRequest> Requests, IReadOnlyList<Take> Takes,
-    IReadOnlyList<(string Group, long Pos, Row Row)> Rows, IReadOnlyList<(long Pos, long Seq, string Kind)> Admitted, IReadOnlyList<Stored> Waiting,
-    IReadOnlyDictionary<(long From, string Key), Sent> Keys, IReadOnlyDictionary<long, IReadOnlyList<string>> Approved);
+    IReadOnlyList<(string Group, long Pos, Row Row)> Rows, IReadOnlyList<(long Pos, long Seq, string Kind)> Admitted,
+    IReadOnlyList<(Stored Message, string? Approved)> Waiting, IReadOnlyDictionary<(long From, string Key), Sent> Keys);
 
 /// <summary>The record's port: the facts and the kernel's state, one batch a transaction, and a message read back by its seq. Searching and folding the
 /// record is a service's, outside the kernel.</summary>
@@ -159,19 +159,16 @@ public sealed class SqliteStore : IStore
             var admitted = Scalar("SELECT MIN(cursor) FROM groups") is long lowest ? Rows("SELECT d.pos, m.seq, m.kind FROM decisions d JOIN messages m ON m.seq = d.seq "
                 + "WHERE d.pos > $lowest AND m.about IS NULL AND (m.request = 0 OR m.seq IN (SELECT seq FROM requests)) ORDER BY d.pos",
                 r => (r.GetInt64(0), r.GetInt64(1), r.GetString(2)), ("$lowest", lowest)) : [];
-            // what waits: a message an open ask holds, and a timer whose last decision scheduled it
-            var waiting = Rows($"SELECT {Prefixed} FROM messages m WHERE m.seq IN (SELECT holds FROM requests WHERE holds IS NOT NULL) OR (m.due IS NOT NULL "
-                + "AND (SELECT d.outcome FROM decisions d WHERE d.seq = m.seq ORDER BY d.id DESC LIMIT 1) = 'scheduled')", ReadStored);
+            // what waits: a message an open ask holds, and a timer whose last decision scheduled it, with what that decision approved
+            const string holds = "m.seq IN (SELECT holds FROM requests WHERE holds IS NOT NULL)";
+            var waiting = Rows($"SELECT {Prefixed}, d.approved FROM messages m JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE seq = m.seq) "
+                + $"WHERE (m.due IS NOT NULL OR {holds}) AND ({holds} OR d.outcome = 'scheduled')", r => (ReadStored(r), S(r, 14)));
             var keys = new Dictionary<(long, string), Sent>();
             foreach (var (from, key, sent) in Rows("SELECT m.sender, m.key, m.seq, d.outcome, d.error, d.made FROM messages m JOIN decisions d ON d.id = "
                 + "(SELECT MIN(id) FROM decisions WHERE seq = m.seq) WHERE m.key IS NOT NULL AND m.sender IS NOT NULL", r => (r.GetInt64(0), r.GetString(1),
                     new Sent(r.GetInt64(2), Verdicts(r.GetString(3)), S(r, 4), N(r, 5)))))
                 keys[(from, key)] = sent;
-            // what a waiting timer's ask approved: its last decision scheduled it, and names the approvals
-            var approved = Rows("SELECT m.seq, (SELECT d.approved FROM decisions d WHERE d.seq = m.seq ORDER BY d.id DESC LIMIT 1) FROM messages m WHERE m.due "
-                + "IS NOT NULL AND (SELECT d.outcome FROM decisions d WHERE d.seq = m.seq ORDER BY d.id DESC LIMIT 1) = 'scheduled'", r => (Seq: r.GetInt64(0), Keys: S(r, 1)))
-                .Where(a => a.Keys is { Length: > 0 }).ToDictionary(a => a.Seq, a => (IReadOnlyList<string>)a.Keys!.Split(','));
-            return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, takes, rows, admitted, waiting, keys, approved);
+            return new Loaded(last, lastConsumer, lastCondition, lastPos, lastTake, consumers, conditions, groups, requests, takes, rows, admitted, waiting, keys);
         }
     }
 
@@ -282,7 +279,7 @@ public sealed class SqliteStore : IStore
     static Verdict Verdicts(string outcome) => outcome switch
     {
         "scheduled" => Verdict.Scheduled, "held" => Verdict.Held, "unread" => Verdict.Unread,
-        "denied" or "late" => Verdict.Denied, _ => Verdict.Delivered,
+        "denied" => Verdict.Denied, _ => Verdict.Delivered,
     };
 
     static long? Ms(DateTimeOffset? t) => t?.ToUnixTimeMilliseconds();
