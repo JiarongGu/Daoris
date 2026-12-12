@@ -187,13 +187,13 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task An_end_notice_whose_sweep_runs_past_a_lease_is_renewed_while_it_runs_and_read_once()
+    public async Task An_end_notice_whose_sweep_runs_past_a_lease_is_renewed_while_it_runs_and_never_interrupted()
     {
         var held = new Held(new MemoryFiles());
         await using var rig = await Rig.Open(held);
         var a = await rig.Caller("a");
         _ = (await a.Hal.WatchAsync("/work", 4, rig.Until)).Value!;   // held by a until its end sweeps it
-        var again = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is not null));   // put back: its take lapsed
+        var lapsed = rig.Store.Until(c => c.Decisions.Exists(d => d.Outcome == "interrupted"));
         var acknowledged = rig.Store.Until(c => c.Untaken.Exists(t => t.Group == HalService.Ends));
         await rig.End(a.Id);
         var releasing = await held.Next();   // the sweep waits on the watch's release
@@ -204,7 +204,7 @@ public sealed class HalServiceTests
         }
         releasing.LetGo();
         await acknowledged;
-        Assert.False(again.IsCompleted);   // read once, its take renewed while its sweep ran
+        Assert.False(lapsed.IsCompleted);   // its take renewed while its sweep ran
     }
 
     const string Stub = "/tools/stub";   // the behaviour stub, as the stand-in holds it
@@ -548,7 +548,7 @@ public sealed class HalServiceTests
 
         var record = rig.Record();
         long Asked(string path) => record.FindIndex(m => m.Kind == HalProtocol.Write && m.Subject == path) + 1;
-        Assert.Equal(Asked("/a.txt"), record.Single(m => m.Kind == Kinds.Interrupted).Re);   // taken: interrupted, never handed out again
+        Assert.Equal(Asked("/a.txt"), record.Single(m => m.Kind == Kinds.Interrupted && m.About is not null).Re);   // taken: interrupted, never handed out again
         Assert.DoesNotContain(record, m => m.Re == Asked("/b.txt") && m.Kind is HalProtocol.Done or HalProtocol.Fault);   // untaken: it ended with its maker and never ran
         Assert.False(held.Started.TryRead(out _));   // the platform saw the first once and the second never
         var start = long.Parse(started.Tree);   // a tree in no group is named by its start

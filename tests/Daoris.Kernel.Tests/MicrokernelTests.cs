@@ -134,43 +134,6 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_groups_work_taken_and_not_acknowledged_is_read_again_by_its_next_member_after_a_restart_under_a_new_receipt()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
-        try
-        {
-            long seq, first;
-            async Task<(Handle Root, Handle Member)> Run(Microkernel kernel)   // each run's member of the group its work waits in, declared again
-            {
-                var root = await Root(kernel);
-                var member = kernel.Attach(await Start(root));
-                await Group(root, "scheduler", ["work.*"], members: [member.Consumer]);
-                return (root, member);
-            }
-            using (var store = new SqliteStore(path))
-            {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-                var (root, member) = await Run(kernel);
-                var sent = await root.SendAsync(Broadcast("work.run@1"));
-                Assert.Equal(Verdict.Delivered, sent.Verdict);
-                var taken = await Next(member);   // taken, never acknowledged
-                (seq, first) = (taken.Message.Seq, taken.Receipt);
-            }
-            using (var store = new SqliteStore(path))
-            {
-                await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-                var again = await Next((await Run(kernel)).Member);
-                Assert.Equal((seq, 2), (again.Message.Seq, again.Attempt));
-                Assert.True(again.Receipt > first, $"receipt {again.Receipt} after {first}");   // a take id is never one an earlier run issued
-            }
-        }
-        finally
-        {
-            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
-        }
-    }
-
-    [Fact]
     public async Task After_a_restart_a_take_left_in_the_record_is_interrupted_and_announced_and_work_never_taken_is_read_under_a_new_receipt()
     {
         var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
@@ -226,7 +189,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task An_attach_names_the_one_live_unattached_consumer_and_the_next_handle_reads_only_what_the_last_left_unacknowledged()
+    public async Task An_attach_names_the_one_live_unattached_consumer_and_the_next_handle_reads_what_the_last_never_took()
     {
         using var store = new SqliteStore(":memory:");
         long last;
@@ -240,9 +203,8 @@ public sealed class MicrokernelTests
                 Assert.Throws<InvalidOperationException>(() => kernel.Attach(refused));
             await root.SendAsync(Note(c));
             var left = (await root.SendAsync(Note(c, "task-2"))).Seq;
-            await first.Acknowledge((await Next(first)).Receipt);
-            Assert.Equal(left, (await Next(first)).Message.Seq);
-            await first.DisposeAsync();   // detached: the next handle reads what it left unacknowledged, and only that, in order
+            await Next(first);
+            await first.DisposeAsync();   // detached: what it took is interrupted with it, and the next handle reads what it never took
             Assert.Equal(left, (await Next(kernel.Attach(c))).Message.Seq);
             last = c;
         }
@@ -256,12 +218,13 @@ public sealed class MicrokernelTests
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var (_, caller, reader) = await Callers(kernel);
-        var note = await caller.SendAsync(About(reader.Consumer, "done@1"));
+        await caller.SendAsync(About(reader.Consumer, "done@1"));
         var d = await Next(reader);
         await reader.DisposeAsync();
         var next = kernel.Attach(reader.Consumer);
+        var note = await caller.SendAsync(About(reader.Consumer, "done@1", "task-2"));
         var taken = await Next(next);
-        Assert.Equal((note.Seq, 2), (taken.Message.Seq, taken.Attempt));   // read again by the next handle
+        Assert.Equal(note.Seq, taken.Message.Seq);   // what the last handle took went with it, interrupted
         var carried = new Probe();
         foreach (var late in new Func<Task>[] { () => reader.GiveBack(d.Receipt, clock.Now), () => reader.Acknowledge(d.Receipt), () => reader.Renew(d.Receipt),
             () => reader.SendAsync(About(caller.Consumer, "done@1"), carried), () => reader.CallAsync(Act(reader.Consumer, "task-2")) })
@@ -337,8 +300,8 @@ public sealed class MicrokernelTests
             using (var store = new SqliteStore(path))
             {
                 await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
-                var told = Enumerable.Range(1, (int)store.Load().LastSeq).Select(i => store.Get(i)!.Message).Last(m => m.Kind == Kinds.Interrupted);
-                Assert.Equal(((long?)asker, (long?)seq), (told.About, told.Re));   // told to its asker, which the open then ended
+                var told = Enumerable.Range(1, (int)store.Load().LastSeq).Select(i => store.Get(i)!.Message).Where(m => m.Kind == Kinds.Interrupted).TakeLast(2);
+                Assert.Equal([((long?)asker, (long?)seq), (null, seq)], told.Select(m => (m.About, m.Re)));   // told to its asker, which the open then ended, and announced
             }
         }
         finally

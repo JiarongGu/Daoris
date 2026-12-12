@@ -197,7 +197,7 @@ public sealed class CoreTests
         b.Pass(FakeClock.Lease / 2);
         Assert.Equal(("interrupted", "started"), (b.Outcome(lapsed), b.Outcome(renewed)));
         Assert.Equal([work, lapsed], b.Told(a, Kinds.Interrupted).Select(m => m.Message.Re!.Value));   // its maker reads it
-        Assert.Equal((note, 2), (b.Read(c)!.Seq, b.S.Takes.Values.Single(t => t.Seq == note).Attempt));   // a message that is no request is read again
+        Assert.Equal(("interrupted", null), (b.Outcome(note), b.Read(c)));   // a message that is no request too, never read again
 
         long[] late = [Act("task-4"), Act("task-5"), Act("task-6")];
         var taken = late.Select(seq => b.Take(c, seq)).ToList();
