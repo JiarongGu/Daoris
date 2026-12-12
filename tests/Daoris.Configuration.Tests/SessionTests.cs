@@ -9,6 +9,7 @@ namespace Daoris.Configuration.Tests;
 public sealed class SessionTests
 {
     const string Builder = "session=s attempt=1 role=builder workspace=w repository=r";
+    const string Never = "a restricted session is never asked: it works only through its doors";
 
     [Theory]
     [InlineData(null, "w", "r", null, """{ "harness": "full", "doors": {}, "env": {}, "cast": {} }""")]
@@ -98,6 +99,33 @@ public sealed class SessionTests
         Assert.Equal((Refused, Released), (refused.Kind, released.Kind));
         Assert.StartsWith($"{Release} is refused: ", refused.Text);
         Assert.NotNull(Assert.Single(rig.Opened()).Ended);
+    }
+
+    [Theory]
+    [InlineData("full", "session", "door.allow@1", nameof(Verdict.Admitted))]
+    [InlineData("full", "session", "door.ask@1", Later)]
+    [InlineData("full", "session", "door.refused@1", nameof(Verdict.Denied))]
+    [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
+    [InlineData("restricted", "session", "door.ask@1", Never)]
+    [InlineData("restricted", "session", "door.refused@1", nameof(Verdict.Denied))]
+    [InlineData("restricted", "session", "other.act@1", Never)]
+    [InlineData("restricted", "helper", "other.act@1", Never)]
+    public async Task A_door_allows_asks_or_refuses_as_its_cell_says_full_allows_what_no_door_names_and_a_restricted_sessions_ask_is_refused_at_once(
+        string harness, string by, string kind, string judged)
+    {
+        var machine = $$"""
+            { "version": 1, "defaults": { "harness": "{{harness}}", "doors": { "k": "ask", "n": false } },
+              "doors": { "a": { "kind": "door.allow@1", "is": "tool" }, "k": { "kind": "door.ask@1", "is": "mcp" },
+                         "n": { "kind": "door.refused@1", "is": "plugin" }, "h": { "kind": "kernel.consumer.open", "is": "tool" } } }
+            """;
+        await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(false), Encoding.UTF8.GetBytes(machine))));
+        await using var session = rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>());
+        await using var helper = by == "helper"
+            ? rig.Kernel.Attach((await session.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, "work") { Body = """{ "attrs": {} }""" })).Made!.Value)
+            : null;
+
+        Assert.Equal(judged, await rig.Judged(helper ?? session, new Message(kind, "work")));
     }
 
     [Theory]

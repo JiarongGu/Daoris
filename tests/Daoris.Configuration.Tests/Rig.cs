@@ -4,6 +4,7 @@ using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
 using Daoris.Testing;
+using Xunit;
 using Xunit.Sdk;
 
 namespace Daoris.Configuration.Tests;
@@ -89,6 +90,21 @@ sealed class Rig : IAsyncDisposable
         Store.Go();
         await withdrawing;
         return await call;
+    }
+
+    /// <summary>How the gate judges an act its maker sends: its verdict (`Admitted`, `Denied`), or where it is held, the text of the answer configuration gave
+    /// its one ask, `refuse`, once the maker reads it refused.</summary>
+    public async Task<string> Judged(Handle maker, Message act)
+    {
+        var sent = await maker.SendAsync(act);
+        if (sent.Verdict != Verdict.Held) return sent.Verdict.ToString();
+        var refused = (await maker.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
+        var record = Record();
+        var ask = Assert.Single(record, m => m.Message.Kind == Kinds.Ask);
+        var answer = Assert.Single(record, m => m.Message.Re == ask.Seq);
+        Assert.Equal((Kinds.Refused, (long?)sent.Seq, (long?)sent.Seq, (long?)Config.Consumer, "refuse"),
+            (refused.Kind, refused.Re, ask.Message.Re, answer.From, (answer.Message.Attrs["answer"] as Value.Text)?.V));
+        return answer.Message.Text ?? "";
     }
 
     /// <summary>The consumers configuration opened, in their order.</summary>

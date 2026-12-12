@@ -16,16 +16,7 @@ public sealed class StartTests
         var opened = await rig.Config.SendAsync(new Message(Kinds.ConsumerOpen, "kernel") { Body = """{ "attrs": { "kind": "agent" } }""" });
         await using var agent = rig.Kernel.Attach(opened.Made!.Value);
 
-        var held = await agent.SendAsync(new Message("tool.run@1", "work"));
-
-        Assert.Equal(Verdict.Held, held.Verdict);
-        var refused = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
-        Assert.Equal((Kinds.Refused, (long?)held.Seq), (refused.Kind, refused.Re));
-        var record = rig.Record();
-        var ask = Assert.Single(record, m => m.Message.Kind == Kinds.Ask);
-        var answer = Assert.Single(record, m => m.Message.Re == ask.Seq);
-        Assert.Equal(((long?)held.Seq, (long?)rig.Config.Consumer, "refuse", ConfigurationService.Later),
-            (ask.Message.Re, answer.From, (answer.Message.Attrs["answer"] as Value.Text)?.V, answer.Message.Text));
+        Assert.Equal(ConfigurationService.Later, await rig.Judged(agent, new Message("tool.run@1", "work")));
     }
 
     [Theory]
