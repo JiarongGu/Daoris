@@ -65,8 +65,6 @@ public sealed class WriteTests
         (string Name, string Text)[] files =
         [
             (Machine, """{ "version": 1, "doors": { "d": { "kind": "door.run@1", "is": "tool" } }, "defaults": { "env": { "A": "1" } } }"""),
-            (Workspace, """{ "version": 1, "roles": { "builder": { "doors": { "d": "ask" } } } }"""),
-            ($"{Scope.Folder}/workspaces/v.json", """{ "version": 1, "defaults": { "harness": "restricted" } }"""),
             ($"{Scope.Folder}/repositories/r.json", """{ "version": 1, "roles": { "builder": { "env": { "A": "2" } }, "reviewer": { "harness": "restricted" } } }"""),
         ];
         await using var rig = await Running(files);

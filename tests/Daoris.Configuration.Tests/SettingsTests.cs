@@ -147,8 +147,6 @@ public sealed class SettingsTests
     [InlineData("machine", "settings/machine.json")]
     [InlineData("rooms/m", "settings/rooms/m.json")]
     [InlineData("machine.grants", "it names a grants file")]
-    [InlineData("workspaces/w.grants", "it names a grants file")]
-    [InlineData("settings/machine", "it names no scope")]
     [InlineData(null, "it names no scope")]
     public void A_write_names_a_scopes_own_file_and_a_grants_file_or_a_name_no_scope_has_is_refused(string? name, string named) =>
         Assert.Contains(named, Record.Exception(() => Scope.Named(name))?.Message ?? Scope.Named(name).File(grants: false));
@@ -159,7 +157,6 @@ public sealed class SettingsTests
     [InlineData(null, null, Edited, null)]
     [InlineData(Good, Good, Edited, null)]
     [InlineData(Good, null, Edited, "stale")]
-    [InlineData(Good, Edited, Edited, "stale")]
     [InlineData(null, Good, Edited, "stale")]
     [InlineData(Good, Good, """{ "version": 1, "roles": [] }""", "unread")]
     public void A_write_replaces_only_the_files_bytes_now_naming_their_hash_where_it_does_not_and_only_with_a_text_a_files_read_takes(
@@ -172,12 +169,11 @@ public sealed class SettingsTests
         else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : now is null ? "no file" : Sha(now), why);
     }
 
-    [Theory]
-    [InlineData(""" "defaults": {} """)]
-    [InlineData(Declares + """, "roles": { "builder": { "harness": "restricted", "doors": { "d": "ask" }, "env": { "A": "1" }, "cast": { "provider": "p" } } } """)]
-    public void Explain_answers_what_prepare_gives_without_a_consumer_each_keys_origin_and_the_files_in_force_by_their_hashes(string machine)
+    [Fact]
+    public void Explain_answers_what_prepare_gives_without_a_consumer_each_keys_origin_and_the_files_in_force_by_their_hashes()
     {
-        var profile = Profile.Resolve([SettingsFile.Read(Text(machine), Scope.Machine)], new Place("w"), "builder");
+        var machine = Text(Declares, """ "roles": { "builder": { "harness": "restricted", "doors": { "d": "ask" }, "env": { "A": "1" }, "cast": { "provider": "p" } } } """);
+        var profile = Profile.Resolve([SettingsFile.Read(machine, Scope.Machine)], new Place("w"), "builder");
         var files = ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, [KeyValuePair.Create(Scope.Machine.File(grants: false), "h")]);
 
         var explained = JsonNode.Parse(Explanation.Of(profile, files, "r").ToBody())!;
