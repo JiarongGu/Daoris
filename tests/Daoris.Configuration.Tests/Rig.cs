@@ -221,19 +221,21 @@ sealed class Rig : IAsyncDisposable
     }
 }
 
-/// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail as a file an editor holds while it saves does.</summary>
+/// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail, of any file or of the one named, as a file an editor
+/// holds while it saves does.</summary>
 sealed class Platform(MemoryFiles inner) : IFiles
 {
     public const string Held = "is held by another program";
 
-    int failing;
+    string? failing;
 
-    public void FailNextRead() => Volatile.Write(ref failing, 1);
+    public void FailNextRead(string name = "") => Volatile.Write(ref failing, name);
 
     public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
 
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) =>
-        Interlocked.Exchange(ref failing, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
+        Volatile.Read(ref failing) is { } name && path.Text.EndsWith(name, StringComparison.Ordinal) && Interlocked.CompareExchange(ref failing, null, name) == name
+            ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
 
     public Stream OpenRead(FilePath path) => inner.OpenRead(path);
     public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);

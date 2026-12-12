@@ -10,8 +10,9 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class WriteTests
 {
-    const string Machine = $"{Scope.Folder}/machine.json";
+    const string Machine = $"{Scope.Folder}/machine.json", Grants = $"{Scope.Folder}/machine.grants.json";
     const string Before = """{ "version": 1, "roles": { "before": {} } }""", After = """{ "version": 1, "roles": { "after": {} } }""";
+    const string Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": "allow" } } } }""";
 
     static async Task<Rig> Running(params (string Name, string Text)[] files) =>
         await Rig.Open(await Rig.Holding(files.Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))));
@@ -19,17 +20,24 @@ public sealed class WriteTests
     static async Task<string?> OnDisk(Rig rig, string name) =>
         await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
-    [Fact]
-    public async Task A_write_replacing_the_hash_explain_gives_lands_reloads_with_its_cause_and_is_answered_with_the_revision_now_in_force()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_write_replacing_the_hash_explain_gives_lands_and_reloads_with_its_cause_kept_while_a_held_file_refuses_the_read_answered_with_the_revision_then_in_force(
+        bool held)
     {
-        await using var rig = await Running((Machine, Before));
-        var files = JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!["files"]!;
+        await using var rig = await Running((Machine, Before), (Grants, Granted));
+        var explained = JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!;
+        if (held) rig.Platform.FailNextRead(Grants);   // an editor holds a sibling file as the write's reload reads
 
-        var reply = await rig.Served(Write, $"scope=machine replaces={files[Machine]!.GetValue<string>()}", After);
+        var reply = await rig.Served(Write, $"scope=machine replaces={explained["files"]![Machine]!.GetValue<string>()}", After);
 
-        var changed = JsonNode.Parse((await rig.Told()).Body)!;
-        Assert.Equal((Written, changed["revision"]!.GetValue<string>()), (reply.Kind, JsonNode.Parse(reply.Body)!["revision"]!.GetValue<string>()));
+        if (held) Assert.Equal(Rejected, (await rig.Told()).Kind);
+        var changed = JsonNode.Parse((await rig.Told()).Body)!;   // where a file was held, the watch's report of the write reads again
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "is": "write", "by": {{rig.Runtime.Consumer}} }"""), changed["cause"]), changed.ToJsonString());
+        var answered = JsonNode.Parse(reply.Body)!;
+        Assert.Equal((Written, (held ? explained : changed)["revision"]!.GetValue<string>(), (bool?)!held),
+            (reply.Kind, answered["revision"]!.GetValue<string>(), answered["inForce"]?.GetValue<bool>()));
         Assert.Equal((After, After), (changed["changed"]![Machine]!.GetValue<string>(), await OnDisk(rig, Machine)));
     }
 
