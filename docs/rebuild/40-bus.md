@@ -4,7 +4,7 @@ Layer 0's bus is read, not delivered. A message goes onto the bus and consumers 
 note replaces the addresses, the asks to holders and the delivery of `36-microkernel.md` (D20). Designed in design 61
 from a purpose brief by two designers of different families (Fable and Sol), compared with each other and with the
 kernel as built: Fable's design was taken, two details of Sol's folded in, and the person settled what was left (a
-deadline is a take-by time, one small clock, what nobody answers seen by reading the bus).
+deadline is a take-by time, one small clock, what nobody answers seen by reading the bus, and a take's lease, "上个时限锁").
 
 ## The words
 - **The record**: the append-only log on SQLite, as before. Each message has its `seq`, its place in the record.
@@ -16,9 +16,15 @@ deadline is a take-by time, one small clock, what nobody answers seen by reading
   parent, the consumer that opened it. It lives one run.
 - **Handle**: the in-process object a consumer reads and appends through. Holding it is being the consumer.
 - **Group**: a durable, named reading its members share: the kinds it reads, its cursor, its limit (how many of its
-  messages may be taken and not yet acknowledged at once) and its members while they live. It outlives them. (Hal's
-  process groups, its `group.*` kinds, are the platform's and another thing.)
-- **Take**: a read. The kernel gives a consumer the next message it may read and marks it taken by it, with a receipt.
+  messages may be taken and not yet acknowledged at once), its lease length, and its members while they live. It
+  outlives them. A group either takes or watches. A taking group's members take its messages. A watching group is a
+  patroller's: it has a cursor and nothing more; it never takes, never answers, never interrupts, and is never counted
+  as a possible reader of a live object. (Hal's process groups, its `group.*` kinds, are the platform's and another
+  thing.)
+- **Take**: a read of what is about the reader, or by a member of a taking group. The kernel gives a consumer the next
+  message it may read and marks it taken by it, with a receipt. A watching group's read is no take.
+- **Lease**: the time-limited lock a take from a group holds, until a time its group's lease length sets. The taker
+  renews it while it works. (Hal's leases on a folder, its `lease.*` kinds, are a service's and another thing.)
 - **Acknowledge**: the taker says it handled the message. For a request, the acknowledgement carries the answer.
 - **Give back**: the taker returns the message with a time; a member may take it again once that time comes.
 - **Request**: a message with a deadline, the time by which someone must take it. It ends once.
@@ -35,12 +41,12 @@ text and body are as in note 36, and its key makes a resend the first append, as
 - **About one consumer.** Only that consumer reads it, whatever its kind, and no group sees it: an answer, the kernel's
   word on a request, a service's notice. One appended about a consumer that has ended is refused `unread` and never
   becomes readable; the record keeps the attempt, and the service learns it may let go of what it held for that one.
-- **A broadcast** carries no id. Every group that reads its kind reads it, one member each. A request no group reads
-  ends `unread` at once. Any other broadcast nobody reads stays in the record: an act carried out where it was caught is
-  one, its verdict its permit.
+- **A broadcast** carries no id. Every group that reads its kind reads it: each taking group, one member of it takes it;
+  each watching group reads it past its cursor. A request no taking group reads ends `unread` at once. Any other
+  broadcast nobody reads stays in the record: an act carried out where it was caught is one, its verdict its permit.
 - **No message names a group.** A group names the kinds it reads as a rule names them: a kind, or a glob (`file.*`).
-  Work for a role is a kind (`work.reviewer@1`), which the role's group reads. A second group, a patroller or the
-  window's feed, reads the same kinds without the appender knowing.
+  Work for a role is a kind (`work.reviewer@1`), which the role's taking group reads. A watching group, a patroller's or
+  the window's feed, reads the same kinds without the appender knowing and takes nothing from the taking group.
 
 ## Consumers and groups
 Each of these is an act: a message of a `kernel.` kind, judged by the gate as any other and carried out by the kernel.
@@ -51,27 +57,29 @@ Each of these is an act: a message of a `kernel.` kind, judged by the gate as an
 - `kernel.consumer.end {consumer}`: it ends, and the consumers it opened with it. The kernel then appends
   `kernel.consumer.ended {consumer}` with no id; a service that holds programs, leases or watches for consumers reads
   that kind and lets them go. Each open ends every consumer of the last run at once, which `kernel.opened` marks.
-- `kernel.group.create {name, kinds, limit}`: a group whose cursor starts at the record's end. Made again with the same
-  kinds it changes only its limit, so a service declares its group at every start; other kinds under that name are
-  refused, since a new subscription is a new group.
+- `kernel.group.create {name, kinds, watches, limit, lease}`: a group whose cursor starts at the record's end, one that
+  watches with `watches`, else one that takes under its limit and its lease length. Made again with the same kinds and
+  the same way of reading, it changes only its limit and its lease length, so a service declares its group at every
+  start; other kinds or the other way under that name are refused, since a new subscription is a new group.
 - `kernel.group.join {group, consumer}` and `kernel.group.leave {group, consumer}`: the one acting and the one joined
   may differ. Leaving stops new takes from the group; takes already held stay the taker's to acknowledge.
 
 A consumer reads what is about it without joining anything: that is its default. The rest is the public area, read
-through the groups it joins; it may be in several. Members compete for a group's next message, with no rebalancing. A
-group with no members keeps its cursor, and what it reads waits: work for a role waits for the role's next session.
+through the groups it joins; it may be in several. Members compete for a taking group's next message, with no
+rebalancing. A group with no members keeps its cursor, and what it reads waits: work for a role waits for the role's
+next session.
 
-The charter lists its members by their attributes. Each open makes one consumer for each (Daoris's own services, the
-Hal service and configuration today) and gives the opener their ids in the charter's order. The window is a consumer
-like any other; what enters there is judged root once, at the window's entry, outside the kernel (note 39).
+The charter lists its members by their attributes. Each open makes one consumer for each (Daoris's own services: the
+Hal service, and configuration once it runs) and gives the opener their ids in the charter's order. The window is a
+consumer like any other; what enters there is judged root once, at the window's entry, outside the kernel (note 39).
 
 ## Where the gate sits
 A consumer appends and reads under one id, the one the kernel issued. The gate judges three things, by permission:
 - **appending**: whether a message may go onto the bus;
 - **subscribing**, which is joining a group: whether a consumer may read a kind. A join is judged over the group, the
   kinds it reads and the consumer joined, so a rule can say who may read what;
-- **taking**: allowed by the subscription the gate already judged, or because the message is about the taker. No take
-  is judged again, message by message.
+- **taking**, and a watching group's read: allowed by the subscription the gate already judged, or because the message
+  is about the taker. No take is judged again, message by message.
 
 The kernel issued every id and judges every act, so it already holds what it needs to match an answer, a take or an
 acknowledgement to the right consumer, and nothing else is needed. The person: "权限有没有 和自己发出去的Id就能对上
@@ -83,18 +91,18 @@ judges it, and then:
 - **refused**: it never gets one, and a request's maker is told `kernel.refused`;
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
   a request whose `re` is the held message, listing the rules asked and the levels no rule allowed, its take-by time
-  the ask's wait. Configuration's group reads that kind; the taker answers by acknowledging it `refuse`, `once` or
-  `always` (an always may carry its rule, as now). On once or always the held message is judged again under the rules
-  now, asked only what is new, then given the next read position; on refuse it ends refused. If no group reads
-  `gate.ask`, the held message is refused. If the held message ends first, the ask ends and its taker is told. Asking
+  the ask's wait. Configuration's taking group reads that kind; the taker answers by acknowledging it `refuse`, `once`
+  or `always` (an always may carry its rule, as now). On once or always the held message is judged again under the
+  rules now, asked only what is new, then given the next read position; on refuse it ends refused. If no taking group
+  reads `gate.ask`, the held message is refused. If the held message ends first, the ask ends and its taker is told. Asking
   the person at the window is configuration's own request, read by the window's group: policy, nothing new.
 
 The gate reads the appender's chain (`consumer.id` and `consumer.<attr>` at each level), the appender itself
 (`msg.sender`, the same at every level, which an "always" grant tests), the kind, the subject, the attributes (a
 `kernel.` act's body fields among them), `msg.about` and the time. A rule matches a kind and its tests;
-`msg.to`, a rule's address and a principal's name are gone. Acknowledging, its answer and giving back are not judged:
-only the taker holds the receipt, and they complete an act already judged. Until Daoris runs end to end only
-permissions are judged (`AGENTS.md`): the kernel does not guard Daoris's own code from itself.
+`msg.to`, a rule's address and a principal's name are gone. Acknowledging, its answer, giving back and renewing a lease
+are not judged: only the taker holds the receipt, and they complete an act already judged. Until Daoris runs end to
+end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris's own code from itself.
 
 ## Requests, answers and notices
 - **A request** ends once: every ending is one conditional change of its state, so a second ending finds it over.
@@ -102,72 +110,95 @@ permissions are judged (`AGENTS.md`): the kernel does not guard Daoris's own cod
   the answer about the request's maker, `re` the request. An answer to a request already ended is refused `late`, and
   what it carried beside it is disposed.
 - **The take-by time.** If nobody has taken the request by its deadline, it ends, and the kernel appends
-  `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Once taken, no timer runs for it. Given back, it
-  is untaken again, and its deadline holds again.
+  `kernel.timed_out` about its maker (the person: "时间到了没人接手"). Only a real take stops this clock: a taking
+  group's member's, or the take of a request about its reader; a watching group's read is none. Once taken, its
+  deadline no longer applies; its take's lease is the taker's liveness, never the request's deadline (Reading). Given
+  back, it is untaken again, and its deadline holds again.
 - **Withdrawal.** The maker withdraws its own request (`kernel.withdraw {seq}`), as a call's cancel does. It ends, and
   the maker is told `kernel.ended`.
 - **The maker's end** ends every open request it made. Work that must outlive the one who put it on the bus (a task for
   a role) is no request: it waits for its group, whoever made it.
-- **The taker is told.** A taken request that ends without its answer (withdrawn, or its maker ended) is told to its
-  taker, `kernel.ended` about it, and its take's token fires, so an act nobody waits for can stop. A request that ends
-  untaken is skipped by every group.
+- **The taker reads it.** When a taken request ends without its taker's answer (withdrawn, its maker ended, or another
+  taker's ending came first), the kernel appends `kernel.ended` about the taker, and its take's token fires, so an act
+  nobody waits for can stop. A request that ends untaken is skipped by every group.
 - **A call** is a promise on the handle: it appends a request and resolves with the answer about the caller, or the
   kernel's word (refused, timed out, ended, interrupted). The kernel matches it by `re`, and nothing of a call reaches
   the caller's reads. Nothing blocks on it.
 - **Notices.** A service that started something for a consumer appends its notices about it, `re` the request
   (`proc.ended@1` about the program's starter, or about the consumer its `tell` names).
-- If two groups read one request's kind, both may take it; the first answer wins, and the other taker is told
-  `kernel.ended`. The rules and the charter avoid this; the kernel does not forbid it.
+- If two taking groups read one request's kind, a member of each may take it, and the request still ends once: the
+  first ending wins, an answer or an interruption, and the kernel appends `kernel.ended` about the other taker. The
+  rules and the charter avoid this; the kernel does not forbid it. A watching group on that kind changes nothing: it
+  takes nothing, so it neither answers nor interrupts.
 
 ## Reading
 - **A read** takes the message with the lowest read position among what is about the consumer and untaken, and, for
-  each group it is in that holds fewer takes than its limit, the oldest given-back message whose time has come, else the
-  next open message of its kinds after its cursor. The take and the cursor are written before the reader sees the
-  message. With nothing to read, the read waits until there is.
-- **Order and limit.** A group takes in read-position order. At a limit of one, handling is strict: a given-back message
-  holds the group until its time. A wider limit lets members, or one member, work on several at once, and a given-back
-  message is taken before newer ones. The limit is the group's one knob of order; there are no partition keys.
-- **The receipt** is the message and the attempt. Acknowledging or giving back names it; one that is not the current
-  take changes nothing, so a late acknowledgement never closes a later take (Sol's).
+  each taking group it is in that holds fewer takes than its limit, the oldest given-back message whose time has come,
+  else the next open message of its kinds after its cursor; at a limit of one, a given-back message not yet due blocks
+  the group's newer reads until its time. The take and the cursor are written before the reader sees the message. With
+  nothing to read, the read waits until there is. A watching group's read moves its cursor past the next message of
+  its kinds and takes nothing: there is nothing to acknowledge, give back, renew or interrupt.
+- **Order and limit.** A taking group takes in read-position order. At a limit of one, handling is strict, as the read
+  says. A wider limit lets members, or one member, work on several at once, and a given-back message is taken before
+  newer ones. The limit is the group's one knob of order; there are no partition keys.
+- **The receipt** is a take id, unique to the take, which the kernel issues at the take; never the message and its
+  attempt, which two groups reading one message could share. Acknowledging, giving back or renewing names it; one that
+  is not the current take changes nothing, so a late acknowledgement never closes a later take (Sol's).
 - **Acknowledge** ends the take. **Give back** `(receipt, time)` ends it and lets a member take the message again once
   the time comes; attempts are counted for the next reader, and how many are too many is the reader's or a rule's.
-- **At least once, in order.** A message a group reads stays behind its cursor, or taken, until a member acknowledges
-  it. It is read again only after a give-back: there is no acknowledgement timeout and no redelivery.
-- **Interruption.** When a taker ends holding takes, and at each open for every take left in the record, each take ends
-  interrupted: its group never takes the message again; a request ends interrupted, its maker told
-  `kernel.interrupted` if it lives; and the kernel appends `kernel.interrupted {re, group}` with no id. Whether the work
-  goes on the bus again is policy: whoever reads that kind appends a new message. A taken act never runs twice.
-- **What is about one consumer** is taken and acknowledged in memory: a consumer does not outlive its run.
+- **The lease.** A take from a group holds its lease until a time its group's lease length sets; the taker renews it
+  while it works ("in progress"). A lease that lapses unrenewed means its taker is gone or stuck: the take ends
+  interrupted, as when its taker ends, and is never handed to another consumer, where SQS and JetStream would hand it
+  out again. A lease is the taker's liveness, not the request's deadline, which applies only until the take.
+- **At least once, in order.** A message a taking group reads stays behind its cursor, or taken, until a member
+  acknowledges it. It is read again only after a give-back: a lapsed lease interrupts, and nothing is redelivered.
+- **Interruption.** When a taker ends holding takes, when a take's lease lapses, and at each open for every take left in
+  the record, each take ends interrupted: its group never takes the message again; a request ends interrupted, its
+  maker told `kernel.interrupted` if it lives; and the kernel appends `kernel.interrupted {re, group}` with no id. The
+  work is never handed to another consumer: its act may have started, and a taken act never runs twice. Whether it
+  goes on the bus again is policy: whoever reads that kind appends a new message.
+- **What is about one consumer** is taken and acknowledged in memory, with no lease: a consumer does not outlive its run.
+- **Borrowed.** Consumer robustness is a solved problem, and each move is a known one:
+  - acknowledge is NATS JetStream's `Ack` and RabbitMQ's `basic.ack`;
+  - give back with a time is JetStream's `Nak` with a delay and RabbitMQ's `basic.nack` with requeue;
+  - interrupt, never redeliver, is JetStream's `Term` and its advisory (`kernel.interrupted`), taken over RabbitMQ's
+    requeue when a consumer's connection drops, since an act may already have had effects;
+  - the lease is JetStream's `AckWait` with `InProgress`, SQS's visibility timeout and etcd's lease TTL with
+    keepalive, except that a lapse interrupts where SQS and JetStream redeliver;
+  - the table of takes not yet acknowledged is Redis Streams' pending entries list (`XPENDING`);
+  - `attempts` is JetStream's delivery count; a cap and a dead letter are policy above the kernel.
 
 ## The one clock
 One small clock: a single heap of times, holding the take-by times of untaken requests (asks among them), timers' `due`
-times, the times given-back messages come back, and the ends of rules. The loop sets one timer to the earliest and steps
-every time that has come, as now. Nothing else waits on time: a take has no timer, and no read blocks on an answer.
-This is JavaScript's event loop and libuv's timer heap: one queue, readers take work when they are ready, one list of
-times (the person: "基本就一个小时钟。。其实这和js的那套内核有点接近"). The bus is asynchronous, as message buses are
-("这是异步处理"); it does not borrow an operating system's synchronous message passing.
+times, the times given-back messages come back, the ends of takes' leases, and the ends of rules. The loop sets one
+timer to the earliest and steps every time that has come, as now. Nothing else waits on time: a take's one time is its
+lease, which its taker renews, and no read blocks on an answer. This is JavaScript's event loop and libuv's timer heap:
+one queue, readers take work when they are ready, one list of times (the person: "基本就一个小时钟。。其实这和js的那套内核有点接近").
+The bus is asynchronous, as message buses are ("这是异步处理"); it does not borrow an operating system's synchronous
+message passing.
 
 ## Live objects
-A message, an answer or a notice may carry a live object beside it (a stream, an open lease). It never enters the
-record: the kernel keeps it in memory by its message's `seq`. Ownership moves and is never shared, as a descriptor
-passed over a Unix socket.
-- It is handed to the reader in the take of its message, and by no other path.
-- It needs exactly one possible reader: its message is about one consumer, or its kind is read by exactly one group at
-  the append. Otherwise the append is refused and the object disposed.
+A message, an answer or a notice may carry a live object beside it (a stream, Hal's open lease on a folder). It never
+enters the record: the kernel keeps it in memory by its message's `seq`. The object moves to its reader and is never
+shared, as a descriptor passed over a Unix socket.
+- It is handed to the reader in the take of its message, and by no other path: a watching group's read never brings it.
+- It needs exactly one possible reader: its message is about one consumer, or its kind is read by exactly one taking
+  group at the append; a watching group is never counted. Otherwise the append is refused and the object disposed.
 - A give-back takes it back into the kernel's keeping; an interruption does not, since it went with its taker.
 - The kernel disposes it when its message is refused or `unread`, ends untaken, or is held and refused, and every one it
   keeps when it stops. A restart has none: a request that carried one ended with its maker, and a reader whose take of
   any other message brings none where its kind needs one refuses it, as now (note 38, section 2).
 
 ## What a patroller can see
-No timer stands in for a missing reader. What nobody answers is seen by reading the bus: a request whose kind no group
-reads ends `unread` at once; work for a group with no members waits behind its cursor, its backlog visible; a take
-never acknowledged stays a take, with its time and its attempts. A patroller is a consumer in a group of its own over
-the public kinds it watches, reading each broadcast as the working group does without taking it from them. Later, when
-a patroller or the window's feed needs it (slice 7), it reads the kernel's reading state through `kernel.look`, an act
-judged like any other, whose result holds each group's kinds, members, cursor and waiting count, each take and since
-when, and each open request and whether it is taken. What is too long is its decision; the window's feed reads the
-same way. The person: a consumer reads "默认是自己id的东西
+No timer stands in for a missing reader. What nobody answers is seen by reading the bus: a request whose kind no taking
+group reads ends `unread` at once; work for a group with no members waits behind its cursor, its backlog visible; a take
+never acknowledged stays a take while its taker renews its lease, with its time and its attempts. A patroller is a
+consumer in a watching group of its own over the public kinds it watches: it reads each broadcast past its cursor
+without taking it from the taking group, never answers or interrupts, and is never a possible reader of a live object.
+Later, when a patroller or the window's feed needs it (slice 7), it reads the kernel's reading state through
+`kernel.look`, an act judged like any other, whose result holds each group's kinds, members, cursor and waiting count,
+each take and since when, and each open request and whether it is taken. What is too long is its decision; the
+window's feed reads the same way. The person: a consumer reads "默认是自己id的东西
 剩余的就是公共区域的东西 这也是方便以后哪些'巡逻'的agent", what is about it by default, the rest from the public area,
 for the patrolling agents to come.
 
@@ -198,18 +229,19 @@ for the patrolling agents to come.
 
 ## Projects
 `Daoris.Kernel` alone holds the bus; no project is added. The Hal protocol's acts become broadcasts of its own kinds,
-its answers and events messages about one consumer. The Hal service reads through two groups of its own, its acts under
-a limit of how many it carries out at once and the consumers' ends apart, so an end never waits behind a long act.
+its answers and events messages about one consumer. The Hal service reads through two taking groups of its own, its acts
+under a limit of how many it carries out at once and the consumers' ends apart, so an end never waits behind a long act.
 Configuration's doors become kinds alone (note 39).
 
 ## Slices
 Each leaves the solution building and green, and deletes what it replaces (`AGENTS.md`, rule 5).
-1. A deadline is a take-by time: a taken request outlives it; `kernel.cancel` becomes `kernel.withdraw`.
+1. A deadline is a take-by time: a taken request outlives it; `kernel.cancel` becomes `kernel.withdraw`. No take hangs
+   (a give-back untakes; a taker's leaving or its end interrupts its takes), and expiry comes first.
 2. Consumers: ids the kernel issues, and handles; names, principals that outlive a run and a second seat go.
 3. About: answers and notices about one consumer; the principal's own address and the parent's end notice go.
-4. A read is a take, with a receipt, and the answer is its acknowledgement; `Seat.Take`, the push of deliveries and
-   `ReplyTo` go.
-5. Groups: kinds, cursors, limits, `gate.ask`, `unread`; `Message.To`, addresses, bind, sinks, observers, holders and
-   the fallback go; the Hal service reads through its groups.
+4. A read is a take, with a receipt (a take id), and the answer is its acknowledgement; `Seat.Take`, the push of
+   deliveries and `ReplyTo` go. The lease comes with it: a take holds one, its taker renews it, and a lapse interrupts.
+5. Groups: kinds, cursors, limits, taking and watching, `gate.ask`, `unread`; `Message.To`, addresses, bind, sinks,
+   observers, holders and the fallback go; the Hal service reads through its groups.
 6. Interruption of every take, and `kernel.interrupted` for policy.
 7. Later, when a patroller or the window's feed needs it: `kernel.look`.
