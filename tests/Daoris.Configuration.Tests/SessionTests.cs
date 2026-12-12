@@ -126,7 +126,7 @@ public sealed class SessionTests
 
     [Theory]
     [InlineData(Prepare, Builder + " room=m", "its place names both a repository and a room, where one or neither is expected")]
-    [InlineData(Prepare, "session=s attempt=1 workspace=w", "it lacks its session, its attempt or its role")]
+    [InlineData(Prepare, "session=s attempt=1 workspace=w", "it lacks its role")]
     [InlineData(Release, "session=s attempt=1", "it names no attempt that is prepared")]
     [InlineData("config.session.other@1", "session=s attempt=1", "configuration does not serve it")]
     [InlineData(Prepare, "session=s attempt=1 role=builder workspace=w.grants", "the name w.grants is refused")]

@@ -120,22 +120,22 @@ sealed class Rig : IAsyncDisposable
         await files.WriteWholeAsync(FilePath.Parse(Home) / name, content);
     }
 
-    /// <summary>A request of the runtime's, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its
-    /// subject its session.</summary>
-    Message Request(string kind, string attrs)
+    /// <summary>A request, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its subject its session,
+    /// and its body as given.</summary>
+    public Message Request(string kind, string attrs, string body = "")
     {
         var named = attrs.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Split('=', 2)).Where(a => a[1].Length > 0).ToList();
         return new Message(kind, named.FirstOrDefault(a => a[0] == "session")?[1] ?? kind)
         {
-            Request = true, Deadline = Clock.Now.AddHours(1),
+            Request = true, Deadline = Clock.Now.AddHours(1), Body = body,
             Attrs = named.Aggregate(Attrs.None, (all, a) => a[0] == "attempt" ? all.With(a[0], int.Parse(a[1], CultureInfo.InvariantCulture)) : all.With(a[0], a[1])),
         };
     }
 
-    /// <summary>The runtime's call, and configuration's reply; the kernel's word instead fails the test, saying what it was.</summary>
-    public async Task<Message> Served(string kind, string attrs)
+    /// <summary>The call of the runtime, or of the member named, and configuration's reply; the kernel's word instead fails the test, saying what it was.</summary>
+    public async Task<Message> Served(string kind, string attrs, string body = "", Handle? by = null)
     {
-        var answer = await Runtime.CallAsync(Request(kind, attrs)).WaitAsync(Patience.Token);
+        var answer = await (by ?? Runtime).CallAsync(Request(kind, attrs, body)).WaitAsync(Patience.Token);
         return answer.Reply?.Message ?? throw new XunitException($"{kind} was answered {answer.Word}: {answer.Reason}");
     }
 

@@ -1,4 +1,7 @@
+using System.Collections.Immutable;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace Daoris.Configuration.Tests;
@@ -139,4 +142,52 @@ public sealed class SettingsTests
     [InlineData(new byte[] { 0xFF }, "settings/workspaces/w.json is refused: it holds bytes that are not UTF-8, where UTF-8 is expected")]
     public void A_files_bytes_are_read_as_UTF_8_a_BOM_dropped_first_and_bytes_that_are_not_UTF_8_refused_with_one_sentence(byte[] before, string? sentence) =>
         Assert.Equal(sentence, Record.Exception(() => SettingsFile.Read([.. before, .. Encoding.UTF8.GetBytes(Text())], Scope.Workspace("w")))?.Message);
+
+    [Theory]
+    [InlineData("machine", "settings/machine.json")]
+    [InlineData("rooms/m", "settings/rooms/m.json")]
+    [InlineData("machine.grants", "it names a grants file")]
+    [InlineData("workspaces/w.grants", "it names a grants file")]
+    [InlineData("settings/machine", "it names no scope")]
+    [InlineData(null, "it names no scope")]
+    public void A_write_names_a_scopes_own_file_and_a_grants_file_or_a_name_no_scope_has_is_refused(string? name, string named) =>
+        Assert.Contains(named, Record.Exception(() => Scope.Named(name))?.Message ?? Scope.Named(name).File(grants: false));
+
+    const string Good = """{ "version": 1 }""", Edited = """{ "version": 1, "roles": { "builder": {} } }""";
+
+    [Theory]
+    [InlineData(null, null, Edited, null)]
+    [InlineData(Good, Good, Edited, null)]
+    [InlineData(Good, null, Edited, "stale")]
+    [InlineData(Good, Edited, Edited, "stale")]
+    [InlineData(null, Good, Edited, "stale")]
+    [InlineData(Good, Good, """{ "version": 1, "roles": [] }""", "unread")]
+    public void A_write_replaces_only_the_files_bytes_now_naming_their_hash_where_it_does_not_and_only_with_a_text_a_files_read_takes(
+        string? now, string? replaced, string text, string? refused)
+    {
+        var why = Record.Exception(() => SettingsFile.Replacing(text, Scope.Machine, replaced is null ? "" : Sha(replaced), now is null ? null : Encoding.UTF8.GetBytes(now)))
+            ?.Message;
+
+        if (refused is null) Assert.Null(why);
+        else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : now is null ? "no file" : Sha(now), why);
+    }
+
+    [Theory]
+    [InlineData(""" "defaults": {} """)]
+    [InlineData(Declares + """, "roles": { "builder": { "harness": "restricted", "doors": { "d": "ask" }, "env": { "A": "1" }, "cast": { "provider": "p" } } } """)]
+    public void Explain_answers_what_prepare_gives_without_a_consumer_each_keys_origin_and_the_files_in_force_by_their_hashes(string machine)
+    {
+        var profile = Profile.Resolve([SettingsFile.Read(Text(machine), Scope.Machine)], new Place("w"), "builder");
+        var files = ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, [KeyValuePair.Create(Scope.Machine.File(grants: false), "h")]);
+
+        var explained = JsonNode.Parse(Explanation.Of(profile, files, "r").ToBody())!;
+
+        var given = JsonNode.Parse(new Given(1, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.ProfileHash, profile.GivenHash, "r").ToBody())!.AsObject();
+        given.Remove("consumer");
+        given["origins"] = new JsonObject(profile.Origins.Select(o => KeyValuePair.Create(o.Key, (JsonNode?)new JsonObject { ["file"] = o.Value.File, ["path"] = o.Value.Path })));
+        given["files"] = new JsonObject { [Scope.Machine.File(grants: false)] = "h" };
+        Assert.True(JsonNode.DeepEquals(given, explained), explained.ToJsonString());
+    }
+
+    static string Sha(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }
