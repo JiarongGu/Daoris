@@ -31,9 +31,9 @@ public sealed class HalService
         await foreach (var d in seat.Inbox.ReadAllAsync().ConfigureAwait(false))
         {
             flight.RemoveAll(a => a.Finished.IsCompleted);
-            if (EndOf(d.Message) is { } owner)
+            if (EndOf(d.Message) is { } holder)
             {
-                flight.Add(([], table.Ended(owner, () => Settle(d))));   // at once, taking no place
+                flight.Add(([], table.Ended(holder, () => Settle(d))));   // at once, taking no place
                 continue;
             }
             var reach = Reach(d.Message.Message);

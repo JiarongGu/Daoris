@@ -66,7 +66,7 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
         catch (IOException e) { return new(StartFailure.NoWorkingFolder, $"'{given}': {e.Message}"); }   // a share out of reach, say
     }
 
-    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses owner, IReadOnlyList<SafeFileHandle> around, bool capped)
+    static StartResult Launch(string file, CommandLines.Plan.Run run, string folder, SystemProcesses processes, IReadOnlyList<SafeFileHandle> around, bool capped)
     {
         var owned = new List<IDisposable>();   // released on every way out but a start, whose tree takes what it needs
         IntPtr handles = IntPtr.Zero, jobs = IntPtr.Zero, attributes = IntPtr.Zero, environment = IntPtr.Zero;
@@ -120,7 +120,7 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
             CloseHandle(made.Thread);
             var process = new SafeProcessHandle(made.Process, true);
             foreach (var mine in new IDisposable[] { job, input, output, error }) owned.Remove(mine);   // the tree's now; the child ends stay to go
-            return new StartResult.Started(new SystemTree(made.ProcessId, process, job, input, output, error, owner));
+            return new StartResult.Started(new SystemTree(made.ProcessId, process, job, input, output, error, processes));
         }
         catch (Exception e) when (e is Win32Exception or IOException or TimeoutException or UnauthorizedAccessException)
         {
@@ -211,16 +211,16 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
         readonly TaskCompletionSource<Exit> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly ProcessWait signal;
         readonly RegisteredWaitHandle wait;
-        readonly SystemProcesses owner;
+        readonly SystemProcesses processes;
         // killed: by Daoris, not the tree's end with its root; over: the root has ended; lost: its last reading failed
         bool over, disposed, killed, asked, lost;
         ITree? helper;
         Usage? last;   // what it had used, read as it was disposed
         Task? disposing;   // one disposal, which a second awaits
 
-        public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, Stream input, Stream output, Stream error, SystemProcesses owner)
+        public SystemTree(int id, SafeProcessHandle process, SafeFileHandle job, Stream input, Stream output, Stream error, SystemProcesses processes)
         {
-            (Id, this.process, this.job, Input, Output, Error, this.owner) = (id, process, job, input, output, error, owner);
+            (Id, this.process, this.job, Input, Output, Error, this.processes) = (id, process, job, input, output, error, processes);
             Exited = ended.Task;
             signal = new ProcessWait(process);
             wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => RootEnded(), null, Timeout.Infinite, executeOnlyOnce: true);
@@ -269,12 +269,12 @@ public sealed partial class SystemProcesses(StartSpec? helper = null) : IProcess
         {
             lock (gate)
             {
-                if (over || disposed || killed || asked || owner.helper is not { } spec) return;
+                if (over || disposed || killed || asked || processes.helper is not { } spec) return;
                 if (signal.WaitOne(0)) return;   // the root ended, its end not yet told
                 try
                 {
                     string[] ask = [Breaker.Verb, Text(Id), Text(Environment.ProcessId)];
-                    var start = owner.Start(spec with { Arguments = [.. spec.Arguments, .. ask] }, around: [], capped: false);
+                    var start = processes.Start(spec with { Arguments = [.. spec.Arguments, .. ask] }, around: [], capped: false);
                     if (start is StartResult.Started { Tree: var started }) (asked, helper) = (true, started);
                 }
                 catch (Exception) { }   // a courtesy: it never throws

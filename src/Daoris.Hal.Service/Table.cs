@@ -10,9 +10,9 @@ sealed class Table(Seat seat)
     readonly ConcurrentDictionary<string, Held> held = new(StringComparer.Ordinal);
     volatile bool stopping;
 
-    sealed record Held(long Owner, IAsyncDisposable Thing);
+    sealed record Held(long Holder, IAsyncDisposable Thing);
 
-    public void Hold(string name, long owner, IAsyncDisposable thing) => held[name] = new Held(owner, thing);
+    public void Hold(string name, long holder, IAsyncDisposable thing) => held[name] = new Held(holder, thing);
 
     /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
     public T Find<T>(string name) where T : class =>
@@ -32,9 +32,9 @@ sealed class Table(Seat seat)
 
     /// <summary>A principal ended: what it holds leaves the table as the row is read, and is disposed off the reader, each end told; then the kernel's row
     /// is settled.</summary>
-    public async Task Ended(long owner, Func<Task> settle)
+    public async Task Ended(long holder, Func<Task> settle)
     {
-        var theirs = Sweep(h => h.Owner == owner);
+        var theirs = Sweep(h => h.Holder == holder);
         await Task.Yield();
         await Task.WhenAll(theirs.Select(Quietly)).ConfigureAwait(false);
         try { await settle().ConfigureAwait(false); }

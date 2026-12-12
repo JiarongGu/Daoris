@@ -14,7 +14,7 @@ public sealed partial class SystemProcesses
     sealed class JobPlace : IGroupPlace
     {
         static readonly object Shares = new();   // every job's caps, and its share, which a share around it changes
-        readonly SystemProcesses owner;
+        readonly SystemProcesses processes;
         readonly JobPlace? around;
         readonly SafeFileHandle job;
         readonly IDisposable watch;
@@ -25,9 +25,9 @@ public sealed partial class SystemProcesses
         bool rated;           // a rate of its own is set on the job
         volatile bool released;
 
-        public JobPlace(SystemProcesses owner, JobPlace? around)
+        public JobPlace(SystemProcesses processes, JobPlace? around)
         {
-            (this.owner, this.around) = (owner, around);
+            (this.processes, this.around) = (processes, around);
             job = CreateJobObjectW(IntPtr.Zero, null);
             if (job.IsInvalid) throw new Win32Exception();
             watch = JobEvents.Watch(job, Notice);
@@ -38,12 +38,12 @@ public sealed partial class SystemProcesses
 
         IReadOnlyList<SafeFileHandle> Chain() => around is null ? [job] : [.. around.Chain(), job];
 
-        public StartResult Start(StartSpec spec) => owner.Start(spec, Chain(), Capped());
+        public StartResult Start(StartSpec spec) => processes.Start(spec, Chain(), Capped());
 
         /// <summary>Whether a process cap holds it, its own or one around it.</summary>
         bool Capped() => given.Processes is not null || around?.Capped() == true;
 
-        public IGroupPlace Open() => new JobPlace(owner, this);
+        public IGroupPlace Open() => new JobPlace(processes, this);
 
         public Usage Measure() => Measuring(job);
 
