@@ -118,9 +118,9 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-        "production": 1003,
-        "tests": 1105,
-        "ratio": 1.11
+        "production": 1041,
+        "tests": 1108,
+        "ratio": 1.07
       }
     },
     {
