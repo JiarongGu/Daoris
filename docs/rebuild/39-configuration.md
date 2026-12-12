@@ -44,8 +44,7 @@ from a purpose brief by two designers of different families, the stronger asked 
 - **Who changes them.** The owner and the owner's assistant (the owner's child, allowed by a rule the owner sets) send
   `config.write@1` (a scope, its whole text, the text's hash it replaces), or edit a file by hand: the watch sees it,
   and a file that does not parse keeps the last good one in force and is told `config.rejected@1`. An "always" writes
-  only the grants files, so what the owner wrote stays as written. Agents write no settings, attributes, rules or
-  bindings: the charter denies them.
+  only the grants files, so what the owner wrote stays as written.
 
 ## Sessions
 - **Prepare.** The runtime sends `config.session.prepare@1`: the logical session's id and its attempt, and its role and
@@ -73,10 +72,10 @@ from a purpose brief by two designers of different families, the stronger asked 
   `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
   retired. Configuration keeps the sets it registered (their origins) in its own folder, so each start retires those
   the last run left.
-- **The charter is fixed**, built from no file: every act allowed to the members `owner`, `config` and `hal` (tested by
-  `principal.name`, since members' attributes reset at each open), the denies that keep agents off settings, the
-  kernel's verbs and Hal's acts under configuration's folder, and the fallback `config.asks`. The kernel's retry span
-  is a default the surface gives at the open.
+- **The charter is fixed**, built from no file: its members are `hal` and `config`, Daoris's own services' boxes,
+  whose messages pass (tested by `principal.name`, since members' attributes reset at each open), and its fallback is
+  `config.asks`. It names no actor: the kernel and Hal have none, and the owner comes with the window (slice 8). The
+  kernel's retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first) and makes `hal`, then `config`;
   `config` takes its lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1`, binds
   `config.asks` and serves.
