@@ -210,12 +210,13 @@ person's sentence.
   many acts are held at once is bounded where sessions are admitted, not here.
 - **How long an ask waits.** The `gate.ask`'s deadline bounds it: the asking rule's wait, a day where it names none,
   never past a held request's own deadline (the kernel's). `config.ask@1` carries it as its take-by time, and at it
-  configuration withdraws the request. Whatever ends the request without the window's answer (no window reads it, so it
-  ends `unread`; the window's take of it went; the deadline came), configuration gives the ask back at its deadline, and
-  the kernel ends it then as it ends any ask no one took: the held act ends, its maker told `kernel.timed_out`. So an
-  ask no window can read waits until its deadline. Rejected: refusing it at once with a sentence of configuration's, a
-  second path for what the bus already says; and letting the take lapse at the deadline, which ends the act interrupted
-  a lease later.
+  configuration withdraws the request. What the request ended with decides the ask. One no window reads ends `unread`,
+  and the ask is refused at once with a sentence saying so, as the kernel refuses a held act when no group reads
+  `gate.ask`. One whose take by the window went ends `interrupted`, and the ask is given back at once, so configuration
+  puts it to the window again and a window that comes back sees it. Any other end (the deadline came, or the ask ended
+  first) gives the ask back at its deadline, where the kernel ends it as it ends any ask no one took: the held act ends,
+  its maker told `kernel.timed_out`. Rejected: waiting until the deadline for a request no one reads; and letting the
+  take lapse at the deadline, which ends the act interrupted a lease later.
 
 ## What the record shows
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),

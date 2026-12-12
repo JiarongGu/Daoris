@@ -33,8 +33,8 @@ public sealed class ConfigurationService
     /// names, and its text the person's sentence.</summary>
     public const string Ask = "config.ask@1";
 
-    /// <summary>What a restricted session's ask is refused with.</summary>
-    public const string Never = "a restricted session is never asked: it works only through its doors";
+    /// <summary>What an ask is refused with at once: a restricted session's, and one no window reads.</summary>
+    public const string Never = "a restricted session is never asked: it works only through its doors", NoWindow = "no window reads configuration's asks";
 
     readonly Handle handle;
     readonly ILease lease;
@@ -169,7 +169,7 @@ public sealed class ConfigurationService
                 always = offered.ToDictionary(s => s.Name, s => $"{string.Join(", ", doors)} allowed to {session!.Role} at {s.Name} from now on, in {s.File(grants: true)}"),
             }),
         }).ConfigureAwait(false);
-        return () => CarryAsync(ask, answer.Reply?.Message, session?.Role, doors, offered);
+        return () => CarryAsync(ask, answer, session?.Role, doors, offered);
     }
 
     /// <summary>The window's answer to the request, or the kernel's word on it, waited for beside the loop: the ask's take renewed each half of its group's
@@ -191,24 +191,26 @@ public sealed class ConfigurationService
 
     /// <summary>The window's answer carried out in the loop. Once discharges the ask and stores nothing; always writes each door's cell `"allow"` for the role
     /// into the grants of the scope chosen, reloads, its cause the grant and its ask, and discharges the ask; any other answer refuses it, with the person's
-    /// sentence. The kernel is answered once either way: what always stores is the grant in the settings, never a rule of the kernel's. With no answer (no
-    /// window reads the request, its take went, or the deadline came) the ask is given back at its deadline, where the kernel ends it as it ends any ask no
-    /// one answered: the held act's maker is told `kernel.timed_out`.</summary>
-    async Task CarryAsync(Read ask, Message? said, string? role, ImmutableArray<string> doors, IReadOnlyList<Scope> offered)
+    /// sentence. The kernel is answered once either way: what always stores is the grant in the settings, never a rule of the kernel's. With no answer, what
+    /// the request ended with decides: refused, since no window reads it, the ask is refused at once with <see cref="NoWindow"/>; interrupted, since the
+    /// window's take of it went, the ask is given back now, to be put to the window again; anything else (the deadline came, or the ask ended first), it is
+    /// given back at its deadline, where the kernel ends it as it ends any ask no one answered: the held act's maker is told `kernel.timed_out`.</summary>
+    async Task CarryAsync(Read ask, Answer answer, string? role, ImmutableArray<string> doors, IReadOnlyList<Scope> offered)
     {
-        if (said is null)
+        if (answer.Reply?.Message is not { } said)
         {
-            await handle.GiveBack(ask.Receipt, ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
+            if (answer.Word == Kinds.Refused) await Answering(ask, "refuse", $"{NoWindow}: {answer.Reason}").ConfigureAwait(false);
+            else await handle.GiveBack(ask.Receipt, answer.Word == Kinds.Interrupted ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
             return;
         }
-        var answer = (said.Attrs["answer"] as Value.Text)?.V;
-        if (answer == "always")
+        var chosen = (said.Attrs["answer"] as Value.Text)?.V;
+        if (chosen == "always")
         {
             var scope = offered.Single(s => s.Name == (said.Attrs["scope"] as Value.Text)?.V);
             await settings.WriteAsync(scope.File(grants: true), SettingsFile.Granted(settings.Files, scope, role!, doors)).ConfigureAwait(false);
             await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
         }
-        await (answer is "once" or "always" ? Answering(ask, "once", null) : Answering(ask, "refuse", said.Text)).ConfigureAwait(false);
+        await (chosen is "once" or "always" ? Answering(ask, "once", null) : Answering(ask, "refuse", said.Text)).ConfigureAwait(false);
     }
 
     /// <summary>The kernel's ask answered `refuse` or `once`, with its sentence.</summary>
