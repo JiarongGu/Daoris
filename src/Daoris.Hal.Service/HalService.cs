@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
@@ -34,18 +33,9 @@ public sealed class HalService
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lease, TimeSpan.Zero);
-        foreach (var (name, kinds) in new[] { (Acts, new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }), (Ends, new[] { Kinds.ConsumerEnded }) })
-        {
-            await Verb(handle, Kinds.GroupCreate, new { name, kinds, limit = many, lease = (long)lease.TotalMilliseconds }).ConfigureAwait(false);
-            await Verb(handle, Kinds.GroupJoin, new { group = name, consumer = handle.Consumer }).ConfigureAwait(false);
-        }
+        await handle.DeclareAndJoinAsync(Acts, ["file.*", "group.*", "proc.*", "lease.*", "watch.*"], many, lease).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Ends, [Kinds.ConsumerEnded], many, lease).ConfigureAwait(false);
         return new HalService(handle, files, processes, lease, clock);
-    }
-
-    static async Task Verb(Handle handle, string kind, object body)
-    {
-        var sent = await handle.SendAsync(new Message(kind, HalProtocol.Machine) { Body = JsonSerializer.Serialize(body) }).ConfigureAwait(false);
-        if (sent.Verdict != Verdict.Admitted) throw new InvalidOperationException($"Hal's {kind} was refused: {sent.Reason}");
     }
 
     /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limit bounds how

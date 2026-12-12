@@ -29,11 +29,7 @@ public sealed class ConfigurationService
     /// refuses, or a lease Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock)
     {
-        await Send(handle, new Message(Kinds.GroupCreate, Asks)
-        {
-            Body = JsonSerializer.Serialize(new { name = Asks, kinds = new[] { Kinds.Ask }, limit = 1, lease = (long)lease.TotalMilliseconds }),
-        }).ConfigureAwait(false);
-        await Send(handle, new Message(Kinds.GroupJoin, Asks) { Body = JsonSerializer.Serialize(new { group = Asks, consumer = handle.Consumer }) }).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], 1, lease).ConfigureAwait(false);
         var folder = $"{home.TrimEnd('/')}/{Scope.Folder}";
         var opened = await new HalClient(handle).OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
         var held = opened.Value ?? throw new InvalidOperationException($"configuration's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
@@ -52,11 +48,11 @@ public sealed class ConfigurationService
                 }
                 catch (FormatException e)
                 {
-                    await Send(handle, new Message(Rejected, name) { Text = e.Message }).ConfigureAwait(false);
+                    await handle.SendAdmittedAsync(new Message(Rejected, name) { Text = e.Message }).ConfigureAwait(false);
                 }
             }
             var files = JsonSerializer.SerializeToUtf8Bytes(hashes);
-            await Send(handle, new Message(Loaded, Scope.Folder) { Body = $$"""{"revision":"{{Hashes.Of(files)}}","files":{{Encoding.UTF8.GetString(files)}}}""" })
+            await handle.SendAdmittedAsync(new Message(Loaded, Scope.Folder) { Body = $$"""{"revision":"{{Hashes.Of(files)}}","files":{{Encoding.UTF8.GetString(files)}}}""" })
                 .ConfigureAwait(false);
         }
         catch
@@ -75,12 +71,6 @@ public sealed class ConfigurationService
             if (!entry.Folder) paths.Add(path);
             else paths.AddRange((await held.ListAsync(path).ConfigureAwait(false)).Where(e => !e.Entry.Folder).Select(e => e.Path));
         return paths;
-    }
-
-    static async Task Send(Handle handle, Message m)
-    {
-        var sent = await handle.SendAsync(m).ConfigureAwait(false);
-        if (sent.Verdict != Verdict.Admitted) throw new InvalidOperationException($"configuration's {m.Kind} was refused: {sent.Reason}");
     }
 
     /// <summary>Serves until the handle's reads end, then lets its lease go. Every ask its group takes is answered no with <see cref="Later"/>, so the held
