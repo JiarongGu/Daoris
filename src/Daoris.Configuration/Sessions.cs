@@ -29,21 +29,18 @@ sealed class Sessions(Handle handle)
 
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
 
-    /// <summary>Each profile's set in force, by the profile's hash: the origin it was registered under, none where it holds no rule.</summary>
-    readonly Dictionary<string, string?> sets = [];
-
-    /// <summary>An attempt prepared: its consumer, its profile's hash, its reply, and whether a reply of it was accepted, which hands the consumer to the
-    /// runtime to release.</summary>
-    sealed record Session(long Consumer, string Profile, Message Reply)
+    /// <summary>An attempt prepared: its consumer; its profile's hash, and whether that profile's set holds a rule, so is registered while a live session
+    /// carries it; its reply; and whether a reply of it was accepted, after which the consumer is the runtime's to release.</summary>
+    sealed record Session(long Consumer, string Profile, bool Ruled, Message Reply)
     {
-        public bool Handed { get; set; }
+        public bool Accepted { get; set; }
     }
 
-    /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where none is in force, or the consumer a resend finds; then
-    /// answered with what is given. A step that fails (a resolution, or a verb the kernel refuses) is answered refused with its sentence, the set the
-    /// attempt registered retired; the open is its last step, so no failure leaves a consumer. A reply refused late ends the consumer unless a reply of the
-    /// attempt was accepted before: that one handed it to the runtime, which may hold it, and which learns of an accepted reply it did not read only by
-    /// sending again.</summary>
+    /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where it holds a rule and no live session carries it, or the
+    /// consumer a resend finds; then answered with what is given. A step that fails (a resolution, or a verb the kernel refuses) is answered refused with its
+    /// sentence, the set the attempt registered retired; the open is its last step, so no failure leaves a consumer. A reply refused late ends the consumer
+    /// unless a reply of the attempt was accepted before: the runtime may have read that one and hold the consumer, and learns of an accepted reply it did
+    /// not read only by sending again.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var m = read.Message.Message;
@@ -57,31 +54,35 @@ sealed class Sessions(Handle handle)
         }
         if (!live.TryGetValue(key, out var session))
         {
-            string? hash = null;
+            string? registered = null;
             try
             {
                 var profile = Profile.Resolve(settings, place, role);
-                hash = profile.ProfileHash;
-                if (!sets.ContainsKey(hash)) sets[hash] = await Register(profile).ConfigureAwait(false);
+                var (hash, rules) = (profile.ProfileHash, Compiler.Compile(profile));
+                if (!rules.IsEmpty && !Carried(hash))
+                {
+                    await Register(hash, rules).ConfigureAwait(false);
+                    registered = hash;
+                }
                 var attrs = Attrs.None.With("kind", "agent").With("role", role).With("place", Value.List(place.Names)).With("session", key.Session)
                     .With("profile", hash);
                 if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
                 var id = (await handle.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" })
                     .ConfigureAwait(false)).Made!.Value;
-                live[key] = session = new(id, hash, new Message(ConfigurationService.Prepared, m.Subject)
+                live[key] = session = new(id, hash, !rules.IsEmpty, new Message(ConfigurationService.Prepared, m.Subject)
                 {
                     Body = new Given(id, profile.Harness, profile.Doors, profile.Env, profile.Cast, hash, profile.GivenHash, revision).ToBody(),
                 });
             }
             catch (Exception e)
             {
-                if (hash is not null) await Retire(hash).ConfigureAwait(false);
+                if (registered is not null) await Retire(registered).ConfigureAwait(false);
                 await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, e.Message)).ConfigureAwait(false);
                 return;
             }
         }
-        if ((await handle.Acknowledge(read.Receipt, session.Reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Handed = true;
-        else if (!session.Handed) await End(key, "its prepare's reply reached no one").ConfigureAwait(false);
+        if ((await handle.Acknowledge(read.Receipt, session.Reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Accepted = true;
+        else if (!session.Accepted) await End(key, "its prepare's reply was refused late").ConfigureAwait(false);
     }
 
     /// <summary>A release: the attempt's consumer ended, and its profile's set retired where no live session carries it now; a verb the kernel refuses is
@@ -116,29 +117,22 @@ sealed class Sessions(Handle handle)
             .ConfigureAwait(false);
         if (sent.Verdict != Verdict.Admitted && sent.Reason != Gone) throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
         live.Remove(key);
-        await Retire(session.Profile).ConfigureAwait(false);
+        if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
     }
 
-    /// <summary>The profile's set registered under its origin, `profile/` and the profile's hash, which is returned; none where the set holds no rule.</summary>
-    async Task<string?> Register(Profile profile)
-    {
-        var (rules, origin) = (Compiler.Compile(profile), $"profile/{profile.ProfileHash}");
-        if (rules.IsEmpty) return null;
-        await handle.SendAdmittedAsync(new Message(Kinds.ConditionRegister, origin)
-        {
-            Body = new JsonObject { ["origin"] = origin, ["conditions"] = new JsonArray([.. rules.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
-        }).ConfigureAwait(false);
-        return origin;
-    }
+    bool Carried(string profile) => live.Values.Any(s => s.Profile == profile);
 
-    /// <summary>The profile's set retired by the origin it was registered under, where no live session carries it.</summary>
-    async Task Retire(string profile)
+    /// <summary>A profile's set registered under its origin, `profile/` and the profile's hash.</summary>
+    Task Register(string profile, ImmutableArray<Condition> rules) => handle.SendAdmittedAsync(new Message(Kinds.ConditionRegister, Origin(profile))
     {
-        if (live.Values.Any(s => s.Profile == profile) || !sets.TryGetValue(profile, out var origin)) return;
-        if (origin is not null)
-            await handle.SendAdmittedAsync(new Message(Kinds.ConditionRetire, origin) { Body = JsonSerializer.Serialize(new { origin }) }).ConfigureAwait(false);
-        sets.Remove(profile);
-    }
+        Body = new JsonObject { ["origin"] = Origin(profile), ["conditions"] = new JsonArray([.. rules.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
+    });
+
+    /// <summary>A profile's set retired by the origin it was registered under.</summary>
+    Task Retire(string profile) =>
+        handle.SendAdmittedAsync(new Message(Kinds.ConditionRetire, Origin(profile)) { Body = JsonSerializer.Serialize(new { origin = Origin(profile) }) });
+
+    static string Origin(string profile) => $"profile/{profile}";
 
     static (string Session, double Attempt)? Key(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
 

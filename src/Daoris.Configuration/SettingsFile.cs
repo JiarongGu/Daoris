@@ -69,8 +69,6 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 {
     public string Name => Scope.File(Grants);
 
-    /// <summary>A file's text in its shape; a grants file holds only its roles' doors, each `"allow"`. A version other than 1, a key the shape does
-    /// not hold or a value of the wrong kind is refused with one sentence naming the file, the key's path and what was expected.</summary>
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>A file's bytes, read as its text is: a UTF-8 BOM dropped first, and bytes that are not UTF-8 refused with one sentence naming the file.</summary>
@@ -84,6 +82,8 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         return Read(text, scope, grants);
     }
 
+    /// <summary>A file's text in its shape; a grants file holds only its roles' doors, each `"allow"`. A version other than 1, a key the shape does
+    /// not hold or a value of the wrong kind is refused with one sentence naming the file, the key's path and what was expected.</summary>
     public static SettingsFile Read(string text, Scope scope, bool grants = false)
     {
         var reader = new Reader(scope.File(grants), grants);
@@ -98,7 +98,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         static readonly (string Json, Harness Value)[] Harnesses = [("\"full\"", Harness.Full), ("\"restricted\"", Harness.Restricted)];
         static readonly (string Json, Cell Value)[] Cells = [("false", Cell.Refused), ("\"ask\"", Cell.Ask), ("\"allow\"", Cell.Allow)];
         static readonly (string Json, Cell Value)[] Granted = [("\"allow\"", Cell.Allow)];
-        static readonly (string Json, DoorIs Value)[] Kinds = [("\"tool\"", DoorIs.Tool), ("\"mcp\"", DoorIs.Mcp), ("\"plugin\"", DoorIs.Plugin)];
+        static readonly (string Json, DoorIs Value)[] Sorts = [("\"tool\"", DoorIs.Tool), ("\"mcp\"", DoorIs.Mcp), ("\"plugin\"", DoorIs.Plugin)];
 
         public FormatException Refused(string what, string expected) => new($"{file} is refused: {what}, where {expected} is expected");
 
@@ -125,7 +125,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         Declaration Declaration(JsonElement e, string at)
         {
             var keys = Fields(e, at, ["kind", "is"]);
-            return new(Text(keys.GetValueOrDefault("kind"), Join(at, "kind"), "a text"), One(Kinds, keys.GetValueOrDefault("is"), Join(at, "is")));
+            return new(Text(keys.GetValueOrDefault("kind"), Join(at, "kind"), "a text"), One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is")));
         }
 
         /// <summary>An object's keys, none where it is absent; a key held twice is refused, and where keys are named, any other.</summary>
