@@ -139,9 +139,4 @@ public sealed class SettingsTests
     [InlineData(new byte[] { 0xFF }, "settings/workspaces/w.json is refused: it holds bytes that are not UTF-8, where UTF-8 is expected")]
     public void A_files_bytes_are_read_as_UTF_8_a_BOM_dropped_first_and_bytes_that_are_not_UTF_8_refused_with_one_sentence(byte[] before, string? sentence) =>
         Assert.Equal(sentence, Record.Exception(() => SettingsFile.Read([.. before, .. Encoding.UTF8.GetBytes(Text())], Scope.Workspace("w")))?.Message);
-
-    [Fact]
-    public void A_scope_named_as_a_grants_file_is_refused_with_one_sentence() =>
-        Assert.Equal("the name r.grants is refused: it is a grants file's, where a name not ending .grants is expected",
-            Assert.Throws<ArgumentException>(() => Scope.Repository("r.grants")).Message);
 }

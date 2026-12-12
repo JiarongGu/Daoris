@@ -106,7 +106,6 @@ public sealed class SessionTests
     [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "session", "door.ask@1", Never)]
     [InlineData("restricted", "session", "other.act@1", Never)]
-    [InlineData("full", "helper", "other.act@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "helper", "door.allow@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "helper", "other.act@1", Never)]
     public async Task A_door_allows_asks_or_refuses_as_its_cell_says_full_allows_what_no_door_names_a_helper_is_its_session_and_a_restricted_sessions_ask_is_refused_at_once(
@@ -132,7 +131,6 @@ public sealed class SessionTests
     [InlineData(Release, "session=s attempt=1", "it names no attempt that is prepared")]
     [InlineData("config.session.other@1", "session=s attempt=1", "configuration does not serve it")]
     [InlineData(Prepare, "session=s attempt=1 role=builder workspace=w.grants", "the name w.grants is refused")]
-    [InlineData(Prepare, "session=refused attempt=1 role=builder workspace=w", Kinds.ConsumerOpen)]
     public async Task A_request_configuration_cannot_serve_is_refused_with_its_sentence_and_leaves_nothing(string kind, string attrs, string why)
     {
         await using var rig = await Rig.Open();

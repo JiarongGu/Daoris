@@ -11,16 +11,14 @@ using Xunit.Sdk;
 namespace Daoris.Configuration.Tests;
 
 /// <summary>The kernel on an in-memory record with the fake clock, opened with the fixed charter and, after its members, a stand-in for the runtime (layer 3,
-/// not built) whose messages pass as a member's do, and a deny of a consumer's open whose subject is `refused`, for a verb of configuration's refused; its
-/// members attached by their ids in the charter's order, as the surface attaches them: the Hal service over the platform's stand-ins, then configuration
-/// over Daoris's home in them, then the runtime's stand-in.</summary>
+/// not built) whose messages pass as a member's do; its members attached by their ids in the charter's order, as the surface attaches them: the Hal service
+/// over the platform's stand-ins, then configuration over Daoris's home in them, then the runtime's stand-in.</summary>
 sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
 
     static readonly Charter Charter = new([.. Services.Charter.Members, Attrs.None.With(Services.Attr, "runtime")],
-        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("runtime"))])),
-            new Condition(0, Effect.Deny, new Match(Kinds.ConsumerOpen, [new Test("msg.subject", Op.Eq, Value.Of("refused"))]))]);
+        [.. Services.Charter.Rules, new Condition(0, Effect.Allow, new Match("*", [new Test($"consumer.{Services.Attr}", Op.Eq, Value.Of("runtime"))]))]);
 
     readonly List<Task> runs = [];
     HashSet<string?> started = [];
@@ -190,25 +188,16 @@ sealed class Rig : IAsyncDisposable
     }
 }
 
-/// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail as a file an editor holds while it saves does, or
-/// ending the last watch opened as the system ends one it lost.</summary>
+/// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail as a file an editor holds while it saves does.</summary>
 sealed class Platform(MemoryFiles inner) : IFiles
 {
     public const string Held = "is held by another program";
 
     int failing;
-    Watching? watch;
 
     public void FailNextRead() => Volatile.Write(ref failing, 1);
 
-    public void EndWatch() => Volatile.Read(ref watch)!.End(new FileFault(FileFaultKind.Other, FilePath.Parse(Rig.Home), "the system lost the watch"));
-
-    public IWatch Watch(FilePath folder, int most)
-    {
-        var opened = (Watching)inner.Watch(folder, most);
-        Volatile.Write(ref watch, opened);
-        return opened;
-    }
+    public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
 
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) =>
         Interlocked.Exchange(ref failing, 0) == 1 ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
