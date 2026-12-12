@@ -65,17 +65,20 @@ public sealed class ReloadTests
     }
 
     [Fact]
-    public async Task A_file_broken_while_running_keeps_its_last_good_in_force_and_is_told_rejected_with_the_revision_unchanged()
+    public async Task A_file_broken_while_running_keeps_its_last_good_in_force_and_each_broken_edit_is_told_rejected_with_the_revision_unchanged()
     {
         await using var rig = await Running(Settings("\"allow\""));
         var loaded = JsonNode.Parse(Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!;
         const string broken = """{ "version": 1, "defaults": [] }""";
 
-        await rig.Edit(Machine, broken);
+        foreach (var _ in new[] { "edited", "saved again" })
+        {
+            await rig.Edit(Machine, broken);
+            var told = await rig.Told();
+            Assert.Equal((Rejected, Machine, Assert.Throws<FormatException>(() => SettingsFile.Read(broken, Scope.Machine)).Message), (told.Kind, told.Subject, told.Text));
+        }
 
-        var told = await rig.Told();
         var given = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!;   // served after the reload: one loop reads both
-        Assert.Equal((Rejected, Machine, Assert.Throws<FormatException>(() => SettingsFile.Read(broken, Scope.Machine)).Message), (told.Kind, told.Subject, told.Text));
         Assert.Equal((loaded["revision"]!.GetValue<string>(), "1"), (given["revision"]!.GetValue<string>(), given["env"]!["A"]!.GetValue<string>()));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Changed);
     }
@@ -200,7 +203,7 @@ public sealed class ReloadTests
     }
 
     [Fact]
-    public async Task A_switch_the_record_refuses_leaves_its_session_on_its_old_set_retires_the_new_and_is_told_rejected_with_its_sentence()
+    public async Task A_switch_the_record_refuses_leaves_its_session_on_its_old_set_retires_the_new_is_told_rejected_and_is_tried_again_at_the_next_reload()
     {
         await using var rig = await Running(Settings("\"allow\""));
         var consumer = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>();
@@ -216,6 +219,11 @@ public sealed class ReloadTests
         Assert.Contains(profile, rejected.Text);
         Assert.Equal(nameof(Verdict.Admitted), await rig.Judged(agent, Act));
         Assert.Equal(sets, rig.Origins());
+
+        await rig.Edit(Machine, Settings("false", env: "2"));   // the record's one refusal is spent, and the door's cell is as the last edit left it
+
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        Assert.Equal(nameof(Verdict.Denied), await rig.Judged(agent, Act));
     }
 
     static List<long> Rules(Rig rig) => [.. rig.Store.Load().Conditions.Where(c => c.SetBy == rig.Config.Consumer).Select(c => c.Id)];
