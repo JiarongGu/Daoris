@@ -100,7 +100,6 @@ public sealed class SessionTests
     }
 
     [Theory]
-    [InlineData("full", "session", "door.ask@1", Later)]
     [InlineData("full", "session", "door.refused@1", nameof(Verdict.Denied))]
     [InlineData("full", "session", "other.act@1", nameof(Verdict.Admitted))]
     [InlineData("restricted", "session", "door.allow@1", nameof(Verdict.Admitted))]

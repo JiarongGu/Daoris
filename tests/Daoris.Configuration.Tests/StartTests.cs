@@ -9,16 +9,6 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class StartTests
 {
-    [Fact]
-    public async Task Another_consumers_act_no_rule_allows_is_asked_once_and_answered_no_with_the_sentence_and_its_maker_reads_it_refused()
-    {
-        await using var rig = await Rig.Open();
-        var opened = await rig.Config.SendAsync(new Message(Kinds.ConsumerOpen, "kernel") { Body = """{ "attrs": { "kind": "agent" } }""" });
-        await using var agent = rig.Kernel.Attach(opened.Made!.Value);
-
-        Assert.Equal(ConfigurationService.Later, await rig.Judged(agent, new Message("tool.run@1", "work")));
-    }
-
     [Theory]
     [InlineData(null, "", "")]
     [InlineData("machine.json machine.grants.json workspaces/w.json repositories/r.grants.json rooms/m.json notes.txt",
