@@ -56,6 +56,7 @@ public sealed class CoreTests
             var rows = b.S.Readings.Values.Sum(l => l.Count);
             var o = b.Step(command);
             Assert.Equal(Verdict.Denied, o.Sent!.Verdict);
+            if (command is Command.Send) Assert.Contains(o.Changes.Messages, m => m.Seq == o.Sent.Seq);   // every send is in the record, refused or not
             store.Commit(o.Changes);   // what it wrote, nothing malformed
             Assert.Equal(rows, b.S.Readings.Values.Sum(l => l.Count));
         }

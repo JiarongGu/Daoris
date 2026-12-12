@@ -14,7 +14,8 @@ public sealed class StoreTests
         b.Group("team", ["note@*"], limit: 3);
         b.Group("window", ["note@*"], watches: true);
         b.Join("team", c);
-        b.Policy(Rule(Effect.Allow, "note@1", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
+        b.Policy(Rule(Effect.Ask, "note@1", new Test("msg.subject", Op.Eq, Value.Of("s2"))),   // first, so its id is no consumer's
+            Rule(Effect.Allow, "note@1", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
         var git = Attrs.None.With("cmd", "git status");
         var released = b.Send(a, About(c, "note@1", "s0") with { Due = b.Now.AddHours(1) }).Seq;
         b.Answer(b.Tester, b.Asks.Single().Seq, "once");   // scheduled, what its ask approved kept
@@ -38,9 +39,11 @@ public sealed class StoreTests
         Assert.Equal(b.S.Consumers.Values.OrderBy(x => x.Id), s.Consumers.Values.OrderBy(x => x.Id));
         static IEnumerable<string> Shown(State state) => state.Groups.Values.OrderBy(g => g.Name).Select(g => $"{g.Name} {string.Join(",", g.Kinds)} {g.Watches} {g.Limit} {g.Lease} {g.Cursor}");
         Assert.Equal(Shown(b.S), Shown(s));
-        Assert.Equal(b.S.Conditions.All.Single().Match.When.Single(), s.Conditions.All.Single().Match.When.Single());
-        Assert.Equal(b.Tester, s.Conditions.All.Single().SetBy);
-        Assert.Equal(b.S.Requests.Keys, s.Requests.Keys);
+        static IEnumerable<(long, Effect, long?, Test)> RulesOf(State state) => state.Conditions.All.Select(r => (r.Id, r.Effect, r.SetBy, r.Match.When.Single()));
+        Assert.Equal(RulesOf(b.S), RulesOf(s));
+        static IEnumerable<string> RequestsOf(State state) =>
+            state.Requests.Values.OrderBy(r => r.Seq).Select(r => $"{r.Seq} {r.Maker} {string.Join(",", r.Asking)} {string.Join(",", r.Lacking)}");
+        Assert.Equal(RequestsOf(b.S), RequestsOf(s));   // the held message's ask with the rule it asked at its level, read back
         static IEnumerable<(Reading, KeyValuePair<long, Row>[])> Groups(State state) =>
             state.Readings.Where(l => l.Key.Group is not null).OrderBy(l => l.Key.Group).Select(l => (l.Key, l.Value.ToArray()));
         Assert.Equal(Groups(b.S), Groups(s));   // what a group gave back read back, and what it has not taken rebuilt after its cursor
