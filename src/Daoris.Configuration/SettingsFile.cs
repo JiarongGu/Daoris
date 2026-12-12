@@ -19,8 +19,10 @@ public sealed record Declaration(string Kind, DoorIs Is);
 /// <summary>Who plays the role.</summary>
 public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null);
 
-/// <summary>The defaults or a role's block, holding only the keys it sets; a variable of `env` set `false` is null.</summary>
-public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, Cell> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast);
+/// <summary>The defaults or a role's block, holding only the keys it sets; a variable of `env` set `false` is null, and a queue is served `true` or not
+/// `false`.</summary>
+public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, Cell> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
+    ImmutableSortedDictionary<string, bool> Queues);
 
 /// <summary>Where a settings file applies: the machine, or a workspace, a repository or a room by name.</summary>
 public sealed record Scope
@@ -68,9 +70,9 @@ public sealed record Scope
     }
 }
 
-/// <summary>One settings file, read.</summary>
+/// <summary>One settings file, read: its doors declared, and its queues, each by its name with the kind it reads, a kind or a glob.</summary>
 public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, ImmutableSortedDictionary<string, Block> Roles,
-    ImmutableSortedDictionary<string, Declaration> Doors)
+    ImmutableSortedDictionary<string, Declaration> Doors, ImmutableSortedDictionary<string, string> Queues)
 {
     public string Name => Scope.File(Grants);
 
@@ -126,6 +128,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         static readonly (string Json, Cell Value)[] Cells = [("false", Cell.Refused), ("\"ask\"", Cell.Ask), ("\"allow\"", Cell.Allow)];
         static readonly (string Json, Cell Value)[] Granted = [("\"allow\"", Cell.Allow)];
         static readonly (string Json, DoorIs Value)[] Sorts = [("\"tool\"", DoorIs.Tool), ("\"mcp\"", DoorIs.Mcp), ("\"plugin\"", DoorIs.Plugin)];
+        static readonly (string Json, bool Value)[] Serves = [("true", true), ("false", false)];
 
         public FormatException Refused(string what, string expected) => new($"{file} is refused: {what}, where {expected} is expected");
 
@@ -133,30 +136,33 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         {
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
-            var top = Fields(root, "", grants ? ["version", "roles"] : ["version", "defaults", "roles", "doors"]);
+            var top = Fields(root, "", grants ? ["version", "roles"] : ["version", "defaults", "roles", "doors", "queues"]);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
-                Map(top.GetValueOrDefault("doors"), "doors", Declaration));
+                Map(top.GetValueOrDefault("doors"), "doors", Declaration), Map(top.GetValueOrDefault("queues"), "queues", Kind));
         }
 
         Block Block(JsonElement e, string at)
         {
-            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "env", "cast"]);
+            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "env", "cast", "queues"]);
             var cast = Fields(keys.GetValueOrDefault("cast"), Join(at, "cast"), ["provider", "model", "effort"]);
             string? Field(string key) => cast.TryGetValue(key, out var v) ? Text(v, Join(at, "cast." + key), "a text") : null;
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => One(grants ? Granted : Cells, v, path)),
                 Map(keys.GetValueOrDefault("env"), Join(at, "env"), (v, path) => v.ValueKind == JsonValueKind.False ? null : Text(v, path, "a text or false")),
-                new(Field("provider"), Field("model"), Field("effort")));
+                new(Field("provider"), Field("model"), Field("effort")),
+                Map(keys.GetValueOrDefault("queues"), Join(at, "queues"), (v, path) => One(Serves, v, path)));
         }
 
-        /// <summary>A door's declaration: its kind, a kind or a glob, never empty (a rule needs a kind), and what it is.</summary>
+        /// <summary>A door's declaration: its kind and what it is.</summary>
         Declaration Declaration(JsonElement e, string at)
         {
             var keys = Fields(e, at, ["kind", "is"]);
-            var kind = keys.GetValueOrDefault("kind");
-            return new(kind.ValueKind == JsonValueKind.String && kind.GetString() is { Length: > 0 } name
-                ? name : throw Refused($"{Join(at, "kind")} is {Shown(kind)}", "a kind or a glob"), One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is")));
+            return new(Kind(keys.GetValueOrDefault("kind"), Join(at, "kind")), One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is")));
         }
+
+        /// <summary>A kind a door or a queue declares: a kind or a glob, never empty (a rule and a group need a kind).</summary>
+        string Kind(JsonElement e, string at) =>
+            e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 } kind ? kind : throw Refused($"{at} is {Shown(e)}", "a kind or a glob");
 
         /// <summary>An object's keys, none where it is absent; a key held twice is refused, and where keys are named, any other.</summary>
         Dictionary<string, JsonElement> Fields(JsonElement e, string at, string[]? keys = null)

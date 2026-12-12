@@ -25,29 +25,35 @@ public sealed record Origin(string File, string Path);
 public sealed record Door(string Kind, DoorIs Is, Cell Cell);
 
 /// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
-/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`), a key with none being Daoris's default, and each door's declaration under
-/// `declared.&lt;door&gt;`.</summary>
+/// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`, `queues.&lt;queue&gt;`), a key with none being Daoris's default, and each declaration
+/// of a door or a queue here under `declared.doors.&lt;door&gt;` or `declared.queues.&lt;queue&gt;`. The queues are those the role serves, each with the kind
+/// it reads.</summary>
 public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env, Cast Cast,
-    ImmutableSortedDictionary<string, Origin> Origins)
+    ImmutableSortedDictionary<string, string> Queues, ImmutableSortedDictionary<string, Origin> Origins)
 {
     /// <summary>Over what the gate reads: the harness and the doors.</summary>
     public string ProfileHash => Hashes.Over(new { Harness, Doors });
 
-    /// <summary>Over what a harness is handed: the cast and the environment.</summary>
-    public string GivenHash => Hashes.Over(new { Cast, Env });
+    /// <summary>Over what a harness is handed: the cast, the environment and the queues.</summary>
+    public string GivenHash => Hashes.Over(new { Cast, Env, Queues });
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
-    /// refused. Before all, the full harness, every declared door `"allow"` and nothing in `env`. A cell of a door no file here declares is not in
-    /// the profile.</summary>
+    /// refused; a queue's `false` leaves it unserved. Before all, the full harness, every declared door `"allow"`, no queue served and nothing in
+    /// `env`. A door's or a queue's narrower declaration replaces a wider one whole; a cell of a door, or a queue served, that no file here declares is
+    /// not in the profile.</summary>
     public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role)
     {
         var scopes = place.Scopes().ToList();
         var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
         var (harness, cast, declared, cells, env, origins) = (Harness.Full, new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
+        var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
         foreach (var file in chain)
-            foreach (var (name, declaration) in file.Doors) (declared[name], origins[$"declared.{name}"]) = (declaration, new(file.Name, $"doors.{name}"));
+        {
+            foreach (var (name, declaration) in file.Doors) (declared[name], origins[$"declared.doors.{name}"]) = (declaration, new(file.Name, $"doors.{name}"));
+            foreach (var (name, kind) in file.Queues) (queued[name], origins[$"declared.queues.{name}"]) = (kind, new(file.Name, $"queues.{name}"));
+        }
         foreach (var (file, at, block) in chain.SelectMany(f => Blocks(f, role)))
         {
             void Set(string key) => origins[key] = new(file.Name, $"{at}.{key}");
@@ -61,11 +67,18 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.Cast.Provider is { } provider) { cast = cast with { Provider = provider }; Set("cast.provider"); }
             if (block.Cast.Model is { } model) { cast = cast with { Model = model }; Set("cast.model"); }
             if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
+            foreach (var (queue, serves) in block.Queues)
+            {
+                if (serves) { served.Add(queue); Set($"queues.{queue}"); }
+                else { served.Remove(queue); origins.Remove($"queues.{queue}"); }
+            }
         }
         var doors = declared.ToImmutableSortedDictionary(d => d.Key, d => new Door(d.Value.Kind, d.Value.Is, cells.GetValueOrDefault(d.Key, Cell.Allow)),
             StringComparer.Ordinal);
-        return new(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast,
-            origins.Where(o => !o.Key.StartsWith("doors.", StringComparison.Ordinal) || doors.ContainsKey(o.Key["doors.".Length..]))
+        var queues = served.Where(queued.ContainsKey).ToImmutableSortedDictionary(q => q, q => queued[q], StringComparer.Ordinal);
+        static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);
+        return new(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
+            origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey) && Holds(o.Key, "declared.queues.", queues.ContainsKey))
                 .ToImmutableSortedDictionary(StringComparer.Ordinal));
     }
 

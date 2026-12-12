@@ -69,7 +69,7 @@ public sealed class ConfigurationService
     {
         await handle.DeclareAndJoinAsync(Requests, ["config.session.*", Write, Explain], 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease).ConfigureAwait(false);
-        var sessions = new Sessions(handle);
+        var sessions = new Sessions(handle, lease);
         await sessions.RegisterHelpersAsync().ConfigureAwait(false);
         var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
         var opened = await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);

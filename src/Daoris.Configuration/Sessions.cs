@@ -6,11 +6,12 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
-/// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment and cast, the
-/// profile's two hashes, and the revision of the settings it was resolved from. Explain answers with the same, with no consumer, since it opens none, and
-/// with each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it replaces.</summary>
+/// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast and
+/// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain answers with the same, with no consumer, since it opens
+/// none, and with each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it
+/// replaces.</summary>
 public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Env,
-    Cast Cast, string ProfileHash, string GivenHash, string Revision)
+    Cast Cast, ImmutableSortedDictionary<string, string> Queues, string ProfileHash, string GivenHash, string Revision)
 {
     internal static readonly JsonSerializerOptions Wire = new(JsonSerializerOptions.Web)
     {
@@ -23,15 +24,16 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public string ToBody() => JsonSerializer.Serialize(this, Wire);
 
     internal static Given Of(long? consumer, Profile profile, string revision) =>
-        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.ProfileHash, profile.GivenHash, revision);
+        new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, profile.GivenHash, revision);
 }
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
 /// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
 /// reply refused late, the consumer ends; a set is retired at the release or switch that leaves no live session carrying it, and one a failed step left
-/// stays, judging no one. An ask's session is found, and the doors it reached. A reload resolves each session again, and switches the one whose profile
-/// changed. Its requests, the asks and the reloads come one at a time, as configuration reads them.</summary>
-sealed class Sessions(Handle handle)
+/// stays, judging no one. Each consumer is joined to the queues its role serves at its prepare, and leaves them only as it ends. An ask's session is found,
+/// and the doors it reached. A reload resolves each session again, and switches the one whose profile changed. Its requests, the asks and the reloads come
+/// one at a time, as configuration reads them. <paramref name="lease"/> is how long a take of a queue holds unrenewed.</summary>
+sealed class Sessions(Handle handle, TimeSpan lease)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
 
@@ -52,9 +54,11 @@ sealed class Sessions(Handle handle)
         public string Profile => Given.ProfileHash;
     }
 
-    /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where it holds a rule and no live session carries it, or the
-    /// consumer a resend finds; then answered with what is given. A step that fails (a resolution, or a verb the kernel refuses) is answered refused with its
-    /// sentence; the open is its last step, so no failure leaves a consumer. A reply refused late ends the consumer
+    /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where it holds a rule and no live session carries it, then the
+    /// consumer joined to each queue its role serves, a taking group on the queue's kind declared first (made at its first use, and made again with that
+    /// kind it changes nothing); or the consumer a resend finds; then answered with what is given. A step that fails (a resolution, or a verb the kernel
+    /// refuses, a queue's declaration among them where its kind changed under its name) is answered refused with its sentence; one after the open ends the
+    /// consumer and retires the set the prepare registered, so no failure leaves a consumer. A reply refused late ends the consumer
     /// unless a reply of the attempt was accepted before: the runtime may have read that one and hold the consumer, and learns of an accepted reply it did
     /// not read only by sending again. A resend after a change is answered with what is in force now.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
@@ -79,6 +83,16 @@ sealed class Sessions(Handle handle)
                 if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
                 var open = new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" };
                 var id = (await Carry(profile, rules, open).ConfigureAwait(false)).Made!.Value;
+                try
+                {
+                    foreach (var (queue, kind) in profile.Queues) await handle.DeclareAndJoinAsync(queue, [kind], int.MaxValue, lease, id).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    await Ending(id, key.Session, "a queue its role serves was refused").ConfigureAwait(false);
+                    if (!rules.IsEmpty && !Carried(profile.ProfileHash)) await Retire(profile.ProfileHash).ConfigureAwait(false);
+                    throw;
+                }
                 live[key] = consumers[id] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
             }
             catch (Exception e)
@@ -159,19 +173,21 @@ sealed class Sessions(Handle handle)
         await handle.Acknowledge(read.Receipt, answer).ConfigureAwait(false);
     }
 
-    /// <summary>The attempt's consumer ended, and only then the attempt forgotten and its profile's set retired where no live session carries it; an end
-    /// refused because the consumer already ended (it may end itself) counts as ended, and any other refusal throws, the attempt kept.</summary>
+    /// <summary>The attempt's consumer ended, which leaves its queues, and only then the attempt forgotten and its profile's set retired where no live session
+    /// carries it; an end refused because the consumer already ended (it may end itself) counts as ended, and any other refusal throws, the attempt kept.</summary>
     async Task End((string Session, double Attempt) key, string reason)
     {
         var session = live[key];
-        var sent = await handle.SendAsync(new Message(Kinds.ConsumerEnd, key.Session) { Body = JsonSerializer.Serialize(new { consumer = session.Consumer, reason }) })
-            .ConfigureAwait(false);
+        var sent = await Ending(session.Consumer, key.Session, reason).ConfigureAwait(false);
         if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
             throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
         live.Remove(key);
         consumers.Remove(session.Consumer);
         if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
     }
+
+    Task<Sent> Ending(long consumer, string session, string reason) =>
+        handle.SendAsync(new Message(Kinds.ConsumerEnd, session) { Body = JsonSerializer.Serialize(new { consumer, reason }) });
 
     /// <summary>The session a `gate.ask`'s body names by a level (a rule asked there, or none allowing there), so a helper's is found by its session's level,
     /// and the doors its asked rules reach, each by its rule's place in the session's set; none where it names no session.</summary>
