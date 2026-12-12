@@ -37,8 +37,10 @@ sealed class Sessions(Handle handle)
     }
 
     /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where none is in force, or the consumer a resend finds; then
-    /// answered with what is given. A reply refused late ends the consumer unless a reply of the attempt was accepted before: that one handed it to the
-    /// runtime, which may hold it, and which learns of an accepted reply it did not read only by sending again.</summary>
+    /// answered with what is given. A step that fails (a resolution, or a verb the kernel refuses) is answered refused with its sentence, the set the
+    /// attempt registered retired; the open is its last step, so no failure leaves a consumer. A reply refused late ends the consumer unless a reply of the
+    /// attempt was accepted before: that one handed it to the runtime, which may hold it, and which learns of an accepted reply it did not read only by
+    /// sending again.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var m = read.Message.Message;
@@ -52,23 +54,35 @@ sealed class Sessions(Handle handle)
         }
         if (!live.TryGetValue(key, out var session))
         {
-            var profile = Profile.Resolve(settings, place, role);
-            if (!sets.ContainsKey(profile.ProfileHash)) sets[profile.ProfileHash] = await Register(profile).ConfigureAwait(false);
-            var attrs = Attrs.None.With("kind", "agent").With("role", role).With("place", Value.List(place.Names)).With("session", key.Session)
-                .With("profile", profile.ProfileHash);
-            if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
-            var id = (await handle.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" })
-                .ConfigureAwait(false)).Made!.Value;
-            live[key] = session = new(id, profile.ProfileHash, new Message(ConfigurationService.Prepared, m.Subject)
+            string? hash = null;
+            try
             {
-                Body = new Given(id, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.ProfileHash, profile.GivenHash, revision).ToBody(),
-            });
+                var profile = Profile.Resolve(settings, place, role);
+                hash = profile.ProfileHash;
+                if (!sets.ContainsKey(hash)) sets[hash] = await Register(profile).ConfigureAwait(false);
+                var attrs = Attrs.None.With("kind", "agent").With("role", role).With("place", Value.List(place.Names)).With("session", key.Session)
+                    .With("profile", hash);
+                if (profile.Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
+                var id = (await handle.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, m.Subject) { Body = $$"""{"attrs":{{attrs.ToJson()}}}""" })
+                    .ConfigureAwait(false)).Made!.Value;
+                live[key] = session = new(id, hash, new Message(ConfigurationService.Prepared, m.Subject)
+                {
+                    Body = new Given(id, profile.Harness, profile.Doors, profile.Env, profile.Cast, hash, profile.GivenHash, revision).ToBody(),
+                });
+            }
+            catch (Exception e)
+            {
+                if (hash is not null) await Retire(hash).ConfigureAwait(false);
+                await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, e.Message)).ConfigureAwait(false);
+                return;
+            }
         }
         if ((await handle.Acknowledge(read.Receipt, session.Reply).ConfigureAwait(false)).Verdict == Verdict.Admitted) session.Handed = true;
         else if (!session.Handed) await End(key, "its prepare's reply reached no one").ConfigureAwait(false);
     }
 
-    /// <summary>A release: the attempt's consumer ended, and its profile's set retired where no live session carries it now.</summary>
+    /// <summary>A release: the attempt's consumer ended, and its profile's set retired where no live session carries it now; a verb the kernel refuses is
+    /// answered refused with its sentence.</summary>
     public async Task ReleaseAsync(Read read)
     {
         var m = read.Message.Message;
@@ -77,8 +91,17 @@ sealed class Sessions(Handle handle)
             await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, "it names no attempt that is prepared")).ConfigureAwait(false);
             return;
         }
-        await End(key, "released").ConfigureAwait(false);
-        await handle.Acknowledge(read.Receipt, new Message(ConfigurationService.Released, m.Subject)).ConfigureAwait(false);
+        Message answer;
+        try
+        {
+            await End(key, "released").ConfigureAwait(false);
+            answer = new Message(ConfigurationService.Released, m.Subject);
+        }
+        catch (Exception e)
+        {
+            answer = ConfigurationService.Refusal(m, e.Message);
+        }
+        await handle.Acknowledge(read.Receipt, answer).ConfigureAwait(false);
     }
 
     async Task End((string Session, double Attempt) key, string reason)

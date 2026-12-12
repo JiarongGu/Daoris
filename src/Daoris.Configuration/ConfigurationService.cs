@@ -104,7 +104,7 @@ public sealed class ConfigurationService
                         ? new Message(Answer, m.Subject) { Attrs = Attrs.None.With("answer", "refuse"), Text = Later }
                         : Refusal(m, "configuration does not serve it")).ConfigureAwait(false);
                 }
-                catch (Exception) { }   // one refused (the record, the handle detached, the kernel stopped) is its own
+                catch (Exception) { }   // an answer that cannot be given (the handle detached, the kernel stopped) is its own
             }
     }
 

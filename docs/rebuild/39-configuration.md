@@ -68,7 +68,9 @@ by their attributes.
   `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile` (the profile hash), joins
   it to the queues the role serves, groups that read the role's work kinds (slice 9), and replies
   `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast), the two
-  hashes and the revision. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
+  hashes and the revision. A step that fails (a scope's name refused, a verb the kernel refuses) is answered
+  `config.refused@1` with its sentence, the set the attempt registered retired; the open is the last step, so no
+  failure leaves a consumer. The runtime, Daoris's own code, is given that consumer's handle by the wiring, by its id
   (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the prepare) the
   kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
   configuration, its answer refused, ends the consumer, unless a reply of that attempt was accepted before. Slice 4
