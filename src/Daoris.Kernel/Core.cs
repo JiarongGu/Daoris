@@ -147,21 +147,13 @@ public static partial class Core
         return x;
     }
 
-    /// <summary>Puts the charter in force: its rules (ids below zero, no setter) and its fallback.</summary>
+    /// <summary>Puts the charter in force: its rules (ids below zero, by their place in it, no setter) and its fallback.</summary>
     public static void Apply(State s, Charter charter)
     {
-        var rules = charter.Rules.Select(c => c with { Id = Identity(c), SetBy = null, Origin = "charter" }).DistinctBy(c => c.Id).ToList();
+        var rules = charter.Rules.Select((c, i) => c with { Id = -1 - i, SetBy = null, Origin = "charter" }).ToList();
         if (rules.SelectMany(c => Gate.Validate(c)).ToList() is { Count: > 0 } wrong) throw new ArgumentException($"the charter's rules: {string.Join("; ", wrong)}");
         s.Firm = new Conditions(rules);
         s.Fallback = charter.Fallback;
-    }
-
-    /// <summary>A charter rule's id, below zero, from what it says: the same rule keeps its id across opens, and a changed rule is a new one (an old answer
-    /// never answers it).</summary>
-    static long Identity(Condition c)
-    {
-        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Rules.ToJson(c with { Id = 0, Origin = null, SetBy = null })));
-        return -1 - (long)(BitConverter.ToUInt64(hash, 0) >> 2);
     }
 
     // ---- a send ----
