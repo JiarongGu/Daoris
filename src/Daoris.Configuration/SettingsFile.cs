@@ -122,10 +122,13 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
                 new(Field("provider"), Field("model"), Field("effort")));
         }
 
+        /// <summary>A door's declaration: its kind, a kind or a glob, never empty (a rule needs a kind), and what it is.</summary>
         Declaration Declaration(JsonElement e, string at)
         {
             var keys = Fields(e, at, ["kind", "is"]);
-            return new(Text(keys.GetValueOrDefault("kind"), Join(at, "kind"), "a text"), One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is")));
+            var kind = keys.GetValueOrDefault("kind");
+            return new(kind.ValueKind == JsonValueKind.String && kind.GetString() is { Length: > 0 } name
+                ? name : throw Refused($"{Join(at, "kind")} is {Shown(kind)}", "a kind or a glob"), One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is")));
         }
 
         /// <summary>An object's keys, none where it is absent; a key held twice is refused, and where keys are named, any other.</summary>

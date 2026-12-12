@@ -44,8 +44,8 @@ by their attributes.
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast`: `provider`, `model`, `effort`: who plays the role.
   A door is declared once (`"doors"` at a scope's top, each `{ "kind", "is": "tool" | "mcp" | "plugin" }`): a public
-  bus entry by its kind, a kind or a glob (`mcp.*`), and what it is (a tool, an MCP server, a plugin's interface). A
-  harness's own tools are not doors. Only the compiler writes the gate's fields. `queues` joins the shape with slice 9;
+  bus entry by its kind, a kind or a glob (`mcp.*`) and never empty (an empty kind is refused when the file is read),
+  and what it is (a tool, an MCP server, a plugin's interface). A harness's own tools are not doors. Only the compiler writes the gate's fields. `queues` joins the shape with slice 9;
   until then a file holding it is refused.
 - **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
   then the role's block; later wins by key. A variable's `false` in `env` removes it and a narrower entry restores it; a
