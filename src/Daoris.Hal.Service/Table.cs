@@ -3,9 +3,9 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>What the Hal service holds by name, a group, a tree, a lease or a watch, each under the principal that opened or started it (`38-hal-service.md`,
-/// sections 6 and 8), and each end that reaches them: forgotten where its answer reached no one, swept with its principal, drained when Daoris stops.</summary>
-sealed class Table(Seat seat)
+/// <summary>What the Hal service holds by name, a group, a tree, a lease or a watch, each under the consumer that opened or started it (`38-hal-service.md`,
+/// sections 6 and 8), and each end that reaches them: forgotten where its answer reached no one, swept with its consumer, drained when Daoris stops.</summary>
+sealed class Table(Handle handle)
 {
     readonly ConcurrentDictionary<string, Held> held = new(StringComparer.Ordinal);
     volatile bool stopping;
@@ -26,11 +26,11 @@ sealed class Table(Seat seat)
     public async Task Say(Message m)
     {
         if (stopping) return;
-        try { await seat.SendAsync(m).ConfigureAwait(false); }
+        try { await handle.SendAsync(m).ConfigureAwait(false); }
         catch (Exception) { }   // the kernel stopped
     }
 
-    /// <summary>A principal ended: what it holds leaves the table as the row is read, and is disposed off the reader, each end told; then the kernel's row
+    /// <summary>A consumer ended: what it holds leaves the table as the row is read, and is disposed off the reader, each end told; then the kernel's row
     /// is settled.</summary>
     public async Task Ended(long holder, Func<Task> settle)
     {

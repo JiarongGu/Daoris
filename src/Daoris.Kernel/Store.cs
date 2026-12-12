@@ -14,7 +14,7 @@ public sealed record PendingRow(string Reader, long Seq, int Attempts = 0, DateT
 
 /// <summary>A request not yet ended: who asked (none where it is the kernel's ask), whose it is to answer, by when it must be taken; for an ask, the message
 /// it holds, the rules its holder is asked for, and the levels of the chain no rule allowed; and whether it is taken (its act started, so its deadline no
-/// longer ends it, and a restart, its taker's seat leaving or its taker's end interrupts it; given back, it is untaken).</summary>
+/// longer ends it, and a restart, its taker's handle detaching or its taker's end interrupts it; given back, it is untaken).</summary>
 public sealed record OpenRequest(long Seq, long? Asker, string Holder, string Subject, DateTimeOffset Deadline, long? Holds = null,
     ImmutableArray<long> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, ImmutableArray<long> AskedAt = default);
 
@@ -27,24 +27,24 @@ public sealed class Changes
     public List<(string Reader, long Seq)> Done { get; } = [];
     public List<OpenRequest> Opened { get; } = [];
     public List<long> Closed { get; } = [];
-    public List<Principal> Principals { get; } = [];
+    public List<Consumer> Consumers { get; } = [];
     public List<Condition> Conditions { get; } = [];
     public List<(long Id, DateTimeOffset At)> Retired { get; } = [];
     public List<Address> Bound { get; } = [];
 
-    public bool Empty => Messages.Count + Decisions.Count + Pending.Count + Done.Count + Opened.Count + Closed.Count + Principals.Count
+    public bool Empty => Messages.Count + Decisions.Count + Pending.Count + Done.Count + Opened.Count + Closed.Count + Consumers.Count
         + Conditions.Count + Retired.Count + Bound.Count == 0;
 
     public void Add(Changes other)
     {
         Messages.AddRange(other.Messages); Decisions.AddRange(other.Decisions); Pending.AddRange(other.Pending); Done.AddRange(other.Done);
-        Opened.AddRange(other.Opened); Closed.AddRange(other.Closed); Principals.AddRange(other.Principals);
+        Opened.AddRange(other.Opened); Closed.AddRange(other.Closed); Consumers.AddRange(other.Consumers);
         Conditions.AddRange(other.Conditions); Retired.AddRange(other.Retired); Bound.AddRange(other.Bound);
     }
 }
 
 /// <summary>Everything the kernel holds in memory, read at its open.</summary>
-public sealed record Loaded(long LastSeq, long LastPrincipal, long LastCondition, IReadOnlyList<Principal> Principals, IReadOnlyList<Condition> Conditions,
+public sealed record Loaded(long LastSeq, long LastConsumer, long LastCondition, IReadOnlyList<Consumer> Consumers, IReadOnlyList<Condition> Conditions,
     IReadOnlyList<Address> Addresses, IReadOnlyList<OpenRequest> Requests, IReadOnlyList<PendingRow> Pending, IReadOnlyList<Stored> Waiting,
     IReadOnlyDictionary<(long From, string Key), Sent> Keys, IReadOnlyDictionary<long, IReadOnlyList<string>> Approved);
 
@@ -106,8 +106,7 @@ public sealed class SqliteStore : IStore
         CREATE INDEX IF NOT EXISTS messages_at ON messages(at);
         CREATE INDEX IF NOT EXISTS decisions_seq ON decisions(seq);
         CREATE UNIQUE INDEX IF NOT EXISTS messages_key ON messages(sender, key) WHERE key IS NOT NULL;
-        CREATE TABLE IF NOT EXISTS principals (id INTEGER PRIMARY KEY, parent INTEGER, name TEXT UNIQUE,
-          attrs TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER);
+        CREATE TABLE IF NOT EXISTS consumers (id INTEGER PRIMARY KEY, parent INTEGER, attrs TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER);
         CREATE TABLE IF NOT EXISTS conditions (id INTEGER PRIMARY KEY, effect TEXT NOT NULL, holder TEXT, match TEXT NOT NULL,
           answers INTEGER, expires INTEGER, ask_for INTEGER, origin TEXT, set_by INTEGER, retired INTEGER);
         CREATE TABLE IF NOT EXISTS addresses (name TEXT PRIMARY KEY, holder TEXT NOT NULL, sink INTEGER NOT NULL, observes TEXT);
@@ -122,10 +121,10 @@ public sealed class SqliteStore : IStore
         lock (use)
         {
             var last = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(seq), 0) FROM messages"));
-            var lastPrincipal = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM principals"));
+            var lastConsumer = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM consumers"));
             var lastCondition = Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM conditions"));
-            var principals = Rows("SELECT id, parent, name, attrs, started, ended FROM principals", r => new Principal(r.GetInt64(0),
-                N(r, 1), S(r, 2), Attrs.FromJson(r.GetString(3)), Time(r.GetInt64(4)), T(r, 5)));
+            var consumers = Rows("SELECT id, parent, attrs, started, ended FROM consumers", r => new Consumer(r.GetInt64(0),
+                N(r, 1), Attrs.FromJson(r.GetString(2)), Time(r.GetInt64(3)), T(r, 4)));
             var conditions = Rows("SELECT id, effect, holder, match, answers, expires, ask_for, origin, set_by FROM conditions WHERE retired IS NULL",
                 r => new Condition(r.GetInt64(0), Enum.Parse<Effect>(r.GetString(1)), Rules.MatchFromJson(r.GetString(3)))
                 {
@@ -151,7 +150,7 @@ public sealed class SqliteStore : IStore
             var approved = Rows("SELECT m.seq, (SELECT d.holders FROM decisions d WHERE d.seq = m.seq ORDER BY d.id DESC LIMIT 1) FROM messages m WHERE m.not_before "
                 + "IS NOT NULL AND (SELECT d.outcome FROM decisions d WHERE d.seq = m.seq ORDER BY d.id DESC LIMIT 1) = 'scheduled'", r => (Seq: r.GetInt64(0), Keys: S(r, 1)))
                 .Where(a => a.Keys is { Length: > 0 }).ToDictionary(a => a.Seq, a => (IReadOnlyList<string>)a.Keys!.Split(','));
-            return new Loaded(last, lastPrincipal, lastCondition, principals, conditions, addresses, requests, pending, waiting, keys, approved);
+            return new Loaded(last, lastConsumer, lastCondition, consumers, conditions, addresses, requests, pending, waiting, keys, approved);
         }
     }
 
@@ -170,10 +169,9 @@ public sealed class SqliteStore : IStore
                 Exec(tx, "INSERT INTO decisions(seq, at, outcome, by, holders, error, made) VALUES ($seq,$at,$outcome,$by,$holders,$error,$made)", ("$seq", d.Seq),
                     ("$at", Ms(d.At)), ("$outcome", d.Outcome), ("$by", JsonSerializer.Serialize(d.By.IsDefault ? [] : d.By.ToArray())), ("$holders", d.Holders),
                     ("$error", d.Error), ("$made", d.Made));
-            foreach (var a in c.Principals)
-                Exec(tx, "INSERT OR REPLACE INTO principals(id, parent, name, attrs, started, ended) VALUES ($id,$parent,$name,$attrs,$started,$ended)",
-                    ("$id", a.Id), ("$parent", a.Parent), ("$name", a.Name), ("$attrs", a.Attrs.ToJson()),
-                    ("$started", Ms(a.Started)), ("$ended", Ms(a.Ended)));
+            foreach (var a in c.Consumers)
+                Exec(tx, "INSERT OR REPLACE INTO consumers(id, parent, attrs, started, ended) VALUES ($id,$parent,$attrs,$started,$ended)",
+                    ("$id", a.Id), ("$parent", a.Parent), ("$attrs", a.Attrs.ToJson()), ("$started", Ms(a.Started)), ("$ended", Ms(a.Ended)));
             foreach (var x in c.Conditions)
                 Exec(tx, "INSERT INTO conditions(id, effect, holder, match, answers, expires, ask_for, origin, set_by) VALUES ($id,$effect,$holder,$match,$answers,$expires,$ask,$origin,$by)",
                     ("$id", x.Id), ("$effect", x.Effect.ToString()), ("$holder", x.Holder), ("$match", Rules.MatchToJson(x.Match)),

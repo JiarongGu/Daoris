@@ -28,9 +28,9 @@ public static class HalProtocol
             MemoryNotice = "memory_notice", Processors = "processors", Processes = "processes", End = "end", Code = "code", For = "for", Cap = "cap";
     }
 
-    /// <summary>The observer address whoever opens the service binds to `hal`, to learn which principal ended: the kernel's word to its parent's box.</summary>
+    /// <summary>The observer address whoever opens the service binds to `hal`, to learn which consumer ended: the kernel's word to its parent's box.</summary>
     public const string Ends = "hal.ends";
-    public static readonly Watch EndsObserves = new(Kinds.Ended, "principal/*", "principal/*");
+    public static readonly Watch EndsObserves = new(Kinds.Ended, "consumer/*", "consumer/*");
 
     public static readonly FrozenSet<string> FileActs = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
     public static readonly FrozenSet<string> ProgramActs =
@@ -45,8 +45,8 @@ public static class HalProtocol
 
 /// <summary>The platform's kinds as the Hal service answered them, the files' and then a start's, then what the kernel said first: the gate or an ask's
 /// holder refused the act, or there was no address; nobody took it by its deadline; it ended (withdrawn, or its holder ended before taking it); it was
-/// interrupted (Hal's seat left or Hal ended holding it, the kernel stopped, or the caller's seat left), which ends the call and not always its act: an
-/// act not yet taken when Daoris stopped still runs in the next run while its deadline holds.</summary>
+/// interrupted (Hal's handle detached or Hal ended holding it, the kernel stopped, or the caller's handle detached), which ends the call and not always
+/// its act: an act not yet taken when Daoris stopped ends with its maker, whom the next open ends, and never runs.</summary>
 public enum Fault
 {
     NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, NotRunnable, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System,
@@ -59,7 +59,7 @@ public sealed class HalFault(Fault fault, string message) : Exception(message)
     public Fault Fault { get; } = fault;
 }
 
-/// <summary>How a lease or a watch ended, as its event's `end` says: its holder let it go, its holder's principal ended, or the platform ended it.</summary>
+/// <summary>How a lease or a watch ended, as its event's `end` says: its holder let it go, its holder ended, or the platform ended it.</summary>
 public enum LeaseOrWatchEnd { LetGo, HolderEnded, Failed }
 
 /// <summary>What a call came to: done, or a fault and why.</summary>

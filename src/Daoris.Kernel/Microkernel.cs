@@ -1,15 +1,16 @@
-using System.Collections.Frozen;
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Threading.Channels;
 
 namespace Daoris.Kernel;
 
-/// <summary>The microkernel running (design 52): one loop, the record's one writer. It takes what the seats send in batches (group commit), steps the
+/// <summary>The microkernel running (design 52): one loop, the record's one writer. It takes what the handles send in batches (group commit), steps the
 /// core through each, writes the batch in one transaction and only then answers the senders and hands out what is owed: no record, no delivery. A batch that
 /// cannot be written is undone by reading the record again, and each of its senders is told. Delivery is from the record, at least once, in order: a reader is handed
 /// each message owed to it once, settles it (done, or given back with the time to hand it over again), and how it orders its own work is its own. One timer,
 /// set to what falls due next and never further than a minute, ticks the core; after a batch the record refused, no sooner than the retry span its opener
-/// gave, until a batch is written (a seat's send is still tried at once). What a sender attaches to a message is the <see cref="Attachments"/>', and
-/// a seat's call and a reader's take are the <see cref="Waits"/>' (design 59): what is about one is settled by the loop itself, never handed to a reader.</summary>
+/// gave, until a batch is written (a handle's send is still tried at once). What a sender attaches to a message is the <see cref="Attachments"/>', and
+/// a handle's call and a reader's take are the <see cref="Waits"/>' (design 59): what is about one is settled by the loop itself, never handed to a reader.</summary>
 public sealed class Microkernel : IAsyncDisposable
 {
     const int Batch = 256;
@@ -19,10 +20,10 @@ public sealed class Microkernel : IAsyncDisposable
     readonly TimeProvider clock;
     readonly Charter charter;
     readonly TimeSpan retry;
-    readonly FrozenDictionary<string, long> members;
     readonly Channel<Work> inbox = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
-    readonly List<Seat> seats = [];
-    readonly Dictionary<(string Reader, long Seq), Seat> lent = [];
+    readonly ConcurrentDictionary<long, Handle> attached = new();
+    readonly List<Handle> handles = [];
+    readonly Dictionary<(string Reader, long Seq), Handle> lent = [];
     readonly Waits waits = new();
     readonly Attachments attachments = new();
     readonly ITimer timer;
@@ -38,7 +39,7 @@ public sealed class Microkernel : IAsyncDisposable
         this.charter = charter;
         this.retry = retry;
         this.state = state;
-        members = charter.Members.ToFrozenDictionary(m => m.Name, m => state.Principals.Values.Single(a => a.Name == m.Name).Id, StringComparer.Ordinal);
+        Members = [.. state.Members];
         timer = clock.CreateTimer(_ => inbox.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         loop = Task.Run(RunAsync);
     }
@@ -55,18 +56,25 @@ public sealed class Microkernel : IAsyncDisposable
         return new Microkernel(store, clock, charter, retry, state);
     }
 
-    /// <summary>The id of a charter member, for the opener to attach its seat.</summary>
-    public long Member(string name) => members[name];
+    /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
+    public ImmutableArray<long> Members { get; }
 
-    /// <summary>A seat for the principal: what it sends is stamped as the principal's, and it reads the principal's boxes. Who gets which seat is the opener's to decide.</summary>
-    public Seat Attach(long principal)
+    /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads the consumer's boxes. A consumer
+    /// has one handle at a time: another, while one is attached, is refused. Who holds which is the opener's wiring to decide.</summary>
+    public Handle Attach(long consumer)
     {
-        var seat = new Seat(this, principal);
-        if (!inbox.Writer.TryWrite(new Work.Join(seat))) throw Stopped();
-        return seat;
+        var handle = new Handle(this, consumer);
+        if (!attached.TryAdd(consumer, handle)) throw new InvalidOperationException($"consumer {consumer} has a handle attached already");
+        if (inbox.Writer.TryWrite(new Work.Join(handle))) return handle;
+        attached.TryRemove(new(consumer, handle));
+        throw Stopped();
     }
 
-    internal void Leave(Seat seat) => inbox.Writer.TryWrite(new Work.Leave(seat));
+    /// <summary>A handle disposed: detached at once, so the consumer may have another, and gone from the loop in order.</summary>
+    internal void Leave(Handle handle)
+    {
+        if (attached.TryRemove(new(handle.Consumer, handle))) inbox.Writer.TryWrite(new Work.Leave(handle));
+    }
 
     internal Task<Stepped> Run(Command command, IDisposable? attachment = null) => Run(command, attachment, null, null);
 
@@ -81,24 +89,24 @@ public sealed class Microkernel : IAsyncDisposable
         return await done.Task.ConfigureAwait(false);
     }
 
-    internal async Task<Answer> Call(Seat seat, Message message, IDisposable? attachment, CancellationToken cancel)
+    internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel)
     {
-        var call = new Waits.Caller(seat, message.Request && message.To != Kinds.Kernel);   // a verb opens no request
-        var sent = (await Run(new Command.Send(seat.Principal, message), attachment, call, null).ConfigureAwait(false)).Sent!;
-        using (call.Done.Task.IsCompleted ? default : cancel.Register(() => Withdraw(seat, sent.Seq, message.Subject)))
+        var call = new Waits.Caller(handle, message.Request && message.To != Kinds.Kernel);   // a verb opens no request
+        var sent = (await Run(new Command.Send(handle.Consumer, message), attachment, call, null).ConfigureAwait(false)).Sent!;
+        using (call.Done.Task.IsCompleted ? default : cancel.Register(() => Withdraw(handle, sent.Seq, message.Subject)))
             return await call.Done.Task.ConfigureAwait(false);
     }
 
-    /// <summary>A caller's cancel: its principal's own `kernel.withdraw`, judged like any message. It goes as a call, so nothing of it reaches the inbox, and
+    /// <summary>A caller's cancel: its consumer's own `kernel.withdraw`, judged like any message. It goes as a call, so nothing of it reaches the inbox, and
     /// its answer is no one's: carried out, it is told to the caller as the end of the call it names, as any withdrawal is.</summary>
-    void Withdraw(Seat seat, long seq, string subject) =>
-        inbox.Writer.TryWrite(new Work.Do(new Command.Send(seat.Principal, new Message(Kinds.Withdraw, Kinds.Kernel, subject) { Body = $$"""{"seq":{{seq}}}""" }),
-            null, Caller: new Waits.Caller(seat, false)));
+    void Withdraw(Handle handle, long seq, string subject) =>
+        inbox.Writer.TryWrite(new Work.Do(new Command.Send(handle.Consumer, new Message(Kinds.Withdraw, Kinds.Kernel, subject) { Body = $$"""{"seq":{{seq}}}""" }),
+            null, Caller: new Waits.Caller(handle, false)));
 
-    internal async Task<Taken?> Take(Seat seat, Delivery d)
+    internal async Task<Taken?> Take(Handle handle, Delivery d)
     {
-        var take = new Waits.Taker(seat, d.Reader);
-        var stepped = await Run(new Command.Take(seat.Principal, d.Reader, d.Message.Seq), null, null, take).ConfigureAwait(false);
+        var take = new Waits.Taker(handle, d.Reader);
+        var stepped = await Run(new Command.Take(handle.Consumer, d.Reader, d.Message.Seq), null, null, take).ConfigureAwait(false);
         return stepped.Sent!.Verdict == Verdict.Delivered ? new Taken(d.Message, stepped.Given, take.Ended) : null;
     }
 
@@ -115,7 +123,7 @@ public sealed class Microkernel : IAsyncDisposable
                 Attachments.Drop(d.Attachment);
                 d.Done?.TrySetException(Stopped());
             }
-        foreach (var seat in seats) seat.Close();
+        foreach (var handle in handles) handle.Close();
         waits.Interrupt(_ => true, "the kernel stopped");
         attachments.Close();
     }
@@ -131,22 +139,22 @@ public sealed class Microkernel : IAsyncDisposable
             var now = clock.GetUtcNow();
             var changes = new Changes();
             var stepped = new List<(Work.Do Do, Outcome Outcome, Answer? AtOnce)>();
-            foreach (var w in batch)   // seats come and go whatever becomes of the batch's commands
+            foreach (var w in batch)   // handles come and go whatever becomes of the batch's commands
                 switch (w)
                 {
                     case Work.Join j:
-                        seats.Add(j.Seat);
+                        handles.Add(j.Handle);
                         break;
                     case Work.Leave l:
-                        seats.Remove(l.Seat);
-                        foreach (var key in lent.Where(p => p.Value == l.Seat).Select(p => p.Key).ToList()) lent.Remove(key);
-                        l.Seat.Close();
-                        waits.Interrupt(s => s == l.Seat, "its seat left");
+                        handles.Remove(l.Handle);
+                        foreach (var key in lent.Where(p => p.Value == l.Handle).Select(p => p.Key).ToList()) lent.Remove(key);
+                        l.Handle.Close();
+                        waits.Interrupt(h => h == l.Handle, "its handle detached");
                         break;
                 }
             try
             {
-                // the takes whose seats left, stepped again in each batch until one with them is written
+                // the takes whose handles detached, stepped again in each batch until one with them is written
                 foreach (var (reader, seq) in waits.Cut) changes.Add(Core.Step(state, new Command.Interrupt(reader, seq), now).Changes);
                 foreach (var d in batch.OfType<Work.Do>())
                 {
@@ -194,8 +202,8 @@ public sealed class Microkernel : IAsyncDisposable
                     case Command.Ack a: lent.Remove((a.Reader, a.Seq)); break;
                     case Command.Nack n: lent.Remove((n.Reader, n.Seq)); break;
                 }
-            var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, seats, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
-            waits.Ended(changes);   // before any sender hears: an end it asked for has ended its principal's waits
+            var given = stepped.Select(p => waits.Committed(p.Do.Command, p.Outcome, theirs, handles, p.Do.Caller, p.AtOnce, p.Do.Taker, p.Do.Settles)).ToList();
+            waits.Ended(changes);   // before any sender hears: an end it asked for has ended its consumer's waits
             for (var i = 0; i < stepped.Count; i++) stepped[i].Do.Done?.TrySetResult(new Stepped(stepped[i].Outcome.Sent, given[i]));
             try
             {
@@ -210,33 +218,33 @@ public sealed class Microkernel : IAsyncDisposable
         }
     }
 
-    /// <summary>Hands each seat, for each box it reads, every message owed there that is not lent out, is ready, and is not being carried out. A row about a
+    /// <summary>Hands each handle, for each box it reads, every message owed there that is not lent out, is ready, and is not being carried out. A row about a
     /// wait is lent to the loop, which settles it.</summary>
     void Dispatch(DateTimeOffset now)
     {
-        foreach (var seat in seats)
+        foreach (var handle in handles)
         {
             var due = new List<(string Reader, PendingRow Row)>();
-            foreach (var reader in state.Readers(seat.Principal))
+            foreach (var reader in state.Readers(handle.Consumer))
                 if (state.Pending.TryGetValue(reader, out var owed))
                     foreach (var row in owed.Values)
                     {
-                        // a loan to a seat that no longer reads this box (it left, or the address was bound again) is over
-                        if (lent.TryGetValue((reader, row.Seq), out var holder) && seats.Contains(holder) && state.Reads(holder.Principal, reader)) continue;
+                        // a loan to a consumer that no longer reads this box (the address was bound again) is over
+                        if (lent.TryGetValue((reader, row.Seq), out var holder) && state.Reads(holder.Consumer, reader)) continue;
                         if (waits.Settling(reader, row.Seq) || row.NextAt > now) continue;
                         if (state.Requests.TryGetValue(row.Seq, out var open) && open.Taken) continue;   // being carried out: never handed out again
                         due.Add((reader, row));
                     }
-            foreach (var (reader, row) in due.OrderBy(d => d.Row.Seq))   // the record's order across every box the seat reads
+            foreach (var (reader, row) in due.OrderBy(d => d.Row.Seq))   // the record's order across every box the handle reads
             {
                 if (store.Get(row.Seq) is not { } st) continue;
                 if (waits.About(reader, st, state) is { } wait)
                 {
-                    inbox.Writer.TryWrite(new Work.Do(new Command.Ack(seat.Principal, reader, row.Seq), null, Settles: wait));
+                    inbox.Writer.TryWrite(new Work.Do(new Command.Ack(handle.Consumer, reader, row.Seq), null, Settles: wait));
                     continue;
                 }
-                lent[(reader, row.Seq)] = seat;
-                seat.Hand(new Delivery(reader, st, row.Attempts + 1));
+                lent[(reader, row.Seq)] = handle;
+                handle.Hand(new Delivery(reader, st, row.Attempts + 1));
             }
         }
     }
@@ -253,53 +261,54 @@ public sealed class Microkernel : IAsyncDisposable
         inbox.Writer.TryComplete();
         await loop.ConfigureAwait(false);
         await timer.DisposeAsync().ConfigureAwait(false);
-        foreach (var seat in seats) seat.Close();
+        foreach (var handle in handles) handle.Close();
         waits.Interrupt(_ => true, "the kernel stopped");
         attachments.Close();
     }
 
-    /// <summary>What a command came to for its seat: the send's answer, and what a take or settling made the reader's.</summary>
+    /// <summary>What a command came to for its handle: the send's answer, and what a take or settling made the reader's.</summary>
     internal sealed record Stepped(Sent? Sent, IDisposable? Given);
 
     abstract record Work
     {
         public sealed record Do(Command Command, TaskCompletionSource<Stepped>? Done, IDisposable? Attachment = null, Waits.Caller? Caller = null,
             Waits.Taker? Taker = null, Waits.Match? Settles = null) : Work;
-        public sealed record Join(Seat Seat) : Work;
-        public sealed record Leave(Seat Seat) : Work;
+        public sealed record Join(Handle Handle) : Work;
+        public sealed record Leave(Handle Handle) : Work;
     }
 }
 
-/// <summary>A principal's place on the bus: it sends as that principal, and reads the principal's boxes. A reader settles what it is handed: done with it,
-/// or given back. A call awaits its answer here, never in the inbox.</summary>
-public sealed class Seat : IAsyncDisposable
+/// <summary>The in-process object a consumer appends and reads through (D26): holding it is being the consumer. What it sends is stamped as the consumer's,
+/// and it reads the consumer's boxes. A reader settles what it is handed: done with it, or given back. A call awaits its answer here, never in the inbox.
+/// Disposing it detaches it.</summary>
+public sealed class Handle : IAsyncDisposable
 {
     readonly Microkernel kernel;
     readonly Channel<Delivery> deliveries = Channel.CreateUnbounded<Delivery>(new UnboundedChannelOptions { SingleWriter = true });
 
-    internal Seat(Microkernel kernel, long principal)
+    internal Handle(Microkernel kernel, long consumer)
     {
         this.kernel = kernel;
-        Principal = principal;
+        Consumer = consumer;
     }
 
-    public long Principal { get; }
+    public long Consumer { get; }
     public ChannelReader<Delivery> Inbox => deliveries.Reader;
 
-    /// <summary>Sends as the principal; an attachment travels beside the message, never in the record.</summary>
+    /// <summary>Sends as the consumer; an attachment travels beside the message, never in the record.</summary>
     public async Task<Sent> SendAsync(Message message, IDisposable? attachment = null) =>
-        (await kernel.Run(new Command.Send(Principal, message), attachment).ConfigureAwait(false)).Sent!;
+        (await kernel.Run(new Command.Send(Consumer, message), attachment).ConfigureAwait(false)).Sent!;
 
-    /// <summary>Sends as the principal and awaits, once, the reply or the kernel's word on it (refused, timed out, ended, interrupted; released or refused
-    /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the principal's own `kernel.withdraw`, and once
+    /// <summary>Sends as the consumer and awaits, once, the reply or the kernel's word on it (refused, timed out, ended, interrupted; released or refused
+    /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the consumer's own `kernel.withdraw`, and once
     /// that is carried out the call ends `kernel.ended`. It throws only where a send does.</summary>
     public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) => kernel.Call(this, message, attachment, cancel);
 
     /// <summary>Settles a message; returns what its sender attached, the reader's now (none where it was taken, or this reader is not the one it was sent to).</summary>
-    public async Task<IDisposable?> Done(Delivery d) => (await kernel.Run(new Command.Ack(Principal, d.Reader, d.Message.Seq)).ConfigureAwait(false)).Given;
+    public async Task<IDisposable?> Done(Delivery d) => (await kernel.Run(new Command.Ack(Consumer, d.Reader, d.Message.Seq)).ConfigureAwait(false)).Given;
 
     /// <summary>Gives a message back: it is handed over again at the time given, or at once; a request taken is untaken, its deadline holding again.</summary>
-    public Task GiveBack(Delivery d, DateTimeOffset? at = null) => kernel.Run(new Command.Nack(Principal, d.Reader, d.Message.Seq, at));
+    public Task GiveBack(Delivery d, DateTimeOffset? at = null) => kernel.Run(new Command.Nack(Consumer, d.Reader, d.Message.Seq, at));
 
     /// <summary>Takes a request it was handed before acting on it, once the start is in the record; none where the kernel refuses the take.</summary>
     public Task<Taken?> Take(Delivery d) => kernel.Take(this, d);

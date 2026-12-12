@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace Daoris.Kernel;
 
-/// <summary>The kernel's waits, in memory only (note 36 says how they behave): the seats' calls, the readers' takes, and the rows about them the loop
+/// <summary>The kernel's waits, in memory only (note 36 says how they behave): the handles' calls, the readers' takes, and the rows about them the loop
 /// settles itself. The loop steps through a batch with it, as with <see cref="Attachments"/>; the state is given at each call, since a batch not written
 /// replaces it.</summary>
 sealed class Waits
@@ -14,12 +14,12 @@ sealed class Waits
     readonly Dictionary<long, Caller> calls = [];
     readonly Dictionary<long, Taker> takes = [];
 
-    /// <summary>The takes ended here, for the loop to interrupt in the next batch written (<see cref="Command.Interrupt"/>): an act whose seat left may have
-    /// started, so it is never handed to another. One its principal's end or the kernel's open interrupted already is interrupted no further.</summary>
+    /// <summary>The takes ended here, for the loop to interrupt in the next batch written (<see cref="Command.Interrupt"/>): an act whose handle detached may
+    /// have started, so it is never handed to another. One its consumer's end or the kernel's open interrupted already is interrupted no further.</summary>
     public List<(string Reader, long Seq)> Cut { get; } = [];
 
-    /// <summary>Whether a command, just before its step, is the loop's settling of a row about a call that ended first (its seat left): it is not stepped,
-    /// and the row stays owed, a plain message to the principal's next seat. A take's notice is settled still: its token has fired.</summary>
+    /// <summary>Whether a command, just before its step, is the loop's settling of a row about a call that ended first (its handle detached): it is not
+    /// stepped, and the row stays owed, a plain message to the consumer's next handle. A take's notice is settled still: its token has fired.</summary>
     public bool Gone(Command command, Match? settles)
     {
         if (settles is not { Take: false } about || calls.ContainsKey(about.Wait) || command is not Command.Ack a) return false;
@@ -43,19 +43,19 @@ sealed class Waits
 
     /// <summary>A command whose batch is in the record: the waits it makes or ends. Returns what its sender is given: what an accepted take or settling made
     /// the reader's, none where the loop settled a row about a wait (a reply's attachment is its caller's then).</summary>
-    public IDisposable? Committed(Command command, Outcome outcome, Dictionary<(string Reader, long Seq), IDisposable> theirs, IReadOnlyList<Seat> seats,
+    public IDisposable? Committed(Command command, Outcome outcome, Dictionary<(string Reader, long Seq), IDisposable> theirs, IReadOnlyList<Handle> handles,
         Caller? caller, Answer? atOnce, Taker? taker, Match? settles)
     {
         IDisposable? given = null;
         switch (command)
         {
             case Command.Send { Message.ReplyTo: { } to } send when outcome.Changes.Closed.Contains(to) && takes.Remove(to, out var answered):
-                if (answered.Seat.Principal != send.From) answered.Fire();   // only its reader's own answer ends a take without firing it
+                if (answered.Handle.Consumer != send.From) answered.Fire();   // only its reader's own answer ends a take without firing it
                 break;
             case Command.Take t when outcome.Sent?.Verdict == Verdict.Delivered && taker is { } take:
                 theirs.Remove((t.Reader, t.Seq), out given);
                 takes[t.Seq] = take;
-                if (!seats.Contains(take.Seat)) Interrupt(s => s == take.Seat, "its seat left");
+                if (!handles.Contains(take.Handle)) Interrupt(h => h == take.Handle, "its handle detached");
                 break;
             case Command.Nack n when outcome.Changes.Opened.Exists(r => r.Seq == n.Seq && !r.Taken):
                 takes.Remove(n.Seq);   // given back: no longer this reader's take, and nothing of it fires
@@ -74,16 +74,16 @@ sealed class Waits
             else
             {
                 calls[outcome.Sent!.Seq] = call;
-                if (!seats.Contains(call.Seat)) Interrupt(s => s == call.Seat, "its seat left");
+                if (!handles.Contains(call.Handle)) Interrupt(h => h == call.Handle, "its handle detached");
             }
         return given;
     }
 
-    /// <summary>The principals a batch in the record ended, their helpers among them: the waits of their seats end.</summary>
+    /// <summary>The consumers a batch in the record ended, their helpers among them: the waits of their handles end.</summary>
     public void Ended(Changes changes)
     {
-        var ended = changes.Principals.Where(p => p.Ended is not null).Select(p => p.Id).ToHashSet();
-        if (ended.Count > 0) Interrupt(s => ended.Contains(s.Principal), "its principal ended");
+        var ended = changes.Consumers.Where(p => p.Ended is not null).Select(p => p.Id).ToHashSet();
+        if (ended.Count > 0) Interrupt(h => ended.Contains(h.Consumer), "its consumer ended");
     }
 
     /// <summary>Whether the loop is settling a row itself.</summary>
@@ -112,9 +112,9 @@ sealed class Waits
                 take.Fire();
                 return new Match(cause, st, Take: true, Ends: true);
             }
-            return calls.TryGetValue(cause, out var call) && state.Reads(call.Seat.Principal, reader) ? new Match(cause, st, false, m.Kind != Kinds.Released || !call.Request) : null;
+            return calls.TryGetValue(cause, out var call) && state.Reads(call.Handle.Consumer, reader) ? new Match(cause, st, false, m.Kind != Kinds.Released || !call.Request) : null;
         }
-        return st.From is not null && m.ReplyTo is { } to && calls.TryGetValue(to, out var asked) && state.Reads(asked.Seat.Principal, reader) ? new Match(to, st, false, true) : null;
+        return st.From is not null && m.ReplyTo is { } to && calls.TryGetValue(to, out var asked) && state.Reads(asked.Handle.Consumer, reader) ? new Match(to, st, false, true) : null;
     }
 
     /// <summary>A row about a wait, settled by the loop and that in the record: a take's notice ends the take; a reply, or a notice that ends a call,
@@ -128,16 +128,16 @@ sealed class Waits
         else Attachments.Drop(given);
     }
 
-    /// <summary>The waits of the seats a predicate picks (one that left, those of a principal ended, every one where the kernel stopped): a call ends
+    /// <summary>The waits of the handles a predicate picks (one detached, those of a consumer ended, every one where the kernel stopped): a call ends
     /// interrupted, a take's token fires and the take is cut.</summary>
-    public void Interrupt(Func<Seat, bool> whose, string reason)
+    public void Interrupt(Func<Handle, bool> whose, string reason)
     {
-        foreach (var (seq, call) in calls.Where(p => whose(p.Value.Seat)).ToList())
+        foreach (var (seq, call) in calls.Where(p => whose(p.Value.Handle)).ToList())
         {
             calls.Remove(seq);
             call.Done.TrySetResult(new Answer(seq, null, Kinds.Interrupted, reason, null));
         }
-        foreach (var (seq, take) in takes.Where(p => whose(p.Value.Seat)).ToList())
+        foreach (var (seq, take) in takes.Where(p => whose(p.Value.Handle)).ToList())
         {
             takes.Remove(seq);
             take.Fire();
@@ -145,17 +145,17 @@ sealed class Waits
         }
     }
 
-    /// <summary>A seat awaiting a send's answer.</summary>
-    public sealed record Caller(Seat Seat, bool Request)
+    /// <summary>A handle awaiting a send's answer.</summary>
+    public sealed record Caller(Handle Handle, bool Request)
     {
         public TaskCompletionSource<Answer> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    /// <summary>A request a seat's reader took, its token, and the notice that told it ended.</summary>
-    public sealed class Taker(Seat seat, string reader)
+    /// <summary>A request a handle's reader took, its token, and the notice that told it ended.</summary>
+    public sealed class Taker(Handle handle, string reader)
     {
         readonly CancellationTokenSource ended = new();
-        public Seat Seat => seat;
+        public Handle Handle => handle;
         public string Reader => reader;
         public long? Told { get; set; }
         public CancellationToken Ended => ended.Token;

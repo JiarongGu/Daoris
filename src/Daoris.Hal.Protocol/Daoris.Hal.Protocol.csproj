@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Hal's protocol (design 58, docs/rebuild/38-hal-service.md): the acts' kinds and the calls a caller makes from its own
-       seat, all a caller depends on. It references the kernel only; the platform is the Hal service's. -->
+  <!-- Hal's protocol (design 58, docs/rebuild/38-hal-service.md): the acts' kinds and the calls a caller makes through its own
+       handle, all a caller depends on. It references the kernel only; the platform is the Hal service's. -->
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />

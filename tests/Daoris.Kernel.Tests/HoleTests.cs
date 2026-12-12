@@ -35,7 +35,7 @@ public sealed class HoleTests
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, Kinds.ConditionRetire), Rule(Effect.Allow, Kinds.ConditionRegister));
         b.Send(c, Note(a));
-        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "always"));
+        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "always"));
         var grant = b.S.Conditions.All.Single(x => x.Origin!.StartsWith("answer/", StringComparison.Ordinal));
         Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.ConditionRetire, new { id = grant.Id })).Verdict);
         b.Register(a, "mine", Rule(Effect.Deny, "other@1"));

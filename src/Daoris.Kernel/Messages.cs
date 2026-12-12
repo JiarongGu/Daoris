@@ -1,7 +1,7 @@
 namespace Daoris.Kernel;
 
 /// <summary>Everything on the bus is a message (design 52): its kind (`name@version`), the address it goes to and the subject it is about; the attributes the gate
-/// reads, the text search reads and the body the receiver reads, which the kernel never parses. The sender is never in it: the kernel stamps it from the seat.</summary>
+/// reads, the text search reads and the body the receiver reads, which the kernel never parses. The sender is never in it: the kernel stamps it from the handle.</summary>
 public sealed record Message(string Kind, string To, string Subject)
 {
     public Attrs Attrs { get; init; } = Attrs.None;
@@ -23,7 +23,7 @@ public sealed record Message(string Kind, string To, string Subject)
     public string? Key { get; init; }
 }
 
-/// <summary>A message as the record holds it: its sequence (its one id and its place in the one order), its sender as the kernel stamped it from the seat (none
+/// <summary>A message as the record holds it: its sequence (its one id and its place in the one order), its sender as the kernel stamped it from the handle (none
 /// where the kernel itself wrote it: a notice or an ask, which points at its Cause), and when.</summary>
 public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Message);
 
@@ -31,7 +31,7 @@ public sealed record Stored(long Seq, long? From, DateTimeOffset At, Message Mes
 /// denied, or sent to no address there is.</summary>
 public enum Verdict { Delivered, Scheduled, Held, Denied, NoAddress }
 
-/// <summary>What a send came to: its sequence, its verdict, why where it was not delivered, and what a kernel verb made (a principal's or a condition's id).</summary>
+/// <summary>What a send came to: its sequence, its verdict, why where it was not delivered, and what a kernel verb made (a consumer's or a condition's id).</summary>
 public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long? Made = null);
 
 /// <summary>A message handed to a reader, and the how-many-th time it is handed to it.</summary>
@@ -43,8 +43,8 @@ public sealed record Delivery(string Reader, Stored Message, int Attempt);
 public sealed record Answer(long Seq, Stored? Reply, string? Word, string? Reason, IDisposable? Attachment);
 
 /// <summary>A request its reader took, which its deadline no longer ends: what its sender attached, the reader's from now on, and a token that fires when
-/// the request ends without this reader's answer (withdrawn, or its sender ended), the reader's seat leaves or its principal ends (each interrupts the
-/// request), or the kernel stops.</summary>
+/// the request ends without this reader's answer (withdrawn, or its sender ended), the reader's handle is disposed or its consumer ends (each interrupts
+/// the request), or the kernel stops.</summary>
 public sealed record Taken(Stored Request, IDisposable? Attachment, CancellationToken Ended);
 
 /// <summary>The kernel's own kinds: its verbs (sent to `kernel`) and its notices (sent by it).</summary>
@@ -53,7 +53,7 @@ public static class Kinds
     public const string Kernel = "kernel";
     /// <summary>Where a note goes: it reports what already happened, is written and read by observers, and is decided by no rule.</summary>
     public const string Record = "record";
-    public const string PrincipalCreate = "kernel.principal.create", PrincipalEnd = "kernel.principal.end", PrincipalAttrs = "kernel.principal.attrs",
+    public const string ConsumerOpen = "kernel.consumer.open", ConsumerEnd = "kernel.consumer.end", ConsumerAttrs = "kernel.consumer.attrs",
         ConditionRegister = "kernel.condition.register", ConditionRetire = "kernel.condition.retire", AddressBind = "kernel.address.bind",
         Withdraw = "kernel.withdraw";
     /// <summary>An answer to an ask: to `kernel`, replying to the ask, its `answer` attribute `refuse`, `once` or `always`.</summary>
@@ -64,5 +64,5 @@ public static class Kinds
     public const string Opened = "kernel.opened";
 
     public static readonly IReadOnlySet<string> Verbs = new HashSet<string>(StringComparer.Ordinal)
-        { PrincipalCreate, PrincipalEnd, PrincipalAttrs, ConditionRegister, ConditionRetire, AddressBind, Withdraw };
+        { ConsumerOpen, ConsumerEnd, ConsumerAttrs, ConditionRegister, ConditionRetire, AddressBind, Withdraw };
 }

@@ -5,25 +5,32 @@ using Xunit;
 namespace Daoris.Kernel.Tests;
 
 /// <summary>The core on a table: a state opened at a fixed time under a charter, each command stepped through <see cref="Core.Step"/>, and every change kept,
-/// so a test reads what the record would hold. No loop, no store, no thread. The charter is the tests' opener: one member, "tester", who holds every act
-/// firmly and is asked where nothing allows.</summary>
+/// so a test reads what the record would hold. No loop, no store, no thread. The charter is the tests' opener: one member, the tester (`role` `tester`), who
+/// holds every act firmly and reads `asks`, the address asked where nothing allows, which it binds at each open.</summary>
 sealed class Bench
 {
-    public static readonly Charter Charter = new([new("tester")],
-        [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("principal.name", Op.Eq, Value.Of("tester"))]))], "tester");
+    public static readonly Charter Charter = new([Attrs.None.With("role", "tester")],
+        [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("consumer.role", Op.Eq, Value.Of("tester"))]))], "asks");
 
     public readonly State S = new();
     public DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     public readonly Changes All = new();
-    public readonly long Tester;
 
-    public Bench()
-    {
-        All.Add(Core.Open(S, Charter, Now));
-        Tester = S.Principals.Values.Single(a => a.Name == "tester").Id;
-    }
+    public Bench() => Reopen();
+
+    public long Tester { get; private set; }
 
     public string TesterBox => Boxes.Of(Tester);
+
+    /// <summary>A run begins: the last one's consumers end, the charter's are made afresh, and the new tester binds `asks`.</summary>
+    public Changes Reopen(Charter? charter = null)
+    {
+        var open = Core.Open(S, charter ?? Charter, Now);
+        All.Add(open);
+        Tester = S.Members.Single();
+        Bind("asks", Tester);
+        return open;
+    }
 
     public Sent Send(long from, Message m)
     {
@@ -42,13 +49,13 @@ sealed class Bench
 
     public static Message Verb(string kind, object body) => new(kind, Kinds.Kernel, "kernel") { Body = JsonSerializer.Serialize(body) };
 
-    public long Start(long? from = null, string? name = null) => Send(from ?? Tester, Verb(Kinds.PrincipalCreate, new { name })).Made!.Value;
+    public long Start(long? from = null) => Send(from ?? Tester, Verb(Kinds.ConsumerOpen, new { })).Made!.Value;
 
-    /// <summary>Binds an address to a principal, as a service outside does for a group it serves (a team's inbox, a reviewers' queue).</summary>
+    /// <summary>Binds an address to a consumer, as a service outside does for a group it serves (a team's inbox, a reviewers' queue).</summary>
     public void Bind(string name, long to) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.AddressBind, new { name, holder = Boxes.Of(to) })).Verdict);
 
-    /// <summary>Sets a principal's attributes; what they mean is the test's.</summary>
-    public void SetAttrs(long principal, object attrs) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.PrincipalAttrs, new { principal, attrs })).Verdict);
+    /// <summary>Sets a consumer's attributes; what they mean is the test's.</summary>
+    public void SetAttrs(long consumer, object attrs) => Assert.Equal(Verdict.Delivered, Send(Tester, Verb(Kinds.ConsumerAttrs, new { consumer, attrs })).Verdict);
 
     public Sent Register(long from, string origin, params Condition[] set) => Send(from, new Message(Kinds.ConditionRegister, Kinds.Kernel, "kernel")
     {
@@ -70,4 +77,7 @@ sealed class Bench
     public string Outcome(long seq) => All.Decisions.Last(d => d.Seq == seq).Outcome;
 
     public IEnumerable<Stored> To(string box, string kind) => All.Messages.Where(m => m.Message.To == box && m.Message.Kind == kind);
+
+    /// <summary>The asks put where nothing allows.</summary>
+    public IEnumerable<Stored> Asks => To("asks", Kinds.Ask);
 }

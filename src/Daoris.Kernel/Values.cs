@@ -40,7 +40,7 @@ public abstract record Value
     };
 }
 
-/// <summary>A message's or a principal's attributes: flat names to values, immutable, in name order.</summary>
+/// <summary>A message's or a consumer's attributes: flat names to values, immutable, in name order.</summary>
 public sealed class Attrs : IEquatable<Attrs>
 {
     public static readonly Attrs None = new(ImmutableSortedDictionary.Create<string, Value>(StringComparer.Ordinal));

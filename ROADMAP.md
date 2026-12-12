@@ -35,17 +35,17 @@ rewritten into the layer they belong to when that layer is built, and a unit tha
 |---|---|---|
 | 0. The kernel | Kernel | Landed 2026-12-09 (D20); its bus, read by consumers and groups, designed 2026-12-12 and rebuilt slice by slice (D26, `docs/rebuild/40-bus.md`) |
 | 1. The platform (Hal): an abstraction and one implementation per system | Hal; the platform code and case-insensitive path comparison the old kernel held (reference area) | Built, its layer's end done 2026-12-11 (D22, D23, `docs/rebuild/37-platform.md`): files, folders, starting, stopping and ending a program (executables and batch files), groups, load, caps and watching |
-| 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | Begun 2026-12-11 with the Hal service, the one holder of the platform (D24, `docs/rebuild/38-hal-service.md`); configuration designed 2026-12-12, who each principal is and what a session is given, from the settings by scope (D25, `docs/rebuild/39-configuration.md`) |
+| 2. System services: the Hal service, configuration, outside rules, record readers, admission | Access's policy; Work's roles and casting; search, command patterns and path globs (reference area) | Begun 2026-12-11 with the Hal service, the one holder of the platform (D24, `docs/rebuild/38-hal-service.md`); configuration designed 2026-12-12, who each consumer is and what a session is given, from the settings by scope (D25, `docs/rebuild/39-configuration.md`) |
 | 3. The agent runtime and the driver interface | Sessions; Work's sessions | |
 | 4. Drivers, one per provider | Drivers | |
 | 5. Programs, plugins and the work flow | Copies, Delivery, Map, Plugins; Work's flow | |
 | 6. The surface: the host, the window, the console | Host, Views, Page, Desktop | |
 
 An actor is whoever acts through Daoris, and there is no owner, as in IAM: what enters through the window is root,
-judged once at that entry, and holds every act. An agent has no window entry: it acts through its driver as a principal
-configuration makes (layer 2), with attributes, and may do what the rules compiled from the settings allow
+judged once at that entry, and holds every act. An agent has no window entry: it acts through its driver as a consumer
+configuration opens (layer 2), with attributes, and may do what the rules compiled from the settings allow
 (`docs/rebuild/39-configuration.md`). An agent a person lets operate the machine itself holds what root gave it: root
-granting another root. The kernel and Hal have no actors: a principal there is an id and a box.
+granting another root. The kernel and Hal have no actors: a consumer there is an id and a box.
 
 Beside the layers: the doctrine command (`daoris`, D6) and the tools. Knowledge needs no code (D9).
 

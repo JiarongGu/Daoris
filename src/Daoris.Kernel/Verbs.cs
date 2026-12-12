@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Kernel;
 
-/// <summary>The kernel's verbs: messages to `kernel`, judged and recorded like any other. They create and end principals, set their attributes, register and
+/// <summary>The kernel's verbs: messages to `kernel`, judged and recorded like any other. They open and end consumers, set their attributes, register and
 /// retire rules, bind addresses, and withdraw what a sender left waiting.</summary>
 public static partial class Core
 {
@@ -15,9 +15,9 @@ public static partial class Core
         var from = st.From!.Value;
         var (made, wrong) = st.Message.Kind switch
         {
-            Kinds.PrincipalCreate => Start(s, x, from, body, now),
-            Kinds.PrincipalEnd => Stop(s, x, body, now),
-            Kinds.PrincipalAttrs => SetAttrs(s, x, body),
+            Kinds.ConsumerOpen => Start(s, x, from, body, now),
+            Kinds.ConsumerEnd => Stop(s, x, body, now),
+            Kinds.ConsumerAttrs => SetAttrs(s, x, body),
             Kinds.ConditionRegister => Register(s, x, from, body, now),
             Kinds.ConditionRetire => Retire(s, x, from, body, now),
             Kinds.AddressBind => Bind(s, x, body),
@@ -26,41 +26,33 @@ public static partial class Core
         return wrong is null ? Fact(x, st.Seq, now, outcome, Verdict.Delivered, by, made: made) : Fact(x, st.Seq, now, "denied", Verdict.Denied, by, reason: wrong);
     }
 
-    /// <summary>A new principal is its starter's child, so it never does what its starter could not. A name already live answers with that principal; one ended comes
-    /// back as the starter's child.</summary>
+    /// <summary>A new consumer is its opener's child, so it never does what its opener could not.</summary>
     static (long?, string?) Start(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
-        if (Chain(s, from, now).Length >= Deepest) return (null, $"a chain of principals is at most {Deepest} deep");
-        var name = Text(b, "name");
+        if (Chain(s, from, now).Length >= Deepest) return (null, $"a chain of consumers is at most {Deepest} deep");
         Attrs attrs;
         try { attrs = b["attrs"] is JsonObject o ? Attrs.FromJson(o.ToJsonString()) : Attrs.None; }
-        catch (Exception e) when (e is FormatException or InvalidOperationException) { return (null, "a principal's attrs are texts, finite numbers or lists of texts"); }
-        if (name is not null && s.Principals.Values.FirstOrDefault(a => a.Name == name) is { } same)
-        {
-            if (same.Ended is null) return (same.Id, null);
-            Put(s, x, same with { Parent = from, Attrs = attrs, Started = now, Ended = null });
-            return (same.Id, null);
-        }
-        var principal = new Principal(++s.LastPrincipal, from, name, attrs, now);
-        Put(s, x, principal);
-        return (principal.Id, null);
+        catch (Exception e) when (e is FormatException or InvalidOperationException) { return (null, "a consumer's attrs are texts, finite numbers or lists of texts"); }
+        var consumer = new Consumer(++s.LastConsumer, from, attrs, now);
+        Put(s, x, consumer);
+        return (consumer.Id, null);
     }
 
     static (long?, string?) Stop(State s, Changes x, JsonObject b, DateTimeOffset now)
     {
-        if (Number(b, "principal") is not { } id || !s.Live(id)) return (null, "only a live principal ends");
-        if (s.Chartered.Contains(id)) return (null, "the charter's principals live as long as the run");
+        if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, "only a live consumer ends");
+        if (s.Consumers[id].Parent is null) return (null, "the charter's consumers live as long as the run");
         End(s, x, id, Text(b, "reason") ?? "ended", now);
         return (id, null);
     }
 
-    /// <summary>A principal ends, and with it its helpers, the requests it holds (their askers told: interrupted where it took them, at its box or at an
+    /// <summary>A consumer ends, and with it its helpers, the requests it holds (their askers told: interrupted where it took them, at its box or at an
     /// address bound to it), the requests it asked (their takers told), what it left waiting; its parent is told.</summary>
     static void End(State s, Changes x, long id, string reason, DateTimeOffset now)
     {
-        foreach (var child in s.Principals.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
-        var principal = s.Principals[id];
-        Put(s, x, principal with { Ended = now });
+        foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
+        var consumer = s.Consumers[id];
+        Put(s, x, consumer with { Ended = now });
         var box = Boxes.Of(id);
         bool Took(OpenRequest r) => r.Taken && s.Reads(id, r.Holder);   // its act may have started: never handed to another
         foreach (var r in s.Requests.Values.Where(r => r.Holder == box || r.Asker == id || Took(r)).OrderBy(r => r.Seq).ToList())
@@ -86,19 +78,19 @@ public static partial class Core
             s.Approved.Remove(timer.Seq);
             Fact(x, timer.Seq, now, "cancelled", Verdict.Denied, reason: "its sender ended");
         }
-        if (principal.Parent is { } parent && s.Live(parent))
-            Emit(s, x, new Message(Kinds.Ended, Boxes.Of(parent), box) { Attrs = Attrs.None.With("reason", reason).With("principal", id) }, now);
+        if (consumer.Parent is { } parent && s.Live(parent))
+            Emit(s, x, new Message(Kinds.Ended, Boxes.Of(parent), box) { Attrs = Attrs.None.With("reason", reason).With("consumer", id) }, now);
     }
 
-    /// <summary>A principal's attributes, replaced whole. What they mean is their setter's; the kernel only lets rules compare them.</summary>
+    /// <summary>A consumer's attributes, replaced whole. What they mean is their setter's; the kernel only lets rules compare them.</summary>
     static (long?, string?) SetAttrs(State s, Changes x, JsonObject b)
     {
-        if (Number(b, "principal") is not { } id || !s.Live(id)) return (null, "only a live principal's attributes are set");
+        if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, "only a live consumer's attributes are set");
         if (b["attrs"] is not JsonObject o) return (null, "attributes are a JSON object");
         Attrs attrs;
         try { attrs = Attrs.FromJson(o.ToJsonString()); }
         catch (Exception e) when (e is FormatException or InvalidOperationException) { return (null, "an attribute is a text, a finite number or a list of texts"); }
-        Put(s, x, s.Principals[id] with { Attrs = attrs });
+        Put(s, x, s.Consumers[id] with { Attrs = attrs });
         return (id, null);
     }
 
@@ -127,7 +119,7 @@ public static partial class Core
         return (made.Count > 0 ? made[0].Id : null, null);
     }
 
-    /// <summary>Rules leave by the sender's own origin, or by id; a rule is retired by its setter or by a principal its setter descends from.</summary>
+    /// <summary>Rules leave by the sender's own origin, or by id; a rule is retired by its setter or by a consumer its setter descends from.</summary>
     static (long?, string?) Retire(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
         var origin = Text(b, "origin");
@@ -154,9 +146,9 @@ public static partial class Core
     static (long?, string?) Bind(State s, Changes x, JsonObject b)
     {
         if (Text(b, "name") is not { Length: > 0 } name || name is Kinds.Kernel or Kinds.Record || name.Contains('/') || Glob.Wild(name))
-            return (null, "an address is a plain name, not kernel, record or a principal's box");
+            return (null, "an address is a plain name, not kernel, record or a consumer's box");
         if (Text(b, "holder") is not { } holder || Boxes.IdOf(holder) is not { } id || !s.Live(id))
-            return (null, "an address is bound to a live principal's box");
+            return (null, "an address is bound to a live consumer's box");
         var sink = Flag(b, "sink");
         var watch = b["observes"] is JsonObject w ? new Watch(Text(w, "kind") ?? "*", Text(w, "to") ?? "*", Text(w, "subject") ?? "*") : null;
         if (sink && watch is not null) return (null, "a sink reads nothing, so it observes nothing");
@@ -193,10 +185,10 @@ public static partial class Core
         return (seq, null);
     }
 
-    static void Put(State s, Changes x, Principal a)
+    static void Put(State s, Changes x, Consumer a)
     {
-        s.Principals[a.Id] = a;
-        x.Principals.Add(a);
+        s.Consumers[a.Id] = a;
+        x.Consumers.Add(a);
     }
 
     static string? Text(JsonObject b, string name) => b[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;

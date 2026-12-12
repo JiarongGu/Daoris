@@ -6,19 +6,19 @@ namespace Daoris.Kernel.Tests;
 public sealed class GateTests
 {
     static readonly DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-    const string Fallback = "principal/1";
+    const string Fallback = "asks";
     static long next;
 
     static Condition C(Effect effect, string kind = "tool.shell@1", params Test[] when) => new(++next, effect, new Match(kind, "*", [.. when]));
 
-    static Test Id(long id) => new("principal.id", Op.Eq, Value.Of(id));
+    static Test Id(long id) => new("consumer.id", Op.Eq, Value.Of(id));
 
-    static Principal P(long id, params string[] roles) => new(id, null, null, Attrs.None.With("team", "core").With("roles", Value.List(roles)), Now);
+    static Consumer P(long id, params string[] roles) => new(id, null, Attrs.None.With("team", "core").With("roles", Value.List(roles)), Now);
 
-    static Request R(Attrs? attrs = null, params Principal[] chain) =>
+    static Request R(Attrs? attrs = null, params Consumer[] chain) =>
         new([.. chain.Length == 0 ? [P(7)] : chain], "tool.shell@1", "shell", "task-1", attrs ?? Attrs.None, Now);
 
-    static Decision Decide(Request r, Condition[] stored, Condition[]? firm = null, string? fallback = Fallback, Dictionary<long, Principal[]>? chains = null) =>
+    static Decision Decide(Request r, Condition[] stored, Condition[]? firm = null, string? fallback = Fallback, Dictionary<long, Consumer[]>? chains = null) =>
         Gate.Decide(r, new Authority(new(firm ?? []), new(stored), fallback,
             id => chains is not null && chains.TryGetValue(id, out var c) ? [.. c] : []));
 
@@ -73,7 +73,7 @@ public sealed class GateTests
     public void Every_level_needs_its_own_allow_and_a_deny_at_any_level_stops()
     {
         var (helper, parent) = (P(9), P(7, "builder"));
-        var builders = C(Effect.Allow, "tool.shell@1", new Test("principal.roles", Op.Has, Value.Of("builder")));
+        var builders = C(Effect.Allow, "tool.shell@1", new Test("consumer.roles", Op.Has, Value.Of("builder")));
         Assert.Equal(9, Decide(R(null, helper, parent), [builders]).Asks.Single().Lacking.Single());   // the helper is no builder
         Assert.Equal(Judged.Allowed, Decide(R(null, helper, parent), [C(Effect.Allow)]).Judged);
         Assert.Equal(Judged.Denied, Decide(R(null, helper, parent), [C(Effect.Allow), C(Effect.Deny, "tool.shell@1", Id(9))]).Judged);
@@ -83,7 +83,7 @@ public sealed class GateTests
     public void An_allow_counts_as_far_as_its_setter_holds_the_act()
     {
         var granted = C(Effect.Allow, "tool.shell@1", Id(7)) with { SetBy = 20 };
-        var chains = new Dictionary<long, Principal[]> { [20] = [P(20)], [21] = [P(21)] };
+        var chains = new Dictionary<long, Consumer[]> { [20] = [P(20)], [21] = [P(21)] };
         Assert.Equal(Judged.Asked, Decide(R(), [granted], chains: chains).Judged);                          // 20 holds nothing
         Assert.Equal(Judged.Allowed, Decide(R(), [granted], [C(Effect.Allow, "*", Id(20))], chains: chains).Judged);
         var each = C(Effect.Allow, "tool.shell@1", Id(20)) with { SetBy = 21 };
@@ -108,15 +108,15 @@ public sealed class GateTests
         Assert.Equal(Judged.Asked, Decide(R(), [C(Effect.Allow) with { Expires = Now }]).Judged);
 
     [Fact]
-    public void The_tests_read_principal_message_and_time()
+    public void The_tests_read_consumer_message_and_time()
     {
         var attrs = Attrs.None.With("path", "src/app").With("size", 3);
-        var r = R(attrs, P(7) with { Name = "scheduler" });
+        var r = R(attrs, P(7));
         bool? T(string path, Op op, Value? literal = null, string? other = null) => Gate.Test(new Test(path, op, literal, other), r, r.Chain[0]);
         Assert.True(T("msg.path", Op.Glob, Value.Of("src/*")));
         Assert.True(T("msg.size", Op.Le, Value.Of(3)));
-        Assert.True(T("principal.team", Op.In, Value.List("core", "docs")));
-        Assert.True(T("principal.name", Op.Eq, Value.Of("scheduler")));
+        Assert.True(T("consumer.team", Op.In, Value.List("core", "docs")));
+        Assert.True(T("consumer.id", Op.Eq, Value.Of(7)));
         Assert.True(T("msg.kind", Op.Glob, Value.Of("tool.*")));
         Assert.True(T("msg.subject", Op.Ne, Value.Of("task-2")));
         Assert.True(T("now", Op.Ge, Value.Of(Now.ToUnixTimeMilliseconds())));

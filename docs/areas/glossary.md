@@ -15,8 +15,9 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 |`Rows.Act` (a row's button)|`RowAction`|menu action|it carries no arguments: a verb, its label, and what it opens or asks
 |`Shape.Line`|`Shape.Inline`|inline element|one row in a flow, not a block
 |the kernel's platform code (`Child`, `JobObject`, `HeldProcesses`, `ProgramResolution`, `WindowsMachine`)|`Daoris.Hal`, the contract, and `Daoris.Hal.Windows`, its implementation (D22)|HAL, the system layer|it abstracts the system's processes, files, load and watching, not hardware; the Hal service references the contract and every other layer asks it through Hal's protocol (D24); only the surface composes an implementation
-|`LeaseEnd`, `LeaseActs` (watches' too)|a **lease**: `lease.open@1`, `ILease`; with the watch, `LeaseOrWatchEnd`, `LeaseAndWatchActs`|a directory capability (Capsicum's, a WASI preopen)|a service's own looks and writes under one folder, judged and recorded at its open alone, its uses never; no expiry or renewal: it ends when its holder lets go, its holder's principal ends or Daoris stops (`38-hal-service.md`, section 8). The old scheduler's `AdmissionLease` is not one
+|`LeaseEnd`, `LeaseActs` (watches' too)|a **lease**: `lease.open@1`, `ILease`; with the watch, `LeaseOrWatchEnd`, `LeaseAndWatchActs`|a directory capability (Capsicum's, a WASI preopen)|a service's own looks and writes under one folder, judged and recorded at its open alone, its uses never; no expiry or renewal: it ends when its holder lets go, its holder ends or Daoris stops (`38-hal-service.md`, section 8). The old scheduler's `AdmissionLease` is not one
 |`Programs.Watch` (it awaited a tree's exit), `HalProtocol.EndsWatch`|a **watch**: `watch.open@1`, `FolderWatch`; `Programs.TellExit`, `HalProtocol.EndsObserves`|inotify, `ReadDirectoryChangesW`|a folder's changes, at most `most` waiting untaken before one rescan; a tree's exit is awaited, not watched, and the kernel's `Watch` is what an observer address observes
+|the kernel's `Principal`, `Seat`, `kernel.principal.*`, `principal.<attr>`|a **consumer** and its **handle** (D26): `Consumer`, `Handle`, `kernel.consumer.*`, `consumer.<attr>`|a message bus's consumer (Kafka's, JetStream's); a handle as Zircon's|a consumer is an id the kernel issues from a durable counter, never chosen or reused, with a parent and attributes (a role or a kind among them) and no name, and lives one run; its handle is the in-process object it appends and reads through, attached by id, one at a time
 |scheduler `Place`, `Ask`, private `Verdict`|`AdmissionLease`, `AdmissionRequest`, `AdmissionDecision`|scheduler admission|an exclusive key (a landing's) waits for its holder whatever the headroom; the rest is admitted on measured headroom, not a fixed quota
 |`AcpDoor`, `CodexDoor`, `ProcessDoor`, `IDoor`, `DoorStart`|`AcpTransport`, `CodexTransport`, `ProcessTransport`, `ITransport`, `TransportStart`|device transport|the connection a driver speaks over
 |Access `Verdict`|`Decided`|access decision|the stored property `PolicyFact.Verdict` keeps its key
@@ -34,19 +35,17 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
   Notes written before R3 (`docs/rebuild/`) say *line* for a session.
 - **part**: one conversation of a session. `PartAsk` and the act `ask.part` stay: the act is in the owner's rules and
   `ask_part` in stored facts.
-- **seat**: a principal's place on the microkernel's bus (Kernel `Seat`: what it sends is stamped as that principal's), a window word, and the
-  headless host's console seat (`--seat console`).
+- **seat**: a window word, and the headless host's console seat (`--seat console`); the kernel's is a handle.
 - **place**: the policy's scope (machine, group, repository) and the window's places; the old scheduler's slot is an `AdmissionLease` (not yet rebuilt), not Hal's lease.
 - **door**: an entrance into Daoris (the pipe, the window, a served tool), and Get Started's row class `door`.
 - **verdict**: a check's or a reviewer's judged answer (Doctrine `Verdict`, the reviewer patterns). The stored
   `Called.Verdict` keeps its name but holds who a permission ask was put to (`root` or `role:<r>`); its answer is the
   call's `Outcome`.
-- **act**: what a principal asks to happen: a message the microkernel's gate decides; one with an effect is a request, whose start and end
+- **act**: what a consumer asks to happen: a message the microkernel's gate decides; one with an effect is a request, whose start and end
   the kernel records (D20, `docs/rebuild/36-microkernel.md`).
 - **machine**: the machine's reading is the system layer's (`WindowsMachine`); the "machine" place, `WorkOptions.Machine`.
 - **usage**: `AccountUsage` is a provider's limits and spend; `Tokens`, `Spent` and the fact `Used` are clear.
 - **press**: the row's press and a button's act.
-- **principal**: whoever sends through a seat, in the microkernel (D20); a role or a kind is one of its attributes.
 - Actor, role, rule, gate, copy, bus, request, fact log, row, driver, account (a provider credential, never an OS user),
   delivery, land and question keep their meaning.
 

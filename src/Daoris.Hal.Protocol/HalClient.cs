@@ -3,10 +3,10 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Protocol;
 
-/// <summary>A caller's calls to the Hal service, each one call of its own seat (<see cref="Seat.CallAsync"/>), with its deadline, the time by which the
+/// <summary>A caller's calls to the Hal service, each one call of its own handle (<see cref="Handle.CallAsync"/>), with its deadline, the time by which the
 /// service must take the act, and, to send an act again after Busy or AtCap, the time it is sent no earlier than. A call returns the service's answer, or
 /// what the kernel said first; its token withdraws the act. The kernel matches the answer, so a caller needs no loop.</summary>
-public sealed class HalClient(Seat seat)
+public sealed class HalClient(Handle handle)
 {
     public Task<CallResult<FileEntry>> StatAsync(string path, DateTimeOffset deadline, DateTimeOffset? notBefore = null, CancellationToken cancel = default) =>
         Call(File(HalProtocol.Stat, path), deadline, notBefore, null, cancel, body => body.Length > 0 ? HalProtocol.FromBody<FileEntry>(body) : null);
@@ -112,7 +112,7 @@ public sealed class HalClient(Seat seat)
     }
 
     Task<Answer> Ask(Message act, DateTimeOffset deadline, DateTimeOffset? notBefore, IDisposable? beside, CancellationToken cancel) =>
-        seat.CallAsync(act with { Request = true, Deadline = deadline, NotBefore = notBefore }, beside, cancel);
+        handle.CallAsync(act with { Request = true, Deadline = deadline, NotBefore = notBefore }, beside, cancel);
 
     static Message File(string kind, string path, params (string Name, Value? Value)[] more) => Act(kind, path, [(HalProtocol.AttrNames.Path, Value.Of(path)), .. more]);
 

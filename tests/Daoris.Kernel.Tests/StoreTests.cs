@@ -9,7 +9,7 @@ public sealed class StoreTests
     public void What_the_core_changed_reads_back_as_the_same_state()
     {
         var b = new Bench();
-        var (a, c) = (b.Start(), b.Start(name: "scheduler"));
+        var (a, c) = (b.Start(), b.Start());
         b.SetAttrs(c, new { roles = new[] { "reviewer" } });
         b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.TesterBox, observes = new { kind = "note@*" } }));
         b.Policy(Rule(Effect.Allow, "note@1", "*", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
@@ -23,8 +23,8 @@ public sealed class StoreTests
         var s = State.From(store.Load());
 
         Assert.Equal(b.S.LastSeq, s.LastSeq);
-        Assert.Equal(b.S.LastPrincipal, s.LastPrincipal);
-        Assert.Equal(b.S.Principals.Values.OrderBy(x => x.Id), s.Principals.Values.OrderBy(x => x.Id));
+        Assert.Equal(b.S.LastConsumer, s.LastConsumer);
+        Assert.Equal(b.S.Consumers.Values.OrderBy(x => x.Id), s.Consumers.Values.OrderBy(x => x.Id));
         Assert.Equal(b.S.Addresses["window"], s.Addresses["window"]);
         Assert.Equal(b.S.Conditions.All.Single().Match.When.Single(), s.Conditions.All.Single().Match.When.Single());
         Assert.Equal(b.Tester, s.Conditions.All.Single().SetBy);
@@ -46,25 +46,25 @@ public sealed class StoreTests
         var fresh = b.All.Messages[0] with { Seq = 9_999 };
         again.Messages.Add(fresh);                 // written first
         again.Messages.Add(b.All.Messages[0]);     // then refused: its seq is taken
-        again.Principals.Add(new Principal(99, b.Tester, null, Attrs.None, b.Now));
+        again.Consumers.Add(new Consumer(99, b.Tester, Attrs.None, b.Now));
         Assert.ThrowsAny<Exception>(() => store.Commit(again));
         Assert.Null(store.Get(9_999));
-        Assert.DoesNotContain(99, State.From(store.Load()).Principals.Keys);
+        Assert.DoesNotContain(99, State.From(store.Load()).Consumers.Keys);
     }
 
     [Fact]
-    public void A_timer_an_answer_released_is_still_released_after_a_restart()
+    public void A_timer_an_answer_released_is_still_released_once_the_record_is_read_back()
     {
         var b = new Bench();
-        var (a, c) = (b.Start(name: "a"), b.Start(name: "c"));
+        var (a, c) = (b.Start(), b.Start());
         var timer = b.Send(a, new Message("note@1", Boxes.Of(c), "s") { NotBefore = b.Now.AddHours(1) });
-        b.Send(b.Tester, Answer(b.To(b.TesterBox, Kinds.Ask).Single().Seq, "once"));
+        b.Send(b.Tester, Answer(b.Asks.Single().Seq, "once"));
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);
         var s = State.From(store.Load());
         Core.Apply(s, Bench.Charter);
         var fired = Core.Step(s, new Command.Tick(), b.Now.AddHours(1)).Changes;
-        Assert.Contains(fired.Decisions, d => d.Seq == timer.Seq && d.Outcome == "fired");   // not asked again after the restart
+        Assert.Contains(fired.Decisions, d => d.Seq == timer.Seq && d.Outcome == "fired");   // not asked again once read back, as after a batch the record refused
     }
 
     [Fact]
@@ -92,9 +92,9 @@ public sealed class StoreTests
         try
         {
             var b = new Bench();
-            b.Start(name: "scheduler");
+            var a = b.Start();
             using (var store = new SqliteStore(path)) store.Commit(b.All);
-            using (var store = new SqliteStore(path)) Assert.Equal("scheduler", State.From(store.Load()).Principals[2].Name);
+            using (var store = new SqliteStore(path)) Assert.Equal(b.Tester, State.From(store.Load()).Consumers[a].Parent);
         }
         finally
         {

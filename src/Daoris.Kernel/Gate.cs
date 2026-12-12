@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace Daoris.Kernel;
 
 /// <summary>What the gate judges (Cedar's request): the sender and then its parents, the message's kind, address, subject and attributes, and the time.</summary>
-public sealed record Request(ImmutableArray<Principal> Chain, string Kind, string To, string Subject, Attrs Attrs, DateTimeOffset Now);
+public sealed record Request(ImmutableArray<Consumer> Chain, string Kind, string To, string Subject, Attrs Attrs, DateTimeOffset Now);
 
 public enum Effect { Allow, Ask, Deny }
 
@@ -13,9 +13,8 @@ public enum Effect { Allow, Ask, Deny }
 /// plain facts).</summary>
 public enum Op { Eq, Ne, In, Has, Glob, Lt, Le, Gt, Ge, Exists }
 
-/// <summary>One test: a path (`principal.id`, `principal.name`, `principal.&lt;attr&gt;`, `msg.kind`, `msg.to`, `msg.subject`, `msg.sender` (who sent it, at every
-/// level), `msg.&lt;attr&gt;`, `now`), an
-/// operator and the other side: a literal, or another path read at the same level.</summary>
+/// <summary>One test: a path (`consumer.id`, `consumer.&lt;attr&gt;`, `msg.kind`, `msg.to`, `msg.subject`, `msg.sender` (who sent it, at every level),
+/// `msg.&lt;attr&gt;`, `now`), an operator and the other side: a literal, or another path read at the same level.</summary>
 public sealed record Test(string Path, Op Op, Value? Literal = null, string? Other = null);
 
 /// <summary>What a rule applies to: the kind and the address as globs (`*` for any), and tests that must all hold.</summary>
@@ -44,9 +43,9 @@ public sealed record Asked(string Holder, ImmutableArray<long> Rules, ImmutableA
 /// long the strictest ask may wait.</summary>
 public sealed record Decision(Judged Judged, ImmutableArray<Asked> Asks, ImmutableArray<long> By, ImmutableArray<string> Errors, TimeSpan? AskFor = null);
 
-/// <summary>What the gate decides with: the charter's rules (firm: what they allow at a level, no stored rule takes away), the stored rules, the box asked where
-/// nothing allows (none: a deny), and the chain of a live principal (empty for one ended: to walk a setter's own power).</summary>
-public sealed record Authority(Conditions Firm, Conditions Stored, string? Fallback, Func<long, ImmutableArray<Principal>> ChainOf);
+/// <summary>What the gate decides with: the charter's rules (firm: what they allow at a level, no stored rule takes away), the stored rules, the address asked
+/// where nothing allows (none: a deny), and the chain of a live consumer (empty for one ended: to walk a setter's own power).</summary>
+public sealed record Authority(Conditions Firm, Conditions Stored, string? Fallback, Func<long, ImmutableArray<Consumer>> ChainOf);
 
 /// <summary>Rules ready for the gate: by kind, the exact ones in a frozen table and the ones whose kind is a glob beside them.</summary>
 public sealed class Conditions
@@ -71,7 +70,7 @@ public sealed class Conditions
 }
 
 /// <summary>The gate (designs 52 and 53): a pure function of a request and the authority. Every level of the chain (the sender, then its parents) is judged by
-/// its own rules, the same for every principal. A deny anywhere wins. A level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
+/// its own rules, the same for every consumer. A deny anywhere wins. A level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
 /// an act passes when every level is allowed (the meet: a helper never does what its starter could not). Every ask left standing (a grant answering it
 /// discharges it) goes to its holder, each holder once; a level no rule allows sends the fallback holder the question, or is denied where there is none. A
 /// test that cannot be evaluated (a value of the wrong kind) makes a deny or an ask match and an allow not: an error never allows. A missing attribute
@@ -144,7 +143,7 @@ public static class Gate
     static List<Condition> InForce(Conditions all, Request r) => [.. all.For(r.Kind).Where(c => c.Expires is not { } end || end > r.Now)];
 
     /// <summary>The rules that hold at one level: an allow only where every test holds, a deny or an ask also where a test could not be evaluated.</summary>
-    static List<Condition> Matching(List<Condition> rules, Request r, Principal p, ImmutableArray<string>.Builder errors) =>
+    static List<Condition> Matching(List<Condition> rules, Request r, Consumer p, ImmutableArray<string>.Builder errors) =>
         [.. rules.Where(c => Fits(c, r, p, errors) ?? c.Effect != Effect.Allow)];
 
     /// <summary>Whether the setter of a stored allow itself holds the act: decided for its own chain (none where it has ended), every level allowed and none
@@ -164,7 +163,7 @@ public static class Gate
 
     /// <summary>Whether a rule holds at one level: false where a test is false, null where none is false but one could not be evaluated, true where every test
     /// holds.</summary>
-    static bool? Fits(Condition c, Request r, Principal p, ImmutableArray<string>.Builder errors)
+    static bool? Fits(Condition c, Request r, Consumer p, ImmutableArray<string>.Builder errors)
     {
         if (!Glob.Word(c.Match.Kind, r.Kind) || !Glob.Word(c.Match.To, r.To)) return false;
         var unknown = false;
@@ -177,7 +176,7 @@ public static class Gate
         return unknown ? null : true;
     }
 
-    internal static bool? Test(Test t, Request r, Principal p)
+    internal static bool? Test(Test t, Request r, Consumer p)
     {
         var value = Read(t.Path, r, p);
         if (t.Op == Op.Exists) return value is not null;
@@ -200,16 +199,15 @@ public static class Gate
 
     static bool? Same(Value a, Value b) => a.GetType() == b.GetType() ? a.Equals(b) : null;
 
-    static Value? Read(string path, Request r, Principal p) => path switch
+    static Value? Read(string path, Request r, Consumer p) => path switch
     {
-        "principal.id" => Value.Of(p.Id),
-        "principal.name" => p.Name is { } name ? Value.Of(name) : null,
+        "consumer.id" => Value.Of(p.Id),
         "msg.kind" => Value.Of(r.Kind),
         "msg.to" => Value.Of(r.To),
         "msg.subject" => Value.Of(r.Subject),
         "msg.sender" => Value.Of(r.Chain[0].Id),
         "now" => Value.Of(r.Now.ToUnixTimeMilliseconds()),
-        _ when path.StartsWith("principal.", StringComparison.Ordinal) => p.Attrs[path[10..]],
+        _ when path.StartsWith("consumer.", StringComparison.Ordinal) => p.Attrs[path[9..]],
         _ when path.StartsWith("msg.", StringComparison.Ordinal) => r.Attrs[path[4..]],
         _ => null,
     };
@@ -222,7 +220,7 @@ public static class Gate
         if (c.Effect != Effect.Ask && (c.Holder is not null || c.AskFor is not null)) errors.Add("only an ask has a holder and a time to wait");
         if (c.AskFor is { } wait && (wait <= TimeSpan.Zero || wait > TimeSpan.FromDays(365))) errors.Add("an ask waits more than nothing and at most a year");
         if (c.Holder is { } h && Boxes.IdOf(h) is null && (h.Length == 0 || h.Contains('/') || Glob.Wild(h) || h is Kinds.Kernel or Kinds.Record))
-            errors.Add($"{h}: a holder is a principal's box or an address");
+            errors.Add($"{h}: a holder is a consumer's box or an address");
         if (c.Answers is not null && c.Effect != Effect.Allow) errors.Add("only an allow answers an ask");
         if (c.Match.Kind.Length == 0 || c.Match.To.Length == 0) errors.Add("a kind and an address are needed (* for any)");
         foreach (var t in c.Match.When)
@@ -246,7 +244,7 @@ public static class Gate
         return [.. errors];
     }
 
-    static bool Known(string path) => path == "now" || path.StartsWith("principal.", StringComparison.Ordinal) && path.Length > 10
+    static bool Known(string path) => path == "now" || path.StartsWith("consumer.", StringComparison.Ordinal) && path.Length > 9
         || path.StartsWith("msg.", StringComparison.Ordinal) && path.Length > 4;
 }
 

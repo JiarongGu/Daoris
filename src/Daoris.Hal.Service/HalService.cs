@@ -3,11 +3,11 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus: it reads the `hal` seat in order and carries out its acts (`38-hal-service.md`, sections 3, 5,
-/// 6 and 8).</summary>
+/// <summary>The one holder of the platform on the bus: it reads through its handle, in order, what is at `hal`, and carries out its acts
+/// (`38-hal-service.md`, sections 3, 5, 6 and 8).</summary>
 public sealed class HalService
 {
-    readonly Seat seat;
+    readonly Handle handle;
     readonly Files files;
     readonly Table table;
     readonly Programs programs;
@@ -15,20 +15,20 @@ public sealed class HalService
     readonly int many;
 
     /// <summary><paramref name="many"/>, how many acts it carries out at once, is its opener's to give; below one is refused.</summary>
-    public HalService(Seat seat, IFiles files, IProcesses processes, int many)
+    public HalService(Handle handle, IFiles files, IProcesses processes, int many)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
-        (this.seat, this.files, this.many, table) = (seat, new Files(files), many, new Table(seat));
+        (this.handle, this.files, this.many, table) = (handle, new Files(files), many, new Table(handle));
         (programs, leases) = (new Programs(table, processes), new Leases(files, table));
     }
 
-    /// <summary>Runs until the seat's inbox ends and the acts in flight have finished, then ends all it holds, telling no end.</summary>
+    /// <summary>Runs until the handle's inbox ends and the acts in flight have finished, then ends all it holds, telling no end.</summary>
     public async Task RunAsync()
     {
         using var free = new SemaphoreSlim(many);
         var flight = new List<(object[] Reach, Task Finished)>();
         await free.WaitAsync().ConfigureAwait(false);
-        await foreach (var d in seat.Inbox.ReadAllAsync().ConfigureAwait(false))
+        await foreach (var d in handle.Inbox.ReadAllAsync().ConfigureAwait(false))
         {
             flight.RemoveAll(a => a.Finished.IsCompleted);
             if (EndOf(d.Message) is { } holder)
@@ -68,18 +68,18 @@ public sealed class HalService
                 : null;
             if (act is null)
                 await Answer(d.Message, asker, Reply.Failed(FileFaultKind.Other, $"Hal does no {m.Kind}")).ConfigureAwait(false);
-            else if (await seat.Take(d).ConfigureAwait(false) is { } taken)
+            else if (await handle.Take(d).ConfigureAwait(false) is { } taken)
                 using (taken.Attachment)
                     await Answer(d.Message, asker, await act(taken).ConfigureAwait(false)).ConfigureAwait(false);
         }
         await Settle(d).ConfigureAwait(false);
     }
 
-    async Task Settle(Delivery d) => (await seat.Done(d).ConfigureAwait(false))?.Dispose();
+    async Task Settle(Delivery d) => (await handle.Done(d).ConfigureAwait(false))?.Dispose();
 
-    /// <summary>The principal the kernel says ended (a row it wrote, of kind `kernel.ended`, carrying `principal`), or none.</summary>
+    /// <summary>The consumer the kernel says ended (a row it wrote, of kind `kernel.ended`, carrying `consumer`), or none.</summary>
     static long? EndOf(Stored row) =>
-        row.From is null && row.Message.Kind == Kinds.Ended && row.Message.Attrs["principal"] is Value.Number id ? (long)id.V : null;
+        row.From is null && row.Message.Kind == Kinds.Ended && row.Message.Attrs["consumer"] is Value.Number id ? (long)id.V : null;
 
     /// <summary>The places an act reaches: its paths (a lease's or a watch's its folder), or the name of the group or tree it reaches; none where it names
     /// none.</summary>
@@ -100,7 +100,7 @@ public sealed class HalService
         var delivered = false;
         try
         {
-            delivered = (await seat.SendAsync(reply.Fault is { } fault
+            delivered = (await handle.SendAsync(reply.Fault is { } fault
                 ? new Message(HalProtocol.Fault, to, request.Message.Subject)
                 {
                     ReplyTo = request.Seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Fault, fault), Text = reply.Said.ReplaceLineEndings(" "),

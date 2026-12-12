@@ -4,13 +4,13 @@ Daoris is an operating system for coding agents, built from the inside out. This
 `src/Daoris.Kernel`, which is mechanism only, and the layers around it that supply the policy.
 
 ## The layers, and what each does
-- **0, the kernel:** principals, messages, addresses, the gate, requests and timers, delivery, an act's start and its
+- **0, the kernel:** consumers, messages, addresses, the gate, requests and timers, delivery, an act's start and its
   interruption, and its own record.
 - **1, the platform (Hal, an abstraction and one implementation per system):** processes, files, the machine's load and
   the wall clock.
 - **2, system services:**
   - the Hal service: the one holder of the platform, which every other layer asks (`38-hal-service.md`);
-  - configuration: who each principal is, and the charter the surface opens the kernel with;
+  - configuration: who each consumer is, and the charter the surface opens the kernel with;
   - outside rules: a repository's or a plugin's, within their scope;
   - record readers: search, history, resume, retention;
   - admission: how many sessions run, from measured load.
@@ -22,28 +22,32 @@ Daoris is an operating system for coding agents, built from the inside out. This
 References point inward only. Every act crosses the kernel's gate. Policy lives in the layer that owns it.
 
 ## The kernel
-- **Principals** (`Identity.cs`) have an id, a name, a parent and attributes. A new principal is its starter's child,
-  at most 32 levels deep. A named one lasts across runs; an unnamed one lives one run. The opener attaches a
-  principal's seat by its id (`Microkernel.Attach`). A principal's seats are lent its messages in the order they
-  joined, so its second seat reads only once its first leaves.
+- **Consumers** (`Identity.cs`, D26) have an id the kernel issues from a durable counter, never chosen and never
+  reused, a parent and attributes, and no name. A new consumer (`kernel.consumer.open`) is its opener's child, at most
+  32 levels deep. A consumer lives one run: each open ends every consumer of the last, what it asked or left waiting (a
+  held message, a timer) and what waited at its box ending with it, then makes one consumer for each member of the
+  charter, which lists them by their attributes, and gives the opener their ids in its order (`Microkernel.Members`).
+  The opener attaches a consumer's handle by its id (`Microkernel.Attach`), one at a time: another, while one is
+  attached, is refused, and disposing a handle detaches it.
 - **Messages** (`Messages.cs`) have a kind, an address, a subject, attributes, text and a body. The sender is stamped
-  from the seat. A note to `record` reports what already happened and is decided by no rule. The kernel's own kinds
+  from the handle. A note to `record` reports what already happened and is decided by no rule. The kernel's own kinds
   start with `kernel.`; each open first writes its own note, `kernel.opened`, so the record says where each run began.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
   - a deny anywhere wins;
   - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
   - asks go to their holders (an answer discharges an ask at the level it was given for);
-  - a level nothing allows asks the charter's fallback.
-  A missing attribute matches nothing, and a test that cannot be evaluated never allows.
+  - a level nothing allows asks the charter's fallback, an address.
+  A test reads the sender's chain (`consumer.id`, `consumer.<attr>` at each level) and the message (`msg.*`); a
+  missing attribute matches nothing, and a test that cannot be evaluated never allows.
 - **Verbs** (`Verbs.cs`) are messages to `kernel`, judged like any other:
-  - create, end, and set a principal's attributes;
+  - open and end a consumer, and set its attributes;
   - register and retire rules (a set belongs to its setter);
   - bind an address;
   - withdraw what a sender left waiting.
 - **Waiting** (`Core.cs`): a request ends once: by its reply, by its asker's withdrawal (`kernel.withdraw`), with its
-  asker, with its holder or at its deadline if no one has taken it, or interrupted once taken: its taker's principal
-  ends (it read the request at its box or at an address bound to it), its taker's seat leaves, or the kernel stops (the
-  next open interrupts it). An act interrupted is never handed to another, since it may have started; its asker is told
+  asker, with its holder or at its deadline if no one has taken it, or interrupted once taken: its taker ends (it read
+  the request at its box or at an address bound to it), its taker's handle is disposed, or the kernel stops (the next
+  open interrupts it). An act interrupted is never handed to another, since it may have started; its asker is told
   `kernel.interrupted`. A deadline is a take-by time (D26): once taken, a request outlives it, and no time runs for the
   take; given back, it is untaken, read again, and its deadline holds again. A taken request that ends by its asker's
   withdrawal or with its asker's end is told to the box that took it (`kernel.ended`), so an act no one waits for can
@@ -55,14 +59,14 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   no one took ends timed out, its asker told so, whatever reaches it before the tick says so (its release, its
   withdrawal, a late tick that would route it, so a sink never takes it), and a take of a request already taken is
   refused as taken, whatever its deadline. A notice is written only to a box someone live reads.
-- **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
-  reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Take`) before acting on
-  it; giving it back untakes it, and a restart, its seat's leaving or its principal's end interrupts a taken act instead
-  of running it again. A sender may attach a live object to a message
+- **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a handle's boxes. A
+  reader settles each message, or gives it back with a time. A reader takes a request (`Handle.Take`) before acting on
+  it; giving it back untakes it, and a restart, its handle's detaching or its consumer's end interrupts a taken act
+  instead of running it again. A sender may attach a live object to a message
   (`Attachments.cs`; a stream, say): kept in memory only and never handed with a delivery, it is given to the reader
   the message was sent to, never an observer, when the kernel accepts that reader's take (`Taken`) or settling (what
-  `Seat.Done` returns), and disposed when its message ends first or the kernel stops (`38-hal-service.md`).
-- **A call** (`Seat.CallAsync`) sends a message and awaits its reply or the kernel's word on it (refused, timed out,
+  `Handle.Done` returns), and disposed when its message ends first or the kernel stops (`38-hal-service.md`).
+- **A call** (`Handle.CallAsync`) sends a message and awaits its reply or the kernel's word on it (refused, timed out,
   ended, interrupted; released or refused for a held message that is no request). The loop registers it (`Waits.cs`) at the send's
   step and matches, where it hands rows out, what is about it in a box its caller reads: the reply to its request
   or a notice naming it as its cause. The loop settles such a row itself and completes the call
@@ -70,20 +74,21 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   caller's inbox, so a caller needs no loop. A call on a message that asks nothing (a verb to `kernel` asks nothing,
   whatever its flag) and is scheduled for later (a timer) answers at once, and a later refusal of it reaches the inbox. A take hands its reader a token that the notice of its request's end
   fires (its asker's withdrawal or end), a notice the loop settles too. A call's cancel sends its
-  principal's own `kernel.withdraw`, judged like any message: carried out, the call ends `kernel.ended`; a reply already
-  written wins. Calls and takes are the run's: a seat leaving, its principal ending or the kernel stopping ends its
-  calls interrupted and fires its takes' tokens, and after a restart a reply reaches the seat as a plain message. A seat
-  that leaves has its takes interrupted too: the loop steps its own `Command.Interrupt` for each in its next batch, and
-  again until a batch with them is written; a call whose request is interrupted ends `kernel.interrupted`.
+  consumer's own `kernel.withdraw`, judged like any message: carried out, the call ends `kernel.ended`; a reply already
+  written wins. Calls and takes are the run's: a handle detaching, its consumer ending or the kernel stopping ends its
+  calls interrupted and fires its takes' tokens, and a reply still owed at a restart is read by no one, its caller
+  ended with the run. A handle disposed has its takes interrupted too: the loop steps its own `Command.Interrupt` for
+  each in its next batch, and again until a batch with them is written; a call whose request is interrupted ends
+  `kernel.interrupted`.
 - **The record** (`Store.cs`) is SQLite: WAL, full sync, one exclusive writer, group commit. Messages and decisions are
   append-only, and the kernel's state sits beside them. A batch the record refuses is undone and its senders told; the
   kernel's own tick then waits no less than the retry span its opener gives (configuration will seed it) until a batch
-  is written, while a seat's send is still tried at once. A batch that writes nothing does not end that wait, so while
+  is written, while a handle's send is still tried at once. A batch that writes nothing does not end that wait, so while
   the record refuses, a message given back is handed over again no sooner than the span either.
 
 ## Tests
 All of them run in memory with a fake clock, except two cases on a file, for durability. The core is tested on a table
-(`Bench`) and the loop through seats. `HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test
+(`Bench`) and the loop through handles. `HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test
 failed before its fix.
 
 ## Moved out (kept in the reference area for the services that will need them)
