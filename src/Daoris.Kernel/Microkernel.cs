@@ -83,7 +83,8 @@ public sealed class Microkernel : IAsyncDisposable
     }
 
     /// <summary>A handle disposed: detached at once, so it does nothing more and the consumer may have another, and gone from the loop in order. Its leave
-    /// is queued before its slot is free, so all the consumer's next handle asks comes after it, and the cut gathered at the leave holds nothing of that one's.</summary>
+    /// is queued before its slot is free, so everything the consumer's next handle asks comes after it, and the cut gathered at the leave holds nothing of
+    /// that handle's.</summary>
     internal void Leave(Handle handle)
     {
         if (!handle.Detach()) return;
