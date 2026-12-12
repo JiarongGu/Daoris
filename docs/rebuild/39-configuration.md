@@ -1,7 +1,7 @@
 # 39: configuration (D25)
 
 Layer 2's second service says who each consumer is and what it is given: the settings, by scope, become the
-attributes, rules and bindings the kernel reads, and what a session is handed at its start. Designed in design 60
+attributes, rules and groups the kernel reads, and what a session is handed at its start. Designed in design 60
 from a purpose brief by two designers of different families, the stronger asked once more with the evidence it lacked
 (the kernel's seats and charter as built, our old policy designs).
 
@@ -15,9 +15,10 @@ actors: a consumer there is an id and its attributes, and Daoris's own services 
 by their attributes.
 
 ## Its shape
-- **One service.** A charter member, configuration's consumer, reads the address `config`. It opens every session's
-  consumer, sets its attributes, registers the rules its settings compile to, and binds the addresses it serves. The
-  runtime asks it for a session; nothing else reads the settings.
+- **One service.** A charter member, configuration's consumer, reads its kinds (`config.*`) through a group of its own,
+  `config` (note 40). It opens every session's consumer, sets its attributes, registers the rules its settings compile
+  to, and joins each session to the groups it serves. The runtime asks it for a session; nothing else reads the
+  settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
   role, each key's origin), the compiler (a profile into one rule set) and the charter (fixed) are functions with no
   bus, tested alone.
@@ -61,7 +62,8 @@ by their attributes.
   recognised by the session's id and attempt, and opens no second consumer. Configuration resolves the profile,
   registers its rule set if no session carries that profile yet, opens the session's consumer (one per attempt; it
   lives one run), sets `kind=agent`, `role`, `place`, `session`, `provider` (from the cast) and `profile`,
-  binds the queues the role serves, and replies with the consumer's id, what is given (harness mode, doors,
+  joins it to the queues the role serves, groups that read the role's work kinds, and replies with the consumer's id,
+  what is given (harness mode, doors,
   environment, cast) and the two hashes. The runtime, Daoris's own code, is given that consumer's handle by the wiring,
   by its id (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the
   prepare) the kernel refuses late (its request ended first: the runtime's call cancelled, or its asker ended) reaches
@@ -69,29 +71,29 @@ by their attributes.
   to settle: the reply to a resend refused after an earlier reply was read (a resend reuses the attempt's consumer,
   which the runtime then holds), and a reply accepted but never read (its consumer has no handle attached).
 - **Release.** `config.session.release@1` ends the consumer it opened, and its profile with it (a set no live session
-  carries is retired). The kernel's end leaves the queues bound to the ended consumer, and the kernel has no
-  unbind: what is put there waits until configuration binds each to the next session serving the role, which reads
-  what waited.
+  carries is retired). A queue is a group, which outlives its members: what is put there while it has none waits for
+  the next session configuration joins to it, which reads what waited.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness); the given hash covers what the harness
   is handed (cast, env). A given change registers no rule.
 
 ## Rules and the charter
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at
-  the session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask held by `config.asks`,
-  `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
+  the session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask (the kernel's `gate.ask`, which
+  `config.asks` reads), `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
   retired. A stored rule ends with its setter, at the open too, so the last run's sets ended with configuration's
   consumer of that run, and configuration registers the sets its live sessions carry afresh at each start.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes,
   which its rules test (`consumer.<attr>`) so their messages pass. Each open makes them afresh, with new ids the surface
-  attaches in the charter's order (`Microkernel.Members`), and its fallback is the address `config.asks`. Today they
+  attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
+  configuration's group `config.asks` reads. Today they
   are the Hal service and configuration; each later one joins the same way when its layer is built: the runtime (layer
   3), and the window's entry (the surface), where root is judged: what comes through it is root and passes. Until the
   window is built, slices 7 and 8 test with a stand-in entry. The charter names no actor (Actors, above). The kernel's
   retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first), which makes the Hal service's
-  consumer, then configuration's; the surface attaches each by its id, and each binds its own address (`hal`; `config`
-  and `config.asks`). `config` takes its lease and watch, loads (an empty folder
-  is the defaults), tells `config.loaded@1` and serves.
+  consumer, then configuration's; the surface attaches each by its id, and each declares and joins its own groups (Hal's
+  `hal` and `hal.ends`; configuration's `config`, on its kinds, and `config.asks`, on `gate.ask`). `config` takes its
+  lease and watch, loads (an empty folder is the defaults), tells `config.loaded@1` and serves.
 
 ## A change while running
 A write or the watch reloads. For each live session whose profile hash changed, configuration registers the new set,
@@ -101,7 +103,7 @@ changed: what a harness was started with applies at its next attempt, or live wh
 says which. A program already running behind a door later closed is the runtime's to stop.
 
 ## Asks and "always"
-Every ask reaches `config.asks`. A restricted session's is refused at once. Otherwise configuration sends the request
+Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once. Otherwise configuration sends the request
 `config.ask@1` to root (the window): what the act is, what yes and no do, and the scopes "always" may take. Once
 discharges the ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the
 machine's), this role in this workspace, or this role in this repository or room, each offered only where the session's
@@ -124,8 +126,8 @@ runtime, layer 3), as Hal's did.
 2. The settings (pure): the shape, the merge, a profile with origins and its two hashes, a version refused with a
    sentence. Built 2026-12-12: `SettingsFile.Read` (a text, its scope and whether it is grants) and `Profile.Resolve`
    (the files, a place and a role) in `Daoris.Configuration`, each hash a SHA-256 over the resolved content.
-3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, `config.asks`
-   bound and every ask answered no with a sentence.
+3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, the group
+   `config.asks` joined and every ask answered no with a sentence.
 4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
 5. Doors in full and restricted mode; a restricted session's ask refused.
 6. A change while running.

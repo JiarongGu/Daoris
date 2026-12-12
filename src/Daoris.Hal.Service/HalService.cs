@@ -1,53 +1,75 @@
+using System.Text.Json;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus: it reads through its handle, in order, what is at `hal` and `hal.ends`, takes each act as it reads
-/// it, and carries it out, renewing its take's lease while it runs (`38-hal-service.md`, sections 3, 5, 6 and 8).</summary>
+/// <summary>The one holder of the platform on the bus: it reads through its handle, in read order, what its two groups read, its acts (`hal`) and the
+/// kernel's broadcasts of consumers' ends (`hal.ends`), takes each as it reads it, and carries it out, renewing its take's lease while it runs
+/// (`38-hal-service.md`, sections 3, 5, 6 and 8).</summary>
 public sealed class HalService
 {
+    /// <summary>Its groups: its acts, under its limit of how many it carries out at once, and the consumers' ends apart, so an end never waits behind a long
+    /// act.</summary>
+    public const string Acts = "hal", Ends = "hal.ends";
+
     readonly Handle handle;
     readonly Files files;
     readonly Table table;
     readonly Programs programs;
     readonly Leases leases;
-    readonly int many;
+    readonly TimeSpan lease;
     readonly TimeProvider clock;
 
-    /// <summary><paramref name="many"/>, how many acts it carries out at once, is its opener's to give; below one is refused. <paramref name="clock"/>, the
-    /// kernel's, times only the renewal of its takes' leases.</summary>
-    public HalService(Handle handle, IFiles files, IProcesses processes, int many, TimeProvider clock)
+    HalService(Handle handle, IFiles files, IProcesses processes, TimeSpan lease, TimeProvider clock)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
-        (this.handle, this.files, this.many, this.clock, table) = (handle, new Files(files), many, clock, new Table(handle));
+        (this.handle, this.files, this.lease, this.clock, table) = (handle, new Files(files), lease, clock, new Table(handle));
         (programs, leases) = (new Programs(table, processes), new Leases(files, table));
     }
 
-    /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end.</summary>
+    /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at
+    /// once, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
+    /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times only the renewal of its takes' leases.</summary>
+    public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, int many, TimeSpan lease, TimeProvider clock)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lease, TimeSpan.Zero);
+        foreach (var (name, kinds) in new[] { (Acts, new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }), (Ends, new[] { Kinds.ConsumerEnded }) })
+        {
+            await Verb(handle, Kinds.GroupCreate, new { name, kinds, limit = many, lease = (long)lease.TotalMilliseconds }).ConfigureAwait(false);
+            await Verb(handle, Kinds.GroupJoin, new { group = name, consumer = handle.Consumer }).ConfigureAwait(false);
+        }
+        return new HalService(handle, files, processes, lease, clock);
+    }
+
+    static async Task Verb(Handle handle, string kind, object body)
+    {
+        var sent = await handle.SendAsync(new Message(kind, HalProtocol.Machine) { Body = JsonSerializer.Serialize(body) }).ConfigureAwait(false);
+        if (sent.Verdict != Verdict.Delivered) throw new InvalidOperationException($"Hal's {kind} was refused: {sent.Reason}");
+    }
+
+    /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limit bounds how
+    /// many acts it holds at once; its order per place is its own.</summary>
     public async Task RunAsync()
     {
-        using var free = new SemaphoreSlim(many);
         var flight = new List<(object[] Reach, Task Finished)>();
-        await free.WaitAsync().ConfigureAwait(false);
         while (await handle.ReadAsync().ConfigureAwait(false) is { } read)
         {
             flight.RemoveAll(a => a.Finished.IsCompleted);
             if (EndOf(read.Message) is { } holder)
             {
-                flight.Add(([], End(holder, read)));   // at once, taking no place
+                flight.Add(([], End(holder, read)));
                 continue;
             }
             var reach = Reach(read.Message.Message);
             Task[] earlier = [.. flight.Where(a => a.Reach.Any(p => reach.Any(q => Overlap(p, q)))).Select(a => a.Finished)];
-            flight.Add((reach, Carry(read, earlier, free)));
-            await free.WaitAsync().ConfigureAwait(false);
+            flight.Add((reach, Carry(read, earlier)));
         }
         await Task.WhenAll(flight.Select(a => a.Finished)).ConfigureAwait(false);
         await table.Stop().ConfigureAwait(false);
     }
 
-    async Task Carry(Read read, Task[] earlier, SemaphoreSlim free)
+    async Task Carry(Read read, Task[] earlier)
     {
         using var renewing = Renewing(read.Receipt);   // taken as read: renewed while it waits its turn and runs
         try
@@ -57,7 +79,6 @@ public sealed class HalService
             await Serve(read).ConfigureAwait(false);
         }
         catch (Exception) { }   // one act's failure (a commit refused, an attachment failing as it closes) is its own; the others go on
-        finally { free.Release(); }
     }
 
     /// <summary>A consumer's end, read: what it held swept from the table, the note's take renewed while the sweep runs, then acknowledged.</summary>
@@ -71,7 +92,7 @@ public sealed class HalService
     /// again at once, and none follows one the kernel no longer takes (the take ended, the handle detached, the kernel stopped).</summary>
     ITimer Renewing(long receipt)
     {
-        var every = handle.Lease / 2;
+        var every = lease / 2;
         ITimer timer = null!;
         async Task Renew()
         {
@@ -84,8 +105,8 @@ public sealed class HalService
         return timer = clock.CreateTimer(_ => _ = Renew(), null, every, Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>Only the act Hal took runs, its take of the request where it waits: an observer's copy of it, or anything else read, is only acknowledged,
-    /// as is an act whose request ended while it waited its turn (its token fired).</summary>
+    /// <summary>Only the act Hal took runs, its take of the request: a watching group's read of it, or anything else read, is only acknowledged, as is an act
+    /// whose request ended while it waited its turn (its token fired).</summary>
     async Task Serve(Read read)
     {
         using var beside = read.Attachment;
@@ -104,7 +125,7 @@ public sealed class HalService
 
     Task Acknowledge(Read read) => handle.Acknowledge(read.Receipt);
 
-    /// <summary>The consumer the kernel notes ended (a row it wrote, of kind `kernel.consumer.ended`, carrying `consumer`), or none.</summary>
+    /// <summary>The consumer the kernel broadcast ended (a row it wrote, of kind `kernel.consumer.ended`, carrying `consumer`), or none.</summary>
     static long? EndOf(Stored row) =>
         row.From is null && row.Message.Kind == Kinds.ConsumerEnded && row.Message.Attrs["consumer"] is Value.Number id ? (long)id.V : null;
 
@@ -129,8 +150,8 @@ public sealed class HalService
         try
         {
             accepted = (await handle.Acknowledge(read.Receipt, reply.Fault is { } fault
-                ? new Message(HalProtocol.Fault, null, subject) { Attrs = Attrs.None.With(HalProtocol.AttrNames.Fault, fault), Text = reply.Said.ReplaceLineEndings(" ") }
-                : new Message(HalProtocol.Done, null, subject) { Body = reply.Said }, reply.Beside).ConfigureAwait(false)).Verdict == Verdict.Delivered;
+                ? new Message(HalProtocol.Fault, subject) { Attrs = Attrs.None.With(HalProtocol.AttrNames.Fault, fault), Text = reply.Said.ReplaceLineEndings(" ") }
+                : new Message(HalProtocol.Done, subject) { Body = reply.Said }, reply.Beside).ConfigureAwait(false)).Verdict == Verdict.Delivered;
         }
         finally
         {

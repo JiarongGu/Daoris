@@ -4,10 +4,13 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Kernel;
 
-/// <summary>The kernel's verbs: messages to `kernel`, judged and recorded like any other. They open and end consumers, set their attributes, register and
-/// retire rules, bind addresses, and withdraw what a sender left waiting.</summary>
+/// <summary>The kernel's verbs: its acts, messages of its `kernel.` kinds, judged and recorded like any other and carried out by it. They open and end
+/// consumers, set their attributes, register and retire rules, make groups, join consumers to them and let them leave, and withdraw what a sender left
+/// waiting.</summary>
 public static partial class Core
 {
+    /// <summary>The longest a group's lease holds unrenewed, in milliseconds: a year.</summary>
+    const long Year = 365L * 24 * 60 * 60 * 1000;
 
     static Sent Verb(State s, Changes x, Stored st, ImmutableArray<long> by, DateTimeOffset now, string outcome)
     {
@@ -20,7 +23,9 @@ public static partial class Core
             Kinds.ConsumerAttrs => SetAttrs(s, x, body),
             Kinds.ConditionRegister => Register(s, x, from, body, now),
             Kinds.ConditionRetire => Retire(s, x, from, body, now),
-            Kinds.AddressBind => Bind(s, x, body),
+            Kinds.GroupCreate => Create(s, x, body),
+            Kinds.GroupJoin => Join(s, body, joins: true),
+            Kinds.GroupLeave => Join(s, body, joins: false),
             _ => Withdraw(s, x, from, body, now),
         };
         return wrong is null ? Fact(x, st.Seq, now, outcome, Verdict.Delivered, by, made: made) : Fact(x, st.Seq, now, "denied", Verdict.Denied, by, reason: wrong);
@@ -46,10 +51,10 @@ public static partial class Core
         return (id, null);
     }
 
-    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), what is about it, the requests it took (their askers told
-    /// interrupted) and its other takes (read again), the requests about it (their askers told it ended), the requests it made (their takers told), and what
-    /// it left waiting; then the kernel notes the end (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason), which
-    /// <see cref="Kinds.Opened"/> marks.</summary>
+    /// <summary>A consumer ends, and with it its helpers, the rules it set, its calls (interrupted), what is about it, the groups it joined, the requests it took
+    /// (their askers told interrupted) and its other takes (read again), the requests about it (their askers told it ended), the requests it made (their takers
+    /// told), and what it left waiting; then the kernel broadcasts the end (<see cref="Kinds.ConsumerEnded"/>, with the reason), save at the open (no reason),
+    /// which <see cref="Kinds.Opened"/> marks.</summary>
     static void End(State s, Changes x, long id, string? reason, DateTimeOffset now)
     {
         foreach (var child in s.Consumers.Values.Where(a => a.Parent == id && a.Ended is null).Select(a => a.Id).ToList()) End(s, x, child, reason, now);
@@ -64,15 +69,16 @@ public static partial class Core
         {
             if (!s.Requests.ContainsKey(r.Seq)) continue;
             if (r.TakenBy == id) Interrupt(s, x, r, now, $"consumer {id}, its taker, ended");   // its act may have started: never handed to another
-            else if (r.Asker == id) Abandon(s, x, r, now);
+            else if (r.Asker == id) Close(s, x, r.Seq, now);
             else
             {
-                Close(s, x, r.Seq);
+                Close(s, x, r.Seq, now);
                 TellAsker(s, x, Kinds.Ended, r, now);
             }
         }
-        foreach (var take in s.Takes.Values.Where(t => t.Taker == id).ToList()) Release(s, x, take, $"consumer {id}, its taker, ended", now);
-        s.Unread = s.Unread.Remove(id);
+        foreach (var take in s.Takes.Values.Where(t => t.Taker == id).OrderBy(t => t.Receipt).ToList()) Release(s, x, take, $"consumer {id}, its taker, ended", now);
+        s.Lanes = s.Lanes.Remove(new Reading(null, id));
+        s.Joined = s.Joined.Remove(id);
         foreach (var held in s.Held.Values.Where(h => h.From == id).ToList()) Drop(s, x, held, "cancelled", now, "its sender ended");
         foreach (var timer in s.Timers.Values.Where(t => t.From == id).ToList())
         {
@@ -81,8 +87,7 @@ public static partial class Core
             Fact(x, timer.Seq, now, "cancelled", Verdict.Denied, reason: "its sender ended");
         }
         if (reason is not null)
-            Note(s, x, Record(s, x, null, new Message(Kinds.ConsumerEnded, Kinds.Record, Kinds.Kernel)
-                { Attrs = Attrs.None.With("consumer", id).With("reason", reason) }, now), now);
+            Emit(s, x, new Message(Kinds.ConsumerEnded, Itself) { Attrs = Attrs.None.With("consumer", id).With("reason", reason) }, now);
     }
 
     /// <summary>A consumer's attributes, replaced whole. What they mean is their setter's; the kernel only lets rules compare them.</summary>
@@ -146,22 +151,39 @@ public static partial class Core
         x.Retired.Add((id, now));
     }
 
-    static (long?, string?) Bind(State s, Changes x, JsonObject b)
+    /// <summary>A group, its cursor at the record's end: one that watches, or one that takes under its limit and its lease (milliseconds). Made again with the
+    /// same kinds and the same way of reading, it changes only its limit and its lease, so a service declares its groups at every start; other kinds or the
+    /// other way under its name are refused, since a new subscription is a new group.</summary>
+    static (long?, string?) Create(State s, Changes x, JsonObject b)
     {
-        if (Text(b, "name") is not { Length: > 0 } name || name is Kinds.Kernel or Kinds.Record || name.Contains('/') || Glob.Wild(name))
-            return (null, "an address is a plain name, not kernel or record");
-        if (Number(b, "holder") is not { } holder || !s.Live(holder)) return (null, "an address is bound to a live consumer");
-        var sink = Flag(b, "sink");
-        var watch = b["observes"] is JsonObject w ? new Watch(Text(w, "kind") ?? "*", Text(w, "to") ?? "*", Text(w, "subject") ?? "*") : null;
-        if (sink && watch is not null) return (null, "a sink reads nothing, so it observes nothing");
-        var address = new Address(name, holder, sink, watch);
-        s.Addresses[name] = address;
-        x.Bound.Add(address);
+        if (Text(b, "name") is not { Length: > 0 } name) return (null, "a group has a name");
+        if (b["kinds"] is not JsonArray list || Texts(list) is not { Length: > 0 } kinds || kinds.Any(k => k.Length == 0))
+            return (null, "a group reads one kind or more, each a kind or a glob");
+        var watches = Flag(b, "watches");
+        var (limit, lease) = (Number(b, "limit"), Number(b, "lease"));
+        if (!watches && (limit is not (>= 1 and <= int.MaxValue) || lease is not (> 0 and <= Year)))
+            return (null, "a taking group has a limit of one or more and a lease of more than nothing and at most a year");
+        ImmutableArray<string> reads = [.. kinds.Distinct().Order(StringComparer.Ordinal)];
+        if (s.Groups.TryGetValue(name, out var was) && (was.Watches != watches || !was.Kinds.SequenceEqual(reads)))
+            return (null, $"{name} reads other kinds or reads them the other way: a new subscription is a new group");
+        var group = new Group(name, reads, watches, watches ? 0 : (int)limit!.Value, TimeSpan.FromMilliseconds(watches ? 0 : lease!.Value), was?.Cursor ?? s.LastPos);
+        x.Groups.Add(s.Groups[name] = group);
         return (null, null);
     }
 
-    /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by asks, a timer) and is told it ended, which ends a
-    /// call on it. Expiry comes first: a request past its deadline that no one took is told timed out, as the tick would have.</summary>
+    /// <summary>A live consumer joins a group, the one acting and the one joined either the same or not; or it leaves, which stops its new takes from the group,
+    /// while what it took stays its to acknowledge.</summary>
+    static (long?, string?) Join(State s, JsonObject b, bool joins)
+    {
+        if (Text(b, "group") is not { } name || !s.Groups.ContainsKey(name)) return (null, "a join or a leave names a group there is");
+        if (Number(b, "consumer") is not { } id || !s.Live(id)) return (null, "only a live consumer joins or leaves a group");
+        var mine = s.Joined.GetValueOrDefault(id) ?? [];
+        s.Joined = s.Joined.SetItem(id, joins ? mine.Add(name) : mine.Remove(name));
+        return (null, null);
+    }
+
+    /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by its ask, a timer) and is told it ended, which ends
+    /// a call on it. Expiry comes first: a request past its deadline that no one took is told timed out, as the tick would have.</summary>
     static (long?, string?) Withdraw(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
@@ -170,7 +192,7 @@ public static partial class Core
             if (r.TakenBy is null && r.Deadline <= now) TimeOut(s, x, r, now);
             else
             {
-                Abandon(s, x, r, now);
+                Close(s, x, r.Seq, now);
                 TellAsker(s, x, Kinds.Ended, r, now);
             }
         }
@@ -196,4 +218,6 @@ public static partial class Core
     static string? Text(JsonObject b, string name) => b[name] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
     static long? Number(JsonObject b, string name) => b[name] is JsonValue v && v.GetValueKind() == JsonValueKind.Number && v.TryGetValue<long>(out var n) ? n : null;
     static bool Flag(JsonObject b, string name) => Text(b, name) == "true" || b[name] is JsonValue v && v.GetValueKind() == JsonValueKind.True;
+    static string[]? Texts(JsonArray list) =>
+        list.All(e => e is JsonValue v && v.GetValueKind() == JsonValueKind.String) ? [.. list.Select(e => e!.GetValue<string>())] : null;
 }

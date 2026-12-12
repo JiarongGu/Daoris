@@ -9,11 +9,11 @@ public sealed class MicrokernelTests
 
     static async Task<long> Start(Handle root) => (await root.SendAsync(Verb(Kinds.ConsumerOpen, new { }))).Made!.Value;
 
-    /// <summary>The tester's handle, reading `asks`, the charter's fallback.</summary>
+    /// <summary>The tester's handle, in the group `asks`, which reads `gate.ask`.</summary>
     static async Task<Handle> Root(Microkernel kernel)
     {
         var root = kernel.Attach(kernel.Members[0]);
-        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "asks", holder = root.Consumer }));
+        await Group(root, "asks", [Kinds.Ask], members: [root.Consumer]);
         return root;
     }
 
@@ -21,13 +21,13 @@ public sealed class MicrokernelTests
     static async Task Group(Handle root, string name, string[] kinds, bool watches = false, params long[] members)
     {
         var lease = (long)FakeClock.Lease.TotalMilliseconds;
-        Assert.Equal(Verdict.Delivered, (await root.SendAsync(Verb("kernel.group.create", new { name, kinds, limit = 1, lease, watches }))).Verdict);
+        Assert.Equal(Verdict.Delivered, (await root.SendAsync(Verb(Kinds.GroupCreate, new { name, kinds, limit = 1, lease, watches }))).Verdict);
         foreach (var consumer in members)
-            Assert.Equal(Verdict.Delivered, (await root.SendAsync(Verb("kernel.group.join", new { group = name, consumer }))).Verdict);
+            Assert.Equal(Verdict.Delivered, (await root.SendAsync(Verb(Kinds.GroupJoin, new { group = name, consumer }))).Verdict);
     }
 
     static async Task Allow(Handle root, string kind) =>
-        await root.SendAsync(new Message(Kinds.ConditionRegister, Kinds.Kernel, "kernel")
+        await root.SendAsync(new Message(Kinds.ConditionRegister, "kernel")
         {
             Body = $$"""{"origin":"policy-{{kind}}","conditions":[{{Rules.ToJson(Rule(Effect.Allow, kind))}}]}""",
         });
@@ -419,15 +419,15 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task A_handle_reads_in_the_records_order_across_its_addresses_and_what_is_about_it()
+    public async Task A_handle_reads_in_read_position_order_across_its_groups_and_what_is_about_it()
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var root = await Root(kernel);
         var c = await Start(root);
         await Allow(root, "note@1");
-        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "team", holder = c }));
-        var older = (await root.SendAsync(new Message("note@1", "team", "t"))).Seq;
+        await Group(root, "team", ["note@*"], members: [c]);
+        var older = (await root.SendAsync(Broadcast("note@1", "t"))).Seq;
         var newer = (await root.SendAsync(Note(c))).Seq;
         var handle = kernel.Attach(c);
         Assert.Equal((older, newer), ((await Next(handle)).Message.Seq, (await Next(handle)).Message.Seq));
@@ -442,13 +442,9 @@ public sealed class MicrokernelTests
         var root = await Root(kernel);
         var (a, c) = (await Start(root), await Start(root));
         await Allow(root, "write@1");
-        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "files", holder = c }));
-        await root.SendAsync(Verb(Kinds.AddressBind, new { name = "window", holder = root.Consumer, observes = new { kind = "write@*" } }));
+        await Group(root, "files", ["write@*"], members: [c]);
         var (handleA, handleC, bytes, again) = (kernel.Attach(a), kernel.Attach(c), new Probe(), new Probe());
-        await handleA.SendAsync(new Message("write@1", "files", "task-1") { Request = true, Deadline = clock.Now.AddHours(1) }, bytes);
-        var seen = await Next(root);
-        Assert.Equal((Verdict.Denied, null), ((await root.Acknowledge(seen.Receipt, Answered())).Verdict, seen.Attachment));   // an observer's copy is not the act,
-        // and brings the observer nothing
+        await handleA.SendAsync(Broadcast("write@1") with { Request = true, Deadline = clock.Now.AddHours(1) }, bytes);
         store.Refuse = true;
         var got = handleC.ReadAsync();
         await clock.UntilWaiting(clock.Now + FakeClock.Retry, Patience.Token);   // its take refused, the read waits on
@@ -458,8 +454,8 @@ public sealed class MicrokernelTests
         Assert.Same(bytes, first.Attachment);   // still the kernel's to hand
         await handleC.GiveBack(first.Receipt, clock.Now);
         Assert.Same(bytes, (await Next(handleC)).Attachment);   // given back, the kernel's again: the next take brings it
-        var note = new Message("write@1", "files", "task-2") { Key = "k" };
-        Assert.Equal((await handleA.SendAsync(note)).Seq, (await handleA.SendAsync(note with { To = "window" }, again)).Seq);
+        var note = Broadcast("write@1", "task-2") with { Key = "k" };
+        Assert.Equal((await handleA.SendAsync(note)).Seq, (await handleA.SendAsync(note with { Subject = "task-3" }, again)).Seq);
         Assert.Equal(1, again.Times);   // a resend is the first send, and brings nothing to it
         await kernel.DisposeAsync();
         Assert.Equal(0, bytes.Times);
@@ -474,10 +470,10 @@ public sealed class MicrokernelTests
         var c = await Start(root);
         var handleC = kernel.Attach(c);
         var (lost, late, left) = (new Probe(throws: true), new Probe(), new Probe());
-        await root.SendAsync(new Message("write@1", "nowhere", "task-1"), lost).WaitAsync(Patience.Token);
+        await root.SendAsync(Broadcast("write@1"), lost).WaitAsync(Patience.Token);   // no group reads it: no one could take what goes beside it
         Assert.Equal(1, lost.Times);
         var shapeless = new Probe();
-        Assert.Equal(Verdict.Denied, (await root.SendAsync(new Message("write@1", null!, "task-0"), shapeless).WaitAsync(Patience.Token)).Verdict);
+        Assert.Equal(Verdict.Denied, (await root.SendAsync(new Message("write@1", null!), shapeless).WaitAsync(Patience.Token)).Verdict);
         Assert.Equal(1, shapeless.Times);
         var deadline = clock.Now.AddSeconds(30);
         await root.SendAsync(About(c, "write@1", "task-2") with { Request = true, Deadline = deadline }, late).WaitAsync(Patience.Token);
@@ -500,7 +496,7 @@ public sealed class MicrokernelTests
         await root.SendAsync(Note(handle.Consumer));
         var taken = await Next(handle);
         var again = handle.ReadAsync();   // waits: nothing else is its to read
-        var (shapeless, go) = (new Message("note@1", null!, "shapeless"), new ManualResetEventSlim());
+        var (shapeless, go) = (new Message(null!, "shapeless"), new ManualResetEventSlim());
         var stall = new Probe(then: () => go.Wait(Patience.Token));
         _ = root.SendAsync(shapeless, stall);   // refused: what it carried is dropped on the loop once its batch is in, and holds the loop there
         await stall.Gone.WaitAsync(Patience.Token);

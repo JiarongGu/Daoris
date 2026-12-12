@@ -28,7 +28,7 @@ public sealed class HalClient(Handle handle)
     /// caller.</summary>
     public Task<CallResult<GroupOpened>> OpenGroupAsync(DateTimeOffset deadline, string? within = null, GroupCaps? caps = null, long? tell = null,
         CancellationToken cancel = default) =>
-        Call(Act(HalProtocol.OpenGroup, within ?? HalProtocol.Address, [(HalProtocol.AttrNames.In, Of(within)), (HalProtocol.AttrNames.Tell, Of(tell)), .. Capped(caps ?? new())]),
+        Call(Act(HalProtocol.OpenGroup, within ?? HalProtocol.Machine, [(HalProtocol.AttrNames.In, Of(within)), (HalProtocol.AttrNames.Tell, Of(tell)), .. Capped(caps ?? new())]),
             deadline, null, null, cancel, HalProtocol.FromBody<GroupOpened>);
 
     /// <summary>The group's caps from now on, the whole set in place of the last.</summary>
@@ -75,7 +75,7 @@ public sealed class HalClient(Handle handle)
 
     /// <summary>What the platform needs in every program's environment, for the caller to copy into its starts: the service adds nothing the gate did not read.</summary>
     public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Call<IReadOnlyDictionary<string, string>>(Act(HalProtocol.Environment, HalProtocol.Address, []), deadline, null, null, cancel,
+        Call<IReadOnlyDictionary<string, string>>(Act(HalProtocol.Environment, HalProtocol.Machine, []), deadline, null, null, cancel,
             HalProtocol.FromBody<Dictionary<string, string>>);
 
     /// <summary>A service's own lease on the folder, which need not be there yet: its open is judged and recorded, its uses never; with `write` it writes
@@ -121,8 +121,8 @@ public sealed class HalClient(Handle handle)
     static Message On(string kind, string named, string name, IEnumerable<(string Name, Value? Value)>? more = null) =>
         Act(kind, name, [(named, Value.Of(name)), .. more ?? []]);
 
-    /// <summary>An act to `hal` about its subject, with the attributes given (none for one that is absent).</summary>
-    static Message Act(string kind, string subject, IEnumerable<(string Name, Value? Value)> given) => new(kind, HalProtocol.Address, subject)
+    /// <summary>An act of Hal's kinds on its subject, a broadcast, with the attributes given (none for one that is absent).</summary>
+    static Message Act(string kind, string subject, IEnumerable<(string Name, Value? Value)> given) => new(kind, subject)
     {
         Attrs = given.Aggregate(Attrs.None, (attrs, a) => a.Value is null ? attrs : attrs.With(a.Name, a.Value)),
     };

@@ -53,7 +53,7 @@ sealed class Programs(Table table, IProcesses processes)
         var (caps, tell) = (CapsOf(m), Told(m, asker));
         var group = Place(within).OpenGroup();
         var name = within is null ? $"{seq}" : $"{within}/{seq}";
-        group.Reached += reached => _ = table.Say(new Message(HalProtocol.GroupReached, null, name)
+        group.Reached += reached => _ = table.Say(new Message(HalProtocol.GroupReached, name)
         {
             About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Group, name).With(HalProtocol.AttrNames.Cap, reached.Kind.ToString()).With(HalProtocol.AttrNames.For, asker),
         });
@@ -87,7 +87,7 @@ sealed class Programs(Table table, IProcesses processes)
             accepted =>
             {
                 if (!accepted) return table.Forget(name);
-                _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, null, name)
+                _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, name)
                 {
                     About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, name).With(HalProtocol.AttrNames.Program, program).With(HalProtocol.AttrNames.For, asker),
                 });

@@ -11,32 +11,39 @@ public sealed class StoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.SetAttrs(c, new { roles = new[] { "reviewer" } });
-        b.Bind("team", c);
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "note@*" } }));
-        b.Policy(Rule(Effect.Allow, "note@1", "*", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
-        var allowed = b.Send(a, new Message("note@1", "team", "s1") { Attrs = Attrs.None.With("cmd", "git status"), Key = "k" });
-        var held = b.Send(a, new Message("note@1", "team", "s2"));
-        var timer = b.Send(a, About(c, "note@1", "s3") with { Attrs = Attrs.None.With("cmd", "git status"), Due = b.Now.AddHours(1) });
-        var about = b.Send(a, About(c, "note@1", "s4") with { Attrs = Attrs.None.With("cmd", "git status") });
+        b.Group("team", ["note@*"], limit: 2);
+        b.Group("window", ["note@*"], watches: true);
+        b.Join("team", c);
+        b.Policy(Rule(Effect.Allow, "note@1", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
+        var git = Attrs.None.With("cmd", "git status");
+        var allowed = b.Send(a, Broadcast("note@1", "s1") with { Attrs = git, Key = "k" });
+        var held = b.Send(a, Broadcast("note@1", "s2"));
+        var timer = b.Send(a, About(c, "note@1", "s3") with { Attrs = git, Due = b.Now.AddHours(1) });
+        var about = b.Send(a, About(c, "note@1", "s4") with { Attrs = git });
+        var taken = b.Send(a, Broadcast("note@1", "s5") with { Attrs = git });
         b.Step(new Command.GiveBack(c, b.Take(c, allowed.Seq), b.Now.AddMinutes(1)));
+        var receipt = b.Take(c, taken.Seq);   // taking what is about c on the way, in memory only
 
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);
         var s = State.From(store.Load());
 
-        Assert.Equal(b.S.LastSeq, s.LastSeq);
-        Assert.Equal(b.S.LastConsumer, s.LastConsumer);
+        Assert.Equal((b.S.LastSeq, b.S.LastConsumer, b.S.LastPos, b.S.LastTake), (s.LastSeq, s.LastConsumer, s.LastPos, s.LastTake));
         Assert.Equal(b.S.Consumers.Values.OrderBy(x => x.Id), s.Consumers.Values.OrderBy(x => x.Id));
-        Assert.Equal(b.S.Addresses["window"], s.Addresses["window"]);
+        static IEnumerable<string> Shown(State state) => state.Groups.Values.OrderBy(g => g.Name).Select(g => $"{g.Name} {string.Join(",", g.Kinds)} {g.Watches} {g.Limit} {g.Lease} {g.Cursor}");
+        Assert.Equal(Shown(b.S), Shown(s));
         Assert.Equal(b.S.Conditions.All.Single().Match.When.Single(), s.Conditions.All.Single().Match.When.Single());
         Assert.Equal(b.Tester, s.Conditions.All.Single().SetBy);
         Assert.Equal(b.S.Requests.Keys, s.Requests.Keys);
-        Assert.Equal(b.S.Pending["team"].Values, s.Pending["team"].Values);
+        static IEnumerable<(Reading, KeyValuePair<long, Row>[])> Groups(State state) =>
+            state.Lanes.Where(l => l.Key.Group is not null).OrderBy(l => l.Key.Group).Select(l => (l.Key, l.Value.ToArray()));
+        Assert.Equal(Groups(b.S), Groups(s));   // a group's table of takes read back, and what it has not taken rebuilt after its cursor
+        Assert.Equal([receipt], s.Takes.Keys);
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
         Assert.Equal(new[] { timer.Seq }, s.Timers.Keys);
         Assert.Equal(allowed, s.Keys[(a, "k")]);
-        Assert.Equal((about.Seq, (long?)c), (b.S.Unread[c].Keys.Single(), store.Get(about.Seq)!.Message.About));
-        Assert.Empty(s.Unread);   // what is about a consumer is never read back: it lived one run
+        Assert.Equal((about.Seq, (long?)c), (b.Unread(c).Single(), store.Get(about.Seq)!.Message.About));
+        Assert.Empty(s.Lane(new Reading(null, c)));   // what is about a consumer is never read back: it lived one run
     }
 
     [Fact]

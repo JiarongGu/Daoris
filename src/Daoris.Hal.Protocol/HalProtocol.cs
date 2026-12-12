@@ -1,18 +1,18 @@
 using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Daoris.Kernel;
 
 namespace Daoris.Hal.Protocol;
 
-/// <summary>Hal's address and its kinds (`38-hal-service.md`): each act a request to `hal` whose subject is the name it acts on, answered as Hal acknowledges
-/// its take, `hal.done@1` or `hal.fault@1` (its `fault` the platform's kind). A file act's subject and attribute `path` are its path (a move adds `target`, a tree
-/// delete `recursive` and a write lease `write` as the text `true`; `msg.to` is the address); a group's or a program's act names its group or tree; and
-/// its events (`proc.ended@1`, `group.reached@1`, `lease.ended@1`, `watch.ended@1`) are Hal's own messages, about the consumer the act's `tell` names, or
-/// its asker.</summary>
+/// <summary>Hal's kinds (`38-hal-service.md`): each act a request of one of them, a broadcast Hal's group reads, whose subject is the name it acts on, answered
+/// as Hal acknowledges its take, `hal.done@1` or `hal.fault@1` (its `fault` the platform's kind). A file act's subject and attribute `path` are its path (a move
+/// adds `target`, a tree delete `recursive` and a write lease `write` as the text `true`); a group's or a program's act names its group or tree; and its events
+/// (`proc.ended@1`, `group.reached@1`, `lease.ended@1`, `watch.ended@1`) are Hal's own messages, about the consumer the act's `tell` names, or its
+/// asker.</summary>
 public static class HalProtocol
 {
-    public const string Address = "hal";
+    /// <summary>The subject of an act in the machine's place.</summary>
+    public const string Machine = "hal";
     public const string Stat = "file.stat@1", Write = "file.write@1", Folder = "file.folder@1", Move = "file.move@1", Delete = "file.delete@1";
     public const string OpenGroup = "group.open@1", CapGroup = "group.cap@1", StopGroup = "group.stop@1", KillGroup = "group.kill@1", EndGroup = "group.end@1",
         Start = "proc.start@1", StopTree = "proc.stop@1", KillTree = "proc.kill@1", Environment = "proc.environment@1";
@@ -29,10 +29,6 @@ public static class HalProtocol
             MemoryNotice = "memory_notice", Processors = "processors", Processes = "processes", End = "end", Code = "code", For = "for", Cap = "cap";
     }
 
-    /// <summary>The observer address whoever opens the service binds to Hal's consumer, to learn which consumer ended: the kernel's note.</summary>
-    public const string Ends = "hal.ends";
-    public static readonly Watch EndsObserves = new(Kinds.ConsumerEnded, Kinds.Record);
-
     public static readonly FrozenSet<string> FileActs = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
     public static readonly FrozenSet<string> ProgramActs =
         new[] { OpenGroup, CapGroup, StopGroup, KillGroup, EndGroup, Start, StopTree, KillTree, Environment }.ToFrozenSet(StringComparer.Ordinal);
@@ -44,11 +40,11 @@ public static class HalProtocol
     public static T? FromBody<T>(string body) => JsonSerializer.Deserialize<T>(body, JsonSerializerOptions.Web);
 }
 
-/// <summary>The platform's kinds as the Hal service answered them, the files' and then a start's, then what the kernel said first: the gate or an ask's
-/// holder refused the act, or no one reads it; nobody took it by its deadline; it ended (withdrawn, or, a request about one consumer, that consumer
-/// ended before taking it); it was interrupted (Hal's handle detached, its take's lease lapsed or Hal ended holding it, the kernel stopped, or the
-/// caller's handle detached), which ends the call and not always its act: an act not yet taken when Daoris stopped ends with its maker, whom the next
-/// open ends, and never runs.</summary>
+/// <summary>The platform's kinds as the Hal service answered them, the files' and then a start's, then what the kernel said first: the gate or its ask
+/// refused the act, or no group reads it; nobody took it by its deadline; it ended (withdrawn, or, a request about one consumer, that consumer ended before
+/// taking it); it was interrupted (Hal's handle detached, its take's lease lapsed or Hal ended holding it, the kernel stopped, or the caller's handle
+/// detached), which ends the call and not always its act: an act not yet taken when Daoris stopped ends with its maker, whom the next open ends, and never
+/// runs.</summary>
 public enum Fault
 {
     NotFound, Taken, Denied, Busy, NoSpace, BadName, Other, NotRunnable, NoWorkingFolder, Unrepresentable, GroupEnded, AtCap, System,

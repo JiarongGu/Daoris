@@ -14,9 +14,8 @@ public sealed class ReviewTwoTests
     public void A_registered_rule_cannot_answer_anyones_ask()
     {
         var b = new Bench();
-        var (a, reviewer) = (b.Start(), b.Start());
-        b.Bind("reviewers", reviewer);
-        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" });
+        var a = b.Start();
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1"));
         var ask = b.S.Conditions.All.Single(c => c.Effect == Effect.Ask);
         Assert.Equal(Verdict.Denied, b.Register(a, "mine", Rule(Effect.Allow, "note@1") with { Answers = ask.Id }).Verdict);
     }
@@ -26,7 +25,7 @@ public sealed class ReviewTwoTests
     {
         var b = new Bench();
         var parent = b.Start();
-        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1") with { Holder = "asks" });
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1"));
         var helper = b.Start(from: parent);
         b.Send(parent, Note(parent));
         b.Answer(b.Tester, b.Asks.Single().Seq, "always");
@@ -41,8 +40,8 @@ public sealed class ReviewTwoTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Allow, "note@1", "*", new Test("consumer.id", Op.Eq, Value.Of(a))));
-        b.Register(a, "mine", Rule(Effect.Allow, "note@1", "*", new Test("consumer.id", Op.Eq, Value.Of(c))));
+        b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Allow, "note@1", new Test("consumer.id", Op.Eq, Value.Of(a))));
+        b.Register(a, "mine", Rule(Effect.Allow, "note@1", new Test("consumer.id", Op.Eq, Value.Of(c))));
         Assert.Equal(Verdict.Delivered, b.Send(c, Note(c)).Verdict);
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = a }));
         Assert.Equal(Verdict.Held, b.Send(c, Note(c)).Verdict);
@@ -53,11 +52,11 @@ public sealed class ReviewTwoTests
     {
         var setters = Enumerable.Range(20, 4).Select(id => (long)id).ToArray();
         var rules = setters.SelectMany(by => setters.Select(of =>
-            new Condition(by * 100 + of, Effect.Allow, new Match("tool.shell@1", "*", [new Test("consumer.id", Op.Eq, Value.Of(of))])) { SetBy = by })).ToList();
+            new Condition(by * 100 + of, Effect.Allow, new Match("tool.shell@1", [new Test("consumer.id", Op.Eq, Value.Of(of))])) { SetBy = by })).ToList();
         var calls = 0;
         var chains = setters.ToDictionary(id => id, id => new Consumer(id, null, Attrs.None, DateTimeOffset.UnixEpoch));
-        var request = new Request([chains[20]], "tool.shell@1", "shell", "t", Attrs.None, DateTimeOffset.UnixEpoch);
-        var d = Gate.Decide(request, new Authority(Conditions.None, new(rules), "asks", id => { calls++; return [chains[id]]; }));
+        var request = new Request([chains[20]], "tool.shell@1", "t", Attrs.None, DateTimeOffset.UnixEpoch);
+        var d = Gate.Decide(request, new Authority(Conditions.None, new(rules), id => { calls++; return [chains[id]]; }));
         Assert.Equal(Judged.Asked, d.Judged);   // none of them holds it to begin with
         Assert.True(calls <= setters.Length * 2, $"{calls} walks");
     }
@@ -66,35 +65,28 @@ public sealed class ReviewTwoTests
     public void An_approval_covers_what_was_asked_and_a_new_ask_is_put_at_release_and_at_firing()
     {
         var b = new Bench();
-        var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
-        b.Bind("reviewers", reviewer);
+        var (a, c) = (b.Start(), b.Start());
         var timer = b.Send(a, Note(c) with { Due = b.Now.AddMinutes(10) });
         b.Answer(b.Tester, b.Asks.Single().Seq, "once");
-        b.Policy(Rule(Effect.Allow, Kinds.AddressBind), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" });
+        b.Policy(Rule(Effect.Ask, "note@1"));
         b.Pass(TimeSpan.FromMinutes(10));
         Assert.Equal("held", b.Outcome(timer.Seq));
-        Assert.Single(b.At("reviewers", Kinds.Ask));
-        Assert.Single(b.Asks);   // what the tester approved is not asked again
+        var fresh = b.S.Requests[b.Asks.Last().Seq];
+        Assert.Equal((2, b.S.Conditions.All.Single().Id, 0), (b.Asks.Count(), fresh.Asking.Single(), fresh.Lacking.Length));   // the level approved before is not asked again
     }
 
     [Fact]
-    public void An_ask_is_taken_and_answered_by_acknowledging_it_and_an_observers_copy_is_not_the_act()
+    public void An_ask_is_taken_and_answered_by_acknowledging_it()
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "other@1") with { Holder = "asks", AskFor = TimeSpan.FromMinutes(5) });
-        b.Bind("team", c);
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "*" } }));
-        var act = b.Send(a, new Message("note@1", "team", "task-1") { Request = true, Deadline = b.Now.AddHours(1) }).Seq;
-        Assert.Equal(Verdict.Denied, b.Ack(b.Tester, b.Take(b.Tester, act), Done()).Verdict);   // the observer's copy is not the act
+        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "other@1") with { AskFor = TimeSpan.FromMinutes(5) });
         var held = b.Send(a, Note(c, "t2") with { Kind = "other@1" }).Seq;
         var ask = b.Take(b.Tester, b.Asks.Single().Seq);
         b.Pass(TimeSpan.FromMinutes(5));
         Assert.Equal("held", b.Outcome(held));   // taken: the ask's take-by time no longer runs
         Assert.Equal(Verdict.Delivered, b.Ack(b.Tester, ask, Said("once")).Verdict);
         Assert.Equal("released", b.Outcome(held));
-        b.Take(c, act);
-        Assert.Equal(c, b.S.Requests[act].TakenBy);
     }
 
     [Fact]
@@ -111,13 +103,14 @@ public sealed class ReviewTwoTests
     }
 
     [Fact]
-    public void An_ask_goes_only_to_a_reader()
+    public void A_held_message_no_taking_group_asks_is_refused()
     {
-        var b = new Bench();
+        var b = new Bench(asks: false);
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "other@1") with { Holder = "edits" });
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "edits", holder = a, sink = true }));
-        Assert.Equal(Verdict.Denied, b.Send(a, About(c, "other@1", "t")).Verdict);   // a sink reads nothing, so it answers nothing
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "other@1"));
+        b.Group("watchers", [Kinds.Ask], watches: true);
+        Assert.Equal(Verdict.Denied, b.Send(a, About(c, "other@1", "t")).Verdict);   // a watching group answers nothing
+        Assert.Empty(b.Asks);
     }
 
     [Fact]
@@ -127,7 +120,7 @@ public sealed class ReviewTwoTests
         var a = b.Start();
         b.Policy(Rule(Effect.Allow, "*"));
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Attrs = Attrs.None.With("size", double.NaN) }).Verdict);
-        Assert.Equal(Verdict.Denied, b.Send(a, new Message(Kinds.ConditionRegister, Kinds.Kernel, "kernel") { Body = """{"origin":"x","conditions":[42]}""" }).Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(a, new Message(Kinds.ConditionRegister, "kernel") { Body = """{"origin":"x","conditions":[42]}""" }).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.ConsumerAttrs, new { consumer = a, attrs = new { tags = new[] { "x", null } } })).Verdict);
         using var store = new SqliteStore(":memory:");
         store.Commit(b.All);   // nothing malformed reaches the record

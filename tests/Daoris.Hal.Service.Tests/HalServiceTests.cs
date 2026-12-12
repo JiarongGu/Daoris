@@ -33,7 +33,7 @@ public sealed class HalServiceTests
         var record = rig.Record();
         Assert.Contains(record, m => m.Kind == HalProtocol.Write);
         Assert.All(record, m => Assert.DoesNotContain(content, m.Body + m.Text + m.Attrs.ToJson()));
-        await rig.Tester.SendAsync(new Message("note@1", null, "marker") { About = rig.CallerId });
+        await rig.Tester.SendAsync(new Message("note@1", "marker") { About = rig.CallerId });
         Assert.Equal("marker", (await rig.Told()).Subject);   // the kernel answered each call: nothing of them was the caller's to read
     }
 
@@ -49,7 +49,7 @@ public sealed class HalServiceTests
         foreach (var (kind, body) in new[] { (HalProtocol.Done, "not json"), ("hal.odd@1", "") })
         {
             var act = (await rig.HalHandle.ReadAsync().WaitAsync(Patience.Token))!;
-            await rig.HalHandle.Acknowledge(act.Receipt, new Message(kind, null, act.Message.Message.Subject) { Body = body });
+            await rig.HalHandle.Acknowledge(act.Receipt, new Message(kind, act.Message.Message.Subject) { Body = body });
         }
         Assert.All(await Task.WhenAll(calls).WaitAsync(Patience.Token), r => Assert.Equal(Fault.Other, r.Fault));
     }
@@ -61,10 +61,10 @@ public sealed class HalServiceTests
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work"));
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/a.txt"), new byte[] { 1 });
         static Condition Guard(string kind, string name, string value = "/work/.env") =>
-            new(0, Effect.Deny, new Match(kind, HalProtocol.Address, [new Test($"msg.{name}", Op.Eq, Value.Of(value))]));
+            new(0, Effect.Deny, new Match(kind, [new Test($"msg.{name}", Op.Eq, Value.Of(value))]));
         await rig.Policy("guard", Guard(HalProtocol.Write, HalProtocol.AttrNames.Path), Guard(HalProtocol.Move, HalProtocol.AttrNames.Target), Guard(HalProtocol.OpenLease, HalProtocol.AttrNames.Path),
             Guard(HalProtocol.OpenLease, HalProtocol.AttrNames.Write, "true"), Guard(HalProtocol.OpenWatch, HalProtocol.AttrNames.Path, "/work"));
-        var write = new Message(HalProtocol.Write, HalProtocol.Address, "/work/.env") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/.env") };
+        var write = new Message(HalProtocol.Write, "/work/.env") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/.env") };
 
         var plain = write with { Subject = "/work/x", Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/x") };
         Assert.Equal("Other", await rig.Raw(plain, new Disposing(() => throw new IOException("the disk is full"))));   // no stream, and its disposal throws: the service goes on
@@ -75,7 +75,7 @@ public sealed class HalServiceTests
             await rig.Hal.WatchAsync("/work", 1, rig.Until),   // each open the platform would have answered done: none is handed
         ];
         Assert.All(refused, r => Assert.Equal(Fault.Refused, r.Fault));
-        var flagged = new Message(HalProtocol.Delete, HalProtocol.Address, "/work/a.txt") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/a.txt").With(HalProtocol.AttrNames.Recursive, 1) };
+        var flagged = new Message(HalProtocol.Delete, "/work/a.txt") { Attrs = Attrs.None.With(HalProtocol.AttrNames.Path, "/work/a.txt").With(HalProtocol.AttrNames.Recursive, 1) };
         Assert.Equal("BadName", await rig.Raw(flagged, Content("")));   // a flag of another kind than a rule reads: nothing is deleted
         Assert.NotNull(await rig.Files.StatAsync(FilePath.Parse("/work/a.txt")));
         Assert.Null(await rig.Files.StatAsync(FilePath.Parse("/work/.env")));
@@ -141,21 +141,19 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task Hal_carries_out_the_act_it_took_and_never_an_observers_copy_of_it()
+    public async Task Hal_carries_out_the_act_it_took_and_never_a_watching_groups_read_of_it()
     {
         var held = new Held(new MemoryFiles());
         await using var rig = await Rig.Open(held);
-        await rig.Tester.SendAsync(new Message(Kinds.AddressBind, Kinds.Kernel, "kernel")
-        {
-            Body = JsonSerializer.Serialize(new { name = "hal.copies", holder = rig.HalHandle.Consumer, observes = new { kind = "file.*" } }),
-        });   // Hal's consumer reads a copy of each file act beside the act
+        await rig.Verb(Kinds.GroupCreate, JsonSerializer.Serialize(new { name = "hal.copies", kinds = new[] { "file.*" }, watches = true }));
+        await rig.Verb(Kinds.GroupJoin, JsonSerializer.Serialize(new { group = "hal.copies", consumer = rig.HalHandle.Consumer }));   // Hal also watches each file act
         var delete = rig.Hal.DeleteAsync("/work", rig.Until);
         (await held.Next()).LetGo();
         Assert.True((await delete.WaitAsync(Patience.Token)).Done);
-        var (after, copy) = (rig.Hal.StatAsync("/", rig.Until), held.Next());   // the stat is read after the copy, and carried out once the copy's turn ends
+        var (after, copy) = (rig.Hal.StatAsync("/", rig.Until), held.Next());   // the stat is read after the watching read, and carried out once its turn ends
         var first = await Task.WhenAny(after, copy);
         if (first == copy) (await copy).LetGo();
-        Assert.Same(after, first);   // the copy never reached the platform
+        Assert.Same(after, first);   // the watching read never reached the platform
     }
 
     [Fact]
@@ -166,7 +164,7 @@ public sealed class HalServiceTests
         var write = rig.Hal.WriteWholeAsync("/a.txt", Content("a"), rig.Until);
         var writing = await held.Next();
         var (entered, go) = (new TaskCompletionSource(), new ManualResetEventSlim());
-        _ = rig.Tester.SendAsync(new Message("note@1", null!, "held"), new Disposing(() =>
+        _ = rig.Tester.SendAsync(new Message(null!, "held"), new Disposing(() =>
         {
             entered.TrySetResult();
             go.Wait(Patience.Token);
@@ -195,8 +193,8 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open(held);
         var a = await rig.Caller("a");
         _ = (await a.Hal.WatchAsync("/work", 4, rig.Until)).Value!;   // held by a until its end sweeps it
-        var again = rig.Store.Until(c => c.Pending.Exists(p => p.Reader == HalProtocol.Ends && p.Attempts > 0));   // owed again: its take lapsed
-        var acknowledged = rig.Store.Until(c => c.Done.Exists(d => d.Reader == HalProtocol.Ends));
+        var again = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is { Receipt: 0 }));   // put back: its take lapsed
+        var acknowledged = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is null));
         await rig.End(a.Id);
         var releasing = await held.Next();   // the sweep waits on the watch's release
         for (var i = 0; i < 2; i++)   // a lease, half at a time, each step stepped by the kernel before the next
@@ -235,7 +233,7 @@ public sealed class HalServiceTests
         await rig.Files.CreateFolderAsync(FilePath.Parse("/secret"));
         var group = (await hal.OpenGroupAsync(rig.Until)).Value!.Group;
         static Condition Deny(string name, Op op, string value) =>
-            new(0, Effect.Deny, new Match(HalProtocol.Start, HalProtocol.Address, [new Test($"msg.{name}", op, Value.Of(value))]));
+            new(0, Effect.Deny, new Match(HalProtocol.Start, [new Test($"msg.{name}", op, Value.Of(value))]));
         await rig.Policy("guard", Deny(HalProtocol.AttrNames.Program, Op.Eq, "/tools/tool"), Deny(HalProtocol.AttrNames.Cwd, Op.Eq, "/secret"), Deny(HalProtocol.AttrNames.Env, Op.Has, "TOKEN=x"),
             Deny(HalProtocol.AttrNames.Group, Op.Eq, group));
         CallResult[] refused =
@@ -584,14 +582,14 @@ public sealed class HalServiceTests
             ["watch"] = await Cost(() => LetGo(async () => (await hal.WatchAsync("/work", 1, rig.Until)).Value!)),
             ["end"] = await Cost(async () =>
             {
-                var read = rig.Store.Until(c => c.Done.Any(d => d.Reader == HalProtocol.Ends));
+                var read = rig.Store.Until(c => c.Rows.Exists(r => r.Group == HalService.Ends && r.Row is null));
                 await rig.End(gone.Id);
-                await read;   // Hal read it
+                await read;   // Hal took it and acknowledged it
             }),
         };
         Assert.Equal(new Dictionary<string, (int, int)>   // what is about a consumer is read in memory: a caller's reading of its answer writes nothing
         {
-            ["stat"] = (6, 3), ["write"] = (6, 3), ["start"] = (8, 4), ["lease"] = (8, 4), ["watch"] = (8, 4), ["end"] = (4, 2),
+            ["stat"] = (6, 3), ["write"] = (6, 3), ["start"] = (8, 4), ["lease"] = (8, 4), ["watch"] = (8, 4), ["end"] = (4, 3),
         }, each);
 
         var mix = await Cost(() =>
@@ -602,7 +600,7 @@ public sealed class HalServiceTests
         });
         Assert.Equal(100 * each["stat"].Rows + 10 * each["write"].Rows + each["start"].Rows, mix.Rows);   // the sum of its acts: nothing grows with a session
         var left = rig.Store.Load();
-        Assert.Equal((0, 0, 0), (left.Requests.Count, left.Pending.Count, left.Waiting.Count));   // the open's three queues: requests, rows owed, waiting
+        Assert.Equal((0, 0, 0), (left.Requests.Count, left.Rows.Count, left.Waiting.Count));   // the open's three queues: requests, takes, waiting
     }
 
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
@@ -746,15 +744,14 @@ public sealed class HalServiceTests
     }
 
     /// <summary>The kernel on an in-memory record that counts what it writes, with the fake clock and the tests' lease, its one member the tester (`role`
-    /// `tester`) holding every act, opened again on the same record by <see cref="Restart"/>; and in each run, a consumer for Hal reading the address `hal`
-    /// and observing the kernel's notes of consumers' ends, the Hal service over the files and the processes stand-in (the stub registered as
-    /// <see cref="Stub"/>, run in `/work`), carrying out `many` acts at once unless the test reads its handle itself, and allowed to tell its events about
-    /// anyone; and a caller allowed the file, group, program, lease and watch acts to `hal` and to withdraw them, which reads only what Hal told it: the
-    /// kernel answers its calls.</summary>
+    /// `tester`) holding every act, opened again on the same record by <see cref="Restart"/>; and in each run, a consumer for Hal, allowed to make and join its
+    /// groups and to tell its events about anyone, the Hal service over the files and the processes stand-in (the stub registered as <see cref="Stub"/>, run
+    /// in `/work`), opened with its groups and carrying out `many` acts at once unless the test reads its handle itself; and a caller allowed the file, group,
+    /// program, lease and watch acts and to withdraw them, which reads only what Hal told it: the kernel answers its calls.</summary>
     sealed class Rig : IAsyncDisposable
     {
         static readonly Charter Charter = new([Attrs.None.With("role", "tester")],
-            [new Condition(0, Effect.Allow, new Match("*", "*", [new Test("consumer.role", Op.Eq, Value.Of("tester"))]))]);
+            [new Condition(0, Effect.Allow, new Match("*", [new Test("consumer.role", Op.Eq, Value.Of("tester"))]))]);
 
         readonly List<(Handle Handle, Task Loop)> loops = [];
         Microkernel kernel;
@@ -785,25 +782,19 @@ public sealed class HalServiceTests
             return rig;
         }
 
-        /// <summary>This run's Hal and caller: Hal's consumer bound to `hal` and observing ends, its handle and its service over the files and a new processes
-        /// stand-in, and the caller's handle, each allowed what it does.</summary>
+        /// <summary>This run's Hal and caller: Hal's consumer, its handle and its service over the files and a new processes stand-in, opened with its groups,
+        /// and the caller's handle, each allowed what it does.</summary>
         async Task Serve(bool serve, int many, Func<IProcesses, IProcesses>? around)
         {
-            var hal = await Make("hal");
-            await Verb(Kinds.AddressBind, JsonSerializer.Serialize(new { name = HalProtocol.Address, holder = hal }));
-            var ends = HalProtocol.EndsObserves;
-            await Verb(Kinds.AddressBind, JsonSerializer.Serialize(new
-            {
-                name = HalProtocol.Ends, holder = hal, observes = new { kind = ends.Kind, to = ends.To, subject = ends.Subject },
-            }));
-            var caller = await Make("caller");
-            await Policy("caller", [.. new[] { "file.*", "group.*", "proc.*", "lease.*", "watch.*" }.Select(kind => new Condition(0, Effect.Allow,
-                new Match(kind, HalProtocol.Address, []))), new Condition(0, Effect.Allow, new Match(Kinds.Withdraw, Kinds.Kernel, []))]);
-            await Policy("hal", [.. new[] { HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded }.Select(kind => new Condition(0, Effect.Allow, new Match(kind, "*", [])))]);
+            var (hal, caller) = (await Make("hal"), await Make("caller"));
+            static Condition[] Allow(params string[] kinds) => [.. kinds.Select(kind => new Condition(0, Effect.Allow, new Match(kind, [])))];
+            await Policy("caller", Allow("file.*", "group.*", "proc.*", "lease.*", "watch.*", Kinds.Withdraw));
+            await Policy("hal", Allow(HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded, Kinds.GroupCreate, Kinds.GroupJoin));
             var processes = new FakeProcesses(Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
             processes.Register(Stub, Behaviour.Run);
             HalHandle = kernel.Attach(hal);
-            loops.Add((HalHandle, serve ? new HalService(HalHandle, Files, around?.Invoke(processes) ?? processes, many, Clock).RunAsync() : Task.CompletedTask));
+            var service = await HalService.OpenAsync(HalHandle, Files, around?.Invoke(processes) ?? processes, many, FakeClock.Lease, Clock);
+            loops.Add((HalHandle, serve ? service.RunAsync() : Task.CompletedTask));
             asker = kernel.Attach(caller);
             Hal = new HalClient(asker);
             loops.Add((asker, Task.CompletedTask));
@@ -833,7 +824,7 @@ public sealed class HalServiceTests
         public Task End(long consumer) => Verb(Kinds.ConsumerEnd, JsonSerializer.Serialize(new { consumer }));
 
         /// <summary>A turn of the kernel's: a note about the tester, stepped after everything asked before it.</summary>
-        public Task<Sent> Turn() => Tester.SendAsync(new Message("note@1", null, "turn") { About = Tester.Consumer });
+        public Task<Sent> Turn() => Tester.SendAsync(new Message("note@1", "turn") { About = Tester.Consumer });
 
         /// <summary>Hal's handle is disposed, as it is when Daoris stops, and its service finishes.</summary>
         public async Task StopHal()
@@ -864,9 +855,9 @@ public sealed class HalServiceTests
         /// <summary>A consumer the tester opens, its role the name given.</summary>
         async Task<long> Make(string name) => (await Verb(Kinds.ConsumerOpen, JsonSerializer.Serialize(new { attrs = new { role = name } }))).Made!.Value;
 
-        async Task<Sent> Verb(string kind, string body)
+        public async Task<Sent> Verb(string kind, string body)
         {
-            var sent = await Tester.SendAsync(new Message(kind, Kinds.Kernel, "kernel") { Body = body });
+            var sent = await Tester.SendAsync(new Message(kind, "kernel") { Body = body });
             Assert.Equal(Verdict.Delivered, sent.Verdict);
             return sent;
         }

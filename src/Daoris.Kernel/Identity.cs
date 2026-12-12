@@ -8,14 +8,17 @@ namespace Daoris.Kernel;
 public sealed record Consumer(long Id, long? Parent, Attrs Attrs, DateTimeOffset Started, DateTimeOffset? Ended = null);
 
 /// <summary>What the open hands the kernel (design 53, as seL4 hands its first task the initial capabilities): its members by their attributes, one consumer
-/// made for each at every open, their ids in this order; its rules (firm: no rule change reaches them, and what they allow at a level no stored rule takes
-/// away); and the address asked where nothing allows (none: a deny). Who these are is the opener's choice; the kernel names no one.</summary>
-public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condition> Rules, string? Fallback = null);
+/// made for each at every open, their ids in this order; and its rules (firm: no rule change reaches them, and what they allow at a level no stored rule
+/// takes away). Who these are is the opener's choice; the kernel names no one.</summary>
+public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condition> Rules);
 
-/// <summary>What an observer reads: messages whose kind, address and subject match these globs.</summary>
-public sealed record Watch(string Kind = "*", string To = "*", string Subject = "*");
+/// <summary>A durable, named reading its members share (D26): the kinds it reads (each a kind or a glob), and whether it watches (a cursor and nothing more:
+/// it never takes) or takes, under its limit (how many of its messages may be taken and not yet acknowledged at once) and its lease length; and its cursor,
+/// the last read position it passed. Its members live in memory; it outlives them.</summary>
+public sealed record Group(string Name, ImmutableArray<string> Kinds, bool Watches, int Limit, TimeSpan Lease, long Cursor)
+{
+    public bool Reads(string kind) => Kinds.Any(k => Glob.Word(k, kind));
+}
 
-/// <summary>A bound name: the consumer it is bound to reads it, and the next one bound reads what waits there. A sink is read by no one: an act sent there is
-/// performed where it was caught, taken by the consumer bound to it as it is written, its verdict its permit; an observer reads, by its filter, every message
-/// to an address the gate let through.</summary>
-public sealed record Address(string Name, long Holder, bool Sink = false, Watch? Observes = null);
+/// <summary>Where a message waits to be read: a group's reading, by the group's name, or else what is about one consumer.</summary>
+public readonly record struct Reading(string? Group, long About = 0);

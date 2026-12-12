@@ -12,12 +12,13 @@ public sealed class CoreTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "hold@1") with { Holder = "asks" });
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "window", holder = b.Tester, observes = new { kind = "*" } }));
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "hold@1"));
+        b.Group("window", ["*"], watches: true);
         var sent = b.Send(a, Note(c));
         Assert.Equal((a, "allowed"), (b.All.Messages.Single(m => m.Seq == sent.Seq).From, b.Outcome(sent.Seq)));   // stamped from the handle, never from the message
         Assert.Equal([sent.Seq], b.Unread(c));
-        Assert.Empty(b.Unread(a));   // no observer reads it either
+        Assert.Empty(b.Unread(a));
+        Assert.DoesNotContain(sent.Seq, b.Waiting("window"));   // no group reads it, a watching one either
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }));
         Assert.Empty(b.Unread(c));   // what was about it went with it
         var late = b.Send(a, Note(c));
@@ -25,7 +26,6 @@ public sealed class CoreTests
         Assert.Equal([Verdict.Unread, Verdict.Unread], new[] { About(c, "hold@1"), Note(c) with { Due = b.Now.AddMinutes(1) } }.Select(m => b.Send(a, m).Verdict));
         Assert.Empty(b.Asks);   // refused before it could be held or wait as a timer
         Assert.Equal(Verdict.Unread, b.Send(a, Note(c + 100)).Verdict);   // never issued
-        Assert.Equal(Verdict.Unread, b.Send(a, new Message("note@1", "nobody", "s")).Verdict);
     }
 
     [Fact]
@@ -34,15 +34,15 @@ public sealed class CoreTests
         var b = new Bench();
         var a = b.Start();
         b.Policy(Rule(Effect.Allow, "*"));
-        Assert.Equal(Verdict.Denied, b.Send(a, About(b.Tester, Kinds.Ask)).Verdict);
+        b.Group("all", ["*"], limit: 100);
+        Assert.Equal(Verdict.Denied, b.Send(a, About(b.Tester, Kinds.Ask)).Verdict);   // the kernel's kinds are the kernel's
+        Assert.Equal(Verdict.Denied, b.Send(a, Broadcast("kernel.opened")).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Request = true }).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Kind = "note@*" }).Verdict);
-        Assert.Equal(Verdict.Denied, b.Send(a, new Message("note@*", "asks", "s")).Verdict);
-        Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { To = "team" }).Verdict);   // an address or a consumer, never both
-        Assert.Equal(Verdict.Denied, b.Send(a, new Message("note@1", null, "s")).Verdict);   // nor neither
+        Assert.Equal(Verdict.Denied, b.Send(a, Verb(Kinds.Withdraw, new { seq = 1 }) with { About = a }).Verdict);   // a verb is about no one
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Request = true, Deadline = b.Now.AddMinutes(1), Due = b.Now.AddMinutes(5) }).Verdict);
-        Assert.Equal(7, b.All.Messages.Count(m => m.From == a));
-        Assert.Equal((0, 0), (b.S.Unread.Count, b.S.Pending.Count));   // nothing owed, about a consumer or at an address
+        Assert.Equal(6, b.All.Messages.Count(m => m.From == a));
+        Assert.Empty(b.S.Lanes.Values.SelectMany(l => l.Values));   // nothing waits in any reading
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void Nothing_allowing_holds_the_message_and_asks_the_fallback_and_once_releases_it()
+    public void Nothing_allowing_holds_the_message_and_asks_through_gate_ask_and_once_releases_it()
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
@@ -65,7 +65,8 @@ public sealed class CoreTests
         Assert.Equal(Verdict.Held, sent.Verdict);
         Assert.Empty(b.Unread(c));
         var ask = b.Asks.Single();
-        Assert.Contains(ask.Seq, b.Owed("asks"));
+        Assert.Equal(((long?)null, (long?)sent.Seq), (ask.Message.About, ask.Message.Re));   // a broadcast, re the held message
+        Assert.Contains(ask.Seq, b.Waiting("asks"));
         Assert.Equal(Verdict.Delivered, b.Answer(b.Tester, ask.Seq, "once").Verdict);
         Assert.Equal("released", b.Outcome(sent.Seq));
         Assert.Contains(sent.Seq, b.Unread(c));
@@ -100,23 +101,21 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void Every_holder_is_asked_and_each_must_allow()
+    public void One_ask_lists_every_rule_and_level_asked_and_its_always_grants_each()
     {
         var b = new Bench();
-        var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
-        b.Bind("reviewers", reviewer);
-        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" }, Rule(Effect.Ask, "note@1") with { Holder = "asks" });
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Ask, "note@1"), Rule(Effect.Ask, "note@1", new Test("msg.subject", Op.Eq, Value.Of("task-1"))));
         var sent = b.Send(a, Note(c));
-        Assert.Equal(Verdict.Held, sent.Verdict);
-        var asks = b.All.Messages.Where(m => m.Message.Kind == Kinds.Ask).ToList();
-        Assert.Equal(new[] { "reviewers", "asks" }, asks.Select(m => m.Message.To));
-        Assert.Throws<InvalidOperationException>(() => b.Take(c, asks[0].Seq));   // not c's to read, so not c's to answer
-        var first = b.Take(reviewer, asks[0].Seq);
-        b.Ack(reviewer, first, Said("once"));
-        Assert.Equal("held", b.Outcome(sent.Seq));
-        b.Answer(b.Tester, asks[1].Seq, "once");
+        var ask = b.Asks.Single();
+        var open = b.S.Requests[ask.Seq];
+        Assert.Equal((2, a, a), (open.Asking.Length, open.AskedAt.Single(), open.Lacking.Single()));   // both rules where they stood, and the level nothing allowed
+        Assert.Throws<InvalidOperationException>(() => b.Take(c, ask.Seq));   // read by the group that reads gate.ask: not c's to answer
+        var taken = b.Take(b.Tester, ask.Seq);
+        b.Ack(b.Tester, taken, Said("always"));
         Assert.Equal("released", b.Outcome(sent.Seq));
-        Assert.Equal(Verdict.Denied, b.Ack(reviewer, first, Said("once")).Verdict);   // its take ended with its answer
+        Assert.Equal(Verdict.Denied, b.Ack(b.Tester, taken, Said("once")).Verdict);   // its take ended with its answer
+        Assert.Equal(Verdict.Delivered, b.Send(a, Note(c)).Verdict);   // each rule and the lacking level granted, for exactly this act
     }
 
     [Fact]
@@ -165,7 +164,7 @@ public sealed class CoreTests
         long[] earlier = [b.Take(c, note), b.Take(c, act)];
         foreach (var receipt in earlier) b.Step(new Command.GiveBack(c, receipt, b.Now));
         long[] later = [b.Take(c, note), b.Take(c, act)];
-        var before = (b.All.Messages.Count, b.All.Decisions.Count, b.All.Pending.Count, b.All.Done.Count);
+        var before = (b.All.Messages.Count, b.All.Decisions.Count, b.All.Rows.Count);
         foreach (var receipt in earlier)
         {
             Assert.Equal(Verdict.Denied, b.Ack(c, receipt, receipt == earlier[1] ? Done() : null).Verdict);
@@ -173,25 +172,31 @@ public sealed class CoreTests
             b.Step(new Command.Renew(c, receipt));
         }
         Assert.Equal(Verdict.Denied, b.Ack(a, later[0]).Verdict);   // nor is another's take its to end
-        Assert.Equal(before, (b.All.Messages.Count, b.All.Decisions.Count, b.All.Pending.Count, b.All.Done.Count));
+        Assert.Equal(before, (b.All.Messages.Count, b.All.Decisions.Count, b.All.Rows.Count));
         Assert.Equal(later.Order(), b.S.Takes.Keys.Order());
         Assert.Equal((c, Verdict.Delivered), (b.S.Requests[act].TakenBy!.Value, b.Ack(c, later[1], Done()).Verdict));
     }
 
     [Fact]
-    public void A_take_whose_lease_lapses_unrenewed_is_interrupted_and_a_renewed_one_is_not()
+    public void A_take_whose_lease_lapses_unrenewed_is_interrupted_and_a_renewed_one_is_not_and_a_groups_take_holds_the_groups_lease()
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "*"));
+        b.Group("quick", ["work.*"], lease: FakeClock.Lease / 4);
+        b.Join("quick", c);
         long Act(string subject) => b.Send(a, Note(c, subject) with { Request = true, Deadline = b.Now.AddHours(2) }).Seq;
         var (lapsed, renewed, note) = (Act("task-1"), Act("task-2"), b.Send(a, Note(c, "task-3")).Seq);
         var kept = new[] { lapsed, renewed, note }.Select(seq => b.Take(c, seq)).ToList()[1];
-        b.Pass(FakeClock.Lease / 2);
+        var work = b.Send(a, Broadcast("work.run@1") with { Request = true, Deadline = b.Now.AddHours(2) }).Seq;
+        b.Take(c, work);
+        b.Pass(FakeClock.Lease / 4);
+        Assert.Equal(("interrupted", "started"), (b.Outcome(work), b.Outcome(lapsed)));   // the group's lease, not the open's
+        b.Pass(FakeClock.Lease / 4);
         b.Step(new Command.Renew(c, kept));
         b.Pass(FakeClock.Lease / 2);
         Assert.Equal(("interrupted", "started"), (b.Outcome(lapsed), b.Outcome(renewed)));
-        Assert.Equal(lapsed, b.Told(a, Kinds.Interrupted).Single().Message.Re);   // its maker reads it
+        Assert.Equal([work, lapsed], b.Told(a, Kinds.Interrupted).Select(m => m.Message.Re!.Value));   // its maker reads it
         Assert.Equal((note, 2), (b.Read(c)!.Seq, b.S.Takes.Values.Single(t => t.Seq == note).Attempt));   // a message that is no request is read again
 
         long[] late = [Act("task-4"), Act("task-5"), Act("task-6")];
@@ -200,18 +205,6 @@ public sealed class CoreTests
         Command[] first = [new Command.Ack(c, taken[0], Done()), new Command.Renew(c, taken[1]), new Command.GiveBack(c, taken[2], b.Now)];
         Assert.All(first, command => Assert.Equal(Verdict.Denied, b.Step(command).Sent!.Verdict));
         Assert.All(late, seq => Assert.Equal("interrupted", b.Outcome(seq)));
-    }
-
-    [Fact]
-    public void A_request_untaken_at_its_deadline_ends_and_its_reader_skips_it()
-    {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "*"));
-        var ask = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) });
-        b.Pass(TimeSpan.FromMinutes(5));
-        Assert.Equal(ask.Seq, b.Told(a, Kinds.TimedOut).Single().Message.Re);
-        Assert.Empty(b.Unread(c));
     }
 
     [Fact]
@@ -232,19 +225,20 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void A_request_taken_by_a_consumer_that_ends_is_interrupted_whether_about_it_or_at_an_address_bound_to_it()
+    public void A_request_taken_by_a_consumer_that_ends_is_interrupted_whether_about_it_or_from_a_group()
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "*"));
-        b.Bind("reviewers", c);
+        b.Group("reviewers", ["note@*"]);
+        b.Join("reviewers", c);
         long Taken(Message m)
         {
             var seq = b.Send(a, m with { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
             b.Take(c, seq);
             return seq;
         }
-        var (own, bound) = (Taken(Note(c)), Taken(new Message("note@1", "reviewers", "task-1")));
+        var (own, bound) = (Taken(Note(c)), Taken(Broadcast("note@1")));
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }));
         Assert.Empty(b.S.Requests);
         Assert.Equal([own, bound], b.Told(a, Kinds.Interrupted).Select(m => m.Message.Re!.Value));   // its act may have started: never ended for another
@@ -257,18 +251,18 @@ public sealed class CoreTests
         static Func<Bench, long, Message> Asked(string kind, int due = 0) => (b, c) =>
             About(c, kind) with { Request = true, Deadline = b.Now.AddMinutes(5), Due = due > 0 ? b.Now.AddMinutes(due) : null };
         Func<Bench, long, Message> held = (_, c) => About(c, "ask@1"), unallowed = (_, c) => About(c, "hold@1"),
-            caught = (b, _) => new("note@1", "tool.edit", "task-1") { Request = true, Due = b.Now.AddMinutes(1), Deadline = b.Now.AddMinutes(5) };
+            public_ = (b, _) => Broadcast("note@1") with { Request = true, Due = b.Now.AddMinutes(1), Deadline = b.Now.AddMinutes(5) };
         Action<Bench, long, long, long> withdraw = (b, a, _, seq) => b.Send(a, Verb(Kinds.Withdraw, new { seq })), tick = (b, _, _, _) => b.Step(new Command.Tick());
         var five = TimeSpan.FromMinutes(5);
         (Func<Bench, long, Message> Sent, TimeSpan Wait, Action<Bench, long, long, long> Door)[] doors =   // a door is handed the bench, the asker, the reader, the seq
         [
             (Asked("note@1"), five, withdraw), (Asked("hold@1"), five, withdraw), (Asked("note@1", due: 1), five, withdraw),   // open, held, a timer
             (Asked("note@1"), five, (b, _, c, _) => Assert.Null(b.Read(c))),   // its read: never taken
-            (Asked("hold@1"), five, tick),   // its asks close with it, long before their own wait
-            (held, five, tick),   // a held message's asks nobody takes
-            (held, five, (b, _, _, _) => Assert.Null(b.Read(b.Tester))),   // its two asks, both the tester's to read: the one the first's end closed is skipped
-            (unallowed, Core.AskWait, tick),   // the fallback's ask, at the wait an ask has where its rules give none
-            (caught, five, (b, a, c, seq) =>   // a late tick: never caught by the sink and taken
+            (Asked("hold@1"), five, tick),   // its ask closes with it, long before its own wait
+            (held, five, tick),   // a held message's ask nobody takes
+            (held, five, (b, _, _, _) => Assert.Null(b.Read(b.Tester))),   // its ask, the tester's to read, ends at the read, and nothing is taken
+            (unallowed, Core.AskWait, tick),   // the ask for want of an allow, at the wait an ask has where its rules give none
+            (public_, five, (b, a, c, seq) =>   // a late tick: never given a read position, which its group would take
             {
                 tick(b, a, c, seq);
                 Assert.Equal(["scheduled", "timed_out"], b.All.Decisions.Where(d => d.Seq == seq).Select(d => d.Outcome));
@@ -278,10 +272,9 @@ public sealed class CoreTests
         {
             var b = new Bench();
             var (a, c) = (b.Start(), b.Start());
-            b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw), Rule(Effect.Ask, "ask@1") with { Holder = "asks", AskFor = five },
-                Rule(Effect.Ask, "ask@1") with { Holder = "reviewers", AskFor = five });
-            b.Bind("reviewers", b.Tester);
-            b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = c, sink = true }));
+            b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw), Rule(Effect.Ask, "ask@1") with { AskFor = five });
+            b.Group("workers", ["note@*"]);
+            b.Join("workers", c);
             var seq = b.Send(a, sent(b, c)).Seq;
             b.Now += wait;
             door(b, a, c, seq);
@@ -300,7 +293,7 @@ public sealed class CoreTests
         var stopped = b.Send(a, Note(c, "task-2") with { Due = b.Now.AddMinutes(10) });
         Assert.Equal(Verdict.Scheduled, timer.Verdict);
         Assert.Equal(b.Now.AddMinutes(10), b.S.NextDue(b.Now));
-        b.Register(b.Tester, "later", Rule(Effect.Deny, "note@1", "*", new Test("msg.subject", Op.Eq, Value.Of("task-2"))));
+        b.Register(b.Tester, "later", Rule(Effect.Deny, "note@1", new Test("msg.subject", Op.Eq, Value.Of("task-2"))));
         b.Pass(TimeSpan.FromMinutes(9));
         Assert.Empty(b.Unread(c));
         b.Pass(TimeSpan.FromMinutes(1));
@@ -310,24 +303,7 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void A_reader_acknowledges_what_it_takes_and_says_when_what_it_gives_back_is_read_again()
-    {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"));
-        var sent = b.Send(a, Note(c));
-        Assert.Null(b.Read(a));   // not about a
-        b.Step(new Command.GiveBack(c, b.Take(c, sent.Seq), b.Now.AddMinutes(3)));
-        Assert.Null(b.Read(c));
-        b.Now += TimeSpan.FromMinutes(3);
-        var again = b.Read(c)!;
-        Assert.Equal((sent.Seq, 2), (again.Seq, again.Attempt));
-        b.Ack(c, again.Receipt);
-        Assert.Empty(b.Unread(c));
-    }
-
-    [Fact]
-    public void A_helper_is_its_starters_child_and_ends_with_it_each_end_noted_and_no_parent_told()
+    public void A_helper_is_its_starters_child_and_ends_with_it_each_end_broadcast_and_no_parent_told()
     {
         var b = new Bench();
         var a = b.Start();
@@ -336,8 +312,8 @@ public sealed class CoreTests
         Assert.Equal(a, b.S.Consumers[helper].Parent);
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = a, reason = "done" }));
         Assert.NotNull(b.S.Consumers[helper].Ended);
-        Assert.Equal([((double)helper, "done", "noted"), (a, "done", "noted")], b.At(Kinds.Record, Kinds.ConsumerEnded)
-            .Select(m => ((m.Message.Attrs["consumer"] as Value.Number)!.V, (m.Message.Attrs["reason"] as Value.Text)!.V, b.Outcome(m.Seq))));
+        Assert.Equal([((double)helper, "done", (long?)null), (a, "done", null)], b.All.Messages.Where(m => m.Message.Kind == Kinds.ConsumerEnded)
+            .Select(m => ((m.Message.Attrs["consumer"] as Value.Number)!.V, (m.Message.Attrs["reason"] as Value.Text)!.V, m.Message.About)));
         Assert.DoesNotContain(b.All.Messages, m => m.Message.Kind == Kinds.Ended);
         Assert.Equal(Verdict.Denied, b.Send(helper, Note(a)).Verdict);   // an ended consumer sends nothing
     }
@@ -363,7 +339,7 @@ public sealed class CoreTests
     {
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Ask, "ask@1") with { Holder = "asks" });
+        b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Ask, "ask@1"));
         b.Register(a, "mine", Rule(Effect.Deny, "note@1"));
         b.Register(c, "mine", Rule(Effect.Deny, "deny@1"));
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = a }));
@@ -382,7 +358,7 @@ public sealed class CoreTests
         var a = b.Start();
         b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Allow, Kinds.ConsumerEnd));
         Assert.Equal(Verdict.Delivered, b.Register(a, "mine", Rule(Effect.Deny, "note@1")).Verdict);
-        b.Register(a, "mine", Rule(Effect.Ask, "note@1") with { Holder = "asks" });
+        b.Register(a, "mine", Rule(Effect.Ask, "note@1"));
         Assert.Equal(new[] { Effect.Allow, Effect.Allow, Effect.Ask }, b.S.Conditions.All.Select(c => c.Effect));
         Assert.Equal(a, b.S.Conditions.All.Last().SetBy);
         Assert.Contains("charter", b.Send(a, Verb(Kinds.ConsumerEnd, new { consumer = b.Tester })).Reason);
@@ -395,7 +371,7 @@ public sealed class CoreTests
         var (a, c) = (b.Start(), b.Start());
         b.SetAttrs(a, new { roles = new[] { "builder" } });
         b.Send(a, Note(c));
-        var builders = Rule(Effect.Allow, "note@1", "*", new Test("consumer.roles", Op.Has, Value.Of("builder")));
+        var builders = Rule(Effect.Allow, "note@1", new Test("consumer.roles", Op.Has, Value.Of("builder")));
         b.Answer(b.Tester, b.Asks.Single().Seq, "always", builders);
         Assert.Equal((b.Tester, Effect.Allow), (b.S.Conditions.All.Single().SetBy!.Value, b.S.Conditions.All.Single().Effect));
         Assert.Equal(Verdict.Delivered, b.Send(a, Note(c, "task-2")).Verdict);   // the role's rule, not one act
@@ -412,9 +388,10 @@ public sealed class CoreTests
         b.Take(c, taken.Seq);
         Assert.Equal("started", b.Outcome(taken.Seq));
         var open = b.Reopen();   // the kernel stopped and opened again
-        Assert.Equal([(Kinds.Opened, Kinds.Record, null, null), (Kinds.Interrupted, null, (long?)a, (long?)taken.Seq)],
-            open.Messages.Take(2).Select(m => (m.Message.Kind, m.Message.To, m.Message.About, m.Message.Re)));   // where this run began, before what it interrupted
-        Assert.Equal(["noted", "noted"], b.All.Messages.Where(m => m.Message.Kind == Kinds.Opened).Select(m => b.Outcome(m.Seq)));   // every open's, by no rule
+        Assert.Equal([(Kinds.Opened, null, null), (Kinds.Interrupted, (long?)a, (long?)taken.Seq)],
+            open.Messages.Take(2).Select(m => (m.Message.Kind, m.Message.About, m.Message.Re)));   // where this run began, before what it interrupted
+        Assert.Equal([("allowed", 0), ("allowed", 0)], b.All.Messages.Where(m => m.Message.Kind == Kinds.Opened)
+            .Select(m => (b.Outcome(m.Seq), b.All.Decisions.Last(d => d.Seq == m.Seq).By.Length)));   // every open's, judged by no rule
         Assert.Equal("interrupted", b.Outcome(taken.Seq));
     }
 
@@ -423,7 +400,7 @@ public sealed class CoreTests
     {
         var b = new Bench();
         b.Policy(Rule(Effect.Allow, Kinds.ConsumerOpen), Rule(Effect.Allow, "note@1"),
-            Rule(Effect.Deny, "note@1", "*", new Test("consumer.team", Op.Eq, Value.Of("red"))));
+            Rule(Effect.Deny, "note@1", new Test("consumer.team", Op.Eq, Value.Of("red"))));
         var top = b.Start();
         b.SetAttrs(top, new { team = "red" });
         var deepest = top;
@@ -490,12 +467,11 @@ public sealed class CoreTests
         var denied = b.Send(a, Note(c) with { Due = b.Now.AddMinutes(1) }).Seq;
         var lost = b.Send(a, About(d, "ping@1", "t") with { Due = b.Now.AddMinutes(1) }).Seq;
         var held = b.Send(a, About(d, "hold@1", "t")).Seq;
-        var unread = b.Send(a, About(c, "hold@1", "t")).Seq;   // judged again, it asks a holder no one reads
-        b.Register(b.Tester, "closed", Rule(Effect.Deny, "note@1"), Rule(Effect.Ask, "hold@1", "*", new Test("msg.about", Op.Eq, Value.Of(c))) with { Holder = "nobody" });
+        b.Register(b.Tester, "closed", Rule(Effect.Deny, "note@1"));
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = d }));
         foreach (var ask in b.Asks.ToList()) b.Answer(b.Tester, ask.Seq, "once");
         b.Pass(TimeSpan.FromMinutes(1));
-        Assert.All(new[] { denied, lost, held, unread }, seq => Assert.Single(b.Told(a, Kinds.Refused), m => m.Message.Re == seq));
+        Assert.All(new[] { denied, lost, held }, seq => Assert.Single(b.Told(a, Kinds.Refused), m => m.Message.Re == seq));
     }
 
     [Fact]
@@ -504,7 +480,8 @@ public sealed class CoreTests
         var b = new Bench();
         var (a, c, d) = (b.Start(), b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "*"));
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = c, sink = true }));
+        b.Group("reviewers", ["review@*"]);
+        b.Join("reviewers", c);
         long Ask(Message m, long? by = null)
         {
             var seq = b.Send(a, m with { Request = true, Deadline = b.Now.AddMinutes(5) }).Seq;
@@ -513,8 +490,7 @@ public sealed class CoreTests
         }
         string Told(long seq) => string.Join(", ", b.All.Messages.Where(m => m.Message.Re == seq).Select(m => $"{m.Message.About} {m.Message.Kind}"));
 
-        var (untaken, pastDeadline, own, caught, answered) = (Ask(Note(d)), Ask(Note(c), c), Ask(Note(a), a), Ask(new Message("note@1", "tool.edit", "task-1")),
-            Ask(Note(c), c));
+        var (untaken, pastDeadline, own, grouped, answered) = (Ask(Note(d)), Ask(Note(c), c), Ask(Note(a), a), Ask(Broadcast("review@1"), c), Ask(Note(c), c));
         b.Pass(TimeSpan.FromMinutes(5));   // only the untaken one ends: the taken ones end by their answer, or with their asker below
         b.Reply(c, answered);
         var (withdrawn, ownWithdrawn) = (Ask(Note(c), c), Ask(Note(a), a));
@@ -523,8 +499,8 @@ public sealed class CoreTests
         var orphaned = Ask(Note(c), c);
         b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = a }));
         var (timedOut, ended, told) = ($"{a} {Kinds.TimedOut}", $"{c} {Kinds.Ended}", $"{a} {Kinds.Ended}");
-        Assert.Equal([timedOut, ended, "", ended, $"{a} done@1", $"{ended}, {told}", $"{told}, {told}", ended],   // an ended consumer is told nothing; a sink's holder took it
-            new[] { untaken, pastDeadline, own, caught, answered, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a withdrawal is told to its sender too
+        Assert.Equal([timedOut, ended, "", ended, $"{a} done@1", $"{ended}, {told}", $"{told}, {told}", ended],   // an ended consumer is told nothing
+            new[] { untaken, pastDeadline, own, grouped, answered, withdrawn, ownWithdrawn, orphaned }.Select(Told));   // a withdrawal is told to its sender too
         Assert.Equal("finished", b.Outcome(answered));
     }
 }

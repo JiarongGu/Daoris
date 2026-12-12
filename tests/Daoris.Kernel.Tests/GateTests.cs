@@ -6,21 +6,19 @@ namespace Daoris.Kernel.Tests;
 public sealed class GateTests
 {
     static readonly DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-    const string Fallback = "asks";
     static long next;
 
-    static Condition C(Effect effect, string kind = "tool.shell@1", params Test[] when) => new(++next, effect, new Match(kind, "*", [.. when]));
+    static Condition C(Effect effect, string kind = "tool.shell@1", params Test[] when) => new(++next, effect, new Match(kind, [.. when]));
 
     static Test Id(long id) => new("consumer.id", Op.Eq, Value.Of(id));
 
     static Consumer P(long id, params string[] roles) => new(id, null, Attrs.None.With("team", "core").With("roles", Value.List(roles)), Now);
 
     static Request R(Attrs? attrs = null, params Consumer[] chain) =>
-        new([.. chain.Length == 0 ? [P(7)] : chain], "tool.shell@1", "shell", "task-1", attrs ?? Attrs.None, Now);
+        new([.. chain.Length == 0 ? [P(7)] : chain], "tool.shell@1", "task-1", attrs ?? Attrs.None, Now);
 
-    static Decision Decide(Request r, Condition[] stored, Condition[]? firm = null, string? fallback = Fallback, Dictionary<long, Consumer[]>? chains = null) =>
-        Gate.Decide(r, new Authority(new(firm ?? []), new(stored), fallback,
-            id => chains is not null && chains.TryGetValue(id, out var c) ? [.. c] : []));
+    static Decision Decide(Request r, Condition[] stored, Condition[]? firm = null, Dictionary<long, Consumer[]>? chains = null) =>
+        Gate.Decide(r, new Authority(new(firm ?? []), new(stored), id => chains is not null && chains.TryGetValue(id, out var c) ? [.. c] : []));
 
     [Fact]
     public void What_the_charter_allows_no_stored_rule_takes_away_and_its_deny_wins()
@@ -31,42 +29,39 @@ public sealed class GateTests
     }
 
     [Fact]
-    public void Nothing_allowing_asks_the_fallback_or_denies_without_one()
+    public void Nothing_allowing_is_asked_for_the_level_it_lacks()
     {
         var d = Decide(R(), []);
-        Assert.Equal((Judged.Asked, Fallback, 7L), (d.Judged, d.Asks.Single().Holder, d.Asks.Single().Lacking.Single()));
-        Assert.Equal(Judged.Denied, Decide(R(), [], fallback: null).Judged);
+        Assert.Equal((Judged.Asked, 7L, 0), (d.Judged, d.Ask!.Lacking.Single(), d.Ask.Rules.Length));
     }
 
     [Fact]
     public void A_deny_wins_over_an_allow_and_an_ask()
     {
         var deny = C(Effect.Deny);
-        var d = Decide(R(), [C(Effect.Allow), C(Effect.Ask) with { Holder = "reviewers" }, deny]);
+        var d = Decide(R(), [C(Effect.Allow), C(Effect.Ask), deny]);
         Assert.Equal((Judged.Denied, deny.Id), (d.Judged, d.By.Single()));
     }
 
     [Fact]
-    public void Each_holder_is_asked_once_for_its_own_rules_and_the_strictest_wait_holds()
+    public void One_ask_lists_every_rule_asked_and_the_strictest_wait_holds()
     {
-        var a = C(Effect.Ask) with { Holder = "reviewers", AskFor = TimeSpan.FromHours(1) };
-        var b = C(Effect.Ask) with { Holder = "reviewers", AskFor = TimeSpan.FromMinutes(5) };
+        var a = C(Effect.Ask) with { AskFor = TimeSpan.FromHours(1) };
+        var b = C(Effect.Ask) with { AskFor = TimeSpan.FromMinutes(5) };
         var own = C(Effect.Ask);
         var d = Decide(R(), [C(Effect.Allow), a, b, own]);
-        Assert.Equal(Judged.Asked, d.Judged);
-        Assert.Equal(new[] { ("reviewers", new[] { a.Id, b.Id }), (Fallback, new[] { own.Id }) },
-            d.Asks.Select(h => (h.Holder, h.Rules.ToArray())));
+        Assert.Equal((Judged.Asked, $"{a.Id} {b.Id} {own.Id}", 7L), (d.Judged, string.Join(' ', d.Ask!.Rules), d.Ask.At.Single()));
         Assert.Equal(TimeSpan.FromMinutes(5), d.AskFor);
     }
 
     [Fact]
     public void A_grant_answering_an_ask_discharges_it_and_allows_nothing()
     {
-        var ask = C(Effect.Ask) with { Holder = "reviewers" };
+        var ask = C(Effect.Ask);
         var grant = C(Effect.Allow, "tool.shell@1", Id(7)) with { Answers = ask.Id };
         Assert.Equal(Judged.Allowed, Decide(R(), [ask, grant, C(Effect.Allow)]).Judged);
         Assert.Equal(Judged.Asked, Decide(R(null, P(8)), [ask, grant, C(Effect.Allow)]).Judged);   // granted to 7, not to 8
-        Assert.Equal(Fallback, Decide(R(), [ask, grant]).Asks.Single().Holder);                    // discharged, and still nothing allows
+        Assert.Equal((0, 7L), (Decide(R(), [ask, grant]).Ask!.Rules.Length, Decide(R(), [ask, grant]).Ask!.Lacking.Single()));   // discharged, and still nothing allows
     }
 
     [Fact]
@@ -74,7 +69,7 @@ public sealed class GateTests
     {
         var (helper, parent) = (P(9), P(7, "builder"));
         var builders = C(Effect.Allow, "tool.shell@1", new Test("consumer.roles", Op.Has, Value.Of("builder")));
-        Assert.Equal(9, Decide(R(null, helper, parent), [builders]).Asks.Single().Lacking.Single());   // the helper is no builder
+        Assert.Equal(9, Decide(R(null, helper, parent), [builders]).Ask!.Lacking.Single());   // the helper is no builder
         Assert.Equal(Judged.Allowed, Decide(R(null, helper, parent), [C(Effect.Allow)]).Judged);
         Assert.Equal(Judged.Denied, Decide(R(null, helper, parent), [C(Effect.Allow), C(Effect.Deny, "tool.shell@1", Id(9))]).Judged);
     }
@@ -124,17 +119,16 @@ public sealed class GateTests
         Assert.Null(T("msg.size", Op.Eq, Value.Of("3")));   // a text is not a number: not evaluated, never coerced
         Assert.True(T("msg.subject", Op.Eq, null, "msg.subject"));
         Assert.False(T("msg.about", Op.Exists));
-        var about = r with { To = null, About = 9 };
-        Assert.Equal((true, false), (Gate.Test(new Test("msg.about", Op.Eq, Value.Of(9)), about, about.Chain[0]), Gate.Test(new Test("msg.to", Op.Exists), about, about.Chain[0])));
+        var about = r with { About = 9 };
+        Assert.True(Gate.Test(new Test("msg.about", Op.Eq, Value.Of(9)), about, about.Chain[0]));
     }
 
     [Fact]
     public void A_rule_is_validated_before_it_is_in_force()
     {
-        Assert.Empty(Gate.Validate(C(Effect.Ask) with { Holder = "reviewers" }));
-        Assert.NotEmpty(Gate.Validate(C(Effect.Allow) with { Holder = "reviewers" }));
-        Assert.NotEmpty(Gate.Validate(C(Effect.Ask) with { Holder = "kernel" }));
-        Assert.NotEmpty(Gate.Validate(C(Effect.Ask) with { Holder = "team/x" }));
+        Assert.Empty(Gate.Validate(C(Effect.Ask) with { AskFor = TimeSpan.FromMinutes(5) }));
+        Assert.NotEmpty(Gate.Validate(C(Effect.Allow) with { AskFor = TimeSpan.FromMinutes(5) }));
+        Assert.NotEmpty(Gate.Validate(C(Effect.Ask) with { AskFor = TimeSpan.Zero }));
         Assert.NotEmpty(Gate.Validate(C(Effect.Deny) with { Answers = 3 }));
         Assert.NotEmpty(Gate.Validate(C(Effect.Allow, "tool.shell@1", new Test("who", Op.Eq, Value.Of("x")))));
         Assert.NotEmpty(Gate.Validate(C(Effect.Allow, "tool.shell@1", new Test("msg.size", Op.Lt, Value.Of("5")))));
@@ -142,8 +136,8 @@ public sealed class GateTests
     }
 
     [Theory]
-    [InlineData("""{"effect":"0","match":{"kind":"*","to":"*","when":[]}}""")]
-    [InlineData("""{"effect":"Allow","match":{"kind":"*","to":"*","when":[{"path":"msg.a","op":"7","literal":"x"}]}}""")]
+    [InlineData("""{"effect":"0","match":{"kind":"*","when":[]}}""")]
+    [InlineData("""{"effect":"Allow","match":{"kind":"*","when":[{"path":"msg.a","op":"7","literal":"x"}]}}""")]
     [InlineData("""{"effect":"Allow"}""")]
     [InlineData("""[1,2]""")]
     public void A_rule_a_sender_wrote_reads_by_names_only(string json) => Assert.Throws<FormatException>(() => Rules.FromJson(json, 1));

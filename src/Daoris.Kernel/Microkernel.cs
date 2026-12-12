@@ -6,9 +6,10 @@ namespace Daoris.Kernel;
 
 /// <summary>The microkernel running (design 52): one loop, the record's one writer. It takes what the handles ask in batches (group commit), steps the core
 /// through each, writes the batch in one transaction and only then answers them: no record, no read. A batch that cannot be written is undone by reading the
-/// record again, and each of its senders is told; what memory alone keeps (what is about each consumer, the takes, the calls) is kept as it was before that
-/// batch, and a read in it waits on. A read takes (D26): it waits until its consumer may read something, the loop steps its take, and the reader has the
-/// message once the take is in the record, at least once and in the record's order; it acknowledges, gives back or renews the take by its receipt. One
+/// record again, and each of its senders is told; what memory alone keeps (the readings' rows, the groups each consumer joined, the takes, the calls) is kept
+/// as it was before that batch, and a read in it waits on. A read takes (D26): it waits until its consumer may read something, the loop steps its take, and
+/// the reader has the message once the take is in the record, at least once and in read-position order; it acknowledges, gives back or renews the take by
+/// its receipt. One
 /// timer, set to what falls due next and never further than a minute, ticks the core; after a batch the record refused, no sooner than the retry span its
 /// opener gave, until a batch is written (a handle's send is still tried at once). What a sender attaches to a message is the <see cref="Attachments"/>', and
 /// a handle's calls, its takes' tokens and its waiting reads are the <see cref="Waits"/>' (design 59).</summary>
@@ -20,7 +21,7 @@ public sealed class Microkernel : IAsyncDisposable
     readonly IStore store;
     readonly TimeProvider clock;
     readonly Charter charter;
-    readonly TimeSpan retry;
+    readonly TimeSpan retry, lease;
     readonly Channel<Work> queue = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
     readonly ConcurrentDictionary<long, Handle> attached = new();
     readonly List<Handle> handles = [];
@@ -40,8 +41,8 @@ public sealed class Microkernel : IAsyncDisposable
         this.clock = clock;
         this.charter = charter;
         this.retry = retry;
+        this.lease = lease;
         this.state = state;
-        Lease = lease;
         Members = [.. state.Members];
         live = [.. state.Consumers.Values.Where(c => c.Ended is null).Select(c => c.Id)];
         timer = clock.CreateTimer(_ => queue.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -49,8 +50,9 @@ public sealed class Microkernel : IAsyncDisposable
     }
 
     /// <summary>Opens the kernel on its record with the opener's charter: what it held is read back, the run's start written (<see cref="Core.Open"/>), and
-    /// the loop started. <paramref name="retry"/> is the opener's back-off (note 36, the record) and <paramref name="lease"/> how long a take holds
-    /// unrenewed; zero or less, or more than the clock's timer holds, is refused. The store stays its opener's to dispose, after the kernel.</summary>
+    /// the loop started. <paramref name="retry"/> is the opener's back-off (note 36, the record) and <paramref name="lease"/> how long a take of what is about
+    /// one consumer holds unrenewed (a group's takes hold the group's own); zero or less, or more than the clock's timer holds, is refused. The store stays its
+    /// opener's to dispose, after the kernel.</summary>
     public static Microkernel Open(IStore store, TimeProvider clock, Charter charter, TimeSpan retry, TimeSpan lease)
     {
         foreach (var span in new[] { retry, lease })
@@ -66,11 +68,8 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>The ids of this run's charter members, in the charter's order, for the opener to attach their handles.</summary>
     public ImmutableArray<long> Members { get; }
 
-    /// <summary>How long a take holds unless its taker renews it, as the opener gave it.</summary>
-    public TimeSpan Lease { get; }
-
     /// <summary>The consumer's handle, by the id the kernel issued: what it sends is stamped as the consumer's, and it reads what is about the consumer and
-    /// what is at the addresses bound to it. It names a live consumer: an id never issued, or one ended (every one of the last run among them), is refused.
+    /// what the groups it joins read. It names a live consumer: an id never issued, or one ended (every one of the last run among them), is refused.
     /// A consumer has one handle at a time: another, while one is attached, is refused. Who holds which is the opener's wiring to decide.</summary>
     public Handle Attach(long consumer)
     {
@@ -113,7 +112,7 @@ public sealed class Microkernel : IAsyncDisposable
     internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel)
     {
         var call = new Waits.Caller(handle);
-        var sent = await Run(handle, new Command.Send(handle.Consumer, message, Call: true), attachment, call).ConfigureAwait(false);
+        var sent = await Run(handle, new Command.Send(handle.Consumer, message, Call: true, Attached: attachment is not null), attachment, call).ConfigureAwait(false);
         using (call.Done.Task.IsCompleted ? default : cancel.Register(() => Withdraw(handle, sent.Seq, message.Subject)))
             return await call.Done.Task.ConfigureAwait(false);
     }
@@ -121,7 +120,7 @@ public sealed class Microkernel : IAsyncDisposable
     /// <summary>A caller's cancel: its consumer's own `kernel.withdraw`, judged like any message. It goes as a call, so nothing of it is the caller's to read,
     /// and its answer is no one's: carried out, it is told to the caller as the end of the call it names, as any withdrawal is.</summary>
     void Withdraw(Handle handle, long seq, string subject) =>
-        queue.Writer.TryWrite(new Work.Do(new Command.Send(handle.Consumer, new Message(Kinds.Withdraw, Kinds.Kernel, subject) { Body = $$"""{"seq":{{seq}}}""" }, Call: true),
+        queue.Writer.TryWrite(new Work.Do(new Command.Send(handle.Consumer, new Message(Kinds.Withdraw, subject) { Body = $$"""{"seq":{{seq}}}""" }, Call: true),
             null, handle, Caller: new Waits.Caller(handle)));
 
     Exception Stopped() => fault is { } f ? new InvalidOperationException($"the kernel stopped: {f.Message}", f) : new ObjectDisposedException(nameof(Microkernel));
@@ -177,7 +176,7 @@ public sealed class Microkernel : IAsyncDisposable
                 }
                 else ((Work.Reading)w).Done.TrySetResult(null);
             batch.RemoveAll(Detached);
-            var kept = (state.Unread, state.Takes, state.Calls, state.LastTake);
+            var kept = (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake);
             var changes = new Changes();
             var stepped = new List<(Work Work, Outcome Outcome)>();
             try
@@ -223,8 +222,8 @@ public sealed class Microkernel : IAsyncDisposable
                 try
                 {
                     state = State.From(store.Load());   // the batch undone: memory is what the record holds, under the same charter, and what memory alone kept
-                    Core.Apply(state, charter, Lease);
-                    (state.Unread, state.Takes, state.Calls, state.LastTake) = kept;
+                    Core.Apply(state, charter, lease);
+                    (state.Lanes, state.Joined, state.Takes, state.Calls, state.LastTake) = kept;
                 }
                 catch (Exception lost)
                 {
@@ -241,7 +240,7 @@ public sealed class Microkernel : IAsyncDisposable
                 foreach (var (w, o) in stepped)   // the waits the batch made, before what it ended, which may be theirs
                     if (w is Work.Do { Caller: { } caller, Command: Command.Send }) waits.Called(caller, o);
                     else if (w is Work.Reading r)
-                        reads.Add((r, o.Took is { } t ? waits.Took(r.Handle, t, store.Get(t.Seq)!, theirs.Remove((t.Reader, t.Seq), out var item) ? item : null) : null));
+                        reads.Add((r, o.Took is { } t ? waits.Took(r.Handle, t, store.Get(t.Seq)!, t.Receipt != 0 && theirs.Remove(t.Seq, out var item) ? item : null) : null));
                 waits.Woke(changes, theirs);   // before any sender hears: an end it asked for has ended its consumer's waits
                 foreach (var c in changes.Consumers) live = c.Ended is null ? live.Add(c.Id) : live.Remove(c.Id);   // and a consumer it opened attaches
                 foreach (var (w, o) in stepped) if (w is Work.Do d) d.Done?.TrySetResult(o.Sent);
@@ -297,8 +296,8 @@ public sealed class Microkernel : IAsyncDisposable
 }
 
 /// <summary>The in-process object a consumer appends and reads through (D26): holding it is being the consumer. What it sends is stamped as the consumer's; a
-/// read takes what is about the consumer or at an address bound to it, and its taker acknowledges it, gives it back or renews its lease by its receipt. A
-/// call awaits its answer here, never in a read.
+/// read takes what is about the consumer or what a group it joined reads, and its taker acknowledges it, gives it back or renews its lease by its receipt.
+/// A call awaits its answer here, never in a read.
 /// Disposing it detaches it, and a handle detached does nothing: each of its sends, calls, acknowledgements, give-backs and renewals throws
 /// <see cref="ObjectDisposedException"/>, and its reads end with nothing.</summary>
 public sealed class Handle : IAsyncDisposable
@@ -314,12 +313,9 @@ public sealed class Handle : IAsyncDisposable
 
     public long Consumer { get; }
 
-    /// <summary>How long a take holds unless its taker renews it.</summary>
-    public TimeSpan Lease => kernel.Lease;
-
     /// <summary>Sends as the consumer; an attachment travels beside the message, never in the record.</summary>
     public async Task<Sent> SendAsync(Message message, IDisposable? attachment = null) =>
-        await Attached(attachment).Run(this, new Command.Send(Consumer, message), attachment).ConfigureAwait(false);
+        await Attached(attachment).Run(this, new Command.Send(Consumer, message, Attached: attachment is not null), attachment).ConfigureAwait(false);
 
     /// <summary>Sends as the consumer and awaits, once, the answer or the kernel's word on it (refused, timed out, ended, interrupted; released or refused
     /// for a held message that is no request), never <see cref="OperationCanceledException"/>: a cancel sends the consumer's own `kernel.withdraw`, and once
@@ -340,7 +336,7 @@ public sealed class Handle : IAsyncDisposable
     /// it goes back to the kernel's keeping once the give-back is in the record, for the next take: the reader no longer holds it.</summary>
     public async Task<Sent> GiveBack(long receipt, DateTimeOffset at) => await Attached().Run(this, new Command.GiveBack(Consumer, receipt, at)).ConfigureAwait(false);
 
-    /// <summary>Renews a take's lease, <see cref="Lease"/> from now.</summary>
+    /// <summary>Renews a take's lease from now: its group's lease length, or the open's for what is about the consumer.</summary>
     public async Task<Sent> Renew(long receipt) => await Attached().Run(this, new Command.Renew(Consumer, receipt)).ConfigureAwait(false);
 
     /// <summary>The kernel, while the handle is attached; detached, what a send would carry is disposed. One asked just as it detaches is the loop's to drop.</summary>

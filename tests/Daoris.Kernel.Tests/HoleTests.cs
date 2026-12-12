@@ -42,31 +42,4 @@ public sealed class HoleTests
         var mine = b.S.Conditions.All.Single(x => x.SetBy == a);
         Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Verb(Kinds.ConditionRetire, new { id = mine.Id })).Verdict);   // a descends from the tester
     }
-
-    [Fact]
-    public void One_holders_always_answers_only_what_that_holder_was_asked()
-    {
-        var b = new Bench();
-        var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
-        b.Bind("reviewers", reviewer);
-        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "note@1") with { Holder = "reviewers" },
-            Rule(Effect.Ask, "note@1") with { Holder = "asks" });
-        b.Send(a, Note(c));
-        b.Answer(reviewer, b.At("reviewers", Kinds.Ask).Single().Seq, "always");
-        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
-        b.Send(a, Note(c));
-        Assert.Equal(2, b.Asks.Count());   // the second note still asks the other holder
-    }
-
-    [Fact]
-    public void A_holder_asked_by_a_rule_that_only_stops_never_alone_allows()
-    {
-        var b = new Bench();
-        var (a, c, reviewer) = (b.Start(), b.Start(), b.Start());
-        b.Bind("reviewers", reviewer);
-        b.Policy(Rule(Effect.Ask, "note@1") with { Holder = "reviewers" });
-        var sent = b.Send(a, Note(c));
-        b.Answer(reviewer, b.At("reviewers", Kinds.Ask).Single().Seq, "once");
-        Assert.Equal("held", b.Outcome(sent.Seq));   // nothing allows note@1, so the fallback holder is asked too
-    }
 }

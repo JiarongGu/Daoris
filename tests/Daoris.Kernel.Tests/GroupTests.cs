@@ -20,7 +20,8 @@ public sealed class GroupTests
         foreach (var (member, i) in members.Select((m, i) => (m, i))) Assert.Equal(Verdict.Delivered, b.Join(i < 3 ? "reviewers" : "auditors", member).Verdict);
         var work = b.Send(b.Tester, Broadcast("work.review@1")).Seq;
         var takes = members.Select(b.Read).ToList();
-        Assert.Equal(([work], [work]), (takes[..3].OfType<Take>().Select(t => t.Seq).ToArray(), takes[3..].OfType<Take>().Select(t => t.Seq).ToArray()));
+        Assert.Equal([work, work], takes.OfType<Take>().Select(t => t.Seq));
+        Assert.Equal((1, 1), (takes[..3].Count(t => t is not null), takes[3..].Count(t => t is not null)));   // one member of each group
         foreach (var take in takes.OfType<Take>()) Assert.Equal(Verdict.Delivered, b.Ack(take.Taker, take.Receipt).Verdict);
         Assert.All(members, member => Assert.Null(b.Read(member)));   // acknowledged in each group: read by no one again
     }
@@ -34,7 +35,7 @@ public sealed class GroupTests
         b.Group("reviewers", ["work.*"], limit: 2);
         b.Join("reviewers", first);
         var held = b.Take(first, b.Send(a, Broadcast("work.review@1")).Seq);
-        Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Verb("kernel.group.leave", new { group = "reviewers", consumer = first })).Verdict);
+        Assert.Equal(Verdict.Delivered, b.Send(b.Tester, Verb(Kinds.GroupLeave, new { group = "reviewers", consumer = first })).Verdict);
         var request = b.Send(a, Request(Broadcast("work.review@1", "task-2"), b.Now.AddMinutes(5))).Seq;
         Assert.Null(b.Read(first));   // left: it takes nothing new
         Assert.Equal(Verdict.Delivered, b.Ack(first, held).Verdict);   // what it held stays its to acknowledge
@@ -83,7 +84,7 @@ public sealed class GroupTests
     public void A_join_a_rule_refuses_reads_nothing()
     {
         var b = new Bench();
-        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Deny, "kernel.group.join", when: [new Test("msg.kinds", Op.Has, Value.Of("secret.*"))]));
+        b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Deny, Kinds.GroupJoin, new Test("msg.kinds", Op.Has, Value.Of("secret.*"))));
         var (a, c) = (b.Start(), b.Start());
         b.Group("vault", ["secret.*"]);
         b.Group("notes", ["note.*"]);
@@ -110,20 +111,5 @@ public sealed class GroupTests
         b.Pass(TimeSpan.FromMinutes(5));   // no take: its take-by time still ran
         Assert.Equal(request, b.Told(a, Kinds.TimedOut).Single().Message.Re);
         Assert.Null(b.Read(c));   // ended untaken: skipped
-    }
-
-    [Fact]
-    public void A_take_from_a_group_holds_the_groups_lease_and_a_take_of_what_is_about_its_taker_the_opens()
-    {
-        var b = new Bench();
-        b.Policy(Rule(Effect.Allow, "*"));
-        var (a, c) = (b.Start(), b.Start());
-        b.Group("quick", ["work.*"], lease: FakeClock.Lease / 4);
-        b.Join("quick", c);
-        var (work, own) = (b.Send(a, Request(Broadcast("work.run@1"), b.Now.AddHours(2))).Seq, b.Send(a, Request(About(c, "work.run@1", "task-2"), b.Now.AddHours(2))).Seq);
-        b.Take(c, work);
-        b.Take(c, own);
-        b.Pass(FakeClock.Lease / 4);
-        Assert.Equal(("interrupted", "started"), (b.Outcome(work), b.Outcome(own)));
     }
 }
