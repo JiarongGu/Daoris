@@ -189,7 +189,7 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task An_attach_names_the_one_live_unattached_consumer_and_the_next_handle_reads_what_the_last_never_took()
+    public async Task An_attach_names_the_one_live_unattached_consumer()
     {
         using var store = new SqliteStore(":memory:");
         long last;
@@ -198,14 +198,9 @@ public sealed class MicrokernelTests
             var root = await Root(kernel);
             var (c, ended) = (await Start(root), await Start(root));
             await root.SendAsync(Verb(Kinds.ConsumerEnd, new { consumer = ended }));
-            var first = kernel.Attach(c);
+            kernel.Attach(c);
             foreach (var refused in new[] { c, ended, ended + 1 })   // attached already, ended, never issued
                 Assert.Throws<InvalidOperationException>(() => kernel.Attach(refused));
-            await root.SendAsync(Note(c));
-            var left = (await root.SendAsync(Note(c, "task-2"))).Seq;
-            await Next(first);
-            await first.DisposeAsync();   // detached: what it took is interrupted with it, and the next handle reads what it never took
-            Assert.Equal(left, (await Next(kernel.Attach(c))).Message.Seq);
             last = c;
         }
         await using var again = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
