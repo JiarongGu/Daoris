@@ -38,9 +38,6 @@ sealed class Sessions(Handle handle, TimeSpan lease)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
 
-    /// <summary>The live sessions by their consumers' ids, which an ask names its levels by.</summary>
-    readonly Dictionary<long, Session> consumers = [];
-
     /// <summary>Each registered profile's set: the id the kernel gave its first rule, and its doors in their rules' order, so a rule an ask names maps back to
     /// its door.</summary>
     readonly Dictionary<string, (long First, ImmutableArray<string> Doors)> sets = [];
@@ -119,7 +116,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                     if (!rules.IsEmpty && !Carried(profile.ProfileHash)) await Retire(profile.ProfileHash).ConfigureAwait(false);
                     throw;
                 }
-                live[key] = consumers[id] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
+                live[key] = session = new(role, place, attrs, !rules.IsEmpty, Given.Of(id, profile, revision));
             }
             catch (Exception e)
             {
@@ -151,7 +148,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                 };
                 var attrs = new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{was.Consumer}},"attrs":{{now.Attrs.ToJson()}}}""" };
                 if (now.Profile != was.Profile) await Carry(profile, rules, attrs).ConfigureAwait(false);
-                live[key] = consumers[was.Consumer] = now;
+                live[key] = now;
                 if (now.Profile != was.Profile && was.Ruled && !Carried(was.Profile)) await Retire(was.Profile).ConfigureAwait(false);
                 if (now.Given.GivenHash != was.Given.GivenHash)
                     await handle.SendAdmittedAsync(new Message(ConfigurationService.GivenChanged, key.Session) { About = was.Consumer, Body = now.Given.ToBody() })
@@ -208,7 +205,6 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         if (sent.Verdict != Verdict.Admitted && sent.Reason != Core.OnlyLiveEnds)
             throw new InvalidOperationException($"consumer {session.Consumer} did not end: {sent.Reason}");
         live.Remove(key);
-        consumers.Remove(session.Consumer);
         if (session.Ruled && !Carried(session.Profile)) await Retire(session.Profile).ConfigureAwait(false);
     }
 
@@ -221,7 +217,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     {
         var asked = ask["asked"]!.AsArray().Select(a => (Rule: a!["rule"]!.GetValue<long>(), Level: a["level"]!.GetValue<long>())).ToList();
         var levels = asked.Select(a => a.Level).Concat(ask["lacking"]!.AsArray().Select(l => l!.GetValue<long>()));
-        if (levels.Select(l => consumers.GetValueOrDefault(l)).OfType<Session>().FirstOrDefault() is not { } session) return null;
+        if (levels.Select(l => live.Values.FirstOrDefault(s => s.Consumer == l)).OfType<Session>().FirstOrDefault() is not { } session) return null;
         var doors = sets.TryGetValue(session.Profile, out var set)
             ? asked.Select(a => a.Rule - set.First).Where(i => i >= 0 && i < set.Doors.Length).Select(i => set.Doors[(int)i]) : [];
         return (session, [.. doors.Distinct()]);
