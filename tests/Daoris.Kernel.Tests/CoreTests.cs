@@ -265,7 +265,8 @@ public sealed class CoreTests
             (Asked("note@1"), five, withdraw), (Asked("hold@1"), five, withdraw), (Asked("note@1", due: 1), five, withdraw),   // open, held, a timer
             (Asked("note@1"), five, (b, _, c, _) => Assert.Null(b.Read(c))),   // its read: never taken
             (Asked("hold@1"), five, tick),   // its asks close with it, long before their own wait
-            (held, five, tick),   // a held message's ask nobody takes
+            (held, five, tick),   // a held message's asks nobody takes
+            (held, five, (b, _, _, _) => Assert.Null(b.Read(b.Tester))),   // its two asks, both the tester's to read: the one the first's end closed is skipped
             (unallowed, Core.AskWait, tick),   // the fallback's ask, at the wait an ask has where its rules give none
             (caught, five, (b, a, c, seq) =>   // a late tick: never caught by the sink and taken
             {
@@ -277,7 +278,9 @@ public sealed class CoreTests
         {
             var b = new Bench();
             var (a, c) = (b.Start(), b.Start());
-            b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw), Rule(Effect.Ask, "ask@1") with { Holder = "asks", AskFor = five });
+            b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw), Rule(Effect.Ask, "ask@1") with { Holder = "asks", AskFor = five },
+                Rule(Effect.Ask, "ask@1") with { Holder = "reviewers", AskFor = five });
+            b.Bind("reviewers", b.Tester);
             b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = c, sink = true }));
             var seq = b.Send(a, sent(b, c)).Seq;
             b.Now += wait;

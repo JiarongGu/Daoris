@@ -651,12 +651,14 @@ public static partial class Core
     }
 
     /// <summary>A read takes the next message the consumer may read. A request read where it waits is its take, its act's start recorded before the reader
-    /// sees it; expiry comes first, so one past its deadline ends timed out and the read goes on.</summary>
+    /// sees it; expiry comes first, so one past its deadline ends timed out and the read goes on, each row after it checked again, since that end may have
+    /// closed it too (an ask beside it).</summary>
     static Take? Read(State s, Changes x, long consumer, DateTimeOffset now)
     {
         if (!s.Live(consumer)) return null;
-        foreach (var (reader, row) in Readable(s, consumer, now).ToList())
+        foreach (var (reader, seen) in Readable(s, consumer, now).ToList())
         {
+            if (s.Row(reader is null ? consumer : null, reader, seen.Seq) is not { } row) continue;
             if (!s.Requests.TryGetValue(row.Seq, out var r) || r.Holder != reader)
                 return Keep(s, new Take(++s.LastTake, consumer, reader, row.Seq, false, row.Attempts + 1, now + s.Lease));
             if (r.Deadline > now) return Taking(s, x, r, consumer, reader, row.Attempts + 1, now);
