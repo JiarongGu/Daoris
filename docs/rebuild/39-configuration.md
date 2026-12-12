@@ -39,10 +39,10 @@ by their attributes.
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast`: `provider`, `model`, `effort`: who plays the role.
-  A door is declared once (`"doors"` at a scope's top, each `{ "address", "kind", "is": "tool" | "mcp" | "plugin" }`):
-  a public bus entry by address and kind, and what it is (a tool, an MCP server, a plugin's interface). A harness's own
-  tools are not doors. Only the compiler writes the gate's fields. `queues` joins the shape with slice 9; until then a
-  file holding it is refused.
+  A door is declared once (`"doors"` at a scope's top, each `{ "kind", "is": "tool" | "mcp" | "plugin" }`): a public
+  bus entry by its kind, a kind or a glob (`mcp.*`), and what it is (a tool, an MCP server, a plugin's interface). A
+  harness's own tools are not doors. Only the compiler writes the gate's fields. `queues` joins the shape with slice 9;
+  until then a file holding it is refused.
 - **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
   then the role's block; later wins by key. A variable's `false` in `env` removes it and a narrower entry restores it; a
   door's `false` stays in the profile, refused, for the compiler's deny, until a narrower cell says otherwise. Each
@@ -77,7 +77,7 @@ by their attributes.
 
 ## Rules and the charter
 - **One set per profile.** The compiler turns a profile into one rule set, each rule testing `consumer.profile` at
-  the session's own level: a door `"allow"` an allow on its address and kind, `"ask"` an ask held by `config.asks`,
+  the session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask held by `config.asks`,
   `false` a deny; `full` adds an allow for everything else, `restricted` does not. A set no live session carries is
   retired. A stored rule ends with its setter, at the open too, so the last run's sets ended with configuration's
   consumer of that run, and configuration registers the sets its live sessions carry afresh at each start.

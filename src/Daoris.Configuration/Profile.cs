@@ -22,7 +22,7 @@ public sealed record Place(string? Workspace = null, string? Repository = null, 
 public sealed record Origin(string File, string Path);
 
 /// <summary>A declared door and its cell.</summary>
-public sealed record Door(string Address, string Kind, DoorIs Is, Cell Cell);
+public sealed record Door(string Kind, DoorIs Is, Cell Cell);
 
 /// <summary>What a session of a role at a place is given and allowed. Each key a file set keeps its origin under its name here (`harness`,
 /// `doors.&lt;door&gt;`, `env.&lt;variable&gt;`, `cast.&lt;field&gt;`), a key with none being Daoris's default, and each door's declaration under
@@ -66,7 +66,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.Cast.Model is { } model) { cast = cast with { Model = model }; Set("cast.model"); }
             if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
         }
-        var doors = declared.ToImmutableSortedDictionary(d => d.Key, d => new Door(d.Value.Address, d.Value.Kind, d.Value.Is, cells.GetValueOrDefault(d.Key, Cell.Allow)),
+        var doors = declared.ToImmutableSortedDictionary(d => d.Key, d => new Door(d.Value.Kind, d.Value.Is, cells.GetValueOrDefault(d.Key, Cell.Allow)),
             StringComparer.Ordinal);
         return new(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast,
             origins.Where(o => !o.Key.StartsWith("doors.", StringComparison.Ordinal) || doors.ContainsKey(o.Key["doors.".Length..]))

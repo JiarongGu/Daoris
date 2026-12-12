@@ -12,8 +12,8 @@ public enum Cell { Refused, Ask, Allow }
 /// <summary>What a door is: a tool, an MCP server or a plugin's interface.</summary>
 public enum DoorIs { Tool, Mcp, Plugin }
 
-/// <summary>A door, declared once at a scope's top: a public bus entry by address and kind, and what it is.</summary>
-public sealed record Declaration(string Address, string Kind, DoorIs Is);
+/// <summary>A door, declared once at a scope's top: a public bus entry by its kind (a kind or a glob), and what it is.</summary>
+public sealed record Declaration(string Kind, DoorIs Is);
 
 /// <summary>Who plays the role.</summary>
 public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null);
@@ -84,9 +84,8 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
         Declaration Declaration(JsonElement e, string at)
         {
-            var keys = Fields(e, at, ["address", "kind", "is"]);
-            return new(Text(keys.GetValueOrDefault("address"), Join(at, "address"), "a text"), Text(keys.GetValueOrDefault("kind"), Join(at, "kind"), "a text"),
-                One(Kinds, keys.GetValueOrDefault("is"), Join(at, "is")));
+            var keys = Fields(e, at, ["kind", "is"]);
+            return new(Text(keys.GetValueOrDefault("kind"), Join(at, "kind"), "a text"), One(Kinds, keys.GetValueOrDefault("is"), Join(at, "is")));
         }
 
         /// <summary>An object's keys, none where it is absent; a key held twice is refused, and where keys are named, any other.</summary>

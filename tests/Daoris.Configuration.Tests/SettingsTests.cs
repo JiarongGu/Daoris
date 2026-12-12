@@ -4,7 +4,7 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class SettingsTests
 {
-    const string Declares = """ "doors": { "d": { "address": "tools", "kind": "tool.run@1", "is": "tool" } } """;
+    const string Declares = """ "doors": { "d": { "kind": "tool.run@1", "is": "tool" } } """;
 
     static string Text(params string[] parts) => "{ \"version\": 1" + string.Concat(parts.Select(p => ", " + p)) + " }";
 
@@ -50,15 +50,14 @@ public sealed class SettingsTests
     }
 
     [Theory]
-    [InlineData(""" "doors": { "d": { "address": "mcp", "kind": "mcp.call@1", "is": "mcp" } } """, "d=mcp mcp.call@1 Mcp Allow",
-        "declared.d=settings/repositories/r.json doors.d")]
-    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=tools tool.run@1 Tool Allow", "declared.d=settings/machine.json doors.d")]
+    [InlineData(""" "doors": { "d": { "kind": "mcp.*", "is": "mcp" } } """, "d=mcp.* Mcp Allow", "declared.d=settings/repositories/r.json doors.d")]
+    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=tool.run@1 Tool Allow", "declared.d=settings/machine.json doors.d")]
     public void The_doors_are_the_declared_ones_each_as_its_narrowest_declaration_says_with_that_declarations_origin(string repository, string doors, string origins)
     {
         var profile = Profile.Resolve([SettingsFile.Read(Text(Declares), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
             new Place("w", Repository: "r"), "builder");
 
-        Assert.Equal(doors, string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Address} {d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
+        Assert.Equal(doors, string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
         Assert.Equal(origins, string.Join("; ", profile.Origins.Select(o => $"{o.Key}={o.Value.File} {o.Value.Path}")));
     }
 
@@ -86,11 +85,11 @@ public sealed class SettingsTests
     {
         var profile = Profile.Resolve([
             SettingsFile.Read(Text(Declares), Scope.Machine),
-            SettingsFile.Read(Text(""" "doors": { "e": { "address": "mcp", "kind": "mcp.call@1", "is": "mcp" } } """), Scope.Workspace("w")),
+            SettingsFile.Read(Text(""" "doors": { "e": { "kind": "mcp.call@1", "is": "mcp" } } """), Scope.Workspace("w")),
         ], new Place("w"), "builder");
 
         Assert.Equal(Harness.Full, profile.Harness);
-        Assert.Equal(new Dictionary<string, Door> { ["d"] = new("tools", "tool.run@1", DoorIs.Tool, Cell.Allow), ["e"] = new("mcp", "mcp.call@1", DoorIs.Mcp, Cell.Allow) },
+        Assert.Equal(new Dictionary<string, Door> { ["d"] = new("tool.run@1", DoorIs.Tool, Cell.Allow), ["e"] = new("mcp.call@1", DoorIs.Mcp, Cell.Allow) },
             profile.Doors);
         Assert.Empty(profile.Env);
         Assert.Equal(new Cast(), profile.Cast);
@@ -99,7 +98,7 @@ public sealed class SettingsTests
 
     const string Base = """
         { "version": 1,
-          "doors": { "d": { "address": "tools", "kind": "tool.run@1", "is": "tool" }, "e": { "address": "mcp", "kind": "mcp.call@1", "is": "mcp" } },
+          "doors": { "d": { "kind": "tool.run@1", "is": "tool" }, "e": { "kind": "mcp.call@1", "is": "mcp" } },
           "defaults": { "harness": "full", "doors": { "d": "ask" }, "env": { "A": "1", "B": "2" }, "cast": { "provider": "p", "model": "m1" } } }
         """;
 
@@ -107,8 +106,8 @@ public sealed class SettingsTests
         {
           "defaults": { "cast": { "model": "m1",   "provider": "p" }, "env": { "B": "2", "A": "1" },
                         "doors": { "d": "ask" }, "harness": "full" },
-          "doors": { "e": { "is": "mcp", "kind": "mcp.call@1", "address": "mcp" },
-                     "d": { "kind": "tool.run@1", "address": "tools", "is": "tool" } },
+          "doors": { "e": { "is": "mcp", "kind": "mcp.call@1" },
+                     "d": { "kind": "tool.run@1", "is": "tool" } },
           "version": 1
         }
         """;
