@@ -247,31 +247,37 @@ public sealed class CoreTests
     [Fact]
     public void Expiry_comes_first_a_request_past_its_deadline_that_no_one_took_ends_timed_out_at_whichever_door_reaches_it()
     {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw), Rule(Effect.Ask, "ask@1") with { Holder = "asks", AskFor = TimeSpan.FromMinutes(5) });
-        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = c, sink = true }));
-        Message Asked(string kind, int due = 0) => About(c, kind) with { Request = true, Deadline = b.Now.AddMinutes(5), Due = due > 0 ? b.Now.AddMinutes(due) : null };
-        long Sent(Message m) => b.Send(a, m).Seq;
-        void Withdraw(long seq) => b.Send(a, Verb(Kinds.Withdraw, new { seq }));
-        void Tick(long _) => b.Step(new Command.Tick());
-        var caught = new Message("note@1", "tool.edit", "task-1") { Request = true, Due = b.Now.AddMinutes(1), Deadline = b.Now.AddMinutes(5) };
-        Take? read = null;
-        (long Seq, Action<long> Door)[] doors =
+        static Func<Bench, long, Message> Asked(string kind, int due = 0) => (b, c) =>
+            About(c, kind) with { Request = true, Deadline = b.Now.AddMinutes(5), Due = due > 0 ? b.Now.AddMinutes(due) : null };
+        Func<Bench, long, Message> held = (_, c) => About(c, "ask@1"), unallowed = (_, c) => About(c, "hold@1"),
+            caught = (b, _) => new("note@1", "tool.edit", "task-1") { Request = true, Due = b.Now.AddMinutes(1), Deadline = b.Now.AddMinutes(5) };
+        Action<Bench, long, long, long> withdraw = (b, a, _, seq) => b.Send(a, Verb(Kinds.Withdraw, new { seq })), tick = (b, _, _, _) => b.Step(new Command.Tick());
+        var five = TimeSpan.FromMinutes(5);
+        (Func<Bench, long, Message> Sent, TimeSpan Wait, Action<Bench, long, long, long> Door)[] doors =   // a door is handed the bench, the asker, the reader, the seq
         [
-            (Sent(Asked("note@1")), Withdraw), (Sent(Asked("hold@1")), Withdraw), (Sent(Asked("note@1", due: 1)), Withdraw),   // open, held, a timer
-            (Sent(Asked("note@1")), _ => read = b.Read(c)),   // its read: never taken
-            (Sent(Asked("hold@1")), Tick),   // its asks close with it, long before their own wait
-            (Sent(About(c, "ask@1")), Tick),   // a held message's ask nobody takes
-            (Sent(caught), Tick),   // a late tick: never caught by the sink and taken
+            (Asked("note@1"), five, withdraw), (Asked("hold@1"), five, withdraw), (Asked("note@1", due: 1), five, withdraw),   // open, held, a timer
+            (Asked("note@1"), five, (b, _, c, _) => Assert.Null(b.Read(c))),   // its read: never taken
+            (Asked("hold@1"), five, tick),   // its asks close with it, long before their own wait
+            (held, five, tick),   // a held message's ask nobody takes
+            (unallowed, Core.AskWait, tick),   // the fallback's ask, at the wait an ask has where its rules give none
+            (caught, five, (b, a, c, seq) =>   // a late tick: never caught by the sink and taken
+            {
+                tick(b, a, c, seq);
+                Assert.Equal(["scheduled", "timed_out"], b.All.Decisions.Where(d => d.Seq == seq).Select(d => d.Outcome));
+            }),
         ];
-        b.Now += TimeSpan.FromMinutes(5);
-        foreach (var (seq, door) in doors) door(seq);
-        b.Step(new Command.Tick());
-        Assert.All(doors, d => Assert.Equal(Kinds.TimedOut, b.All.Messages.Single(m => m.Message.Re == d.Seq && m.Message.About == a).Message.Kind));
-        Assert.Null(read);
-        Assert.Equal(["scheduled", "timed_out"], b.All.Decisions.Where(d => d.Seq == doors[^1].Seq).Select(d => d.Outcome));
-        Assert.Empty(b.S.Requests);
+        foreach (var (sent, wait, door) in doors)   // each on a bench of its own, asserted once its door is passed, so no tick but its own door reaches it
+        {
+            var b = new Bench();
+            var (a, c) = (b.Start(), b.Start());
+            b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw), Rule(Effect.Ask, "ask@1") with { Holder = "asks", AskFor = five });
+            b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = c, sink = true }));
+            var seq = b.Send(a, sent(b, c)).Seq;
+            b.Now += wait;
+            door(b, a, c, seq);
+            Assert.Equal(Kinds.TimedOut, b.All.Messages.Single(m => m.Message.Re == seq && m.Message.About == a).Message.Kind);
+            Assert.Empty(b.S.Requests);
+        }
     }
 
     [Fact]
