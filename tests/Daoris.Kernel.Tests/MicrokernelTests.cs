@@ -200,6 +200,28 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
+    public async Task A_handle_that_attaches_while_the_last_one_leaves_keeps_its_own_takes_and_calls()
+    {
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
+        var (root, caller, reader) = await Callers(kernel);
+        await root.SendAsync(Note(reader.Consumer));
+        var leaving = Task.Run(() => reader.DisposeAsync().AsTask());
+        var patience = Patience.Token;
+        Handle? next = null;
+        while (next is null)   // attached the moment the consumer's slot is free, while the last handle may still be leaving
+            try { next = kernel.Attach(reader.Consumer); }
+            catch (InvalidOperationException) when (!patience.IsCancellationRequested) { }
+        var taken = await Next(next);
+        var call = next.CallAsync(Act(caller.Consumer));
+        await leaving;
+        var act = await Next(caller);   // read once the last handle's leave was stepped, and its cut with it
+        Assert.Equal(Verdict.Delivered, (await next.Acknowledge(taken.Receipt)).Verdict);   // its own take, not cut with the last handle's
+        await caller.Acknowledge(act.Receipt, Answered("mine"));
+        Assert.Equal("mine", (await call.WaitAsync(Patience.Token)).Reply?.Message.Body);   // and its own call
+    }
+
+    [Fact]
     public async Task An_answer_to_a_call_whose_handle_detached_is_its_consumers_next_handle_to_read()
     {
         using var store = new SqliteStore(":memory:");

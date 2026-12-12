@@ -82,11 +82,13 @@ public sealed class Microkernel : IAsyncDisposable
         throw Stopped();
     }
 
-    /// <summary>A handle disposed: detached at once, so it does nothing more and the consumer may have another, and gone from the loop in order.</summary>
+    /// <summary>A handle disposed: detached at once, so it does nothing more and the consumer may have another, and gone from the loop in order. Its leave
+    /// is queued before its slot is free, so all the consumer's next handle asks comes after it, and the cut gathered at the leave holds nothing of that one's.</summary>
     internal void Leave(Handle handle)
     {
-        handle.Detach();
-        if (attached.TryRemove(new(handle.Consumer, handle))) queue.Writer.TryWrite(new Work.Leave(handle));
+        if (!handle.Detach()) return;
+        queue.Writer.TryWrite(new Work.Leave(handle));
+        attached.TryRemove(new(handle.Consumer, handle));
     }
 
     internal async Task<Sent> Run(Handle by, Command command, IDisposable? attachment = null, Waits.Caller? caller = null)
@@ -300,7 +302,7 @@ public sealed class Microkernel : IAsyncDisposable
 public sealed class Handle : IAsyncDisposable
 {
     readonly Microkernel kernel;
-    volatile bool detached;
+    int detached;
 
     internal Handle(Microkernel kernel, long consumer)
     {
@@ -325,7 +327,7 @@ public sealed class Handle : IAsyncDisposable
 
     /// <summary>Takes the next message the consumer may read, waiting until there is one, and hands it over once the take is in the record; a take the record
     /// refuses waits on. None once the handle is detached, its consumer ended or the kernel stopped.</summary>
-    public Task<Read?> ReadAsync() => detached ? Task.FromResult<Read?>(null) : kernel.Read(this);
+    public Task<Read?> ReadAsync() => Detached ? Task.FromResult<Read?>(null) : kernel.Read(this);
 
     /// <summary>Ends a take: a request taken with its answer, which the kernel makes about the request's maker, `re` the request, what goes beside it its
     /// caller's (refused late where the request ended first); anything else with none. A receipt not of a take this consumer holds changes nothing.</summary>
@@ -341,12 +343,15 @@ public sealed class Handle : IAsyncDisposable
     /// <summary>The kernel, while the handle is attached; detached, what a send would carry is disposed. One asked just as it detaches is the loop's to drop.</summary>
     Microkernel Attached(IDisposable? attachment = null)
     {
-        if (!detached) return kernel;
+        if (!Detached) return kernel;
         Attachments.Drop(attachment);
         throw new ObjectDisposedException(nameof(Handle));
     }
 
-    internal void Detach() => detached = true;
+    bool Detached => Volatile.Read(ref detached) != 0;
+
+    /// <summary>Detaches the handle: true the first time only.</summary>
+    internal bool Detach() => Interlocked.Exchange(ref detached, 1) == 0;
 
     public ValueTask DisposeAsync()
     {
