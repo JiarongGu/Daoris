@@ -102,8 +102,9 @@ by their attributes.
   the session's own level: a door `"allow"` an allow on its kind, `"ask"` an ask (the kernel's `gate.ask`, which
   `config.asks` reads), `false` a deny; `full` adds an allow for everything else, which a door's deny wins over and
   its ask stands beside, `restricted` does not. A set no live session carries is retired. A stored rule ends with its
-  setter, at the open too, so the last run's sets ended with configuration's consumer of that run, and configuration
-  registers the sets its live sessions carry afresh at each start.
+  setter, at the open too, so the last run's sets ended with configuration's consumer of that run. At a start no session
+  is live, since every consumer lives one run: a set is registered at the first prepare whose profile no live session
+  carries.
 - **The charter is fixed**, built from no file: its members are Daoris's own services, each given by its attributes
   (`service`: `hal`, then `config`), which its rules test (`consumer.<attr>`) so their messages pass, one allow of any
   kind for each and nothing else (`Services.Charter`). Each open makes them afresh, with new ids the surface
@@ -133,8 +134,8 @@ says which. A program already running behind a door later closed is the runtime'
 ## Asks and "always"
 Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once
 with a sentence, the session found by a level the ask names (a rule asked there, or none allowing there), so a helper's
-is found by its session's level. Otherwise configuration sends the request
-`config.ask@1` to root (the window): what the act is, what yes and no do, and the scopes "always" may take. Once
+is found by its session's level. Otherwise configuration makes the request `config.ask@1`, which the window's group
+reads (note 40): what the act is, what yes and no do, and the scopes "always" may take. Once
 discharges the ask and stores nothing. Always writes the door's cell `"allow"` into a grants file: this role (the
 machine's), this role in this workspace, or this role in this repository or room, each offered only where the session's
 cell resolves to `allow` with the grant written there, then reloads and discharges the ask.
@@ -177,7 +178,7 @@ comes (the runtime, layer 3), as Hal's did.
    restricted session's refused at once with its sentence (`ConfigurationService.Never`) and any other answered no
    until slice 7.
 6. A change while running.
-7. Asks to root, and "always".
+7. Asks: configuration's request `config.ask@1`, which the window's group reads, and "always".
 8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`).
 9. Queues.
 
