@@ -76,26 +76,27 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   would route it, so a sink never takes it). The kernel's notices (`kernel.refused`, `timed_out`, `ended`,
   `interrupted`, `released`) are about one consumer, the maker, and for `kernel.ended` the taker as well, and are
   written only while it lives.
-- **Reading** (`Core.cs`, `Microkernel.cs`) is from the record, at least once, in the record's order across what is about
-  a handle's consumer and the addresses bound to it. What is at an address is owed in the record; what is about a
+- **Reading** (`Core.cs`, `Microkernel.cs`) is from the record, at least once, in the record's order across what is
+  about a handle's consumer and the addresses bound to it. What is at an address is owed in the record; what is about a
   consumer is owed in memory only, since it lives one run. A read takes (D26): `Handle.ReadAsync` waits until the
   consumer may read something, the loop steps its take, and the reader has a `Read` once the take is in the record: the
   message, its receipt (a take id, unique to the take), the how-many-th read it is, what its sender attached, whether it
-  is the take of a request where it waits (`Read.Request`; an observer's copy is not), and for that take a token. A taken message is read again only once it is given back; the take of a
-  request records that its act started. The taker ends the take by its receipt: `Acknowledge(receipt, answer?)`, a
-  request with its answer, which ends it answered and is about its maker, and anything else with none; or
-  `GiveBack(receipt, at)`, read again no sooner than the time given. A receipt not of a take the consumer holds changes
-  nothing, so a late acknowledgement never ends a later take. A take holds a lease, the length its opener gives
-  (`Microkernel.Open`, until groups give their own), which its taker renews (`Handle.Renew`) while it works; a lapse is
-  its taker going: a request it took is interrupted, and, until design 61's slice 6, anything else is read again, as a
-  take whose handle detached is read by the consumer's next handle. A lapse comes first: a renewal, an acknowledgement
-  or a give-back that reaches a take past its lease ahead of the tick finds it released, as the tick would have left it,
-  and neither revives it, answers it nor puts it back. A sender may attach a live object to a message
-  (`Attachments.cs`; a stream, say), and a taker to an answer: kept in memory only, it is given to the reader whose take
-  of it the kernel accepts where it waits, never an observer, and taken back with a give-back for the next take, an
-  answer's to the call it ends, and disposed when its message ends first or the kernel stops (`38-hal-service.md`). An act caught in place (an address bound as a sink) is
-  taken by the sink's holder as it is written, its verdict its permit; where the holder sent it, its send's answer
-  carries the take's receipt (`Sent.Made`).
+  is the take of a request where it waits (`Read.Request`; an observer's copy is not), and for that take a token. A
+  taken message is read again only once it is given back or, until slice 6, when its take lapses or its handle detaches;
+  the take of a request records that its act started. The taker ends the take by its receipt:
+  `Acknowledge(receipt, answer?)`, a request with its answer, which ends it answered and is about its maker, and
+  anything else with none; or `GiveBack(receipt, at)`, read again no sooner than the time given. A receipt not of a take
+  the consumer holds changes nothing, so a late acknowledgement never ends a later take. A take holds a lease, the
+  length its opener gives (`Microkernel.Open`, until groups give their own), which its taker renews (`Handle.Renew`)
+  while it works; a lapse is its taker going: a request it took is interrupted, and, until design 61's slice 6, anything
+  else is read again, as a take whose handle detached is read by the consumer's next handle. A lapse comes first: a
+  renewal, an acknowledgement or a give-back that reaches a take past its lease ahead of the tick finds it released, as
+  the tick would have left it, and neither revives it, answers it nor puts it back. A sender may attach a live object to
+  a message (`Attachments.cs`; a stream, say), and a taker to an answer: kept in memory only, it is given to the reader
+  whose take of it the kernel accepts where it waits, never an observer, and taken back with a give-back for the next
+  take, an answer's to the call it ends, and disposed when its message ends first or the kernel stops
+  (`38-hal-service.md`). An act caught in place (an address bound as a sink) is taken by the sink's holder as it is
+  written, its verdict its permit; where the holder sent it, its send's answer carries the take's receipt (`Sent.Made`).
 - **A call** (`Handle.CallAsync`) sends a message and awaits its answer or the kernel's word on it (refused, timed out,
   ended, interrupted; released or refused for a held message that is no request). The core registers it at the send's
   step (`State.Calls`) and, as the request's answer or the kernel's word on it is written about the caller, gives it to

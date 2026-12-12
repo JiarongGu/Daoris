@@ -82,13 +82,14 @@ not yet taken has no taker to tell, and no read takes it once it ended.
 ## 2. Attachments
 A handle sends a message with an attachment beside it (`Handle.SendAsync(message, attachment)`): a live object (a
 stream, say), which the kernel keeps in memory only. It is given to the reader that takes the message where it waits,
-and to no observer, once the kernel's record holds the take (`Read.Attachment`), and an answer's (`Handle.Acknowledge`'s)
-goes to its caller with the answer (slice 4). An address bound again leaves it, with what waits there, to its new
-reader; a take the record refused leaves it the kernel's, and a take given back returns it to the kernel for the next. Only a send that writes a message keeps
-one (a resend with a key already used brings none). The kernel disposes one whose message ends first (refused,
-reaching no reader, a request ended untaken, its reader ended) and every one it holds when it stops, and
-goes on when one fails as it closes; a restart has none, so a reader whose take brings none where its kind needs one
-refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`): the right travels, never the bytes.
+and to no observer, once the kernel's record holds the take (`Read.Attachment`), and an answer's
+(`Handle.Acknowledge`'s) goes to its caller with the answer (slice 4). An address bound again leaves it, with what waits
+there, to its new reader; a take the record refused leaves it the kernel's, and a take given back returns it to the
+kernel for the next. Only a send that writes a message keeps one (a resend with a key already used brings none). The
+kernel disposes one whose message ends first (refused, reaching no reader, a request ended untaken, its reader ended)
+and every one it holds when it stops, and goes on when one fails as it closes; a restart has none, so a reader whose
+take brings none where its kind needs one refuses it. Unix sends a descriptor over a socket the same way (`SCM_RIGHTS`):
+the right travels, never the bytes.
 
 ## 3. The Hal service and its protocol
 - **Projects.** `src/Daoris.Hal.Protocol` references the kernel only; `src/Daoris.Hal.Service` references the kernel,
