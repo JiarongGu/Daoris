@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Daoris.Hal;
 using Daoris.Hal.Service;
@@ -39,17 +40,31 @@ sealed class Rig : IAsyncDisposable
     public Handle Config { get; }
     public Handle Runtime { get; }
 
+    /// <summary>The rig, its members started; then the runtime's stand-in joins a group watching what configuration tells while it runs.</summary>
     public static async Task<Rig> Open(MemoryFiles? files = null)
     {
         var rig = new Rig(files ?? new MemoryFiles());
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Files, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock)).RunAsync());
         rig.started = [.. rig.Set()];
+        await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
+        {
+            Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { "config.changed@1", ConfigurationService.Rejected }, watches = true }),
+        });
+        await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
         return rig;
     }
 
+    const string Watching = "told";
+
+    /// <summary>The next of what configuration tells while it runs, a change in force or a rejection, as the watching group reads it.</summary>
+    public async Task<Message> Told() => (await Runtime.ReadAsync().WaitAsync(Patience.Token) ?? throw new XunitException("the runtime's reads ended")).Message.Message;
+
     /// <summary>How many sets configuration holds rules under beyond those its start registered: one for each profile a live session carries.</summary>
-    public int Sets() => Set().Except(started).Count();
+    public int Sets() => Origins().Count;
+
+    /// <summary>The origins of those sets.</summary>
+    public List<string?> Origins() => [.. Set().Except(started)];
 
     IEnumerable<string?> Set() => Store.Load().Conditions.Where(c => c.SetBy == Config.Consumer).Select(c => c.Origin).Distinct();
 
@@ -58,12 +73,22 @@ sealed class Rig : IAsyncDisposable
     {
         var files = new MemoryFiles();
         await files.CreateFolderAsync(FilePath.Parse(Home) / Scope.Folder);
-        foreach (var (name, content) in settings)
-        {
-            await files.CreateFolderAsync((FilePath.Parse(Home) / name).Parent!.Value);
-            await files.WriteWholeAsync(FilePath.Parse(Home) / name, content);
-        }
+        foreach (var (name, content) in settings) await Put(files, name, content);
         return files;
+    }
+
+    /// <summary>A person's edit on disk while configuration runs: the file by its name under the home written whole, its folder made first, or deleted
+    /// where no text is given.</summary>
+    public async Task Edit(string name, string? text)
+    {
+        if (text is null) await Files.DeleteAsync(FilePath.Parse(Home) / name);
+        else await Put(Files, name, Encoding.UTF8.GetBytes(text));
+    }
+
+    static async Task Put(MemoryFiles files, string name, byte[] content)
+    {
+        await files.CreateFolderAsync((FilePath.Parse(Home) / name).Parent!.Value);
+        await files.WriteWholeAsync(FilePath.Parse(Home) / name, content);
     }
 
     /// <summary>A request of the runtime's, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its
