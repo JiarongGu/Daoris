@@ -22,8 +22,16 @@ by their attributes.
   rules its settings compile to, and joins each session to the queues its role serves. The runtime asks it for a session;
   nothing else reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
-  role, each key's origin), the compiler (a profile into one rule set) and the charter (fixed) are functions with no
-  bus, tested alone.
+  role, each key's origin), the compiler (a profile into one rule set), the charter (fixed) and the sessions' plans
+  are functions with no bus, tested alone. A plan (`Plans`) says, from the sessions' state (the attempts live, the sets
+  registered, the queues declared), what a prepare, a release, a reply refused late and a reload's switch are to do,
+  its steps in order: the set to register or retire, the consumer to open, switch or end, the queues to join, the
+  attempt as it is then kept, what to tell, and the set a step refused after the open retires once that consumer is
+  ended. An ask's plan is the session it reached, its doors, and the scopes offered or the sentence it is refused with
+  at once; the window's answer comes to the grant to write and how the kernel's ask is answered. `Sessions` carries a
+  plan out on the bus and records what each step came to (a set's first rule, the consumer opened, the attempt kept),
+  deciding nothing. Rejected: the kernel's model, one pure step over the whole state (`Core.Step`), since each of
+  configuration's steps waits on a kernel verdict before the next.
 - **Its files are its own.** Configuration holds a write lease and a watch on its folder under Daoris's home, through
   the Hal service (`38-hal-service.md`, section 8); no setting lives in a repository.
 - **Until it runs end to end, only permissions are judged** (`AGENTS.md`): a driver owns its agent's access to its
@@ -341,6 +349,11 @@ project when a caller outside it comes (the runtime, layer 3, or the window), as
    group as the settings are read, and joins the session's consumer to its role's queues after the open, a queue
    refused ending that consumer and retiring the set its prepare registered where no live session carries it. With it
    every slice is built, and this note's design is done.
+
+At configuration's end (2026-12-13) the decisions those slices built into `Sessions` and the ask's loop became the
+plans (Its shape): `Plans.Prepare`, `End`, `Late` and `Switch`, which `Sessions` carries out step by step, and
+`Plans.Ask` and `Answered`, which find what an ask reached and what the window's answer comes to. Nothing they do
+changed, and their bus cases became tables, one bus case kept per promise of the service.
 
 ## Left out, and to whom
 A repository's and a plugin's own rules (outside rules, this layer); how many sessions run (admission); applying what
