@@ -12,7 +12,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
+    <Compile Include="..\Daoris.Testing\FakeClock.cs" Link="FakeClock.cs" />
+    <Using Include="Daoris.Testing" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Plugins\Daoris.Plugins.csproj" />

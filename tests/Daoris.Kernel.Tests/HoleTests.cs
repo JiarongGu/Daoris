@@ -19,16 +19,6 @@ public sealed class HoleTests
     }
 
     [Fact]
-    public void A_set_of_rules_is_replaced_only_by_whoever_set_it()
-    {
-        var b = new Bench();
-        var a = b.Start();
-        b.Policy(Rule(Effect.Allow, Kinds.ConditionRegister), Rule(Effect.Allow, "note@1"));
-        b.Register(a, "policy", Rule(Effect.Deny, "other@1"));
-        Assert.Equal(2, b.S.Conditions.All.Count(x => x.Origin == "policy" && x.Effect == Effect.Allow));
-    }
-
-    [Fact]
     public void A_sender_retires_only_its_own_rules_and_those_below_it()
     {
         var b = new Bench();

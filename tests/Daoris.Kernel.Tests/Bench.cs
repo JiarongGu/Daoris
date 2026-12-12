@@ -5,16 +5,16 @@ using Xunit;
 namespace Daoris.Kernel.Tests;
 
 /// <summary>The core on a table: a state opened at a fixed time under a charter and the tests' lease, each command stepped through <see cref="Core.Step"/>,
-/// and every change kept, so a test reads what the record would hold. No loop, no store, no thread. The charter is the tests' opener: one member, the tester
-/// (`role` `tester`), who holds every act firmly and, unless the bench is made without it, makes the group `asks`, which reads `gate.ask`, and joins it at
-/// each open.</summary>
+/// and every change kept, so a test reads what the record would hold. No loop and no thread; each open reads its state back from a record of every change
+/// kept, as a restart does. The charter is the tests' opener: one member, the tester (`role` `tester`), who holds every act firmly and, unless the bench is
+/// made without it, makes the group `asks`, which reads `gate.ask`, and joins it at each open.</summary>
 sealed class Bench
 {
     public static readonly Charter Charter = new([Attrs.None.With("role", "tester")],
         [new Condition(0, Effect.Allow, new Match("*", [new Test("consumer.role", Op.Eq, Value.Of("tester"))]))]);
 
     readonly bool asks;
-    public readonly State S = new();
+    public State S { get; private set; } = new();
     public DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     public readonly Changes All = new();
 
@@ -26,9 +26,15 @@ sealed class Bench
 
     public long Tester { get; private set; }
 
-    /// <summary>A run begins: the last one's consumers end, the charter's are made afresh, and the new tester (its first member) joins `asks`.</summary>
+    /// <summary>A run begins on what the record holds, what memory alone kept gone: the last one's consumers end, the charter's are made afresh, and the new
+    /// tester (its first member) joins `asks`.</summary>
     public Changes Reopen(Charter? charter = null)
     {
+        using (var store = new SqliteStore(":memory:"))
+        {
+            store.Commit(All);
+            S = State.From(store.Load());
+        }
         var open = Core.Open(S, charter ?? Charter, FakeClock.Lease, Now);
         All.Add(open);
         Tester = S.Members.First();

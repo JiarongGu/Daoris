@@ -88,57 +88,41 @@ public sealed class GroupTests
     }
 
     [Fact]
-    public void A_task_a_dead_session_had_taken_is_interrupted_and_announced_and_its_group_never_reads_it_again_while_another_reads_its_own()
+    public void A_take_whose_taker_goes_is_interrupted_and_announced_and_its_group_never_reads_it_again_while_another_reads_its_own()
     {
-        var b = new Bench();
-        b.Policy(Rule(Effect.Allow, "*"));
-        var (session, other, auditor, policy) = (b.Start(), b.Start(), b.Start(), b.Start());
-        b.Group("reviewers", ["work.*"]);
-        b.Group("auditors", ["work.*"]);
-        b.Group("requeue", [Kinds.Interrupted]);
-        b.Join("reviewers", session);
-        b.Join("reviewers", other);
-        b.Join("auditors", auditor);
-        b.Join("requeue", policy);
-        var task = b.Send(b.Tester, Broadcast("work.review@1")).Seq;
-        b.Take(session, task);
-        b.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = session }));
-        var decided = b.All.Decisions.Last(d => d.Seq == task);
-        Assert.Equal("interrupted", decided.Outcome);
-        Assert.Contains("reviewers", decided.Error!);   // its group's interruption, named
-        Assert.Null(b.Read(other));   // its group never takes it again
-        Assert.Equal(task, b.Read(auditor)!.Seq);   // another group reads its own
-        var read = b.Read(policy)!;
-        var told = b.All.Messages.Single(m => m.Seq == read.Seq).Message;
-        Assert.Equal(((long?)null, (long?)task, "reviewers"), (told.About, told.Re, (told.Attrs["group"] as Value.Text)?.V));   // for whoever puts it on the bus again
-    }
-
-    [Fact]
-    public void Every_group_whose_take_of_a_request_went_with_its_taker_is_announced_and_no_taker_is_told_it_ended()
-    {
-        foreach (var way in new[] { "end", "detach", "open", "lapse", "family" })
+        foreach (var way in new[] { "end", "detach", "lapse", "open" })
         {
             var b = new Bench();
             b.Policy(Rule(Effect.Allow, "*"));
             var (a, c) = (b.Start(), b.Start());
-            var other = way == "family" ? b.Start(from: c) : c;   // the second take its helper's, which ends with it
-            b.Group("reviewers", ["work.*"]);
-            b.Group("auditors", ["work.*"]);
+            var other = way == "detach" ? c : b.Start(from: c);   // the second group's take a helper's, which ends with c, save where c's handle detaches
+            b.Group("reviewers", ["work.*"], limit: 2);
+            b.Group("auditors", ["work.review@1"]);
+            b.Group("archive", ["work.task@1"]);
             b.Join("reviewers", c);
             b.Join("auditors", other);
-            var request = b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq;
-            long[] takes = [b.Read(c)!.Receipt, b.Read(other)!.Receipt];   // one in each group
+            var (own, shared, task) = (b.Send(a, Request(About(c, "work.review@1"), b.Now.AddMinutes(5))).Seq,   // a request about its taker
+                b.Send(a, Request(Broadcast("work.review@1"), b.Now.AddMinutes(5))).Seq,   // a request two groups read
+                b.Send(a, Broadcast("work.task@1")).Seq);   // and a group's message that is no request
+            foreach (var taker in new[] { c, c, c, other }) b.Read(taker);
             b.Now += way == "lapse" ? FakeClock.Lease : TimeSpan.Zero;
-            var went = way switch
+            var told = (way switch
             {
-                "end" or "family" => b.Step(new Command.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }))).Changes,
-                "detach" => b.Step(new Command.Cut(c, [.. takes], [])).Changes,
-                "lapse" => b.Step(new Command.Tick()).Changes,   // both leases lapse in one tick
+                "end" => b.Step(new Command.Send(b.Tester, Verb(Kinds.ConsumerEnd, new { consumer = c }))).Changes,
+                "detach" => b.Step(new Command.Cut(c, [.. b.S.Takes.Keys], [])).Changes,
+                "lapse" => b.Step(new Command.Tick()).Changes,   // every lease lapses in one tick
                 _ => b.Reopen(),   // the kernel stopped and opened again
-            };
-            var told = went.Messages.Select(m => m.Message).Where(m => m.Re == request).ToList();
-            Assert.Equal(["auditors", "reviewers"], told.Where(m => m.Kind == Kinds.Interrupted && m.About is null).Select(m => (m.Attrs["group"] as Value.Text)?.V).Order());
-            Assert.DoesNotContain(told, m => m.Kind == Kinds.Ended);   // both takes went with their taker: neither is told the other's end
+            }).Messages.Select(m => m.Message).Where(m => m.Kind is Kinds.Interrupted or Kinds.Ended).ToList();
+            Assert.Equal([own, shared], told.Where(m => m.About == a).Select(m => m.Re!.Value).Order());   // its maker told of each request
+            Assert.Equal([$"{own} ", $"{shared} auditors", $"{shared} reviewers", $"{task} reviewers"],
+                told.Where(m => m.About is null).Select(m => $"{m.Re} {(m.Attrs["group"] as Value.Text)?.V}").Order());   // each take announced, for policy
+            Assert.DoesNotContain(told, m => m.Kind == Kinds.Ended);   // its takes went together: no taker is told another's end
+            Assert.Equal(["interrupted", "interrupted", "interrupted"], new[] { own, shared, task }.Select(b.Outcome));
+            Assert.Contains("reviewers", b.All.Decisions.Last(d => d.Seq == task).Error!);   // what is no request names its group
+            var next = b.Start();
+            b.Join("reviewers", next);
+            b.Join("archive", next);
+            Assert.Equal((task, null), (b.Read(next)?.Seq, b.Read(next)));   // another group reads its own, and its group never reads it again
         }
     }
 

@@ -1,4 +1,4 @@
-namespace Daoris.Kernel.Tests;
+namespace Daoris.Testing;
 
 /// <summary>Time a test sets: the BCL's clock (<see cref="TimeProvider"/>) standing still until the test moves it. Moving it forward runs time as it passes, as a virtual-time
 /// scheduler does (Rx's <c>AdvanceTo</c>): each timer due by the new time fires in the order of its due time (two due at once in the order they were set), the clock
@@ -7,8 +7,8 @@ namespace Daoris.Kernel.Tests;
 /// What a callback only releases (an await's continuation, which the test's synchronization context runs on another thread) goes on beside the move and reads the
 /// clock whenever it runs: a test that asserts the time such work read moves the clock only to the time that work waits on (<see cref="UntilWaiting"/>), never
 /// past it; a test that only waits for a state may move further, as long as nothing but the final time can produce that state.
-/// One file, linked into each test project: the test projects reference no common project, and a file linked is what they already share (TestMachine).</summary>
-sealed class FakeClock : TimeProvider
+/// It is the test stub's, for every test project that references it.</summary>
+public sealed class FakeClock : TimeProvider
 {
     /// <summary>The retry span and the lease every test opens the kernel with: one value each, so no test holds a number of its own. The lease outlasts every
     /// span a test passes with a take held, save one that means it to lapse.</summary>

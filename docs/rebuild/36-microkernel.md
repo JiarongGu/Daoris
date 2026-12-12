@@ -148,9 +148,10 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   refuses, a read whose take it refused, or a message given back, is taken again no sooner than the span either.
 
 ## Tests
-All of them run in memory with a fake clock and one lease, except four cases on a file, for durability. The core is
-tested on a table (`Bench`) and the loop through handles. `HoleTests` and `ReviewTwoTests` hold the two reviews'
-findings, and each test failed before its fix.
+All of them run in memory with the test stub's fake clock and one lease, except two cases on a file, for durability. The
+core is tested on a table (`Bench`), each of whose opens reads back the record of what it changed, as a restart does,
+and the loop through handles. `HoleTests` and `ReviewTwoTests` hold the two reviews' findings, and each test failed
+before its fix.
 
 ## Moved out (kept in the reference area for the services that will need them)
 Search and queries over the record, the command pattern grammar (`Argv`), path globs, the wait helper, roles and casts,

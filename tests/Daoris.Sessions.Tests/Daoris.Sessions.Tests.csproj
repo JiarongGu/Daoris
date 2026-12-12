@@ -11,9 +11,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The stand-in agent and the test clock are the Drivers and Kernel tests' own files, shared rather than copied. -->
+    <!-- The stand-in agent is the Drivers tests' own file, shared rather than copied; the test clock is the test stub's. -->
     <Compile Include="..\Daoris.Drivers.Tests\TestAgents.cs" Link="TestAgents.cs" />
-    <Compile Include="..\Daoris.Kernel.Tests\FakeClock.cs" Link="FakeClock.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\TestMachine.cs" Link="TestMachine.cs" />
     <Using Include="Daoris.Kernel.Tests" />

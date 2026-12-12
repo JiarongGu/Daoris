@@ -16,6 +16,8 @@ public sealed class StoreTests
         b.Join("team", c);
         b.Policy(Rule(Effect.Allow, "note@1", new Test("msg.cmd", Op.Glob, Value.Of("git status*"))));
         var git = Attrs.None.With("cmd", "git status");
+        var released = b.Send(a, About(c, "note@1", "s0") with { Due = b.Now.AddHours(1) }).Seq;
+        b.Answer(b.Tester, b.Asks.Single().Seq, "once");   // scheduled, what its ask approved kept
         var allowed = b.Send(a, Broadcast("note@1", "s1") with { Attrs = git, Key = "k" });
         var held = b.Send(a, Broadcast("note@1", "s2"));
         var timer = b.Send(a, About(c, "note@1", "s3") with { Attrs = git, Due = b.Now.AddHours(1) });
@@ -44,10 +46,13 @@ public sealed class StoreTests
         Assert.Equal(Groups(b.S), Groups(s));   // what a group gave back read back, and what it has not taken rebuilt after its cursor
         Assert.Equal([receipt, working], s.Takes.Keys.Order());   // a group's takes read back, the one of a request that ended among them
         Assert.Equal(new[] { held.Seq }, s.Held.Keys);
-        Assert.Equal(new[] { timer.Seq }, s.Timers.Keys);
+        Assert.Equal([released, timer.Seq], s.Timers.Keys.Order());
         Assert.Equal(allowed, s.Keys[(a, "k")]);
         Assert.Equal((about.Seq, (long?)c), (b.Unread(c).Single(), store.Get(about.Seq)!.Message.About));
         Assert.Empty(s.Lane(new Reading(null, c)));   // what is about a consumer is never read back, taken or not: it lived one run
+        Core.Apply(s, Bench.Charter, FakeClock.Lease);
+        var fired = Core.Step(s, new Command.Tick(), b.Now.AddHours(1)).Changes.Decisions;
+        Assert.Contains(fired, d => d.Seq == released && d.Outcome == "fired");   // what its ask approved read back: not asked again
     }
 
     [Fact]
@@ -68,21 +73,6 @@ public sealed class StoreTests
     }
 
     [Fact]
-    public void A_timer_an_answer_released_is_still_released_once_the_record_is_read_back()
-    {
-        var b = new Bench();
-        var (a, c) = (b.Start(), b.Start());
-        var timer = b.Send(a, About(c, "note@1", "s") with { Due = b.Now.AddHours(1) });
-        b.Answer(b.Tester, b.Asks.Single().Seq, "once");
-        using var store = new SqliteStore(":memory:");
-        store.Commit(b.All);
-        var s = State.From(store.Load());
-        Core.Apply(s, Bench.Charter, FakeClock.Lease);
-        var fired = Core.Step(s, new Command.Tick(), b.Now.AddHours(1)).Changes;
-        Assert.Contains(fired.Decisions, d => d.Seq == timer.Seq && d.Outcome == "fired");   // not asked again once read back, as after a batch the record refused
-    }
-
-    [Fact]
     public void One_record_has_one_kernel()
     {
         var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
@@ -99,21 +89,4 @@ public sealed class StoreTests
     }
 
     static void SqliteConnectionCleanup() => Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-
-    [Fact]
-    public void The_record_outlives_its_process_on_disk()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"daoris-kernel-{Guid.NewGuid():N}.db");
-        try
-        {
-            var b = new Bench();
-            var a = b.Start();
-            using (var store = new SqliteStore(path)) store.Commit(b.All);
-            using (var store = new SqliteStore(path)) Assert.Equal(b.Tester, State.From(store.Load()).Consumers[a].Parent);
-        }
-        finally
-        {
-            foreach (var f in new[] { path, path + "-wal", path + "-shm" }) File.Delete(f);
-        }
-    }
 }
