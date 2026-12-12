@@ -51,9 +51,9 @@ sealed class Folder(Handle handle, ILease lease)
     /// <summary>What is in force as configuration tells it: the files by their hashes and the revision over them.</summary>
     public string Told() => Told("");
 
-    /// <summary>What is in force after a change, its cause and each changed file whole beside it.</summary>
-    public string Told(Cause cause, IReadOnlyDictionary<string, string?> changed) =>
-        Told($$""","cause":{{cause.ToJson()}},"changed":{{JsonSerializer.Serialize(changed)}}""");
+    /// <summary>What is in force after a change, its cause (an object whose `is` names it) and each changed file whole beside it.</summary>
+    public string Told(string cause, IReadOnlyDictionary<string, string?> changed) =>
+        Told($$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""");
 
     string Told(string more) => $$"""{"revision":"{{Revision}}","files":{{listing}}{{more}}}""";
 

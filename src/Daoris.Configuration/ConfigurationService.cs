@@ -1,17 +1,7 @@
-using System.Text.Json;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Configuration;
-
-/// <summary>What a change in force follows from, as `config.changed@1` carries it: `is` names it, here an edit on disk; a grant (slice 7) and a write
-/// (slice 8) add their own, each with its fields beside `is` (the ask; by whom).</summary>
-public sealed record Cause(string Is)
-{
-    public static readonly Cause Edit = new("edit");
-
-    public string ToJson() => JsonSerializer.Serialize(this, JsonSerializerOptions.Web);
-}
 
 /// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its groups, `config` on the requests it serves and
 /// `config.asks`, which takes the kernel's one ask, registers the allow its sessions' helpers pass by, takes its write lease and its watch on its folder
@@ -98,7 +88,7 @@ public sealed class ConfigurationService
                 if (change is not null && await Task.WhenAny(read, change).ConfigureAwait(false) == change)
                 {
                     var more = await change.ConfigureAwait(false);
-                    if (more) await Quietly(ReloadAsync(Cause.Edit)).ConfigureAwait(false);
+                    if (more) await Quietly(ReloadAsync()).ConfigureAwait(false);
                     change = more ? Next(changes) : null;
                 }
                 else if (await read.ConfigureAwait(false) is { } taken)
@@ -124,12 +114,13 @@ public sealed class ConfigurationService
     }
 
     /// <summary>The settings read again; each live session resolved again from them where they changed since it was; and, where what is in force changed,
-    /// `config.changed@1` told last, once the sessions are judged by it.</summary>
-    async Task ReloadAsync(Cause cause)
+    /// `config.changed@1` told last, once the sessions are judged by it, its cause an edit on disk.</summary>
+    async Task ReloadAsync()
     {
         var changed = await settings.ReadAsync().ConfigureAwait(false);
         await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
-        if (changed.Count > 0) await handle.SendAdmittedAsync(new Message(Changed, Scope.Folder) { Body = settings.Told(cause, changed) }).ConfigureAwait(false);
+        if (changed.Count > 0)
+            await handle.SendAdmittedAsync(new Message(Changed, Scope.Folder) { Body = settings.Told("""{"is":"edit"}""", changed) }).ConfigureAwait(false);
     }
 
     /// <summary>The watch's next change, or none once it ended or failed.</summary>
