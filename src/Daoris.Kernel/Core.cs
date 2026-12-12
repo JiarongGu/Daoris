@@ -85,8 +85,8 @@ public sealed class State
 
     internal bool Live(long id) => Consumers.TryGetValue(id, out var a) && a.Ended is null;
 
-    /// <summary>The groups that read a kind.</summary>
-    internal IEnumerable<Group> ReadBy(string kind) => Groups.Values.Where(g => g.Reads(kind));
+    /// <summary>The taking groups that read a kind.</summary>
+    internal IEnumerable<Group> Taking(string kind) => Groups.Values.Where(g => !g.Watches && g.Reads(kind));
 
     /// <summary>The charter's members of this run, in the charter's order: the consumers the open made, the only ones with no parent.</summary>
     public IEnumerable<long> Members => Consumers.Values.Where(c => c.Parent is null && c.Ended is null).OrderBy(c => c.Id).Select(c => c.Id);
@@ -222,7 +222,7 @@ public static partial class Core
     {
         var m = st.Message;
         if (m.About is { } about && !s.Live(about)) return Unread(x, st, [], now);
-        if (attached && m.About is null && s.ReadBy(m.Kind).Count(g => !g.Watches) != 1)
+        if (attached && m.About is null && s.Taking(m.Kind).Count() != 1)
             return Fact(x, st.Seq, now, "denied", Verdict.Denied, reason: "what goes beside a message has exactly one possible reader: one consumer, or one taking group");
         var d = Judge(s, st, now);
         return d.Judged switch
@@ -333,8 +333,8 @@ public static partial class Core
     {
         var m = st.Message;
         if (Kinds.Verbs.Contains(m.Kind)) return Verb(s, x, st, by, now, outcome);
-        Reading[] readers = m.About is { } about ? s.Live(about) ? [new(null, about)] : [] : [.. s.ReadBy(m.Kind).Select(g => new Reading(g.Name))];
-        if (m.About is not null && readers.Length == 0 || m.Request && !readers.Any(r => r.Group is not { } g || !s.Groups[g].Watches)) return Unread(x, st, by, now);
+        Reading[] readers = m.About is { } about ? s.Live(about) ? [new(null, about)] : [] : [.. s.Groups.Values.Where(g => g.Reads(m.Kind)).Select(g => new Reading(g.Name))];
+        if (m.About is not null && readers.Length == 0 || m.Request && m.About is null && !s.Taking(m.Kind).Any()) return Unread(x, st, by, now);
         var pos = ++s.LastPos;
         foreach (var at in readers) Put(s, x, at, pos, new Row(st.Seq));
         if (m.Request)
@@ -413,7 +413,7 @@ public static partial class Core
 
     static Sent Hold(State s, Changes x, Stored st, Decision d, DateTimeOffset now)
     {
-        if (!s.ReadBy(Kinds.Ask).Any(g => !g.Watches)) return Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: $"it is asked and no taking group reads {Kinds.Ask}");
+        if (!s.Taking(Kinds.Ask).Any()) return Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: $"it is asked and no taking group reads {Kinds.Ask}");
         s.Held[st.Seq] = st;
         var sent = Fact(x, st.Seq, now, "held", Verdict.Held, d.By);
         var m = st.Message;
@@ -497,7 +497,8 @@ public static partial class Core
     ]);
 
     /// <summary>A held message its ask allowed: judged again under the rules now (Sol's re-check). A deny stops it; what its asks already approved is not asked
-    /// again, and anything new (a rule or a level added while it waited) is asked; a request past its deadline times out.</summary>
+    /// again, and anything new (a rule or a level added while it waited) is asked, as a taking group reads `gate.ask` still; a request past its deadline times
+    /// out.</summary>
     static void Release(State s, Changes x, Stored st, DateTimeOffset now)
     {
         s.Held.Remove(st.Seq);
@@ -512,11 +513,7 @@ public static partial class Core
         }
         if (Unapproved(s, st.Seq, d) is { Ask: not null } fresh)
         {
-            if (Hold(s, x, st, fresh, now).Verdict == Verdict.Denied)
-            {
-                s.Approved.Remove(st.Seq);
-                Notify(s, x, Kinds.Refused, st, now);
-            }
+            Hold(s, x, st, fresh, now);   // a taking group took its last ask, and a group never stops reading a kind: held again
             return;
         }
         var sent = Pass(s, x, st, d.By, now, "released");
@@ -612,29 +609,25 @@ public static partial class Core
 
     // ---- reads and takes ----
 
-    /// <summary>What a consumer may read now, in read-position order: the rows no take holds whose time has come, of what is about it and of each group it
-    /// joined; of a taking group, a new one only while the group holds fewer than its limit.</summary>
+    /// <summary>What a consumer may read now, in read-position order: of what is about it and of each group it joined, the first row no take holds whose time
+    /// has come; of a taking group, a new one only while the group holds fewer than its limit.</summary>
     public static IEnumerable<(Reading At, long Pos, Row Row)> Readable(State s, long consumer, DateTimeOffset now)
     {
-        IEnumerable<(Reading At, long Pos, Row Row)> Open(Reading at, Func<Row, bool> may) =>
-            s.Lane(at).Where(p => p.Value.Receipt == 0 && !(p.Value.NextAt > now) && may(p.Value)).Select(p => (at, p.Key, p.Value));
-        var groups = (s.Joined.GetValueOrDefault(consumer) ?? []).Select(name => s.Groups[name]).Select(g =>
-        {
-            var room = g.Watches || s.Lane(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit;
-            return Open(new(g.Name), r => room || r.Attempts > 0);
-        });
-        return Open(new(null, consumer), _ => true).Concat(groups.SelectMany(rows => rows)).OrderBy(p => p.Pos).ThenBy(p => p.At.Group, StringComparer.Ordinal);
+        (Reading At, long Pos, Row Row) First(Reading at, bool room) =>
+            s.Lane(at).FirstOrDefault(p => p.Value.Receipt == 0 && !(p.Value.NextAt > now) && (room || p.Value.Attempts > 0)) is { Value: { } row } p ? (at, p.Key, row) : default;
+        var groups = (s.Joined.GetValueOrDefault(consumer) ?? []).Select(name => s.Groups[name])
+            .Select(g => First(new(g.Name), g.Watches || s.Lane(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit));
+        return groups.Prepend(First(new(null, consumer), true)).Where(p => p.Row is not null).OrderBy(p => p.Pos).ThenBy(p => p.At.Group, StringComparer.Ordinal);
     }
 
     /// <summary>A read takes the next message the consumer may read, the take and a group's cursor written before the reader sees it; a watching group's moves
     /// its cursor past it and takes nothing. A request's take records that its act started; expiry comes first, so one past its deadline that no one took ends
-    /// timed out and the read goes on, each row after it checked again, since that end may have closed it too.</summary>
+    /// timed out, its rows with it, and the read goes on with what the consumer may read then.</summary>
     static Take? Read(State s, Changes x, long consumer, DateTimeOffset now)
     {
         if (!s.Live(consumer)) return null;
-        foreach (var (at, pos, _) in Readable(s, consumer, now).ToList())
+        while (Readable(s, consumer, now).FirstOrDefault() is (var at, var pos, { } row))
         {
-            if (s.Lane(at).GetValueOrDefault(pos) is not { Receipt: 0 } row) continue;
             var group = at.Group is { } name ? s.Groups[name] : null;
             if (group is { Watches: true })
             {
