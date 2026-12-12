@@ -267,9 +267,9 @@ Known limits of the processes, from slice 2's reviews:
 - Daoris ends what it started, and only that (owner 12-09: what an agent deliberately puts outside Daoris "就不在daoris
   的周期内 这个得让使用者自己去决定怎么关闭"): what a program has a service of the system start for it (a scheduled
   task, a service, a COM server) is in none of Daoris's jobs, and the other programs on a console a tree's program joins
-  are none of Daoris's to signal; their owner decides how they end. The ask goes to the root's console only and never to
-  one the host is on (a root with no console of its own may attach to its parent's, the host's); a root that moved
-  itself onto another program's console takes the ask there, an event it could have sent itself.
+  are none of Daoris's to signal; whoever started them decides how they end. The ask goes to the root's console only
+  and never to one the host is on (a root with no console of its own may attach to its parent's, the host's); a root
+  that moved itself onto another program's console takes the ask there, an event it could have sent itself.
 - Another program of this user connecting to a new pipe in the instant before Daoris does makes that start fail; it
   reaches no data.
 - A command line is at most 32,766 characters on Windows, 8,190 for a batch file (cmd.exe's own line); a longer input

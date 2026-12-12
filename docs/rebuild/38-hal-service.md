@@ -277,6 +277,6 @@ A stop and a crash leave the same record, and the next open reads it back; what 
   commits it writes, then the mix. The mix's rows are the sum of its acts' (nothing grows with a session); its commits
   are not asserted. Afterwards the three queues the kernel reads back at its open are empty: no open request, no row
   owed, no message waiting. The bytes a row and the mix's commits were measured once, as the cost says.
-- **Left out:** telling the owner the record is failing (the surface's), time per act (the machine's), listing what was
+- **Left out:** telling the window the record is failing (the surface's), time per act (the machine's), listing what was
   cut (the record readers'), retention and segments, opening leases and watches again (their holders'), and refusing in a
   new run a start asked in the last.
