@@ -52,7 +52,7 @@ public sealed class ReviewTwoTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Ask, "other@1") with { AskFor = TimeSpan.FromMinutes(5) });
-        var held = b.Send(a, Note(c, "t2") with { Kind = "other@1" }).Seq;
+        var held = b.Send(a, Note(c, "t2") with { Kind = "other@1", Deadline = b.Now.AddMinutes(3) }).Seq;   // no request: no take-by time
         var request = b.Send(a, Request(c, b.Now.AddMinutes(3)) with { Kind = "other@1" }).Seq;
         var (ask, its) = (b.Take(b.Tester, b.Asks.First().Seq), b.Asks.Last().Seq);
         b.Take(b.Tester, its);

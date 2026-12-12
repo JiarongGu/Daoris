@@ -98,10 +98,10 @@ public sealed class State
     /// <summary>Whether a message still waits: held, as a timer, an open request, or a row of a reading.</summary>
     internal bool Awaits(long seq) => Held.ContainsKey(seq) || Timers.ContainsKey(seq) || Requests.ContainsKey(seq) || Readings.Values.Any(l => l.Values.Any(r => r.Seq == seq));
 
-    /// <summary>When something next falls due: a timer, the deadline of a request no one has taken (a held one's among them), a take's lease, a rule's end (a
-    /// tick settles each of these, so one past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
+    /// <summary>When something next falls due: a timer, the deadline of a request no one has taken (a held request's among them), a take's lease, a rule's end
+    /// (a step settles each of these, so one past is due at once), or a message given back that is not yet ready again (one ready waits only for its reader).</summary>
     public DateTimeOffset? NextDue(DateTimeOffset now) => Timers.Values.Select(t => t.Message.Due)
-        .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline)).Concat(Held.Values.Select(h => h.Message.Deadline))
+        .Concat(Requests.Values.Where(r => !r.Taken).Select(r => (DateTimeOffset?)r.Deadline)).Concat(Held.Values.Where(h => h.Message.Request).Select(h => h.Message.Deadline))
         .Concat(Takes.Values.Select(t => (DateTimeOffset?)t.Until))
         .Concat(Conditions.All.Select(c => c.Expires))
         .Concat(Readings.Values.SelectMany(l => l.Values).Select(r => r.NextAt).Where(t => t > now))
@@ -570,7 +570,7 @@ public static partial class Core
     {
         foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
             if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
-        foreach (var w in s.Held.Values.Concat(s.Timers.Values).Where(w => w.Message.Deadline <= now).OrderBy(w => w.Seq).ToList())
+        foreach (var w in s.Held.Values.Concat(s.Timers.Values).Where(w => w.Message.Request && w.Message.Deadline <= now).OrderBy(w => w.Seq).ToList())
         {
             Drop(s, x, w, "timed_out", now, "its deadline passed while it waited");
             Notify(s, x, Kinds.TimedOut, w, now);

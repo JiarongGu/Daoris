@@ -285,7 +285,7 @@ public sealed class CoreTests
         var b = new Bench();
         var (a, c) = (b.Start(), b.Start());
         b.Policy(Rule(Effect.Allow, "note@1"));
-        var timer = b.Send(a, Note(c) with { Due = b.Now.AddMinutes(10) });
+        var timer = b.Send(a, Note(c) with { Due = b.Now.AddMinutes(10), Deadline = b.Now.AddMinutes(5) });   // no request: no take-by time
         var stopped = b.Send(a, Note(c, "task-2") with { Due = b.Now.AddMinutes(10) });
         Assert.Equal(Verdict.Scheduled, timer.Verdict);
         b.Register(b.Tester, "later", Rule(Effect.Deny, "note@1", new Test("msg.subject", Op.Eq, Value.Of("task-2"))));
