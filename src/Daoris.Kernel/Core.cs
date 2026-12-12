@@ -378,10 +378,11 @@ public static partial class Core
             ["kind"] = m.Kind, ["to"] = m.To, ["subject"] = m.Subject, ["from"] = st.From, ["attrs"] = JsonNode.Parse(Facts(m).ToJson()),
             ["body"] = m.Body,
         }.ToJsonString();
+        var wait = now + (d.AskFor ?? AskWait);   // a request held is asked no longer than its own deadline, which ends it and its asks
         foreach (var ask in d.Asks)
             Emit(s, x, new Message(Kinds.Ask, ask.Holder, m.Subject)
             {
-                Request = true, Deadline = now + (d.AskFor ?? AskWait), Cause = st.Seq, Body = shown, Text = m.Text,
+                Request = true, Deadline = m.Request && m.Deadline < wait ? m.Deadline : wait, Cause = st.Seq, Body = shown, Text = m.Text,
                 Attrs = Attrs.None.With("held.kind", m.Kind).With("held.to", m.To).With("held.from", st.From!.Value),
             }, now, ask);
         return sent;
@@ -474,13 +475,7 @@ public static partial class Core
     static void Release(State s, Changes x, Stored st, DateTimeOffset now)
     {
         s.Held.Remove(st.Seq);
-        if (st.Message.Request && st.Message.Deadline <= now)
-        {
-            s.Approved.Remove(st.Seq);
-            Fact(x, st.Seq, now, "timed_out", Verdict.Denied, reason: "its deadline passed while it was held");
-            Notify(s, x, Kinds.TimedOut, st, now);
-            return;
-        }
+        if (Lapsed(s, x, st, now)) return;
         var d = Judge(s, st, now);
         if (d.Judged == Judged.Denied)
         {
@@ -513,6 +508,16 @@ public static partial class Core
             Asks = [.. d.Asks.Select(a => a with { Rules = [.. a.Rules.Where(r => !approved.Contains($"rule:{r}"))],
                 Lacking = [.. a.Lacking.Where(l => !approved.Contains($"level:{l}"))] }).Where(a => a.Rules.Length + a.Lacking.Length > 0)],
         };
+    }
+
+    /// <summary>Expiry comes first: a request waiting (held, or a timer) whose deadline has passed ends timed out, its sender told, whatever reaches it
+    /// first (its release, a late tick, its withdrawal).</summary>
+    static bool Lapsed(State s, Changes x, Stored st, DateTimeOffset now)
+    {
+        if (!st.Message.Request || st.Message.Deadline > now) return false;
+        Drop(s, x, st, "timed_out", now, "its deadline passed while it waited");
+        Notify(s, x, Kinds.TimedOut, st, now);
+        return true;
     }
 
     /// <summary>A held message ended without release: every ask holding it closed, and the decision recorded.</summary>
@@ -551,6 +556,7 @@ public static partial class Core
         foreach (var t in s.Timers.Values.Where(t => t.Message.NotBefore <= now).OrderBy(t => t.Seq).ToList())
         {
             if (!s.Timers.Remove(t.Seq)) continue;   // withdrawn, or its sender ended, by one due before it
+            if (Lapsed(s, x, t, now)) continue;   // a late tick: past its deadline, it is never routed (a sink would take it)
             var d = Judge(s, t, now);
             var fresh = d.Judged == Judged.Asked ? Unapproved(s, t.Seq, d) : d;
             var fired = d.Judged switch
@@ -563,21 +569,24 @@ public static partial class Core
             if (fired.Verdict is Verdict.Denied or Verdict.NoAddress) Notify(s, x, Kinds.Refused, t, now);
         }
         foreach (var r in s.Requests.Values.Where(r => !r.Taken && r.Deadline <= now).OrderBy(r => r.Seq).ToList())
-        {
-            if (!s.Requests.ContainsKey(r.Seq)) continue;
-            if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
-            {
-                Drop(s, x, waiting, "timed_out", now, "no answer by the deadline");
-                Notify(s, x, Kinds.TimedOut, waiting, now);
-            }
-            else
-            {
-                Close(s, x, r.Seq);
-                TellAsker(s, x, Kinds.TimedOut, r, now);
-            }
-        }
+            if (s.Requests.ContainsKey(r.Seq)) TimeOut(s, x, r, now);
         foreach (var c in s.Conditions.All.Where(c => c.Expires <= now).ToList()) Remove(s, x, c.Id, now);
         return null;
+    }
+
+    /// <summary>A request no one took by its deadline ends: an ask with the message it holds, any other told to its asker.</summary>
+    static void TimeOut(State s, Changes x, OpenRequest r, DateTimeOffset now)
+    {
+        if (r.Holds is { } held && s.Held.TryGetValue(held, out var waiting))
+        {
+            Drop(s, x, waiting, "timed_out", now, "no answer by the deadline");
+            Notify(s, x, Kinds.TimedOut, waiting, now);
+        }
+        else
+        {
+            Close(s, x, r.Seq);
+            TellAsker(s, x, Kinds.TimedOut, r, now);
+        }
     }
 
     // ---- readers ----
@@ -606,7 +615,7 @@ public static partial class Core
     /// never handed out again.</summary>
     static Sent Take(State s, Changes x, long principal, string reader, long seq, DateTimeOffset now)
     {
-        if (!s.Requests.TryGetValue(seq, out var open) || open.Deadline <= now) return new Sent(seq, Verdict.Denied, "only an open request is taken");
+        if (!s.Requests.TryGetValue(seq, out var open) || !open.Taken && open.Deadline <= now) return new Sent(seq, Verdict.Denied, "only an open request is taken");
         if (open.Holds is not null) return new Sent(seq, Verdict.Denied, "an ask is answered, never taken");
         if (reader != open.Holder || !s.Reads(principal, reader) || !s.Pending.TryGetValue(reader, out var lane) || !lane.ContainsKey(seq))
             return new Sent(seq, Verdict.Denied, "only the reader it waits with takes it (an observer's copy is not the act)");

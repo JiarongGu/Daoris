@@ -45,12 +45,16 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   ends (it read the request at its box or at an address bound to it), its taker's seat leaves, or the kernel stops (the
   next open interrupts it). An act interrupted is never handed to another, since it may have started; its asker is told
   `kernel.interrupted`. A deadline is a take-by time (D26): once taken, a request outlives it, and no time runs for the
-  take; given back, it is untaken, read again, and its deadline holds again. A taken request that ends by its asker's withdrawal or
-  with its asker's end is told to the box that took it (`kernel.ended`), so an act no one waits for can stop
-  (`38-hal-service.md`). A held message remembers what its holders approved and is asked only what is new. A timer is
-  judged again when it fires; one refused then, or finding no address, is told to its sender as refused, as is a held
+  take; given back, it is untaken, read again, and its deadline holds again. A taken request that ends by its asker's
+  withdrawal or with its asker's end is told to the box that took it (`kernel.ended`), so an act no one waits for can
+  stop (`38-hal-service.md`). A held message remembers what its holders approved and is asked only what is new; a
+  request held is asked no longer than its own deadline, at which it ends timed out with its asks. A timer is judged
+  again when it fires; one refused then, or finding no address, is told to its sender as refused, as is a held
   message released into no address or judged again into an ask no one reads. A sender that withdraws what it left
-  waiting (a request, a held message, a timer) is told it ended. A notice is written only to a box someone live reads.
+  waiting (a request, a held message, a timer) is told it ended. Expiry comes first: a request past its deadline that
+  no one took ends timed out, its asker told so, whatever reaches it before the tick says so (its release, its
+  withdrawal, a late tick that would route it, so a sink never takes it), and a take of a request already taken is
+  refused as taken, whatever its deadline. A notice is written only to a box someone live reads.
 - **Delivery** (`Microkernel.cs`) is from the record, at least once, in the record's order across a seat's boxes. A
   reader settles each message, or gives it back with a time. A reader takes a request (`Seat.Take`) before acting on
   it; giving it back untakes it, and a restart, its seat's leaving or its principal's end interrupts a taken act instead

@@ -163,6 +163,7 @@ public sealed class CoreTests
         Assert.Null(b.S.NextDue(b.Now));   // no time runs for a take
         b.Pass(TimeSpan.FromMinutes(5));
         Assert.Equal([answered, withdrawn, orphaned], b.S.Requests.Keys.Order());
+        Assert.Equal("it is taken already", Core.Step(b.S, new Command.Take(c, Boxes.Of(c), answered), b.Now).Sent!.Reason);   // taken, not past its deadline
         b.Send(c, new Message("done@1", Boxes.Of(a), "task-1") { ReplyTo = answered });
         Assert.Equal("finished", b.Outcome(answered));
         b.Send(a, Verb(Kinds.Withdraw, new { seq = withdrawn }));
@@ -208,6 +209,46 @@ public sealed class CoreTests
         Assert.Empty(b.S.Requests);
         Assert.Equal([own, bound], b.To(Boxes.Of(a), Kinds.Interrupted).Select(m => m.Message.Cause!.Value));   // its act may have started: never ended for another
         Assert.Equal(["interrupted", "interrupted"], new[] { own, bound }.Select(b.Outcome));
+    }
+
+    [Fact]
+    public void A_held_request_ends_timed_out_at_its_own_deadline_and_its_asks_close_with_it()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        var sent = b.Send(a, Note(c) with { Request = true, Deadline = b.Now.AddMinutes(5) });   // nothing allows it: held, the fallback asked
+        b.Pass(TimeSpan.FromMinutes(5));
+        Assert.Equal(("timed_out", (long?)sent.Seq), (b.Outcome(sent.Seq), b.To(Boxes.Of(a), Kinds.TimedOut).Single().Message.Cause));
+        Assert.Empty(b.S.Requests);   // its ask too, long before the ask's own wait
+    }
+
+    [Fact]
+    public void A_late_tick_ends_a_scheduled_request_past_its_deadline_before_routing_it()
+    {
+        var b = new Bench();
+        var a = b.Start();
+        b.Policy(Rule(Effect.Allow, "*"));
+        b.Send(b.Tester, Verb(Kinds.AddressBind, new { name = "tool.edit", holder = Boxes.Of(a), sink = true }));
+        var edit = b.Send(a, new Message("tool.edit@1", "tool.edit", "task-1") { Request = true, NotBefore = b.Now.AddMinutes(1), Deadline = b.Now.AddMinutes(2) });
+        b.Pass(TimeSpan.FromMinutes(3));
+        Assert.Equal(["scheduled", "timed_out"], b.All.Decisions.Where(d => d.Seq == edit.Seq).Select(d => d.Outcome));   // never caught by the sink and taken
+        Assert.Equal(edit.Seq, b.To(Boxes.Of(a), Kinds.TimedOut).Single().Message.Cause);
+        Assert.Empty(b.S.Requests);
+    }
+
+    [Fact]
+    public void A_withdrawal_after_the_deadline_and_before_the_tick_is_told_timed_out()
+    {
+        var b = new Bench();
+        var (a, c) = (b.Start(), b.Start());
+        b.Policy(Rule(Effect.Allow, "note@1"), Rule(Effect.Allow, Kinds.Withdraw));
+        Message Asked(string kind, int due = 0) => new(kind, Boxes.Of(c), "task-1")
+            { Request = true, Deadline = b.Now.AddMinutes(5), NotBefore = due > 0 ? b.Now.AddMinutes(due) : null };
+        long[] waiting = [b.Send(a, Asked("note@1")).Seq, b.Send(a, Asked("hold@1")).Seq, b.Send(a, Asked("note@1", due: 1)).Seq];   // open, held, a timer
+        b.Now += TimeSpan.FromMinutes(5);
+        foreach (var seq in waiting) b.Send(a, Verb(Kinds.Withdraw, new { seq }));
+        Assert.Equal([Kinds.TimedOut, Kinds.TimedOut, Kinds.TimedOut],
+            waiting.Select(seq => b.All.Messages.Single(m => m.Message.Cause == seq && m.Message.To == Boxes.Of(a)).Message.Kind));
     }
 
     [Fact]

@@ -167,26 +167,27 @@ public static partial class Core
     }
 
     /// <summary>A sender withdraws what it left waiting (a request it asked, taken or not, a message held by asks, a timer) and is told it ended, which ends a
-    /// call on it.</summary>
+    /// call on it. Expiry comes first: a request past its deadline that no one took is told timed out, as the tick would have.</summary>
     static (long?, string?) Withdraw(State s, Changes x, long from, JsonObject b, DateTimeOffset now)
     {
         if (Number(b, "seq") is not { } seq) return (null, "a withdrawal names a seq");
         if (s.Requests.TryGetValue(seq, out var r) && r.Asker == from && r.Holds is null)
         {
-            Abandon(s, x, r, now);
-            TellAsker(s, x, Kinds.Ended, r, now);
+            if (!r.Taken && r.Deadline <= now) TimeOut(s, x, r, now);
+            else
+            {
+                Abandon(s, x, r, now);
+                TellAsker(s, x, Kinds.Ended, r, now);
+            }
         }
-        else if (s.Held.TryGetValue(seq, out var held) && held.From == from)
-        {
-            Drop(s, x, held, "cancelled", now, "its sender withdrew it");
-            Notify(s, x, Kinds.Ended, held, now);
-        }
-        else if (s.Timers.TryGetValue(seq, out var timer) && timer.From == from)
+        else if ((s.Held.TryGetValue(seq, out var waiting) || s.Timers.TryGetValue(seq, out waiting)) && waiting.From == from)
         {
             s.Timers.Remove(seq);
-            s.Approved.Remove(seq);
-            Fact(x, seq, now, "cancelled", Verdict.Denied, reason: "its sender withdrew it");
-            Notify(s, x, Kinds.Ended, timer, now);
+            if (!Lapsed(s, x, waiting, now))
+            {
+                Drop(s, x, waiting, "cancelled", now, "its sender withdrew it");
+                Notify(s, x, Kinds.Ended, waiting, now);
+            }
         }
         else return (null, $"nothing of the sender's waits at {seq}");
         return (seq, null);
