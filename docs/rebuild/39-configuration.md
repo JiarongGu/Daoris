@@ -184,10 +184,12 @@ and the revision, the SHA-256 of `files` as told. At a start no file was good be
 left out, and one broken while Daoris was stopped changes the revision; while it runs, a file that does not parse keeps
 its last good in force and moves neither. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
 names it: `edit`, an edit on disk; slice 8's write adds by whom and slice 7's grant its ask, each beside `is`) and
-each changed file whole (`changed`, its text by its name, none for one that left). The consumer's attributes name its
-profile, at its open and at each switch, and the prepare reply names the profile and the revision too, so the record
-says which settings a session ran under and when they changed; a rejection, an ask, its answer and its grant are linked
-by what each follows from.
+each file that differs from what was last told whole (`changed`, its text by its name, none for one that left). What
+was last told is the start's `config.loaded@1`, then each `config.changed@1` the kernel admitted: one the record
+refuses leaves it, so the next tells all that changed since. The consumer's attributes name its profile, at its open
+and at each switch, and the prepare reply names the profile and the revision too, so the record says which settings a
+session ran under and when they changed; a rejection, an ask, its answer and its grant are linked by what each follows
+from.
 
 ## Projects
 `Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the

@@ -8,10 +8,13 @@ namespace Daoris.Configuration;
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
 /// scope's left out. Each read reads them all again against those in force: a file whose bytes are those in force stays as it was; one that parses is in
 /// force; one that does not is told `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force, none at a start;
-/// and one no longer there leaves. A read that fails changes nothing.</summary>
+/// and one no longer there leaves. A read that fails changes nothing. What is in force is told against what was last told.</summary>
 sealed class Folder(Handle handle, ILease lease)
 {
-    SortedDictionary<string, (SettingsFile File, string Hash)> inForce = new(StringComparer.Ordinal);
+    SortedDictionary<string, (SettingsFile File, string Hash, string Text)> inForce = new(StringComparer.Ordinal);
+
+    /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
+    Dictionary<string, string> told = [];
 
     /// <summary>The files in force as told: each by its name and the SHA-256 of its bytes.</summary>
     string listing = "{}";
@@ -21,41 +24,47 @@ sealed class Folder(Handle handle, ILease lease)
     /// <summary>The SHA-256 of the files in force as told.</summary>
     public string Revision => Hashes.Of(Encoding.UTF8.GetBytes(listing));
 
-    /// <summary>Reads every file again; returns each whose version in force changed, its text whole, or none where it left.</summary>
-    public async Task<SortedDictionary<string, string?>> ReadAsync()
+    public async Task ReadAsync()
     {
-        var (next, changed) = (new SortedDictionary<string, (SettingsFile File, string Hash)>(StringComparer.Ordinal),
-            new SortedDictionary<string, string?>(StringComparer.Ordinal));
+        var next = new SortedDictionary<string, (SettingsFile File, string Hash, string Text)>(StringComparer.Ordinal);
         foreach (var path in await Listed().ConfigureAwait(false))
         {
             var name = $"{Scope.Folder}/{path}";
             if (Scope.Of(name) is not ({ } scope, var grants) || await lease.ReadAsync(path).ConfigureAwait(false) is not { } bytes) continue;
             var (hash, was) = (Hashes.Of(bytes), inForce.GetValueOrDefault(name));
-            try
-            {
-                next[name] = was.Hash == hash ? was : (SettingsFile.Read(bytes, scope, grants), hash);
-                if (was.Hash != hash) changed[name] = Encoding.UTF8.GetString(bytes);
-            }
+            try { next[name] = was.Hash == hash ? was : (SettingsFile.Read(bytes, scope, grants), hash, Encoding.UTF8.GetString(bytes)); }
             catch (FormatException e)
             {
                 if (was.File is not null) next[name] = was;
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = e.Message }).ConfigureAwait(false);
             }
         }
-        foreach (var gone in inForce.Keys.Except(next.Keys)) changed[gone] = null;
         inForce = next;
         listing = JsonSerializer.Serialize(new SortedDictionary<string, string>(next.ToDictionary(f => f.Key, f => f.Value.Hash), StringComparer.Ordinal));
-        return changed;
     }
 
-    /// <summary>What is in force as configuration tells it: the files by their hashes and the revision over them.</summary>
-    public string Told() => Told("");
+    /// <summary>`config.loaded@1`, at a start: the files in force by their hashes and the revision over them.</summary>
+    public Task TellLoadedAsync() => TellAsync(ConfigurationService.Loaded, "");
 
-    /// <summary>What is in force after a change, its cause (an object whose `is` names it) and each changed file whole beside it.</summary>
-    public string Told(string cause, IReadOnlyDictionary<string, string?> changed) =>
-        Told($$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""");
+    /// <summary>`config.changed@1` where the files in force differ from those last told: the same, with its cause (an object whose `is` names it) and each
+    /// file that differs whole, none for one that left. Once it is admitted, what is in force is what was last told, so a tell refused leaves the next to
+    /// tell all that changed since.</summary>
+    public Task TellChangedAsync(string cause)
+    {
+        var changed = new SortedDictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var name in inForce.Keys.Union(told.Keys))
+            if (inForce.GetValueOrDefault(name).Hash != told.GetValueOrDefault(name)) changed[name] = inForce.GetValueOrDefault(name).Text;
+        return changed.Count == 0 ? Task.CompletedTask
+            : TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""");
+    }
 
-    string Told(string more) => $$"""{"revision":"{{Revision}}","files":{{listing}}{{more}}}""";
+    async Task TellAsync(string kind, string more)
+    {
+        var telling = inForce.ToDictionary(f => f.Key, f => f.Value.Hash);
+        await handle.SendAdmittedAsync(new Message(kind, Scope.Folder) { Body = $$"""{"revision":"{{Revision}}","files":{{listing}}{{more}}}""" })
+            .ConfigureAwait(false);
+        told = telling;
+    }
 
     /// <summary>What the lease's folder holds, and what each folder in it holds, each path under it.</summary>
     async Task<List<string>> Listed()

@@ -12,8 +12,8 @@ public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
     public const string Loaded = "config.loaded@1", Rejected = "config.rejected@1", Answer = "config.answer@1";
-    /// <summary>What a reload tells: what is in force changed, its body as `config.loaded@1`'s with the cause and each changed file whole; and, about a
-    /// session's consumer, what it is given changed, its body <see cref="Given"/>.</summary>
+    /// <summary>What a reload tells: what is in force changed since it was last told, its body as `config.loaded@1`'s with the cause and each file that
+    /// differs whole; and, about a session's consumer, what it is given changed, its body <see cref="Given"/>.</summary>
     public const string Changed = "config.changed@1", GivenChanged = "config.given.changed@1";
     /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
     /// place (`role`, `workspace`, and `repository` or `room`); and their answers: prepared, its body <see cref="Given"/>; released; or refused, its text
@@ -61,7 +61,7 @@ public sealed class ConfigurationService
             watch = watched.Value ?? throw new InvalidOperationException($"configuration's watch on {folder} was not given: {watched.Fault}, {watched.Reason}");
             var settings = new Folder(handle, held);
             await settings.ReadAsync().ConfigureAwait(false);
-            await handle.SendAdmittedAsync(new Message(Loaded, Scope.Folder) { Body = settings.Told() }).ConfigureAwait(false);
+            await settings.TellLoadedAsync().ConfigureAwait(false);
             return new ConfigurationService(handle, held, watch, settings, sessions);
         }
         catch
@@ -113,13 +113,12 @@ public sealed class ConfigurationService
         return handle.Acknowledge(read.Receipt, Refusal(m, "configuration does not serve it"));
     }
 
-    /// <summary>The settings read again; each live session resolved again from them where they changed since it was; and, where what is in force changed,
-    /// `config.changed@1` told last, its cause an edit on disk. A read the platform refuses (a file an editor holds while it saves) changes nothing and is
-    /// told `config.rejected@1`, its subject the folder, its text the sentence: the watch reports the save's end, which reads again.</summary>
+    /// <summary>The settings read again; each live session resolved again from them where they changed since it was; and, where what is in force differs
+    /// from what was last told, `config.changed@1` told last, its cause an edit on disk. A read the platform refuses (a file an editor holds while it saves)
+    /// changes nothing and is told `config.rejected@1`, its subject the folder, its text the sentence: the watch reports the save's end, which reads again.</summary>
     async Task ReloadAsync()
     {
-        SortedDictionary<string, string?> changed;
-        try { changed = await settings.ReadAsync().ConfigureAwait(false); }
+        try { await settings.ReadAsync().ConfigureAwait(false); }
         catch (HalFault e)
         {
             await handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder) { Text = $"{Scope.Folder} is not read again: {e.Message}; the files in force stay" })
@@ -127,8 +126,7 @@ public sealed class ConfigurationService
             return;
         }
         await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
-        if (changed.Count > 0)
-            await handle.SendAdmittedAsync(new Message(Changed, Scope.Folder) { Body = settings.Told("""{"is":"edit"}""", changed) }).ConfigureAwait(false);
+        await settings.TellChangedAsync("""{"is":"edit"}""").ConfigureAwait(false);
     }
 
     /// <summary>The watch's next change, or none once it ended or failed.</summary>
