@@ -50,9 +50,11 @@ public sealed class CoreTests
         Assert.Equal(Verdict.Denied, b.Send(a, About(b.Tester, Kinds.Ask)).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Request = true }).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { Kind = "note@*" }).Verdict);
+        Assert.Equal(Verdict.Denied, b.Send(a, new Message("note@*", "asks", "s")).Verdict);
         Assert.Equal(Verdict.Denied, b.Send(a, Note(a) with { To = "team" }).Verdict);   // an address or a consumer, never both
         Assert.Equal(Verdict.Denied, b.Send(a, new Message("note@1", null, "s")).Verdict);   // nor neither
-        Assert.Equal(5, b.All.Messages.Count(m => m.From == a));
+        Assert.Equal(6, b.All.Messages.Count(m => m.From == a));
+        Assert.Equal((0, 0), (b.S.Unread.Count, b.S.Pending.Count));   // nothing owed, about a consumer or at an address
     }
 
     [Fact]

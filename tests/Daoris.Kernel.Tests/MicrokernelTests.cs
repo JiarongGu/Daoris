@@ -254,16 +254,21 @@ public sealed class MicrokernelTests
         using var inner = new SqliteStore(":memory:");
         var store = new Refusing(inner);
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry);
-        var (_, caller, reader) = await Callers(kernel);
+        var (root, caller, reader) = await Callers(kernel);
         var call = caller.CallAsync(Act(reader.Consumer));
         var act = await reader.Inbox.ReadAsync(Patience.Token);
         store.Refuse = true;
-        await Assert.ThrowsAsync<IOException>(() => reader.Take(act));
+        var (take, ghost) = (reader.Take(act), root.SendAsync(Note(reader.Consumer, "task-2")));   // a message about the reader in the batch undone
+        await Assert.ThrowsAsync<IOException>(() => take);
+        await Assert.ThrowsAsync<IOException>(() => ghost);
         store.Refuse = false;
         await reader.GiveBack(act);   // in memory only, it was not lost with the batch undone
         var taken = await reader.Take(await reader.Inbox.ReadAsync(Patience.Token));
-        await reader.SendAsync(Reply(taken!.Request, "done"));
+        var replied = await reader.SendAsync(Reply(taken!.Request, "done"));
         Assert.Equal("done", (await call.WaitAsync(Patience.Token)).Reply?.Message.Body);
+        var next = await root.SendAsync(Note(reader.Consumer, "task-3"));
+        Assert.Equal((act.Message.Seq + 1, next.Seq), (replied.Seq, (await reader.Inbox.ReadAsync(Patience.Token)).Message.Seq));   // the reply took the
+        // undone message's seq, and the reader reads only the next message about it: no row of the undone one stayed to hand it the reply
     }
 
     [Fact]
