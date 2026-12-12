@@ -49,7 +49,9 @@ by their attributes.
   door whose kind matches an act applies, and the strictest wins, a deny, then an ask, then an allow; a narrower kind
   does not win. A harness's own tools are not doors. Only the compiler writes the gate's fields. A queue is declared
   once too (`"queues"` at a scope's top, each by its name, the kind it reads, a kind or a glob and never empty as a
-  door's is): the work its roles' sessions take (Sessions, Queues). This is the smallest shape that says it: a queue's
+  door's is): the work its roles' sessions take (Sessions, Queues). A queue is one name with one kind across the
+  settings: a file that declares a name another file declares with another kind is refused when it is read, with one
+  sentence naming both files (A change while running). This is the smallest shape that says it: a queue's
   one field is its kind, so its name maps to it, where a door's two make an object; a role serves it by name as a
   door's cell is set, so a narrower block can stop serving it; and its limit and its lease are configuration's, not a
   setting's. Rejected: a list of kinds, since work for a role is one kind (note 40) and a glob reads its versions; and
@@ -60,9 +62,9 @@ by their attributes.
   queue's `false` leaves it out of the profile, unserved, and a narrower `true` serves it again. Each resolved key
   keeps its origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never
   silent. The defaults: `harness: full`, every declared door `"allow"`, no queue served, nothing in `env`. A narrower
-  declaration of a door or a queue replaces a wider one whole, its origin kept as `declared.doors.<door>` or
-  `declared.queues.<queue>`; a cell of a door, or a queue served, that no file of the place declares is not in the
-  profile.
+  declaration of a door replaces a wider one whole, its origin kept as `declared.doors.<door>`; every declaration of a
+  queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`; a cell of a door, or a queue
+  served, that no file of the place declares is not in the profile.
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (a door on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
@@ -104,13 +106,13 @@ by their attributes.
   left out: `workspaces/w`, `repositories/r`), `session`, `provider` (from the cast, where it names one) and `profile`
   (the profile hash), then joins it to each queue the role serves (Queues, below), and replies
   `config.session.prepared@1` with the consumer's id, what is given (harness mode, doors, environment, cast, queues),
-  the two hashes and the revision. A step that fails (a scope's name refused, a verb the kernel refuses, a queue's
-  among them) is answered `config.refused@1` with its sentence. One before the open leaves no consumer, and a set the
-  attempt registered stays: it tests a profile no live consumer carries, so it judges no one, and the next register of
-  that profile replaces it. One after it, at a queue, ends the new consumer and retires the set the attempt
-  registered, so no failure leaves a consumer. The runtime, Daoris's own code, is given that consumer's handle by the
-  wiring, by its id (`Microkernel.Attach`), as Hal's is. A reply (configuration's answer as it acknowledges its take of the prepare) the
-  kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
+  the two hashes and the revision. A step that fails (a scope's name refused, a queue whose declaration the kernel
+  refused, a verb the kernel refuses) is answered `config.refused@1` with its sentence. One before the open leaves no
+  consumer, and a set the attempt registered stays: it tests a profile no live consumer carries, so it judges no one,
+  and the next register of that profile replaces it. One after it, at a queue, ends the new consumer and retires the
+  set the attempt registered where no live session carries it, so no failure leaves a consumer. The runtime, Daoris's
+  own code, is given that consumer's handle by the wiring, by its id (`Microkernel.Attach`), as Hal's is. A reply
+  (configuration's answer as it acknowledges its take of the prepare) the kernel refuses late (its request ended first: the runtime's call withdrawn, or its maker ended) reaches no one, and
   configuration, its answer refused, ends the consumer, unless a reply of that attempt was accepted before. Slice 4
   settled the two cases that leaves, and both keep the consumer:
   - the reply to a resend, refused after an earlier reply was read: the earlier reply handed the consumer to the
@@ -129,14 +131,17 @@ by their attributes.
   prepared is refused `config.refused@1`. The attempt is forgotten only once its end is admitted, or refused because
   the consumer already ended (a session may end itself); an end refused otherwise is answered refused, the attempt
   kept. The consumer leaves its queues as it ends, and each queue stays.
-- **Queues.** A queue is a taking group of its name on its kind (note 40), which configuration declares at each
-  prepare whose role serves it, before it joins the session's consumer to it (the one acting and the one joined
-  differ, `Handle.DeclareAndJoinAsync`): it is made at its first use, and made again with its kind it changes nothing.
-  It outlives its members: what is put there while it has none waits for the next session configuration joins to it,
-  which reads what waited (the kernel's, note 40's Consumers and groups). A queue's kind is fixed under its name for
-  as long as the record keeps the group, since the kernel refuses a group made again with other kinds (a new
-  subscription is a new group): a setting that changes it finds the next prepare refused with the kernel's sentence,
-  and to read another kind a setting names a new queue. Its takes hold configuration's lease, which the session's
+- **Queues.** A queue is a taking group of its name on its kind (note 40). Configuration declares every queue the
+  settings declare as it reads them: at its start, and at each reload for a queue new since the last read, before it
+  resolves the live sessions again. Made again with its kind, a group keeps its cursor and takes configuration's limit
+  and lease. So what is put there before any session serves it, or while it has no member, waits for the next session
+  configuration joins to it, which reads what waited (the kernel's, note 40's Consumers and groups). A prepare only
+  joins. A queue is one name across the settings: one the machine declares is shared by the sessions of every
+  workspace whose role serves it, and the runtime is given no work filtered by place. A queue's kind is fixed under its
+  name for as long as the record keeps the group, since the kernel refuses a group made again with other kinds (a new
+  subscription is a new group): a declaration the kernel refuses is told `config.rejected@1`, its subject the group,
+  with the kernel's sentence, and a prepare whose role serves that queue is refused with it; to read another kind a
+  setting names a new queue. Its takes hold configuration's lease, which the session's
   runtime renews, and it lets as many be taken at once as the kernel lets a group hold: each member takes only when it
   reads, and how many sessions read at once is bounded where sessions are admitted. Rejected: a limit of one, under
   which one session of the role would work at a time. Who may put work into a queue is the gate's to judge, by the
@@ -183,8 +188,8 @@ by their attributes.
   under Daoris's home through the Hal service,
   making the folder on a first run, opens its watch there (`watch.open@1`, `most` one) before it reads, so no edit
   after the read goes unseen, reads every settings file there (an empty folder is the defaults; a file that does not
-  parse is told `config.rejected@1` with its sentence, and with no file good before it, it reads as absent), tells
-  `config.loaded@1` and serves.
+  parse is told `config.rejected@1` with its sentence, and with no file good before it, it reads as absent), declares
+  the queues they declare (Sessions, Queues), tells `config.loaded@1` and serves.
 
 ## A change while running
 A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
@@ -193,7 +198,9 @@ the window's answer to an ask, each asked for once at a time, and carries it out
 again: no pump and no second buffer, so its state has one writer and a reload never runs beside a prepare. Each change
 the watch reports reads the folder again whole (`Folder`), which is why `most` is one: a second change waiting becomes
 the watch's one rescan, and either says only "read again". A file whose bytes are those in force stays as it was, one
-still broken is told again, and one no longer there leaves. A read the platform refuses (on Windows an editor often
+still broken is told again, and one no longer there leaves; the others are read in their names' order, and one that
+declares a queue a file already in force declares with another kind is refused as one that does not parse, keeping
+its last good where that clashes with none. A read the platform refuses (on Windows an editor often
 holds the file while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, with its
 sentence; the save's end is a change of its own, which reads again, so nothing retries. A write's or a grant's reload
 so refused keeps its cause, and the next reload that brings a change into force (the watch's report of the write's own
@@ -202,9 +209,9 @@ gone, or the system losing it; Hal records why, `watch.ended@1`) is told `config
 and configuration serves on without a watch: an edit on disk no longer reloads until it starts again, though a write's
 or a grant's reload still reads the folder whole.
 
-Then each live session not resolved from the revision now in force is resolved again, at its role and place. Where
-its profile hash changed, configuration registers the new set if no live session carries it, sets the session's
-`profile` attribute with `kernel.consumer.attrs`, its attributes whole as the open gave them (the one switch: the next
+Then the queues new since the last read are declared (Sessions, Queues), and each live session not resolved from the
+revision now in force is resolved again, at its role and place. Where its profile hash changed, configuration
+registers the new set if no live session carries it, sets the session's `profile` attribute with `kernel.consumer.attrs`, its attributes whole as the open gave them (the one switch: the next
 message is judged by the new set, never by both or neither), and retires the set no one carries any more; sessions on
 one profile switch together, in one reload. The runtime is told `config.given.changed@1` about the session's consumer,
 what is given now, where the given hash changed: what a harness was started with applies at its next attempt, or live
@@ -327,11 +334,12 @@ project when a caller outside it comes (the runtime, layer 3, or the window), as
    and its text as a file's read takes it; `Folder.WriteAsync` writes it before the reload, its cause `write` and its
    sender; explain's answer is `Given` with no consumer, with the profile's origins and the files in force
    (`Folder.Hashed`); a prepare and an explain read the role and the place alike (`Sessions.Where`).
-9. Queues. Built 2026-12-13: `SettingsFile.Read` reads a scope's queues and a block's, `Profile.Resolve` merges them
-   into the queues a role serves, part of `Given` and of the given hash; `Sessions` declares each as a taking group and
-   joins the session's consumer to it after the open (`Handle.DeclareAndJoinAsync`, which names the one joined), and a
-   queue refused ends that consumer and retires the set its prepare registered. With it every slice is built, and this
-   note's design is done.
+9. Queues. Built 2026-12-13: `SettingsFile.Read` reads a scope's queues and a block's, and `SettingsFile.Clash` finds
+   a file declaring a queue another declares with another kind, which `Folder` refuses; `Profile.Resolve` merges them
+   into the queues a role serves, part of `Given` and of the given hash; `Sessions` declares each queue as a taking
+   group as the settings are read, and joins the session's consumer to its role's queues after the open, a queue
+   refused ending that consumer and retiring the set its prepare registered where no live session carries it. With it
+   every slice is built, and this note's design is done.
 
 ## Left out, and to whom
 A repository's and a plugin's own rules (outside rules, this layer); how many sessions run (admission); applying what

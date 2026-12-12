@@ -7,9 +7,10 @@ using Daoris.Kernel;
 namespace Daoris.Configuration;
 
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
-/// scope's left out. Each read reads them all again against those in force: a file whose bytes are those in force stays as it was; one that parses is in
-/// force; one that does not is told `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force, none at a start;
-/// and one no longer there leaves. A read that fails changes nothing. What is in force is told against what was last told.</summary>
+/// scope's left out. Each read reads them all again against those in force: a file whose bytes are those in force stays as it was; then each other, in its
+/// name's order, is in force where it parses and declares no queue a file already in force declares with another kind, and otherwise is told
+/// `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force where that clashes with none, none at a start; and
+/// one no longer there leaves. A read that fails changes nothing. What is in force is told against what was last told.</summary>
 sealed class Folder(Handle handle, ILease lease)
 {
     SortedDictionary<string, (SettingsFile File, string Hash, string Text)> inForce = new(StringComparer.Ordinal);
@@ -30,17 +31,22 @@ sealed class Folder(Handle handle, ILease lease)
 
     public async Task ReadAsync()
     {
-        var next = new SortedDictionary<string, (SettingsFile File, string Hash, string Text)>(StringComparer.Ordinal);
+        var read = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var path in await Listed().ConfigureAwait(false))
+            if (Scope.Of($"{Scope.Folder}/{path}") is not null && await lease.ReadAsync(path).ConfigureAwait(false) is { } bytes) read[$"{Scope.Folder}/{path}"] = bytes;
+        var next = new SortedDictionary<string, (SettingsFile File, string Hash, string Text)>(StringComparer.Ordinal);
+        foreach (var (name, bytes) in read.Where(f => inForce.GetValueOrDefault(f.Key).Hash == Hashes.Of(f.Value))) next[name] = inForce[name];
+        foreach (var (name, bytes) in read.Where(f => !next.ContainsKey(f.Key)))
         {
-            var name = $"{Scope.Folder}/{path}";
-            if (Scope.Of(name) is not ({ } scope, var grants) || await lease.ReadAsync(path).ConfigureAwait(false) is not { } bytes) continue;
-            var (hash, was) = (Hashes.Of(bytes), inForce.GetValueOrDefault(name));
-            try { next[name] = was.Hash == hash ? was : (SettingsFile.Read(bytes, scope, grants), hash, Encoding.UTF8.GetString(bytes)); }
-            catch (FormatException e)
+            var ((scope, grants), was, others) = (Scope.Of(name)!.Value, inForce.GetValueOrDefault(name), next.Values.Select(f => f.File).ToList());
+            var (file, why) = ((SettingsFile?)null, (string?)null);
+            try { why = (file = SettingsFile.Read(bytes, scope, grants)).Clash(others); }
+            catch (FormatException e) { why = e.Message; }
+            if (why is null) next[name] = (file!, Hashes.Of(bytes), Encoding.UTF8.GetString(bytes));
+            else
             {
-                if (was.File is not null) next[name] = was;
-                await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = e.Message }).ConfigureAwait(false);
+                if (was.File is { } good && good.Clash(others) is null) next[name] = was;
+                await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = why }).ConfigureAwait(false);
             }
         }
         inForce = next;

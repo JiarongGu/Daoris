@@ -8,9 +8,9 @@ namespace Daoris.Configuration;
 
 /// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its groups, `config` on the requests it serves and
 /// `config.asks`, which takes the kernel's one ask, registers the allow its sessions' helpers pass by, takes its write lease and its watch on its folder
-/// under Daoris's home through the Hal service, loads every settings file there and tells what it loaded; then it serves the sessions' prepares and
-/// releases and the writes and explains of whoever the gate lets send them, puts each ask to whoever is at the window (a restricted session's refused at
-/// once) and carries out the answer, and reloads on each change its watch reports.</summary>
+/// under Daoris's home through the Hal service, loads every settings file there, declares the queues they declare and tells what it loaded; then it serves
+/// the sessions' prepares and releases and the writes and explains of whoever the gate lets send them, puts each ask to whoever is at the window (a
+/// restricted session's refused at once) and carries out the answer, and reloads on each change its watch reports.</summary>
 public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
@@ -60,7 +60,8 @@ public sealed class ConfigurationService
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
     /// start, and joined; the allow its sessions' helpers pass by registered; its lease on the settings folder, which a first run makes, and its watch there,
     /// opened before the first read so no edit after it goes unseen; each settings file there read, one that does not parse told `config.rejected@1` (its
-    /// subject the file, its text the sentence) and read as absent; then `config.loaded@1` told, with each file loaded by its name and the SHA-256 of its
+    /// subject the file, its text the sentence) and read as absent; each queue they declare declared as a taking group; then `config.loaded@1` told, with
+    /// each file loaded by its name and the SHA-256 of its
     /// bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
     /// <paramref name="clock"/> is the kernel's. A declaration, a join, a rule or a tell the gate refuses,
@@ -82,6 +83,7 @@ public sealed class ConfigurationService
             watch = watched.Value ?? throw new InvalidOperationException($"configuration's watch on {folder} was not given: {watched.Fault}, {watched.Reason}");
             var settings = new Folder(handle, held);
             await settings.ReadAsync().ConfigureAwait(false);
+            await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
             await settings.TellLoadedAsync().ConfigureAwait(false);
             return new ConfigurationService(handle, held, watch, settings, sessions, lease / 2, clock);
         }
@@ -280,7 +282,8 @@ public sealed class ConfigurationService
 
     static async Task Then(Task<Func<Task>> asked) => await (await asked.ConfigureAwait(false))().ConfigureAwait(false);
 
-    /// <summary>The settings read again; each live session resolved again from them where they changed since it was; and, where what is in force differs
+    /// <summary>The settings read again; the queues new since the last read declared; each live session resolved again from them where they changed since
+    /// it was; and, where what is in force differs
     /// from what was last told, `config.changed@1` told last, with its cause (an edit on disk, a write and its sender, or a grant and its ask). A read the
     /// platform refuses (a file an editor holds while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, its text the
     /// sentence: the watch reports the save's end, which reads again. A write's or a grant's cause is then kept, and the next reload that brings a change
@@ -295,6 +298,7 @@ public sealed class ConfigurationService
                 .ConfigureAwait(false);
             return false;
         }
+        await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
         await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
         if (await settings.TellChangedAsync(kept ?? cause).ConfigureAwait(false)) kept = null;
         return true;

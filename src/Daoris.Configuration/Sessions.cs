@@ -30,9 +30,10 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: one consumer per attempt, configuration's child, with the
 /// session's attributes, judged by its profile's rule set, which is registered while a live session carries the profile. Released, or its attempt's first
 /// reply refused late, the consumer ends; a set is retired at the release or switch that leaves no live session carrying it, and one a failed step left
-/// stays, judging no one. Each consumer is joined to the queues its role serves at its prepare, and leaves them only as it ends. An ask's session is found,
-/// and the doors it reached. A reload resolves each session again, and switches the one whose profile changed. Its requests, the asks and the reloads come
-/// one at a time, as configuration reads them. <paramref name="lease"/> is how long a take of a queue holds unrenewed.</summary>
+/// stays, judging no one. The queues the settings declare are declared as they are read, and each consumer is joined to the queues its role serves at its
+/// prepare, and leaves them only as it ends. An ask's session is found, and the doors it reached. A reload resolves each session again, and switches the one
+/// whose profile changed. Its requests, the asks and the reloads come one at a time, as configuration reads them. <paramref name="lease"/> is how long a
+/// take of a queue holds unrenewed.</summary>
 sealed class Sessions(Handle handle, TimeSpan lease)
 {
     readonly Dictionary<(string Session, double Attempt), Session> live = [];
@@ -54,11 +55,31 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         public string Profile => Given.ProfileHash;
     }
 
+    /// <summary>Each queue last declared, by its name: its kind, and the kernel's sentence where it refused it.</summary>
+    readonly Dictionary<string, (string Kind, string? Refused)> queues = [];
+
+    /// <summary>Each queue the settings declare, declared as a taking group on its kind where it is new since the last read (by its name or its kind): at
+    /// configuration's start, so what is put there before any session serves it waits, and at each reload. Made again with its kind, a group keeps its cursor
+    /// and takes configuration's limit and lease, as many takes at once as the kernel lets a group hold and <paramref name="lease"/>'s. One the kernel
+    /// refuses, since the record holds it with another kind, is told `config.rejected@1`, its subject the group, with the kernel's sentence, and a prepare
+    /// whose role serves it is refused with it.</summary>
+    public async Task DeclareAsync(IEnumerable<SettingsFile> settings)
+    {
+        foreach (var (queue, kind) in settings.SelectMany(f => f.Queues).Distinct().Where(q => queues.GetValueOrDefault(q.Key).Kind != q.Value))
+        {
+            var sent = await handle.SendAsync(new Message(Kinds.GroupCreate, Group(queue))
+            {
+                Body = JsonSerializer.Serialize(new { name = Group(queue), kinds = new[] { kind }, limit = int.MaxValue, lease = (long)lease.TotalMilliseconds }),
+            }).ConfigureAwait(false);
+            queues[queue] = (kind, sent.Verdict == Verdict.Admitted ? null : $"queue {queue} is not declared: {sent.Reason}");
+            if (queues[queue].Refused is { } why) await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, Group(queue)) { Text = why }).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>A prepare: the attempt's consumer opened, its profile's set registered first where it holds a rule and no live session carries it, then the
-    /// consumer joined to each queue its role serves, a taking group on the queue's kind declared first (made at its first use, and made again with that
-    /// kind it changes nothing); or the consumer a resend finds; then answered with what is given. A step that fails (a resolution, or a verb the kernel
-    /// refuses, a queue's declaration among them where its kind changed under its name) is answered refused with its sentence; one after the open ends the
-    /// consumer and retires the set the prepare registered, so no failure leaves a consumer. A reply refused late ends the consumer
+    /// consumer joined to each queue its role serves; or the consumer a resend finds; then answered with what is given. A step that fails (a resolution, a
+    /// queue whose declaration the kernel refused, or a verb the kernel refuses) is answered refused with its sentence; one after the open ends the consumer
+    /// and retires the set the prepare registered where no live session carries it, so no failure leaves a consumer. A reply refused late ends the consumer
     /// unless a reply of the attempt was accepted before: the runtime may have read that one and hold the consumer, and learns of an accepted reply it did
     /// not read only by sending again. A resend after a change is answered with what is in force now.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
@@ -85,7 +106,12 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                 var id = (await Carry(profile, rules, open).ConfigureAwait(false)).Made!.Value;
                 try
                 {
-                    foreach (var (queue, kind) in profile.Queues) await handle.DeclareAndJoinAsync(queue, [kind], int.MaxValue, lease, id).ConfigureAwait(false);
+                    foreach (var queue in profile.Queues.Keys)
+                    {
+                        if (queues.GetValueOrDefault(queue).Refused is { } why) throw new InvalidOperationException(why);
+                        await handle.SendAdmittedAsync(new Message(Kinds.GroupJoin, Group(queue)) { Body = JsonSerializer.Serialize(new { group = Group(queue), consumer = id }) })
+                            .ConfigureAwait(false);
+                    }
                 }
                 catch (Exception)
                 {
@@ -224,6 +250,9 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     }
 
     static string Origin(string profile) => $"profile/{profile}";
+
+    /// <summary>A queue's group.</summary>
+    static string Group(string queue) => queue;
 
     static (string Session, double Attempt)? Key(Message m) => (Text(m, "session"), m.Attrs["attempt"]) is ({ } session, Value.Number attempt) ? (session, attempt.V) : null;
 

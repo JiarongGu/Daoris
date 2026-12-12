@@ -326,14 +326,14 @@ public sealed class Handle : IAsyncDisposable
         return sent.Verdict == Verdict.Admitted ? sent : throw new InvalidOperationException($"consumer {Consumer}'s {message.Kind} was refused: {sent.Reason}");
     }
 
-    /// <summary>Declares a taking group, as a service does at every start, and joins the consumer to it, or the one named; either refused throws.</summary>
-    public async Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, long? consumer = null)
+    /// <summary>Declares a taking group, as a service does at every start, and joins the consumer to it; either refused throws.</summary>
+    public async Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease)
     {
         await SendAdmittedAsync(new Message(Kinds.GroupCreate, group)
         {
             Body = JsonSerializer.Serialize(new { name = group, kinds, limit, lease = (long)lease.TotalMilliseconds }),
         }).ConfigureAwait(false);
-        await SendAdmittedAsync(new Message(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = consumer ?? Consumer }) }).ConfigureAwait(false);
+        await SendAdmittedAsync(new Message(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = Consumer }) }).ConfigureAwait(false);
     }
 
     /// <summary>Sends as the consumer and awaits, once, the answer or the kernel's word on it (refused, timed out, ended, interrupted; released or refused

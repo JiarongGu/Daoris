@@ -122,6 +122,11 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         return Read(Encoding.UTF8.GetBytes(text), scope, grants);
     }
 
+    /// <summary>Why the file is refused beside the others, none where it is not: a queue it declares that one of them declares with another kind, since a
+    /// queue is one name with one kind across the settings. The sentence names both files.</summary>
+    public string? Clash(IEnumerable<SettingsFile> others) => others.SelectMany(o => o.Queues.Where(q => Queues.GetValueOrDefault(q.Key) is { } mine && mine != q.Value)
+        .Select(q => $"{Name} is refused: queues.{q.Key} is \"{Queues[q.Key]}\", where \"{q.Value}\", as {o.Name} declares it, is expected")).FirstOrDefault();
+
     sealed class Reader(string file, bool grants)
     {
         static readonly (string Json, Harness Value)[] Harnesses = [("\"full\"", Harness.Full), ("\"restricted\"", Harness.Restricted)];
