@@ -67,7 +67,8 @@ public sealed class SettingsTests
     [Theory]
     [InlineData(""" "roles": { "builder": { "queues": { "q": true } } } """, "p=work.p@1; q=work.q@1",
         "declared.queues.p=settings/machine.json queues.p; declared.queues.q=settings/machine.json queues.q; queues.p=settings/machine.json roles.builder.queues.p; queues.q=settings/repositories/r.json roles.builder.queues.q")]
-    [InlineData(""" "defaults": { "queues": { "p": false, "x": true } }, "roles": { "reviewer": { "queues": { "q": true } } } """, "", "")]
+    [InlineData(""" "defaults": { "queues": { "p": false, "x": true } }, "roles": { "reviewer": { "queues": { "q": true } } } """, "",
+        "declared.queues.p=settings/machine.json queues.p; declared.queues.q=settings/machine.json queues.q")]
     public void A_roles_queues_are_those_its_blocks_serve_that_a_file_of_the_place_declares_with_both_origins(string repository, string queues, string origins)
     {
         var profile = Profile.Resolve([SettingsFile.Read(Text(Queues), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
