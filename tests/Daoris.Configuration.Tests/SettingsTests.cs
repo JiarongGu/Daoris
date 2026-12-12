@@ -102,16 +102,14 @@ public sealed class SettingsTests
 
     const string Base = """
         { "version": 1,
-          "doors": { "d": { "kind": "tool.run@1", "is": "tool" }, "e": { "kind": "mcp.call@1", "is": "mcp" } }, "queues": { "q": "work.a@1" },
-          "defaults": { "harness": "full", "doors": { "d": "ask" }, "env": { "A": "1", "B": "2" }, "cast": { "provider": "p", "model": "m1" },
-                        "queues": { "q": true } } }
+          "doors": { "d": { "kind": "tool.run@1", "is": "tool" }, "e": { "kind": "mcp.call@1", "is": "mcp" } },
+          "defaults": { "harness": "full", "doors": { "d": "ask" }, "env": { "A": "1", "B": "2" }, "cast": { "provider": "p", "model": "m1" } } }
         """;
 
     const string Reordered = """
         {
-          "defaults": { "queues": { "q": true }, "cast": { "model": "m1",   "provider": "p" }, "env": { "B": "2", "A": "1" },
+          "defaults": { "cast": { "model": "m1",   "provider": "p" }, "env": { "B": "2", "A": "1" },
                         "doors": { "d": "ask" }, "harness": "full" },
-          "queues": { "q": "work.a@1" },
           "doors": { "e": { "is": "mcp", "kind": "mcp.call@1" },
                      "d": { "kind": "tool.run@1", "is": "tool" } },
           "version": 1
@@ -121,7 +119,6 @@ public sealed class SettingsTests
     [Theory]
     [InlineData("\"m1\"", "\"m2\"", false, true)]
     [InlineData("\"A\": \"1\"", "\"A\": \"3\"", false, true)]
-    [InlineData("\"work.a@1\"", "\"work.b@1\"", false, true)]
     [InlineData("\"d\": \"ask\"", "\"d\": \"allow\"", true, false)]
     [InlineData("\"full\"", "\"restricted\"", true, false)]
     [InlineData(Base, Reordered, false, false)]
