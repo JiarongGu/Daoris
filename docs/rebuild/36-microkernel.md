@@ -69,17 +69,18 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   groups read its kind) is told to that taker, `kernel.ended` about it, and its take's token fires, so an act no one
   waits for can stop (`38-hal-service.md`); its take lasts, holding its place in its group's limit, until the taker
   acknowledges it or gives it back, and an answer then is refused late. A held message's one ask, `gate.ask` with no
-  consumer it is about, lists every rule asked and the levels no rule allowed; it is refused at once where no taking
-  group reads `gate.ask`. A held message remembers what its ask approved and is asked only what is new; a request held
-  is asked no longer than its own deadline, at which it ends timed out with its ask. An ask is a request: taken by
-  reading it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its held
-  message's end, its taker is told. A timer is judged again when it fires; one refused then, or read by no one, is told
-  to its sender as refused, as is a held message released to no reader. A sender that withdraws what it left waiting (a
-  request, a held message, a timer) is told it ended. Expiry comes first: a request past its deadline that no one took
-  ends timed out, its asker told so, whatever reaches it before the tick says so (its release, its withdrawal, a read, a
-  late tick that would give it its read position, so no group takes it). The kernel's notices (`kernel.refused`,
-  `timed_out`, `ended`, `interrupted`, `released`) are about one consumer, the maker, and for `kernel.ended` the taker
-  as well, and are written only while it lives.
+  consumer it is about, shows the act in its body and lists there every rule asked (`rules`), the levels they stood at
+  (`levels`) and the levels no rule allowed (`lacking`), so an "always" may name a rule it asked; it is refused at once
+  where no taking group reads `gate.ask`. A held message remembers what its ask approved and is asked only what is new;
+  a request held is asked no longer than its own deadline, at which it ends timed out with its ask. An ask is a request:
+  taken by reading it, its take-by time no longer runs; interrupted, the message it holds is refused; ended first by its
+  held message's end, its taker is told. A timer is judged again when it fires; one refused then, or read by no one, is
+  told to its sender as refused, as is a held message released to no reader. A sender that withdraws what it left
+  waiting (a request, a held message, a timer) is told it ended. Expiry comes first: a request past its deadline that no
+  one took ends timed out, its asker told so, whatever reaches it before the tick says so (its release, its withdrawal,
+  a read, a late tick that would give it its read position, so no group takes it). The kernel's notices
+  (`kernel.refused`, `timed_out`, `ended`, `interrupted`, `released`) are about one consumer, the maker, and for
+  `kernel.ended` the taker as well, and are written only while it lives.
 - **Reading** (`Core.cs`, `Microkernel.cs`) is note 40's (D26): at least once, in read-position order across what is
   about a handle's consumer and the groups it joined. The gate's admission gives a message its read position
   (`decisions.pos`); a group's rows are rebuilt at the open after its cursor, beside its tables in the record of its

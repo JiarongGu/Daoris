@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using static Daoris.Kernel.Tests.Bench;
 using Xunit;
 
@@ -26,11 +27,13 @@ public sealed class MicrokernelTests
             Assert.Equal(Verdict.Delivered, (await root.SendAsync(Verb(Kinds.GroupJoin, new { group = name, consumer }))).Verdict);
     }
 
-    static async Task Allow(Handle root, string kind) =>
-        await root.SendAsync(new Message(Kinds.ConditionRegister, "kernel")
-        {
-            Body = $$"""{"origin":"policy-{{kind}}","conditions":[{{Rules.ToJson(Rule(Effect.Allow, kind))}}]}""",
-        });
+    static Task<Sent> Allow(Handle root, string kind) => Register(root, Rule(Effect.Allow, kind));
+
+    /// <summary>The root registers one rule, in a set of its own.</summary>
+    static Task<Sent> Register(Handle root, Condition rule) => root.SendAsync(new Message(Kinds.ConditionRegister, "kernel")
+    {
+        Body = $$"""{"origin":"policy-{{rule.Effect}}-{{rule.Match.Kind}}","conditions":[{{Rules.ToJson(rule)}}]}""",
+    });
 
     /// <summary>The tester's handle, a caller's and a reader's, with act@1, done@1 and a consumer's own withdrawal allowed.</summary>
     static async Task<(Handle Root, Handle Caller, Handle Reader)> Callers(Microkernel kernel)
@@ -110,19 +113,22 @@ public sealed class MicrokernelTests
     }
 
     [Fact]
-    public async Task An_ask_is_read_by_the_tester_and_its_answer_releases_the_message()
+    public async Task An_ask_read_by_the_tester_says_what_it_asks_and_an_always_naming_a_rule_it_asked_releases_the_message()
     {
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, Bench.Charter, FakeClock.Retry, FakeClock.Lease);
         var root = await Root(kernel);
         var (a, c) = (await Start(root), await Start(root));
+        var asked = (await Register(root, Rule(Effect.Ask, "note@1"))).Made!.Value;
         var handleA = kernel.Attach(a);
         var handleC = kernel.Attach(c);
 
         Assert.Equal(Verdict.Held, (await handleA.SendAsync(Note(c))).Verdict);
         var ask = await Next(root);
-        Assert.Equal(Kinds.Ask, ask.Message.Message.Kind);
-        await root.Acknowledge(ask.Receipt, Said("once"));
+        var body = JsonNode.Parse(ask.Message.Message.Body)!;
+        string Ids(string name) => string.Join(",", body[name]?.AsArray().Select(n => n!.GetValue<long>()) ?? []);
+        Assert.Equal((Kinds.Ask, $"{asked}", $"{a}", $"{a}"), (ask.Message.Message.Kind, Ids("rules"), Ids("levels"), Ids("lacking")));   // the rule, where it stood, and the level no rule allowed
+        Assert.Equal(Verdict.Delivered, (await root.Acknowledge(ask.Receipt, Said("always", Rule(Effect.Allow, "note@1") with { Answers = asked }))).Verdict);
         Assert.Equal("note@1", (await Next(handleC)).Message.Message.Kind);
         Assert.Equal(Kinds.Released, (await Next(handleA)).Message.Message.Kind);
     }

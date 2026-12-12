@@ -91,12 +91,13 @@ judges it, and then:
 - **allowed**: it gets the next read position (a timer when it comes due, judged again then, as now);
 - **refused**: it never gets one, and a request's maker is told `kernel.refused`;
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
-  a request whose `re` is the held message, listing the rules asked and the levels no rule allowed, its take-by time
-  the ask's wait. Configuration's taking group reads that kind; the taker answers by acknowledging it `refuse`, `once`
-  or `always` (an always may carry its rule, as now). On once or always the held message is judged again under the
-  rules now, asked only what is new, then given the next read position; on refuse it ends refused. If no taking group
-  reads `gate.ask`, the held message is refused. If the held message ends first, the ask ends and its taker is told. Asking
-  the person at the window is configuration's own request, read by the window's group: policy, nothing new.
+  a request whose `re` is the held message, listing in its body the rules asked, the levels they stood at and the levels
+  no rule allowed, its take-by time the ask's wait. Configuration's taking group reads that kind; the taker answers by
+  acknowledging it `refuse`, `once` or `always` (an always may carry its rule, as now). On once or always the held
+  message is judged again under the rules now, asked only what is new, then given the next read position; on refuse it
+  ends refused. If no taking group reads `gate.ask`, the held message is refused. If the held message ends first, the
+  ask ends and its taker is told. Asking the person at the window is configuration's own request, read by the window's
+  group: policy, nothing new.
 
 The gate reads the appender's chain (`consumer.id` and `consumer.<attr>` at each level), the appender itself
 (`msg.sender`, the same at every level, which an "always" grant tests), the kind, the subject, the attributes (a

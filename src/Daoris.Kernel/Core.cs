@@ -407,15 +407,20 @@ public static partial class Core
 
     // ---- asks: a held message, put in one `gate.ask`; released once its taker allows it, refused if it refuses ----
 
+    /// <summary>A message held by one `gate.ask`, whose body shows the act (its kind, the consumer it is about, its subject, its sender, the attributes the gate
+    /// read and its body) and what is asked of it: the rules asked, the levels they stood at and the levels no rule allowed, so its reader may name an asked
+    /// rule in an "always".</summary>
     static Sent Hold(State s, Changes x, Stored st, Decision d, DateTimeOffset now)
     {
         if (!s.Taking(Kinds.Ask).Any()) return Fact(x, st.Seq, now, "denied", Verdict.Denied, d.By, reason: $"it is asked and no taking group reads {Kinds.Ask}");
         s.Held[st.Seq] = st;
         var sent = Fact(x, st.Seq, now, "held", Verdict.Held, d.By);
         var m = st.Message;
+        static JsonArray Ids(ImmutableArray<long> ids) => new([.. ids.Select(id => (JsonNode?)id)]);
         var shown = new JsonObject
         {
             ["kind"] = m.Kind, ["about"] = m.About, ["subject"] = m.Subject, ["from"] = st.From, ["attrs"] = JsonNode.Parse(Facts(s, m).ToJson()), ["body"] = m.Body,
+            ["rules"] = Ids(d.Ask!.Rules), ["levels"] = Ids(d.Ask.At), ["lacking"] = Ids(d.Ask.Lacking),
         }.ToJsonString();
         var held = Attrs.None.With("held.kind", m.Kind).With("held.from", st.From!.Value);
         if (m.About is { } about) held = held.With("held.about", about);
