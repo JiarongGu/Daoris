@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
 using static Daoris.Kernel.Tests.Bench;
 using Xunit;
 
@@ -162,6 +163,12 @@ public sealed class MicrokernelTests
                 Assert.True(next.Receipt > first, $"receipt {next.Receipt} after {first}");   // a take id is never one an earlier run issued
                 var told = Enumerable.Range(1, (int)store.Load().LastSeq).Select(i => store.Get(i)!.Message).Single(m => m.Kind == Kinds.Interrupted);
                 Assert.Equal(((long?)null, (long?)taken, "scheduler"), (told.About, told.Re, (told.Attrs["group"] as Value.Text)?.V));
+            }
+            using (var record = new SqliteConnection($"Data Source={path};Pooling=False"))   // the kernel's gone: the record is read as a service reads it
+            {
+                record.Open();
+                using var last = new SqliteCommand($"SELECT outcome FROM decisions WHERE seq = {taken} ORDER BY id DESC LIMIT 1", record);
+                Assert.Equal("interrupted", last.ExecuteScalar());   // the record keeps what became of the one taken
             }
         }
         finally

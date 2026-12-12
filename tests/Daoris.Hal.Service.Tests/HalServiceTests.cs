@@ -193,9 +193,10 @@ public sealed class HalServiceTests
         await using var rig = await Rig.Open(held);
         var a = await rig.Caller("a");
         _ = (await a.Hal.WatchAsync("/work", 4, rig.Until)).Value!;   // held by a until its end sweeps it
-        var lapsed = rig.Store.Until(c => c.Decisions.Exists(d => d.Outcome == "interrupted"));
         var acknowledged = rig.Store.Until(c => c.Untaken.Exists(t => t.Group == HalService.Ends));
         await rig.End(a.Id);
+        var notice = rig.Record().FindLastIndex(m => m.Kind == Kinds.ConsumerEnded && m.Attrs["consumer"] is Value.Number n && n.V == a.Id) + 1;
+        var lapsed = rig.Store.Until(c => c.Decisions.Exists(d => d.Seq == notice && d.Outcome == "interrupted"));   // before any time passes: none can lapse yet
         var releasing = await held.Next();   // the sweep waits on the watch's release
         for (var i = 0; i < 2; i++)   // a lease, half at a time, each step stepped by the kernel before the next
         {
