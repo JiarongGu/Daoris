@@ -60,7 +60,7 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>A request of the runtime's, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its
     /// subject its session.</summary>
-    public Message Request(string kind, string attrs)
+    Message Request(string kind, string attrs)
     {
         var named = attrs.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Split('=', 2)).Where(a => a[1].Length > 0).ToList();
         return new Message(kind, named.FirstOrDefault(a => a[0] == "session")?[1] ?? kind)

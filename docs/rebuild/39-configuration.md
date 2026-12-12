@@ -85,8 +85,9 @@ by their attributes.
     learns what it missed by sending again, which is answered alike, and ends what it prepared by its release; at the
     latest the consumer ends with configuration's at the run's end.
 
-  A prepare after its attempt's consumer ended (its first reply refused) is a first prepare: one consumer per attempt
-  lives at a time.
+  To configuration the two are one case, taking one path: it learns only that the kernel accepted an earlier reply of
+  the attempt, never whether the runtime read it. A prepare after its attempt's consumer ended (its first reply
+  refused) is a first prepare: one consumer per attempt lives at a time.
 - **Release.** `config.session.release@1` (the session's id and attempt) ends the consumer it opened, and its profile
   with it (a set no live session carries is retired), answered `config.session.released@1`; one naming no attempt
   prepared is refused `config.refused@1`. The attempt is forgotten only once its end is admitted, or refused because

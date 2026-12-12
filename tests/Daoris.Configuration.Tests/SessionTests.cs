@@ -38,17 +38,15 @@ public sealed class SessionTests
     }
 
     [Theory]
-    [InlineData("read", "live")]
-    [InlineData("unread", "live")]
-    [InlineData("read withdrawn", "live")]
+    [InlineData("accepted", "live")]
+    [InlineData("accepted withdrawn", "live")]
     [InlineData("withdrawn", "ended live")]
     public async Task A_resend_opens_no_second_consumer_and_a_reply_refused_late_ends_its_consumer_only_where_no_reply_of_its_attempt_was_accepted(
         string before, string consumers)
     {
         await using var rig = await Rig.Open();
         foreach (var step in before.Split(' '))
-            if (step == "read") await rig.Served(Prepare, Builder);
-            else if (step == "unread") await rig.Runtime.SendAdmittedAsync(rig.Request(Prepare, Builder));
+            if (step == "accepted") await rig.Served(Prepare, Builder);
             else Assert.Equal(Kinds.Ended, (await rig.Withdrawn(Prepare, Builder)).Word);
 
         var reply = await rig.Served(Prepare, Builder);
